@@ -20,16 +20,33 @@ export function makeHero(path) {
   // sword arm
   const arm = new THREE.Group(); arm.position.set(0.32, 0.86, 0.05); body.add(arm);
   const sword = new THREE.Group(); arm.add(sword);
-  sword.add(part(GEO.box, toonC(0xeef3f8, 0x8090a0, 0.25), 0.07, 0.04, 0.85, 0, 0, 0.55));
-  sword.add(part(GEO.box, toonC(0xf2c048), 0.3, 0.06, 0.07, 0, 0, 0.12));
-  sword.add(part(GEO.cyl, toonC(0x4a2c18), 0.035, 0.2, 0.035, 0, 0, 0.0, false)).rotation.x = Math.PI / 2;
+  const blade = new THREE.Group(); sword.add(blade);
+  blade.add(part(GEO.box, toonC(0xeef3f8, 0x8090a0, 0.25), 0.07, 0.04, 0.85, 0, 0, 0.55));
+  blade.add(part(GEO.box, toonC(0xf2c048), 0.3, 0.06, 0.07, 0, 0, 0.12));
+  blade.add(part(GEO.cyl, toonC(0x4a2c18), 0.035, 0.2, 0.035, 0, 0, 0.0, false)).rotation.x = Math.PI / 2;
   // bow (left hand, hidden until used)
   const bow = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.03, 6, 16, Math.PI), toonC(0x9a6a34));
   bow.rotation.set(0, 0, Math.PI / 2); bow.position.set(-0.3, 0.9, 0.25); bow.visible = false; body.add(bow);
   // mystic glow orb (hidden until cast)
   const orb = new THREE.Mesh(GEO.sphere, basicC(0xc35cff, 0.9, true)); orb.scale.setScalar(0.16); orb.position.set(-0.3, 1.0, 0.35); orb.visible = false; body.add(orb);
+  // axe and wand share the weapon arm with the sword; only one is shown
+  const axe = new THREE.Group(); sword.add(axe);
+  const haft = part(GEO.cyl, toonC(0x6a4426), 0.04, 0.45, 0.04, 0, 0, 0.42); haft.rotation.x = Math.PI / 2; axe.add(haft);
+  axe.add(part(GEO.box, toonC(0xd8dde4, 0x606878, 0.25), 0.05, 0.34, 0.24, 0, 0.12, 0.78));
+  const wand = new THREE.Group(); sword.add(wand);
+  const rod = part(GEO.cyl, toonC(0x5a3a6a), 0.03, 0.3, 0.03, 0, 0, 0.3); rod.rotation.x = Math.PI / 2; wand.add(rod);
+  const tip = new THREE.Mesh(GEO.sphere, basicC(0xb88aff, 0.95, true)); tip.scale.setScalar(0.08); tip.position.z = 0.62; wand.add(tip);
+  // spellbook at the left hip
+  const tome = new THREE.Group(); tome.position.set(-0.34, 0.62, 0.05); tome.rotation.set(0, 0.3, 0.15); body.add(tome);
+  tome.add(part(GEO.box, toonC(0x7a3a2a), 0.08, 0.3, 0.24, 0, 0, 0));
+  tome.add(part(GEO.box, toonC(0xf2c048, 0x704a00, 0.3), 0.09, 0.08, 0.08, 0, 0, 0, false));
+  const setWeapons = (main, off) => {
+    blade.visible = main === 'sword'; axe.visible = main === 'axe'; wand.visible = main === 'wand';
+    tome.visible = off === 'tome';
+  };
+  setWeapons('sword', 'bow');
   g.scale.setScalar(1.15);
-  return { group: g, body, arm, sword, bow, orb, cape };
+  return { group: g, body, arm, sword, bow, orb, cape, setWeapons };
 }
 
 // archetype: swarmer | warrior | caster | brute | shade

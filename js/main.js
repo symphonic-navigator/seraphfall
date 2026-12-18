@@ -1,13 +1,14 @@
 // Seraphfall — main loop, level flow, camera, lighting and screen state machine.
 import * as THREE from 'three';
 import { G } from './state.js';
-import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN } from './data.js';
+import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN, LEVEL_CHOICES } from './data.js';
 import { generate, buildLevel, computeFlow, W, H } from './dungeon.js';
 import { forgetSurface } from './textures.js';
 import { initParticles, updateParticles, clearParticles, updateTelegraphs, clearTelegraphs, updateFlashes, clearFlashes, spawnParticles } from './gfx.js';
 import {
   createPlayer, updatePlayer, spawnEnemiesForLevel, updateEnemies, updateProjs, updatePickups, updateChests,
   updateDoors, spawnBoss, updateBoss, damageEnemy, spawnPickup, spawnPatrols, updateHunters,
+  gainXp, applyLevelChoice,
 } from './entities.js';
 import { poll, In, CAM_YAW } from './input.js';
 import { generateTown, buildTown, townArrival, makeTownPortal, useFountain, fountainUsed, animateTown, openAltar, handleAltarInput } from './town.js';
@@ -100,7 +101,7 @@ function startRun(path) {
   G.deepest = 1; G.fountainUsed = new Set();
   G.plight.color.set(PATHS[path].color).lerp(new THREE.Color(0xffffff), 0.6);
   $('hud').classList.add('show');
-  $('pathBadge').textContent = PATHS[path].name;
+  $('pathBadge').textContent = PATHS[path].name; delete $('skSword').dataset.k;
   $('pathBadge').style.background = PATHS[path].css;
   loadLevel(1);
   G.mode = 'play';
@@ -374,6 +375,7 @@ function loop(now) {
       break;
     case 'play': updatePlay(dt); break;
     case 'inv': handleInventoryInput(); break;
+    case 'levelup': handleLevelUp(); break;
     case 'pause':
       if (In.nav.up) { pauseSel.i = (pauseSel.i + 4) % 5; renderPause(); sfx('menu'); }
       if (In.nav.down) { pauseSel.i = (pauseSel.i + 1) % 5; renderPause(); sfx('menu'); }
@@ -448,6 +450,8 @@ function updatePlay(dt) {
     } else if (d > 2.5) G._sealWarned = false;
     if (!sealed && d < 0.9) nextLevel();
   }
+  // pending level-up: pause for the choice
+  if (p.levelUps > 0 && !p.dead && G.mode === 'play') { openLevelUp(); return; }
   // death / victory
   if (p.dead && p.deadT > 1.6) {
     G.mode = 'dead'; renderRunStats('deadStats'); show('dead'); $('hud').classList.remove('show');
@@ -489,12 +493,42 @@ function updateVisuals(dt) {
   if (G.map.isTown) animateTown(t);
 }
 
+// ---------------------------------------------------------------- level-up choice
+const lvlSel = { i: 0 };
+function renderLevelUp() {
+  const p = G.player, ch = LEVEL_CHOICES[p.path];
+  $('lvlTitle').textContent = `Level ${p.lvl + 1}`;
+  $('lvlCards').innerHTML = ch.map((c, i) => `<div class="lvc ${i === lvlSel.i ? 'sel' : ''}" data-i="${i}"><h3>${c.name}</h3><p>${c.text}</p>${p.picks[c.id] ? `<small>taken ${p.picks[c.id]}×</small>` : ''}</div>`).join('');
+}
+function openLevelUp() {
+  G.mode = 'levelup'; lvlSel.i = 0; lvlSel.t0 = performance.now(); renderLevelUp(); show('levelup'); sfx('victory');
+}
+function chooseLevel() {
+  const p = G.player, c = LEVEL_CHOICES[p.path][lvlSel.i];
+  applyLevelChoice(c.id);
+  show('levelup', false); G.mode = 'play'; sfx('confirm');
+  toast(`${c.name}: ${c.text}`, 'gold');
+  showBanner(`Level ${p.lvl}`, `${c.name} — ${c.text}`);
+}
+function handleLevelUp() {
+  const n = LEVEL_CHOICES[G.player.path].length;
+  if (In.nav.left || In.nav.up) { lvlSel.i = (lvlSel.i + n - 1) % n; sfx('menu'); renderLevelUp(); }
+  if (In.nav.right || In.nav.down) { lvlSel.i = (lvlSel.i + 1) % n; sfx('menu'); renderLevelUp(); }
+  // short grace period so a combat button mash can't pick by accident
+  if (In.pressed.confirm && performance.now() - lvlSel.t0 > 700) chooseLevel();
+}
+addEventListener('click', (e) => {
+  const c = e.target.closest('#lvlCards .lvc'); if (!c || G.mode !== 'levelup') return;
+  if (lvlSel.i === +c.dataset.i) chooseLevel(); else { lvlSel.i = +c.dataset.i; renderLevelUp(); }
+});
+
 // ---------------------------------------------------------------- debug menu (F2)
 const dbg = { i: 0, depth: 1 };
 const DBG_ROWS = [
   { label: () => 'Restore life & mana', run: () => { const p = G.player; p.dead = false; p.deadT = 0; p.hp = p.stats.maxHp; p.mana = p.stats.maxMana; p.model.body.rotation.x = 0; toast('Life and mana restored'); } },
   { label: () => `God mode: ${G.god ? 'ON' : 'off'}`, run: () => { G.god = !G.god; } },
   { label: () => `Go to depth  ◀ ${dbg.depth} ▶`, run: () => { closeDebug(); loadLevel(dbg.depth); }, lr: true },
+  { label: () => 'Gain 500 XP', run: () => { gainXp(500); } },
   { label: () => 'Give gate key', run: () => { G.keyHeld = true; toast('Key added', 'gold'); } },
   { label: () => 'Spawn 6 random items', run: () => window.__dbg.loot(6) },
   { label: () => 'Kill all enemies on this depth', run: () => window.__dbg.killRoom() },
@@ -536,6 +570,7 @@ window.__dbg = {
   goto: (L) => { loadLevel(L); G.mode = 'play'; },
   town: () => { if (!G.map.isTown) { openPortalHere(); zoneTravel(enterTown); } },
   dust: (n = 500) => { G.run.dust += n; },
+  xp: (n = 500) => gainXp(n),
   start: (path = 'sword') => startRun(path),
   tp: (x, z) => { G.player.pos.set(x, 0, z); },
   renderInventory,
