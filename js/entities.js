@@ -3,14 +3,14 @@ import * as THREE from 'three';
 import { G } from './state.js';
 import {
   rand, randi, pick, clamp, ENEMIES, SKINS, rollEnemyType, enemyHpMul, enemyDmgMul, PLAYER, PATHS, GEMS,
-  makeWeapon, makeArmor, makeJewel, rollLoot, scaleFor, ITEM_COLOR, biomeFor, MAX_LEVEL,
+  makeWeapon, makeArmor, makeJewel, rollLoot, scaleFor, ITEM_COLOR, biomeFor, MAX_LEVEL, RUN, lootLevel, gemPower,
 } from './data.js';
 import { moveCircle, walkable, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, W, H, T } from './dungeon.js';
 import { GEO, part, toonC, basicC, spawnParticles, addTelegraph, flashRing, slashArc } from './gfx.js';
 import { makeHero, makeEnemyModel, makeKeyMesh, makeBossModel, makeCrown, CROWN_AT } from './models.js';
 import { In, stickToWorld } from './input.js';
-import { sfx } from './audio.js';
-import { dmgNum, toast, onInventoryChanged } from './ui.js';
+import { sfx, setTrack } from './audio.js';
+import { dmgNum, toast, onInventoryChanged, showBanner } from './ui.js';
 
 const V = new THREE.Vector3();
 const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
@@ -53,7 +53,7 @@ export function computeStats() {
   if (p.path === 'bow') { s.mul.bow += 0.3; s.atkSpd.bow += 0.25; s.pierce = 1; }
   if (p.path === 'magic') { s.mul.magic += 0.3; s.maxMana += 40; s.manaRegen += 5; s.spellCost = 15; s.healCost = 22; }
   for (const w of ['sword', 'bow']) for (const gm of eq[w].gems) {
-    if (!gm) continue; const t = gm.t;
+    if (!gm) continue; const t = gemPower(gm);
     if (gm.gem === 'ruby') s.mul[w] += 0.1 * t;
     if (gm.gem === 'sapphire') s.manaOnHit[w] += 2 * t;
     if (gm.gem === 'emerald') s.lifesteal[w] += 0.02 * t;
@@ -61,7 +61,7 @@ export function computeStats() {
     if (gm.gem === 'amethyst') s.mythic[w] += 0.15 * t;
   }
   for (const gm of eq.armor.gems) {
-    if (!gm) continue; const t = gm.t;
+    if (!gm) continue; const t = gemPower(gm);
     if (gm.gem === 'ruby') s.maxHp += 15 * t;
     if (gm.gem === 'sapphire') s.maxMana += 15 * t;
     if (gm.gem === 'emerald') s.regen += 0.6 * t;
@@ -81,7 +81,7 @@ export function computeStats() {
   p.hp = Math.min(p.hp, s.maxHp); p.mana = Math.min(p.mana, s.maxMana);
 }
 
-export const spellDamage = () => PLAYER.spellBase * scaleFor(G.level) * G.player.stats.mul.magic * (G.player.path === 'magic' ? 1 : PLAYER.offPathSpell);
+export const spellDamage = () => PLAYER.spellBase * scaleFor(lootLevel(G.level)) * G.player.stats.mul.magic * (G.player.path === 'magic' ? 1 : PLAYER.offPathSpell);
 export const weaponDamage = (w) => G.player.eq[w].dmg * G.player.stats.mul[w];
 
 function targetables() { return G.enemies.filter((e) => !e.dead && e.active); }
@@ -260,7 +260,7 @@ export function spawnEnemiesForLevel() {
   const map = G.map, L = map.L, biome = biomeFor(L).id;
   for (const r of map.rooms) {
     if (r.start || r.boss) continue;
-    const n = Math.min(10, randi(3, 4) + Math.floor(L * 0.6));
+    const n = Math.min(Math.round(10 * RUN.diff.count), Math.round((randi(3, 4) + Math.floor(L * 0.6)) * RUN.diff.count));
     for (let i = 0; i < n; i++) {
       const pos = randomRoomSpot(r, 1.5);
       if (!pos) continue;
@@ -422,8 +422,8 @@ export function spawnEnemy(type, x, z, room, biome, L, elite = false) {
   model.group.scale.setScalar(sc);
   const e = {
     type, def, name: elite ? `Keybearer ${name}` : name, pos: new THREE.Vector3(x, 0, z), r: def.r * sc,
-    hp: Math.round(def.hp * enemyHpMul(L) * (elite ? 2.6 : 1)), dmg: def.dmg * enemyDmgMul(L) * (elite ? 1.2 : 1),
-    speed: def.speed * rand(0.92, 1.08), room: room ? room.id : -1, active: false, state: 'chase', t: 0, cd: rand(0.4, 1.4),
+    hp: Math.round(def.hp * enemyHpMul(L) * RUN.diff.hp * (elite ? 2.6 : 1)), dmg: def.dmg * enemyDmgMul(L) * RUN.diff.dmg * (elite ? 1.2 : 1),
+    speed: def.speed * RUN.diff.speed * rand(0.92, 1.08), room: room ? room.id : -1, active: false, state: 'chase', t: 0, cd: rand(0.4, 1.4),
     face: rand(0, Math.PI * 2), model, elite, flash: 0, kbx: 0, kbz: 0, dead: false, deathT: 0, bob: rand(0, 6),
     strafe: Math.random() < 0.5 ? 1 : -1, tpCd: rand(2, 4), bar: null, telegraph: null,
     home: { x, z }, leash: rand(2.2, 4.2), wanderT: rand(0, 2.5), senseT: rand(0, 0.2), alertT: 0, slot: rand(0, Math.PI * 2),
@@ -449,7 +449,7 @@ function ensureBar(e) {
 }
 
 export function damageEnemy(e, amount, type, o = {}) {
-  if (e.dead) return 0;
+  if (e.dead || e.invuln) return 0;
   let mult = type === 'phys' ? 1 - (e.def?.resPhys ?? 0) : (e.def?.myth ?? 1);
   if (e.isBoss && e.shield) mult *= 0.3;
   const dmg = Math.max(1, Math.round(amount * mult * rand(0.92, 1.08)));
@@ -463,7 +463,7 @@ export function damageEnemy(e, amount, type, o = {}) {
     e.kbx += dx / l * o.kb; e.kbz += dz / l * o.kb;
   }
   if (!e.active && !e.isBoss) { alertEnemy(e, true, 0.15); if (e.room >= 0) activateRoom(e.room); }
-  if (e.hp <= 0) killEnemy(e);
+  if (e.hp <= 0 && !(e.onLethal && e.onLethal())) killEnemy(e);
   return dmg;
 }
 
@@ -479,10 +479,10 @@ function killEnemy(e) {
   const r = Math.random();
   if (r < 0.28) spawnPickup('hp', e.pos.x, e.pos.z);
   else if (r < 0.52) spawnPickup('mana', e.pos.x, e.pos.z);
-  if (Math.random() < 0.09) spawnPickup('item', e.pos.x + rand(-0.4, 0.4), e.pos.z + rand(-0.4, 0.4), rollLoot(G.level, G.player.path));
+  if (Math.random() < 0.09) spawnPickup('item', e.pos.x + rand(-0.4, 0.4), e.pos.z + rand(-0.4, 0.4), rollLoot(lootLevel(G.level), G.player.path));
   if (e.keybearer) {
     spawnPickup('key', e.pos.x, e.pos.z);
-    spawnPickup('item', e.pos.x + 0.6, e.pos.z, rollLoot(G.level, G.player.path));
+    spawnPickup('item', e.pos.x + 0.6, e.pos.z, rollLoot(lootLevel(G.level), G.player.path));
   }
   const room = G.map.rooms[e.room];
   if (room && !room.cleared && room.enemies.every((x) => x.dead)) roomCleared(room);
@@ -900,7 +900,7 @@ export function updateChests(dt) {
     if (!p.dead && Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < 1.25) {
       c.open = true; sfx('chest');
       const n = Math.random() < 0.35 ? 2 : 1;
-      for (let i = 0; i < n; i++) spawnPickup('item', c.x + rand(-0.6, 0.6), c.z + rand(-0.6, 0.6), rollLoot(G.level, p.path));
+      for (let i = 0; i < n; i++) spawnPickup('item', c.x + rand(-0.6, 0.6), c.z + rand(-0.6, 0.6), rollLoot(lootLevel(G.level), p.path));
       spawnPickup(Math.random() < 0.5 ? 'hp' : 'mana', c.x, c.z);
       spawnParticles(c.x, 0.7, c.z, 24, [0xffd860, 0xffffff], { speed: 3, up: 5, life: 0.8 });
     }
@@ -929,15 +929,30 @@ export function updateDoors(dt) {
 }
 
 // ================================================================ boss
+// The Fallen Archon, the end boss in heaven. Two forms:
+//   Form 1, the Archon: 3 phases by life (bursts, spirals, rains, charges, summons, then lances and crosses).
+//   Form 2, the Archon Unbound: when the Archon falls, the corruption tears free and fights on.
+//   The void closes in from the walls of the sanctum, every pattern is faster and the eclipse joins in.
+export const BOSS = {
+  hp: 2600,            // form 1 life on Normal (times the tier's bossHp)
+  unboundHp: 0.6,      // form 2 life as a fraction of form 1
+  transform: 3.6,      // seconds of the transformation
+  voidStart: 11.5, voidMin: 5.8, voidTime: 50, voidDmg: 12, // the closing void in form 2
+};
+const bd = (x) => x * RUN.diff.dmg;
+
 export function spawnBoss(room) {
   const model = makeBossModel();
-  const L = G.level;
-  const hpBase = 2600;
+  const hp = Math.round(BOSS.hp * RUN.diff.bossHp);
   const b = {
     isBoss: true, name: 'The Fallen Archon', type: 'boss', def: { resPhys: 0, myth: 1 },
-    pos: new THREE.Vector3(room.cx - 0.5, 0, room.cy - 0.5), r: 1.0, hp: hpBase, maxHp: hpBase,
-    room: room.id, active: false, dead: false, deathT: 0, face: 0, model, flash: 0, kbx: 0, kbz: 0,
+    pos: new THREE.Vector3(room.cx - 0.5, 0, room.cy - 0.5), r: 1.0, hp, maxHp: hp, form: 1,
+    room: room.id, arena: room, active: false, dead: false, deathT: 0, face: 0, model, flash: 0, kbx: 0, kbz: 0,
     ai: { t: 2.2, phase: 1, pat: null, pt: 0, n: 0, spin: 0, last: '' }, contactCd: 0, bob: 0,
+  };
+  b.onLethal = () => {
+    if (b.form !== 1) return false;
+    b.hp = 1; beginUnbinding(b); return true;
   };
   model.group.position.copy(b.pos);
   model.group.scale.setScalar(1.15);
@@ -949,7 +964,100 @@ export function spawnBoss(room) {
 }
 
 function bossShot(b, a, speed = 7, dmg = 18, r = 0.28) {
-  spawnProj({ kind: 'orb', owner: 'e', x: b.pos.x + Math.sin(a) * 1.2, z: b.pos.z + Math.cos(a) * 1.2, a, speed, dmg, life: 4, r, color: 0xd040ff });
+  const color = b.form === 2 ? 0xff2a3a : 0xd040ff;
+  spawnProj({ kind: 'orb', owner: 'e', x: b.pos.x + Math.sin(a) * 1.2, z: b.pos.z + Math.cos(a) * 1.2, a, speed, dmg: bd(dmg), life: 4, r, color });
+}
+const bossColor = (b) => (b.form === 2 ? 0xff2a3a : 0xd040ff);
+
+// a telegraphed line strike; hits if the player stands inside the line when it fires
+function lineStrike(b, x, z, angle, len, width, dur, dmg) {
+  const color = bossColor(b);
+  addTelegraph({
+    shape: 'line', x, z, angle, len, width, dur, color,
+    onFire: () => {
+      const p = G.player, dx = p.pos.x - x, dz = p.pos.z - z;
+      const along = dx * Math.sin(angle) + dz * Math.cos(angle), side = Math.abs(dx * Math.cos(angle) - dz * Math.sin(angle));
+      for (let i = 0; i <= 6; i++) {
+        const k = i / 6 * len;
+        spawnParticles(x + Math.sin(angle) * k, 0.3, z + Math.cos(angle) * k, 3, [color, 0xffffff], { speed: 2, up: 5, life: 0.5 });
+      }
+      sfx('slam'); G.shake = Math.max(G.shake, 0.2);
+      if (along > -0.4 && along < len + 0.4 && side < width / 2 + p.r * 0.5) damagePlayer(bd(dmg), p.pos.x - Math.cos(angle), p.pos.z + Math.sin(angle));
+    },
+  });
+}
+
+function beginUnbinding(b) {
+  const ai = b.ai;
+  b.transT = 0; b.invuln = true; ai.pat = null;
+  for (const t of G.telegraphs) t.dead = true;
+  for (const pr of G.projs) if (pr.owner === 'e') pr.life = 0;
+  for (const e of G.enemies) if (!e.dead && !e.isBoss) killEnemy(e);
+  G.shake = 0.8; sfx('bossRoar'); G.hitstop = 0.25;
+  toast('The Archon falls… and the corruption tears free!', 'boss');
+}
+function finishUnbinding(b) {
+  b.form = 2; b.invuln = false; b.transT = undefined;
+  b.name = 'The Archon Unbound';
+  b.maxHp = Math.round(b.maxHp * BOSS.unboundHp); b.hp = b.maxHp;
+  b.ai.phase = 4; b.ai.t = 1.0; b.shield = 0;
+  b.voidT = 0; b.voidCd = 0;
+  b.flash = 0; b._fl = false;
+  b.model.group.traverse((o) => { if (o.userData.mat) o.material = o.userData.mat; });
+  unbindModel(b.model);
+  b.model.group.scale.setScalar(1.45);
+  flashRing(b.pos.x, b.pos.z, 12, 0xff2a3a, 1.0);
+  for (let i = 0; i < 32; i++) bossShot(b, i / 32 * Math.PI * 2, 6);
+  sfx('bossRoar'); G.shake = 0.9;
+  toast('The Archon Unbound! The void closes in.', 'boss');
+  // the closing void: a dark ring that eats the sanctum from the walls inward
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1, 2, 64, 1), new THREE.MeshBasicMaterial({ color: 0x14000a, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  ring.rotation.x = -Math.PI / 2; ring.position.set(b.arena.cx - 0.5, 0.06, b.arena.cy - 0.5); ring.renderOrder = 2;
+  const edge = new THREE.Mesh(new THREE.RingGeometry(0.97, 1, 64, 1), new THREE.MeshBasicMaterial({ color: 0xff2a3a, transparent: true, opacity: 0.9, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
+  edge.rotation.x = -Math.PI / 2; edge.position.copy(ring.position); edge.position.y = 0.07;
+  G.levelGroup.add(ring, edge);
+  b.voidRing = ring; b.voidEdge = edge; b.voidR = -1;
+}
+// recolour the Archon into its unbound form: charred body, bleeding light, a thorned halo
+function unbindModel(m) {
+  m.group.traverse((o) => {
+    if (!o.isMesh || !o.material || !o.material.color) return;
+    const mat = o.material.clone();
+    const c = mat.color.getHSL({});
+    if (c.l > 0.6) mat.color.setHSL(0.99, 0.9, 0.55); else mat.color.setHSL(0.97, 0.35, Math.max(0.04, c.l * 0.35));
+    o.material = mat; o.userData.mat = mat;
+  });
+  const thorn = basicC(0xff2a3a);
+  for (let i = 0; i < 9; i++) {
+    const a = i / 9 * Math.PI * 2;
+    const c = new THREE.Mesh(GEO.cone, thorn); c.scale.set(0.08, 0.5, 0.08);
+    c.position.set(Math.sin(a) * 0.55, 3.55 + Math.cos(a) * 0.55, -0.15); c.rotation.z = -a;
+    m.body.add(c);
+  }
+}
+
+function updateVoid(b, dt) {
+  b.voidT += dt;
+  const k = Math.min(1, b.voidT / BOSS.voidTime);
+  const R = BOSS.voidStart + (BOSS.voidMin - BOSS.voidStart) * k;
+  if (Math.abs(R - b.voidR) > 0.05) {
+    b.voidR = R;
+    b.voidRing.geometry.dispose(); b.voidRing.geometry = new THREE.RingGeometry(R, R + 14, 64, 1);
+    b.voidEdge.scale.setScalar(R);
+  }
+  b.voidEdge.material.opacity = 0.6 + Math.sin(b.bob * 6) * 0.3;
+  const p = G.player, cx = b.voidRing.position.x, cz = b.voidRing.position.z;
+  const dx = p.pos.x - cx, dz = p.pos.z - cz, d = Math.hypot(dx, dz) || 1;
+  b.voidCd -= dt;
+  if (d > R) {
+    if (Math.random() < 0.5) spawnParticles(p.pos.x, 0.2, p.pos.z, 2, [0x14000a, 0xff2a3a], { speed: 1, up: 2, life: 0.5 });
+    // knockback from outside pushes the player back toward the light
+    if (b.voidCd <= 0 && damagePlayer(bd(BOSS.voidDmg), p.pos.x + dx / d * 2, p.pos.z + dz / d * 2)) b.voidCd = 0.6;
+  }
+  if (Math.random() < 0.25) {
+    const a = rand(0, Math.PI * 2);
+    spawnParticles(cx + Math.sin(a) * R, 0.1, cz + Math.cos(a) * R, 1, [0xff2a3a, 0x400010], { speed: 0.4, up: 2.5, grav: -0.5, life: 1.2, size: 0.1 });
+  }
 }
 
 export function updateBoss(dt) {
@@ -960,31 +1068,52 @@ export function updateBoss(dt) {
     b.deathT += dt;
     m.body.rotation.z = Math.sin(b.deathT * 30) * 0.05 * (1 - b.deathT / 3);
     m.group.position.y = b.deathT * 0.8;
+    if (b.voidRing) { const o = Math.max(0, 0.82 - b.deathT * 0.4); b.voidRing.material.opacity = o; b.voidEdge.material.opacity = o; }
     if (Math.random() < 0.7) spawnParticles(b.pos.x + rand(-1, 1), rand(0.5, 3.5), b.pos.z + rand(-1, 1), 3, [0xffffff, 0xfff2a0, 0xd040ff], { speed: 3, up: 3, life: 1 });
     if (b.deathT > 3 && m.group.visible) { m.group.visible = false; spawnParticles(b.pos.x, 2, b.pos.z, 120, [0xffffff, 0xfff2a0, 0xffd860], { speed: 9, up: 6, life: 1.6, size: 0.2 }); flashRing(b.pos.x, b.pos.z, 10, 0xfff2a0, 1.2); G.shake = 0.6; }
     return;
   }
   // activation
   if (!b.active) {
-    if (roomAt(p.pos.x, p.pos.z) === b.room) { b.active = true; G.bossActive = true; sfx('bossRoar'); G.shake = 0.6; toast('The Fallen Archon awakens!', 'boss'); ai.t = 2.0; }
+    if (roomAt(p.pos.x, p.pos.z) === b.room) {
+      b.active = true; G.bossActive = true; sfx('bossRoar'); G.shake = 0.6; ai.t = 2.4;
+      setTrack('boss');
+      showBanner('The Fallen Archon', 'Once the brightest of the choir. Now the wound in heaven.');
+    }
     m.body.position.y = 0.3 + Math.sin(b.bob * 1.5) * 0.15;
     return;
   }
+  // transformation into the unbound form
+  if (b.transT !== undefined) {
+    b.transT += dt;
+    const k = b.transT / BOSS.transform;
+    m.group.position.set(b.pos.x, Math.sin(Math.min(1, k) * Math.PI) * 1.2, b.pos.z);
+    m.body.rotation.z = Math.sin(b.transT * 40) * 0.08 * k;
+    m.group.scale.setScalar(1.15 + k * 0.3);
+    if (Math.random() < 0.9) spawnParticles(b.pos.x + rand(-1.5, 1.5), rand(0.2, 3), b.pos.z + rand(-1.5, 1.5), 3, [0x14000a, 0xff2a3a, 0x5a0020], { speed: 2.5, up: 3, life: 0.9 });
+    if (Math.random() < dt * 3) { flashRing(b.pos.x, b.pos.z, 4 + k * 6, 0xff2a3a, 0.5); G.shake = Math.max(G.shake, 0.3); }
+    if (b.transT >= BOSS.transform) { m.body.rotation.z = 0; finishUnbinding(b); }
+    return;
+  }
+  if (b.form === 2) updateVoid(b, dt);
   const frac = b.hp / b.maxHp;
-  const newPhase = frac < 0.3 ? 3 : frac < 0.65 ? 2 : 1;
-  if (newPhase > ai.phase) {
-    ai.phase = newPhase; ai.pat = null; ai.t = 1.4; b.shield = 1.4; sfx('bossRoar'); G.shake = 0.5;
-    toast(newPhase === 2 ? 'The Archon’s fury grows!' : 'The Archon is desperate!', 'boss');
-    flashRing(b.pos.x, b.pos.z, 7, 0xd040ff, 0.8);
-    for (let i = 0; i < 24; i++) bossShot(b, i / 24 * Math.PI * 2, 6);
+  if (b.form === 1) {
+    const newPhase = frac < 0.3 ? 3 : frac < 0.65 ? 2 : 1;
+    if (newPhase > ai.phase) {
+      ai.phase = newPhase; ai.pat = null; ai.t = 1.4; b.shield = 1.4; sfx('bossRoar'); G.shake = 0.5;
+      toast(newPhase === 2 ? 'The Archon’s fury grows!' : 'The Archon is desperate!', 'boss');
+      flashRing(b.pos.x, b.pos.z, 7, 0xd040ff, 0.8);
+      for (let i = 0; i < 24; i++) bossShot(b, i / 24 * Math.PI * 2, 6);
+    }
   }
   if (b.shield > 0) b.shield -= dt; else b.shield = 0;
-  const dx = p.pos.x - b.pos.x, dz = p.pos.z - b.pos.z, d = Math.hypot(dx, dz), toP = dirAngle(dx, dz);
-  const spd = 1 + (ai.phase - 1) * 0.25;
+  const dx = p.pos.x - b.pos.x, dz = p.pos.z - b.pos.z, d = Math.hypot(dx, dz) || 0.001, toP = dirAngle(dx, dz);
+  const spd = b.form === 2 ? 1.45 + (1 - frac) * 0.35 : 1 + (ai.phase - 1) * 0.25;
+  const ph = Math.min(3, ai.phase);
 
   // contact damage
   b.contactCd -= dt;
-  if (d < b.r + p.r + 0.2 && b.contactCd <= 0) { if (damagePlayer(22, b.pos.x, b.pos.z)) b.contactCd = 0.8; }
+  if (d < b.r + p.r + 0.2 && b.contactCd <= 0) { if (damagePlayer(bd(22), b.pos.x, b.pos.z)) b.contactCd = 0.8; }
 
   if (!ai.pat) {
     // drift to keep medium distance
@@ -994,7 +1123,9 @@ export function updateBoss(dt) {
     ai.t -= dt * spd;
     if (ai.t <= 0) {
       const opts = ['burst', 'rain', 'charge', 'spiral'];
-      if (ai.phase >= 2) opts.push('summon', 'rain');
+      if (ai.phase >= 2) opts.push('summon', 'rain', 'lances');
+      if (ai.phase >= 3) opts.push('cross', 'lances');
+      if (b.form === 2) opts.push('eclipse', 'eclipse', 'cross');
       let pat; do { pat = pick(opts); } while (pat === ai.last && opts.length > 1);
       if (pat === 'summon' && G.enemies.filter((e) => !e.dead && !e.isBoss).length > 4) pat = 'burst';
       ai.pat = pat; ai.last = pat; ai.pt = 0; ai.n = 0; ai.spin = toP;
@@ -1003,9 +1134,9 @@ export function updateBoss(dt) {
     ai.pt += dt * spd;
     const P = ai.pat;
     if (P === 'burst') {
-      const waves = ai.phase === 3 ? 4 : 3;
+      const waves = ph === 3 ? 4 : 3;
       if (ai.pt > ai.n * 0.55 && ai.n < waves) {
-        const N = 14 + ai.phase * 2, off = ai.n * 0.5 * (Math.PI * 2 / N);
+        const N = 14 + ph * 2 + (b.form === 2 ? 4 : 0), off = ai.n * 0.5 * (Math.PI * 2 / N);
         for (let i = 0; i < N; i++) bossShot(b, off + i / N * Math.PI * 2, 6.5);
         ai.n++; sfx('bossShot'); m.body.position.y += 0.3;
       }
@@ -1014,25 +1145,25 @@ export function updateBoss(dt) {
       const dur = 3.2;
       while (ai.n * 0.09 < ai.pt && ai.pt < dur) {
         ai.spin += 0.32;
-        const arms = ai.phase >= 2 ? 3 : 2;
-        for (let k = 0; k < arms; k++) bossShot(b, ai.spin + k * Math.PI * 2 / arms, 5.8, 16, 0.24);
+        const arms = b.form === 2 ? 4 : ph >= 2 ? 3 : 2;
+        for (let k = 0; k < arms; k++) bossShot(b, ai.spin * (b.form === 2 && k % 2 ? -1 : 1) + k * Math.PI * 2 / arms, 5.8, 16, 0.24);
         ai.n++; if (ai.n % 3 === 0) sfx('bossShot');
       }
       if (ai.pt > dur + 0.3) endPattern(b);
     } else if (P === 'rain') {
       if (ai.n === 0) {
         ai.n = 1;
-        const count = 4 + ai.phase * 2;
+        const count = 4 + ph * 2 + (b.form === 2 ? 3 : 0);
         for (let i = 0; i < count; i++) {
           const tx = i === 0 ? p.pos.x : p.pos.x + rand(-5, 5), tz = i === 0 ? p.pos.z : p.pos.z + rand(-5, 5);
           if (!walkable(tx, tz)) continue;
           addTelegraph({
-            shape: 'circle', x: tx, z: tz, r: 1.7, dur: 1.1 + i * 0.08, color: 0xd040ff,
+            shape: 'circle', x: tx, z: tz, r: 1.7, dur: 1.1 + i * 0.08, color: bossColor(b),
             onFire: (t) => {
               flashRing(t.x, t.z, 2, 0xff80ff, 0.4);
-              spawnParticles(t.x, 0.2, t.z, 16, [0xd040ff, 0xffffff, 0x400060], { speed: 4, up: 5, life: 0.6 });
+              spawnParticles(t.x, 0.2, t.z, 16, [bossColor(b), 0xffffff, 0x400060], { speed: 4, up: 5, life: 0.6 });
               sfx('slam'); G.shake = Math.max(G.shake, 0.2);
-              if (Math.hypot(G.player.pos.x - t.x, G.player.pos.z - t.z) < 1.7 + G.player.r * 0.5) damagePlayer(30, t.x, t.z);
+              if (Math.hypot(G.player.pos.x - t.x, G.player.pos.z - t.z) < 1.7 + G.player.r * 0.5) damagePlayer(bd(30), t.x, t.z);
             },
           });
         }
@@ -1042,18 +1173,18 @@ export function updateBoss(dt) {
     } else if (P === 'charge') {
       if (ai.n === 0) {
         ai.n = 1; ai.dir = toP; ai.len = Math.min(16, d + 4);
-        ai.tel = addTelegraph({ shape: 'line', x: b.pos.x, z: b.pos.z, len: ai.len, width: 2.2, angle: ai.dir, dur: 0.95 });
+        ai.tel = addTelegraph({ shape: 'line', x: b.pos.x, z: b.pos.z, len: ai.len, width: 2.2, angle: ai.dir, dur: 0.95, color: b.form === 2 ? 0xff2a3a : undefined });
         b.face = ai.dir;
       }
       if (ai.pt > 0.95 && ai.pt < 0.95 + ai.len / 20) {
         const sx = Math.sin(ai.dir) * 20 * dt, sz = Math.cos(ai.dir) * 20 * dt;
         moveCircle(b, sx, sz);
-        spawnParticles(b.pos.x, 1, b.pos.z, 3, [0xd040ff, 0x400060], { speed: 1, up: 1, life: 0.4 });
-        if (Math.hypot(p.pos.x - b.pos.x, p.pos.z - b.pos.z) < 1.6 && b.contactCd <= 0) { if (damagePlayer(38, b.pos.x, b.pos.z)) b.contactCd = 0.8; }
+        spawnParticles(b.pos.x, 1, b.pos.z, 3, [bossColor(b), 0x400060], { speed: 1, up: 1, life: 0.4 });
+        if (Math.hypot(p.pos.x - b.pos.x, p.pos.z - b.pos.z) < 1.6 && b.contactCd <= 0) { if (damagePlayer(bd(38), b.pos.x, b.pos.z)) b.contactCd = 0.8; }
         if (ai.n === 1) { ai.n = 2; sfx('dodge'); }
       }
       if (ai.pt > 0.95 + ai.len / 20 + 0.3) {
-        if (ai.phase >= 2) for (let i = 0; i < 12; i++) bossShot(b, i / 12 * Math.PI * 2, 5.5);
+        if (ph >= 2) for (let i = 0; i < 12; i++) bossShot(b, i / 12 * Math.PI * 2, 5.5);
         endPattern(b);
       }
     } else if (P === 'summon') {
@@ -1068,16 +1199,54 @@ export function updateBoss(dt) {
         }
       }
       if (ai.pt > 1.0) endPattern(b);
+    } else if (P === 'lances') {
+      // a fan of light lances from the Archon toward the player
+      if (ai.n === 0) {
+        ai.n = 1; sfx('bossShot');
+        const n = b.form === 2 ? 5 : 3 + (ph >= 3 ? 1 : 0), spread = 0.32;
+        for (let i = 0; i < n; i++) {
+          const a = toP + (i - (n - 1) / 2) * spread;
+          lineStrike(b, b.pos.x + Math.sin(a) * 1.1, b.pos.z + Math.cos(a) * 1.1, a, 16, 1.1, 0.9 + Math.abs(i - (n - 1) / 2) * 0.12, 26);
+        }
+      }
+      if (ai.pt > 1.5) endPattern(b);
+    } else if (P === 'cross') {
+      // a cross of judgement centred on the player: two crossing beams, then a second, turned one
+      const fire = (rot) => {
+        for (let k = 0; k < 2; k++) {
+          const a = rot + k * Math.PI / 2;
+          lineStrike(b, p.pos.x - Math.sin(a) * 11, p.pos.z - Math.cos(a) * 11, a, 22, 1.5, 1.05, 30);
+        }
+      };
+      if (ai.n === 0) { ai.n = 1; ai.rot = rand(0, Math.PI / 2); fire(ai.rot); sfx('bossRoar'); }
+      if (ai.n === 1 && b.form === 2 && ai.pt > 0.8) { ai.n = 2; fire(ai.rot + Math.PI / 4); }
+      if (ai.pt > (b.form === 2 ? 2.2 : 1.6)) endPattern(b);
+    } else if (P === 'eclipse') {
+      // rings of void orbs, each with a gap to slip through; the gap wanders
+      if (ai.n === 0) { b.shield = 0.8; ai.gap = toP + Math.PI; }
+      const waves = 5;
+      if (ai.pt > 0.5 + ai.n * 0.6 && ai.n < waves) {
+        ai.gap += rand(-0.9, 0.9);
+        const N = 30;
+        for (let i = 0; i < N; i++) {
+          const a = i / N * Math.PI * 2;
+          if (Math.abs(angDiff(a, ai.gap)) < 0.42) continue;
+          bossShot(b, a, 5.2, 20, 0.3);
+        }
+        ai.n++; sfx('bossShot'); flashRing(b.pos.x, b.pos.z, 3, 0xff2a3a, 0.3);
+      }
+      if (ai.pt > 0.5 + waves * 0.6 + 0.5) endPattern(b);
     }
   }
   // visuals
   m.group.position.set(b.pos.x, 0, b.pos.z);
   m.group.rotation.y = b.face;
-  m.body.position.y = 0.3 + Math.sin(b.bob * 1.5) * 0.15 + (m.body.position.y - 0.3) * 0.0;
+  m.body.position.y = 0.3 + Math.sin(b.bob * 1.5) * 0.15;
   m.wings.rotation.x = Math.sin(b.bob * 3) * 0.12;
   m.wings.children.forEach((w, i) => { w.rotation.y = (i ? 1 : -1) * (0.35 + Math.sin(b.bob * 3) * 0.15); });
-  m.halo.rotation.z += dt * 2;
+  m.halo.rotation.z += dt * (b.form === 2 ? 5 : 2);
   m.arm.rotation.y = ai.pat === 'charge' ? -0.2 : Math.sin(b.bob) * 0.2;
+  if (b.form === 2 && Math.random() < 0.35) spawnParticles(b.pos.x + rand(-0.6, 0.6), rand(1, 3.4), b.pos.z + rand(-0.6, 0.6), 1, [0xff2a3a, 0x14000a], { speed: 0.5, up: -1.5, grav: 3, life: 0.8, size: 0.08 });
   const fl = b.flash > 0;
   if (fl !== b._fl) {
     b._fl = fl;
@@ -1090,5 +1259,5 @@ export function updateBoss(dt) {
 }
 function endPattern(b) {
   b.ai.pat = null;
-  b.ai.t = b.ai.phase === 1 ? 1.5 : b.ai.phase === 2 ? 1.0 : 0.6;
+  b.ai.t = b.form === 2 ? 0.5 : b.ai.phase === 1 ? 1.5 : b.ai.phase === 2 ? 1.0 : 0.6;
 }

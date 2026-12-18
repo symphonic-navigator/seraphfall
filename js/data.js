@@ -10,6 +10,35 @@ export const nextId = () => uid++;
 
 export const MAX_LEVEL = 8;
 
+// ---------------------------------------------------------------- difficulty tiers
+// Winning on a tier unlocks the next one. Multipliers stack on top of ENEMIES / enemyHpMul / enemyDmgMul.
+//   il:       item levels added to every drop (as a fraction of MAX_LEVEL, so loot keeps scaling if depths change)
+//   seraphic: Seraphic gems drop in the dungeon with this chance (instead of a Perfect gem) and
+//             gain `awaken` extra tiers of power: they only really shine on the harder tiers
+export const DIFFICULTIES = [
+  { id: 'normal', name: 'Normal', css: '#e8dcc0', hp: 1, dmg: 1, speed: 1, count: 1, bossHp: 1, il: 0, seraphic: 0, awaken: 0,
+    blurb: 'The first descent.' },
+  { id: 'nightmare', name: 'Nightmare', css: '#c35cff', hp: 2.3, dmg: 1.6, speed: 1.08, count: 1.2, bossHp: 2.4, il: 0.5, seraphic: 0.12, awaken: 1,
+    blurb: 'Stronger, faster, more numerous foes. Better loot. Seraphic gems drop in heaven and awaken.' },
+  { id: 'judgement', name: 'Judgement', css: '#ff5a3a', hp: 4.2, dmg: 2.3, speed: 1.15, count: 1.4, bossHp: 4.5, il: 1, seraphic: 0.25, awaken: 2,
+    blurb: 'The last trial. Everything hits like the Archon. Seraphic gems blaze at full power.' },
+];
+// the tier of the current run (set by main.js when a run starts or ascends)
+export const RUN = { diff: DIFFICULTIES[0], tier: 0 };
+// item level of drops on depth L for the current tier
+export const lootLevel = (L) => L + Math.round(RUN.diff.il * MAX_LEVEL);
+// power tier of a socketed gem: Seraphic gems (tier 4) awaken on the harder tiers
+export const gemPower = (gm) => (gm.t >= 4 ? gm.t + RUN.diff.awaken : gm.t);
+const UNLOCK_KEY = 'seraphfall.unlocked';
+export function unlockedTier() {
+  try { return Math.min(DIFFICULTIES.length - 1, Math.max(0, +localStorage.getItem(UNLOCK_KEY) || 0)); } catch (e) { return 0; }
+}
+export function unlockTier(t) {
+  if (t <= unlockedTier()) return false;
+  try { localStorage.setItem(UNLOCK_KEY, String(Math.min(DIFFICULTIES.length - 1, t))); } catch (e) { /* storage unavailable */ }
+  return true;
+}
+
 // ---------------------------------------------------------------- biomes
 export const BIOMES = {
   cellar: {
@@ -139,6 +168,8 @@ export function makeJewel(kind, il, school) {
 export function makeGem(il, forceTier) {
   let t = dropTierFor(il);
   if (t > 1 && Math.random() < 0.3) t--;
+  // harder tiers: a Perfect drop deep enough can be a Seraphic gem instead
+  if (t === 3 && il > MAX_LEVEL && Math.random() < RUN.diff.seraphic) t = 4;
   if (forceTier) t = forceTier;
   const gem = pick(Object.keys(GEMS));
   return { id: nextId(), kind: 'gem', gem, t, il, name: `${GEM_TIERS[t - 1]} ${GEMS[gem].name}` };

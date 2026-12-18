@@ -1,7 +1,7 @@
 // Seraphfall — main loop, level flow, camera, lighting and screen state machine.
 import * as THREE from 'three';
 import { G } from './state.js';
-import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN } from './data.js';
+import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN, DIFFICULTIES, RUN, unlockedTier, unlockTier, lootLevel } from './data.js';
 import { generate, buildLevel, computeFlow, W, H } from './dungeon.js';
 import { forgetSurface } from './textures.js';
 import { initParticles, updateParticles, clearParticles, updateTelegraphs, clearTelegraphs, updateFlashes, clearFlashes, spawnParticles } from './gfx.js';
@@ -53,7 +53,8 @@ function init() {
   $('title').addEventListener('click', () => { if (G.mode === 'title') goClassSelect(); });
   document.querySelectorAll('.cls').forEach((el, i) => el.addEventListener('click', () => { if (G.mode === 'class') { if (classSel.i === i) startRun(classSel.keys[i]); else { classSel.i = i; renderClassSel(); } } }));
   $('dead').addEventListener('click', () => { if (G.mode === 'dead') goClassSelect(); });
-  $('win').addEventListener('click', () => { if (G.mode === 'win') goClassSelect(); });
+  $('winChoices').addEventListener('click', (ev) => { const o = ev.target.closest('.opt'); if (G.mode === 'win' && o) { winSel.i = +o.dataset.i; winConfirm(); } });
+  $('diffSel').addEventListener('click', () => { if (G.mode === 'class') cycleDiff(1); });
   document.querySelectorAll('#pause .opt').forEach((el, i) => el.addEventListener('click', (ev) => {
     pauseSel.i = i; renderPause();
     if (i === 1 || i === 2) { const k = i === 1 ? 'music' : 'sfx'; const r = el.getBoundingClientRect(); setVol(k, VOL[k] + (ev.clientX > r.left + r.width / 2 ? 0.1 : -0.1)); renderVolumes(); }
@@ -83,12 +84,71 @@ function resize() {
 function goClassSelect() {
   unlockAudio();
   for (const id of ['title', 'dead', 'win', 'pause', 'inv']) show(id, false);
-  G.mode = 'class'; show('classSel'); renderClassSel(); sfx('confirm');
+  G.mode = 'class'; show('classSel'); renderClassSel(); renderDiffSel(); sfx('confirm');
   $('hud').classList.remove('show');
+}
+
+// ---------------------------------------------------------------- difficulty tiers
+// Normal -> Nightmare -> Judgement. Beating the Archon unlocks the next tier (kept in this browser);
+// the winning hero can ascend into it with all their gear.
+let diffI = 0;
+function renderDiffSel() {
+  const u = unlockedTier();
+  diffI = Math.min(diffI, u);
+  const el = $('diffSel'), d = DIFFICULTIES[diffI];
+  el.classList.toggle('show', u > 0);
+  el.style.setProperty('--dc', d.css);
+  el.innerHTML = `${glyph('nav')} Difficulty: ◀ <b>${d.name}</b> ▶<div class="blurb">${d.blurb}</div>`;
+}
+function cycleDiff(dir) {
+  const n = unlockedTier() + 1; if (n < 2) return;
+  diffI = (diffI + dir + n) % n; renderDiffSel(); sfx('menu');
+}
+function setDifficulty(i) {
+  RUN.tier = i; RUN.diff = DIFFICULTIES[i];
+  const b = $('diffBadge');
+  b.textContent = RUN.diff.name; b.style.color = RUN.diff.css;
+  b.classList.toggle('show', i > 0);
+}
+const winSel = { i: 0, opts: [] };
+function showWin() {
+  const next = DIFFICULTIES[RUN.tier + 1];
+  const fresh = next && unlockTier(RUN.tier + 1);
+  G.mode = 'win'; renderRunStats('winStats'); show('win'); sfx('victory'); $('hud').classList.remove('show');
+  setTrack('heaven');
+  $('winText').innerHTML = next
+    ? `The Archon Unbound is no more. Light returns to the halls above.<span class="unlock">${fresh ? 'Unlocked' : 'Waiting for you'}: <b style="color:${next.css}">${next.name}</b>. ${next.blurb}</span>`
+    : 'Judgement is passed. You walked through every hell there is, and heaven sings your name.';
+  winSel.opts = next
+    ? [{ label: `Ascend into ${next.name} with this hero`, run: ascend }, { label: 'Begin anew with a new hero', run: goClassSelect }]
+    : [{ label: 'Begin anew', run: goClassSelect }];
+  winSel.i = 0; renderWin();
+}
+function renderWin() {
+  $('winChoices').innerHTML = winSel.opts.map((o, i) => `<div class="opt ${i === winSel.i ? 'sel' : ''}" data-i="${i}">${i === winSel.i ? glyph('confirm') + ' ' : ''}${o.label}</div>`).join('');
+}
+function winConfirm() { const o = winSel.opts[winSel.i]; if (o) { show('win', false); o.run(); } }
+// carry the winning hero, gear, bag and dust into the next tier, from depth 1
+function ascend() {
+  unlockAudio(); sfx('confirm');
+  diffI = RUN.tier + 1; setDifficulty(diffI);
+  const p = G.player;
+  p.dead = false; p.deadT = 0; p.model.body.rotation.x = 0; p.model.body.position.y = 0;
+  p.hp = p.stats.maxHp; p.mana = p.stats.maxMana;
+  disposeZone(G.townStash); disposeZone(G.dungeonStash);
+  if (G.zone === 'town') { disposeLevel(); G.levelGroup = null; G.built = null; }
+  G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
+  G.run = { kills: 0, startTime: performance.now(), dust: G.run.dust ?? 0 };
+  G.deepest = 1; G.fountainUsed = new Set();
+  $('hud').classList.add('show');
+  loadLevel(1);
+  G.mode = 'play';
+  setTimeout(() => toast(`${RUN.diff.name}: ${RUN.diff.blurb}`, 'boss'), 2000);
 }
 
 function startRun(path) {
   unlockAudio(); sfx('confirm');
+  setDifficulty(Math.min(diffI, unlockedTier()));
   show('classSel', false);
   if (G.player) scene.remove(G.player.model.group);
   const p = createPlayer(path);
@@ -245,7 +305,8 @@ function townInteract() {
   else { pr.classList.remove('show'); openAltar(near.id); }
   return true;
 }
-const levelLabel = () => `Depth ${G.level} · ${G.map.isBoss ? 'The Archon’s Sanctum' : G.biome.title}`;
+const diffTag = () => (RUN.tier ? ` · ${RUN.diff.name}` : '');
+const levelLabel = () => `Depth ${G.level} · ${G.map.isBoss ? 'The Archon’s Sanctum' : G.biome.title}${diffTag()}`;
 
 function loadLevel(L) {
   if (G.zone === 'town') {
@@ -282,8 +343,8 @@ function loadLevel(L) {
   computeFlow(p.pos.x, p.pos.z);
   setTrack(b.music);
   const name = map.isBoss ? 'The Archon’s Sanctum' : b.title;
-  setLevelLabel(`Depth ${L} · ${name}`);
-  showBanner(name, L === MAX_LEVEL ? 'Depth 8 — the final trial' : `Depth ${L} of ${MAX_LEVEL}`);
+  setLevelLabel(levelLabel());
+  showBanner(name, (L === MAX_LEVEL ? `Depth ${L} — the final trial` : `Depth ${L} of ${MAX_LEVEL}`) + diffTag());
   if (L === 1) setTimeout(() => toast('Find the Keybearer, take the key, open the sealed gate.'), 1800);
   if (b.id === 'heaven' && L === 7) setTimeout(() => toast('Heaven lies corrupted. Clear each hall to cleanse it.', 'gold'), 1800);
   updateMinimap(0, true);
@@ -370,6 +431,8 @@ function loop(now) {
     case 'class':
       if (In.nav.left) { classSel.i = (classSel.i + 2) % 3; renderClassSel(); sfx('menu'); }
       if (In.nav.right) { classSel.i = (classSel.i + 1) % 3; renderClassSel(); sfx('menu'); }
+      if (In.nav.up) cycleDiff(-1);
+      if (In.nav.down) cycleDiff(1);
       if (In.pressed.confirm) startRun(classSel.keys[classSel.i]);
       break;
     case 'play': updatePlay(dt); break;
@@ -386,8 +449,12 @@ function loop(now) {
       break;
     case 'debug': handleDebug(); break;
     case 'altar': handleAltarInput(); break;
-    case 'dead': case 'win':
+    case 'dead':
       if (In.pressed.confirm) goClassSelect();
+      break;
+    case 'win':
+      if (In.nav.up || In.nav.down) { winSel.i = (winSel.i + 1) % winSel.opts.length; renderWin(); sfx('menu'); }
+      if (In.pressed.confirm) winConfirm();
       break;
   }
   if (G.player && G.map) {
@@ -453,7 +520,7 @@ function updatePlay(dt) {
     G.mode = 'dead'; renderRunStats('deadStats'); show('dead'); $('hud').classList.remove('show');
   }
   if (G.boss && G.boss.dead && G.boss.deathT > 4.2) {
-    G.mode = 'win'; renderRunStats('winStats'); show('win'); sfx('victory'); $('hud').classList.remove('show');
+    showWin();
   }
   if (G.boss && G.boss.dead && !G._bossCleansed) {
     G._bossCleansed = true;
@@ -490,7 +557,7 @@ function updateVisuals(dt) {
 }
 
 // ---------------------------------------------------------------- debug menu (F2)
-const dbg = { i: 0, depth: 1 };
+const dbg = { i: 0, depth: 1, diff: 0 };
 const DBG_ROWS = [
   { label: () => 'Restore life & mana', run: () => { const p = G.player; p.dead = false; p.deadT = 0; p.hp = p.stats.maxHp; p.mana = p.stats.maxMana; p.model.body.rotation.x = 0; toast('Life and mana restored'); } },
   { label: () => `God mode: ${G.god ? 'ON' : 'off'}`, run: () => { G.god = !G.god; } },
@@ -501,6 +568,8 @@ const DBG_ROWS = [
   { label: () => 'Give 500 magic dust', run: () => { G.run.dust += 500; toast('+500 magic dust', 'gold'); } },
   { label: () => 'Open a town portal here', run: () => { closeDebug(); if (!G.map.isTown) { openPortalHere(); zoneTravel(enterTown); } } },
   { label: () => 'Reveal whole map', run: () => { G.revealed.fill(1); updateMinimap(0, true); } },
+  { label: () => `Difficulty  ◀ ${DIFFICULTIES[dbg.diff].name} ▶  (reloads depth)`, run: () => { closeDebug(); setDifficulty(dbg.diff); unlockTier(dbg.diff); diffI = dbg.diff; loadLevel(G.level); }, lr: 'diff' },
+  { label: () => 'Wound the Archon (to 1 life in this form)', run: () => { if (G.boss && !G.boss.dead) G.boss.hp = 1; } },
   { label: () => 'Close', run: () => closeDebug() },
 ];
 function renderDebug() {
@@ -508,14 +577,18 @@ function renderDebug() {
 }
 function openDebug() {
   if (!G.player || !G.map) return;
-  dbg.depth = G.level; G.mode = 'debug'; show('debug'); renderDebug(); sfx('menu');
+  dbg.depth = G.level; dbg.diff = RUN.tier; G.mode = 'debug'; show('debug'); renderDebug(); sfx('menu');
 }
 function closeDebug() { G.mode = 'play'; show('debug', false); }
 function handleDebug() {
   if (In.pressed.debug || In.pressed.back || In.pressed.pause) { closeDebug(); return; }
   if (In.nav.up) { dbg.i = (dbg.i + DBG_ROWS.length - 1) % DBG_ROWS.length; sfx('menu'); renderDebug(); }
   if (In.nav.down) { dbg.i = (dbg.i + 1) % DBG_ROWS.length; sfx('menu'); renderDebug(); }
-  if (DBG_ROWS[dbg.i].lr) {
+  if (DBG_ROWS[dbg.i].lr === 'diff') {
+    const n = DIFFICULTIES.length;
+    if (In.nav.left) { dbg.diff = (dbg.diff + n - 1) % n; sfx('menu'); renderDebug(); }
+    if (In.nav.right) { dbg.diff = (dbg.diff + 1) % n; sfx('menu'); renderDebug(); }
+  } else if (DBG_ROWS[dbg.i].lr) {
     if (In.nav.left) { dbg.depth = dbg.depth > 1 ? dbg.depth - 1 : MAX_LEVEL; sfx('menu'); renderDebug(); }
     if (In.nav.right) { dbg.depth = dbg.depth < MAX_LEVEL ? dbg.depth + 1 : 1; sfx('menu'); renderDebug(); }
   }
@@ -532,12 +605,15 @@ window.__dbg = {
   key: () => { G.keyHeld = true; },
   god: () => { G.player.stats.maxHp = 99999; G.player.hp = 99999; },
   killRoom: () => { for (const e of [...G.enemies]) if (!e.dead && !e.isBoss) damageEnemy(e, 99999, 'myth'); },
-  loot: (n = 6) => { for (let i = 0; i < n; i++) spawnPickup('item', G.player.pos.x + 1, G.player.pos.z, rollLoot(G.level, G.player.path)); },
+  loot: (n = 6) => { for (let i = 0; i < n; i++) spawnPickup('item', G.player.pos.x + 1, G.player.pos.z, rollLoot(lootLevel(G.level), G.player.path)); },
   goto: (L) => { loadLevel(L); G.mode = 'play'; },
   town: () => { if (!G.map.isTown) { openPortalHere(); zoneTravel(enterTown); } },
   dust: (n = 500) => { G.run.dust += n; },
   start: (path = 'sword') => startRun(path),
   tp: (x, z) => { G.player.pos.set(x, 0, z); },
+  diff: (i) => { setDifficulty(i); diffI = i; },
+  arena: () => { loadLevel(MAX_LEVEL); G.mode = 'play'; const r = G.map.rooms[G.map.stairs]; G.player.pos.set(r.cx - 0.5, 0, r.cy + 3.5); },
+  win: () => showWin(),
   renderInventory,
 };
 

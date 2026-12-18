@@ -1,7 +1,7 @@
 // HUD, floating damage numbers, toasts, minimap, inventory and menu screens.
 import * as THREE from 'three';
 import { G } from './state.js';
-import { GEMS, PATHS, SCHOOL_NAME, PLAYER, GEM_TIERS } from './data.js';
+import { GEMS, PATHS, SCHOOL_NAME, PLAYER, GEM_TIERS, RUN, MAX_LEVEL } from './data.js';
 import { computeStats, spellDamage, weaponDamage } from './entities.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
@@ -74,7 +74,12 @@ export function updateHud() {
   const b = G.boss;
   const showBoss = b && b.active && !b.dead;
   $('bossBar').classList.toggle('show', !!showBoss);
-  if (showBoss) $('bossFill').style.width = `${Math.max(0, b.hp / b.maxHp * 100)}%`;
+  if (showBoss) {
+    $('bossFill').style.width = `${Math.max(0, b.hp / b.maxHp * 100)}%`;
+    const name = b.transT !== undefined ? '…' : b.name;
+    if ($('bossName').textContent !== name) $('bossName').textContent = name;
+    $('bossBar').classList.toggle('unbound', b.form === 2);
+  }
   $('hud').classList.toggle('lowhp', p.hp / s.maxHp < 0.3);
 }
 export function setLevelLabel(text) { $('lvl').textContent = text; }
@@ -149,6 +154,6 @@ export function renderPause() { document.querySelectorAll('#pause .opt').forEach
 export function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 export function renderRunStats(id) {
   const r = G.run, p = G.player;
-  $(id).innerHTML = `<div><span>Depth reached</span><b>${G.level} / 8</b></div><div><span>Path</span><b>${esc(PATHS[p.path].name)}</b></div>
-    <div><span>Enemies slain</span><b>${r.kills}</b></div><div><span>Time</span><b>${fmtTime((performance.now() - r.startTime) / 1000)}</b></div>`;
+  $(id).innerHTML = `<div><span>Depth reached</span><b>${G.level} / ${MAX_LEVEL}</b></div><div><span>Difficulty</span><b style="color:${RUN.diff.css}">${RUN.diff.name}</b></div><div><span>Path</span><b>${esc(PATHS[p.path].name)}</b></div>
+    <div><span>Magic dust</span><b>✦ ${r.dust ?? 0}</b></div><div><span>Enemies slain</span><b>${r.kills}</b></div><div><span>Time</span><b>${fmtTime((performance.now() - r.startTime) / 1000)}</b></div>`;
 }

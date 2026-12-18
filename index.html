@@ -58,6 +58,7 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
 <div id="classSel" class="screen">
   <h2>Choose your path</h2>
   <div class="hint">Rings and amulets of your path count toward Resonance — wear three to unlock its power.</div>
+  <div id="diffSel"></div>
   <div class="clsrow">
     <div class="cls" style="--c:#e2475a"><div class="emb"></div><h3>The Blade</h3><div class="role">Sword · close combat</div><ul><li>+30% sword damage</li><li>+30 max life</li><li>Resonance: third combo hit unleashes a shockwave</li></ul></div>
     <div class="cls" style="--c:#46c06a"><div class="emb"></div><h3>The Hunter</h3><div class="role">Bow · ranged combat</div><ul><li>+30% bow damage</li><li>+25% bow speed, arrows pierce</li><li>Resonance: triple shot</li></ul></div>
@@ -105,6 +106,17 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
 #bossBar .bn{font-family:Cinzel,serif;font-weight:800;color:#e8a0ff;text-shadow:0 2px 4px #000;margin-bottom:4px}
 #bossBar .bb{height:14px;border-radius:7px;background:#000a;border:2px solid #d040ff88;overflow:hidden}
 #bossFill{height:100%;background:linear-gradient(90deg,#7a10b0,#d040ff,#ff9aff);transition:width .2s}
+#bossBar.unbound .bn{color:#ff6a6a;letter-spacing:1px}
+#bossBar.unbound .bb{border-color:#ff2a3a99;box-shadow:0 0 18px #ff2a3a55}
+#bossBar.unbound #bossFill{background:linear-gradient(90deg,#14000a,#8a0018,#ff2a3a)}
+#diffBadge{font-family:Cinzel,serif;font-weight:800;font-size:12px;padding:3px 9px;border-radius:20px;border:1px solid currentColor;text-shadow:0 1px 2px #000;display:none}
+#diffBadge.show{display:inline-block}
+#diffSel{margin:-8px 0 22px;font-family:Cinzel,serif;font-size:20px;display:none;cursor:pointer;user-select:none}
+#diffSel.show{display:block}
+#diffSel b{color:var(--dc)}
+#diffSel .blurb{font-family:inherit;font-size:13px;opacity:.75;margin-top:4px;font-family:system-ui,sans-serif}
+#win .choices{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+#win .unlock{display:block;margin-top:10px;font-family:system-ui,sans-serif;font-size:15px;max-width:640px;margin-left:auto;margin-right:auto}
 #toasts{position:fixed;left:50%;bottom:104px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;z-index:15;pointer-events:none;width:min(640px,92vw)}
 .toast{background:var(--panel);border:1px solid #ffffff22;padding:7px 16px;border-radius:20px;font-weight:700;font-size:15px;animation:tin .25s ease-out;transition:opacity .5s,transform .5s;text-align:center}
 .toast.warn{border-color:#ff6a4a;color:#ffc0b0}
@@ -130,12 +142,12 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 </style>
 <div id="hud">
   <div id="bars">
-    <div class="pathrow"><span id="pathBadge">Blade</span><span id="keySlot" title="Gate key"></span><span id="dust" title="Magic dust">✦ 0</span></div>
+    <div class="pathrow"><span id="pathBadge">Blade</span><span id="diffBadge"></span><span id="keySlot" title="Gate key"></span><span id="dust" title="Magic dust">✦ 0</span></div>
     <div class="bar hp"><div id="hpFill"></div><span id="hpText"></span></div>
     <div class="bar mp"><div id="mpFill"></div><span id="mpText"></span></div>
   </div>
   <div id="lvl"></div>
-  <div id="bossBar"><div class="bn">The Fallen Archon</div><div class="bb"><div id="bossFill"></div></div></div>
+  <div id="bossBar"><div class="bn" id="bossName">The Fallen Archon</div><div class="bb"><div id="bossFill"></div></div></div>
   <canvas id="mini" width="192" height="192"></canvas>
   <div id="skills">
     <div class="sk" id="skSword"><span data-glyph="attack" class="glyph g-attack">A</span><b>Sword</b></div>
@@ -297,7 +309,7 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
   </div>
 </div>
 <div id="dead" class="screen"><h2>You have fallen</h2><div class="menu"><div class="runstats" id="deadStats"></div><div>Press <span data-glyph="confirm" class="glyph g-attack">A</span> to begin a new descent</div></div></div>
-<div id="win" class="screen"><h2>Heaven is cleansed</h2><p style="font-family:Cinzel,serif;font-size:18px;text-shadow:0 2px 6px #0008">The Fallen Archon is no more. Light returns to the halls above.</p><div class="menu"><div class="runstats" id="winStats"></div><div>Press <span data-glyph="confirm" class="glyph g-attack">A</span> to descend again</div></div></div>
+<div id="win" class="screen"><h2>Heaven is cleansed</h2><p style="font-family:Cinzel,serif;font-size:18px;text-shadow:0 2px 6px #0008" id="winText">The Fallen Archon is no more. Light returns to the halls above.</p><div class="menu"><div class="runstats" id="winStats"></div><div class="choices" id="winChoices"></div></div></div>
 <div id="debug" class="screen" style="background:#000a"><div class="menu"><h2>Debug</h2><div id="debugList"></div><div class="muted" style="margin-top:12px;font-size:14px">F2 / B closes · ◀ ▶ picks the depth</div></div></div>
 <div id="fade"></div>
 <div id="soundHint">Click or press a key to enable sound</div>

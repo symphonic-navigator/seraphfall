@@ -1,7 +1,7 @@
 // Gamepad-first inventory: a paper doll with sockets, a filterable bag grid, spatial d-pad navigation
 // and context-sensitive button hints.
 import { G } from './state.js';
-import { GEMS, PATHS, PLAYER, GEM_NUMERALS } from './data.js';
+import { GEMS, PATHS, PLAYER, GEM_NUMERALS, gemPower, RUN } from './data.js';
 import { computeStats, spellDamage, weaponDamage, dropItem } from './entities.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
@@ -175,8 +175,9 @@ function describe(it, equipped) {
     L.push(it.school === p.path ? '<span class="up">Your path — full effect, counts toward Resonance</span>' : `<span class="down">${esc(PATHS[it.school].name)} path — only half effect for you</span>`);
   } else if (it.kind === 'gem') {
     const g = GEMS[it.gem];
-    L.push(`In a weapon: <b>${g.w(it.t)}</b>`);
-    L.push(`In armor: <b>${g.a(it.t)}</b>`);
+    L.push(`In a weapon: <b>${g.w(gemPower(it))}</b>`);
+    L.push(`In armor: <b>${g.a(gemPower(it))}</b>`);
+    if (it.t >= 4) L.push(RUN.diff.awaken ? `<span class="up">Awakened by ${RUN.diff.name}: ${RUN.diff.awaken === 1 ? 'one tier' : `${RUN.diff.awaken} tiers`} stronger</span>` : '<span class="muted">Dormant: awakens on Nightmare and Judgement</span>');
   }
   return `<h4>${esc(it.name)} <small>${tag}${it.il ? ` · level ${it.il}` : ''}</small></h4>` + L.map((l) => `<div>${l}</div>`).join('');
 }
@@ -188,7 +189,7 @@ function renderDetail() {
     const g = S.pending, def = GEMS[g.gem];
     if (f.kind === 'sock') {
       const where = SOCKETS.find((s) => s.k === f.slot && s.i === f.i).label;
-      html = `<h4>Socket ${esc(g.name)} into ${where}</h4><div><b>${f.slot === 'armor' ? def.a(g.t) : def.w(g.t)}</b></div>` +
+      html = `<h4>Socket ${esc(g.name)} into ${where}</h4><div><b>${f.slot === 'armor' ? def.a(gemPower(g)) : def.w(gemPower(g))}</b></div>` +
         (f.gem ? `<div class="down">Replaces and destroys ${esc(f.gem.name)}</div>` : '<div class="muted">Empty socket</div>');
     }
   } else if (S.mode === 'ring') {
