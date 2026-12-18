@@ -19,18 +19,29 @@ Any static file server works. Click once (or press a key) to enable sound; brows
 
 ## Features
 
-- **8 depths, 3 biomes:** Cellars (1–3), Hell (4–6), Corrupted Heaven (7–8). Cleared halls in heaven are cleansed and turn from violet to gold.
+- **8 depths, 3 biomes:** Cellars (1–3), Hell (4–6), Corrupted Heaven (7–8). Cleared halls in heaven are cleansed and turn from violet to gold. Each depth is a 128 × 128 tile map with 19–26 rooms and extra loops.
 - **Key, gate and guardians:** each depth has a Keybearer elite carrying the key to the sealed gate of the exit hall. Inside, the stairs (or portal) stay sealed until every **crowned guardian** in that hall is dead. Depth 8 is the boss arena.
-- **Combat:** 3-hit sword combo, bow (right stick aims, soft auto-aim), Mythic Burst (area spell, mythic damage), heal, dodge roll with i-frames.
+- **Combat:** 3-hit melee combo, bow (right stick aims, soft auto-aim), Mythic Burst (area spell, mythic damage), heal, dodge roll with i-frames.
+- **Weapons:** the main hand takes a **sword** or an **axe** (Blade, Hunter) or a **wand** (Mystic); the off hand a **bow** (Blade, Hunter) or a **spellbook** (Mystic). The axe hits about 30 % harder per blow (higher alpha strike), the sword keeps about 7 % more damage per second. The wand fires arcane bolts and sets the Mystic's spell power, so a Mystic grows by finding better wands. The spellbook adds spell damage, casts **Arcane Nova** (a knock-back ring around you) and has two sockets whose gems empower spells.
+- **Character levels:** enemies give XP (more for tougher kinds, elites and deeper depths). You start at level 1 and reach level 4 by about depth 6. Each level-up restores life and mana and offers one choice: more life, more damage of your path, or more capacity (armor for the Blade, mana for Hunter and Mystic).
 - **Paths:** Blade, Hunter or Mystic. Rings and amulets belong to a school. Wearing three of your own path unlocks **Resonance**: a shockwave, a triple shot or splitting bursts.
-- **Gems:** Ruby, Sapphire, Emerald, Topaz and Amethyst in three tiers (Chipped, Flawless, Perfect), plus a fourth, **Seraphic**, that only the Altar of Chance grants. Sockets: 1 in the sword, 1 in the bow, 3 in the armor. A gem does something different in a weapon than in armor.
-- **Living enemies:** 5 archetypes reskinned per biome. They wander, see and hear you and alert their friends. Patrols move between rooms, and hunting packs come for you if you linger.
+- **Gems:** Ruby, Sapphire, Emerald, Topaz and Amethyst in three tiers (Chipped, Flawless, Perfect), plus a fourth, **Seraphic**, that only the Altar of Chance grants. Sockets: 1 in each weapon, 2 in the spellbook, 3 in the armor. A gem does something different in a weapon, in armor and in a spellbook. Socketed gems show their tier (I–IV) on the paper doll.
+- **Side chambers:** every depth branches off its main route into optional chambers (3 at depth 1, up to 6 in heaven). Each is guarded by a **named elite** and pays out a chest once cleared.
+- **Named elites:** tougher, larger enemies with a name and epithet per biome ("Grimwald the Unbowed", "Azkhar the Flayer", "Seraphiel of the Hollow Choir") and 1–3 affixes: Swift, Mighty, Stoneskin, Spellwarded, Regenerating, Searing (burning aura), Blinking (teleports next to you), Volatile (bursts into a ring of bolts on death) and Packleader (brings a pack). Their name plate shows the affixes; they drop 1–2 items rolled one depth deeper. A few also roam the main halls from depth 2 on (purple on the minimap).
+- **Secret rooms:** now and then a wall is crumbling: look for cracks and trickling dust. Break it with the sword (3 hits, the combo finisher counts double), arrows or one Mythic Burst to find a hidden chamber with a chest, an extra item and magic dust. In heaven, a secret chamber is a sanctuary the corruption never reached.
+- **Living enemies:** 5 archetypes reskinned per biome, tuned tougher, harder-hitting and faster than in early builds. They wander, see and hear you and alert their friends. Patrols move between rooms, and hunting packs come for you if you linger.
 - **Boss:** The Fallen Archon, with 3 phases of bullet rings, spirals, ground strikes, charges and summons.
 - **Town (Emberhold):** open a town portal anywhere it is safe. Stand still for 3 seconds; taking damage, moving or attacking breaks it, and it won't open while enemies are hunting you nearby. The depth stays exactly as you left it, and the portal stays open until you go deeper.
   - **Fountain of Renewal:** refills life and mana, once per depth.
   - **Altar of Sacrifice:** give up unwanted items for magic dust (✦). Gems are worth the most.
   - **Altar of Chance:** offer dust for a random gem. Three offerings with better odds the more you give. It never grants more than one tier above what the dungeon drops at your deepest depth (Cellars: Chipped, Hell: Flawless, Heaven: Perfect), and that top tier is rare (1.5 % / 5 %).
-- **Roguelike:** permadeath and no XP. You progress through loot only.
+- **3D props:** generated models for the chests (one per biome: wooden, rusted iron, marble and gold), whose lids swing open on their hinges when you touch them, the cellar wall torches, the hell and heaven braziers, and every pickup: swords, bows, armour, rings, amulets, gems (tinted per type), the key and life/mana potions. If a model fails to load, the old primitive shape stands in.
+- **Omens (level modifiers):** every depth rolls random omens, shown under the depth name and in the arrival banner (hover a chip for details). Depth 1 gets one, deeper depths one or two curses, often with a blessing on top. The boss arena has none, and omens never follow you into town.
+  - Curses: **Volatile Dead** (corpses explode, chain reactions included), **Lights Out** (darkness, only your own light), **Frenzy** (faster, more aggressive enemies), **Ironhide** (tougher enemies, more loot), **The Horde** (extra swarmer packs), **Brood** (warriors and brutes split into swarmers), **Crumbling Vaults / Ember Rain / Wrath from Above** (falling debris while you fight, it hurts enemies too), **Bloodless** (no life orbs, more mana orbs).
+  - Mixed: **Glass Cannon** (deal and take 50% more damage).
+  - Blessings: **Bloodthirst** (kills heal), **Arcane Tide** (triple mana regen, cheaper spells), **Quicksilver** (faster movement and dodge), **Treasure Hoard** (2.5x item drops).
+  - Add `?mods=volatile,darkness` to the URL to force omens on every depth, or `?mods=off` to disable them.
+- **Roguelike:** permadeath. You progress through loot and four character levels.
 - **Painted dungeons:** hand-painted floor and wall textures per biome, mapped in world space so the pattern runs seamlessly across tiles. Add `?tex=a`, `?tex=b` or `?tex=off` to the URL to compare variants or the old flat look.
 
 ## Controls
@@ -39,8 +50,8 @@ Any static file server works. Click once (or press a key) to enable sound; brows
 |---|---|---|
 | Move | Left stick | WASD |
 | Aim | Right stick | Arrow keys |
-| Sword | A | J |
-| Bow | X / RT | K |
+| Sword / axe (Mystic: wand bolts, hold) | A | J |
+| Bow (Mystic: Arcane Nova) | X / RT | K |
 | Mythic Burst | Y | L |
 | Heal | LB | H / Q |
 | Dodge | B / LT | Space |
@@ -63,27 +74,33 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `index.html` | UI shell (HUD, menus, inventory, debug) and the import map |
 | `js/main.js` | Game loop, camera, level flow, corruption/cleansing, modes, debug menu |
 | `js/dungeon.js` | Level generator, flow field and pathfinding, level meshes |
+| `js/branches.js` | Side chambers and secret rooms (post-pass on the generated map), crumbling walls |
+| `js/elites.js` | Named elites: names, affixes, name plates, behaviour, loot |
 | `js/entities.js` | Player, enemy AI, patrols, hunters, projectiles, loot, chests, boss |
 | `js/inventory.js` | Paper-doll inventory with sockets and filters |
+| `js/modifiers.js` | Omens: the random per-depth modifiers, their hooks and HUD chips |
 | `js/town.js` | Town hub: layout and props, fountain, Altar of Sacrifice and Altar of Chance |
-| `js/data.js` | All tuning: biomes, enemies, items, gems, paths |
+| `js/data.js` | All tuning: biomes, enemies, XP and level-up choices, weapons, items, gems, paths |
 | `js/textures.js` | Biome floor/wall textures, world-space UVs, flat-colour fallback |
 | `js/ui.js`, `gfx.js`, `models.js`, `input.js`, `audio.js`, `state.js` | HUD, rendering helpers, primitive models, input, audio, shared state |
 | `music/`, `sfx/` | Audio |
 | `assets/textures/` | Floor and wall textures per biome (colour + normal map), see its README |
-| `assets/props/` | 3D props (GLB) |
+| `assets/props/` | Source of the cellar chest (GLB) |
+| `assets/models/` | Game-ready props: `<name>.glb` plus `<name>.json` (the same GLB as base64, which the claude.ai artifact sandbox can load) |
+| `js/assets.js` | Loads the models, turns them into outlined toon meshes, hands out clones |
+| `tools/models/` | `split_chest.py` (Blender: cut a chest into base + hinged lid), `pack.sh` (shrink a GLB and write both files) |
 | `tools/textures/process.py` | Makes raw texture renders seamless and derives normal maps (`uv run`) |
 
 ## Debugging
 
-`F2` opens the debug menu: restore life, god mode, jump to any depth, give key, spawn loot, give 500 magic dust, open a town portal, kill all enemies and reveal the map. In the console, `window.__dbg` (`god()`, `goto(n)`, `loot()`, `killRoom()`, `key()`, `tp(x, z)`, `town()`, `dust(n)`) and `window.__G` (game state) are available.
+`F2` opens the debug menu: restore life, god mode, gain 500 XP, jump to any depth, give key, spawn loot, give 500 magic dust, open a town portal, kill all enemies, reroll the depth's omens and reveal the map. In the console, `window.__dbg` (`god()`, `goto(n)`, `xp(n)`, `loot()`, `killRoom()`, `key()`, `tp(x, z)`, `town()`, `dust(n)`, `mods('volatile', 'darkness')`, `elite()` (named elite next to you), `secrets()` and `branches()` (where they are), `props()` for a chest and one of every pickup around you) and `window.__G` (game state) are available.
 
 ## Credits
 
 - Design and direction: Chris Tidesson (Tidesson Communications)
 - Code: written with Claude (Anthropic)
 - Music and sound effects: generated with [ElevenLabs](https://elevenlabs.io) (town theme: ElevenLabs Music v2.5)
-- Textures and 3D props: generated with [Higgsfield](https://higgsfield.ai)
+- Textures and 3D props: generated with [Higgsfield](https://higgsfield.ai) (props: Nano Banana concept art, then Tripo image-to-3D)
 - Engine: [three.js](https://threejs.org) (MIT)
 
 ## License

@@ -60,9 +60,9 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
   <div class="hint">Rings and amulets of your path count toward Resonance — wear three to unlock its power.</div>
   <div id="diffSel"></div>
   <div class="clsrow">
-    <div class="cls" style="--c:#e2475a"><div class="emb"></div><h3>The Blade</h3><div class="role">Sword · close combat</div><ul><li>+30% sword damage</li><li>+30 max life</li><li>Resonance: third combo hit unleashes a shockwave</li></ul></div>
-    <div class="cls" style="--c:#46c06a"><div class="emb"></div><h3>The Hunter</h3><div class="role">Bow · ranged combat</div><ul><li>+30% bow damage</li><li>+25% bow speed, arrows pierce</li><li>Resonance: triple shot</li></ul></div>
-    <div class="cls" style="--c:#5b8cff"><div class="emb"></div><h3>The Mystic</h3><div class="role">Magic · mythic damage</div><ul><li>+30% mythic spell damage</li><li>+40 mana, much faster mana regen, cheaper spells</li><li>Resonance: bursts split into three more</li></ul></div>
+    <div class="cls" style="--c:#e2475a"><div class="emb"></div><h3>The Blade</h3><div class="role">Sword or axe · close combat</div><ul><li>+30% melee damage</li><li>+30 max life</li><li>Resonance: third combo hit unleashes a shockwave</li></ul></div>
+    <div class="cls" style="--c:#46c06a"><div class="emb"></div><h3>The Hunter</h3><div class="role">Bow · ranged combat, sword or axe</div><ul><li>+30% bow damage</li><li>+25% bow speed, arrows pierce</li><li>Resonance: triple shot</li></ul></div>
+    <div class="cls" style="--c:#5b8cff"><div class="emb"></div><h3>The Mystic</h3><div class="role">Wand and spellbook · mythic damage</div><ul><li>Spell power grows with your wand</li><li>Spellbook: Arcane Nova, 2 gem sockets</li><li>+30% mythic spell damage</li><li>+40 mana, much faster mana regen, cheaper spells</li><li>Resonance: bursts split into three more</li></ul></div>
   </div>
   <div class="hint" style="margin-top:26px">◀ ▶ to choose · <span data-glyph="confirm" class="glyph g-attack">A</span> to descend</div>
 </div>
@@ -81,7 +81,13 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
 .bar.mp{height:14px}.bar.mp>div{background:linear-gradient(180deg,#8ac0ff,var(--mp) 50%,#1a4ab0)}
 .bar span{position:absolute;inset:0;font-size:13px;font-weight:800;display:grid;place-items:center;text-shadow:0 1px 2px #000}
 .bar.mp span{font-size:11px}
+#xpBar{height:6px;border-radius:3px;background:#0009;border:1px solid #ffffff25;overflow:hidden}
+#xpFill{height:100%;width:0;background:linear-gradient(90deg,#b08020,#ffe27a);transition:width .3s}
+#xpBar.ready{box-shadow:0 0 10px #ffd860}
 #lvl{position:absolute;top:16px;left:50%;transform:translateX(-50%);font-family:Cinzel,serif;font-weight:800;font-size:15px;color:var(--gold2);text-shadow:0 2px 4px #000;white-space:nowrap}
+#mods{position:absolute;top:40px;left:50%;transform:translateX(-50%);display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:min(560px,60vw);pointer-events:auto}
+.mod{font:800 12px 'Alegreya Sans',sans-serif;padding:2px 9px;border-radius:12px;background:#000a;border:1px solid #ff6a4a99;color:#ffc0b0;text-shadow:0 1px 2px #000;white-space:nowrap;cursor:help}
+.mod.boon{border-color:#f2c04899;color:var(--gold2)}.mod.mixed{border-color:#c35cff99;color:#f0c8ff}
 #mini{position:absolute;right:16px;top:14px;width:min(176px,26vw);height:auto;aspect-ratio:1;background:#0007;border:2px solid var(--line);border-radius:10px}
 #skills{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:10px}
 .sk{position:relative;width:64px;height:64px;border-radius:14px;background:var(--panel);border:2px solid #ffffff30;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;--cd:0}
@@ -138,15 +144,17 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 #fade.on{opacity:1}
 #soundHint{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:40;background:#f2c048;color:#1a1008;font-weight:800;padding:6px 14px;border-radius:16px;display:none;cursor:pointer;pointer-events:auto;font-size:14px}
 #soundHint.show{display:block}
-@media(max-width:700px){.sk{width:52px;height:52px}#skills{gap:6px}#invHint{display:none}#lvl{top:auto;bottom:84px;font-size:13px}}
+@media(max-width:700px){.sk{width:52px;height:52px}#skills{gap:6px}#invHint{display:none}#lvl{top:auto;bottom:84px;font-size:13px}#mods{top:auto;bottom:108px}}
 </style>
 <div id="hud">
   <div id="bars">
     <div class="pathrow"><span id="pathBadge">Blade</span><span id="diffBadge"></span><span id="keySlot" title="Gate key"></span><span id="dust" title="Magic dust">✦ 0</span></div>
     <div class="bar hp"><div id="hpFill"></div><span id="hpText"></span></div>
     <div class="bar mp"><div id="mpFill"></div><span id="mpText"></span></div>
+    <div id="xpBar" title="Experience"><div id="xpFill"></div></div>
   </div>
   <div id="lvl"></div>
+  <div id="mods"></div>
   <div id="bossBar"><div class="bn" id="bossName">The Fallen Archon</div><div class="bb"><div id="bossFill"></div></div></div>
   <canvas id="mini" width="192" height="192"></canvas>
   <div id="skills">
@@ -189,6 +197,12 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 .gnode{position:absolute;transform:translate(-50%,-50%)}
 .sock{display:block;width:20px;height:20px;transform:rotate(45deg);border-radius:4px;background:#000a;border:2px solid #ffffff55;cursor:pointer}
 .sock.full{background:var(--c);border-color:#fff8;box-shadow:0 0 10px var(--c)}
+.sock{display:grid;place-items:center}
+.sock i{transform:rotate(-45deg);font:800 10px/1 Cinzel,serif;font-style:normal;color:#fff;text-shadow:0 0 3px #000,0 1px 2px #000}
+.sock.full.t3{box-shadow:0 0 14px var(--c)}.sock.full.t4{border-color:#fff;box-shadow:0 0 8px #fff,0 0 18px var(--c)}
+.gnode{display:flex;gap:12px}
+.sockline{display:inline-flex;align-items:center;gap:6px}.sockline i{font:800 11px Cinzel,serif;font-style:normal;color:#fff;background:var(--c);border-radius:4px;padding:1px 5px;box-shadow:0 0 6px var(--c)}
+#stats .lvlrow{color:var(--gold2)}
 .sock.target{border-color:var(--gold);animation:pulse 1s ease-in-out infinite}
 .focus.sock,.sock.focus{outline:3px solid #fff;outline-offset:3px;animation:none}
 .slot.focus .tile,.cell.focus{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold),0 0 22px #f2c04877;background:#f2c04818}
@@ -207,6 +221,9 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 .ic.gem.t2{transform:rotate(45deg) scale(.88)}.ic.gem.t3{transform:rotate(45deg) scale(1);box-shadow:0 0 16px var(--c)}.ic.gem.t4{transform:rotate(45deg) scale(1.08);box-shadow:0 0 10px #fff,0 0 22px var(--c);outline:2px solid #fff8}
 .ic.sword{background:linear-gradient(135deg,transparent 42%,#dfe6ee 43% 57%,transparent 58%)}
 .ic.bow{border:4px solid #c89a5a;border-left-color:transparent;border-radius:50%;background:none}
+.ic.axe{background:linear-gradient(135deg,transparent 46%,#8a5a34 47% 55%,transparent 56%),radial-gradient(circle at 70% 30%,#d8dde4 0 32%,transparent 33%)}
+.ic.wand{background:linear-gradient(135deg,transparent 46%,#6a4a7a 47% 55%,transparent 56%),radial-gradient(circle at 76% 24%,#e8d8ff 0 12%,#b88aff 13% 22%,transparent 23%)}
+.ic.tome{background:linear-gradient(90deg,#7a3a2a 0 18%,#f2e6c8 19% 86%,#7a3a2a 87%);border-radius:3px;transform:scale(.8,.95)}
 .ic.armor{background:#9aa8b8;border-radius:6px 6px 14px 14px}
 .ic.ring{border:4px solid #ffd65a;border-radius:50%;background:none;transform:scale(.8)}
 .ic.amulet{border:4px solid #ffd65a;border-radius:50%/60% 60% 40% 40%;background:radial-gradient(circle at 50% 70%,#ff9ad8 0 30%,transparent 31%)}
@@ -288,6 +305,16 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 #altarHints span{cursor:pointer}
 </style>
 <div id="altar" class="screen"><div class="menu"><h2 id="altarTitle">Altar</h2><div id="altarSub"></div><div id="altarDust"></div><div id="altarList"></div><div id="altarHints"></div></div></div>
+<style>
+#levelup{background:radial-gradient(ellipse at center,#3a2a0899,#000c);z-index:23}
+#levelup h2{color:var(--gold2);font-size:clamp(34px,6vw,58px);text-shadow:0 0 24px #f2c04888}
+#levelup .sub{font-family:Cinzel,serif;margin:6px 0 20px;opacity:.9}
+#lvlCards{display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
+.lvc{width:200px;padding:18px 16px;border-radius:16px;background:var(--panel);border:2px solid #ffffff30;cursor:pointer}
+.lvc h3{color:var(--gold);font-size:20px;margin-bottom:8px}.lvc p{margin:0;font-size:16px}.lvc small{display:block;margin-top:8px;opacity:.6}
+.lvc.sel{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold),0 0 26px #f2c04877;background:#2a2010ee}
+</style>
+<div id="levelup" class="screen"><h2 id="lvlTitle">Level up</h2><div class="sub">Choose one blessing. Life and mana are restored.</div><div id="lvlCards"></div><div class="hint" style="margin-top:22px">◀ ▶ to choose · <span data-glyph="confirm" class="glyph g-attack">A</span> to take it</div></div>
 <div id="pause" class="screen" style="background:#0009">
   <div class="menu">
     <h2>Paused</h2>
@@ -298,8 +325,8 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
     <div class="opt">Abandon run</div>
     <div class="muted" style="font-size:13px;margin-top:6px">Keyboard anytime: , and . change music volume · M toggles music</div>
     <div class="controls">
-      <span><span data-glyph="attack" class="glyph g-attack">A</span></span><span>Sword (tap for 3-hit combo)</span>
-      <span><span data-glyph="bow" class="glyph g-bow">X</span></span><span>Bow (hold to keep firing, right stick aims)</span>
+      <span><span data-glyph="attack" class="glyph g-attack">A</span></span><span>Sword or axe (tap for 3-hit combo) · Mystic: wand bolts (hold)</span>
+      <span><span data-glyph="bow" class="glyph g-bow">X</span></span><span>Bow (hold to keep firing, right stick aims) · Mystic: Arcane Nova</span>
       <span><span data-glyph="spell" class="glyph g-spell">Y</span></span><span>Mythic Burst — mythic damage area spell</span>
       <span><span data-glyph="heal" class="glyph g-heal">LB</span></span><span>Heal</span>
       <span><span data-glyph="dodge" class="glyph g-dodge">B</span></span><span>Dodge roll (invulnerable)</span>
@@ -315,7 +342,7 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 <div id="soundHint">Click or press a key to enable sound</div>
 
 <canvas id="c"></canvas>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js"}}</script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

@@ -1,16 +1,21 @@
 // Seraphfall — main loop, level flow, camera, lighting and screen state machine.
 import * as THREE from 'three';
 import { G } from './state.js';
-import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN, DIFFICULTIES, RUN, unlockedTier, unlockTier, lootLevel } from './data.js';
+import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN, LEVEL_CHOICES, makeWeapon, makeArmor, makeJewel, makeGem, DIFFICULTIES, RUN, unlockedTier, unlockTier, lootLevel } from './data.js';
 import { generate, buildLevel, computeFlow, W, H } from './dungeon.js';
 import { forgetSurface } from './textures.js';
+import { updateBranches } from './branches.js';
+import { updateElites, makeElite } from './elites.js';
+import { loadAssets } from './assets.js';
 import { initParticles, updateParticles, clearParticles, updateTelegraphs, clearTelegraphs, updateFlashes, clearFlashes, spawnParticles } from './gfx.js';
 import {
   createPlayer, updatePlayer, spawnEnemiesForLevel, updateEnemies, updateProjs, updatePickups, updateChests,
-  updateDoors, spawnBoss, updateBoss, damageEnemy, spawnPickup, spawnPatrols, updateHunters,
+  updateDoors, spawnChest, spawnBoss, updateBoss, damageEnemy, spawnPickup, spawnPatrols, updateHunters,
+  gainXp, applyLevelChoice,
 } from './entities.js';
 import { poll, In, CAM_YAW } from './input.js';
 import { generateTown, buildTown, townArrival, makeTownPortal, useFountain, fountainUsed, animateTown, openAltar, handleAltarInput } from './town.js';
+import { rollModifiers, populateModifiers, applyModifierEnv, updateModifiers, modSummary, modDescriptions, setModifiers } from './modifiers.js';
 import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioState, VOL, setVol } from './audio.js';
 import {
   updateHud, updateNums, clearNums, toast, showBanner, setLevelLabel, updateGlyphs, updateMinimap,
@@ -160,7 +165,7 @@ function startRun(path) {
   G.deepest = 1; G.fountainUsed = new Set();
   G.plight.color.set(PATHS[path].color).lerp(new THREE.Color(0xffffff), 0.6);
   $('hud').classList.add('show');
-  $('pathBadge').textContent = PATHS[path].name;
+  $('pathBadge').textContent = PATHS[path].name; delete $('skSword').dataset.k;
   $('pathBadge').style.background = PATHS[path].css;
   loadLevel(1);
   G.mode = 'play';
@@ -200,6 +205,7 @@ function applyLighting(b) {
   G.sun.color.set(b.sun); G.sun.intensity = b.sunI;
   G.plight.intensity = b.plightI;
   applyAtmosphere(b.id === 'heaven' ? (G._corrK ?? 0) : 1);
+  applyModifierEnv();
 }
 function placePlayer(x, z) {
   const p = G.player;
@@ -323,6 +329,7 @@ function loadLevel(L) {
   G.map = map; G.level = L; G.biome = biomeFor(L);
   G.keyHeld = false; G.boss = null; G.bossActive = false; G._corrK = 0; G._bossCleansed = false;
   G.revealed = new Uint8Array(W * H);
+  rollModifiers(L, map.isBoss);
   const built = buildLevel(map);
   G.built = built; G.levelGroup = built.group; G.doors = built.doors;
   scene.add(built.group);
@@ -338,13 +345,16 @@ function loadLevel(L) {
   if (b.id === 'heaven') st.cleanseT = 99;
   spawnEnemiesForLevel();
   spawnPatrols();
+  populateModifiers();
   G.hunt = null;
   if (map.isBoss) spawnBoss(map.rooms[map.stairs]);
   computeFlow(p.pos.x, p.pos.z);
   setTrack(b.music);
   const name = map.isBoss ? 'The Archon’s Sanctum' : b.title;
   setLevelLabel(levelLabel());
-  showBanner(name, (L === MAX_LEVEL ? `Depth ${L} — the final trial` : `Depth ${L} of ${MAX_LEVEL}`) + diffTag());
+  const omens = modSummary();
+  showBanner(name, (L === MAX_LEVEL ? `Depth ${L} — the final trial` : `Depth ${L} of ${MAX_LEVEL}`) + diffTag() + (omens ? `  ·  ${omens}` : ''));
+  modDescriptions().forEach((m, i) => setTimeout(() => toast(m.text, m.kind === 'boon' ? 'gold' : 'warn'), 3400 + i * 900));
   if (L === 1) setTimeout(() => toast('Find the Keybearer, take the key, open the sealed gate.'), 1800);
   if (b.id === 'heaven' && L === 7) setTimeout(() => toast('Heaven lies corrupted. Clear each hall to cleanse it.', 'gold'), 1800);
   updateMinimap(0, true);
@@ -437,6 +447,7 @@ function loop(now) {
       break;
     case 'play': updatePlay(dt); break;
     case 'inv': handleInventoryInput(); break;
+    case 'levelup': handleLevelUp(); break;
     case 'pause':
       if (In.nav.up) { pauseSel.i = (pauseSel.i + 4) % 5; renderPause(); sfx('menu'); }
       if (In.nav.down) { pauseSel.i = (pauseSel.i + 1) % 5; renderPause(); sfx('menu'); }
@@ -501,8 +512,11 @@ function updatePlay(dt) {
   updatePickups(gdt);
   updateChests(gdt);
   updateDoors(gdt);
+  updateBranches(gdt);
+  updateElites(gdt);
   updateTelegraphs(gdt);
   updateCorruption(gdt);
+  updateModifiers(gdt);
   updateMinimap(dt);
   // stairs
   const map = G.map;
@@ -515,6 +529,8 @@ function updatePlay(dt) {
     } else if (d > 2.5) G._sealWarned = false;
     if (!sealed && d < 0.9) nextLevel();
   }
+  // pending level-up: pause for the choice
+  if (p.levelUps > 0 && !p.dead && G.mode === 'play') { openLevelUp(); return; }
   // death / victory
   if (p.dead && p.deadT > 1.6) {
     G.mode = 'dead'; renderRunStats('deadStats'); show('dead'); $('hud').classList.remove('show');
@@ -556,17 +572,48 @@ function updateVisuals(dt) {
   if (G.map.isTown) animateTown(t);
 }
 
+// ---------------------------------------------------------------- level-up choice
+const lvlSel = { i: 0 };
+function renderLevelUp() {
+  const p = G.player, ch = LEVEL_CHOICES[p.path];
+  $('lvlTitle').textContent = `Level ${p.lvl + 1}`;
+  $('lvlCards').innerHTML = ch.map((c, i) => `<div class="lvc ${i === lvlSel.i ? 'sel' : ''}" data-i="${i}"><h3>${c.name}</h3><p>${c.text}</p>${p.picks[c.id] ? `<small>taken ${p.picks[c.id]}×</small>` : ''}</div>`).join('');
+}
+function openLevelUp() {
+  G.mode = 'levelup'; lvlSel.i = 0; lvlSel.t0 = performance.now(); renderLevelUp(); show('levelup'); sfx('victory');
+}
+function chooseLevel() {
+  const p = G.player, c = LEVEL_CHOICES[p.path][lvlSel.i];
+  applyLevelChoice(c.id);
+  show('levelup', false); G.mode = 'play'; sfx('confirm');
+  toast(`${c.name}: ${c.text}`, 'gold');
+  showBanner(`Level ${p.lvl}`, `${c.name} — ${c.text}`);
+}
+function handleLevelUp() {
+  const n = LEVEL_CHOICES[G.player.path].length;
+  if (In.nav.left || In.nav.up) { lvlSel.i = (lvlSel.i + n - 1) % n; sfx('menu'); renderLevelUp(); }
+  if (In.nav.right || In.nav.down) { lvlSel.i = (lvlSel.i + 1) % n; sfx('menu'); renderLevelUp(); }
+  // short grace period so a combat button mash can't pick by accident
+  if (In.pressed.confirm && performance.now() - lvlSel.t0 > 700) chooseLevel();
+}
+addEventListener('click', (e) => {
+  const c = e.target.closest('#lvlCards .lvc'); if (!c || G.mode !== 'levelup') return;
+  if (lvlSel.i === +c.dataset.i) chooseLevel(); else { lvlSel.i = +c.dataset.i; renderLevelUp(); }
+});
+
 // ---------------------------------------------------------------- debug menu (F2)
 const dbg = { i: 0, depth: 1, diff: 0 };
 const DBG_ROWS = [
   { label: () => 'Restore life & mana', run: () => { const p = G.player; p.dead = false; p.deadT = 0; p.hp = p.stats.maxHp; p.mana = p.stats.maxMana; p.model.body.rotation.x = 0; toast('Life and mana restored'); } },
   { label: () => `God mode: ${G.god ? 'ON' : 'off'}`, run: () => { G.god = !G.god; } },
   { label: () => `Go to depth  ◀ ${dbg.depth} ▶`, run: () => { closeDebug(); loadLevel(dbg.depth); }, lr: true },
+  { label: () => 'Gain 500 XP', run: () => { gainXp(500); } },
   { label: () => 'Give gate key', run: () => { G.keyHeld = true; toast('Key added', 'gold'); } },
   { label: () => 'Spawn 6 random items', run: () => window.__dbg.loot(6) },
   { label: () => 'Kill all enemies on this depth', run: () => window.__dbg.killRoom() },
   { label: () => 'Give 500 magic dust', run: () => { G.run.dust += 500; toast('+500 magic dust', 'gold'); } },
   { label: () => 'Open a town portal here', run: () => { closeDebug(); if (!G.map.isTown) { openPortalHere(); zoneTravel(enterTown); } } },
+  { label: () => 'Reroll level omens', run: () => { rollModifiers(G.level, G.map.isBoss); applyLighting(G.biome); toast(modSummary() || 'No omens', 'gold'); } },
   { label: () => 'Reveal whole map', run: () => { G.revealed.fill(1); updateMinimap(0, true); } },
   { label: () => `Difficulty  ◀ ${DIFFICULTIES[dbg.diff].name} ▶  (reloads depth)`, run: () => { closeDebug(); setDifficulty(dbg.diff); unlockTier(dbg.diff); diffI = dbg.diff; loadLevel(G.level); }, lr: 'diff' },
   { label: () => 'Wound the Archon (to 1 life in this form)', run: () => { if (G.boss && !G.boss.dead) G.boss.hp = 1; } },
@@ -609,12 +656,27 @@ window.__dbg = {
   goto: (L) => { loadLevel(L); G.mode = 'play'; },
   town: () => { if (!G.map.isTown) { openPortalHere(); zoneTravel(enterTown); } },
   dust: (n = 500) => { G.run.dust += n; },
+  xp: (n = 500) => gainXp(n),
   start: (path = 'sword') => startRun(path),
   tp: (x, z) => { G.player.pos.set(x, 0, z); },
   diff: (i) => { setDifficulty(i); diffI = i; },
   arena: () => { loadLevel(MAX_LEVEL); G.mode = 'play'; const r = G.map.rooms[G.map.stairs]; G.player.pos.set(r.cx - 0.5, 0, r.cy + 3.5); },
   win: () => showWin(),
+  elite: () => makeElite(G.player.pos.x + 2, G.player.pos.z, null, G.level),
+  secrets: () => (G.map.cracks || []).map((c) => ({ x: c.tiles[0][0], z: c.tiles[0][1], broken: c.broken, room: c.room })),
+  branches: () => G.map.rooms.filter((r) => r.branch).map((r) => ({ id: r.id, kind: r.branch, x: r.cx, z: r.cy })),
+  // model showcase: a chest and one of every pickup around the player, none collected until you walk off
+  props: () => {
+    const p = G.player.pos;
+    spawnChest({ cx: p.x, cy: p.z, id: -1 }); const c = G.chests.at(-1); c.x = p.x + 1.6; c.z = p.z - 1.0; c.g.position.set(c.x, 0, c.z);
+    const L = G.level;
+    const items = [makeWeapon('sword', L), makeWeapon('bow', L), makeArmor(L), makeJewel('ring', L, 'magic'), makeJewel('amulet', L, 'sword'), makeGem(L), makeGem(L)];
+    const kinds = [['hp'], ['mana'], ['key'], ...items.map((it) => ['item', it])];
+    kinds.forEach(([k, it], i) => { const a = -0.6 + i * 0.42; const pk = spawnPickup(k, p.x + Math.cos(a) * 2.3 - 0.4, p.z + Math.sin(a) * 2.3 + 0.6, it); pk.armed = false; pk.x = pk.mesh.position.x; pk.z = pk.mesh.position.z; });
+  },
+  mods: (...ids) => { setModifiers(ids); applyLighting(G.biome); return G.mods; },
   renderInventory,
 };
 
-init();
+// props are optional: start after they load, or after 12 s with procedural fallbacks
+Promise.race([loadAssets(), new Promise((r) => setTimeout(r, 12000))]).then(init);

@@ -1,8 +1,8 @@
 // Gamepad-first inventory: a paper doll with sockets, a filterable bag grid, spatial d-pad navigation
 // and context-sensitive button hints.
 import { G } from './state.js';
-import { GEMS, PATHS, PLAYER, GEM_NUMERALS, gemPower, RUN } from './data.js';
-import { computeStats, spellDamage, weaponDamage, dropItem } from './entities.js';
+import { GEMS, PATHS, PLAYER, GEM_NUMERALS, GEM_TIERS, WEAPONS, isWeapon, canEquip, gemPower, RUN } from './data.js';
+import { computeStats, spellDamage, weaponDamage, weaponSpeed, dropItem } from './entities.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
 import { toast, glyph } from './ui.js';
@@ -11,37 +11,51 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // ---------------------------------------------------------------- model
+const KIND_NAME = { sword: 'Sword', axe: 'Axe', wand: 'Wand', bow: 'Bow', tome: 'Spellbook', armor: 'Armor', ring: 'Ring', amulet: 'Amulet', gem: 'Gem' };
 const SLOTS = [
-  { key: 'amulet', label: 'Amulet', x: 50, y: 8 },
-  { key: 'bow', label: 'Bow', x: 15, y: 34 },
-  { key: 'armor', label: 'Armor', x: 50, y: 42, big: true },
-  { key: 'sword', label: 'Sword', x: 85, y: 34 },
-  { key: 'ring1', label: 'Ring', x: 20, y: 86 },
-  { key: 'ring2', label: 'Ring', x: 80, y: 86 },
+  { key: 'amulet', label: () => 'Amulet', x: 50, y: 8 },
+  { key: 'off', label: () => (G.player.path === 'magic' ? 'Spellbook' : 'Bow'), x: 15, y: 34 },
+  { key: 'armor', label: () => 'Armor', x: 50, y: 42, big: true },
+  { key: 'main', label: () => (G.player.path === 'magic' ? 'Wand' : 'Weapon'), x: 85, y: 34 },
+  { key: 'ring1', label: () => 'Ring', x: 20, y: 86 },
+  { key: 'ring2', label: () => 'Ring', x: 80, y: 86 },
 ];
-const GEM_NODES = { bow: { x: 15, y: 62 }, sword: { x: 85, y: 62 } };
-const SLOT_FILTER = { sword: 2, bow: 2, armor: 3, ring1: 4, ring2: 4, amulet: 4 };
+const GEM_NODES = { off: { x: 15, y: 62 }, main: { x: 85, y: 62 } };
+const SLOT_FILTER = { main: 2, off: 2, armor: 3, ring1: 4, ring2: 4, amulet: 4 };
 const FILTERS = [
   { label: 'All', test: () => true },
   { label: 'Upgrades', test: (it) => isUpgrade(it) },
-  { label: 'Weapons', test: (it) => it.kind === 'sword' || it.kind === 'bow' },
+  { label: 'Weapons', test: (it) => isWeapon(it) },
   { label: 'Armor', test: (it) => it.kind === 'armor' },
   { label: 'Jewelry', test: (it) => it.kind === 'ring' || it.kind === 'amulet' },
   { label: 'Gems', test: (it) => it.kind === 'gem' },
 ];
-const SOCKETS = [
-  { k: 'sword', i: 0, label: 'Sword' }, { k: 'bow', i: 0, label: 'Bow' },
-  { k: 'armor', i: 0, label: 'Armor I' }, { k: 'armor', i: 1, label: 'Armor II' }, { k: 'armor', i: 2, label: 'Armor III' },
-];
+// every socket the player currently has, in paper-doll order
+const ROMAN = ['I', 'II', 'III'];
+function sockets() {
+  const e = G.player.eq, out = [];
+  for (const k of ['main', 'off', 'armor']) {
+    const n = e[k].gems.length, name = k === 'armor' ? 'Armor' : KIND_NAME[e[k].kind];
+    for (let i = 0; i < n; i++) out.push({ k, i, label: n > 1 ? `${name} ${ROMAN[i]}` : name });
+  }
+  return out;
+}
+// what a gem does in a given slot: weapon, armor or spellbook
+const gemText = (g, slot) => (slot === 'armor' ? GEMS[g.gem].a(gemPower(g)) : G.player.eq[slot]?.kind === 'tome' ? GEMS[g.gem].b(gemPower(g)) : GEMS[g.gem].w(gemPower(g)));
+const dps = (it) => it.dmg * (WEAPONS[it.kind]?.spd ?? 1);
+const XP_NEXT = (p) => [0, 550, 1800, 3900][p.lvl];
 const S = { filter: 0, focus: 'slot:armor', mode: 'browse', pending: null };
 
 const eq = () => G.player.eq;
-const offPath = (it) => (it.kind === 'ring' || it.kind === 'amulet') && it.school !== G.player.path;
+const offPath = (it) => ((it.kind === 'ring' || it.kind === 'amulet') && it.school !== G.player.path) || !canEquip(it, G.player.path);
 
 export function isUpgrade(it) {
   const p = G.player, e = p.eq;
   switch (it.kind) {
-    case 'sword': case 'bow': return it.dmg > e[it.kind].dmg;
+    case 'sword': case 'axe': case 'wand': case 'bow':
+      if (!canEquip(it, p.path)) return false;
+      return dps(it) > dps(e[WEAPONS[it.kind].slot]);
+    case 'tome': return canEquip(it, p.path) && it.power > (e.off.power ?? 0);
     case 'armor': return it.armor > e.armor.armor;
     case 'ring': {
       if (it.school !== p.path) return false;
@@ -49,7 +63,7 @@ export function isUpgrade(it) {
       return rs.some((r) => !r || r.school !== p.path || r.power < it.power);
     }
     case 'amulet': return it.school === p.path && (!e.amulet || e.amulet.school !== p.path || e.amulet.power < it.power);
-    case 'gem': return SOCKETS.some((s) => { const g = e[s.k].gems[s.i]; return !g || g.t < it.t; });
+    case 'gem': return sockets().some((s) => { const g = e[s.k].gems[s.i]; return !g || g.t < it.t; });
   }
   return false;
 }
@@ -76,14 +90,16 @@ export function icon(it, big) {
 }
 function mainStat(it) {
   if (!it) return '';
-  if (it.kind === 'sword' || it.kind === 'bow') return `${it.dmg}`;
+  if (it.kind === 'tome') return `+${it.power}%`;
+  if (isWeapon(it)) return `${it.dmg}`;
   if (it.kind === 'armor') return `${it.armor}`;
   if (it.kind === 'ring' || it.kind === 'amulet') return `+${it.power}%`;
   if (it.kind === 'gem') return GEM_NUMERALS[it.t - 1];
   return '';
 }
+// socketed gems show their tier (I-IV) right on the diamond
 function gemDiamond(g, key, cls = '') {
-  return `<span class="sock ${g ? 'full' : ''} ${cls}" data-key="${key}" ${g ? `style="--c:${GEMS[g.gem].css}"` : ''}></span>`;
+  return `<span class="sock ${g ? `full t${g.t}` : ''} ${cls}" data-key="${key}" ${g ? `style="--c:${GEMS[g.gem].css}" title="${GEM_TIERS[g.t - 1]} ${GEMS[g.gem].name}"` : ''}>${g ? `<i>${GEM_NUMERALS[g.t - 1]}</i>` : ''}</span>`;
 }
 const isTarget = (key) => S.mode === 'socket' && key.startsWith('sock:');
 
@@ -108,9 +124,9 @@ export function renderInventory() {
     const ringTarget = S.mode === 'ring' && (sl.key === 'ring1' || sl.key === 'ring2') ? 'target' : '';
     return `<div class="slot ${sl.big ? 'big' : ''} ${it ? '' : 'emptyslot'} ${it && offPath(it) ? 'off' : ''} ${ringTarget}" data-key="slot:${sl.key}" style="left:${sl.x}%;top:${sl.y}%">
       <div class="tile">${it ? icon(it, true) : ''}<b class="stat">${mainStat(it)}</b>${armorSocks}</div>
-      <div class="cap">${sl.label}</div></div>`;
+      <div class="cap">${sl.label()}</div></div>`;
   }).join('') + Object.entries(GEM_NODES).map(([k, n]) =>
-    `<div class="gnode" style="left:${n.x}%;top:${n.y}%">${gemDiamond(e[k].gems[0], `sock:${k}:0`, isTarget('sock:') ? 'target' : '')}</div>`).join('');
+    `<div class="gnode" style="left:${n.x}%;top:${n.y}%">${e[k].gems.map((g, i) => gemDiamond(g, `sock:${k}:${i}`, isTarget('sock:') ? 'target' : '')).join('')}</div>`).join('');
 
   // bag grid (always 16 cells)
   const items = visibleBag();
@@ -126,9 +142,12 @@ export function renderInventory() {
 
   // stats
   const dr = Math.round(s.armor / (s.armor + 60) * 100);
+  const mainName = KIND_NAME[e.main.kind], hit = weaponDamage('main');
+  const offCell = e.off.kind === 'tome' ? `<div><span>Nova</span><b>${Math.round(spellDamage() * PLAYER.novaMul)}</b></div>` : `<div><span>Arrow</span><b>${Math.round(weaponDamage('off'))}</b></div>`;
   $('stats').innerHTML = `
+    <div class="wide lvlrow"><span>Level ${p.lvl}${p.lvl >= 4 ? ' (max)' : ''}</span><b>${p.lvl >= 4 ? `${p.xp} XP` : `${p.xp} / ${XP_NEXT(p)} XP`}</b></div>
     <div><span>Life</span><b>${s.maxHp}</b></div><div><span>Mana</span><b>${s.maxMana}</b></div><div><span>Armor</span><b>${s.armor} <small>${dr}%</small></b></div>
-    <div><span>Sword</span><b>${Math.round(weaponDamage('sword'))}</b></div><div><span>Arrow</span><b>${Math.round(weaponDamage('bow'))}</b></div><div><span>Burst</span><b>${Math.round(spellDamage())}</b></div>
+    <div><span>${mainName}</span><b>${Math.round(hit)} <small>${Math.round(hit * weaponSpeed('main') / (e.main.kind === 'wand' ? PLAYER.boltCd : PLAYER.swordTime))}/s</small></b></div>${offCell}<div><span>Burst</span><b>${Math.round(spellDamage())}</b></div>
     <div class="wide res ${s.resonant ? 'on' : ''}"><span>Resonance of ${esc(PATHS[p.path].name)}</span><b>${s.resonance}/3${s.resonant ? ' — active' : ''}</b></div>`;
 
   ensureFocus();
@@ -158,15 +177,26 @@ function focusedThing() {
 }
 
 function delta(v, ref, unit = '') {
-  const d = v - ref;
+  const d = Math.round((v - ref) * 10) / 10;
   return `<span class="${d > 0 ? 'up' : d < 0 ? 'down' : 'muted'}">${d > 0 ? '+' : ''}${d}${unit}</span>`;
 }
 function describe(it, equipped) {
   const p = G.player, e = p.eq, L = [];
-  const tag = { sword: 'Sword', bow: 'Bow', armor: 'Armor', ring: 'Ring', amulet: 'Amulet', gem: 'Gem' }[it.kind];
-  if (it.kind === 'sword' || it.kind === 'bow') {
-    L.push(`Damage <b>${it.dmg}</b> ${equipped ? '' : delta(it.dmg, e[it.kind].dmg) + ' <span class="muted">vs equipped</span>'}`);
-    L.push(`<span class="muted">1 socket${equipped ? '' : ' · your socketed gem moves over when you equip'}</span>`);
+  const tag = KIND_NAME[it.kind];
+  const usable = canEquip(it, p.path);
+  if (it.kind === 'tome') {
+    const cur = e.off;
+    L.push(`<b>+${it.power}%</b> spell damage ${equipped || cur.kind !== 'tome' ? '' : delta(it.power, cur.power, '%') + ' <span class="muted">vs equipped</span>'}`);
+    L.push('<span class="muted">Off hand · X / K casts Arcane Nova · 2 sockets, gems here empower your spells</span>');
+  } else if (isWeapon(it)) {
+    const cur = e[WEAPONS[it.kind].slot], cmp = !equipped && usable && cur.kind !== 'tome';
+    const per = (x) => Math.round(dps(x) * 10) / 10;
+    L.push(`Damage per hit <b>${it.dmg}</b> ${cmp ? delta(it.dmg, cur.dmg) : ''}`);
+    if (it.kind !== 'bow') L.push(`Damage per second (relative) <b>${per(it)}</b> ${cmp ? delta(per(it), per(cur)) : ''}`);
+    if (it.kind === 'axe') L.push('<span class="muted">Axe: slower, heavier blows. Higher alpha strike, slightly less damage per second than a sword.</span>');
+    if (it.kind === 'sword') L.push('<span class="muted">Sword: quick strikes. Slightly more damage per second than an axe.</span>');
+    if (it.kind === 'wand') L.push(`<span class="muted">Fires arcane bolts and powers your Mythic Burst (${Math.round(it.dmg * PLAYER.wandSpell)} base)</span>`);
+    L.push(`<span class="muted">${it.gems.length} socket${it.gems.length > 1 ? 's' : ''}${equipped || !usable ? '' : ' · your socketed gems move over when you equip'}</span>`);
   } else if (it.kind === 'armor') {
     L.push(`Armor <b>${it.armor}</b> ${equipped ? '' : delta(it.armor, e.armor.armor) + ' <span class="muted">vs equipped</span>'}`);
     L.push(`<span class="muted">3 sockets${equipped ? '' : ' · your socketed gems move over when you equip'}</span>`);
@@ -175,10 +205,17 @@ function describe(it, equipped) {
     L.push(it.school === p.path ? '<span class="up">Your path — full effect, counts toward Resonance</span>' : `<span class="down">${esc(PATHS[it.school].name)} path — only half effect for you</span>`);
   } else if (it.kind === 'gem') {
     const g = GEMS[it.gem];
+    L.push(`Tier <b>${GEM_NUMERALS[it.t - 1]}</b> · ${GEM_TIERS[it.t - 1]}`);
     L.push(`In a weapon: <b>${g.w(gemPower(it))}</b>`);
     L.push(`In armor: <b>${g.a(gemPower(it))}</b>`);
+    if (p.path === 'magic') L.push(`In a spellbook: <b>${g.b(gemPower(it))}</b>`);
     if (it.t >= 4) L.push(RUN.diff.awaken ? `<span class="up">Awakened by ${RUN.diff.name}: ${RUN.diff.awaken === 1 ? 'one tier' : `${RUN.diff.awaken} tiers`} stronger</span>` : '<span class="muted">Dormant: awakens on Nightmare and Judgement</span>');
   }
+  if (equipped && it.gems && it.gems.some(Boolean)) {
+    const slot = isWeapon(it) ? WEAPONS[it.kind].slot : 'armor';
+    for (const g of it.gems) if (g) L.push(`<span class="sockline" style="--c:${GEMS[g.gem].css}"><i>${GEM_NUMERALS[g.t - 1]}</i> ${esc(g.name)}: <b>${gemText(g, slot)}</b></span>`);
+  }
+  if (!usable) L.push(`<span class="down">${esc(PATHS[p.path].name)}s can't use this. Sacrifice it at the altar for magic dust.</span>`);
   return `<h4>${esc(it.name)} <small>${tag}${it.il ? ` · level ${it.il}` : ''}</small></h4>` + L.map((l) => `<div>${l}</div>`).join('');
 }
 
@@ -188,15 +225,19 @@ function renderDetail() {
   if (S.mode === 'socket') {
     const g = S.pending, def = GEMS[g.gem];
     if (f.kind === 'sock') {
-      const where = SOCKETS.find((s) => s.k === f.slot && s.i === f.i).label;
-      html = `<h4>Socket ${esc(g.name)} into ${where}</h4><div><b>${f.slot === 'armor' ? def.a(gemPower(g)) : def.w(gemPower(g))}</b></div>` +
-        (f.gem ? `<div class="down">Replaces and destroys ${esc(f.gem.name)}</div>` : '<div class="muted">Empty socket</div>');
+      const where = sockets().find((s) => s.k === f.slot && s.i === f.i).label;
+      html = `<h4>Socket ${esc(g.name)} (${GEM_NUMERALS[g.t - 1]}) into ${where}</h4><div><b>${gemText(g, f.slot)}</b></div>` +
+        (f.gem ? `<div class="${f.gem.t >= g.t ? 'down' : 'muted'}">Replaces and destroys ${esc(f.gem.name)} (tier ${GEM_NUMERALS[f.gem.t - 1]}: ${gemText(f.gem, f.slot)})${f.gem.t > g.t ? ' — a higher tier!' : f.gem.t === g.t ? ' — same tier' : ''}</div>` : '<div class="muted">Empty socket</div>');
     }
   } else if (S.mode === 'ring') {
     const it = S.pending;
     if (f.kind === 'slot' && f.item) html = `<h4>Replace ${esc(f.item.name)}?</h4><div>${esc(it.name)} <b>+${it.power}%</b> ${delta(it.power, f.item.power, '%')}</div><div class="muted">The old ring goes back into your bag.</div>`;
   } else if (f.kind === 'bag' && f.item) html = describe(f.item, false);
   else if (f.kind === 'slot') html = f.item ? describe(f.item, true) : `<h4>${f.slot.startsWith('ring') ? 'Ring' : 'Amulet'} slot</h4><div class="muted">Empty — press the button below to see what fits.</div>`;
+  else if (f.kind === 'sock') {
+    const where = sockets().find((s) => s.k === f.slot && s.i === f.i)?.label ?? '';
+    html = f.gem ? `<h4>${esc(f.gem.name)} <small>tier ${GEM_NUMERALS[f.gem.t - 1]} · ${where}</small></h4><div><b>${gemText(f.gem, f.slot)}</b></div>` : `<h4>Empty socket <small>${where}</small></h4>`;
+  }
   else if (f.kind === 'empty') html = '<div class="muted">Empty bag slot. Loot drops from enemies and chests.</div>';
   $('detail').innerHTML = html;
 }
@@ -256,10 +297,12 @@ function useBagItem(it) {
   const p = G.player, e = p.eq;
   const idx = p.bag.indexOf(it);
   const replaceInBag = (old) => { if (old) p.bag[idx] = old; else p.bag.splice(idx, 1); };
-  if (it.kind === 'sword' || it.kind === 'bow' || it.kind === 'armor') {
-    const old = e[it.kind];
+  if (!canEquip(it, p.path)) { toast(`${PATHS[p.path].name}s can't use a ${KIND_NAME[it.kind].toLowerCase()}`); sfx('nomana'); return; }
+  if (isWeapon(it) || it.kind === 'armor') {
+    const slot = isWeapon(it) ? WEAPONS[it.kind].slot : 'armor';
+    const old = e[slot];
     for (let i = 0; i < it.gems.length; i++) if (!it.gems[i] && old.gems[i]) { it.gems[i] = old.gems[i]; old.gems[i] = null; }
-    e[it.kind] = it; replaceInBag(old); S.focus = `slot:${it.kind}`;
+    e[slot] = it; replaceInBag(old); S.focus = `slot:${slot}`;
     finish(`Equipped ${it.name}`);
   } else if (it.kind === 'amulet') {
     const old = e.amulet; e.amulet = it; replaceInBag(old); S.focus = 'slot:amulet'; finish(`Equipped ${it.name}`);
@@ -275,7 +318,7 @@ function useBagItem(it) {
     S.mode = 'socket'; S.pending = it;
     // suggest: first empty socket, else the weakest gem
     let best = null, bs = 1e9;
-    for (const s of SOCKETS) { const g = e[s.k].gems[s.i]; const sc = g ? g.t * 10 : -1; if (sc < bs) { bs = sc; best = s; } }
+    for (const s of sockets()) { const g = e[s.k].gems[s.i]; const sc = g ? g.t * 10 : -1; if (sc < bs) { bs = sc; best = s; } }
     S.focus = `sock:${best.k}:${best.i}`;
     sfx('menu'); renderInventory();
   }
