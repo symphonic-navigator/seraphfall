@@ -89,7 +89,11 @@ export const PATHS = {
 export const SCHOOL_NAME = { sword: 'the Blade', bow: 'the Hunt', magic: 'Arcana' };
 
 // ---------------------------------------------------------------- gems
-export const GEM_TIERS = ['Chipped', 'Flawless', 'Perfect'];
+export const GEM_TIERS = ['Chipped', 'Flawless', 'Perfect', 'Seraphic'];
+export const GEM_NUMERALS = ['I', 'II', 'III', 'IV'];
+export const MAX_GEM_TIER = 4; // tier 4 (Seraphic) only comes from the Altar of Chance
+// best gem tier the dungeon itself can drop at a depth
+export const dropTierFor = (L) => (L <= 3 ? 1 : L <= 6 ? 2 : 3);
 export const GEMS = {
   ruby:     { name: 'Ruby', css: '#ff3a52', hex: 0xff3a52,
     w: (t) => `+${10 * t}% weapon damage`, a: (t) => `+${15 * t} max life` },
@@ -127,9 +131,10 @@ export function makeJewel(kind, il, school) {
     : Math.round((10 + 4 * il) * rand(0.85, 1.15));
   return { id: nextId(), kind, il, school, power, name: `${kind === 'ring' ? 'Ring' : 'Amulet'} of ${SCHOOL_NAME[school]}` };
 }
-export function makeGem(il) {
-  let t = il <= 3 ? 1 : il <= 6 ? 2 : 3;
+export function makeGem(il, forceTier) {
+  let t = dropTierFor(il);
   if (t > 1 && Math.random() < 0.3) t--;
+  if (forceTier) t = forceTier;
   const gem = pick(Object.keys(GEMS));
   return { id: nextId(), kind: 'gem', gem, t, il, name: `${GEM_TIERS[t - 1]} ${GEMS[gem].name}` };
 }
@@ -158,3 +163,37 @@ export const PLAYER = {
   healCost: 28, healFrac: 0.35,
   bagSize: 16,
 };
+
+// ---------------------------------------------------------------- town
+// Town portal, Fountain of Renewal, Altar of Sacrifice (items -> dust), Altar of Chance (dust -> gem).
+export const TOWN = {
+  portalChannel: 3.0,      // seconds standing still to open a town portal
+  portalAlertRange: 16,    // no portal while an alerted enemy is this close
+  // dust per sacrificed item: base + perLevel * item level; gems by tier
+  dust: {
+    sword: [4, 2], bow: [4, 2], armor: [5, 2.4], ring: [5, 2.5], amulet: [7, 3],
+    gem: [0, 12, 30, 70, 160],
+  },
+  // Altar of Chance stakes. Odds are relative to the best tier the dungeon drops at your deepest depth:
+  //   capChance: one tier above that (the cap; Seraphic in heaven)
+  //   topChance: the best dungeon tier; the rest is one tier lower
+  stakes: [
+    { name: 'Small offering', cost: 40, capChance: 0, topChance: 0.25 },
+    { name: 'Generous offering', cost: 110, capChance: 0.015, topChance: 0.55 },
+    { name: 'Grand offering', cost: 260, capChance: 0.05, topChance: 0.75 },
+  ],
+};
+export function dustValue(it) {
+  if (it.kind === 'gem') return TOWN.dust.gem[it.t] || 0;
+  const d = TOWN.dust[it.kind]; if (!d) return 0;
+  return Math.round(d[0] + d[1] * (it.il || 1));
+}
+// Roll a gem tier for a stake. `deepest` = deepest depth reached this run.
+export function rollGambleTier(stake, deepest) {
+  const top = dropTierFor(deepest);
+  const cap = Math.min(MAX_GEM_TIER, top + 1);
+  const r = Math.random();
+  if (r < stake.capChance) return cap;
+  if (r < stake.capChance + stake.topChance) return top;
+  return Math.max(1, top - 1);
+}

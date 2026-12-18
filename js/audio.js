@@ -15,7 +15,7 @@ export function setVol(k, v) {
 export const AudioState = { unlocked: false, muted: false };
 
 export function initAudio() {
-  for (const name of ['cellar', 'hell', 'heaven']) {
+  for (const name of ['cellar', 'hell', 'heaven', 'town']) {
     const a = new Audio(`music/${name}.mp3`);
     a.loop = true; a.preload = 'auto'; a.volume = 0;
     tracks[name] = { el: a, vol: 0, target: 0 };
