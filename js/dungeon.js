@@ -450,7 +450,7 @@ function makePillar(biome, x, y) {
 }
 export function makeTorch() {
   const g = new THREE.Group();
-  g.add(part(GEO.cyl, toonC(0x4a3020), 0.05, 0.4, 0.05, 0, 0, 0, false));
+  g.add(part(GEO.cyl, texMat('town', 'bark', { color: 0x9a8070, flat: 0x4a3020, uv: 'mesh', repeat: [0.5, 0.5] }), 0.05, 0.4, 0.05, 0, 0, 0, false));
   const f = new THREE.Mesh(GEO.cone, basicC(0xffa030)); f.scale.set(0.12, 0.3, 0.12); f.position.y = 0.32; g.add(f);
   const f2 = new THREE.Mesh(GEO.cone, basicC(0xfff0a0)); f2.scale.set(0.06, 0.18, 0.06); f2.position.y = 0.3; g.add(f2);
   g.userData.flame = f;
@@ -471,8 +471,12 @@ export function makeBrazier(gold) {
 function makeStairs(biome) {
   const g = new THREE.Group();
   const hole = new THREE.Mesh(GEO.plane, basicC(0x000000)); hole.scale.set(2.2, 1, 2.2); hole.position.y = 0.015; g.add(hole);
+  const flat = biome.id === 'hell' ? 0x4a1c14 : 0x8a7050;
+  const step = biome.id === 'heaven'
+    ? texMat('heaven', 'floor', { color: 0xd8d0c0, flat, scale: 0.5 })
+    : texMat(biome.tex?.set ?? biome.id, 'cap', { color: 0xc8c0b8, flat, scale: 0.6 });
   for (let i = 0; i < 4; i++) {
-    const s = part(GEO.box, toonC(biome.id === 'hell' ? 0x4a1c14 : 0x8a7050), 2.0, 0.12, 0.45, 0, -0.06 - i * 0.18, -0.8 + i * 0.45, false);
+    const s = part(GEO.box, step, 2.0, 0.12, 0.45, 0, -0.06 - i * 0.18, -0.8 + i * 0.45, false);
     g.add(s);
   }
   const glow = new THREE.Mesh(GEO.ring, basicC(biome.accent, 0.8, true)); glow.scale.setScalar(1.5); glow.position.y = 0.03; g.add(glow);
