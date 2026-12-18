@@ -4,6 +4,8 @@ import { G } from './state.js';
 import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN, LEVEL_CHOICES, makeWeapon, makeArmor, makeJewel, makeGem } from './data.js';
 import { generate, buildLevel, computeFlow, W, H } from './dungeon.js';
 import { forgetSurface } from './textures.js';
+import { updateBranches } from './branches.js';
+import { updateElites, makeElite } from './elites.js';
 import { loadAssets } from './assets.js';
 import { initParticles, updateParticles, clearParticles, updateTelegraphs, clearTelegraphs, updateFlashes, clearFlashes, spawnParticles } from './gfx.js';
 import {
@@ -443,6 +445,8 @@ function updatePlay(dt) {
   updatePickups(gdt);
   updateChests(gdt);
   updateDoors(gdt);
+  updateBranches(gdt);
+  updateElites(gdt);
   updateTelegraphs(gdt);
   updateCorruption(gdt);
   updateModifiers(gdt);
@@ -582,6 +586,9 @@ window.__dbg = {
   xp: (n = 500) => gainXp(n),
   start: (path = 'sword') => startRun(path),
   tp: (x, z) => { G.player.pos.set(x, 0, z); },
+  elite: () => makeElite(G.player.pos.x + 2, G.player.pos.z, null, G.level),
+  secrets: () => (G.map.cracks || []).map((c) => ({ x: c.tiles[0][0], z: c.tiles[0][1], broken: c.broken, room: c.room })),
+  branches: () => G.map.rooms.filter((r) => r.branch).map((r) => ({ id: r.id, kind: r.branch, x: r.cx, z: r.cy })),
   // model showcase: a chest and one of every pickup around the player, none collected until you walk off
   props: () => {
     const p = G.player.pos;

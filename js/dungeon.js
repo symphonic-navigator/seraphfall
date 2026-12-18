@@ -4,6 +4,7 @@ import { G } from './state.js';
 import { rand, randi, pick, biomeFor, MAX_LEVEL } from './data.js';
 import { toon, toonC, basicC, GEO, part } from './gfx.js';
 import { texturesEnabled, surfaceTextures, applySurface, texMat } from './textures.js';
+import { carveBranches, buildCracks } from './branches.js';
 import { getModel } from './assets.js';
 
 // 128 x 128 tiles: four times the area of the original 64 x 64 depths.
@@ -162,7 +163,9 @@ function tryGenerate(L) {
 
   rooms[start].cleared = true; rooms[start].start = true;
   rooms[stairs].stairs = true;
-  return { L, W, H, grid, roomId, rooms, start, stairs, keyRoom, doorTiles, doorSet, isBoss };
+  const map = { L, W, H, grid, roomId, rooms, start, stairs, keyRoom, doorTiles, doorSet, isBoss };
+  carveBranches(map); // optional side chambers and secret rooms (js/branches.js)
+  return map;
 }
 
 // ---------------------------------------------------------------- queries
@@ -316,7 +319,7 @@ export function buildLevel(map) {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const t = g[y * W + x];
     if (t === T.FLOOR || t === T.PILLAR) floors[rid[y * W + x] >= 0 ? rid[y * W + x] : nReg - 1].push([x, y]);
-    else if (t === T.WALL) {
+    else if (t === T.WALL && !map.crackSet?.has(y * W + x)) { // crumbling walls are built by branches.js
       // walls between the camera (+x,+z) and the floor are kept low so they don't hide the action
       const f = (X, Y) => X >= 0 && Y >= 0 && X < W && Y < H && g[Y * W + X] !== T.WALL && g[Y * W + X] !== T.VOID;
       const front = (f(x - 1, y) || f(x, y - 1) || f(x - 1, y - 1)) && !f(x + 1, y) && !f(x, y + 1);
@@ -346,6 +349,8 @@ export function buildLevel(map) {
     const cap = inst(capGeo, mats[r].cap, walls[r], false, false);
     if (cap) for (let i = 0; i < walls[r].length; i++) { const [x, y] = walls[r][i]; m4.makeTranslation(x, 1.62, y); cap.setMatrixAt(i, m4); }
   }
+
+  buildCracks(map, group, mats, biome);
 
   // pillars
   const decor = [];
