@@ -27,6 +27,7 @@ Any static file server works. Click once (or press a key) to enable sound; brows
 - **Living enemies:** 5 archetypes reskinned per biome. They wander, see and hear you and alert their friends. Patrols move between rooms, and hunting packs come for you if you linger.
 - **Boss:** The Fallen Archon, with 3 phases of bullet rings, spirals, ground strikes, charges and summons.
 - **Roguelike:** permadeath and no XP. You progress through loot only.
+- **Painted dungeons:** hand-painted floor and wall textures per biome, mapped in world space so the pattern runs seamlessly across tiles. Add `?tex=a`, `?tex=b` or `?tex=off` to the URL to compare variants or the old flat look.
 
 ## Controls
 
@@ -58,8 +59,12 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `js/entities.js` | Player, enemy AI, patrols, hunters, projectiles, loot, chests, boss |
 | `js/inventory.js` | Paper-doll inventory with sockets and filters |
 | `js/data.js` | All tuning: biomes, enemies, items, gems, paths |
+| `js/textures.js` | Biome floor/wall textures, world-space UVs, flat-colour fallback |
 | `js/ui.js`, `gfx.js`, `models.js`, `input.js`, `audio.js`, `state.js` | HUD, rendering helpers, primitive models, input, audio, shared state |
 | `music/`, `sfx/` | Audio |
+| `assets/textures/` | Floor and wall textures per biome (colour + normal map), see its README |
+| `assets/props/` | 3D props (GLB) |
+| `tools/textures/process.py` | Makes raw texture renders seamless and derives normal maps (`uv run`) |
 
 ## Debugging
 
@@ -70,6 +75,7 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 - Design and direction: Chris Tidesson (Tidesson Communications)
 - Code: written with Claude (Anthropic)
 - Music and sound effects: generated with [ElevenLabs](https://elevenlabs.io)
+- Textures and 3D props: generated with [Higgsfield](https://higgsfield.ai)
 - Engine: [three.js](https://threejs.org) (MIT)
 
 ## License

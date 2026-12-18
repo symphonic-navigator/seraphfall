@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { G } from './state.js';
 import { biomeFor, MAX_LEVEL, PATHS, rollLoot } from './data.js';
 import { generate, buildLevel, computeFlow, W, H } from './dungeon.js';
+import { forgetSurface } from './textures.js';
 import { initParticles, updateParticles, clearParticles, updateTelegraphs, clearTelegraphs, updateFlashes, clearFlashes, spawnParticles } from './gfx.js';
 import {
   createPlayer, updatePlayer, spawnEnemiesForLevel, updateEnemies, updateProjs, updatePickups, updateChests,
@@ -103,7 +104,7 @@ function startRun(path) {
 function disposeLevel() {
   if (G.levelGroup) {
     scene.remove(G.levelGroup);
-    if (G.built) for (const m of G.built.mats) { m.floor.dispose(); m.wall.dispose(); m.cap.dispose(); }
+    if (G.built) for (const m of G.built.mats) { for (const k of ['floor', 'wall', 'cap']) { forgetSurface(m[k]); m[k].dispose(); } }
     G.levelGroup.traverse((o) => { if (o.isInstancedMesh) o.dispose(); });
   }
   G.enemies = []; G.projs = []; G.pickups = []; G.chests = []; G.doors = [];

@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { G } from './state.js';
 import { rand, randi, pick, biomeFor, MAX_LEVEL } from './data.js';
 import { toon, toonC, basicC, GEO, part } from './gfx.js';
+import { texturesEnabled, surfaceTextures, applySurface } from './textures.js';
 
 export const W = 64, H = 64;
 export const T = { VOID: 0, FLOOR: 1, WALL: 2, PILLAR: 3 };
@@ -276,11 +277,21 @@ export function buildLevel(map) {
   const mats = []; // per region: { floor, wall, cap }
   const corrupted = biome.id === 'heaven';
   const pal = corrupted ? biome.corrupt : biome;
-  const regionMats = (isCorr) => ({
-    floor: toon(isCorr ? pal.corridor : pal.floor),
-    wall: toon(pal.wall),
-    cap: toon(biome.id === 'heaven' ? 0x6a2a6a : biome.id === 'hell' ? 0x5a2418 : 0xa88a64),
-  });
+  const textured = texturesEnabled && !!biome.tex;
+  const tint = textured && biome.tex.tint; // undefined for heaven: the palette itself tints the marble
+  const regionMats = (isCorr) => {
+    const fFlat = isCorr ? pal.corridor : pal.floor;
+    const m = {
+      floor: toon(tint ? (isCorr ? tint.corridor : tint.floor) : fFlat),
+      wall: toon(tint ? tint.wall : pal.wall),
+      cap: toon(biome.id === 'heaven' ? 0x6a2a6a : biome.id === 'hell' ? 0x5a2418 : 0xa88a64),
+    };
+    if (textured) {
+      applySurface(m.floor, surfaceTextures(biome.id, 'floor', biome.tex.floor), fFlat);
+      applySurface(m.wall, surfaceTextures(biome.id, 'wall', biome.tex.wall), pal.wall);
+    }
+    return m;
+  };
   const nReg = map.rooms.length + 1; // last = corridors
   for (let i = 0; i < nReg; i++) mats.push(regionMats(i === nReg - 1));
 
@@ -313,7 +324,9 @@ export function buildLevel(map) {
     const im = new THREE.InstancedMesh(geo, mat, list.length);
     list.forEach(([x, y], i) => {
       m4.makeTranslation(x, 0, y); im.setMatrixAt(i, m4);
-      const v = colorVar ? (((x + y) & 1) ? 0.94 : 1.0) * (0.92 + Math.random() * 0.1) : 0.9 + Math.random() * 0.12;
+      const v = textured
+        ? (colorVar ? 0.95 + Math.random() * 0.07 : 0.93 + Math.random() * 0.08)
+        : colorVar ? (((x + y) & 1) ? 0.94 : 1.0) * (0.92 + Math.random() * 0.1) : 0.9 + Math.random() * 0.12;
       im.setColorAt(i, c.setRGB(v, v, v));
     });
     im.receiveShadow = receive; im.castShadow = !colorVar;
