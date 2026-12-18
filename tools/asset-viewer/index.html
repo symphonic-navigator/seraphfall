@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Seraphfall – Treasure Chest 3D Test</title>
+<meta name="claude:search" content="A 3D viewer comparing two AI-generated treasure chest models side by side for an isometric browser game. Orbit, zoom, switch between toon and PBR shading and an isometric game camera. A golden Greek-styled wooden chest with a lion-head lock and gems.">
+<style>
+  html,body{margin:0;height:100%;background:#16120e;color:#f3e6c8;font-family:Georgia,serif;overflow:hidden}
+  #wrap{display:flex;flex-direction:column;height:100%}
+  header{padding:10px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+  h1{font-size:18px;margin:0 12px 0 0;letter-spacing:.05em;color:#ffd27a}
+  button{background:#2a2219;color:#f3e6c8;border:1px solid #6b5636;border-radius:6px;padding:6px 12px;font:inherit;font-size:14px;cursor:pointer}
+  button.on{background:#7a5a22;border-color:#ffd27a;color:#fff}
+  #views{flex:1;display:flex;min-height:0}
+  .view{flex:1;position:relative;border-left:1px solid #2e261c}
+  .view:first-child{border-left:none}
+  .view canvas{display:block;width:100%;height:100%}
+  .label{position:absolute;left:12px;top:10px;font-size:14px;background:rgba(0,0,0,.45);padding:4px 8px;border-radius:4px}
+  .label small{opacity:.7}
+  #status{font-size:13px;opacity:.75}
+  @media (max-width:700px){#views{flex-direction:column}.view{border-left:none;border-top:1px solid #2e261c}}
+</style>
+</head>
+<body>
+<div id="wrap">
+<header>
+  <h1>Treasure Chest · 3D test</h1>
+  <button data-mode="toon" class="on">Toon (in-game)</button>
+  <button data-mode="pbr">PBR</button>
+  <button data-mode="iso">Iso camera</button>
+  <button data-mode="spin" class="on">Spin</button>
+  <span id="status">loading…</span>
+</header>
+<div id="views">
+  <div class="view" id="vA"><div class="label">Tripo H3.1 <small>· 14k tris · 12 cr</small></div></div>
+  <div class="view" id="vB"><div class="label">Rodin Gen-2.5 <small>· 20k tris · 12.5 cr</small></div></div>
+</div>
+</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+
+const grad = (()=>{const d=new Uint8Array([90,170,255]);const t=new THREE.DataTexture(d,3,1,THREE.RedFormat);t.minFilter=t.magFilter=THREE.NearestFilter;t.needsUpdate=true;return t;})();
+let mode='toon', iso=false, spin=true;
+const loader=new GLTFLoader(); let loaded=0;
+const views=[];
+
+function makeView(el,file){
+  const r=new THREE.WebGLRenderer({antialias:true}); r.setPixelRatio(Math.min(devicePixelRatio,2));
+  r.outputColorSpace=THREE.SRGBColorSpace; r.toneMapping=THREE.ACESFilmicToneMapping;
+  el.appendChild(r.domElement);
+  const scene=new THREE.Scene(); scene.background=new THREE.Color(0x221a12);
+  const hemi=new THREE.HemisphereLight(0xfff0d8,0x3a2a1a,1.6); scene.add(hemi);
+  const sun=new THREE.DirectionalLight(0xffe2b0,2.6); sun.position.set(3,5,4); scene.add(sun);
+  const rim=new THREE.DirectionalLight(0x88aaff,0.8); rim.position.set(-4,2,-3); scene.add(rim);
+  const floor=new THREE.Mesh(new THREE.CircleGeometry(1.6,48),new THREE.MeshToonMaterial({color:0x5a4632,gradientMap:grad}));
+  floor.rotation.x=-Math.PI/2; scene.add(floor);
+  const glow=new THREE.PointLight(0xffc860,0,3); scene.add(glow);
+  const persp=new THREE.PerspectiveCamera(35,1,0.01,100); persp.position.set(1.8,1.3,2.4);
+  const ortho=new THREE.OrthographicCamera(-1,1,1,-1,0.01,100);
+  const ctrl=new OrbitControls(persp,r.domElement); ctrl.target.set(0,0.4,0); ctrl.enableDamping=true;
+  const pivot=new THREE.Group(); scene.add(pivot);
+  const v={el,r,scene,persp,ortho,ctrl,pivot,glow,orig:[],toon:[]};
+  fetch(file).then(r=>r.json()).then(j=>{
+    const bin=Uint8Array.from(atob(j.data),c=>c.charCodeAt(0)).buffer;
+    // sandbox blocks fetch() of blob:/data: — make GLTFLoader use <img> (TextureLoader) instead of ImageBitmapLoader
+    const cib=window.createImageBitmap; window.createImageBitmap=undefined;
+    try{ loader.parse(bin,'',onLoad,onErr); } finally{ window.createImageBitmap=cib; }
+  }).catch(onErr);
+  function onLoad(g){
+    const m=g.scene; const box=new THREE.Box3().setFromObject(m); const s=box.getSize(new THREE.Vector3());
+    const k=1.4/Math.max(s.x,s.y,s.z); m.scale.setScalar(k);
+    box.setFromObject(m); const c=box.getCenter(new THREE.Vector3()); m.position.sub(new THREE.Vector3(c.x,box.min.y,c.z));
+    const meshes=[]; m.traverse(o=>{ if(o.isMesh) meshes.push(o); });
+    meshes.forEach(o=>{ { v.orig.push([o,o.material]);
+      const tm=new THREE.MeshToonMaterial({map:o.material.map,gradientMap:grad,color:0xffffff});
+      v.toon.push([o,tm]);
+      const hull=new THREE.Mesh(o.geometry,new THREE.MeshBasicMaterial({color:0x140c06,side:THREE.BackSide}));
+      hull.scale.setScalar(1.012); hull.userData.hull=true; o.add(hull);
+    }});
+    pivot.add(m); v.model=m; glow.position.set(0,box.max.y*0.55,0.55); glow.intensity=1.2;
+    applyMode(v); loaded++; document.getElementById('status').textContent=loaded<2?'loading…':'drag to orbit · scroll to zoom';
+  }
+  function onErr(e){document.getElementById('status').textContent='load error: '+(e.message||e);}
+  views.push(v); return v;
+}
+function applyMode(v){
+  const list= mode==='toon'? v.toon : v.orig;
+  for(const [o,m] of list) o.material=m;
+  v.model && v.model.traverse(o=>{ if(o.userData.hull) o.visible=(mode==='toon'); });
+}
+function resize(){ for(const v of views){ const w=v.el.clientWidth,h=v.el.clientHeight; v.r.setSize(w,h,false);
+  v.persp.aspect=w/h; v.persp.updateProjectionMatrix();
+  const a=w/h, s=1.1; v.ortho.left=-s*a; v.ortho.right=s*a; v.ortho.top=s; v.ortho.bottom=-s; v.ortho.updateProjectionMatrix(); } }
+// Seraphfall iso camera: yaw 30°, offset (sin*17, 13.5, cos*17)
+const yaw=30*Math.PI/180;
+function frame(t){
+  for(const v of views){
+    v.ctrl.update();
+    if(spin && v.model) v.pivot.rotation.y=t*0.0004;
+    if(iso){ v.ortho.position.set(Math.sin(yaw)*17,13.5,Math.cos(yaw)*17).multiplyScalar(0.2).add(new THREE.Vector3(0,0.4,0)); v.ortho.lookAt(0,0.4,0); }
+    v.glow.intensity = v.model ? 1.0+0.35*Math.sin(t*0.003) : 0;
+    v.r.render(v.scene, iso? v.ortho : v.persp);
+  }
+  requestAnimationFrame(frame);
+}
+makeView(document.getElementById('vA'),'chest_tripo.json');
+makeView(document.getElementById('vB'),'chest_rodin.json');
+addEventListener('resize',resize); resize(); requestAnimationFrame(frame);
+document.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+  const m=b.dataset.mode;
+  if(m==='toon'||m==='pbr'){ mode=m; document.querySelector('[data-mode=toon]').classList.toggle('on',m==='toon'); document.querySelector('[data-mode=pbr]').classList.toggle('on',m==='pbr'); views.forEach(applyMode); }
+  if(m==='iso'){ iso=!iso; b.classList.toggle('on',iso); }
+  if(m==='spin'){ spin=!spin; b.classList.toggle('on',spin); }
+});
+window.__v=views;
+</script>
+</body>
+</html>
