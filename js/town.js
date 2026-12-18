@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { G } from './state.js';
 import { W, H, T, buildLevel, makeTorch } from './dungeon.js';
 import { toonC, basicC, GEO, part, spawnParticles } from './gfx.js';
+import { texMat } from './textures.js';
 import { GEMS, GEM_TIERS, TOWN, PLAYER, dustValue, rollGambleTier, dropTierFor, MAX_GEM_TIER, makeGem, rand } from './data.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
@@ -56,7 +57,7 @@ export function generateTown() {
 // ---------------------------------------------------------------- meshes
 function makeFountain() {
   const g = new THREE.Group();
-  const stone = toonC(0xa8a090), dark = toonC(0x7a7468);
+  const stone = texMat('town', 'stone', { flat: 0xa8a090, scale: 1 }), dark = texMat('town', 'stone', { color: 0xb0aaa0, flat: 0x7a7468, scale: 1 });
   g.add(part(GEO.cyl, stone, 1.15, 0.45, 1.15, 0, 0.22, 0));
   const water = new THREE.Mesh(GEO.circle, basicC(0x4aa8ff, 0.85)); water.scale.setScalar(1.0); water.position.y = 0.46; g.add(water);
   g.add(part(GEO.cyl, dark, 0.18, 1.2, 0.18, 0, 0.9, 0));
@@ -68,7 +69,7 @@ function makeFountain() {
 function makeAltar(kind) {
   const g = new THREE.Group();
   const sac = kind === 'sacrifice';
-  const stone = toonC(sac ? 0x5a4048 : 0xd8d0c0), trim = toonC(sac ? 0x8a2a2a : 0xf0c850, sac ? 0x400808 : 0x705010, 0.3);
+  const stone = sac ? texMat('town', 'altar', { flat: 0x5a4048, scale: 1 }) : texMat('town', 'stone', { color: 0xf4f0e8, flat: 0xd8d0c0, scale: 1 }), trim = toonC(sac ? 0x8a2a2a : 0xf0c850, sac ? 0x400808 : 0x705010, 0.3);
   g.add(part(GEO.box, stone, 1.3, 0.35, 1.0, 0, 0.17, 0));
   g.add(part(GEO.box, stone, 1.0, 0.55, 0.75, 0, 0.6, 0));
   g.add(part(GEO.box, trim, 1.15, 0.1, 0.88, 0, 0.92, 0));
@@ -83,7 +84,7 @@ function makeAltar(kind) {
 function makeCampfire() {
   const g = new THREE.Group();
   for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; g.add(part(GEO.sphereLo, toonC(0x6a6460), 0.2, 0.14, 0.2, Math.cos(a) * 0.55, 0.07, Math.sin(a) * 0.55, false)); }
-  for (let i = 0; i < 3; i++) { const l = part(GEO.cyl, toonC(0x5a3a20), 0.07, 0.9, 0.07, 0, 0.15, 0, false); l.rotation.z = Math.PI / 2; l.rotation.y = i * Math.PI / 3; g.add(l); }
+  for (let i = 0; i < 3; i++) { const l = part(GEO.cyl, texMat('town', 'bark', { flat: 0x5a3a20, uv: 'mesh', repeat: [1, 1] }), 0.07, 0.9, 0.07, 0, 0.15, 0, false); l.rotation.z = Math.PI / 2; l.rotation.y = i * Math.PI / 3; g.add(l); }
   const f = new THREE.Mesh(GEO.cone, basicC(0xff8a2a)); f.scale.set(0.35, 0.8, 0.35); f.position.y = 0.5; g.add(f);
   const f2 = new THREE.Mesh(GEO.cone, basicC(0xffe08a)); f2.scale.set(0.18, 0.5, 0.18); f2.position.y = 0.4; g.add(f2);
   g.userData.flame = f;
@@ -100,7 +101,7 @@ export function makeTownPortal() {
 }
 function makeTree(x, z) {
   const g = new THREE.Group();
-  g.add(part(GEO.cyl, toonC(0x5a3e26), 0.16, 1.0, 0.16, 0, 0.5, 0));
+  g.add(part(GEO.cyl, texMat('town', 'bark', { flat: 0x5a3e26, uv: 'mesh', repeat: [1, 1] }), 0.16, 1.0, 0.16, 0, 0.5, 0));
   const leaf = toonC(pickLeaf());
   g.add(part(GEO.cone, leaf, 0.9, 1.4, 0.9, 0, 1.5, 0));
   g.add(part(GEO.cone, leaf, 0.7, 1.1, 0.7, 0, 2.2, 0));

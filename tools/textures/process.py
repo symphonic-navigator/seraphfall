@@ -10,7 +10,7 @@ For each raw PNG (2048x2048) this:
   3. derives a tangent-space normal map from luminance and writes `<name>_n.jpg`.
 
 Usage:  uv run tools/textures/process.py <raw_dir> <out_dir>
-Raw files are named `<biome>_<floor|wall>_<variant>.png`, e.g. `cellar_floor_a.png`.
+Raw files are named `<set>_<kind>_<variant>.png`, e.g. `cellar_floor_a.png` or `props_crate_a.png`.
 """
 import sys
 from pathlib import Path
@@ -21,6 +21,7 @@ from PIL import Image, ImageFilter
 SIZE = 1024
 BAND = 40          # px (at 2048) blended across each wrap seam
 NORMAL_STRENGTH = 3.2
+NO_SEAM_FIX = {"crate"}  # whole-face textures, not tiles
 
 
 def fix_seams(a: np.ndarray) -> np.ndarray:
@@ -67,7 +68,9 @@ def main(raw_dir: Path, out_dir: Path) -> None:
         dst = out_dir / biome
         dst.mkdir(parents=True, exist_ok=True)
         a = np.asarray(Image.open(f).convert("RGB"))
-        tile = Image.fromarray(fix_seams(a)).resize((SIZE, SIZE), Image.LANCZOS)
+        if kind not in NO_SEAM_FIX:
+            a = fix_seams(a)
+        tile = Image.fromarray(a).resize((SIZE, SIZE), Image.LANCZOS)
         name = f"{kind}_{variant}"
         tile.save(dst / f"{name}.jpg", quality=88, optimize=True)
         normal_map(tile).save(dst / f"{name}_n.jpg", quality=90, optimize=True)

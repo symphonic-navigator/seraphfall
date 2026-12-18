@@ -10,6 +10,19 @@ Hand-painted, stylized PBR tiles for the three biomes (target look: Immortals Fe
 
 Each surface has `<kind>_<variant>.jpg` (colour, sRGB, 1024²) and `<kind>_<variant>_n.jpg` (tangent-space normal map derived from luminance).
 
+## Props and decor (one variant each)
+
+| File | Used for | Mapping |
+|---|---|---|
+| `<biome>/cap_a` | wall tops; cellar pillar tops; heaven gold trim (grey, tinted violet → gold by corruption/cleansing) | world UV |
+| `cellar/pillar_a` | square cellar pillars | world UV |
+| `hell/pillar_a` | basalt columns and their spikes | mesh UV |
+| `heaven/pillar_a` | fluted marble columns | mesh UV |
+| `props/crate_a`, `props/barrel_a` | cellar crates (one face per side) and barrels | mesh UV |
+| `town/stone_a`, `town/altar_a`, `town/bark_a` | fountain and Altar of Chance, Altar of Sacrifice, tree trunks and campfire logs | world / mesh UV |
+
+Props use `texMat(set, kind, opts)` from `js/textures.js`: a cached textured toon material with a flat-colour fallback. Generated 2026-12-18, 11 images = 8.25 credits.
+
 ## How they are used
 
 - `js/textures.js` maps them in **world space** (top faces XZ, side faces horizontal axis + height), one repeat per 4×4 world units, so a floor slab is about one tile and the pattern runs seamlessly across instanced tiles and walls.

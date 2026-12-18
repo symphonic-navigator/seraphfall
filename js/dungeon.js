@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { G } from './state.js';
 import { rand, randi, pick, biomeFor, MAX_LEVEL } from './data.js';
 import { toon, toonC, basicC, GEO, part } from './gfx.js';
-import { texturesEnabled, surfaceTextures, applySurface } from './textures.js';
+import { texturesEnabled, surfaceTextures, applySurface, texMat } from './textures.js';
 
 export const W = 64, H = 64;
 export const T = { VOID: 0, FLOOR: 1, WALL: 2, PILLAR: 3 };
@@ -279,14 +279,17 @@ export function buildLevel(map) {
   const pal = corrupted ? biome.corrupt : biome;
   const textured = texturesEnabled && !!biome.tex;
   const tint = textured && biome.tex.tint; // undefined for heaven: the palette itself tints the marble
+  const capFlat = biome.cap ?? (biome.id === 'heaven' ? 0x6a2a6a : biome.id === 'hell' ? 0x5a2418 : 0xa88a64);
   const regionMats = (isCorr) => {
     const fFlat = isCorr ? pal.corridor : pal.floor;
     const m = {
       floor: toon(tint ? (isCorr ? tint.corridor : tint.floor) : fFlat),
       wall: toon(tint ? tint.wall : pal.wall),
-      cap: toon(biome.cap ?? (biome.id === 'heaven' ? 0x6a2a6a : biome.id === 'hell' ? 0x5a2418 : 0xa88a64)),
+      cap: toon(tint ? 0xffffff : capFlat),
     };
     if (textured) {
+      // heaven's cap texture is grey engraved metal: the palette (violet -> gold) tints it as before
+      applySurface(m.cap, surfaceTextures(biome.tex.set ?? biome.id, 'cap', 'a'), capFlat, 0.5);
       applySurface(m.floor, surfaceTextures(biome.tex.set ?? biome.id, 'floor', biome.tex.floor), fFlat);
       applySurface(m.wall, surfaceTextures(biome.tex.set ?? biome.id, 'wall', biome.tex.wall), pal.wall);
     }
@@ -428,16 +431,18 @@ export function buildLevel(map) {
 function makePillar(biome, x, y) {
   const g = new THREE.Group();
   if (biome.id === 'heaven') {
-    g.add(part(GEO.cyl, toonC(0xfaf6ee), 0.34, 2.2, 0.34, 0, 1.1, 0));
-    g.add(part(GEO.box, toonC(0xf0c850, 0x705010, 0.3), 0.9, 0.2, 0.9, 0, 2.25, 0));
-    g.add(part(GEO.box, toonC(0xf0c850, 0x705010, 0.3), 0.85, 0.15, 0.85, 0, 0.08, 0));
+    g.add(part(GEO.cyl, texMat('heaven', 'pillar', { color: 0xfaf6ee, uv: 'mesh', repeat: [2, 2] }), 0.34, 2.2, 0.34, 0, 1.1, 0));
+    const gold = texMat('heaven', 'cap', { color: 0xf0c850, emissive: 0x705010, ei: 0.3, scale: 1 });
+    g.add(part(GEO.box, gold, 0.9, 0.2, 0.9, 0, 2.25, 0));
+    g.add(part(GEO.box, gold, 0.85, 0.15, 0.85, 0, 0.08, 0));
   } else if (biome.id === 'hell') {
-    g.add(part(GEO.cyl, toonC(0x3a1410), 0.4, 1.9, 0.4, 0, 0.95, 0));
-    g.add(part(GEO.cone, toonC(0x5a1c12), 0.18, 0.6, 0.18, 0.2, 2.1, 0));
-    g.add(part(GEO.cone, toonC(0x5a1c12), 0.15, 0.5, 0.15, -0.2, 2.0, 0.1));
+    g.add(part(GEO.cyl, texMat('hell', 'pillar', { color: 0xe0b8b0, flat: 0x3a1410, uv: 'mesh', repeat: [2, 2] }), 0.4, 1.9, 0.4, 0, 0.95, 0));
+    const spike = texMat('hell', 'pillar', { color: 0xd8b0a8, flat: 0x5a1c12, uv: 'mesh', repeat: [1, 1] });
+    g.add(part(GEO.cone, spike, 0.18, 0.6, 0.18, 0.2, 2.1, 0));
+    g.add(part(GEO.cone, spike, 0.15, 0.5, 0.15, -0.2, 2.0, 0.1));
   } else {
-    g.add(part(GEO.box, toonC(0x9a7e5c), 0.75, 1.8, 0.75, 0, 0.9, 0));
-    g.add(part(GEO.box, toonC(0xb89a74), 0.9, 0.18, 0.9, 0, 1.85, 0));
+    g.add(part(GEO.box, texMat('cellar', 'pillar', { flat: 0x9a7e5c }), 0.75, 1.8, 0.75, 0, 0.9, 0));
+    g.add(part(GEO.box, texMat('cellar', 'cap', { flat: 0xb89a74 }), 0.9, 0.18, 0.9, 0, 1.85, 0));
   }
   g.position.set(x, 0, y);
   return g;
@@ -451,10 +456,10 @@ export function makeTorch() {
   return g;
 }
 function makeCrate(x, y) {
-  const g = part(GEO.box, toonC(0x8a5a30), 0.7, 0.7, 0.7, x + 0.35, 0.35, y + 0.35);
+  const g = part(GEO.box, texMat('props', 'crate', { flat: 0x8a5a30, uv: 'mesh' }), 0.7, 0.7, 0.7, x + 0.35, 0.35, y + 0.35);
   g.rotation.y = rand(-0.3, 0.3); return g;
 }
-function makeBarrel(x, y) { return part(GEO.cyl, toonC(0x7a4a26), 0.32, 0.8, 0.32, x + 0.4, 0.4, y + 0.4); }
+function makeBarrel(x, y) { return part(GEO.cyl, texMat('props', 'barrel', { flat: 0x7a4a26, uv: 'mesh', repeat: [2, 1] }), 0.32, 0.8, 0.32, x + 0.4, 0.4, y + 0.4); }
 export function makeBrazier(gold) {
   const g = new THREE.Group();
   g.add(part(GEO.cyl, toonC(gold ? 0xe8c050 : 0x2a2020), 0.3, 0.7, 0.3, 0, 0.35, 0));
