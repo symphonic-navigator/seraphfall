@@ -33,6 +33,7 @@ Any static file server works. Click once (or press a key) to enable sound; brows
   - **Fountain of Renewal:** refills life and mana, once per depth.
   - **Altar of Sacrifice:** give up unwanted items for magic dust (✦). Gems are worth the most.
   - **Altar of Chance:** offer dust for a random gem. Three offerings with better odds the more you give. It never grants more than one tier above what the dungeon drops at your deepest depth (Cellars: Chipped, Hell: Flawless, Heaven: Perfect), and that top tier is rare (1.5 % / 5 %).
+- **3D props:** generated models for the chests (one per biome: wooden, rusted iron, marble and gold), whose lids swing open on their hinges when you touch them, the cellar wall torches, the hell and heaven braziers, and every pickup: swords, bows, armour, rings, amulets, gems (tinted per type), the key and life/mana potions. If a model fails to load, the old primitive shape stands in.
 - **Roguelike:** permadeath and no XP. You progress through loot only.
 - **Painted dungeons:** hand-painted floor and wall textures per biome, mapped in world space so the pattern runs seamlessly across tiles. Add `?tex=a`, `?tex=b` or `?tex=off` to the URL to compare variants or the old flat look.
 
@@ -76,19 +77,22 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `js/ui.js`, `gfx.js`, `models.js`, `input.js`, `audio.js`, `state.js` | HUD, rendering helpers, primitive models, input, audio, shared state |
 | `music/`, `sfx/` | Audio |
 | `assets/textures/` | Floor and wall textures per biome (colour + normal map), see its README |
-| `assets/props/` | 3D props (GLB) |
+| `assets/props/` | Source of the cellar chest (GLB) |
+| `assets/models/` | Game-ready props: `<name>.glb` plus `<name>.json` (the same GLB as base64, which the claude.ai artifact sandbox can load) |
+| `js/assets.js` | Loads the models, turns them into outlined toon meshes, hands out clones |
+| `tools/models/` | `split_chest.py` (Blender: cut a chest into base + hinged lid), `pack.sh` (shrink a GLB and write both files) |
 | `tools/textures/process.py` | Makes raw texture renders seamless and derives normal maps (`uv run`) |
 
 ## Debugging
 
-`F2` opens the debug menu: restore life, god mode, jump to any depth, give key, spawn loot, give 500 magic dust, open a town portal, kill all enemies and reveal the map. In the console, `window.__dbg` (`god()`, `goto(n)`, `loot()`, `killRoom()`, `key()`, `tp(x, z)`, `town()`, `dust(n)`, `elite()`, `secrets()`, `branches()`) and `window.__G` (game state) are available.
+`F2` opens the debug menu: restore life, god mode, jump to any depth, give key, spawn loot, give 500 magic dust, open a town portal, kill all enemies and reveal the map. In the console, `window.__dbg` (`god()`, `goto(n)`, `loot()`, `killRoom()`, `key()`, `tp(x, z)`, `town()`, `dust(n)`, `elite()` (named elite next to you), `secrets()` and `branches()` (where they are), `props()` for a chest and one of every pickup around you) and `window.__G` (game state) are available.
 
 ## Credits
 
 - Design and direction: Chris Tidesson (Tidesson Communications)
 - Code: written with Claude (Anthropic)
 - Music and sound effects: generated with [ElevenLabs](https://elevenlabs.io) (town theme: ElevenLabs Music v2.5)
-- Textures and 3D props: generated with [Higgsfield](https://higgsfield.ai)
+- Textures and 3D props: generated with [Higgsfield](https://higgsfield.ai) (props: Nano Banana concept art, then Tripo image-to-3D)
 - Engine: [three.js](https://threejs.org) (MIT)
 
 ## License
