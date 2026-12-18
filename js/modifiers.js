@@ -1,0 +1,228 @@
+// Seraphfall — random level modifiers ("Omens").
+// Every depth rolls a few omens (curses, sometimes a blessing) so no two descents play the same.
+// The rest of the game talks to this module through a handful of small hooks:
+//   rollModifiers(L)        main.js loadLevel: pick this depth's omens
+//   populateModifiers()     main.js loadLevel, after enemies spawned: extra spawns
+//   applyModifierEnv()      main.js applyLighting: lighting (darkness) + stat refresh
+//   updateModifiers(dt)     main.js updatePlay: timed effects (falling debris)
+//   modEnemySpawn(e)        entities.js spawnEnemy: scale hp / damage / speed / attack rate
+//   modEnemyKill(e)         entities.js killEnemy: explosions, splitting, life on kill
+//   modDrops()              entities.js killEnemy: drop chance multipliers
+//   modDealt() / modTaken() entities.js damageEnemy / damagePlayer: damage multipliers
+//   modStats(s)             entities.js computeStats: player stat changes
+// All effects are off in town. Multipliers stack on top of the base tuning in data.js.
+import { G } from './state.js';
+import { rand, randi, pick, enemyDmgMul } from './data.js';
+import { addTelegraph, spawnParticles, flashRing } from './gfx.js';
+import { spawnEnemy, randomRoomSpot, damagePlayer, damageEnemy, alertEnemy, computeStats } from './entities.js';
+import { sfx } from './audio.js';
+
+// ---------------------------------------------------------------- catalogue
+// kind: curse | boon | mixed. minL: first depth it can appear on. biomeName: per-biome flavour name.
+export const MODIFIERS = {
+  volatile: { kind: 'curse', name: 'Volatile Dead', minL: 1, icon: '✹',
+    desc: 'Slain enemies burst after a moment. The blast hurts you and their friends alike.' },
+  darkness: { kind: 'curse', name: 'Lights Out', minL: 2, icon: '☾',
+    desc: 'Darkness swallows the halls. Only your own light shows the way.' },
+  frenzy: { kind: 'curse', name: 'Frenzy', minL: 1, icon: '⚡',
+    desc: 'Enemies move 30% faster and attack 30% more often.' },
+  ironhide: { kind: 'curse', name: 'Ironhide', minL: 2, icon: '⛨',
+    desc: 'Enemies have 50% more life, but drop loot 60% more often.' },
+  horde: { kind: 'curse', name: 'The Horde', minL: 2, icon: '☠',
+    desc: 'Every hall holds a pack of extra swarmers.' },
+  brood: { kind: 'curse', name: 'Brood', minL: 3, icon: '❂',
+    desc: 'Warriors and brutes split into swarmers when they die.' },
+  debris: { kind: 'curse', name: 'Crumbling Vaults', minL: 2, icon: '☄',
+    biomeName: { hell: 'Ember Rain', heaven: 'Wrath from Above' },
+    desc: 'While you fight, things fall from above. Watch the ground. They hurt enemies too.' },
+  bloodless: { kind: 'curse', name: 'Bloodless', minL: 2, icon: '♱',
+    desc: 'Enemies drop no life orbs, but mana orbs are more common.' },
+  glass: { kind: 'mixed', name: 'Glass Cannon', minL: 1, icon: '◈',
+    desc: 'You deal 50% more damage and take 50% more.' },
+  bloodthirst: { kind: 'boon', name: 'Bloodthirst', minL: 1, icon: '♥',
+    desc: 'Every kill restores 4% of your life.' },
+  arcane: { kind: 'boon', name: 'Arcane Tide', minL: 1, icon: '✧',
+    desc: 'Mana flows: triple mana regeneration, spells and heals cost 40% less.' },
+  haste: { kind: 'boon', name: 'Quicksilver', minL: 1, icon: '➶',
+    desc: 'You move 20% faster and dodge far more often.' },
+  hoard: { kind: 'boon', name: 'Treasure Hoard', minL: 1, icon: '◆',
+    desc: 'Enemies drop items two and a half times as often.' },
+};
+// pairs that never roll together
+const CLASH = [['bloodless', 'bloodthirst']];
+
+// ---------------------------------------------------------------- state
+const active = () => G.mods && G.zone !== 'town';
+export const hasMod = (id) => !!(active() && G.mods.includes(id));
+export const modName = (id) => MODIFIERS[id].biomeName?.[G.biome?.id] ?? MODIFIERS[id].name;
+
+// ?mods=volatile,darkness forces omens on every depth, ?mods=off disables them
+const forced = (() => {
+  if (typeof location === 'undefined') return null;
+  const q = new URLSearchParams(location.search).get('mods');
+  if (q == null) return null;
+  if (q === 'off' || q === 'none' || q === '') return [];
+  return q.split(',').map((s) => s.trim()).filter((s) => MODIFIERS[s]);
+})();
+
+export function rollModifiers(L, isBoss) {
+  G.modT = 0;
+  if (forced) { G.mods = [...forced]; return G.mods; }
+  if (isBoss) { G.mods = []; return G.mods; }
+  // depth 1: one omen, depths 2-4: one or two, from 5: two curses; often a blessing on top
+  const curses = L <= 1 ? 1 : L <= 4 ? (Math.random() < 0.45 ? 2 : 1) : 2;
+  const boon = L <= 1 ? Math.random() < 0.35 : Math.random() < (curses >= 2 ? 0.65 : 0.4);
+  const pool = (kinds) => Object.keys(MODIFIERS).filter((k) => kinds.includes(MODIFIERS[k].kind) && MODIFIERS[k].minL <= L);
+  const out = [];
+  const clashes = (k) => CLASH.some((pair) => pair.includes(k) && pair.some((o) => o !== k && out.includes(o)));
+  const take = (list) => {
+    const c = list.filter((k) => !out.includes(k) && !clashes(k));
+    if (c.length) out.push(pick(c));
+  };
+  for (let i = 0; i < curses; i++) take(pool(['curse', 'mixed']));
+  if (boon) take(pool(['boon']));
+  G.mods = out;
+  return out;
+}
+export function setModifiers(ids) { G.mods = ids.filter((k) => MODIFIERS[k]); G.modT = 0; }
+
+// ---------------------------------------------------------------- environment & stats
+const DARK = { hemi: 0.07, sun: 0.04, plight: 2.1, dist: 15, fogNear: 18, fogFar: 28 };
+let base = null;
+export function applyModifierEnv() {
+  // remember the default light radius / fog the first time we see them
+  if (!base) base = { dist: G.plight.distance, fogNear: G.scene.fog.near, fogFar: G.scene.fog.far };
+  G.plight.distance = base.dist; G.scene.fog.near = base.fogNear; G.scene.fog.far = base.fogFar;
+  if (hasMod('darkness')) {
+    G.hemi.intensity *= DARK.hemi; G.sun.intensity *= DARK.sun; G.plight.intensity *= DARK.plight;
+    G.plight.distance = DARK.dist; G.scene.fog.near = DARK.fogNear; G.scene.fog.far = DARK.fogFar;
+    darkSky();
+  }
+  if (G.player) computeStats();
+  renderModChips();
+}
+function darkSky() { G.scene.background.setRGB(0.012, 0.01, 0.014); G.scene.fog.color.copy(G.scene.background); }
+
+export function modStats(s) {
+  if (hasMod('arcane')) { s.manaRegen *= 3; s.spellCost = Math.round(s.spellCost * 0.6); s.healCost = Math.round(s.healCost * 0.6); }
+  if (hasMod('haste')) { s.speed *= 1.2; s.dodgeCd *= 0.55; }
+}
+
+// ---------------------------------------------------------------- enemies
+export function modEnemySpawn(e) {
+  if (!active() || e.isBoss) return;
+  if (hasMod('frenzy')) { e.speed *= 1.3; e.cdMul = (e.cdMul ?? 1) * 0.7; }
+  if (hasMod('ironhide')) e.hp = Math.round(e.hp * 1.5);
+}
+export function modDrops() {
+  const d = { hp: 1, mana: 1, item: 1 };
+  if (!active()) return d;
+  if (hasMod('bloodless')) { d.hp = 0; d.mana = 1.5; }
+  if (hasMod('ironhide')) d.item *= 1.6;
+  if (hasMod('hoard')) d.item *= 2.5;
+  return d;
+}
+export const modDealt = () => (hasMod('glass') ? 1.5 : 1);
+export const modTaken = () => (hasMod('glass') ? 1.5 : 1);
+
+export function modEnemyKill(e) {
+  if (!active() || e.isBoss) return;
+  const p = G.player;
+  if (hasMod('bloodthirst') && !p.dead) {
+    const a = Math.max(1, Math.round(p.stats.maxHp * 0.04));
+    p.hp = Math.min(p.stats.maxHp, p.hp + a);
+  }
+  if (hasMod('brood') && (e.type === 'warrior' || e.type === 'brute') && !e.broodling) {
+    const n = e.type === 'brute' ? 3 : 2;
+    const room = G.map.rooms[e.room] || null;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + rand(-0.3, 0.3);
+      const s = spawnEnemy('swarmer', e.pos.x + Math.sin(a) * 0.5, e.pos.z + Math.cos(a) * 0.5, room, G.biome.id, G.level);
+      s.broodling = true; s.name = `${s.name} Spawn`; s.model.group.scale.setScalar(0.75); s.r *= 0.75;
+      s.hp = s.maxHp = Math.max(1, Math.round(s.hp * 0.6));
+      s.kbx = Math.sin(a) * 5; s.kbz = Math.cos(a) * 5;
+      alertEnemy(s, false, 0.25);
+    }
+    spawnParticles(e.pos.x, 0.6, e.pos.z, 26, [0x6a8a3a, 0xc0d070, 0x2a3a10], { speed: 5, up: 3, life: 0.7 });
+  }
+  if (hasMod('volatile')) volatileBurst(e);
+}
+
+function volatileBurst(e) {
+  const x = e.pos.x, z = e.pos.z, r = e.type === 'brute' ? 3 : 2.2;
+  const dmg = 13 * enemyDmgMul(G.level) * (e.type === 'brute' ? 1.4 : 1);
+  addTelegraph({
+    shape: 'circle', x, z, r, dur: 0.75, color: 0xff7a1a,
+    onFire: () => blast(x, z, r, dmg, [0xff9a30, 0xffe070, 0xff3a10], 0xffa040),
+  });
+}
+
+function blast(x, z, r, dmg, colors, ring) {
+  if (G.zone === 'town') return;
+  spawnParticles(x, 0.5, z, 36, colors, { speed: 7, up: 4, life: 0.6 });
+  flashRing(x, z, r, ring, 0.4);
+  G.shake = Math.max(G.shake, 0.3); sfx('slam');
+  const p = G.player;
+  if (!p.dead && Math.hypot(p.pos.x - x, p.pos.z - z) <= r + p.r * 0.5) damagePlayer(dmg, x, z);
+  for (const o of [...G.enemies]) {
+    if (o.dead || o.isBoss) continue;
+    if (Math.hypot(o.pos.x - x, o.pos.z - z) <= r + o.r) damageEnemy(o, dmg * 1.6, 'myth', { kb: 5, fromX: x, fromZ: z, noMod: true });
+  }
+}
+
+// ---------------------------------------------------------------- extra spawns
+export function populateModifiers() {
+  if (!hasMod('horde')) return;
+  const map = G.map;
+  for (const r of map.rooms) {
+    if (r.start || r.boss || !r.enemies.length) continue;
+    const n = randi(2, 3) + Math.floor(G.level / 3);
+    for (let i = 0; i < n; i++) {
+      const pos = randomRoomSpot(r, 1.2); if (!pos) continue;
+      spawnEnemy('swarmer', pos.x, pos.z, r, G.biome.id, G.level);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- per-frame effects
+const DEBRIS = {
+  cellar: { color: 0xc8a070, parts: [0x8a6a50, 0xd0b090, 0x5a4a3a], ring: 0xd0b090 },
+  hell: { color: 0xff5a1a, parts: [0xff9a30, 0xffe070, 0xff3a10], ring: 0xff7a30 },
+  heaven: { color: 0xd060ff, parts: [0xffffff, 0xfff2a0, 0xd040ff], ring: 0xfff2a0 },
+};
+export function updateModifiers(dt) {
+  if (!active()) return;
+  if (hasMod('darkness') && G.biome.id === 'heaven') darkSky(); // heaven recolours its sky every frame
+  if (hasMod('debris')) {
+    const p = G.player;
+    const fighting = !p.dead && G.enemies.some((e) => e.active && !e.dead && Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < 13);
+    if (!fighting) { G.modT = Math.min(G.modT ?? 0, 1); return; }
+    G.modT = (G.modT ?? 0) - dt;
+    if (G.modT > 0) return;
+    G.modT = rand(1.6, 2.6) - Math.min(0.6, G.level * 0.06);
+    const look = DEBRIS[G.biome.id] || DEBRIS.cellar;
+    const dmg = 12 * enemyDmgMul(G.level);
+    const n = G.level >= 5 ? 2 : 1;
+    for (let i = 0; i < n; i++) {
+      // first strike leads the player a little, others land nearby
+      const lead = i === 0 ? 0.6 : 0;
+      const x = p.pos.x + Math.sin(p.face) * lead + (i ? rand(-3, 3) : rand(-0.6, 0.6));
+      const z = p.pos.z + Math.cos(p.face) * lead + (i ? rand(-3, 3) : rand(-0.6, 0.6));
+      addTelegraph({ shape: 'circle', x, z, r: 1.6, dur: 1.15, color: look.color, onFire: () => blast(x, z, 1.6, dmg, look.parts, look.ring) });
+    }
+  }
+}
+
+// ---------------------------------------------------------------- HUD
+export function renderModChips() {
+  const el = typeof document !== 'undefined' && document.getElementById('mods');
+  if (!el) return;
+  const list = active() ? G.mods : [];
+  el.innerHTML = list.map((k) => {
+    const m = MODIFIERS[k];
+    return `<span class="mod ${m.kind}" title="${m.desc}">${m.icon} ${modName(k)}</span>`;
+  }).join('');
+}
+// short line for the level banner
+export const modSummary = () => (active() && G.mods.length ? G.mods.map(modName).join(' · ') : '');
+export const modDescriptions = () => (active() ? G.mods.map((k) => ({ kind: MODIFIERS[k].kind, text: `${modName(k)}: ${MODIFIERS[k].desc}` })) : []);

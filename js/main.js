@@ -14,6 +14,7 @@ import {
 } from './entities.js';
 import { poll, In, CAM_YAW } from './input.js';
 import { generateTown, buildTown, townArrival, makeTownPortal, useFountain, fountainUsed, animateTown, openAltar, handleAltarInput } from './town.js';
+import { rollModifiers, populateModifiers, applyModifierEnv, updateModifiers, modSummary, modDescriptions, setModifiers } from './modifiers.js';
 import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioState, VOL, setVol } from './audio.js';
 import {
   updateHud, updateNums, clearNums, toast, showBanner, setLevelLabel, updateGlyphs, updateMinimap,
@@ -143,6 +144,7 @@ function applyLighting(b) {
   G.sun.color.set(b.sun); G.sun.intensity = b.sunI;
   G.plight.intensity = b.plightI;
   applyAtmosphere(b.id === 'heaven' ? (G._corrK ?? 0) : 1);
+  applyModifierEnv();
 }
 function placePlayer(x, z) {
   const p = G.player;
@@ -265,6 +267,7 @@ function loadLevel(L) {
   G.map = map; G.level = L; G.biome = biomeFor(L);
   G.keyHeld = false; G.boss = null; G.bossActive = false; G._corrK = 0; G._bossCleansed = false;
   G.revealed = new Uint8Array(W * H);
+  rollModifiers(L, map.isBoss);
   const built = buildLevel(map);
   G.built = built; G.levelGroup = built.group; G.doors = built.doors;
   scene.add(built.group);
@@ -280,13 +283,16 @@ function loadLevel(L) {
   if (b.id === 'heaven') st.cleanseT = 99;
   spawnEnemiesForLevel();
   spawnPatrols();
+  populateModifiers();
   G.hunt = null;
   if (map.isBoss) spawnBoss(map.rooms[map.stairs]);
   computeFlow(p.pos.x, p.pos.z);
   setTrack(b.music);
   const name = map.isBoss ? 'The Archon’s Sanctum' : b.title;
   setLevelLabel(`Depth ${L} · ${name}`);
-  showBanner(name, L === MAX_LEVEL ? 'Depth 8 — the final trial' : `Depth ${L} of ${MAX_LEVEL}`);
+  const omens = modSummary();
+  showBanner(name, (L === MAX_LEVEL ? 'Depth 8 — the final trial' : `Depth ${L} of ${MAX_LEVEL}`) + (omens ? `  ·  ${omens}` : ''));
+  modDescriptions().forEach((m, i) => setTimeout(() => toast(m.text, m.kind === 'boon' ? 'gold' : 'warn'), 3400 + i * 900));
   if (L === 1) setTimeout(() => toast('Find the Keybearer, take the key, open the sealed gate.'), 1800);
   if (b.id === 'heaven' && L === 7) setTimeout(() => toast('Heaven lies corrupted. Clear each hall to cleanse it.', 'gold'), 1800);
   updateMinimap(0, true);
@@ -441,6 +447,7 @@ function updatePlay(dt) {
   updateElites(gdt);
   updateTelegraphs(gdt);
   updateCorruption(gdt);
+  updateModifiers(gdt);
   updateMinimap(dt);
   // stairs
   const map = G.map;
@@ -505,6 +512,7 @@ const DBG_ROWS = [
   { label: () => 'Kill all enemies on this depth', run: () => window.__dbg.killRoom() },
   { label: () => 'Give 500 magic dust', run: () => { G.run.dust += 500; toast('+500 magic dust', 'gold'); } },
   { label: () => 'Open a town portal here', run: () => { closeDebug(); if (!G.map.isTown) { openPortalHere(); zoneTravel(enterTown); } } },
+  { label: () => 'Reroll level omens', run: () => { rollModifiers(G.level, G.map.isBoss); applyLighting(G.biome); toast(modSummary() || 'No omens', 'gold'); } },
   { label: () => 'Reveal whole map', run: () => { G.revealed.fill(1); updateMinimap(0, true); } },
   { label: () => 'Close', run: () => closeDebug() },
 ];
@@ -555,6 +563,7 @@ window.__dbg = {
     const kinds = [['hp'], ['mana'], ['key'], ...items.map((it) => ['item', it])];
     kinds.forEach(([k, it], i) => { const a = -0.6 + i * 0.42; const pk = spawnPickup(k, p.x + Math.cos(a) * 2.3 - 0.4, p.z + Math.sin(a) * 2.3 + 0.6, it); pk.armed = false; pk.x = pk.mesh.position.x; pk.z = pk.mesh.position.z; });
   },
+  mods: (...ids) => { setModifiers(ids); applyLighting(G.biome); return G.mods; },
   renderInventory,
 };
 
