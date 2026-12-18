@@ -1,0 +1,135 @@
+// Procedural low-poly character models (primitives + outlines), Fenyx-ish bright cartoon look.
+import * as THREE from 'three';
+import { GEO, part, toonC, basicC } from './gfx.js';
+
+export function makeHero(path) {
+  const tunic = { sword: 0xd0383e, bow: 0x2f9a52, magic: 0x3a6ce0 }[path];
+  const g = new THREE.Group();
+  const body = new THREE.Group(); g.add(body);
+  body.add(part(GEO.capsule, toonC(tunic), 0.27, 0.26, 0.22, 0, 0.72, 0));              // torso
+  body.add(part(GEO.cone, toonC(tunic), 0.34, 0.45, 0.3, 0, 0.42, 0));                  // skirt
+  body.add(part(GEO.box, toonC(0xf2c048, 0x704a00, 0.25), 0.5, 0.07, 0.32, 0, 0.62, 0, false)); // belt
+  body.add(part(GEO.cyl, toonC(0x4a3426), 0.08, 0.28, 0.08, -0.12, 0.14, 0));          // legs
+  body.add(part(GEO.cyl, toonC(0x4a3426), 0.08, 0.28, 0.08, 0.12, 0.14, 0));
+  body.add(part(GEO.sphere, toonC(0xf2c6a0), 0.22, 0.22, 0.22, 0, 1.22, 0));            // head
+  body.add(part(GEO.sphere, toonC(0x3a2418), 0.235, 0.16, 0.24, 0, 1.33, -0.03, false));  // hair
+  const cape = part(GEO.box, toonC(0xf2c048), 0.46, 0.75, 0.05, 0, 0.75, -0.22);       // cape
+  cape.rotation.x = 0.15; body.add(cape);
+  body.add(part(GEO.sphere, toonC(0xd8dde4), 0.12, 0.1, 0.12, -0.3, 0.98, 0));          // pauldrons
+  body.add(part(GEO.sphere, toonC(0xd8dde4), 0.12, 0.1, 0.12, 0.3, 0.98, 0));
+  // sword arm
+  const arm = new THREE.Group(); arm.position.set(0.32, 0.86, 0.05); body.add(arm);
+  const sword = new THREE.Group(); arm.add(sword);
+  sword.add(part(GEO.box, toonC(0xeef3f8, 0x8090a0, 0.25), 0.07, 0.04, 0.85, 0, 0, 0.55));
+  sword.add(part(GEO.box, toonC(0xf2c048), 0.3, 0.06, 0.07, 0, 0, 0.12));
+  sword.add(part(GEO.cyl, toonC(0x4a2c18), 0.035, 0.2, 0.035, 0, 0, 0.0, false)).rotation.x = Math.PI / 2;
+  // bow (left hand, hidden until used)
+  const bow = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.03, 6, 16, Math.PI), toonC(0x9a6a34));
+  bow.rotation.set(0, 0, Math.PI / 2); bow.position.set(-0.3, 0.9, 0.25); bow.visible = false; body.add(bow);
+  // mystic glow orb (hidden until cast)
+  const orb = new THREE.Mesh(GEO.sphere, basicC(0xc35cff, 0.9, true)); orb.scale.setScalar(0.16); orb.position.set(-0.3, 1.0, 0.35); orb.visible = false; body.add(orb);
+  g.scale.setScalar(1.15);
+  return { group: g, body, arm, sword, bow, orb, cape };
+}
+
+// archetype: swarmer | warrior | caster | brute | shade
+export function makeEnemyModel(type, biome, color) {
+  const g = new THREE.Group();
+  const body = new THREE.Group(); g.add(body);
+  const dark = new THREE.Color(color).multiplyScalar(0.6).getHex();
+  const eye = biome === 'heaven' ? 0xff5aff : biome === 'hell' ? 0xffe040 : 0xff3a2a;
+  const eyes = (y, z, s = 0.05, dx = 0.09) => {
+    const e1 = new THREE.Mesh(GEO.sphereLo, basicC(eye)); e1.scale.setScalar(s); e1.position.set(-dx, y, z);
+    const e2 = e1.clone(); e2.position.x = dx; body.add(e1, e2);
+  };
+  const wings = (y, s) => {
+    for (const side of [-1, 1]) {
+      const w = part(GEO.box, toonC(biome === 'heaven' ? 0x3a2048 : 0x3a1010), 0.05, 0.5 * s, 0.9 * s, side * 0.3 * s, y, -0.25 * s);
+      w.rotation.set(0.3, side * 0.5, side * 0.6); body.add(w);
+    }
+  };
+  let weapon = null;
+  if (type === 'swarmer') {
+    body.add(part(GEO.sphere, toonC(color), 0.32, 0.24, 0.42, 0, 0.3, 0));
+    body.add(part(GEO.sphere, toonC(color), 0.18, 0.16, 0.2, 0, 0.36, 0.36));
+    eyes(0.42, 0.5, 0.045, 0.08);
+    if (biome === 'hell') { body.add(part(GEO.cone, toonC(0x2a0a0a), 0.05, 0.18, 0.05, -0.08, 0.55, 0.32)); body.add(part(GEO.cone, toonC(0x2a0a0a), 0.05, 0.18, 0.05, 0.08, 0.55, 0.32)); }
+    if (biome === 'heaven') wings(0.45, 0.6);
+    if (biome === 'cellar') { const tail = part(GEO.cyl, toonC(0xd09a8a), 0.03, 0.5, 0.03, 0, 0.25, -0.55, false); tail.rotation.x = 1.3; body.add(tail); }
+  } else if (type === 'warrior' || type === 'caster') {
+    const slim = type === 'caster';
+    body.add(part(GEO.capsule, toonC(color), slim ? 0.22 : 0.27, 0.32, slim ? 0.2 : 0.24, 0, 0.75, 0));
+    body.add(part(GEO.cone, toonC(dark), slim ? 0.36 : 0.3, 0.6, slim ? 0.36 : 0.28, 0, 0.35, 0));
+    body.add(part(GEO.sphere, toonC(color), 0.2, 0.22, 0.2, 0, 1.28, 0));
+    eyes(1.3, 0.17);
+    if (biome === 'hell') { body.add(part(GEO.cone, toonC(0x2a0a0a), 0.06, 0.25, 0.06, -0.12, 1.5, 0)); body.add(part(GEO.cone, toonC(0x2a0a0a), 0.06, 0.25, 0.06, 0.12, 1.5, 0)); }
+    if (biome === 'heaven') {
+      wings(0.95, 1.1);
+      const halo = new THREE.Mesh(GEO.torus, basicC(0x9a30d0)); halo.scale.setScalar(0.18); halo.rotation.x = Math.PI / 2; halo.position.y = 1.58; body.add(halo);
+    }
+    weapon = new THREE.Group(); weapon.position.set(0.3, 0.85, 0.1); body.add(weapon);
+    if (slim) {
+      weapon.add(part(GEO.cyl, toonC(0x5a3a20), 0.035, 1.3, 0.035, 0, 0.1, 0, false));
+      const orb = new THREE.Mesh(GEO.sphere, basicC(biome === 'heaven' ? 0xe27aff : biome === 'hell' ? 0xff8a20 : 0x9ad0ff)); orb.scale.setScalar(0.13); orb.position.y = 0.8; weapon.add(orb);
+    } else {
+      weapon.add(part(GEO.box, toonC(biome === 'cellar' ? 0x9a9488 : 0x3a2a2a), 0.06, 0.04, 0.75, 0, 0, 0.4));
+    }
+  } else if (type === 'brute') {
+    body.add(part(GEO.sphere, toonC(color), 0.62, 0.58, 0.5, 0, 0.95, 0));
+    body.add(part(GEO.sphere, toonC(dark), 0.5, 0.35, 0.42, 0, 0.45, 0));
+    body.add(part(GEO.sphere, toonC(color), 0.22, 0.2, 0.22, 0, 1.55, 0.15));
+    eyes(1.6, 0.34, 0.055, 0.09);
+    body.add(part(GEO.sphere, toonC(color), 0.24, 0.42, 0.24, -0.7, 0.85, 0.1));
+    body.add(part(GEO.sphere, toonC(color), 0.24, 0.42, 0.24, 0.7, 0.85, 0.1));
+    body.add(part(GEO.sphere, toonC(dark), 0.22, 0.2, 0.22, -0.72, 0.4, 0.15));
+    body.add(part(GEO.sphere, toonC(dark), 0.22, 0.2, 0.22, 0.72, 0.4, 0.15));
+    if (biome === 'heaven') wings(1.2, 1.5);
+    if (biome === 'hell') { body.add(part(GEO.cone, toonC(0x1a0606), 0.1, 0.4, 0.1, -0.2, 1.85, 0.1)); body.add(part(GEO.cone, toonC(0x1a0606), 0.1, 0.4, 0.1, 0.2, 1.85, 0.1)); }
+  } else if (type === 'shade') {
+    const mat = new THREE.MeshToonMaterial({ color, transparent: true, opacity: 0.78, emissive: color, emissiveIntensity: 0.35 });
+    const c = new THREE.Mesh(GEO.cone, mat); c.scale.set(0.42, 1.3, 0.42); c.rotation.x = Math.PI; c.position.y = 0.85; c.castShadow = true; body.add(c);
+    const h = new THREE.Mesh(GEO.sphere, mat); h.scale.setScalar(0.26); h.position.y = 1.5; body.add(h);
+    eyes(1.52, 0.22, 0.055, 0.1);
+    if (biome === 'heaven') wings(1.1, 1.1);
+  }
+  return { group: g, body, weapon };
+}
+
+export function makeKeyMesh() {
+  const g = new THREE.Group();
+  const gold = toonC(0xffd24a, 0xa07000, 0.6);
+  const ring = new THREE.Mesh(GEO.torus, gold); ring.scale.setScalar(0.14); ring.position.y = 0.18; g.add(ring);
+  g.add(part(GEO.box, gold, 0.05, 0.3, 0.05, 0, -0.05, 0, false));
+  g.add(part(GEO.box, gold, 0.1, 0.05, 0.05, 0.05, -0.15, 0, false));
+  g.add(part(GEO.box, gold, 0.08, 0.05, 0.05, 0.04, -0.06, 0, false));
+  return g;
+}
+
+export function makeBossModel() {
+  const g = new THREE.Group();
+  const body = new THREE.Group(); g.add(body);
+  const robe = toonC(0x2a1236), trim = toonC(0xe0b040, 0x805000, 0.35), skin = toonC(0xd6c8e8);
+  body.add(part(GEO.cone, robe, 0.8, 2.0, 0.8, 0, 1.2, 0));
+  body.add(part(GEO.capsule, robe, 0.45, 0.6, 0.38, 0, 2.3, 0));
+  body.add(part(GEO.box, trim, 1.05, 0.12, 0.7, 0, 2.05, 0, false));
+  body.add(part(GEO.sphere, skin, 0.3, 0.34, 0.3, 0, 3.05, 0));
+  const eyeM = basicC(0xff40ff);
+  for (const dx of [-0.1, 0.1]) { const e = new THREE.Mesh(GEO.sphereLo, eyeM); e.scale.setScalar(0.06); e.position.set(dx, 3.08, 0.27); body.add(e); }
+  const halo = new THREE.Mesh(GEO.torus, basicC(0x1a0020)); halo.scale.setScalar(0.5); halo.position.set(0, 3.55, -0.15); halo.rotation.x = 1.2; body.add(halo);
+  const haloGlow = new THREE.Mesh(GEO.torus, basicC(0xb040ff, 0.7, true)); haloGlow.scale.setScalar(0.56); haloGlow.position.copy(halo.position); haloGlow.rotation.x = 1.2; body.add(haloGlow);
+  const wings = new THREE.Group(); wings.position.set(0, 2.5, -0.35); body.add(wings);
+  for (const side of [-1, 1]) {
+    const w = new THREE.Group(); w.rotation.y = side * 0.35; wings.add(w);
+    for (let i = 0; i < 5; i++) {
+      const f = part(GEO.box, i % 2 ? toonC(0x3a1a4a) : toonC(0x52245e), 0.08, 0.35, 1.6 - i * 0.18, 0, 0, 0);
+      f.position.set(side * (0.6 + i * 0.3), 0.4 - i * 0.22, -0.2);
+      f.rotation.set(0, side * 1.25, side * (0.45 - i * 0.18));
+      w.add(f);
+    }
+  }
+  // blade
+  const arm = new THREE.Group(); arm.position.set(0.6, 2.3, 0.2); body.add(arm);
+  arm.add(part(GEO.box, toonC(0x8a60c0, 0x5020a0, 0.6), 0.12, 0.08, 1.8, 0, 0, 0.9));
+  arm.add(part(GEO.box, trim, 0.5, 0.1, 0.12, 0, 0, 0.05, false));
+  return { group: g, body, wings, halo: haloGlow, arm };
+}

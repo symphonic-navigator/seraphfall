@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seraphfall</title>
+<meta name="claude:search" content="Seraphfall is a real-time isometric action roguelike played in the browser with a gamepad or keyboard. You descend eight procedurally generated dungeon depths, from stone cellars through hell into a corrupted heaven, fighting with sword, bow and mythic magic, socketing gems and finally facing a winged boss. Bright cartoon low-poly 3D look, similar to Zelda-style dungeon crawlers and Diablo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Alegreya+Sans:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--gold:#f2c048;--gold2:#ffe9a8;--ink:#f6efe0;--panel:rgba(16,14,30,.88);--line:rgba(242,192,72,.45);--hp:#ff3a4a;--mp:#3a8cff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b0810;color:var(--ink);font:16px/1.45 'Alegreya Sans',system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02em}
+.screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;z-index:20;padding:24px;text-align:center}
+.screen.show{display:flex}
+.muted{opacity:.6}.up{color:#6dff8a}.down{color:#ff7a7a}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#loading,#title{background:radial-gradient(ellipse at 50% 30%,#ffe9a833 0,transparent 45%),radial-gradient(ellipse at 50% 120%,#7a1a10 0,transparent 55%),linear-gradient(180deg,#1b1240 0%,#2c1650 40%,#1a0a12 100%)}
+#loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:30;font-family:Cinzel,serif;font-size:22px;color:var(--gold)}
+#title h1{font-size:clamp(48px,9vw,112px);line-height:1.02;color:var(--gold2);text-shadow:0 0 30px #f2c04888,0 4px 0 #6a3a10,0 8px 24px #000}
+#title .sub{max-width:620px;margin:18px auto 34px;font-size:clamp(16px,2.2vw,20px);opacity:.9}
+#title .press{font-family:Cinzel,serif;font-size:22px;color:var(--gold);animation:pulse 1.6s ease-in-out infinite}
+#title .credits{position:absolute;bottom:18px;left:0;right:0;font-size:13px;opacity:.6}
+#title .wing{width:min(420px,70vw);height:auto;margin-bottom:-18px;opacity:.9}
+@keyframes pulse{50%{opacity:.45}}
+</style>
+<div id="loading">Loading Seraphfall…</div>
+<div id="title" class="screen">
+  <svg class="wing" viewBox="0 0 400 90" aria-hidden="true"><g fill="none" stroke="#f2c048" stroke-width="3" stroke-linecap="round"><circle cx="200" cy="40" r="22" stroke-width="4"/><path d="M175 50 C130 20 70 20 10 60 M178 58 C130 40 80 45 40 75 M180 66 C140 58 110 66 80 85"/><path d="M225 50 C270 20 330 20 390 60 M222 58 C270 40 320 45 360 75 M220 66 C260 58 290 66 320 85"/></g></svg>
+  <h1>Seraphfall</h1>
+  <p class="sub">Descend eight depths — from forgotten cellars, through the burning deep, into a heaven that hell has corrupted. Cleanse it. Face the Fallen Archon.</p>
+  <div class="press">Press <span data-glyph="confirm" class="glyph g-attack">A</span> to begin</div>
+  <div class="credits">A Tidesson Communications prototype · Music generated with ElevenLabs · Best with a gamepad</div>
+</div>
+
+<style>
+#classSel{background:linear-gradient(180deg,#120c24ee,#1a0a12ee)}
+#classSel h2{font-size:clamp(28px,4vw,44px);color:var(--gold2);margin-bottom:6px}
+#classSel .hint{opacity:.75;margin-bottom:26px}
+.clsrow{display:grid;grid-template-columns:repeat(3,minmax(0,280px));gap:18px;justify-content:center;width:100%}
+.cls{background:var(--panel);border:2px solid #ffffff22;border-radius:14px;padding:22px 18px 18px;text-align:left;cursor:pointer;transition:transform .15s,border-color .15s,box-shadow .15s}
+.cls.sel{transform:translateY(-8px) scale(1.03);border-color:var(--c);box-shadow:0 0 0 2px var(--c),0 14px 40px #000a,0 0 40px color-mix(in srgb,var(--c) 40%,transparent)}
+.cls h3{font-size:26px;color:var(--c)}
+.cls .role{font-size:14px;opacity:.7;margin-bottom:12px}
+.cls ul{margin:0;padding-left:18px;font-size:15px}
+.cls li{margin:4px 0}
+.cls li:last-child{color:var(--gold2)}
+.cls .emb{height:6px;border-radius:3px;background:var(--c);margin-bottom:14px}
+@media(max-width:760px){.clsrow{grid-template-columns:minmax(0,1fr)}.cls.sel{transform:none}}
+</style>
+<div id="classSel" class="screen">
+  <h2>Choose your path</h2>
+  <div class="hint">Rings and amulets of your path count toward Resonance — wear three to unlock its power.</div>
+  <div class="clsrow">
+    <div class="cls" style="--c:#e2475a"><div class="emb"></div><h3>The Blade</h3><div class="role">Sword · close combat</div><ul><li>+30% sword damage</li><li>+30 max life</li><li>Resonance: third combo hit unleashes a shockwave</li></ul></div>
+    <div class="cls" style="--c:#46c06a"><div class="emb"></div><h3>The Hunter</h3><div class="role">Bow · ranged combat</div><ul><li>+30% bow damage</li><li>+25% bow speed, arrows pierce</li><li>Resonance: triple shot</li></ul></div>
+    <div class="cls" style="--c:#5b8cff"><div class="emb"></div><h3>The Mystic</h3><div class="role">Magic · mythic damage</div><ul><li>+30% mythic spell damage</li><li>+40 mana, much faster mana regen, cheaper spells</li><li>Resonance: bursts split into three more</li></ul></div>
+  </div>
+  <div class="hint" style="margin-top:26px">◀ ▶ to choose · <span data-glyph="confirm" class="glyph g-attack">A</span> to descend</div>
+</div>
+
+<style>
+#hud{position:fixed;inset:0;pointer-events:none;z-index:10;display:none}
+#hud.show{display:block}
+#bars{position:absolute;left:18px;top:16px;width:min(300px,42vw)}
+.pathrow{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+#pathBadge{font-family:Cinzel,serif;font-weight:800;font-size:13px;padding:3px 10px;border-radius:20px;color:#fff;text-shadow:0 1px 2px #0008}
+#keySlot{width:26px;height:26px;border-radius:50%;border:2px dashed #ffffff44;display:grid;place-items:center}
+#keySlot.have{border:2px solid var(--gold);background:radial-gradient(circle,#ffd24a 0 30%,#ffd24a55 31% 100%);box-shadow:0 0 14px #ffd24a}
+.bar{position:relative;height:20px;border-radius:10px;background:#0009;border:2px solid #ffffff30;overflow:hidden;margin-bottom:6px}
+.bar>div{height:100%;transition:width .15s}
+.bar.hp>div{background:linear-gradient(180deg,#ff7a7a,var(--hp) 50%,#b01020)}
+.bar.mp{height:14px}.bar.mp>div{background:linear-gradient(180deg,#8ac0ff,var(--mp) 50%,#1a4ab0)}
+.bar span{position:absolute;inset:0;font-size:13px;font-weight:800;display:grid;place-items:center;text-shadow:0 1px 2px #000}
+.bar.mp span{font-size:11px}
+#lvl{position:absolute;top:16px;left:50%;transform:translateX(-50%);font-family:Cinzel,serif;font-weight:800;font-size:15px;color:var(--gold2);text-shadow:0 2px 4px #000;white-space:nowrap}
+#mini{position:absolute;right:16px;top:14px;width:min(176px,26vw);height:auto;aspect-ratio:1;background:#0007;border:2px solid var(--line);border-radius:10px}
+#skills{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:10px}
+.sk{position:relative;width:64px;height:64px;border-radius:14px;background:var(--panel);border:2px solid #ffffff30;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;--cd:0}
+.sk::after{content:'';position:absolute;left:0;right:0;bottom:0;height:calc(var(--cd)*100%);background:#000a}
+.sk.nomana{border-color:#3a8cff88}.sk.nomana b{opacity:.45}
+.sk b{font-family:Cinzel,serif;font-size:11px;margin-top:4px;position:relative;z-index:1}
+.sk .glyph{position:relative;z-index:1}
+.glyph{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 6px;border-radius:13px;font:800 13px 'Alegreya Sans',sans-serif;color:#fff;background:#555;box-shadow:inset 0 -2px 0 #0005;vertical-align:middle}
+.g-attack{background:#3aa84a}.g-dodge{background:#d23a3a}.g-bow{background:#2a6ad8}.g-spell{background:#d8a020}.g-heal,.g-inv,.g-pause{background:#5a5a6a;border-radius:8px}
+.g-kb{background:#3a3550;border-radius:6px;box-shadow:inset 0 -2px 0 #0007,0 0 0 1px #ffffff30}
+#invHint{position:absolute;right:18px;bottom:20px;font-size:14px;text-shadow:0 1px 2px #000}
+#bossBar{position:absolute;top:46px;left:50%;transform:translateX(-50%);width:min(560px,70vw);display:none;text-align:center}
+#bossBar.show{display:block}
+#bossBar .bn{font-family:Cinzel,serif;font-weight:800;color:#e8a0ff;text-shadow:0 2px 4px #000;margin-bottom:4px}
+#bossBar .bb{height:14px;border-radius:7px;background:#000a;border:2px solid #d040ff88;overflow:hidden}
+#bossFill{height:100%;background:linear-gradient(90deg,#7a10b0,#d040ff,#ff9aff);transition:width .2s}
+#toasts{position:fixed;left:50%;bottom:104px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;z-index:15;pointer-events:none;width:min(640px,92vw)}
+.toast{background:var(--panel);border:1px solid #ffffff22;padding:7px 16px;border-radius:20px;font-weight:700;font-size:15px;animation:tin .25s ease-out;transition:opacity .5s,transform .5s;text-align:center}
+.toast.warn{border-color:#ff6a4a;color:#ffc0b0}
+.toast.gold{border-color:var(--gold);color:var(--gold2)}.toast.gem{border-color:#c35cff;color:#f0c8ff}.toast.boss{border-color:#d040ff;color:#f0b0ff;font-family:Cinzel,serif;font-size:18px}
+.toast.out{opacity:0;transform:translateY(-10px)}
+@keyframes tin{from{opacity:0;transform:translateY(10px)}}
+#nums{position:fixed;inset:0;pointer-events:none;z-index:9;overflow:hidden}
+.num{position:absolute;left:0;top:0;font:800 18px 'Alegreya Sans',sans-serif;text-shadow:0 2px 0 #000,0 0 6px #000;white-space:nowrap}
+.num.big{font-size:26px}.num.resist{opacity:.7;font-size:15px}.num.weak{font-size:24px}
+body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8;box-shadow:inset 0 0 120px #ff000088;animation:hurt .4s ease-out forwards}
+@keyframes hurt{to{opacity:0}}
+#hud.lowhp::before{content:'';position:fixed;inset:0;box-shadow:inset 0 0 160px #c0000066;animation:pulse 1s ease-in-out infinite}
+#banner{position:fixed;left:0;right:0;top:28%;text-align:center;z-index:12;pointer-events:none;opacity:0}
+#banner.show{animation:banner 3.4s ease-out forwards}
+#banner h2{font-size:clamp(34px,6vw,64px);color:var(--gold2);text-shadow:0 0 24px #f2c04866,0 4px 12px #000}
+#banner p{font-family:Cinzel,serif;font-size:18px;margin:6px 0 0;text-shadow:0 2px 6px #000}
+@keyframes banner{0%{opacity:0;transform:scale(1.1)}12%{opacity:1;transform:scale(1)}75%{opacity:1}100%{opacity:0}}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:25;transition:opacity .55s}
+#fade.on{opacity:1}
+#soundHint{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:40;background:#f2c048;color:#1a1008;font-weight:800;padding:6px 14px;border-radius:16px;display:none;cursor:pointer;pointer-events:auto;font-size:14px}
+#soundHint.show{display:block}
+@media(max-width:700px){.sk{width:52px;height:52px}#skills{gap:6px}#invHint{display:none}#lvl{top:auto;bottom:84px;font-size:13px}}
+</style>
+<div id="hud">
+  <div id="bars">
+    <div class="pathrow"><span id="pathBadge">Blade</span><span id="keySlot" title="Gate key"></span></div>
+    <div class="bar hp"><div id="hpFill"></div><span id="hpText"></span></div>
+    <div class="bar mp"><div id="mpFill"></div><span id="mpText"></span></div>
+  </div>
+  <div id="lvl"></div>
+  <div id="bossBar"><div class="bn">The Fallen Archon</div><div class="bb"><div id="bossFill"></div></div></div>
+  <canvas id="mini" width="192" height="192"></canvas>
+  <div id="skills">
+    <div class="sk" id="skSword"><span data-glyph="attack" class="glyph g-attack">A</span><b>Sword</b></div>
+    <div class="sk" id="skBow"><span data-glyph="bow" class="glyph g-bow">X</span><b>Bow</b></div>
+    <div class="sk" id="skSpell"><span data-glyph="spell" class="glyph g-spell">Y</span><b>Burst</b></div>
+    <div class="sk" id="skHeal"><span data-glyph="heal" class="glyph g-heal">LB</span><b>Heal</b></div>
+    <div class="sk" id="skDodge"><span data-glyph="dodge" class="glyph g-dodge">B</span><b>Dodge</b></div>
+  </div>
+  <div id="invHint"><span data-glyph="inv" class="glyph g-inv">View</span> Inventory <span id="bagCount">0/16</span></div>
+</div>
+<div id="toasts"></div>
+<div id="nums"></div>
+<div id="banner"><h2></h2><p></p></div>
+
+<style>
+#inv{background:#05040ad8;z-index:22;padding:16px}
+.invp{width:min(1100px,100%);max-height:calc(100vh - 32px);overflow:auto;background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:16px 20px;text-align:left}
+.invhead{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:12px}
+.invhead h2{color:var(--gold2);font-size:24px}
+#filters{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.flt{padding:5px 12px;border-radius:16px;border:1px solid #ffffff22;font-weight:800;font-size:14px;cursor:pointer;opacity:.75}
+.flt small{margin-left:6px;opacity:.6;font-size:12px}
+.flt.on{background:var(--gold);color:#1a1008;border-color:var(--gold);opacity:1}
+.invg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start}
+#doll{position:relative;width:100%;max-width:min(400px,calc((100vh - 190px) * .83));margin:0 auto;aspect-ratio:5/6}
+#doll svg{position:absolute;inset:0;width:100%;height:100%}
+#dollLines line{stroke:#f2c048aa;stroke-width:.6;stroke-dasharray:1.6 1.2}
+.slot{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;cursor:pointer}
+.slot .tile,.cell{position:relative;width:68px;height:68px;border-radius:14px;background:#0008;border:2px solid #ffffff2a;display:grid;place-items:center}
+.slot.big .tile{width:104px;height:120px}
+.slot.emptyslot .tile{border-style:dashed}
+.slot .cap{font:800 12px Cinzel,serif;color:var(--gold);margin-top:4px;text-shadow:0 1px 2px #000}
+.stat{position:absolute;right:5px;bottom:3px;font-size:12px;font-weight:800;color:var(--gold2);text-shadow:0 1px 2px #000}
+.slot.big .stat{top:6px;bottom:auto}
+.asock{position:absolute;bottom:10px;left:0;right:0;display:flex;justify-content:center;gap:10px}
+.gnode{position:absolute;transform:translate(-50%,-50%)}
+.sock{display:block;width:20px;height:20px;transform:rotate(45deg);border-radius:4px;background:#000a;border:2px solid #ffffff55;cursor:pointer}
+.sock.full{background:var(--c);border-color:#fff8;box-shadow:0 0 10px var(--c)}
+.sock.target{border-color:var(--gold);animation:pulse 1s ease-in-out infinite}
+.focus.sock,.sock.focus{outline:3px solid #fff;outline-offset:3px;animation:none}
+.slot.focus .tile,.cell.focus{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold),0 0 22px #f2c04877;background:#f2c04818}
+.slot.target .tile{border-color:var(--gold);animation:pulse 1s ease-in-out infinite}
+.off{filter:grayscale(.85);opacity:.5}
+.off.focus{opacity:.8}
+.bagcol h3{font-size:15px;color:var(--gold);margin:0 0 8px;display:flex;justify-content:space-between}
+#bagGrid{display:grid;grid-template-columns:repeat(4,68px);gap:8px;justify-content:start}
+.cell{cursor:pointer}
+.cell.empty{background:#0004;border-style:dashed;border-color:#ffffff14}
+.cell.up{border-color:#46c06a99}
+.upb{position:absolute;left:5px;top:3px;color:#6dff8a;font-style:normal;font-size:12px;text-shadow:0 1px 2px #000}
+.ic{width:24px;height:24px;flex:none;border-radius:5px;background:#ffffff22;position:relative}
+.ic.big{width:34px;height:34px}
+.ic.gem{background:var(--c);transform:rotate(45deg) scale(.75);border-radius:4px;box-shadow:0 0 10px var(--c)}
+.ic.gem.t2{transform:rotate(45deg) scale(.88)}.ic.gem.t3{transform:rotate(45deg) scale(1);box-shadow:0 0 16px var(--c)}
+.ic.sword{background:linear-gradient(135deg,transparent 42%,#dfe6ee 43% 57%,transparent 58%)}
+.ic.bow{border:4px solid #c89a5a;border-left-color:transparent;border-radius:50%;background:none}
+.ic.armor{background:#9aa8b8;border-radius:6px 6px 14px 14px}
+.ic.ring{border:4px solid #ffd65a;border-radius:50%;background:none;transform:scale(.8)}
+.ic.amulet{border:4px solid #ffd65a;border-radius:50%/60% 60% 40% 40%;background:radial-gradient(circle at 50% 70%,#ff9ad8 0 30%,transparent 31%)}
+#detail{margin-top:14px;min-height:110px;background:#0007;border:1px solid #ffffff14;border-radius:12px;padding:10px 14px;font-size:15px}
+#detail h4{font-size:16px;color:var(--gold2);margin-bottom:6px}
+#detail h4 small{font:400 13px 'Alegreya Sans',sans-serif;opacity:.6;margin-left:6px}
+#stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 14px;margin-top:10px;font-size:14px}
+#stats div{display:flex;justify-content:space-between;border-bottom:1px solid #ffffff12;padding:3px 0}
+#stats .wide{grid-column:1/-1}
+#stats .res.on{color:var(--gold2);text-shadow:0 0 8px #f2c04888}
+#invHints{margin-top:14px;display:flex;gap:18px;flex-wrap:wrap;font-size:15px;font-weight:700;border-top:1px solid #ffffff18;padding-top:10px}
+#invHints .glyph{margin-right:2px}
+@media(max-width:820px){.invg{grid-template-columns:minmax(0,1fr)}#bagGrid{grid-template-columns:repeat(4,minmax(0,64px))}}
+</style>
+<div id="inv" class="screen">
+  <div class="invp">
+    <div class="invhead"><h2>Inventory</h2><div id="filters"></div></div>
+    <div class="invg">
+      <div>
+        <div id="doll">
+          <svg viewBox="0 0 100 120" preserveAspectRatio="none" aria-hidden="true">
+            <g fill="#ffffff0c" stroke="#ffffff22" stroke-width=".5">
+              <circle cx="50" cy="15" r="7"/>
+              <path d="M38 26 Q50 22 62 26 L66 62 Q50 68 34 62 Z"/>
+              <path d="M38 27 L22 50 L26 56 L40 36 Z M62 27 L78 50 L74 56 L60 36 Z"/>
+              <path d="M38 64 L36 104 L45 104 L49 68 Z M62 64 L64 104 L55 104 L51 68 Z"/>
+            </g>
+            <g id="dollLines"></g>
+          </svg>
+          <div id="dollSlots"></div>
+        </div>
+        <div id="stats"></div>
+      </div>
+      <div class="bagcol">
+        <h3><span>Bag</span><span id="bagCount2"></span></h3>
+        <div id="bagGrid"></div>
+        <div id="detail"></div>
+        <div id="invHints"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+.menu{background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:26px 30px;width:min(460px,100%)}
+.menu h2{color:var(--gold2);font-size:30px;margin-bottom:16px}
+.opt{padding:10px;border-radius:10px;border:1px solid transparent;font-family:Cinzel,serif;font-weight:800;cursor:pointer}
+.vol{display:inline-block;width:110px;height:8px;border-radius:4px;background:#0008;border:1px solid #ffffff33;vertical-align:middle;margin:0 6px;overflow:hidden}.vol i{display:block;height:100%;background:var(--gold)}
+.opt.sel{background:#f2c04822;border-color:var(--gold);color:var(--gold2)}
+.controls{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;text-align:left;font-size:14px;margin-top:18px;opacity:.9}
+.runstats{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;margin:14px 0 20px;text-align:left}
+.runstats div{display:flex;justify-content:space-between;border-bottom:1px solid #ffffff15;padding:3px 0}
+#dead{background:radial-gradient(ellipse at center,#3a000088,#000d)}
+#dead h2{color:#ff6a6a;font-size:clamp(40px,7vw,72px)}
+#win{background:radial-gradient(ellipse at center,#fff2c0aa,#8ec4f2dd 60%,#2a4a8add)}
+#win h2{color:#fff;font-size:clamp(40px,7vw,72px);text-shadow:0 0 30px #ffd860,0 4px 10px #6a4a00}
+#win .menu{background:#1a2a50dd}
+</style>
+<div id="pause" class="screen" style="background:#0009">
+  <div class="menu">
+    <h2>Paused</h2>
+    <div class="opt sel">Resume</div>
+    <div class="opt" id="volMusic">Music</div>
+    <div class="opt" id="volSfx">Effects</div>
+    <div class="opt">Debug menu (F2)</div>
+    <div class="opt">Abandon run</div>
+    <div class="muted" style="font-size:13px;margin-top:6px">Keyboard anytime: , and . change music volume · M toggles music</div>
+    <div class="controls">
+      <span><span data-glyph="attack" class="glyph g-attack">A</span></span><span>Sword (tap for 3-hit combo)</span>
+      <span><span data-glyph="bow" class="glyph g-bow">X</span></span><span>Bow (hold to keep firing, right stick aims)</span>
+      <span><span data-glyph="spell" class="glyph g-spell">Y</span></span><span>Mythic Burst — mythic damage area spell</span>
+      <span><span data-glyph="heal" class="glyph g-heal">LB</span></span><span>Heal</span>
+      <span><span data-glyph="dodge" class="glyph g-dodge">B</span></span><span>Dodge roll (invulnerable)</span>
+      <span><span data-glyph="inv" class="glyph g-inv">View</span></span><span>Inventory, gems and jewelry</span>
+    </div>
+  </div>
+</div>
+<div id="dead" class="screen"><h2>You have fallen</h2><div class="menu"><div class="runstats" id="deadStats"></div><div>Press <span data-glyph="confirm" class="glyph g-attack">A</span> to begin a new descent</div></div></div>
+<div id="win" class="screen"><h2>Heaven is cleansed</h2><p style="font-family:Cinzel,serif;font-size:18px;text-shadow:0 2px 6px #0008">The Fallen Archon is no more. Light returns to the halls above.</p><div class="menu"><div class="runstats" id="winStats"></div><div>Press <span data-glyph="confirm" class="glyph g-attack">A</span> to descend again</div></div></div>
+<div id="debug" class="screen" style="background:#000a"><div class="menu"><h2>Debug</h2><div id="debugList"></div><div class="muted" style="margin-top:12px;font-size:14px">F2 / B closes · ◀ ▶ picks the depth</div></div></div>
+<div id="fade"></div>
+<div id="soundHint">Click or press a key to enable sound</div>
+
+<canvas id="c"></canvas>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js"}}</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

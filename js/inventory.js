@@ -1,0 +1,358 @@
+// Gamepad-first inventory: a paper doll with sockets, a filterable bag grid, spatial d-pad navigation
+// and context-sensitive button hints.
+import { G } from './state.js';
+import { GEMS, PATHS, PLAYER } from './data.js';
+import { computeStats, spellDamage, weaponDamage, dropItem } from './entities.js';
+import { In } from './input.js';
+import { sfx } from './audio.js';
+import { toast, glyph } from './ui.js';
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ---------------------------------------------------------------- model
+const SLOTS = [
+  { key: 'amulet', label: 'Amulet', x: 50, y: 8 },
+  { key: 'bow', label: 'Bow', x: 15, y: 34 },
+  { key: 'armor', label: 'Armor', x: 50, y: 42, big: true },
+  { key: 'sword', label: 'Sword', x: 85, y: 34 },
+  { key: 'ring1', label: 'Ring', x: 20, y: 86 },
+  { key: 'ring2', label: 'Ring', x: 80, y: 86 },
+];
+const GEM_NODES = { bow: { x: 15, y: 62 }, sword: { x: 85, y: 62 } };
+const SLOT_FILTER = { sword: 2, bow: 2, armor: 3, ring1: 4, ring2: 4, amulet: 4 };
+const FILTERS = [
+  { label: 'All', test: () => true },
+  { label: 'Upgrades', test: (it) => isUpgrade(it) },
+  { label: 'Weapons', test: (it) => it.kind === 'sword' || it.kind === 'bow' },
+  { label: 'Armor', test: (it) => it.kind === 'armor' },
+  { label: 'Jewelry', test: (it) => it.kind === 'ring' || it.kind === 'amulet' },
+  { label: 'Gems', test: (it) => it.kind === 'gem' },
+];
+const SOCKETS = [
+  { k: 'sword', i: 0, label: 'Sword' }, { k: 'bow', i: 0, label: 'Bow' },
+  { k: 'armor', i: 0, label: 'Armor I' }, { k: 'armor', i: 1, label: 'Armor II' }, { k: 'armor', i: 2, label: 'Armor III' },
+];
+const S = { filter: 0, focus: 'slot:armor', mode: 'browse', pending: null };
+
+const eq = () => G.player.eq;
+const offPath = (it) => (it.kind === 'ring' || it.kind === 'amulet') && it.school !== G.player.path;
+
+export function isUpgrade(it) {
+  const p = G.player, e = p.eq;
+  switch (it.kind) {
+    case 'sword': case 'bow': return it.dmg > e[it.kind].dmg;
+    case 'armor': return it.armor > e.armor.armor;
+    case 'ring': {
+      if (it.school !== p.path) return false;
+      const rs = [e.ring1, e.ring2];
+      return rs.some((r) => !r || r.school !== p.path || r.power < it.power);
+    }
+    case 'amulet': return it.school === p.path && (!e.amulet || e.amulet.school !== p.path || e.amulet.power < it.power);
+    case 'gem': return SOCKETS.some((s) => { const g = e[s.k].gems[s.i]; return !g || g.t < it.t; });
+  }
+  return false;
+}
+
+// ---------------------------------------------------------------- open / close
+export function onInventoryChanged() { if (G.mode === 'inv') renderInventory(); updateBagBadge(); }
+export function updateBagBadge() { const p = G.player; $('bagCount').textContent = p ? `${p.bag.length}/${PLAYER.bagSize}` : ''; }
+
+export function openInventory() {
+  G.mode = 'inv'; S.mode = 'browse'; S.pending = null;
+  const first = visibleBag()[0];
+  S.focus = first ? `bag:${first.id}` : 'slot:armor';
+  $('inv').classList.add('show'); renderInventory(); sfx('menu');
+}
+export function closeInventory() { G.mode = 'play'; $('inv').classList.remove('show'); sfx('menu'); }
+
+const visibleBag = () => G.player.bag.filter(FILTERS[S.filter].test);
+
+// ---------------------------------------------------------------- rendering
+function icon(it, big) {
+  if (!it) return '';
+  if (it.kind === 'gem') return `<span class="ic gem t${it.t}${big ? ' big' : ''}" style="--c:${GEMS[it.gem].css}"></span>`;
+  return `<span class="ic ${it.kind}${big ? ' big' : ''}"></span>`;
+}
+function mainStat(it) {
+  if (!it) return '';
+  if (it.kind === 'sword' || it.kind === 'bow') return `${it.dmg}`;
+  if (it.kind === 'armor') return `${it.armor}`;
+  if (it.kind === 'ring' || it.kind === 'amulet') return `+${it.power}%`;
+  if (it.kind === 'gem') return ['I', 'II', 'III'][it.t - 1];
+  return '';
+}
+function gemDiamond(g, key, cls = '') {
+  return `<span class="sock ${g ? 'full' : ''} ${cls}" data-key="${key}" ${g ? `style="--c:${GEMS[g.gem].css}"` : ''}></span>`;
+}
+const isTarget = (key) => S.mode === 'socket' && key.startsWith('sock:');
+
+export function renderInventory() {
+  const p = G.player, e = p.eq, s = p.stats;
+  // filter tabs
+  $('filters').innerHTML = glyph('tabL') + FILTERS.map((f, i) => {
+    const n = p.bag.filter(f.test).length;
+    return `<span class="flt ${i === S.filter ? 'on' : ''}" data-f="${i}">${f.label}<small>${n}</small></span>`;
+  }).join('') + glyph('tabR');
+
+  // paper doll
+  const lines = Object.entries(GEM_NODES).map(([k, n]) => {
+    const sl = SLOTS.find((x) => x.key === k);
+    return `<line x1="${sl.x}" y1="${sl.y * 1.2 + 6}" x2="${n.x}" y2="${n.y * 1.2}" />`;
+  }).join('');
+  $('dollLines').innerHTML = lines;
+  $('dollSlots').innerHTML = SLOTS.map((sl) => {
+    const it = e[sl.key];
+    const armorSocks = sl.key === 'armor'
+      ? `<div class="asock">${e.armor.gems.map((g, i) => gemDiamond(g, `sock:armor:${i}`, isTarget('sock:') ? 'target' : '')).join('')}</div>` : '';
+    const ringTarget = S.mode === 'ring' && (sl.key === 'ring1' || sl.key === 'ring2') ? 'target' : '';
+    return `<div class="slot ${sl.big ? 'big' : ''} ${it ? '' : 'emptyslot'} ${it && offPath(it) ? 'off' : ''} ${ringTarget}" data-key="slot:${sl.key}" style="left:${sl.x}%;top:${sl.y}%">
+      <div class="tile">${it ? icon(it, true) : ''}<b class="stat">${mainStat(it)}</b>${armorSocks}</div>
+      <div class="cap">${sl.label}</div></div>`;
+  }).join('') + Object.entries(GEM_NODES).map(([k, n]) =>
+    `<div class="gnode" style="left:${n.x}%;top:${n.y}%">${gemDiamond(e[k].gems[0], `sock:${k}:0`, isTarget('sock:') ? 'target' : '')}</div>`).join('');
+
+  // bag grid (always 16 cells)
+  const items = visibleBag();
+  let cells = '';
+  for (let i = 0; i < PLAYER.bagSize; i++) {
+    const it = items[i];
+    if (!it) { cells += `<div class="cell empty" data-key="empty:${i}"></div>`; continue; }
+    const up = isUpgrade(it);
+    cells += `<div class="cell ${up ? 'up' : ''} ${offPath(it) ? 'off' : ''}" data-key="bag:${it.id}">${icon(it, true)}<b class="stat">${mainStat(it)}</b>${up ? '<i class="upb">▲</i>' : ''}</div>`;
+  }
+  $('bagGrid').innerHTML = cells;
+  $('bagCount2').textContent = `${p.bag.length}/${PLAYER.bagSize}`;
+
+  // stats
+  const dr = Math.round(s.armor / (s.armor + 60) * 100);
+  $('stats').innerHTML = `
+    <div><span>Life</span><b>${s.maxHp}</b></div><div><span>Mana</span><b>${s.maxMana}</b></div><div><span>Armor</span><b>${s.armor} <small>${dr}%</small></b></div>
+    <div><span>Sword</span><b>${Math.round(weaponDamage('sword'))}</b></div><div><span>Arrow</span><b>${Math.round(weaponDamage('bow'))}</b></div><div><span>Burst</span><b>${Math.round(spellDamage())}</b></div>
+    <div class="wide res ${s.resonant ? 'on' : ''}"><span>Resonance of ${esc(PATHS[p.path].name)}</span><b>${s.resonance}/3${s.resonant ? ' — active' : ''}</b></div>`;
+
+  ensureFocus();
+  document.querySelectorAll('#inv [data-key]').forEach((el) => el.classList.toggle('focus', el.dataset.key === S.focus));
+  const f = document.querySelector('#inv .focus'); if (f && f.closest('#bagGrid')) f.scrollIntoView({ block: 'nearest' });
+  renderDetail();
+  renderHints();
+  updateBagBadge();
+}
+
+function ensureFocus() {
+  const els = navigable();
+  if (els.some((el) => el.dataset.key === S.focus)) return;
+  // keep position in the bag if the focused item went away
+  const bagCells = els.filter((el) => el.closest('#bagGrid'));
+  const idx = S._lastBagIndex ?? 0;
+  const pickEl = bagCells.find((el, i) => i >= idx && el.dataset.key.startsWith('bag:')) || bagCells.find((el) => el.dataset.key.startsWith('bag:')) || els[0];
+  if (pickEl) S.focus = pickEl.dataset.key;
+}
+
+function focusedThing() {
+  const k = S.focus, p = G.player;
+  if (k.startsWith('bag:')) { const id = +k.slice(4); return { kind: 'bag', item: p.bag.find((x) => x.id === id) }; }
+  if (k.startsWith('slot:')) { const sk = k.slice(5); return { kind: 'slot', slot: sk, item: p.eq[sk] }; }
+  if (k.startsWith('sock:')) { const [, sk, i] = k.split(':'); return { kind: 'sock', slot: sk, i: +i, gem: p.eq[sk].gems[+i] }; }
+  return { kind: 'empty' };
+}
+
+function delta(v, ref, unit = '') {
+  const d = v - ref;
+  return `<span class="${d > 0 ? 'up' : d < 0 ? 'down' : 'muted'}">${d > 0 ? '+' : ''}${d}${unit}</span>`;
+}
+function describe(it, equipped) {
+  const p = G.player, e = p.eq, L = [];
+  const tag = { sword: 'Sword', bow: 'Bow', armor: 'Armor', ring: 'Ring', amulet: 'Amulet', gem: 'Gem' }[it.kind];
+  if (it.kind === 'sword' || it.kind === 'bow') {
+    L.push(`Damage <b>${it.dmg}</b> ${equipped ? '' : delta(it.dmg, e[it.kind].dmg) + ' <span class="muted">vs equipped</span>'}`);
+    L.push(`<span class="muted">1 socket${equipped ? '' : ' · your socketed gem moves over when you equip'}</span>`);
+  } else if (it.kind === 'armor') {
+    L.push(`Armor <b>${it.armor}</b> ${equipped ? '' : delta(it.armor, e.armor.armor) + ' <span class="muted">vs equipped</span>'}`);
+    L.push(`<span class="muted">3 sockets${equipped ? '' : ' · your socketed gems move over when you equip'}</span>`);
+  } else if (it.kind === 'ring' || it.kind === 'amulet') {
+    L.push(`<b>+${it.power}%</b> ${it.school === 'magic' ? 'spell' : it.school} damage`);
+    L.push(it.school === p.path ? '<span class="up">Your path — full effect, counts toward Resonance</span>' : `<span class="down">${esc(PATHS[it.school].name)} path — only half effect for you</span>`);
+  } else if (it.kind === 'gem') {
+    const g = GEMS[it.gem];
+    L.push(`In a weapon: <b>${g.w(it.t)}</b>`);
+    L.push(`In armor: <b>${g.a(it.t)}</b>`);
+  }
+  return `<h4>${esc(it.name)} <small>${tag}${it.il ? ` · level ${it.il}` : ''}</small></h4>` + L.map((l) => `<div>${l}</div>`).join('');
+}
+
+function renderDetail() {
+  const f = focusedThing(), p = G.player;
+  let html = '';
+  if (S.mode === 'socket') {
+    const g = S.pending, def = GEMS[g.gem];
+    if (f.kind === 'sock') {
+      const where = SOCKETS.find((s) => s.k === f.slot && s.i === f.i).label;
+      html = `<h4>Socket ${esc(g.name)} into ${where}</h4><div><b>${f.slot === 'armor' ? def.a(g.t) : def.w(g.t)}</b></div>` +
+        (f.gem ? `<div class="down">Replaces and destroys ${esc(f.gem.name)}</div>` : '<div class="muted">Empty socket</div>');
+    }
+  } else if (S.mode === 'ring') {
+    const it = S.pending;
+    if (f.kind === 'slot' && f.item) html = `<h4>Replace ${esc(f.item.name)}?</h4><div>${esc(it.name)} <b>+${it.power}%</b> ${delta(it.power, f.item.power, '%')}</div><div class="muted">The old ring goes back into your bag.</div>`;
+  } else if (f.kind === 'bag' && f.item) html = describe(f.item, false);
+  else if (f.kind === 'slot') html = f.item ? describe(f.item, true) : `<h4>${f.slot.startsWith('ring') ? 'Ring' : 'Amulet'} slot</h4><div class="muted">Empty — press the button below to see what fits.</div>`;
+  else if (f.kind === 'empty') html = '<div class="muted">Empty bag slot. Loot drops from enemies and chests.</div>';
+  $('detail').innerHTML = html;
+}
+
+function renderHints() {
+  const f = focusedThing();
+  const H = [];
+  if (S.mode === 'socket') { H.push(['nav', 'Choose socket'], ['confirm', 'Socket here'], ['back', 'Cancel']); }
+  else if (S.mode === 'ring') { H.push(['nav', 'Choose ring'], ['confirm', 'Replace'], ['back', 'Cancel']); }
+  else {
+    if (f.kind === 'bag' && f.item) {
+      const it = f.item;
+      H.push(['confirm', it.kind === 'gem' ? 'Socket…' : 'Equip'], ['discard', 'Drop on floor']);
+    } else if (f.kind === 'slot') {
+      H.push(['confirm', 'Show items for this slot']);
+      if (f.item && (f.slot.startsWith('ring') || f.slot === 'amulet')) H.push(['discard', 'Take off']);
+    }
+    H.push(['tabs', 'Filter'], ['back', 'Close']);
+  }
+  $('invHints').innerHTML = H.map(([g, t]) => `<span>${g === 'nav' ? glyph('nav') : g === 'tabs' ? glyph('tabL') + glyph('tabR') : glyph(g)} ${t}</span>`).join('');
+}
+
+// ---------------------------------------------------------------- navigation
+function navigable() {
+  if (S.mode === 'socket') return [...document.querySelectorAll('#inv [data-key^="sock:"]')];
+  if (S.mode === 'ring') return [...document.querySelectorAll('#inv [data-key="slot:ring1"], #inv [data-key="slot:ring2"]')];
+  return [...document.querySelectorAll('#inv [data-key^="slot:"], #inv [data-key^="bag:"], #inv [data-key^="empty:"]')];
+}
+const center = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+function moveFocus(dx, dy) {
+  const els = navigable();
+  const cur = els.find((el) => el.dataset.key === S.focus) || els[0];
+  if (!cur) return;
+  const c0 = center(cur);
+  let best = null, bs = 1e9;
+  for (const el of els) {
+    if (el === cur) continue;
+    const c = center(el), vx = c.x - c0.x, vy = c.y - c0.y;
+    const along = vx * dx + vy * dy;
+    if (along <= 6) continue;
+    const perp = Math.abs(vx * dy - vy * dx);
+    const sc = along + perp * 2.2;
+    if (sc < bs) { bs = sc; best = el; }
+  }
+  if (best) {
+    S.focus = best.dataset.key;
+    const bagCells = [...document.querySelectorAll('#bagGrid .cell')];
+    const bi = bagCells.indexOf(best); if (bi >= 0) S._lastBagIndex = bi;
+    sfx('menu'); renderInventory();
+  }
+}
+
+// ---------------------------------------------------------------- actions
+function finish(msg, kind) { computeStats(); if (msg) toast(msg, kind); sfx('confirm'); renderInventory(); }
+
+function useBagItem(it) {
+  const p = G.player, e = p.eq;
+  const idx = p.bag.indexOf(it);
+  const replaceInBag = (old) => { if (old) p.bag[idx] = old; else p.bag.splice(idx, 1); };
+  if (it.kind === 'sword' || it.kind === 'bow' || it.kind === 'armor') {
+    const old = e[it.kind];
+    for (let i = 0; i < it.gems.length; i++) if (!it.gems[i] && old.gems[i]) { it.gems[i] = old.gems[i]; old.gems[i] = null; }
+    e[it.kind] = it; replaceInBag(old); S.focus = `slot:${it.kind}`;
+    finish(`Equipped ${it.name}`);
+  } else if (it.kind === 'amulet') {
+    const old = e.amulet; e.amulet = it; replaceInBag(old); S.focus = 'slot:amulet'; finish(`Equipped ${it.name}`);
+  } else if (it.kind === 'ring') {
+    const free = !e.ring1 ? 'ring1' : !e.ring2 ? 'ring2' : null;
+    if (free) { e[free] = it; p.bag.splice(idx, 1); S.focus = `slot:${free}`; finish(`Equipped ${it.name}`); return; }
+    S.mode = 'ring'; S.pending = it;
+    // suggest replacing the weaker / off-path ring
+    const score = (r) => (r.school === p.path ? 1000 : 0) + r.power;
+    S.focus = score(e.ring1) <= score(e.ring2) ? 'slot:ring1' : 'slot:ring2';
+    sfx('menu'); renderInventory();
+  } else if (it.kind === 'gem') {
+    S.mode = 'socket'; S.pending = it;
+    // suggest: first empty socket, else the weakest gem
+    let best = null, bs = 1e9;
+    for (const s of SOCKETS) { const g = e[s.k].gems[s.i]; const sc = g ? g.t * 10 : -1; if (sc < bs) { bs = sc; best = s; } }
+    S.focus = `sock:${best.k}:${best.i}`;
+    sfx('menu'); renderInventory();
+  }
+}
+
+function confirmAction() {
+  const p = G.player, e = p.eq, f = focusedThing();
+  if (S.mode === 'socket') {
+    if (f.kind !== 'sock') return;
+    const g = S.pending;
+    e[f.slot].gems[f.i] = g; p.bag.splice(p.bag.indexOf(g), 1);
+    S.mode = 'browse'; S.pending = null;
+    finish(`Socketed ${g.name}`, 'gem');
+    return;
+  }
+  if (S.mode === 'ring') {
+    if (f.kind !== 'slot') return;
+    const it = S.pending, idx = p.bag.indexOf(it), old = e[f.slot];
+    e[f.slot] = it; p.bag[idx] = old;
+    S.mode = 'browse'; S.pending = null;
+    finish(`Equipped ${it.name}`);
+    return;
+  }
+  if (f.kind === 'bag' && f.item) useBagItem(f.item);
+  else if (f.kind === 'slot') {
+    S.filter = SLOT_FILTER[f.slot];
+    const first = visibleBag()[0];
+    if (first) S.focus = `bag:${first.id}`; else toast('Nothing in your bag for this slot yet');
+    sfx('menu'); renderInventory();
+  }
+}
+
+function discardAction() {
+  const p = G.player, f = focusedThing();
+  if (S.mode !== 'browse') return;
+  if (f.kind === 'bag' && f.item) {
+    p.bag.splice(p.bag.indexOf(f.item), 1);
+    dropItem(f.item);
+    finish(`Dropped ${f.item.name} on the floor`);
+  } else if (f.kind === 'slot' && f.item && (f.slot.startsWith('ring') || f.slot === 'amulet')) {
+    if (p.bag.length >= PLAYER.bagSize) { toast('Bag is full'); return; }
+    p.bag.push(f.item); p.eq[f.slot] = null;
+    finish(`Took off ${f.item.name}`);
+  }
+}
+
+export function handleInventoryInput() {
+  if (In.nav.up) moveFocus(0, -1);
+  if (In.nav.down) moveFocus(0, 1);
+  if (In.nav.left) moveFocus(-1, 0);
+  if (In.nav.right) moveFocus(1, 0);
+  if (S.mode !== 'browse') {
+    if (In.pressed.confirm) confirmAction();
+    else if (In.pressed.back || In.pressed.inv) { S.mode = 'browse'; S.focus = `bag:${S.pending.id}`; S.pending = null; sfx('menu'); renderInventory(); }
+    return;
+  }
+  if (In.pressed.inv || In.pressed.back || In.pressed.pause) { closeInventory(); return; }
+  if (In.pressed.tabL || In.pressed.tabR) {
+    S.filter = (S.filter + (In.pressed.tabR ? 1 : FILTERS.length - 1)) % FILTERS.length;
+    sfx('menu'); renderInventory();
+    if (S.focus.startsWith('bag:') || S.focus.startsWith('empty:')) { const first = visibleBag()[0]; S.focus = first ? `bag:${first.id}` : 'empty:0'; renderInventory(); }
+  }
+  if (In.pressed.confirm) confirmAction();
+  else if (In.pressed.discard) discardAction();
+}
+
+// mouse: click focuses, clicking the focused element acts
+addEventListener('click', (ev) => {
+  if (G.mode !== 'inv') return;
+  const flt = ev.target.closest('.flt');
+  if (flt) { S.filter = +flt.dataset.f; sfx('menu'); renderInventory(); return; }
+  const el = ev.target.closest('#inv [data-key]');
+  if (!el || !navigable().includes(el)) return;
+  if (el.dataset.key === S.focus) confirmAction();
+  else { S.focus = el.dataset.key; sfx('menu'); renderInventory(); }
+});
+addEventListener('contextmenu', (ev) => {
+  if (G.mode !== 'inv') return;
+  const el = ev.target.closest('#inv [data-key]'); if (!el) return;
+  ev.preventDefault(); S.focus = el.dataset.key; discardAction();
+});

@@ -1,0 +1,385 @@
+// Seraphfall — main loop, level flow, camera, lighting and screen state machine.
+import * as THREE from 'three';
+import { G } from './state.js';
+import { biomeFor, MAX_LEVEL, PATHS, rollLoot } from './data.js';
+import { generate, buildLevel, computeFlow, W, H } from './dungeon.js';
+import { initParticles, updateParticles, clearParticles, updateTelegraphs, clearTelegraphs, updateFlashes, clearFlashes, spawnParticles } from './gfx.js';
+import {
+  createPlayer, updatePlayer, spawnEnemiesForLevel, updateEnemies, updateProjs, updatePickups, updateChests,
+  updateDoors, spawnBoss, updateBoss, damageEnemy, spawnPickup, spawnPatrols, updateHunters,
+} from './entities.js';
+import { poll, In, CAM_YAW } from './input.js';
+import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioState, VOL, setVol } from './audio.js';
+import {
+  updateHud, updateNums, clearNums, toast, showBanner, setLevelLabel, updateGlyphs, updateMinimap,
+  openInventory, handleInventoryInput, show, classSel, renderClassSel, pauseSel, renderPause, renderRunStats,
+  renderInventory, setInventoryRenderer,
+} from './ui.js';
+
+const $ = (id) => document.getElementById(id);
+let renderer, scene, camera;
+const camTarget = new THREE.Vector3();
+const CAM_DIST_H = 17, CAM_H = 13.5;
+const CAM_OFF = new THREE.Vector3(Math.sin(CAM_YAW) * CAM_DIST_H, CAM_H, Math.cos(CAM_YAW) * CAM_DIST_H);
+let viewH = 15;
+
+function init() {
+  renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x120d09);
+  scene.fog = new THREE.Fog(0x120d09, 26, 48);
+  camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
+  G.scene = scene; G.camera = camera; G.renderer = renderer;
+
+  G.hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1.2); scene.add(G.hemi);
+  const sun = new THREE.DirectionalLight(0xffffff, 1.5);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 60 });
+  sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.02;
+  scene.add(sun, sun.target); G.sun = sun;
+  G.plight = new THREE.PointLight(0xffaa55, 30, 11, 1.6); scene.add(G.plight);
+
+  initParticles(scene);
+  initAudio();
+  addEventListener('resize', resize); resize();
+  addEventListener('pointerdown', () => unlockAudio());
+  addEventListener('keydown', () => unlockAudio());
+  $('title').addEventListener('click', () => { if (G.mode === 'title') goClassSelect(); });
+  document.querySelectorAll('.cls').forEach((el, i) => el.addEventListener('click', () => { if (G.mode === 'class') { if (classSel.i === i) startRun(classSel.keys[i]); else { classSel.i = i; renderClassSel(); } } }));
+  $('dead').addEventListener('click', () => { if (G.mode === 'dead') goClassSelect(); });
+  $('win').addEventListener('click', () => { if (G.mode === 'win') goClassSelect(); });
+  document.querySelectorAll('#pause .opt').forEach((el, i) => el.addEventListener('click', (ev) => {
+    pauseSel.i = i; renderPause();
+    if (i === 1 || i === 2) { const k = i === 1 ? 'music' : 'sfx'; const r = el.getBoundingClientRect(); setVol(k, VOL[k] + (ev.clientX > r.left + r.width / 2 ? 0.1 : -0.1)); renderVolumes(); }
+    else pauseConfirm();
+  }));
+  $('soundHint').addEventListener('click', () => unlockAudio());
+
+  setInventoryRenderer(renderInventory);
+  renderVolumes();
+  G.mode = 'title';
+  $('loading').remove();
+  show('title');
+  requestAnimationFrame(loop);
+}
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  const aspect = w / h;
+  viewH = aspect < 1 ? 20 : 16;
+  camera.left = -viewH * aspect / 2; camera.right = viewH * aspect / 2;
+  camera.top = viewH / 2; camera.bottom = -viewH / 2;
+  camera.updateProjectionMatrix();
+}
+
+// ---------------------------------------------------------------- run / level flow
+function goClassSelect() {
+  unlockAudio();
+  for (const id of ['title', 'dead', 'win', 'pause', 'inv']) show(id, false);
+  G.mode = 'class'; show('classSel'); renderClassSel(); sfx('confirm');
+  $('hud').classList.remove('show');
+}
+
+function startRun(path) {
+  unlockAudio(); sfx('confirm');
+  show('classSel', false);
+  if (G.player) scene.remove(G.player.model.group);
+  const p = createPlayer(path);
+  scene.add(p.model.group);
+  G.run = { kills: 0, startTime: performance.now() };
+  G.plight.color.set(PATHS[path].color).lerp(new THREE.Color(0xffffff), 0.6);
+  $('hud').classList.add('show');
+  $('pathBadge').textContent = PATHS[path].name;
+  $('pathBadge').style.background = PATHS[path].css;
+  loadLevel(1);
+  G.mode = 'play';
+}
+
+function disposeLevel() {
+  if (G.levelGroup) {
+    scene.remove(G.levelGroup);
+    if (G.built) for (const m of G.built.mats) { m.floor.dispose(); m.wall.dispose(); m.cap.dispose(); }
+    G.levelGroup.traverse((o) => { if (o.isInstancedMesh) o.dispose(); });
+  }
+  G.enemies = []; G.projs = []; G.pickups = []; G.chests = []; G.doors = [];
+  clearTelegraphs(); clearParticles(); clearFlashes(); clearNums();
+}
+
+function loadLevel(L) {
+  disposeLevel();
+  const map = generate(L);
+  map.doorsOpen = false;
+  G.map = map; G.level = L; G.biome = biomeFor(L);
+  G.keyHeld = false; G.boss = null; G.bossActive = false; G._corrK = 0; G._bossCleansed = false;
+  G.revealed = new Uint8Array(W * H);
+  const built = buildLevel(map);
+  G.built = built; G.levelGroup = built.group; G.doors = built.doors;
+  scene.add(built.group);
+  const b = G.biome;
+  G.hemi.color.set(b.hemiSky); G.hemi.groundColor.set(b.hemiGround); G.hemi.intensity = b.hemiI;
+  G.sun.color.set(b.sun); G.sun.intensity = b.sunI;
+  G.plight.intensity = b.plightI;
+  applyAtmosphere(b.id === 'heaven' ? 0 : 1);
+  // player
+  const st = map.rooms[map.start];
+  const p = G.player;
+  p.pos.set(Math.floor(st.cx), 0, Math.floor(st.cy));
+  p.dodgeT = 0; p.atkT = 0; p.kbx = p.kbz = 0; p.iframes = 1.0;
+  camTarget.copy(p.pos);
+  if (b.id === 'heaven') st.cleanseT = 99;
+  spawnEnemiesForLevel();
+  spawnPatrols();
+  G.hunt = null;
+  if (map.isBoss) spawnBoss(map.rooms[map.stairs]);
+  computeFlow(p.pos.x, p.pos.z);
+  setTrack(b.music);
+  const name = map.isBoss ? 'The Archon’s Sanctum' : b.title;
+  setLevelLabel(`Depth ${L} · ${name}`);
+  showBanner(name, L === MAX_LEVEL ? 'Depth 8 — the final trial' : `Depth ${L} of ${MAX_LEVEL}`);
+  if (L === 1) setTimeout(() => toast('Find the Keybearer, take the key, open the sealed gate.'), 1800);
+  if (b.id === 'heaven' && L === 7) setTimeout(() => toast('Heaven lies corrupted. Clear each hall to cleanse it.', 'gold'), 1800);
+  updateMinimap(0, true);
+  updateHud();
+}
+
+function nextLevel() {
+  if (G.mode !== 'play') return;
+  G.mode = 'transition'; sfx('stairs');
+  $('fade').classList.add('on');
+  setTimeout(() => {
+    loadLevel(G.level + 1);
+    $('fade').classList.remove('on');
+    G.mode = 'play';
+  }, 650);
+}
+
+// ---------------------------------------------------------------- atmosphere / corruption
+const cA = new THREE.Color(), cB = new THREE.Color();
+function applyAtmosphere(clean) {
+  const b = G.biome;
+  if (b.id !== 'heaven') {
+    scene.background.set(b.bg); scene.fog.color.set(b.bg);
+    return;
+  }
+  const c = b.corrupt;
+  scene.background.copy(cA.set(c.bg).lerp(cB.set(b.bg), clean));
+  scene.fog.color.copy(scene.background);
+  G.hemi.color.copy(cA.set(c.hemiSky).lerp(cB.set(b.hemiSky), clean));
+  G.hemi.groundColor.copy(cA.set(c.hemiGround).lerp(cB.set(b.hemiGround), clean));
+}
+function updateCorruption(dt) {
+  const b = G.biome; if (b.id !== 'heaven') return;
+  const map = G.map, mats = G.built.mats, c = b.corrupt;
+  let cleared = 0;
+  for (const r of map.rooms) {
+    if (r.cleared) cleared++;
+    if (r.cleanseT === undefined) { if (r.cleared && (r.boss)) r.cleanseT = 0; else continue; }
+    if (r._k >= 1) continue;
+    r.cleanseT += dt;
+    const k = Math.min(1, r.cleanseT / 1.6); r._k = k;
+    const m = mats[r.id];
+    m.floor.color.copy(cA.set(c.floor).lerp(cB.set(b.floor), k));
+    m.wall.color.copy(cA.set(c.wall).lerp(cB.set(b.wall), k));
+    m.cap.color.copy(cA.set(0x6a2a6a).lerp(cB.set(0xf0c850), k));
+  }
+  const frac = cleared / map.rooms.length;
+  const cm = mats[mats.length - 1];
+  G._corrK = (G._corrK ?? 0) + (frac - (G._corrK ?? 0)) * Math.min(1, dt * 2);
+  cm.floor.color.copy(cA.set(c.corridor).lerp(cB.set(b.corridor), G._corrK));
+  cm.wall.color.copy(cA.set(c.wall).lerp(cB.set(b.wall), G._corrK));
+  applyAtmosphere(G._corrK);
+  if (G.built.cloudMat) G.built.cloudMat.color.copy(cA.set(0x3a2048).lerp(cB.set(0xffffff), G._corrK));
+  // drifting corruption motes in uncleansed rooms near the player
+  if (Math.random() < 0.3) {
+    const p = G.player;
+    const x = p.pos.x + (Math.random() - 0.5) * 16, z = p.pos.z + (Math.random() - 0.5) * 16;
+    const tx = Math.floor(x + 0.5), tz = Math.floor(z + 0.5);
+    if (tx >= 0 && tz >= 0 && tx < W && tz < H) {
+      const rid = map.roomId[tz * W + tx];
+      const corrupt = rid >= 0 ? !map.rooms[rid].cleared : G._corrK < 0.99;
+      if (corrupt && map.grid[tz * W + tx] === 1) spawnParticles(x, 0.1, z, 1, [0x8a3ab0, 0x2a0a3a], { speed: 0.3, up: 1.2, grav: -0.5, life: 2, size: 0.1 });
+    }
+  }
+}
+
+// ---------------------------------------------------------------- update
+let last = performance.now();
+let flowT = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  let dt = Math.min(0.05, (now - last) / 1000); last = now;
+  poll(dt);
+  updateGlyphs();
+  updateAudio(dt);
+  if (In.pressed.volUp || In.pressed.volDown) { const v = setVol('music', VOL.music + (In.pressed.volUp ? 0.1 : -0.1)); toast(`Music ${Math.round(v * 100)}%`); renderVolumes(); }
+  if (In.pressed.mute) { const v = setVol('music', VOL.music > 0 ? 0 : 0.35); toast(v ? `Music ${Math.round(v * 100)}%` : 'Music off'); renderVolumes(); }
+  $('soundHint').classList.toggle('show', !AudioState.unlocked && G.mode !== 'loading');
+
+  switch (G.mode) {
+    case 'title':
+      if (In.pressed.confirm || In.pressed.pause) goClassSelect();
+      break;
+    case 'class':
+      if (In.nav.left) { classSel.i = (classSel.i + 2) % 3; renderClassSel(); sfx('menu'); }
+      if (In.nav.right) { classSel.i = (classSel.i + 1) % 3; renderClassSel(); sfx('menu'); }
+      if (In.pressed.confirm) startRun(classSel.keys[classSel.i]);
+      break;
+    case 'play': updatePlay(dt); break;
+    case 'inv': handleInventoryInput(); break;
+    case 'pause':
+      if (In.nav.up) { pauseSel.i = (pauseSel.i + 4) % 5; renderPause(); sfx('menu'); }
+      if (In.nav.down) { pauseSel.i = (pauseSel.i + 1) % 5; renderPause(); sfx('menu'); }
+      if ((In.nav.left || In.nav.right) && (pauseSel.i === 1 || pauseSel.i === 2)) {
+        const k = pauseSel.i === 1 ? 'music' : 'sfx';
+        setVol(k, VOL[k] + (In.nav.right ? 0.1 : -0.1)); renderVolumes(); sfx('menu');
+      }
+      if (In.pressed.confirm) pauseConfirm();
+      else if (In.pressed.pause || In.pressed.back) { G.mode = 'play'; show('pause', false); }
+      break;
+    case 'debug': handleDebug(); break;
+    case 'dead': case 'win':
+      if (In.pressed.confirm) goClassSelect();
+      break;
+  }
+  if (G.player && G.map) {
+    updateVisuals(dt);
+    updateHud();
+  }
+  updateNums(G.mode === 'play' || G.mode === 'transition' ? dt : 0);
+  renderer.render(scene, camera);
+}
+
+function renderVolumes() {
+  const bar = (v) => `<span class="vol"><i style="width:${v * 100}%"></i></span> ${Math.round(v * 100)}%`;
+  $('volMusic').innerHTML = `Music ◀ ${bar(VOL.music)} ▶`;
+  $('volSfx').innerHTML = `Effects ◀ ${bar(VOL.sfx)} ▶`;
+}
+function pauseConfirm() {
+  if (pauseSel.i === 0) { G.mode = 'play'; show('pause', false); }
+  else if (pauseSel.i === 3) { show('pause', false); openDebug(); return; }
+  else if (pauseSel.i === 4) { show('pause', false); goClassSelect(); }
+  else return;
+  sfx('confirm');
+}
+
+function updatePlay(dt) {
+  const p = G.player;
+  if (In.pressed.debug) { openDebug(); return; }
+  if (In.pressed.pause) { G.mode = 'pause'; pauseSel.i = 0; renderPause(); show('pause'); sfx('menu'); return; }
+  if (In.pressed.inv && !p.dead) { openInventory(); return; }
+  let gdt = dt;
+  if (G.hitstop > 0) { G.hitstop -= dt; gdt = dt * 0.15; }
+  G.time += gdt;
+  updatePlayer(gdt);
+  flowT -= gdt;
+  if (flowT <= 0) { flowT = 0.25; computeFlow(p.pos.x, p.pos.z); }
+  updateEnemies(gdt);
+  updateHunters(gdt);
+  updateBoss(gdt);
+  updateProjs(gdt);
+  updatePickups(gdt);
+  updateChests(gdt);
+  updateDoors(gdt);
+  updateTelegraphs(gdt);
+  updateCorruption(gdt);
+  updateMinimap(dt);
+  // stairs
+  const map = G.map;
+  if (!map.isBoss && !p.dead) {
+    const sp = G.built.stairsPos;
+    if (Math.hypot(p.pos.x - sp.x, p.pos.z - sp.z) < 0.9) nextLevel();
+  }
+  // death / victory
+  if (p.dead && p.deadT > 1.6) {
+    G.mode = 'dead'; renderRunStats('deadStats'); show('dead'); $('hud').classList.remove('show');
+  }
+  if (G.boss && G.boss.dead && G.boss.deathT > 4.2) {
+    G.mode = 'win'; renderRunStats('winStats'); show('win'); sfx('victory'); $('hud').classList.remove('show');
+  }
+  if (G.boss && G.boss.dead && !G._bossCleansed) {
+    G._bossCleansed = true;
+    const r = map.rooms[map.stairs]; r.cleared = true;
+  }
+}
+
+function updateVisuals(dt) {
+  const p = G.player;
+  updateParticles(G.mode === 'play' || G.mode === 'transition' ? dt : 0);
+  updateFlashes(dt);
+  // camera follow with slight look-ahead
+  camTarget.x += (p.pos.x - camTarget.x) * Math.min(1, dt * 6);
+  camTarget.z += (p.pos.z - camTarget.z) * Math.min(1, dt * 6);
+  camera.position.copy(camTarget).add(CAM_OFF);
+  if (G.shake > 0) {
+    G.shake = Math.max(0, G.shake - dt * 1.8);
+    const s = G.shake * 0.35;
+    camera.position.x += (Math.random() - 0.5) * s; camera.position.z += (Math.random() - 0.5) * s; camera.position.y += (Math.random() - 0.5) * s;
+  }
+  camera.lookAt(camera.position.x - CAM_OFF.x, camera.position.y - CAM_OFF.y, camera.position.z - CAM_OFF.z);
+  G.sun.position.set(camTarget.x + 7, 16, camTarget.z + 3);
+  G.sun.target.position.copy(camTarget);
+  G.plight.position.set(p.pos.x, 2.2, p.pos.z);
+  // decor animation
+  const t = performance.now() / 1000;
+  for (const d of G.built.decor) {
+    const f = d.userData.flame;
+    if (f) { const s = 1 + Math.sin(t * 13 + d.position.x * 3) * 0.12 + Math.sin(t * 7.3 + d.position.z) * 0.08; f.scale.y = (f.userData.sy ??= f.scale.y) * s; }
+    if (d.userData.glow) d.userData.glow.material.opacity = 0.5 + Math.sin(t * 3) * 0.3;
+    if (d.userData.ring) d.userData.ring.rotation.z = t * 0.8;
+  }
+}
+
+// ---------------------------------------------------------------- debug menu (F2)
+const dbg = { i: 0, depth: 1 };
+const DBG_ROWS = [
+  { label: () => 'Restore life & mana', run: () => { const p = G.player; p.dead = false; p.deadT = 0; p.hp = p.stats.maxHp; p.mana = p.stats.maxMana; p.model.body.rotation.x = 0; toast('Life and mana restored'); } },
+  { label: () => `God mode: ${G.god ? 'ON' : 'off'}`, run: () => { G.god = !G.god; } },
+  { label: () => `Go to depth  ◀ ${dbg.depth} ▶`, run: () => { closeDebug(); loadLevel(dbg.depth); }, lr: true },
+  { label: () => 'Give gate key', run: () => { G.keyHeld = true; toast('Key added', 'gold'); } },
+  { label: () => 'Spawn 6 random items', run: () => window.__dbg.loot(6) },
+  { label: () => 'Kill all enemies on this depth', run: () => window.__dbg.killRoom() },
+  { label: () => 'Reveal whole map', run: () => { G.revealed.fill(1); updateMinimap(0, true); } },
+  { label: () => 'Close', run: () => closeDebug() },
+];
+function renderDebug() {
+  $('debugList').innerHTML = DBG_ROWS.map((r, i) => `<div class="opt ${i === dbg.i ? 'sel' : ''}" data-i="${i}">${r.label()}</div>`).join('');
+}
+function openDebug() {
+  if (!G.player || !G.map) return;
+  dbg.depth = G.level; G.mode = 'debug'; show('debug'); renderDebug(); sfx('menu');
+}
+function closeDebug() { G.mode = 'play'; show('debug', false); }
+function handleDebug() {
+  if (In.pressed.debug || In.pressed.back || In.pressed.pause) { closeDebug(); return; }
+  if (In.nav.up) { dbg.i = (dbg.i + DBG_ROWS.length - 1) % DBG_ROWS.length; sfx('menu'); renderDebug(); }
+  if (In.nav.down) { dbg.i = (dbg.i + 1) % DBG_ROWS.length; sfx('menu'); renderDebug(); }
+  if (DBG_ROWS[dbg.i].lr) {
+    if (In.nav.left) { dbg.depth = dbg.depth > 1 ? dbg.depth - 1 : MAX_LEVEL; sfx('menu'); renderDebug(); }
+    if (In.nav.right) { dbg.depth = dbg.depth < MAX_LEVEL ? dbg.depth + 1 : 1; sfx('menu'); renderDebug(); }
+  }
+  if (In.pressed.confirm) { DBG_ROWS[dbg.i].run(); sfx('confirm'); if (G.mode === 'debug') renderDebug(); }
+}
+addEventListener('click', (e) => {
+  const o = e.target.closest('#debugList .opt'); if (!o || G.mode !== 'debug') return;
+  dbg.i = +o.dataset.i; DBG_ROWS[dbg.i].run(); if (G.mode === 'debug') renderDebug();
+});
+
+// ---------------------------------------------------------------- debug hooks (for testing)
+window.__dbg = {
+  next: () => nextLevel(),
+  key: () => { G.keyHeld = true; },
+  god: () => { G.player.stats.maxHp = 99999; G.player.hp = 99999; },
+  killRoom: () => { for (const e of [...G.enemies]) if (!e.dead && !e.isBoss) damageEnemy(e, 99999, 'myth'); },
+  loot: (n = 6) => { for (let i = 0; i < n; i++) spawnPickup('item', G.player.pos.x + 1, G.player.pos.z, rollLoot(G.level, G.player.path)); },
+  goto: (L) => { loadLevel(L); G.mode = 'play'; },
+  start: (path = 'sword') => startRun(path),
+  tp: (x, z) => { G.player.pos.set(x, 0, z); },
+  renderInventory,
+};
+
+init();

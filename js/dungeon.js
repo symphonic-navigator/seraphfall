@@ -1,0 +1,473 @@
+// Procedural dungeon generation (Diablo-1 style rooms + corridors) and level mesh building.
+import * as THREE from 'three';
+import { G } from './state.js';
+import { rand, randi, pick, biomeFor, MAX_LEVEL } from './data.js';
+import { toon, toonC, basicC, GEO, part } from './gfx.js';
+
+export const W = 64, H = 64;
+export const T = { VOID: 0, FLOOR: 1, WALL: 2, PILLAR: 3 };
+
+// ---------------------------------------------------------------- generation
+export function generate(L) {
+  for (let attempt = 0; attempt < 60; attempt++) {
+    const m = tryGenerate(L);
+    if (m) return m;
+  }
+  throw new Error('dungeon generation failed');
+}
+
+function tryGenerate(L) {
+  const grid = new Uint8Array(W * H);
+  const roomId = new Int16Array(W * H).fill(-1);
+  const rooms = [];
+  const isBoss = L === MAX_LEVEL;
+  const nRooms = Math.min(9, 6 + Math.floor(L / 2));
+  const overlaps = (a, b, m) => a.x - m < b.x + b.w && a.x + a.w + m > b.x && a.y - m < b.y + b.h && a.y + a.h + m > b.y;
+
+  if (isBoss) {
+    const w = 17, h = 15;
+    rooms.push({ x: randi(3, W - w - 3), y: randi(3, H - h - 3), w, h, boss: true });
+  }
+  for (let tries = 0; tries < 600 && rooms.length < nRooms; tries++) {
+    const w = randi(7, 12), h = randi(7, 11);
+    const r = { x: randi(2, W - w - 2), y: randi(2, H - h - 2), w, h };
+    if (rooms.every((o) => !overlaps(r, o, 3))) rooms.push(r);
+  }
+  if (rooms.length < 5) return null;
+  rooms.forEach((r, i) => { r.id = i; r.cx = r.x + r.w / 2; r.cy = r.y + r.h / 2; r.enemies = []; r.cleared = false; r.clean = 0; r.visited = false; });
+
+  for (const r of rooms) for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) { grid[y * W + x] = T.FLOOR; roomId[y * W + x] = r.id; }
+
+  // MST (Prim) over room centers
+  const inTree = new Set([0]); const edges = [];
+  while (inTree.size < rooms.length) {
+    let best = null;
+    for (const a of inTree) for (const b of rooms) {
+      if (inTree.has(b.id)) continue;
+      const d = Math.hypot(rooms[a].cx - b.cx, rooms[a].cy - b.cy);
+      if (!best || d < best.d) best = { a, b: b.id, d };
+    }
+    edges.push([best.a, best.b]); inTree.add(best.b);
+  }
+  // tree hop distances to pick start/stairs (stairs = farthest leaf from start)
+  const adj = rooms.map(() => []);
+  for (const [a, b] of edges) { adj[a].push(b); adj[b].push(a); }
+  const distFrom = (s) => { const d = rooms.map(() => -1); d[s] = 0; const q = [s]; while (q.length) { const c = q.shift(); for (const n of adj[c]) if (d[n] < 0) { d[n] = d[c] + Math.hypot(rooms[c].cx - rooms[n].cx, rooms[c].cy - rooms[n].cy); q.push(n); } } return d; };
+
+  let start, stairs;
+  if (isBoss) {
+    stairs = 0;
+    const d = distFrom(0); start = d.indexOf(Math.max(...d));
+    if (adj[0].length !== 1) return null; // boss arena must be a leaf
+  } else {
+    // pick the leaf pair with largest separation
+    let best = -1;
+    for (const s of rooms) {
+      const d = distFrom(s.id);
+      d.forEach((v, j) => { if (v > best && adj[j].length === 1 && j !== s.id) { best = v; start = s.id; stairs = j; } });
+    }
+  }
+  if (start === undefined || stairs === undefined || start === stairs) return null;
+  const sR = rooms[stairs];
+
+  // carve corridors (width 2, L-shaped). Avoid cutting through the stairs room.
+  const crossesStairs = (pts) => pts.some(([x, y]) => x >= sR.x - 1 && x < sR.x + sR.w + 1 && y >= sR.y - 1 && y < sR.y + sR.h + 1);
+  const pathPts = (ax, ay, bx, by, hFirst) => {
+    const pts = [];
+    const sx = Math.sign(bx - ax) || 1, sy = Math.sign(by - ay) || 1;
+    if (hFirst) { for (let x = ax; x !== bx + sx; x += sx) pts.push([x, ay]); for (let y = ay; y !== by + sy; y += sy) pts.push([bx, y]); }
+    else { for (let y = ay; y !== by + sy; y += sy) pts.push([ax, y]); for (let x = ax; x !== bx + sx; x += sx) pts.push([x, by]); }
+    return pts;
+  };
+  const extra = [];
+  for (let i = 0; i < 2; i++) {
+    const a = randi(0, rooms.length - 1), b = randi(0, rooms.length - 1);
+    if (a !== b && a !== stairs && b !== stairs) extra.push([a, b]);
+  }
+  for (const [ai, bi] of [...edges, ...extra]) {
+    const a = rooms[ai], b = rooms[bi];
+    const ax = Math.floor(a.cx), ay = Math.floor(a.cy), bx = Math.floor(b.cx), by = Math.floor(b.cy);
+    const involvesStairs = ai === stairs || bi === stairs;
+    const hf = Math.random() < 0.5;
+    let pts = pathPts(ax, ay, bx, by, hf);
+    if (!involvesStairs && crossesStairs(pts)) {
+      pts = pathPts(ax, ay, bx, by, !hf);
+      if (crossesStairs(pts)) continue; // connectivity check below rejects the map if this was needed
+    }
+    for (const [x, y] of pts) for (const [ox, oy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+      const X = x + ox, Y = y + oy;
+      if (X < 1 || Y < 1 || X >= W - 1 || Y >= H - 1) continue;
+      if (grid[Y * W + X] === T.VOID) grid[Y * W + X] = T.FLOOR;
+    }
+  }
+  // walls around every floor tile
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    if (grid[y * W + x] !== T.VOID) continue;
+    let near = false;
+    for (let oy = -1; oy <= 1 && !near; oy++) for (let ox = -1; ox <= 1; ox++) {
+      const X = x + ox, Y = y + oy;
+      if (X >= 0 && Y >= 0 && X < W && Y < H && grid[Y * W + X] === T.FLOOR) { near = true; break; }
+    }
+    if (near) grid[y * W + x] = T.WALL;
+  }
+  // door tiles: floor tiles in the ring just outside the stairs room
+  const doorTiles = [];
+  for (let y = sR.y - 1; y <= sR.y + sR.h; y++) for (let x = sR.x - 1; x <= sR.x + sR.w; x++) {
+    const ring = x === sR.x - 1 || x === sR.x + sR.w || y === sR.y - 1 || y === sR.y + sR.h;
+    if (ring && grid[y * W + x] === T.FLOOR) doorTiles.push([x, y]);
+  }
+  if (doorTiles.length === 0 || doorTiles.length > 6) return null;
+  const doorSet = new Set(doorTiles.map(([x, y]) => y * W + x));
+
+  // connectivity: every room except stairs reachable from start with doors closed; stairs reachable with doors open
+  const reach = (blockDoors) => {
+    const seen = new Uint8Array(W * H);
+    const s = rooms[start]; const si = Math.floor(s.cy) * W + Math.floor(s.cx);
+    const q = [si]; seen[si] = 1;
+    while (q.length) {
+      const c = q.pop(); const cx = c % W, cy = (c / W) | 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const n = (cy + dy) * W + cx + dx;
+        if (seen[n] || grid[n] !== T.FLOOR || (blockDoors && doorSet.has(n))) continue;
+        seen[n] = 1; q.push(n);
+      }
+    }
+    return seen;
+  };
+  const closed = reach(true), open = reach(false);
+  for (const r of rooms) {
+    const i = Math.floor(r.cy) * W + Math.floor(r.cx);
+    if (r.id === stairs) { if (!open[i] || closed[i]) return null; }
+    else if (!closed[i]) return null;
+  }
+  // pillars inside large rooms (never on center line)
+  for (const r of rooms) {
+    if (r.id === start || r.w < 9 || r.h < 9) continue;
+    const n = r.boss ? 4 : randi(1, 3);
+    const spots = r.boss
+      ? [[r.x + 4, r.y + 4], [r.x + r.w - 5, r.y + 4], [r.x + 4, r.y + r.h - 5], [r.x + r.w - 5, r.y + r.h - 5]]
+      : Array.from({ length: n }, () => [randi(r.x + 2, r.x + r.w - 3), randi(r.y + 2, r.y + r.h - 3)]);
+    for (const [x, y] of spots) {
+      if (Math.abs(x - r.cx) < 2 && Math.abs(y - r.cy) < 2) continue;
+      grid[y * W + x] = T.PILLAR;
+    }
+  }
+  // key room: a non-start, non-stairs room far from start
+  const dS = distFrom(start);
+  const candidates = rooms.filter((r) => r.id !== start && r.id !== stairs).sort((a, b) => dS[b.id] - dS[a.id]);
+  const keyRoom = pick(candidates.slice(0, Math.max(1, Math.ceil(candidates.length / 2)))).id;
+
+  rooms[start].cleared = true; rooms[start].start = true;
+  rooms[stairs].stairs = true;
+  return { L, W, H, grid, roomId, rooms, start, stairs, keyRoom, doorTiles, doorSet, isBoss };
+}
+
+// ---------------------------------------------------------------- queries
+export function tileAt(x, z) {
+  const tx = Math.floor(x + 0.5), tz = Math.floor(z + 0.5);
+  if (tx < 0 || tz < 0 || tx >= W || tz >= H) return T.VOID;
+  return G.map.grid[tz * W + tx];
+}
+export function walkable(x, z) {
+  const tx = Math.floor(x + 0.5), tz = Math.floor(z + 0.5);
+  if (tx < 0 || tz < 0 || tx >= W || tz >= H) return false;
+  const i = tz * W + tx;
+  if (G.map.grid[i] !== T.FLOOR) return false;
+  if (G.map.doorSet.has(i) && !G.map.doorsOpen) return false;
+  return true;
+}
+export function roomAt(x, z) {
+  const tx = Math.floor(x + 0.5), tz = Math.floor(z + 0.5);
+  if (tx < 0 || tz < 0 || tx >= W || tz >= H) return -1;
+  return G.map.roomId[tz * W + tx];
+}
+// circle vs grid
+export function freeAt(x, z, r) {
+  return walkable(x - r, z - r) && walkable(x + r, z - r) && walkable(x - r, z + r) && walkable(x + r, z + r);
+}
+export function moveCircle(e, dx, dz) {
+  const r = Math.min(e.r * 0.8, 0.42); // big enemies still fit through 2-wide corridors
+  if (freeAt(e.pos.x + dx, e.pos.z, r)) e.pos.x += dx;
+  if (freeAt(e.pos.x, e.pos.z + dz, r)) e.pos.z += dz;
+}
+export function lineClear(x0, z0, x1, z1) {
+  const d = Math.hypot(x1 - x0, z1 - z0); const n = Math.ceil(d / 0.35);
+  for (let i = 1; i < n; i++) { const k = i / n; if (!walkable(x0 + (x1 - x0) * k, z0 + (z1 - z0) * k)) return false; }
+  return true;
+}
+
+// BFS flow field toward a target tile (for enemy pathing)
+export function computeFlow(px, pz) {
+  const dist = G.flow || (G.flow = new Int16Array(W * H));
+  dist.fill(-1);
+  const sx = Math.floor(px + 0.5), sz = Math.floor(pz + 0.5);
+  if (sx < 0 || sz < 0 || sx >= W || sz >= H) return;
+  const q = new Int32Array(W * H); let h = 0, t = 0;
+  const si = sz * W + sx; dist[si] = 0; q[t++] = si;
+  const grid = G.map.grid, doors = G.map.doorSet, open = G.map.doorsOpen;
+  while (h < t) {
+    const c = q[h++]; const cx = c % W, cz = (c / W) | 0; const dc = dist[c];
+    if (dc > 90) continue;
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dz) continue;
+      const nx = cx + dx, nz = cz + dz;
+      if (nx < 0 || nz < 0 || nx >= W || nz >= H) continue;
+      const n = nz * W + nx;
+      if (dist[n] >= 0 || grid[n] !== T.FLOOR || (!open && doors.has(n))) continue;
+      if (dx && dz && (grid[cz * W + nx] !== T.FLOOR || grid[nz * W + cx] !== T.FLOOR)) continue;
+      dist[n] = dc + 1; q[t++] = n;
+    }
+  }
+}
+// BFS path between two world points (8-dir, no corner cutting). Returns [[x,z],...] tile centers or null.
+export function findPath(x0, z0, x1, z1) {
+  const sx = Math.floor(x0 + 0.5), sz = Math.floor(z0 + 0.5), tx = Math.floor(x1 + 0.5), tz = Math.floor(z1 + 0.5);
+  const grid = G.map.grid, doors = G.map.doorSet, open = G.map.doorsOpen;
+  const prev = new Int32Array(W * H).fill(-1);
+  const si = sz * W + sx, ti = tz * W + tx;
+  if (si < 0 || ti < 0 || si >= W * H || ti >= W * H) return null;
+  const q = new Int32Array(W * H); let h = 0, t = 0; q[t++] = si; prev[si] = si;
+  while (h < t) {
+    const c = q[h++]; if (c === ti) break;
+    const cx = c % W, cz = (c / W) | 0;
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      if (!dx && !dz) continue;
+      const nx = cx + dx, nz = cz + dz;
+      if (nx < 0 || nz < 0 || nx >= W || nz >= H) continue;
+      const n = nz * W + nx;
+      if (prev[n] >= 0 || grid[n] !== T.FLOOR || (!open && doors.has(n))) continue;
+      if (dx && dz && (grid[cz * W + nx] !== T.FLOOR || grid[nz * W + cx] !== T.FLOOR)) continue;
+      prev[n] = c; q[t++] = n;
+    }
+  }
+  if (prev[ti] < 0) return null;
+  const path = []; let c = ti;
+  while (c !== si) { path.push([c % W, (c / W) | 0]); c = prev[c]; }
+  return path.reverse();
+}
+export function flowDist(x, z) {
+  const tx = Math.floor(x + 0.5), tz = Math.floor(z + 0.5);
+  if (!G.flow || tx < 0 || tz < 0 || tx >= W || tz >= H) return -1;
+  return G.flow[tz * W + tx];
+}
+
+export function flowStep(x, z) {
+  const tx = Math.floor(x + 0.5), tz = Math.floor(z + 0.5);
+  const d = G.flow; if (!d) return null;
+  let best = null, bd = d[tz * W + tx] >= 0 ? d[tz * W + tx] : 9999;
+  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+    const nx = tx + dx, nz = tz + dz;
+    if (nx < 0 || nz < 0 || nx >= W || nz >= H) continue;
+    const v = d[nz * W + nx];
+    if (v >= 0 && v < bd) { bd = v; best = [nx, nz]; }
+  }
+  return best;
+}
+
+// ---------------------------------------------------------------- mesh building
+const tileGeo = new THREE.BoxGeometry(1, 0.3, 1).translate(0, -0.15, 0);
+const wallGeo = new THREE.BoxGeometry(1, 1.6, 1).translate(0, 0.8, 0);
+const lowWallGeo = new THREE.BoxGeometry(1, 0.45, 1).translate(0, 0.225, 0);
+const capGeo = new THREE.BoxGeometry(1.04, 0.12, 1.04);
+
+export function buildLevel(map) {
+  const biome = biomeFor(map.L);
+  const group = new THREE.Group();
+  const mats = []; // per region: { floor, wall, cap }
+  const corrupted = biome.id === 'heaven';
+  const pal = corrupted ? biome.corrupt : biome;
+  const regionMats = (isCorr) => ({
+    floor: toon(isCorr ? pal.corridor : pal.floor),
+    wall: toon(pal.wall),
+    cap: toon(biome.id === 'heaven' ? 0x6a2a6a : biome.id === 'hell' ? 0x5a2418 : 0xa88a64),
+  });
+  const nReg = map.rooms.length + 1; // last = corridors
+  for (let i = 0; i < nReg; i++) mats.push(regionMats(i === nReg - 1));
+
+  // collect tiles per region
+  const floors = Array.from({ length: nReg }, () => []);
+  const walls = Array.from({ length: nReg }, () => []);
+  const lows = Array.from({ length: nReg }, () => []);
+  const g = map.grid, rid = map.roomId;
+  const regionOfWall = (x, y) => {
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+      const X = x + dx, Y = y + dy;
+      if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
+      if (g[Y * W + X] !== T.WALL && g[Y * W + X] !== T.VOID && rid[Y * W + X] >= 0) return rid[Y * W + X];
+    }
+    return nReg - 1;
+  };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const t = g[y * W + x];
+    if (t === T.FLOOR || t === T.PILLAR) floors[rid[y * W + x] >= 0 ? rid[y * W + x] : nReg - 1].push([x, y]);
+    else if (t === T.WALL) {
+      // walls between the camera (+x,+z) and the floor are kept low so they don't hide the action
+      const f = (X, Y) => X >= 0 && Y >= 0 && X < W && Y < H && g[Y * W + X] !== T.WALL && g[Y * W + X] !== T.VOID;
+      const front = (f(x - 1, y) || f(x, y - 1) || f(x - 1, y - 1)) && !f(x + 1, y) && !f(x, y + 1);
+      (front ? lows : walls)[regionOfWall(x, y)].push([x, y]);
+    }
+  }
+  const m4 = new THREE.Matrix4(); const c = new THREE.Color();
+  const inst = (geo, mat, list, colorVar, receive = true) => {
+    if (!list.length) return null;
+    const im = new THREE.InstancedMesh(geo, mat, list.length);
+    list.forEach(([x, y], i) => {
+      m4.makeTranslation(x, 0, y); im.setMatrixAt(i, m4);
+      const v = colorVar ? (((x + y) & 1) ? 0.94 : 1.0) * (0.92 + Math.random() * 0.1) : 0.9 + Math.random() * 0.12;
+      im.setColorAt(i, c.setRGB(v, v, v));
+    });
+    im.receiveShadow = receive; im.castShadow = !colorVar;
+    group.add(im);
+    return im;
+  };
+  for (let r = 0; r < nReg; r++) {
+    inst(tileGeo, mats[r].floor, floors[r], true);
+    inst(wallGeo, mats[r].wall, walls[r], false);
+    inst(lowWallGeo, mats[r].wall, lows[r], false);
+    // caps on tall walls
+    const cap = inst(capGeo, mats[r].cap, walls[r], false, false);
+    if (cap) for (let i = 0; i < walls[r].length; i++) { const [x, y] = walls[r][i]; m4.makeTranslation(x, 1.62, y); cap.setMatrixAt(i, m4); }
+  }
+
+  // pillars
+  const decor = [];
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (g[y * W + x] === T.PILLAR) group.add(makePillar(biome, x, y));
+
+  // biome decor
+  let cloudMat = null;
+  if (biome.id === 'cellar') {
+    // torches on tall walls bordering rooms
+    for (let r = 0; r < nReg - 1; r++) walls[r].forEach(([x, y], i) => {
+      if (i % 7 !== 3) return;
+      const t = makeTorch(); t.position.set(x, 1.0, y);
+      // push toward the floor side
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (g[(y + dy) * W + x + dx] === T.FLOOR) { t.position.x += dx * 0.55; t.position.z += dy * 0.55; break; }
+      group.add(t); decor.push(t);
+    });
+    // barrels / crates in room corners
+    for (const r of map.rooms) {
+      if (Math.random() < 0.6) group.add(makeCrate(r.x + 0.1, r.y + 0.1));
+      if (Math.random() < 0.5) group.add(makeBarrel(r.x + r.w - 1.1, r.y + 0.2));
+    }
+  } else if (biome.id === 'hell') {
+    // glowing lava cracks
+    const crackMat = basicC(0xff5a10);
+    for (let i = 0; i < 160; i++) {
+      const x = randi(0, W - 1), y = randi(0, H - 1);
+      if (g[y * W + x] !== T.FLOOR) continue;
+      const m = new THREE.Mesh(GEO.plane, crackMat);
+      m.scale.set(rand(0.08, 0.16), 1, rand(0.5, 1.1));
+      m.rotation.y = rand(0, Math.PI);
+      m.position.set(x + rand(-0.3, 0.3), 0.012, y + rand(-0.3, 0.3));
+      group.add(m);
+    }
+    // lava moat below the level
+    const lava = new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x6a1200 }));
+    lava.position.set(W / 2, -2.5, H / 2); group.add(lava);
+    // braziers
+    for (const r of map.rooms) if (!r.start) { const b = makeBrazier(); b.position.set(r.x + 0.6, 0, r.y + 0.6); group.add(b); decor.push(b); }
+  } else {
+    // clouds far below
+    cloudMat = new THREE.MeshLambertMaterial({ color: 0x3a2048, transparent: true, opacity: 0.55, depthWrite: false });
+    for (let i = 0; i < 60; i++) {
+      const m = new THREE.Mesh(GEO.sphereLo, cloudMat);
+      m.scale.set(rand(2.5, 5), rand(0.8, 1.6), rand(2.5, 5));
+      m.position.set(rand(-20, W + 20), rand(-16, -11), rand(-20, H + 20));
+      group.add(m);
+    }
+    // golden braziers
+    for (const r of map.rooms) if (!r.start) { const b = makeBrazier(true); b.position.set(r.x + 0.6, 0, r.y + 0.6); group.add(b); decor.push(b); }
+  }
+
+  // stairs / portal / start marker
+  const sR = map.rooms[map.stairs], st = map.rooms[map.start];
+  const stairsPos = { x: Math.floor(sR.cx), z: Math.floor(sR.cy) };
+  if (!map.isBoss) {
+    const s = map.L === 6 || biome.id === 'heaven' ? makePortal(biome) : makeStairs(biome);
+    s.position.set(stairsPos.x, 0, stairsPos.z); group.add(s); decor.push(s);
+  }
+  const up = makeStartMark(biome); up.position.set(Math.floor(st.cx), 0, Math.floor(st.cy)); group.add(up);
+
+  // doors (gates)
+  const doors = [];
+  const barMat = toonC(biome.bars, biome.id === 'heaven' ? 0x806010 : 0, biome.id === 'heaven' ? 0.4 : 0);
+  for (const [x, y] of map.doorTiles) {
+    const gate = new THREE.Group();
+    const vertical = map.grid[y * W + x - 1] === T.WALL || map.grid[y * W + x + 1] === T.WALL; // walls left/right -> bars along x
+    for (let i = 0; i < 4; i++) {
+      const b = part(GEO.cyl, barMat, 0.06, 1.5, 0.06, -0.36 + i * 0.24, 0.75, 0, false);
+      if (!vertical) { b.position.z = b.position.x; b.position.x = 0; }
+      gate.add(b);
+    }
+    const top = part(GEO.box, barMat, vertical ? 1 : 0.12, 0.12, vertical ? 0.12 : 1, 0, 1.45, 0, false);
+    gate.add(top);
+    const lock = new THREE.Mesh(GEO.sphere, basicC(0xffd24a)); lock.scale.setScalar(0.12); lock.position.y = 0.8; gate.add(lock);
+    gate.position.set(x, 0, y);
+    group.add(gate);
+    doors.push({ x, z: y, group: gate, open: 0 });
+  }
+
+  return { group, mats, nReg, decor, doors, stairsPos, biome, cloudMat };
+}
+
+function makePillar(biome, x, y) {
+  const g = new THREE.Group();
+  if (biome.id === 'heaven') {
+    g.add(part(GEO.cyl, toonC(0xfaf6ee), 0.34, 2.2, 0.34, 0, 1.1, 0));
+    g.add(part(GEO.box, toonC(0xf0c850, 0x705010, 0.3), 0.9, 0.2, 0.9, 0, 2.25, 0));
+    g.add(part(GEO.box, toonC(0xf0c850, 0x705010, 0.3), 0.85, 0.15, 0.85, 0, 0.08, 0));
+  } else if (biome.id === 'hell') {
+    g.add(part(GEO.cyl, toonC(0x3a1410), 0.4, 1.9, 0.4, 0, 0.95, 0));
+    g.add(part(GEO.cone, toonC(0x5a1c12), 0.18, 0.6, 0.18, 0.2, 2.1, 0));
+    g.add(part(GEO.cone, toonC(0x5a1c12), 0.15, 0.5, 0.15, -0.2, 2.0, 0.1));
+  } else {
+    g.add(part(GEO.box, toonC(0x9a7e5c), 0.75, 1.8, 0.75, 0, 0.9, 0));
+    g.add(part(GEO.box, toonC(0xb89a74), 0.9, 0.18, 0.9, 0, 1.85, 0));
+  }
+  g.position.set(x, 0, y);
+  return g;
+}
+function makeTorch() {
+  const g = new THREE.Group();
+  g.add(part(GEO.cyl, toonC(0x4a3020), 0.05, 0.4, 0.05, 0, 0, 0, false));
+  const f = new THREE.Mesh(GEO.cone, basicC(0xffa030)); f.scale.set(0.12, 0.3, 0.12); f.position.y = 0.32; g.add(f);
+  const f2 = new THREE.Mesh(GEO.cone, basicC(0xfff0a0)); f2.scale.set(0.06, 0.18, 0.06); f2.position.y = 0.3; g.add(f2);
+  g.userData.flame = f;
+  return g;
+}
+function makeCrate(x, y) {
+  const g = part(GEO.box, toonC(0x8a5a30), 0.7, 0.7, 0.7, x + 0.35, 0.35, y + 0.35);
+  g.rotation.y = rand(-0.3, 0.3); return g;
+}
+function makeBarrel(x, y) { return part(GEO.cyl, toonC(0x7a4a26), 0.32, 0.8, 0.32, x + 0.4, 0.4, y + 0.4); }
+function makeBrazier(gold) {
+  const g = new THREE.Group();
+  g.add(part(GEO.cyl, toonC(gold ? 0xe8c050 : 0x2a2020), 0.3, 0.7, 0.3, 0, 0.35, 0));
+  const f = new THREE.Mesh(GEO.cone, basicC(gold ? 0xfff0b0 : 0xff5a10)); f.scale.set(0.25, 0.55, 0.25); f.position.y = 0.95; g.add(f);
+  g.userData.flame = f;
+  return g;
+}
+function makeStairs(biome) {
+  const g = new THREE.Group();
+  const hole = new THREE.Mesh(GEO.plane, basicC(0x000000)); hole.scale.set(2.2, 1, 2.2); hole.position.y = 0.015; g.add(hole);
+  for (let i = 0; i < 4; i++) {
+    const s = part(GEO.box, toonC(biome.id === 'hell' ? 0x4a1c14 : 0x8a7050), 2.0, 0.12, 0.45, 0, -0.06 - i * 0.18, -0.8 + i * 0.45, false);
+    g.add(s);
+  }
+  const glow = new THREE.Mesh(GEO.ring, basicC(biome.accent, 0.8, true)); glow.scale.setScalar(1.5); glow.position.y = 0.03; g.add(glow);
+  g.userData.glow = glow;
+  return g;
+}
+function makePortal(biome) {
+  const g = new THREE.Group();
+  const col = biome.id === 'heaven' ? 0xffe27a : 0xff8a3a;
+  const ring = new THREE.Mesh(GEO.torus, basicC(col)); ring.scale.setScalar(1.0); ring.position.y = 1.2; g.add(ring);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.95, 32), basicC(biome.id === 'heaven' ? 0xfffbe8 : 0xffd0a0, 0.6, true)); disc.position.y = 1.2; g.add(disc);
+  const base = new THREE.Mesh(GEO.ring, basicC(col, 0.8, true)); base.scale.setScalar(1.4); base.position.y = 0.03; g.add(base);
+  g.rotation.y = Math.PI / 4;
+  g.userData.glow = base; g.userData.ring = ring;
+  return g;
+}
+function makeStartMark(biome) {
+  const m = new THREE.Mesh(GEO.ring, basicC(biome.accent, 0.35, true)); m.scale.setScalar(1.2); m.position.y = 0.02; return m;
+}

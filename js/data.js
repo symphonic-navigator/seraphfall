@@ -1,0 +1,160 @@
+// Seraphfall — static game data, loot generation and tuning constants.
+// Everything balance-related lives here so it can be tweaked in one place.
+
+export const rand = (a, b) => a + Math.random() * (b - a);
+export const randi = (a, b) => Math.floor(rand(a, b + 1));
+export const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+let uid = 1;
+export const nextId = () => uid++;
+
+export const MAX_LEVEL = 8;
+
+// ---------------------------------------------------------------- biomes
+export const BIOMES = {
+  cellar: {
+    id: 'cellar', title: 'The Cellars',
+    floor: 0xc2a27a, wall: 0x8a6c4c, corridor: 0xa88c68,
+    bg: 0x120d09, hemiSky: 0xffe2b8, hemiGround: 0x3a2818, hemiI: 1.15,
+    sun: 0xffd6a0, sunI: 1.5, plight: 0xffaa55, plightI: 30,
+    accent: 0xffa040, bars: 0x55555f, music: 'cellar',
+  },
+  hell: {
+    id: 'hell', title: 'The Burning Deep',
+    floor: 0x7a3a2c, wall: 0x3e1a14, corridor: 0x5e2a20,
+    bg: 0x1c0503, hemiSky: 0xff9a70, hemiGround: 0x2a0402, hemiI: 1.05,
+    sun: 0xffa070, sunI: 1.35, plight: 0xff6a30, plightI: 34,
+    accent: 0xff4a10, bars: 0x2b1b1b, music: 'hell',
+  },
+  heaven: {
+    id: 'heaven', title: 'The Shattered Heavens',
+    floor: 0xf6eedc, wall: 0xffffff, corridor: 0xeadfc6,
+    bg: 0x8ec4f2, hemiSky: 0xffffff, hemiGround: 0xd8c8a0, hemiI: 1.35,
+    sun: 0xfff2d0, sunI: 1.7, plight: 0xfff0c8, plightI: 18,
+    accent: 0xffd860, bars: 0xe8c050, music: 'heaven',
+    corrupt: {
+      floor: 0x4c2a56, wall: 0x2e1838, corridor: 0x3c2046,
+      bg: 0x170a20, hemiSky: 0xc070ff, hemiGround: 0x1c0420,
+    },
+  },
+};
+export const biomeFor = (L) => (L <= 3 ? BIOMES.cellar : L <= 6 ? BIOMES.hell : BIOMES.heaven);
+
+// ---------------------------------------------------------------- enemies
+// Five archetypes; each biome reskins them.
+export const ENEMIES = {
+  swarmer: { hp: 14, speed: 4.4, dmg: 6, range: 1.05, windup: 0.32, cd: 1.0, r: 0.35, kind: 'melee', resPhys: 0, myth: 1 },
+  warrior: { hp: 36, speed: 2.7, dmg: 11, range: 1.5, windup: 0.5, cd: 1.35, r: 0.45, kind: 'melee', resPhys: 0, myth: 1 },
+  caster:  { hp: 24, speed: 2.3, dmg: 10, range: 8.5, keep: 5.5, windup: 0.7, cd: 2.3, r: 0.4, kind: 'ranged', projSpeed: 7.5, resPhys: 0, myth: 1 },
+  brute:   { hp: 95, speed: 1.8, dmg: 24, range: 2.3, aoe: 2.4, windup: 1.0, cd: 2.8, r: 0.75, kind: 'slam', resPhys: 0.15, myth: 1 },
+  shade:   { hp: 32, speed: 2.2, dmg: 9, range: 7.5, windup: 0.6, cd: 2.6, r: 0.4, kind: 'shade', projSpeed: 5.2, resPhys: 0.6, myth: 1.5 },
+};
+
+export const SKINS = {
+  cellar: {
+    swarmer: ['Cellar Rat', 0x8c7a6a], warrior: ['Skeleton', 0xe6ddc6], caster: ['Bone Mage', 0xcfc8ff],
+    brute: ['Ghoul Brute', 0x7d8c5a], shade: ['Wraith', 0x8fb4d8],
+  },
+  hell: {
+    swarmer: ['Hellhound', 0xc8441c], warrior: ['Demon', 0xb22a1a], caster: ['Imp Pyromancer', 0xff7a22],
+    brute: ['Pit Fiend', 0x741212], shade: ['Shadow', 0x4a2030],
+  },
+  heaven: {
+    swarmer: ['Fallen Cherub', 0xb478d6], warrior: ['Corrupted Seraph', 0x8e54b4], caster: ['Heretic Oracle', 0xe27aff],
+    brute: ['Defiled Colossus', 0x643488], shade: ['Void Angel', 0x34183e],
+  },
+};
+
+export function rollEnemyType(L) {
+  const w = [['swarmer', 3], ['warrior', 2.4], ['shade', L >= 2 ? 0.9 : 0.5], ['caster', L >= 2 ? 1.6 : 0.9]];
+  if (L >= 2) w.push(['brute', L === 2 ? 0.45 : 0.9 + L * 0.08]);
+  const total = w.reduce((s, x) => s + x[1], 0);
+  let r = Math.random() * total;
+  for (const [k, v] of w) { if ((r -= v) <= 0) return k; }
+  return 'swarmer';
+}
+
+export const enemyHpMul = (L) => 1 + 0.38 * (L - 1);
+export const enemyDmgMul = (L) => 1 + 0.24 * (L - 1);
+
+// ---------------------------------------------------------------- paths
+export const PATHS = {
+  sword: { name: 'Blade', title: 'The Blade', color: 0xc8323c, css: '#e2475a',
+    perks: ['+30% sword damage', '+30 max life', 'Resonance: 3rd combo hit unleashes a shockwave'] },
+  bow: { name: 'Hunter', title: 'The Hunter', color: 0x2f8a4a, css: '#46c06a',
+    perks: ['+30% bow damage', '+25% bow attack speed, arrows pierce', 'Resonance: triple shot'] },
+  magic: { name: 'Mystic', title: 'The Mystic', color: 0x3a6ad8, css: '#5b8cff',
+    perks: ['+30% mythic spell damage', '+40 max mana, faster mana regen', 'Resonance: bursts split into 3 more'] },
+};
+export const SCHOOL_NAME = { sword: 'the Blade', bow: 'the Hunt', magic: 'Arcana' };
+
+// ---------------------------------------------------------------- gems
+export const GEM_TIERS = ['Chipped', 'Flawless', 'Perfect'];
+export const GEMS = {
+  ruby:     { name: 'Ruby', css: '#ff3a52', hex: 0xff3a52,
+    w: (t) => `+${10 * t}% weapon damage`, a: (t) => `+${15 * t} max life` },
+  sapphire: { name: 'Sapphire', css: '#3a8cff', hex: 0x3a8cff,
+    w: (t) => `+${2 * t} mana on hit`, a: (t) => `+${15 * t} max mana` },
+  emerald:  { name: 'Emerald', css: '#2fd67a', hex: 0x2fd67a,
+    w: (t) => `${2 * t}% life steal`, a: (t) => `+${(0.6 * t).toFixed(1)} life per second` },
+  topaz:    { name: 'Topaz', css: '#ffc23a', hex: 0xffc23a,
+    w: (t) => `+${8 * t}% attack speed`, a: (t) => `-${10 * t}% dodge cooldown, +${4 * t}% move speed` },
+  amethyst: { name: 'Amethyst', css: '#c35cff', hex: 0xc35cff,
+    w: (t) => `+${15 * t}% of hits as bonus mythic damage`, a: (t) => `+${10 * t}% spell damage` },
+};
+
+// ---------------------------------------------------------------- items
+export const scaleFor = (il) => 1 + 0.32 * (il - 1);
+const MAT = (il) => (il <= 3 ? 'Iron' : il <= 6 ? 'Infernal' : 'Seraphic');
+const ADJ = ['Keen', 'Grim', 'Sturdy', 'Gilded', 'Ancient', 'Brutal', 'Swift', 'Hallowed', 'Notched', 'Runed'];
+
+export function makeWeapon(kind, il, opts = {}) {
+  const base = kind === 'sword' ? 14 : 10;
+  const roll = opts.roll ?? rand(0.9, 1.18);
+  const dmg = Math.max(1, Math.round(base * scaleFor(il) * roll));
+  const noun = kind === 'sword' ? pick(['Sword', 'Blade', 'Falchion', 'Longsword']) : pick(['Bow', 'Longbow', 'Recurve', 'Warbow']);
+  return { id: nextId(), kind, il, dmg, gems: [null], name: opts.name || `${pick(ADJ)} ${MAT(il)} ${noun}` };
+}
+export function makeArmor(il, opts = {}) {
+  const roll = opts.roll ?? rand(0.9, 1.18);
+  const armor = Math.max(1, Math.round(12 * scaleFor(il) * roll));
+  const noun = pick(['Mail', 'Cuirass', 'Plate', 'Hauberk', 'Brigandine']);
+  return { id: nextId(), kind: 'armor', il, armor, gems: [null, null, null], name: opts.name || `${pick(ADJ)} ${MAT(il)} ${noun}` };
+}
+export function makeJewel(kind, il, school) {
+  const power = kind === 'ring'
+    ? Math.round((6 + 2.5 * il) * rand(0.85, 1.15))
+    : Math.round((10 + 4 * il) * rand(0.85, 1.15));
+  return { id: nextId(), kind, il, school, power, name: `${kind === 'ring' ? 'Ring' : 'Amulet'} of ${SCHOOL_NAME[school]}` };
+}
+export function makeGem(il) {
+  let t = il <= 3 ? 1 : il <= 6 ? 2 : 3;
+  if (t > 1 && Math.random() < 0.3) t--;
+  const gem = pick(Object.keys(GEMS));
+  return { id: nextId(), kind: 'gem', gem, t, il, name: `${GEM_TIERS[t - 1]} ${GEMS[gem].name}` };
+}
+export function rollLoot(il, path) {
+  const r = Math.random();
+  const school = () => (Math.random() < 0.55 ? path : pick(['sword', 'bow', 'magic']));
+  if (r < 0.42) return makeGem(il);
+  if (r < 0.58) return makeWeapon('sword', il);
+  if (r < 0.70) return makeWeapon('bow', il);
+  if (r < 0.83) return makeArmor(il);
+  if (r < 0.94) return makeJewel('ring', il, school());
+  return makeJewel('amulet', il, school());
+}
+
+export const ITEM_COLOR = {
+  sword: 0xdfe6ee, bow: 0xc89a5a, armor: 0x9aa8b8, ring: 0xffd65a, amulet: 0xff9ad8, key: 0xffd24a,
+};
+
+// ---------------------------------------------------------------- player tuning
+export const PLAYER = {
+  baseHp: 100, baseMana: 60, manaRegen: 1.6, speed: 5.4,
+  dodgeTime: 0.32, dodgeSpeed: 13.5, dodgeCd: 0.8, iframes: 0.3,
+  swordTime: 0.30, swordRange: 1.9, swordArc: 2.2,
+  bowCd: 0.5, arrowSpeed: 21,
+  spellCost: 22, spellBase: 22, spellRadius: 2.3, spellSpeed: 13, spellCd: 0.55, offPathSpell: 0.55,
+  healCost: 28, healFrac: 0.35,
+  bagSize: 16,
+};

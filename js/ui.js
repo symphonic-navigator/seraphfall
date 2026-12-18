@@ -1,0 +1,150 @@
+// HUD, floating damage numbers, toasts, minimap, inventory and menu screens.
+import * as THREE from 'three';
+import { G } from './state.js';
+import { GEMS, PATHS, SCHOOL_NAME, PLAYER, GEM_TIERS } from './data.js';
+import { computeStats, spellDamage, weaponDamage } from './entities.js';
+import { In } from './input.js';
+import { sfx } from './audio.js';
+import { W, H, T } from './dungeon.js';
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// ---------------------------------------------------------------- damage numbers
+const nums = [];
+const V = new THREE.Vector3();
+export function dmgNum(pos, text, color, big = false, tag = '') {
+  const el = document.createElement('div');
+  el.className = 'num' + (big ? ' big' : '') + (tag ? ' ' + tag : '');
+  el.textContent = text + (tag === 'weak' ? '!' : '');
+  el.style.color = color;
+  $('nums').appendChild(el);
+  nums.push({ el, x: pos.x + (Math.random() - 0.5) * 0.6, y: 1.8, z: pos.z + (Math.random() - 0.5) * 0.6, t: 0 });
+  if (nums.length > 60) { const n = nums.shift(); n.el.remove(); }
+}
+export function updateNums(dt) {
+  const w = innerWidth, h = innerHeight;
+  for (let i = nums.length - 1; i >= 0; i--) {
+    const n = nums[i]; n.t += dt; n.y += dt * 1.4;
+    if (n.t > 0.9) { n.el.remove(); nums.splice(i, 1); continue; }
+    V.set(n.x, n.y, n.z).project(G.camera);
+    n.el.style.transform = `translate(${(V.x * 0.5 + 0.5) * w}px, ${(-V.y * 0.5 + 0.5) * h}px) translate(-50%,-50%) scale(${n.t < 0.1 ? 1.4 - n.t * 4 : 1})`;
+    n.el.style.opacity = n.t > 0.6 ? (0.9 - n.t) / 0.3 : 1;
+  }
+}
+export function clearNums() { for (const n of nums) n.el.remove(); nums.length = 0; }
+
+// ---------------------------------------------------------------- toasts
+export function toast(msg, kind = '') {
+  const box = $('toasts');
+  if (box.lastChild && box.lastChild.textContent === msg) return;
+  const el = document.createElement('div');
+  el.className = 'toast ' + kind; el.textContent = msg;
+  box.appendChild(el);
+  while (box.children.length > 4) box.firstChild.remove();
+  setTimeout(() => el.classList.add('out'), 2600);
+  setTimeout(() => el.remove(), 3200);
+}
+
+export function showBanner(title, sub) {
+  const b = $('banner');
+  b.querySelector('h2').textContent = title;
+  b.querySelector('p').textContent = sub;
+  b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
+}
+
+// ---------------------------------------------------------------- HUD
+export function updateHud() {
+  const p = G.player; if (!p) return;
+  const s = p.stats;
+  $('hpFill').style.width = `${Math.max(0, p.hp / s.maxHp * 100)}%`;
+  $('hpText').textContent = `${Math.ceil(p.hp)} / ${s.maxHp}`;
+  $('mpFill').style.width = `${Math.max(0, p.mana / s.maxMana * 100)}%`;
+  $('mpText').textContent = `${Math.floor(p.mana)} / ${s.maxMana}`;
+  $('keySlot').classList.toggle('have', G.keyHeld);
+  const cd = (id, v, max) => $(id).style.setProperty('--cd', Math.max(0, Math.min(1, v / max)).toFixed(3));
+  cd('skDodge', p.dodgeCd, s.dodgeCd);
+  cd('skBow', p.bowCd, PLAYER.bowCd / s.atkSpd.bow);
+  cd('skSpell', p.spellCd, 0.35);
+  cd('skHeal', p.healCd, 1);
+  $('skSpell').classList.toggle('nomana', p.mana < s.spellCost);
+  $('skHeal').classList.toggle('nomana', p.mana < s.healCost);
+  const b = G.boss;
+  const showBoss = b && b.active && !b.dead;
+  $('bossBar').classList.toggle('show', !!showBoss);
+  if (showBoss) $('bossFill').style.width = `${Math.max(0, b.hp / b.maxHp * 100)}%`;
+  $('hud').classList.toggle('lowhp', p.hp / s.maxHp < 0.3);
+}
+export function setLevelLabel(text) { $('lvl').textContent = text; }
+
+const GLYPHS = {
+  pad: { attack: 'A', bow: 'X', spell: 'Y', heal: 'LB', dodge: 'B', inv: 'View', pause: 'Menu', confirm: 'A', discard: 'X', back: 'B', tabL: 'LB', tabR: 'RB', nav: '✚' },
+  kb: { attack: 'J', bow: 'K', spell: 'L', heal: 'H', dodge: 'Space', inv: 'I', pause: 'Esc', confirm: 'Enter', discard: 'X', back: 'Esc', tabL: 'Q', tabR: 'E', nav: 'Arrows' },
+};
+let lastDev = null;
+const GMAP = { confirm: 'attack', discard: 'bow', back: 'dodge', tabL: 'heal', tabR: 'heal', nav: 'heal' };
+export function glyph(name) {
+  const dev = In.lastDevice === 'pad' ? 'pad' : 'kb';
+  return `<span data-glyph="${name}" class="glyph g-${dev === 'pad' ? (GMAP[name] || name) : 'kb'}">${GLYPHS[dev][name]}</span>`;
+}
+let renderInventoryLazy = () => {};
+export function setInventoryRenderer(fn) { renderInventoryLazy = fn; }
+export function updateGlyphs() {
+  if (In.lastDevice === lastDev) return;
+  lastDev = In.lastDevice;
+  if (G.mode === 'inv') renderInventoryLazy();
+  const g = GLYPHS[lastDev];
+  document.querySelectorAll('[data-glyph]').forEach((el) => { el.textContent = g[el.dataset.glyph]; el.className = 'glyph g-' + (lastDev === 'pad' ? (GMAP[el.dataset.glyph] || el.dataset.glyph) : 'kb'); });
+  document.body.dataset.device = lastDev;
+}
+
+// ---------------------------------------------------------------- minimap
+let mmT = 0;
+export function updateMinimap(dt, force) {
+  mmT -= dt; if (mmT > 0 && !force) return; mmT = 0.15;
+  const p = G.player, map = G.map; if (!p || !map) return;
+  const rev = G.revealed;
+  const px = Math.floor(p.pos.x + 0.5), pz = Math.floor(p.pos.z + 0.5);
+  for (let y = pz - 7; y <= pz + 7; y++) for (let x = px - 7; x <= px + 7; x++) if (x >= 0 && y >= 0 && x < W && y < H) rev[y * W + x] = 1;
+  const pr = map.roomId[pz * W + px];
+  if (pr >= 0) { const r = map.rooms[pr]; for (let y = r.y - 1; y <= r.y + r.h; y++) for (let x = r.x - 1; x <= r.x + r.w; x++) rev[y * W + x] = 1; }
+  const cv = $('mini'), c = cv.getContext('2d');
+  const S = cv.width / W;
+  c.clearRect(0, 0, cv.width, cv.height);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = y * W + x; if (!rev[i]) continue;
+    const t = map.grid[i];
+    if (t === T.FLOOR || t === T.PILLAR) {
+      const rid = map.roomId[i];
+      c.fillStyle = map.doorSet.has(i) && !map.doorsOpen ? '#ffd24a' : rid >= 0 && map.rooms[rid].cleared ? 'rgba(255,240,210,.75)' : 'rgba(200,180,160,.55)';
+    } else if (t === T.WALL) c.fillStyle = 'rgba(70,55,45,.8)';
+    else continue;
+    c.fillRect(x * S, y * S, S + 0.2, S + 0.2);
+  }
+  const sp = map.rooms[map.stairs];
+  if (rev[Math.floor(sp.cy) * W + Math.floor(sp.cx)]) { c.fillStyle = map.isBoss ? '#d040ff' : '#6af0ff'; c.beginPath(); c.arc(sp.cx * S, sp.cy * S, 3.5, 0, 7); c.fill(); }
+  for (const ch of G.chests) if (!ch.open) { c.fillStyle = '#ffb040'; c.fillRect(ch.x * S - 2, ch.z * S - 2, 4, 4); }
+  for (const pk of G.pickups) if (pk.kind === 'key' || pk.kind === 'item') { c.fillStyle = pk.kind === 'key' ? '#ffd24a' : '#ffffff'; c.fillRect(pk.x * S - 1.5, pk.z * S - 1.5, 3, 3); }
+  for (const e of G.enemies) if (!e.dead && rev[Math.floor(e.pos.z + 0.5) * W + Math.floor(e.pos.x + 0.5)]) { c.fillStyle = e.keybearer ? '#ffd24a' : '#ff4a4a'; c.fillRect(e.pos.x * S - 1.5, e.pos.z * S - 1.5, 3, 3); }
+  c.fillStyle = '#ffffff'; c.strokeStyle = '#000'; c.lineWidth = 1.5;
+  c.beginPath(); c.arc(p.pos.x * S, p.pos.z * S, 3.5, 0, 7); c.fill(); c.stroke();
+}
+
+// ---------------------------------------------------------------- inventory (see inventory.js)
+export { openInventory, closeInventory, handleInventoryInput, onInventoryChanged, renderInventory } from './inventory.js';
+
+// ---------------------------------------------------------------- menus
+export function show(id, on = true) { $(id).classList.toggle('show', on); }
+export const classSel = { i: 0, keys: ['sword', 'bow', 'magic'] };
+export function renderClassSel() {
+  document.querySelectorAll('.cls').forEach((el, i) => el.classList.toggle('sel', i === classSel.i));
+}
+export const pauseSel = { i: 0 };
+export function renderPause() { document.querySelectorAll('#pause .opt').forEach((el, i) => el.classList.toggle('sel', i === pauseSel.i)); }
+
+export function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
+export function renderRunStats(id) {
+  const r = G.run, p = G.player;
+  $(id).innerHTML = `<div><span>Depth reached</span><b>${G.level} / 8</b></div><div><span>Path</span><b>${esc(PATHS[p.path].name)}</b></div>
+    <div><span>Enemies slain</span><b>${r.kills}</b></div><div><span>Time</span><b>${fmtTime((performance.now() - r.startTime) / 1000)}</b></div>`;
+}

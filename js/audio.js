@@ -1,0 +1,157 @@
+// Music (ElevenLabs tracks, crossfaded per biome) and synthesized SFX via WebAudio.
+
+let ctx = null, master = null, sfxBus = null;
+const tracks = {};
+let current = null;
+// user volumes (0..1), remembered in this browser
+export const VOL = { music: 0.35, sfx: 0.7 };
+try { Object.assign(VOL, JSON.parse(localStorage.getItem('seraphfall.vol') || '{}')); } catch (e) { /* storage unavailable */ }
+export function setVol(k, v) {
+  VOL[k] = Math.round(Math.max(0, Math.min(1, v)) * 10) / 10;
+  try { localStorage.setItem('seraphfall.vol', JSON.stringify(VOL)); } catch (e) { /* ignore */ }
+  if (sfxBus) sfxBus.gain.value = 0.8 * VOL.sfx;
+  return VOL[k];
+}
+export const AudioState = { unlocked: false, muted: false };
+
+export function initAudio() {
+  for (const name of ['cellar', 'hell', 'heaven']) {
+    const a = new Audio(`music/${name}.mp3`);
+    a.loop = true; a.preload = 'auto'; a.volume = 0;
+    tracks[name] = { el: a, vol: 0, target: 0 };
+  }
+}
+
+export function unlockAudio() {
+  try {
+    if (!ctx) {
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      master = ctx.createGain(); master.gain.value = 0.7; master.connect(ctx.destination);
+      sfxBus = ctx.createGain(); sfxBus.gain.value = 0.8 * VOL.sfx; sfxBus.connect(master);
+    }
+    loadSamples();
+    if (ctx.state === 'suspended') ctx.resume();
+    AudioState.unlocked = ctx.state !== 'suspended';
+    if (current) { const t = tracks[current]; t.el.play().catch(() => {}); }
+  } catch (e) { /* audio unavailable */ }
+}
+
+export function setTrack(name) {
+  if (current === name) return;
+  current = name;
+  for (const [k, t] of Object.entries(tracks)) {
+    t.target = k === name ? 1 : 0;
+    if (k === name) t.el.play().catch(() => {});
+  }
+}
+
+export function toggleMute() { AudioState.muted = !AudioState.muted; if (master) master.gain.value = AudioState.muted ? 0 : 0.7; }
+
+export function updateAudio(dt) {
+  for (const t of Object.values(tracks)) {
+    t.vol += Math.sign(t.target - t.vol) * Math.min(Math.abs(t.target - t.vol), dt * 0.6);
+    t.el.volume = Math.max(0, Math.min(1, t.vol * VOL.music * (AudioState.muted ? 0 : 1)));
+    if (t.vol <= 0.001 && t.target === 0 && !t.el.paused) t.el.pause();
+  }
+  if (ctx) AudioState.unlocked = ctx.state === 'running';
+}
+
+// ------------------------------------------------------------- synth helpers
+let noiseBuf = null;
+function noise() {
+  if (!noiseBuf) {
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 0.6, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const s = ctx.createBufferSource(); s.buffer = noiseBuf; return s;
+}
+function env(g, t, a, peak, d) {
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(peak, t + a);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + a + d);
+}
+function tone(type, f0, f1, dur, vol, delay = 0) {
+  const t = ctx.currentTime + delay;
+  const o = ctx.createOscillator(); o.type = type;
+  o.frequency.setValueAtTime(f0, t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+  const g = ctx.createGain(); env(g, t, 0.005, vol, dur);
+  o.connect(g); g.connect(sfxBus); o.start(t); o.stop(t + dur + 0.05);
+}
+function hiss(freq, q, dur, vol, type = 'bandpass', delay = 0, f1) {
+  const t = ctx.currentTime + delay;
+  const n = noise(); const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = q;
+  f.frequency.setValueAtTime(freq, t);
+  if (f1) f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  const g = ctx.createGain(); env(g, t, 0.004, vol, dur);
+  n.connect(f); f.connect(g); g.connect(sfxBus); n.start(t); n.stop(t + dur + 0.05);
+}
+
+// ------------------------------------------------------------- sampled SFX (ElevenLabs), synth as fallback
+const SAMPLE_KEYS = ['swing', 'swing3', 'hit', 'hitMyth', 'bow', 'arrowHit', 'spell', 'burst', 'heal', 'dodge', 'hurt',
+  'enemyDie', 'enemyShoot', 'slam', 'pickup', 'loot', 'key', 'door', 'chest', 'cleanse', 'stairs', 'bossRoar', 'bossShot'];
+// per-key gain so frequent sounds don't dominate
+const SAMPLE_GAIN = {
+  hit: 0.55, hitMyth: 0.5, pickup: 0.45, arrowHit: 0.5, swing: 0.7, swing3: 0.85, bow: 0.65, enemyShoot: 0.45,
+  bossShot: 0.35, dodge: 0.6, enemyDie: 0.6, loot: 0.6, hurt: 0.8, slam: 0.9, burst: 0.8, spell: 0.7,
+};
+const buffers = {};
+let samplesRequested = false;
+function loadSamples() {
+  if (samplesRequested || !ctx) return;
+  samplesRequested = true;
+  for (const k of SAMPLE_KEYS) {
+    fetch(`sfx/${k}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
+      .then((ab) => ctx.decodeAudioData(ab)).then((b) => { buffers[k] = b; })
+      .catch(() => { /* keep synth fallback for this key */ });
+  }
+}
+function playSample(name) {
+  const b = buffers[name]; if (!b) return false;
+  const src = ctx.createBufferSource(); src.buffer = b;
+  src.playbackRate.value = 0.93 + Math.random() * 0.14;
+  const g = ctx.createGain(); g.gain.value = SAMPLE_GAIN[name] ?? 0.75;
+  src.connect(g); g.connect(sfxBus); src.start();
+  return true;
+}
+
+const last = {};
+export function sfx(name) {
+  if (!ctx || ctx.state !== 'running') return;
+  const now = performance.now();
+  if (last[name] && now - last[name] < 35) return; // de-spam
+  last[name] = now;
+  if (playSample(name)) return;
+  switch (name) {
+    case 'swing': hiss(1800, 0.8, 0.14, 0.35, 'bandpass', 0, 600); break;
+    case 'swing3': hiss(1400, 0.7, 0.22, 0.5, 'bandpass', 0, 300); tone('sawtooth', 160, 60, 0.18, 0.12); break;
+    case 'hit': tone('square', 180, 70, 0.08, 0.22); hiss(2500, 1.5, 0.06, 0.3); break;
+    case 'hitMyth': tone('sine', 900, 300, 0.14, 0.18); hiss(4000, 3, 0.08, 0.15); break;
+    case 'bow': tone('triangle', 520, 180, 0.12, 0.25); hiss(3000, 2, 0.08, 0.2, 'highpass'); break;
+    case 'arrowHit': tone('square', 300, 120, 0.05, 0.12); break;
+    case 'spell': tone('sine', 300, 1200, 0.25, 0.2); tone('triangle', 600, 1800, 0.2, 0.1, 0.03); break;
+    case 'burst': hiss(900, 0.6, 0.45, 0.6, 'lowpass', 0, 200); tone('sine', 220, 40, 0.4, 0.35); tone('sine', 880, 440, 0.3, 0.1); break;
+    case 'heal': [523, 659, 784, 1046].forEach((f, i) => tone('sine', f, f * 1.01, 0.35, 0.12, i * 0.06)); break;
+    case 'dodge': hiss(700, 0.5, 0.18, 0.3, 'bandpass', 0, 2200); break;
+    case 'hurt': tone('sawtooth', 220, 90, 0.2, 0.25); hiss(800, 0.8, 0.15, 0.3); break;
+    case 'enemyDie': tone('square', 240, 40, 0.3, 0.16); hiss(1200, 0.5, 0.3, 0.25, 'lowpass', 0, 200); break;
+    case 'enemyShoot': tone('triangle', 700, 300, 0.18, 0.1); break;
+    case 'slam': tone('sine', 90, 30, 0.5, 0.55); hiss(400, 0.5, 0.5, 0.5, 'lowpass', 0, 80); break;
+    case 'pickup': tone('sine', 880, 1320, 0.12, 0.15); break;
+    case 'loot': [660, 880, 1320].forEach((f, i) => tone('triangle', f, f, 0.18, 0.12, i * 0.07)); break;
+    case 'key': [784, 988, 1175, 1568].forEach((f, i) => tone('triangle', f, f, 0.25, 0.14, i * 0.08)); break;
+    case 'door': tone('sawtooth', 70, 50, 0.9, 0.25); hiss(300, 0.5, 0.9, 0.25, 'lowpass'); break;
+    case 'chest': tone('square', 200, 260, 0.15, 0.12); [523, 784, 1046].forEach((f, i) => tone('sine', f, f, 0.3, 0.12, 0.15 + i * 0.07)); break;
+    case 'cleanse': [392, 523, 659, 784, 1046, 1318].forEach((f, i) => tone('sine', f, f * 1.002, 0.8, 0.09, i * 0.09)); break;
+    case 'clear': [440, 554, 659].forEach((f, i) => tone('triangle', f, f, 0.3, 0.1, i * 0.08)); break;
+    case 'stairs': tone('sine', 400, 80, 1.0, 0.25); hiss(600, 0.5, 1.0, 0.2, 'lowpass', 0, 100); break;
+    case 'nomana': tone('square', 160, 150, 0.08, 0.08); break;
+    case 'menu': tone('triangle', 660, 660, 0.05, 0.08); break;
+    case 'confirm': tone('triangle', 660, 990, 0.1, 0.12); break;
+    case 'bossRoar': tone('sawtooth', 110, 45, 1.4, 0.35); hiss(500, 0.4, 1.4, 0.4, 'lowpass', 0, 90); break;
+    case 'bossShot': tone('sine', 500, 900, 0.12, 0.07); break;
+    case 'die': tone('sawtooth', 300, 40, 1.4, 0.3); break;
+    case 'victory': [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => tone('triangle', f, f, 0.6, 0.12, i * 0.12)); break;
+  }
+}
