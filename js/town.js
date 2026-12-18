@@ -102,14 +102,15 @@ export function makeTownPortal() {
 function makeTree(x, z) {
   const g = new THREE.Group();
   g.add(part(GEO.cyl, texMat('town', 'bark', { flat: 0x5a3e26, uv: 'mesh', repeat: [1, 1] }), 0.16, 1.0, 0.16, 0, 0.5, 0));
-  const leaf = toonC(pickLeaf());
+  const i = Math.floor(Math.random() * LEAVES.length);
+  const leaf = texMat('town', 'leaves', { color: LEAF_TINTS[i], flat: LEAVES[i], uv: 'mesh', repeat: [2, 1] });
   g.add(part(GEO.cone, leaf, 0.9, 1.4, 0.9, 0, 1.5, 0));
   g.add(part(GEO.cone, leaf, 0.7, 1.1, 0.7, 0, 2.2, 0));
   g.position.set(x, 0, z); g.scale.setScalar(rand(0.85, 1.3)); g.rotation.y = rand(0, 6);
   return g;
 }
 const LEAVES = [0x2e5a3a, 0x3a6a44, 0x28503a];
-const pickLeaf = () => LEAVES[Math.floor(Math.random() * LEAVES.length)];
+const LEAF_TINTS = [0xe8f0e8, 0xffffff, 0xd0dcd0]; // multiply the painted foliage texture
 
 export function buildTown(map) {
   const built = buildLevel(map);
