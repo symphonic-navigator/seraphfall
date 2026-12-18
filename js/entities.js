@@ -13,6 +13,7 @@ import { In, stickToWorld } from './input.js';
 import { sfx } from './audio.js';
 import { getModel, getTinted } from './assets.js';
 import { dmgNum, toast, onInventoryChanged } from './ui.js';
+import { modEnemySpawn, modEnemyKill, modDrops, modDealt, modTaken, modStats } from './modifiers.js';
 
 const V = new THREE.Vector3();
 const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
@@ -102,6 +103,7 @@ export function computeStats() {
   }
   s.resonance = match;
   if (match === 3) { s.resonant = true; s.mul[SCHOOL_MUL[p.path]] += 0.25; }
+  modStats(s);
   s.spellCost = Math.round(s.spellCost * s.costMul);
   s.healCost = Math.round(s.healCost * s.costMul);
   s.novaCost = Math.round(PLAYER.novaCost * s.costMul);
@@ -349,6 +351,7 @@ function hitEnemy(e, base, src, o = {}) {
 export function damagePlayer(amount, fromX, fromZ) {
   const p = G.player;
   if (p.dead || p.iframes > 0 || G.mode !== 'play' || G.god) return false;
+  amount *= modTaken();
   const dr = p.stats.armor / (p.stats.armor + 60);
   const dmg = Math.max(1, Math.round(amount * (1 - dr)));
   p.hp -= dmg; p.hurtT = 0.2; p.iframes = 0.45;
@@ -534,6 +537,7 @@ export function spawnEnemy(type, x, z, room, biome, L, elite = false) {
     strafe: Math.random() < 0.5 ? 1 : -1, tpCd: rand(2, 4), bar: null, telegraph: null,
     home: { x, z }, leash: rand(2.2, 4.2), wanderT: rand(0, 2.5), senseT: rand(0, 0.2), alertT: 0, slot: rand(0, Math.PI * 2),
   };
+  modEnemySpawn(e);
   e.maxHp = e.hp;
   model.group.position.copy(e.pos);
   if (elite) { const k = keyModel(0.55) || makeKeyMesh(); k.position.y = 2.6; k.scale.setScalar(1.6); model.group.add(k); e.keyMesh = k; }
@@ -558,6 +562,7 @@ export function damageEnemy(e, amount, type, o = {}) {
   if (e.dead) return 0;
   let mult = type === 'phys' ? 1 - (e.def?.resPhys ?? 0) : (e.def?.myth ?? 1);
   if (e.isBoss && e.shield) mult *= 0.3;
+  if (!o.noMod) mult *= modDealt();
   const dmg = Math.max(1, Math.round(amount * mult * rand(0.92, 1.08)));
   e.hp -= dmg; e.flash = 0.12;
   if (!o.silent) dmgNum(e.pos, `${dmg}`, type === 'myth' ? '#d88aff' : '#fff2c8', dmg >= 40 || o.big, mult < 0.7 ? 'resist' : mult > 1.2 ? 'weak' : '');
@@ -582,11 +587,12 @@ function killEnemy(e) {
   spawnParticles(e.pos.x, 0.6, e.pos.z, 22, [col, 0xffffff, G.biome.accent], { speed: 4.5, up: 4, life: 0.8 });
   sfx('enemyDie');
   if (e.isBoss) return;
-  // drops
-  const r = Math.random();
-  if (r < 0.28) spawnPickup('hp', e.pos.x, e.pos.z);
-  else if (r < 0.52) spawnPickup('mana', e.pos.x, e.pos.z);
-  if (Math.random() < 0.09) spawnPickup('item', e.pos.x + rand(-0.4, 0.4), e.pos.z + rand(-0.4, 0.4), rollLoot(G.level, G.player.path));
+  modEnemyKill(e);
+  // drops (omens scale the chances)
+  const r = Math.random(), dm = modDrops();
+  if (r < 0.28 * dm.hp) spawnPickup('hp', e.pos.x, e.pos.z);
+  else if (r >= 0.28 && r < 0.28 + 0.24 * dm.mana) spawnPickup('mana', e.pos.x, e.pos.z);
+  if (Math.random() < 0.09 * dm.item) spawnPickup('item', e.pos.x + rand(-0.4, 0.4), e.pos.z + rand(-0.4, 0.4), rollLoot(G.level, G.player.path));
   if (e.keybearer) {
     spawnPickup('key', e.pos.x, e.pos.z);
     spawnPickup('item', e.pos.x + 0.6, e.pos.z, rollLoot(G.level, G.player.path));
@@ -786,7 +792,7 @@ function aiStep(e, dt) {
 
 function strike(e, d, toP) {
   const p = G.player, def = e.def;
-  e.cd = def.cd * rand(0.85, 1.15);
+  e.cd = def.cd * rand(0.85, 1.15) * (e.cdMul ?? 1);
   e.telegraph = null;
   if (def.kind === 'melee') {
     // short lunge
