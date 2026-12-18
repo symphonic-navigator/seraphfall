@@ -441,7 +441,12 @@ function updatePlay(dt) {
   const map = G.map;
   if (!map.isBoss && !map.isTown && !p.dead) {
     const sp = G.built.stairsPos;
-    if (Math.hypot(p.pos.x - sp.x, p.pos.z - sp.z) < 0.9) nextLevel();
+    const d = Math.hypot(p.pos.x - sp.x, p.pos.z - sp.z);
+    const sealed = !map.rooms[map.stairs].cleared;
+    if (sealed && d < 1.6) {
+      if (!G._sealWarned) { G._sealWarned = true; toast('The way is sealed. Defeat the crowned guardians of this hall.', 'warn'); sfx('menu'); }
+    } else if (d > 2.5) G._sealWarned = false;
+    if (!sealed && d < 0.9) nextLevel();
   }
   // death / victory
   if (p.dead && p.deadT > 1.6) {

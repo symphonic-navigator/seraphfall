@@ -1,6 +1,6 @@
 // Procedural low-poly character models (primitives + outlines), Fenyx-ish bright cartoon look.
 import * as THREE from 'three';
-import { GEO, part, toonC, basicC } from './gfx.js';
+import { GEO, part, toon, toonC, basicC } from './gfx.js';
 
 export function makeHero(path) {
   const tunic = { sword: 0xd0383e, bow: 0x2f9a52, magic: 0x3a6ce0 }[path];
@@ -104,6 +104,22 @@ export function makeKeyMesh() {
   g.add(part(GEO.box, gold, 0.08, 0.05, 0.05, 0.04, -0.06, 0, false));
   return g;
 }
+
+const crownBandMat = toon(0xffd24a, { emissive: 0xa07000, emissiveIntensity: 0.5, side: THREE.DoubleSide });
+// A small golden crown marking the guardians of a depth's exit room.
+export function makeCrown() {
+  const g = new THREE.Group();
+  const gold = toonC(0xffd24a, 0xa07000, 0.5);
+  g.add(part(new THREE.CylinderGeometry(1, 1, 1, 12, 1, true), crownBandMat, 0.17, 0.09, 0.17, 0, 0.045, 0, false));
+  for (let i = 0; i < 5; i++) {
+    const a = i / 5 * Math.PI * 2;
+    g.add(part(GEO.cone, gold, 0.045, 0.13, 0.045, Math.cos(a) * 0.15, 0.15, Math.sin(a) * 0.15, false));
+  }
+  const jewel = new THREE.Mesh(GEO.sphereLo, basicC(0xff3a52)); jewel.scale.setScalar(0.035); jewel.position.set(0, 0.05, 0.17); g.add(jewel);
+  return g;
+}
+// crown placement per enemy type: [y, z, scale]
+export const CROWN_AT = { swarmer: [0.5, 0.36, 1.3], warrior: [1.44, 0, 1.5], caster: [1.44, 0, 1.45], brute: [1.7, 0.15, 1.7], shade: [1.7, 0, 1.7] };
 
 export function makeBossModel() {
   const g = new THREE.Group();

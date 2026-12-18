@@ -20,7 +20,7 @@ Any static file server works. Click once (or press a key) to enable sound; brows
 ## Features
 
 - **8 depths, 3 biomes:** Cellars (1–3), Hell (4–6), Corrupted Heaven (7–8). Cleared halls in heaven are cleansed and turn from violet to gold.
-- **Key and gate:** each depth has a Keybearer elite carrying the key to the sealed stairs. Depth 8 is the boss arena.
+- **Key, gate and guardians:** each depth has a Keybearer elite carrying the key to the sealed gate of the exit hall. Inside, the stairs (or portal) stay sealed until every **crowned guardian** in that hall is dead. Depth 8 is the boss arena.
 - **Combat:** 3-hit sword combo, bow (right stick aims, soft auto-aim), Mythic Burst (area spell, mythic damage), heal, dodge roll with i-frames.
 - **Paths:** Blade, Hunter or Mystic. Rings and amulets belong to a school. Wearing three of your own path unlocks **Resonance**: a shockwave, a triple shot or splitting bursts.
 - **Gems:** Ruby, Sapphire, Emerald, Topaz and Amethyst in three tiers (Chipped, Flawless, Perfect), plus a fourth, **Seraphic**, that only the Altar of Chance grants. Sockets: 1 in the sword, 1 in the bow, 3 in the armor. A gem does something different in a weapon than in armor.
