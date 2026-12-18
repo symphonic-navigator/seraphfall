@@ -30,6 +30,11 @@ Any static file server works. Click once (or press a key) to enable sound; brows
   - **Fountain of Renewal:** refills life and mana, once per depth.
   - **Altar of Sacrifice:** give up unwanted items for magic dust (✦). Gems are worth the most.
   - **Altar of Chance:** offer dust for a random gem. Three offerings with better odds the more you give. It never grants more than one tier above what the dungeon drops at your deepest depth (Cellars: Chipped, Hell: Flawless, Heaven: Perfect), and that top tier is rare (1.5 % / 5 %).
+- **Omens (level modifiers):** every depth rolls random omens, shown under the depth name and in the arrival banner (hover a chip for details). Depth 1 gets one, deeper depths one or two curses, often with a blessing on top. The boss arena has none, and omens never follow you into town.
+  - Curses: **Volatile Dead** (corpses explode, chain reactions included), **Lights Out** (darkness, only your own light), **Frenzy** (faster, more aggressive enemies), **Ironhide** (tougher enemies, more loot), **The Horde** (extra swarmer packs), **Brood** (warriors and brutes split into swarmers), **Crumbling Vaults / Ember Rain / Wrath from Above** (falling debris while you fight, it hurts enemies too), **Bloodless** (no life orbs, more mana orbs).
+  - Mixed: **Glass Cannon** (deal and take 50% more damage).
+  - Blessings: **Bloodthirst** (kills heal), **Arcane Tide** (triple mana regen, cheaper spells), **Quicksilver** (faster movement and dodge), **Treasure Hoard** (2.5x item drops).
+  - Add `?mods=volatile,darkness` to the URL to force omens on every depth, or `?mods=off` to disable them.
 - **Roguelike:** permadeath and no XP. You progress through loot only.
 - **Painted dungeons:** hand-painted floor and wall textures per biome, mapped in world space so the pattern runs seamlessly across tiles. Add `?tex=a`, `?tex=b` or `?tex=off` to the URL to compare variants or the old flat look.
 
@@ -65,6 +70,7 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `js/dungeon.js` | Level generator, flow field and pathfinding, level meshes |
 | `js/entities.js` | Player, enemy AI, patrols, hunters, projectiles, loot, chests, boss |
 | `js/inventory.js` | Paper-doll inventory with sockets and filters |
+| `js/modifiers.js` | Omens: the random per-depth modifiers, their hooks and HUD chips |
 | `js/town.js` | Town hub: layout and props, fountain, Altar of Sacrifice and Altar of Chance |
 | `js/data.js` | All tuning: biomes, enemies, items, gems, paths |
 | `js/textures.js` | Biome floor/wall textures, world-space UVs, flat-colour fallback |
@@ -76,7 +82,7 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 
 ## Debugging
 
-`F2` opens the debug menu: restore life, god mode, jump to any depth, give key, spawn loot, give 500 magic dust, open a town portal, kill all enemies and reveal the map. In the console, `window.__dbg` (`god()`, `goto(n)`, `loot()`, `killRoom()`, `key()`, `tp(x, z)`, `town()`, `dust(n)`) and `window.__G` (game state) are available.
+`F2` opens the debug menu: restore life, god mode, jump to any depth, give key, spawn loot, give 500 magic dust, open a town portal, kill all enemies, reroll the depth's omens and reveal the map. In the console, `window.__dbg` (`god()`, `goto(n)`, `loot()`, `killRoom()`, `key()`, `tp(x, z)`, `town()`, `dust(n)`, `mods('volatile', 'darkness')`) and `window.__G` (game state) are available.
 
 ## Credits
 
