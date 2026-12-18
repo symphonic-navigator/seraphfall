@@ -4,6 +4,7 @@ import { G } from './state.js';
 import { rand, randi, pick, biomeFor, MAX_LEVEL } from './data.js';
 import { toon, toonC, basicC, GEO, part } from './gfx.js';
 import { texturesEnabled, surfaceTextures, applySurface, texMat } from './textures.js';
+import { getModel } from './assets.js';
 
 export const W = 64, H = 64;
 export const T = { VOID: 0, FLOOR: 1, WALL: 2, PILLAR: 3 };
@@ -355,9 +356,10 @@ export function buildLevel(map) {
     // torches on tall walls bordering rooms
     for (let r = 0; r < nReg - 1; r++) walls[r].forEach(([x, y], i) => {
       if (i % 7 !== 3) return;
-      const t = makeTorch(); t.position.set(x, 1.0, y);
-      // push toward the floor side
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (g[(y + dy) * W + x + dx] === T.FLOOR) { t.position.x += dx * 0.55; t.position.z += dy * 0.55; break; }
+      // mount on the face that looks onto the floor
+      const side = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dy]) => g[(y + dy) * W + x + dx] === T.FLOOR);
+      if (!side) return;
+      const t = makeWallTorch(side[0], side[1]); t.position.x += x; t.position.z += y;
       group.add(t); decor.push(t);
     });
     // barrels / crates in room corners
@@ -460,10 +462,31 @@ function makeCrate(x, y) {
   g.rotation.y = rand(-0.3, 0.3); return g;
 }
 function makeBarrel(x, y) { return part(GEO.cyl, texMat('props', 'barrel', { flat: 0x7a4a26, uv: 'mesh', repeat: [2, 1] }), 0.32, 0.8, 0.32, x + 0.4, 0.4, y + 0.4); }
+// Wall torch for the cellar. (dx, dz) points from the wall tile to the floor it lights;
+// the group's origin is the wall tile's centre, so callers only add the tile position.
+export function makeWallTorch(dx, dz) {
+  const m = getModel('torch_cellar', 1.0);
+  if (!m) { const t = makeTorch(); t.position.set(dx * 0.55, 1.0, dz * 0.55); return t; }
+  const g = new THREE.Group();
+  g.position.set(dx * 0.5, 0, dz * 0.5);
+  g.rotation.y = Math.atan2(-dx, -dz); // the model's wall plate faces its local +Z
+  const back = m.userData.dims.z / 2, y0 = 0.72;
+  m.position.set(0, y0, -back); g.add(m);
+  const top = m.userData.top;
+  const f = new THREE.Mesh(GEO.cone, basicC(0xffa030)); f.scale.set(0.11, 0.3, 0.11); f.position.set(top.x, y0 + top.y + 0.1, top.z - back); g.add(f);
+  const f2 = new THREE.Mesh(GEO.cone, basicC(0xfff0a0)); f2.scale.set(0.055, 0.17, 0.055); f2.position.copy(f.position); f2.position.y -= 0.02; g.add(f2);
+  g.userData.flame = f;
+  return g;
+}
+// Hell: iron fire bowl on claws. Heaven: marble pedestal with a winged golden bowl.
 export function makeBrazier(gold) {
   const g = new THREE.Group();
-  g.add(part(GEO.cyl, toonC(gold ? 0xe8c050 : 0x2a2020), 0.3, 0.7, 0.3, 0, 0.35, 0));
-  const f = new THREE.Mesh(GEO.cone, basicC(gold ? 0xfff0b0 : 0xff5a10)); f.scale.set(0.25, 0.55, 0.25); f.position.y = 0.95; g.add(f);
+  const m = getModel(gold ? 'brazier_heaven' : 'brazier_hell', gold ? 1.2 : 0.95);
+  let fy = 0.95, fs = [0.25, 0.55];
+  if (m) { g.add(m); fy = m.userData.top.y + (gold ? 0.18 : 0.22); fs = gold ? [0.2, 0.42] : [0.3, 0.55]; }
+  else g.add(part(GEO.cyl, toonC(gold ? 0xe8c050 : 0x2a2020), 0.3, 0.7, 0.3, 0, 0.35, 0));
+  const f = new THREE.Mesh(GEO.cone, basicC(gold ? 0xfff0b0 : 0xff5a10)); f.scale.set(fs[0], fs[1], fs[0]); f.position.y = fy; g.add(f);
+  if (m) { const f2 = new THREE.Mesh(GEO.cone, basicC(gold ? 0xffffff : 0xffc040)); f2.scale.set(fs[0] * 0.5, fs[1] * 0.6, fs[0] * 0.5); f2.position.y = fy - 0.04; g.add(f2); }
   g.userData.flame = f;
   return g;
 }
