@@ -18,6 +18,8 @@ export const BIOMES = {
     bg: 0x120d09, hemiSky: 0xffe2b8, hemiGround: 0x3a2818, hemiI: 1.15,
     sun: 0xffd6a0, sunI: 1.5, plight: 0xffaa55, plightI: 30,
     accent: 0xffa040, bars: 0x55555f, music: 'cellar',
+    // textured look: variants in assets/textures/<biome>/, tints multiply the texture
+    tex: { floor: 'a', wall: 'a', tint: { floor: 0xffffff, wall: 0xffffff, corridor: 0xd8ccbc } },
   },
   hell: {
     id: 'hell', title: 'The Burning Deep',
@@ -25,6 +27,7 @@ export const BIOMES = {
     bg: 0x1c0503, hemiSky: 0xff9a70, hemiGround: 0x2a0402, hemiI: 1.05,
     sun: 0xffa070, sunI: 1.35, plight: 0xff6a30, plightI: 34,
     accent: 0xff4a10, bars: 0x2b1b1b, music: 'hell',
+    tex: { floor: 'a', wall: 'a', tint: { floor: 0xffffff, wall: 0xffffff, corridor: 0xd0c0b8 } },
   },
   heaven: {
     id: 'heaven', title: 'The Shattered Heavens',
@@ -32,6 +35,8 @@ export const BIOMES = {
     bg: 0x8ec4f2, hemiSky: 0xffffff, hemiGround: 0xd8c8a0, hemiI: 1.35,
     sun: 0xfff2d0, sunI: 1.7, plight: 0xfff0c8, plightI: 18,
     accent: 0xffd860, bars: 0xe8c050, music: 'heaven',
+    // heaven keeps its palette as tint: corruption (violet) and cleansing (gold-white) recolour the marble
+    tex: { floor: 'a', wall: 'b' },
     corrupt: {
       floor: 0x4c2a56, wall: 0x2e1838, corridor: 0x3c2046,
       bg: 0x170a20, hemiSky: 0xc070ff, hemiGround: 0x1c0420,
