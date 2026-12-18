@@ -11,6 +11,8 @@ import { makeHero, makeEnemyModel, makeKeyMesh, makeBossModel, makeCrown, CROWN_
 import { In, stickToWorld } from './input.js';
 import { sfx } from './audio.js';
 import { dmgNum, toast, onInventoryChanged } from './ui.js';
+import { hitCracksArc, hitCracksAt } from './branches.js';
+import { spawnElites, onEliteDeath } from './elites.js';
 
 const V = new THREE.Vector3();
 const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
@@ -219,6 +221,7 @@ function swordHit() {
     hits++;
     hitEnemy(e, base, 'sword', { kb: p.combo === 2 ? 7 : 3.5, fromX: p.pos.x, fromZ: p.pos.z });
   }
+  hitCracksArc(p.pos.x, p.pos.z, p.face, range, PLAYER.swordArc, p.combo === 2 ? 2 : 1);
   if (hits) { G.hitstop = p.combo === 2 ? 0.07 : 0.035; G.shake = Math.max(G.shake, p.combo === 2 ? 0.25 : 0.1); }
   if (p.combo === 2 && s.resonant && p.path === 'sword') {
     spawnProj({ kind: 'wave', owner: 'p', x: p.pos.x, z: p.pos.z, a: p.face, speed: 14, dmg: base * 0.8, type: 'phys', life: 0.5, r: 0.9, pierce: 99, src: 'sword' });
@@ -259,8 +262,8 @@ export function damagePlayer(amount, fromX, fromZ) {
 export function spawnEnemiesForLevel() {
   const map = G.map, L = map.L, biome = biomeFor(L).id;
   for (const r of map.rooms) {
-    if (r.start || r.boss) continue;
-    const n = Math.min(10, randi(3, 4) + Math.floor(L * 0.6));
+    if (r.start || r.boss || r.secret) continue;
+    const n = r.side ? randi(1, 2) + Math.floor(L * 0.3) : Math.min(10, randi(3, 4) + Math.floor(L * 0.6)); // side chambers: a few guards + a named elite
     for (let i = 0; i < n; i++) {
       const pos = randomRoomSpot(r, 1.5);
       if (!pos) continue;
@@ -275,6 +278,7 @@ export function spawnEnemiesForLevel() {
       e.keybearer = true;
     }
   }
+  spawnElites(map); // named elites: one per side chamber, a few roaming (elites.js)
 }
 function crownGuardian(e) {
   e.guardian = true; e.name = `Crowned ${e.name}`;
@@ -286,7 +290,7 @@ function crownGuardian(e) {
 export function spawnPatrols() {
   const map = G.map, L = map.L, biome = biomeFor(L).id;
   const st = map.rooms[map.start];
-  const rooms = map.rooms.filter((r) => !r.start && !r.stairs && !r.boss);
+  const rooms = map.rooms.filter((r) => !r.start && !r.stairs && !r.boss && !r.branch);
   if (rooms.length < 2) return;
   const n = 1 + Math.floor(L / 3);
   for (let k = 0; k < n; k++) {
@@ -424,7 +428,7 @@ export function spawnEnemy(type, x, z, room, biome, L, elite = false) {
     type, def, name: elite ? `Keybearer ${name}` : name, pos: new THREE.Vector3(x, 0, z), r: def.r * sc,
     hp: Math.round(def.hp * enemyHpMul(L) * (elite ? 2.6 : 1)), dmg: def.dmg * enemyDmgMul(L) * (elite ? 1.2 : 1),
     speed: def.speed * rand(0.92, 1.08), room: room ? room.id : -1, active: false, state: 'chase', t: 0, cd: rand(0.4, 1.4),
-    face: rand(0, Math.PI * 2), model, elite, flash: 0, kbx: 0, kbz: 0, dead: false, deathT: 0, bob: rand(0, 6),
+    face: rand(0, Math.PI * 2), model, elite, scale: sc, flash: 0, kbx: 0, kbz: 0, dead: false, deathT: 0, bob: rand(0, 6),
     strafe: Math.random() < 0.5 ? 1 : -1, tpCd: rand(2, 4), bar: null, telegraph: null,
     home: { x, z }, leash: rand(2.2, 4.2), wanderT: rand(0, 2.5), senseT: rand(0, 0.2), alertT: 0, slot: rand(0, Math.PI * 2),
   };
@@ -442,7 +446,7 @@ function ensureBar(e) {
   if (e.bar) return;
   const g = new THREE.Group();
   const bg = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.12), new THREE.MeshBasicMaterial({ color: 0x1a0a0a, depthTest: false, transparent: true }));
-  const fg = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.12), new THREE.MeshBasicMaterial({ color: e.elite ? 0xffd24a : 0xff3a3a, depthTest: false, transparent: true }));
+  const fg = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.12), new THREE.MeshBasicMaterial({ color: e.barColor ?? (e.elite ? 0xffd24a : 0xff3a3a), depthTest: false, transparent: true }));
   fg.position.z = 0.001; bg.renderOrder = 10; fg.renderOrder = 11;
   g.add(bg, fg); g.userData.fg = fg;
   G.levelGroup.add(g); e.bar = g;
@@ -484,6 +488,7 @@ function killEnemy(e) {
     spawnPickup('key', e.pos.x, e.pos.z);
     spawnPickup('item', e.pos.x + 0.6, e.pos.z, rollLoot(G.level, G.player.path));
   }
+  if (e.named) onEliteDeath(e);
   const room = G.map.rooms[e.room];
   if (room && !room.cleared && room.enemies.every((x) => x.dead)) roomCleared(room);
 }
@@ -519,7 +524,7 @@ export function updateEnemies(dt) {
     const m = e.model;
     if (e.dead) {
       e.deathT += dt;
-      m.group.scale.setScalar(Math.max(0.01, (e.elite ? 1.3 : 1) * (1 - e.deathT * 3)));
+      m.group.scale.setScalar(Math.max(0.01, (e.scale || 1) * (1 - e.deathT * 3)));
       m.group.position.y = e.deathT * 2;
       if (e.bar) e.bar.visible = false;
       if (e.deathT > 0.35) { G.levelGroup.remove(m.group); if (e.bar) G.levelGroup.remove(e.bar); G.enemies.splice(i, 1); }
@@ -547,7 +552,7 @@ export function updateEnemies(dt) {
     if (e.hp < e.maxHp) {
       ensureBar(e);
       e.bar.visible = true;
-      e.bar.position.set(e.pos.x, (e.type === 'brute' ? 2.3 : 1.85) * (e.elite ? 1.3 : 1), e.pos.z);
+      e.bar.position.set(e.pos.x, (e.type === 'brute' ? 2.3 : 1.85) * (e.scale || 1), e.pos.z);
       e.bar.quaternion.copy(cam.quaternion);
       const k = Math.max(0, e.hp / e.maxHp);
       e.bar.userData.fg.scale.x = Math.max(0.001, k); e.bar.userData.fg.position.x = -(1 - k) / 2;
@@ -737,6 +742,7 @@ function explodeBurst(pr) {
   spawnParticles(pr.mesh.position.x, 0.6, pr.mesh.position.z, 30, [0xc35cff, 0xffffff, 0xff9aff], { speed: 6, up: 3, life: 0.6 });
   sfx('burst'); G.shake = Math.max(G.shake, 0.2);
   makeNoise(pr.mesh.position.x, pr.mesh.position.z, 8);
+  if (!pr.mini) hitCracksAt(pr.mesh.position.x, pr.mesh.position.z, 0.6, 3);
   for (const e of G.enemies) {
     if (e.dead) continue;
     if (Math.hypot(e.pos.x - pr.mesh.position.x, e.pos.z - pr.mesh.position.z) <= R + e.r) damageEnemy(e, pr.dmg * (pr.mini ? 0.5 : 1), 'myth', { kb: 4, fromX: pr.mesh.position.x, fromZ: pr.mesh.position.z });
@@ -765,6 +771,7 @@ export function updateProjs(dt) {
     if (!walkable(nx, nz) && pr.kind !== 'wave') {
       dead = true;
       if (pr.kind === 'arrow') sfx('arrowHit');
+      if (pr.owner === 'p' && pr.kind !== 'burst') hitCracksAt(nx, nz, 0.1, 1);
       spawnParticles(nx, 0.8, nz, 6, pr.kind === 'arrow' ? 0xd8c8a0 : (pr.color ?? 0xc35cff), { speed: 2, life: 0.3 });
     }
     pr.mesh.position.x = nx; pr.mesh.position.z = nz;
