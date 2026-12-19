@@ -384,7 +384,7 @@ function fight(foes, stats, opts, ambush = false) {
 function takeHit(e, dmg, stats, cause) {
   const p = G.player;
   const before = p.hp;
-  // ranged shots: the Blade's shield stops part of them from the front (ADR 0018). The sim has no facing,
+  // ranged shots: the Blade's shield stops part of them from the front (ADR 0020). The sim has no facing,
   // so the hero faces the shooter half of the time; blocking itself is a skill the sim does not model.
   const ranged = e.def && kindOf(e) === 'ranged';
   if (ranged) p.face = Math.atan2(e.pos.x - p.pos.x, e.pos.z - p.pos.z) + (Math.random() < 0.5 ? 0 : Math.PI);

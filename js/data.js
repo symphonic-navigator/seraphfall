@@ -484,7 +484,7 @@ export const PLAYER = {
   // Y = Shield Charge, a short dash shield-first that bowls foes over and stuns them
   cleave: { arc: 4.4, range: 2.7, dmg: 1.1, kb: 7.5, time: 0.38, cd: 2.5, cost: 12 },
   charge: { dist: 4.6, time: 0.26, width: 1.05, dmg: 0.9, kb: 11, stun: 1.2, eliteStun: 0.5, cd: 6, cost: 16 },
-  // the Blade's shield (ADR 0018): Y raises a block at once; let go within `tap` s and it was a Shield Charge.
+  // the Blade's shield (ADR 0020): Y raises a block at once; let go within `tap` s and it was a Shield Charge.
   // Holding blocks hits from the front (within `arc` rad of where the hero faces): `reduce` of the damage is
   // stopped for `mana` per blocked hit (no mana: the guard breaks for `breakT` s). A hit inside the first
   // `perfect` s of a fresh raise is a perfect block: nothing gets through, and the next blow that lands
