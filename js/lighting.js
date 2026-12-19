@@ -1,0 +1,255 @@
+// Seraphfall — torch lighting, shadows and line-of-sight darkness ("fog of war").
+//
+// Three parts:
+//  1. A fixed pool of point lights. Every frame the nearest flames (wall torches, braziers, town
+//     lanterns) that the player can currently see borrow a light from the pool and flicker.
+//     Only the nearest SHADOW_SLOTS of them cast real shadows. The pool never changes size, so
+//     three.js never has to recompile shaders when the player walks around.
+//  2. A visibility map: one texel per tile with two channels, R = "in sight right now" and
+//     G = "seen before". It is recomputed from the player's tile by casting rays through the grid
+//     (walls block, pillars and gates don't). The room the player stands in is always fully lit.
+//  3. A global shader patch: every built-in material that uses fog also samples the visibility
+//     map at its world position. Visible tiles render normally, remembered tiles fade to a dim,
+//     cold, desaturated memory and tiles never seen stay black.
+import * as THREE from 'three';
+import { G } from './state.js';
+import { W, H, T } from './dungeon.js';
+
+export const LIGHT = {
+  pool: 6,             // point lights for flames, nearest first
+  shadowSlots: 2,      // how many of them cast shadows (cube shadow maps are 6 renders each)
+  shadowMap: 512,
+  reach: 22,           // flames farther than this from the player stay dark
+  sight: 24,           // line-of-sight radius in tiles
+  rays: 540,
+  memory: 0.3,         // brightness of remembered tiles (0 = black, 1 = as if lit)
+  fadeIn: 7, fadeOut: 2.6,
+  kinds: {
+    torch:       { color: 0xff8a3a, intensity: 11, distance: 8.5, decay: 1.5 },
+    brazier:     { color: 0xff5a1c, intensity: 18, distance: 11, decay: 1.5 },
+    brazierGold: { color: 0xffe0a0, intensity: 13, distance: 11, decay: 1.5 },
+    lantern:     { color: 0xffa050, intensity: 14, distance: 9, decay: 1.5 },
+  },
+};
+
+const params = new URLSearchParams(location.search);
+const FOW_OFF = params.get('fow') === 'off';
+const LIGHTS_OFF = params.get('torches') === 'off';
+
+// ---------------------------------------------------------------- shader patch
+const visData = new Uint8Array(W * H * 4);
+const visTex = new THREE.DataTexture(visData, W, H, THREE.RGBAFormat, THREE.UnsignedByteType);
+visTex.magFilter = THREE.LinearFilter; visTex.minFilter = THREE.LinearFilter;
+visTex.wrapS = visTex.wrapT = THREE.ClampToEdgeWrapping;
+visTex.needsUpdate = true;
+const U = {
+  uVisMap: { value: visTex },
+  uVisSize: { value: new THREE.Vector2(W, H) },
+  uVisOn: { value: 0 },
+  uVisMem: { value: LIGHT.memory },
+};
+
+const SC = THREE.ShaderChunk;
+SC.fog_pars_vertex += `
+#ifdef USE_FOG
+  varying vec2 vVisXZ;
+#endif`;
+// world position from the view-space one: the view matrix is rigid, so its inverse is the transpose.
+// This works for every vertex shader (instanced, skinned, sprites, points) without touching them.
+SC.fog_vertex += `
+#ifdef USE_FOG
+  vVisXZ = (transpose(mat3(viewMatrix)) * (mvPosition.xyz - viewMatrix[3].xyz)).xz;
+#endif`;
+SC.fog_pars_fragment += `
+#ifdef USE_FOG
+  varying vec2 vVisXZ;
+  uniform sampler2D uVisMap;
+  uniform vec2 uVisSize;
+  uniform float uVisOn;
+  uniform float uVisMem;
+#endif`;
+SC.fog_fragment += `
+#ifdef USE_FOG
+  if (uVisOn > 0.5) {
+    vec2 vis = texture2D(uVisMap, (vVisXZ + 0.5) / uVisSize).rg;
+    float lum = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));
+    vec3 mem = mix(gl_FragColor.rgb, vec3(lum), 0.65) * vec3(0.6, 0.68, 0.95) * uVisMem;
+    // never seen: a dark silhouette tinted like the sky around it (fogColor follows the backdrop)
+    gl_FragColor.rgb = mix(mix(fogColor * 0.45, mem, vis.g), gl_FragColor.rgb, vis.r);
+  }
+#endif`;
+
+/** Hand the shared uniforms to a program. Materials with their own onBeforeCompile must call this. */
+export function patchVisUniforms(shader) { Object.assign(shader.uniforms, U); }
+// every material that doesn't set its own onBeforeCompile gets the uniforms through the prototype
+THREE.Material.prototype.onBeforeCompile = function (shader) { patchVisUniforms(shader); };
+
+// ---------------------------------------------------------------- light pool
+const pool = [];
+export function initLighting(scene) {
+  for (let i = 0; i < LIGHT.pool; i++) {
+    const l = new THREE.PointLight(0xff8a3a, 0, 10, 1.5);
+    if (i < LIGHT.shadowSlots) {
+      l.castShadow = true;
+      l.shadow.mapSize.set(LIGHT.shadowMap, LIGHT.shadowMap);
+      l.shadow.camera.near = 0.15;
+      l.shadow.bias = -0.004; l.shadow.normalBias = 0.04;
+    }
+    l.position.set(0, -50, 0);
+    scene.add(l);
+    pool.push({ light: l, src: null });
+  }
+}
+
+// ---------------------------------------------------------------- per-level state
+let builtRef = null;
+let sources = [];          // { x, y, z, tile, kind, phase }
+let lit = new Float32Array(W * H), seen = null;
+const target = new Uint8Array(W * H);
+let lastTile = -1, lastMap = null, dirty = true;
+
+const isTown = () => !!G.map?.isTown;
+const fowActive = () => !FOW_OFF && G.map && !isTown();
+
+function collectSources() {
+  sources = [];
+  const v = new THREE.Vector3();
+  const kindOf = (d) => d.userData.lightKind || (G.biome?.id === 'hell' ? 'brazier' : G.biome?.id === 'heaven' ? 'brazierGold' : 'lantern');
+  for (const d of G.built?.decor || []) {
+    const f = d.userData.flame; if (!f) continue;
+    d.updateWorldMatrix(true, true);
+    f.getWorldPosition(v);
+    const off = d.userData.lightOff || [0, 0];
+    const x = v.x + off[0], z = v.z + off[1];
+    // the tile that decides whether the flame is in sight: the floor in front of a wall torch
+    const tx = Math.round(x + off[0] * 1.2), tz = Math.round(z + off[1] * 1.2);
+    sources.push({ x, y: v.y + 0.25, z, tile: Math.max(0, Math.min(H - 1, tz)) * W + Math.max(0, Math.min(W - 1, tx)), kind: kindOf(d), phase: Math.random() * 100 });
+  }
+}
+
+function resetLevel() {
+  builtRef = G.built; lastTile = -1; lastMap = G.map; dirty = true;
+  // the "seen" memory lives on the map so it survives trips to town
+  if (!G.map._seen) G.map._seen = new Uint8Array(W * H);
+  seen = G.map._seen;
+  lit.fill(0);
+  if (!fowActive()) lit.fill(1);
+  for (let i = 0; i < W * H; i++) { visData[i * 4] = lit[i] * 255; visData[i * 4 + 1] = seen[i] * 255; }
+  visTex.needsUpdate = true;
+  for (const s of pool) { s.src = null; s.light.intensity = 0; }
+  collectSources();
+}
+
+// ---------------------------------------------------------------- line of sight
+function computeSight(px, pz) {
+  target.fill(0);
+  const g = G.map.grid, rid = G.map.roomId;
+  const tx0 = Math.floor(px + 0.5), tz0 = Math.floor(pz + 0.5);
+  // the room the player stands in is fully lit, walls included
+  const r = G.map.rooms[rid[tz0 * W + tx0]];
+  if (r) for (let y = r.y - 1; y <= r.y + r.h; y++) for (let x = r.x - 1; x <= r.x + r.w; x++) if (x >= 0 && y >= 0 && x < W && y < H) target[y * W + x] = 1;
+  // rays through the grid: walls stop them (and are lit themselves), everything else lets sight through
+  const R = LIGHT.sight, step = 0.33;
+  for (let i = 0; i < LIGHT.rays; i++) {
+    const a = (i / LIGHT.rays) * Math.PI * 2, dx = Math.cos(a) * step, dz = Math.sin(a) * step;
+    let x = px, z = pz;
+    for (let d = 0; d < R; d += step) {
+      const X = Math.floor(x + 0.5), Z = Math.floor(z + 0.5);
+      if (X < 0 || Z < 0 || X >= W || Z >= H) break;
+      const k = Z * W + X;
+      target[k] = 1;
+      if (g[k] === T.WALL) break;
+      x += dx; z += dz;
+    }
+  }
+  for (let i = 0; i < W * H; i++) if (target[i]) seen[i] = 1;
+}
+
+/** 0..1: how much of the tile under (x, z) the player sees right now. */
+export function sightAt(x, z) {
+  if (!fowActive()) return 1;
+  const X = Math.floor(x + 0.5), Z = Math.floor(z + 0.5);
+  if (X < 0 || Z < 0 || X >= W || Z >= H) return 0;
+  return lit[Z * W + X];
+}
+
+// ---------------------------------------------------------------- per frame
+const flick = (s, t) => 0.82 + Math.sin(t * 9.1 + s.phase) * 0.07 + Math.sin(t * 23.7 + s.phase * 1.7) * 0.05 + Math.sin(t * 3.3 + s.phase * 0.3) * 0.06;
+
+export function updateLighting(dt) {
+  if (!G.map || !G.player) return;
+  if (G.built !== builtRef || G.map !== lastMap) resetLevel();
+  const p = G.player.pos;
+  const fow = fowActive();
+  U.uVisOn.value = fow ? 1 : 0;
+
+  if (fow) {
+    const tile = Math.floor(p.z + 0.5) * W + Math.floor(p.x + 0.5);
+    if (tile !== lastTile) { lastTile = tile; computeSight(p.x, p.z); dirty = true; }
+    if (dirty) {
+      let moving = false;
+      const up = Math.min(1, dt * LIGHT.fadeIn), down = Math.min(1, dt * LIGHT.fadeOut);
+      for (let i = 0; i < W * H; i++) {
+        const tg = target[i], c = lit[i];
+        if (c === tg) continue;
+        let n = c + (tg - c) * (tg > c ? up : down);
+        if (Math.abs(tg - n) < 0.01) n = tg; else moving = true;
+        lit[i] = n;
+        visData[i * 4] = n * 255; visData[i * 4 + 1] = seen[i] * 255;
+      }
+      visTex.needsUpdate = true;
+      dirty = moving;
+    }
+    hideUnseen();
+  }
+
+  // flames: nearest visible ones borrow lights from the pool
+  const t = G.time ?? performance.now() / 1000;
+  const dimK = (1 - 0.85 * (G.skyDim || 0)) * (1 - 0.95 * (G._bossDark || 0));
+  const cand = [];
+  if (!LIGHTS_OFF) for (const s of sources) {
+    const vis = fow ? lit[s.tile] : 1;
+    if (vis < 0.02) continue;
+    const d = Math.hypot(s.x - p.x, s.z - p.z);
+    if (d > LIGHT.reach) continue;
+    s._d = d; s._vis = vis;
+    cand.push(s);
+  }
+  cand.sort((a, b) => a._d - b._d);
+  const chosen = cand.slice(0, LIGHT.pool);
+  // shadow slots are sticky: a flame keeps its shadow while it is still among the nearest three
+  const shadowSlots = pool.slice(0, LIGHT.shadowSlots), plain = pool.slice(LIGHT.shadowSlots);
+  const near = chosen.slice(0, LIGHT.shadowSlots + 1);
+  for (const s of shadowSlots) if (s.src && !near.includes(s.src)) s.src = null;
+  for (const src of chosen.slice(0, LIGHT.shadowSlots)) {
+    if (shadowSlots.some((s) => s.src === src)) continue;
+    const free = shadowSlots.find((s) => !s.src); if (free) free.src = src;
+  }
+  const rest = chosen.filter((src) => !shadowSlots.some((s) => s.src === src));
+  plain.forEach((s, i) => { s.src = rest[i] || null; });
+  for (const s of pool) {
+    const l = s.light, src = s.src;
+    if (!src) { l.intensity = 0; continue; }
+    const k = LIGHT.kinds[src.kind] || LIGHT.kinds.torch;
+    l.color.setHex(k.color); l.distance = k.distance; l.decay = k.decay;
+    l.shadow.camera.far = k.distance;
+    l.position.set(src.x + Math.sin(t * 5.3 + src.phase) * 0.03, src.y, src.z + Math.cos(t * 4.7 + src.phase) * 0.03);
+    l.intensity = k.intensity * flick(src, t) * src._vis * dimK;
+  }
+}
+
+// enemies in the dark are hidden (the shader would only draw them as black shapes anyway)
+function hideUnseen() {
+  for (const e of G.enemies) {
+    if (e.isBoss || !e.model) continue;
+    const show = e.dead || sightAt(e.pos.x, e.pos.z) > 0.15;
+    e.model.group.visible = show;
+    if (!show) { if (e.bar) e.bar.visible = false; if (e.plate) e.plate.visible = false; }
+  }
+}
+
+/** Debug: { sources, lit lights, visible tiles }. */
+export function lightingInfo() {
+  let n = 0; for (let i = 0; i < W * H; i++) if (lit[i] > 0.5) n++;
+  return { sources: sources.length, active: pool.filter((s) => s.src).length, shadowed: pool.slice(0, LIGHT.shadowSlots).filter((s) => s.src).length, visibleTiles: n, fow: fowActive() };
+}

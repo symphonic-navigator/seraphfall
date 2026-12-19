@@ -10,6 +10,7 @@ import { updateBranches } from './branches.js';
 import { updateElites, makeElite } from './elites.js';
 import { loadAssets } from './assets.js';
 import { loadRigs } from './rigged.js';
+import { initLighting, updateLighting, lightingInfo, LIGHT } from './lighting.js';
 import { initParticles, updateParticles, clearParticles, updateTelegraphs, clearTelegraphs, updateFlashes, clearFlashes, spawnParticles } from './gfx.js';
 import {
   createPlayer, updatePlayer, spawnEnemiesForLevel, updateEnemies, updateProjs, updatePickups, updateChests,
@@ -53,7 +54,8 @@ function init() {
   Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 60 });
   sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.02;
   scene.add(sun, sun.target); G.sun = sun;
-  G.plight = new THREE.PointLight(0xffaa55, 30, 11, 1.6); scene.add(G.plight);
+  G.plight = new THREE.PointLight(0xffaa55, 30, 12, 1.5); scene.add(G.plight); // the hero's own warm light
+  initLighting(scene); // flickering torches with shadows, line-of-sight darkness (lighting.js)
 
   initParticles(scene);
   initAudio();
@@ -569,6 +571,7 @@ function updateVisuals(dt) {
   G.sun.position.set(camTarget.x + 7, 16, camTarget.z + 3);
   G.sun.target.position.copy(camTarget);
   G.plight.position.set(p.pos.x, 2.2, p.pos.z);
+  updateLighting(dt);
   // decor animation
   const t = performance.now() / 1000;
   for (const d of G.built.decor) {
@@ -687,6 +690,8 @@ window.__dbg = {
   elite: () => makeElite(G.player.pos.x + 2, G.player.pos.z, null, G.level),
   // a wraith next to the player that glides right away (see glide.js)
   wraith: () => { const p = G.player.pos; const room = G.map.rooms[roomAt(p.x, p.z)] || null; const e = spawnEnemy('shade', p.x + 3, p.z, room, G.biome.id, G.level); e.active = true; e.tpCd = 0.5; return e; },
+  light: () => lightingInfo(), // torches, shadow casters and tiles in sight (lighting.js)
+  LIGHT,
   sky: (kind = 'wing') => forceShadow(kind), // hell: summon a giant shadow ('chain' | 'wing')
   // a rigged skeleton (rigged.js) next to the player; passive = it stands still for a look
   skeleton: (passive = false) => { const p = G.player.pos; const room = G.map.rooms[roomAt(p.x, p.z)] || null; const e = spawnEnemy('warrior', p.x + 2.5, p.z, room, 'cellar', G.level); e.active = !passive; if (passive) e.leash = 0.01; return e; },

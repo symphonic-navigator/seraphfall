@@ -48,8 +48,8 @@ export const BIOMES = {
   cellar: {
     id: 'cellar', title: 'The Cellars',
     floor: 0xc2a27a, wall: 0x8a6c4c, corridor: 0xa88c68,
-    bg: 0x120d09, hemiSky: 0xffe2b8, hemiGround: 0x3a2818, hemiI: 1.15,
-    sun: 0xffd6a0, sunI: 1.5, plight: 0xffaa55, plightI: 30,
+    bg: 0x120d09, hemiSky: 0xffe2b8, hemiGround: 0x3a2818, hemiI: 0.42,
+    sun: 0xffd6a0, sunI: 0.45, plight: 0xffaa55, plightI: 22,
     accent: 0xffa040, bars: 0x55555f, music: 'cellar',
     // textured look: variants in assets/textures/<biome>/, tints multiply the texture
     tex: { floor: 'a', wall: 'a', tint: { floor: 0xffffff, wall: 0xffffff, corridor: 0xd8ccbc } },
@@ -57,16 +57,16 @@ export const BIOMES = {
   hell: {
     id: 'hell', title: 'The Burning Deep',
     floor: 0x7a3a2c, wall: 0x3e1a14, corridor: 0x5e2a20,
-    bg: 0x1c0503, hemiSky: 0xff9a70, hemiGround: 0x2a0402, hemiI: 1.05,
-    sun: 0xffa070, sunI: 1.35, plight: 0xff6a30, plightI: 34,
+    bg: 0x1c0503, hemiSky: 0xff9a70, hemiGround: 0x2a0402, hemiI: 0.42,
+    sun: 0xffa070, sunI: 0.45, plight: 0xff6a30, plightI: 24,
     accent: 0xff4a10, bars: 0x2b1b1b, music: 'hell',
     tex: { floor: 'a', wall: 'a', tint: { floor: 0xffffff, wall: 0xffffff, corridor: 0xd0c0b8 } },
   },
   heaven: {
     id: 'heaven', title: 'The Shattered Heavens',
     floor: 0xf6eedc, wall: 0xffffff, corridor: 0xeadfc6,
-    bg: 0x8ec4f2, hemiSky: 0xffffff, hemiGround: 0xd8c8a0, hemiI: 1.35,
-    sun: 0xfff2d0, sunI: 1.7, plight: 0xfff0c8, plightI: 18,
+    bg: 0x8ec4f2, hemiSky: 0xffffff, hemiGround: 0xd8c8a0, hemiI: 0.8,
+    sun: 0xfff2d0, sunI: 0.9, plight: 0xfff0c8, plightI: 18,
     accent: 0xffd860, bars: 0xe8c050, music: 'heaven',
     // heaven keeps its palette as tint: corruption (violet) and cleansing (gold-white) recolour the marble
     tex: { floor: 'a', wall: 'b' },
@@ -84,7 +84,7 @@ const BLEED_BIOMES = {
   2: { ...BIOMES.cellar, title: 'The Smouldering Cellars', bleed: 'hell',
     hemiGround: 0x4a2010, accent: 0xff7a30, bg: 0x160a06 },
   6: { ...BIOMES.hell, title: 'The Threshold of Light', bleed: 'heaven',
-    hemiSky: 0xffc8a0, sun: 0xffe0b0, sunI: 1.45 },
+    hemiSky: 0xffc8a0, sun: 0xffe0b0, sunI: 0.55 },
 };
 export const biomeFor = (L) => BLEED_BIOMES[L] ?? [BIOMES.cellar, BIOMES.hell, BIOMES.heaven][biomeTier(L)];
 
