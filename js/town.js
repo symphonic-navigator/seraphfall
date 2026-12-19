@@ -175,7 +175,7 @@ export function animateTown(t) {
 }
 
 // ---------------------------------------------------------------- altars (UI)
-// The Altar of Sacrifice has three tabs (ADR 0015), switched with LB/RB (Q/E):
+// The Altar of Sacrifice has three tabs (ADR 0020), switched with LB/RB (Q/E):
 //   sacrifice: unwanted items -> magic dust
 //   fuse:      three identical gems -> one of the next tier, for TOWN.fuse[t] dust (data.js canFuse/fusedGem)
 //   refine:    a legendary gem one tier up, for LEGENDARY.refine[t] dust, in the bag or right in its socket
@@ -402,7 +402,7 @@ function gamble() {
   if (G.run.dust < s.cost) { toast(`You need ✦ ${s.cost} magic dust for that`); sfx('menu'); return; }
   G.run.dust -= s.cost;
   const t = rollGambleTier(s, G.deepest);
-  // legendary gems come at the tier of the depth (ADR 0015), not the roll's; refining takes them higher
+  // legendary gems come at the tier of the depth (ADR 0020), not the roll's; refining takes them higher
   const leg = Math.random() < (s.legendary || 0);
   const gem = leg ? makeLegendaryGem(G.deepest, legendaryTierFor(G.deepest)) : makeGem(G.deepest, t);
   A.last = gem;

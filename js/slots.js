@@ -1,0 +1,130 @@
+// Title menu and save slots (ADR 0018).
+//
+// The title screen offers Continue (the run played last), New hero (into the first empty slot) and Save slots.
+// The slot screen lists every slot: a slot holds exactly one run, overwritten as it goes, never older copies of
+// it. Picking a slot with a run resumes it; picking an empty one starts a new hero there. A run can be abandoned
+// from here (press twice), which empties its slot. Death and victory empty the slot too (permadeath).
+//
+// main.js owns starting and resuming runs; it hands them in with initSlots().
+import { SAVE, listSlots, latestSlot, firstEmptySlot, clearSave } from './save.js';
+import { DIFFICULTIES, MAX_LEVEL, heroName, PATHS } from './data.js';
+import { In } from './input.js';
+import { sfx } from './audio.js';
+import { show, fmtTime, glyph } from './ui.js';
+import { G } from './state.js';
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+let cb = { resume: () => {}, fresh: () => {} };
+const title = { i: 0, opts: [] };
+const slots = { i: 0, list: [], arm: 0, note: '' }; // arm: the slot waiting for a second press to abandon
+
+export function initSlots(callbacks) {
+  cb = callbacks;
+  $('titleMenu').addEventListener('click', (ev) => {
+    const o = ev.target.closest('.opt'); if (!o || G.mode !== 'title') return;
+    ev.stopPropagation(); title.i = +o.dataset.i; titleConfirm();
+  });
+  $('slotList').addEventListener('click', (ev) => {
+    if (G.mode !== 'slots') return;
+    const del = ev.target.closest('.del'), row = ev.target.closest('.sslot');
+    if (!row) return;
+    slots.i = +row.dataset.i;
+    if (del) abandon(); else slotConfirm();
+  });
+  $('slotsBack').addEventListener('click', () => { if (G.mode === 'slots') openTitle(); });
+}
+
+// what a slot's run looks like in one line
+export function slotSummary(s) {
+  const p = { path: s.player.path, hero: s.player.hero };
+  const d = DIFFICULTIES[s.tier || 0] || DIFFICULTIES[0];
+  const where = s.inTown ? `Town (depth ${s.level})` : `Depth ${s.level} / ${MAX_LEVEL}`;
+  return {
+    name: heroName(p), path: PATHS[p.path]?.name || p.path, color: PATHS[p.path]?.css || '#fff',
+    lvl: s.player.lvl || 1, where, tier: d, time: fmtTime((s.run?.elapsed || 0) / 1000), ago: ago(s.t),
+  };
+}
+function ago(t) {
+  if (!t) return '';
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return `${m} min ago`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} h ago`;
+  return `${Math.round(h / 24)} d ago`;
+}
+
+// ---------------------------------------------------------------- title
+export function openTitle() {
+  for (const id of ['slots', 'classSel', 'dead', 'win', 'pause', 'inv']) show(id, false);
+  $('hud').classList.remove('show');
+  const last = latestSlot();
+  title.opts = [];
+  if (last) {
+    const x = slotSummary(listSlots()[last - 1].s);
+    title.opts.push({ label: 'Continue', sub: `${esc(x.name)} · level ${x.lvl} · ${x.where}${x.tier.id !== DIFFICULTIES[0].id ? ` · ${x.tier.name}` : ''}`, run: () => cb.resume(last) });
+  }
+  title.opts.push({ label: 'New hero', sub: '', run: newHero });
+  title.opts.push({ label: 'Save slots', sub: `${listSlots().filter((x) => x.s).length} of ${SAVE.slots} in use`, run: () => openSlots() });
+  title.i = 0;
+  G.mode = 'title'; show('title'); renderTitle();
+}
+function renderTitle() {
+  $('titleMenu').innerHTML = title.opts.map((o, i) => `<div class="opt ${i === title.i ? 'sel' : ''}" data-i="${i}">${i === title.i ? glyph('confirm') + ' ' : ''}${o.label}${o.sub ? `<small>${o.sub}</small>` : ''}</div>`).join('');
+}
+function titleConfirm() { const o = title.opts[title.i]; if (o) { sfx('confirm'); o.run(); } }
+function newHero() {
+  const n = firstEmptySlot();
+  if (n) { show('title', false); cb.fresh(n); }
+  else openSlots('Every slot holds a run. Abandon one to make room for a new hero.');
+}
+export function handleTitleInput() {
+  if (In.nav.up) { title.i = (title.i + title.opts.length - 1) % title.opts.length; renderTitle(); sfx('menu'); }
+  if (In.nav.down) { title.i = (title.i + 1) % title.opts.length; renderTitle(); sfx('menu'); }
+  if (In.pressed.confirm) titleConfirm();
+}
+
+// ---------------------------------------------------------------- slots
+export function openSlots(note = '') {
+  show('title', false);
+  slots.list = listSlots(); slots.arm = 0; slots.note = note;
+  const cur = slots.list.findIndex((x) => x.slot === latestSlot());
+  slots.i = cur >= 0 ? cur : 0;
+  G.mode = 'slots'; show('slots'); renderSlots();
+}
+function renderSlots() {
+  $('slotList').innerHTML = slots.list.map(({ slot, s }, i) => {
+    const sel = i === slots.i ? 'sel' : '';
+    if (!s) return `<div class="sslot opt empty ${sel}" data-i="${i}"><span class="n">${slot}</span><div><b>Empty</b><small>Start a new hero here</small></div></div>`;
+    const x = slotSummary(s), armed = slots.arm === slot;
+    return `<div class="sslot opt ${sel} ${armed ? 'armed' : ''}" data-i="${i}" style="--c:${x.color}"><span class="n">${slot}</span>
+      <div><b>${esc(x.name)}</b> <span class="muted">${esc(x.path)} · level ${x.lvl}</span>
+      <small>${x.where} · <span style="color:${x.tier.css}">${x.tier.name}</span> · ${x.time} played · ${x.ago}</small>
+      ${armed ? `<small class="warn">Abandon this run for good? Press ${glyph('discard')} again.</small>` : ''}</div>
+      <span class="del" title="Abandon this run">✕</span></div>`;
+  }).join('');
+  $('slotNote').textContent = slots.note;
+  $('slotNote').style.display = slots.note ? '' : 'none';
+}
+function slotConfirm() {
+  const x = slots.list[slots.i]; if (!x) return;
+  sfx('confirm'); show('slots', false);
+  if (x.s) cb.resume(x.slot); else cb.fresh(x.slot);
+}
+function abandon() {
+  const x = slots.list[slots.i]; if (!x || !x.s) return;
+  if (slots.arm !== x.slot) { slots.arm = x.slot; sfx('menu'); renderSlots(); return; }
+  clearSave(x.slot); sfx('confirm');
+  slots.list = listSlots(); slots.arm = 0; slots.note = '';
+  renderSlots();
+}
+export function handleSlotsInput() {
+  const n = slots.list.length;
+  if (In.nav.up) { slots.i = (slots.i + n - 1) % n; slots.arm = 0; renderSlots(); sfx('menu'); }
+  if (In.nav.down) { slots.i = (slots.i + 1) % n; slots.arm = 0; renderSlots(); sfx('menu'); }
+  if (In.pressed.discard) abandon();
+  else if (In.pressed.confirm) slotConfirm();
+  else if (In.pressed.back) { sfx('menu'); openTitle(); }
+}

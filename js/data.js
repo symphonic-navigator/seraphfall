@@ -18,7 +18,7 @@ export const MAX_LEVEL = 8;
 //             1 per tier, so depth 1 of a tier drops better than the last depth of the one before
 //   seraphic: Seraphic gems drop in the dungeon with this chance (instead of a Perfect gem) and
 //             gain `awaken` extra tiers of power: they only really shine on the harder tiers
-// Gem tiers above Seraphic (ADR 0015, Chris 2026-12-19): each harder tier unlocks one more gem tier.
+// Gem tiers above Seraphic (ADR 0020, Chris 2026-12-19): each harder tier unlocks one more gem tier.
 //   high:     [tier, chance] pairs: a dungeon gem drop is that tier with chance base + perDepth * (depth - 1),
 //             from depth 1 on (rare at first, likelier the deeper you go); checked highest tier first
 //   legendaryMin: legendary gems from the Altar of Chance come at least at this tier (Judgement: Seraphic)
@@ -306,7 +306,7 @@ export const GEMS = Object.fromEntries(Object.entries(GEM_SPEC).map(([c, g]) => 
 
 // Legendary gems (Altar of Chance only): two colours in one stone. Each colour works at 1/sqrt(2) (~71%) of a
 // normal gem of the same tier, so the pair is worth ~1.41 gems: stronger than any single gem, but no two full gems.
-// ADR 0015 (Chris, 2026-12-19): a legendary gem comes at a tier set by the deepest depth reached (`tierAt`:
+// ADR 0020 (Chris, 2026-12-19): a legendary gem comes at a tier set by the deepest depth reached (`tierAt`:
 // up to depth 4 Chipped, up to 6 Flawless, beyond Perfect) and is then *refined* one tier at a time at the
 // Altar of Sacrifice for dust, up to Seraphic. `refine[t]` = dust to go from tier t to t+1: a rising curve,
 // ~3700 dust from Chipped to Seraphic, so a legendary is an investment you save up for.

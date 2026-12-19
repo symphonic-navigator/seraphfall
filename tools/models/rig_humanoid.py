@@ -169,7 +169,8 @@ for g in [g for g in body.vertex_groups if not g.name.startswith('DEF-')]:
     body.vertex_groups.remove(g)
 
 # ---------------------------------------------------------------- 5. clips
-spec = importlib.util.spec_from_file_location('anims', os.path.join(HERE, 'anims_humanoid.py'))
+# "anims": "hero" picks anims_hero.py (the player heroes' clip set); monsters use anims_humanoid.py
+spec = importlib.util.spec_from_file_location('anims', os.path.join(HERE, 'anims_%s.py' % cfg.get('anims', 'humanoid')))
 anims = importlib.util.module_from_spec(spec); spec.loader.exec_module(anims)
 activate(rig)
 bpy.ops.object.mode_set(mode='POSE')
