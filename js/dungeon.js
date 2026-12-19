@@ -10,6 +10,7 @@ import { getModel } from './assets.js';
 import { addBleed } from './bleed.js';
 import { registerBreakable } from './breakables.js';
 import { shapeOrganicRoom, wobbleOffsets, buildForestDecor, makeForestPillar } from './forest.js';
+import { placeStairs, shaftTiles, makeStairsDown, makeStairsUp } from './stairs.js';
 import { HEAVEN, buildHeavenLevel, buildHeavenDecor } from './heaven.js';
 
 // 128 x 128 tiles: four times the area of the original 64 x 64 depths.
@@ -197,7 +198,16 @@ export function walkable(x, z) {
   const i = tz * W + tx;
   if (G.map.grid[i] !== T.FLOOR) return false;
   if (G.map.doorSet.has(i) && !G.map.doorsOpen) return false;
+  if (G.map.blockSet?.has(i)) return false; // the flight of a staircase (stairs.js)
   return true;
+}
+// like walkable, but shots and sight pass over the stair shafts
+export function passable(x, z) {
+  const tx = Math.floor(x + 0.5), tz = Math.floor(z + 0.5);
+  if (tx < 0 || tz < 0 || tx >= W || tz >= H) return false;
+  const i = tz * W + tx;
+  if (G.map.grid[i] !== T.FLOOR) return false;
+  return !(G.map.doorSet.has(i) && !G.map.doorsOpen);
 }
 export function roomAt(x, z) {
   const tx = Math.floor(x + 0.5), tz = Math.floor(z + 0.5);
@@ -215,7 +225,7 @@ export function moveCircle(e, dx, dz) {
 }
 export function lineClear(x0, z0, x1, z1) {
   const d = Math.hypot(x1 - x0, z1 - z0); const n = Math.ceil(d / 0.35);
-  for (let i = 1; i < n; i++) { const k = i / n; if (!walkable(x0 + (x1 - x0) * k, z0 + (z1 - z0) * k)) return false; }
+  for (let i = 1; i < n; i++) { const k = i / n; if (!passable(x0 + (x1 - x0) * k, z0 + (z1 - z0) * k)) return false; }
   return true;
 }
 
@@ -227,7 +237,7 @@ export function computeFlow(px, pz) {
   if (sx < 0 || sz < 0 || sx >= W || sz >= H) return;
   const q = new Int32Array(W * H); let h = 0, t = 0;
   const si = sz * W + sx; dist[si] = 0; q[t++] = si;
-  const grid = G.map.grid, doors = G.map.doorSet, open = G.map.doorsOpen;
+  const grid = G.map.grid, doors = G.map.doorSet, open = G.map.doorsOpen, block = G.map.blockSet;
   while (h < t) {
     const c = q[h++]; const cx = c % W, cz = (c / W) | 0; const dc = dist[c];
     if (dc > 90) continue;
@@ -236,7 +246,7 @@ export function computeFlow(px, pz) {
       const nx = cx + dx, nz = cz + dz;
       if (nx < 0 || nz < 0 || nx >= W || nz >= H) continue;
       const n = nz * W + nx;
-      if (dist[n] >= 0 || grid[n] !== T.FLOOR || (!open && doors.has(n))) continue;
+      if (dist[n] >= 0 || grid[n] !== T.FLOOR || (!open && doors.has(n)) || block?.has(n)) continue;
       if (dx && dz && (grid[cz * W + nx] !== T.FLOOR || grid[nz * W + cx] !== T.FLOOR)) continue;
       dist[n] = dc + 1; q[t++] = n;
     }
@@ -245,7 +255,7 @@ export function computeFlow(px, pz) {
 // BFS path between two world points (8-dir, no corner cutting). Returns [[x,z],...] tile centers or null.
 export function findPath(x0, z0, x1, z1) {
   const sx = Math.floor(x0 + 0.5), sz = Math.floor(z0 + 0.5), tx = Math.floor(x1 + 0.5), tz = Math.floor(z1 + 0.5);
-  const grid = G.map.grid, doors = G.map.doorSet, open = G.map.doorsOpen;
+  const grid = G.map.grid, doors = G.map.doorSet, open = G.map.doorsOpen, block = G.map.blockSet;
   const prev = new Int32Array(W * H).fill(-1);
   const si = sz * W + sx, ti = tz * W + tx;
   if (si < 0 || ti < 0 || si >= W * H || ti >= W * H) return null;
@@ -258,7 +268,7 @@ export function findPath(x0, z0, x1, z1) {
       const nx = cx + dx, nz = cz + dz;
       if (nx < 0 || nz < 0 || nx >= W || nz >= H) continue;
       const n = nz * W + nx;
-      if (prev[n] >= 0 || grid[n] !== T.FLOOR || (!open && doors.has(n))) continue;
+      if (prev[n] >= 0 || grid[n] !== T.FLOOR || (!open && doors.has(n)) || block?.has(n)) continue;
       if (dx && dz && (grid[cz * W + nx] !== T.FLOOR || grid[nz * W + cx] !== T.FLOOR)) continue;
       prev[n] = c; q[t++] = n;
     }
@@ -325,6 +335,10 @@ export function buildLevel(map) {
   const walls = Array.from({ length: nReg }, () => []);
   const lows = Array.from({ length: nReg }, () => []);
   const g = map.grid, rid = map.roomId;
+  // staircases: where they go and which tiles they block (stairs.js). Heaven and the way into it keep the portal.
+  const portalExit = map.L === 6 || biome.id === 'heaven';
+  const stairs = map.isTown ? { down: null, up: null } : placeStairs(map, { down: !map.isBoss && !portalExit, up: map.L > 1 });
+  const shaft = new Set(stairs.down ? shaftTiles(stairs.down).map(([x, y]) => y * W + x) : []);
   const regionOfWall = (x, y) => {
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
       const X = x + dx, Y = y + dy;
@@ -335,6 +349,7 @@ export function buildLevel(map) {
   };
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const t = g[y * W + x];
+    if (shaft.has(y * W + x)) continue; // the down stairs' pit has no floor
     if (t === T.FLOOR || t === T.PILLAR) floors[rid[y * W + x] >= 0 ? rid[y * W + x] : nReg - 1].push([x, y]);
     else if (t === T.WALL && !map.crackSet?.has(y * W + x)) { // crumbling walls are built by branches.js
       // walls between the camera (+x,+z) and the floor are kept low so they don't hide the action
@@ -423,12 +438,27 @@ export function buildLevel(map) {
 
   // stairs / portal / start marker
   const sR = map.rooms[map.stairs], st = map.rooms[map.start];
-  const stairsPos = { x: Math.floor(sR.cx), z: Math.floor(sR.cy) };
-  if (!map.isBoss && !map.isTown) {
-    const s = map.L === 6 || biome.id === 'heaven' ? makePortal(biome) : makeStairs(biome);
+  let stairsPos = { x: Math.floor(sR.cx), z: Math.floor(sR.cy) }, stairsDown = null, stairsUp = null;
+  if (stairs.down) {
+    stairsPos = { x: stairs.down.x, z: stairs.down.z };
+    stairsDown = makeStairsDown(biome); stairsDown.position.set(stairs.down.x, 0, stairs.down.z); group.add(stairsDown); decor.push(stairsDown);
+  } else if (!map.isBoss && !map.isTown) {
+    const s = makePortal(biome);
     s.position.set(stairsPos.x, 0, stairsPos.z); group.add(s); decor.push(s);
   }
-  if (!map.isTown) { const up = makeStartMark(biome); up.position.set(Math.floor(st.cx), 0, Math.floor(st.cy)); group.add(up); }
+  // nothing of the biome dressing (cracks, decals, rubble, mushrooms) may lie on a staircase
+  for (const sd of [stairs.down, stairs.up]) {
+    if (!sd) continue;
+    const inside = (o) => !o.isInstancedMesh && Math.abs(o.position.x - sd.x) < 1.25 && o.position.z > sd.z - 2.75 && o.position.z < sd.z + 0.75;
+    for (const o of [...group.children]) {
+      if (o === stairsDown || !inside(o) || breakables.some((b) => b.mesh === o)) continue;
+      group.remove(o);
+      const k = decor.indexOf(o); if (k >= 0) decor.splice(k, 1);
+    }
+  }
+  if (stairs.up) {
+    stairsUp = makeStairsUp(biome); stairsUp.position.set(stairs.up.x, 0, stairs.up.z); group.add(stairsUp); decor.push(stairsUp);
+  } else if (!map.isTown) { const up = makeStartMark(biome); up.position.set(Math.floor(st.cx), 0, Math.floor(st.cy)); group.add(up); }
 
   // doors (gates)
   const doors = [];
@@ -449,7 +479,7 @@ export function buildLevel(map) {
     doors.push({ x, z: y, group: gate, open: 0 });
   }
 
-  return { group, mats, nReg, decor, doors, stairsPos, biome, cloudMat, breakables };
+  return { group, mats, nReg, decor, doors, stairsPos, stairsDown, stairsUp, biome, cloudMat, breakables };
 }
 
 function makePillar(biome, x, y) {
@@ -509,21 +539,6 @@ export function makeBrazier(gold) {
   else g.add(part(GEO.cyl, toonC(gold ? 0xe8c050 : 0x2a2020), 0.3, 0.7, 0.3, 0, 0.35, 0));
   const f = makeFire(fs[0], fs[1], gold ? 'gold' : 'hell'); f.position.y = fy; g.add(f);
   g.userData.flame = f; g.userData.lightKind = gold ? 'brazierGold' : 'brazier';
-  return g;
-}
-function makeStairs(biome) {
-  const g = new THREE.Group();
-  const hole = new THREE.Mesh(GEO.plane, basicC(0x000000)); hole.scale.set(2.2, 1, 2.2); hole.position.y = 0.015; g.add(hole);
-  const flat = biome.id === 'hell' ? 0x4a1c14 : 0x8a7050;
-  const step = biome.id === 'heaven'
-    ? texMat('heaven', 'floor', { color: 0xd8d0c0, flat, scale: 0.5 })
-    : texMat(biome.tex?.set ?? biome.id, 'cap', { color: 0xc8c0b8, flat, scale: 0.6 });
-  for (let i = 0; i < 4; i++) {
-    const s = part(GEO.box, step, 2.0, 0.12, 0.45, 0, -0.06 - i * 0.18, -0.8 + i * 0.45, false);
-    g.add(s);
-  }
-  const glow = new THREE.Mesh(GEO.ring, basicC(biome.accent, 0.8, true)); glow.scale.setScalar(1.5); glow.position.y = 0.03; g.add(glow);
-  g.userData.glow = glow;
   return g;
 }
 export function makePortal(biome) {
