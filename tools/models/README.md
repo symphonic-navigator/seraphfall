@@ -4,8 +4,9 @@ Everything here runs headless in the cloud environment (Blender 4.5 LTS with Rig
 
 | Script | What it does |
 |---|---|
-| `pack.sh <in.glb> <name> [size]` | Shrinks a GLB for the game (base colour only, textures resized and JPEG, dedup, prune) and writes `assets/models/<name>.glb` and `.json` (base64, for the artifact sandbox) |
+| `pack.sh <in.glb> <name> [size]` | Shrinks a GLB for the game (base colour only, textures resized and JPEG, dedup, prune; UVs are kept on untextured parts) and writes `assets/models/<name>.glb` and `.json` (base64, for the artifact sandbox) |
 | `split_chest.py` | Blender: cuts a chest into base and lid, lid pivot on the hinge |
+| `hollow_chest.py` | Blender: carves a split chest hollow (box into the base, barrel vault into the domed lid) so walls are ~4.5 cm planks, marks the cavity `chest_wood` (box-projected UVs, the game paints planks on it) and adds iron corner brackets (`chest_metal`). Chest pipeline: `split_chest.py` → `hollow_chest.py` → `pack.sh` |
 | `rig.sh <tripo.glb> <rig.json> [size]` | The monster pipeline below in one go: rig, animate, pack, clip sheet |
 | `rig_humanoid.py` | Blender + Rigify: fit, generate, weight, animate, export only the deform bones |
 | `anims_humanoid.py` | The five clips, keyframed on Rigify's FK controls |

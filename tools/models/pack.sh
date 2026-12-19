@@ -11,7 +11,8 @@ node "$(dirname "$0")/strip_mr.cjs" "$in" "$tmp/0.glb"
 gltf-transform resize "$tmp/0.glb" "$tmp/a.glb" --width "$size" --height "$size" >/dev/null
 gltf-transform jpeg "$tmp/a.glb" "$tmp/b.glb" --quality 85 --slots "*" >/dev/null
 gltf-transform dedup "$tmp/b.glb" "$tmp/c.glb" >/dev/null
-gltf-transform prune "$tmp/c.glb" "$dir/$name.glb" >/dev/null
+# keep UVs on untextured primitives: the game paints its own textures on some (chest_wood)
+gltf-transform prune "$tmp/c.glb" "$dir/$name.glb" --keep-attributes true >/dev/null
 python3 -c "import base64,json,sys; json.dump({'format':'glb-base64','data':base64.b64encode(open(sys.argv[1],'rb').read()).decode()},open(sys.argv[2],'w'))" "$dir/$name.glb" "$dir/$name.json"
 rm -rf "$tmp"
 ls -la "$dir/$name.glb" "$dir/$name.json" | awk '{print $5, $9}'
