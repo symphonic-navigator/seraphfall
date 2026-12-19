@@ -303,7 +303,7 @@ function describe(it, equipped) {
   } else if (it.kind === 'shield') {
     const cur = e.off;
     L.push(`Armor <b>${it.armor}</b> ${equipped || cur.kind !== 'shield' ? '' : delta(it.armor, cur.armor) + ' <span class="muted">vs equipped</span>'}`);
-    L.push('<span class="muted">Off hand · Y / L charges shield-first, X / K cleaves · 2 sockets, gems here work like gems in your armor</span>');
+    L.push(`<span class="muted">Off hand · hold Y / L to block, tap to charge shield-first, X / K cleaves · stops ${Math.round(PLAYER.block.ranged * 100)}% of ranged damage from the front · 2 sockets, gems here work like gems in your armor</span>`);
   } else if (it.kind === 'quiver') {
     const cur = e.off;
     L.push(`<b>+${it.power}%</b> bow damage ${equipped || cur.kind !== 'quiver' ? '' : delta(it.power, cur.power, '%') + ' <span class="muted">vs equipped</span>'}`);
