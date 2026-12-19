@@ -97,10 +97,18 @@ function hiss(freq, q, dur, vol, type = 'bandpass', delay = 0, f1) {
 const SAMPLE_KEYS = ['swing', 'swing3', 'hit', 'hitMyth', 'bow', 'arrowHit', 'spell', 'burst', 'heal', 'dodge', 'hurt',
   'enemyDie', 'enemyShoot', 'slam', 'pickup', 'loot', 'key', 'door', 'chest', 'cleanse', 'stairs', 'bossRoar', 'bossShot',
   // the Archon (horror edition)
-  'porcelain', 'scream', 'choirInhale', 'crawl', 'wingTear', 'heartbeat', 'thanks'];
+  'porcelain', 'scream', 'choirInhale', 'crawl', 'wingTear', 'heartbeat', 'thanks',
+  // game feel pass: kills, heavy hits, drops by grade
+  'killBurst', 'hitHeavy', 'itemLand', 'lootRare', 'lootEpic',
+  // upgrade signals: a drop that beats what you wear
+  'upgrade',
+  // ghost glide (wraiths, Blinking elites)
+  'ghostFlicker', 'ghostGlide'];
 // per-key gain so frequent sounds don't dominate
 const SAMPLE_GAIN = {
   hit: 0.55, hitMyth: 0.5, pickup: 0.45, arrowHit: 0.5, swing: 0.7, swing3: 0.85, bow: 0.65, enemyShoot: 0.45,
+  ghostFlicker: 0.45, ghostGlide: 0.55,
+  killBurst: 0.6, hitHeavy: 0.7, itemLand: 0.45, lootRare: 0.8, lootEpic: 1.0, upgrade: 0.85,
   bossShot: 0.35, thanks: 1.4, scream: 0.9, crawl: 0.8, dodge: 0.6, enemyDie: 0.6, loot: 0.6, hurt: 0.8, slam: 0.9, burst: 0.8, spell: 0.7,
 };
 const buffers = {};
@@ -141,6 +149,8 @@ export function sfx(name) {
     case 'burst': hiss(900, 0.6, 0.45, 0.6, 'lowpass', 0, 200); tone('sine', 220, 40, 0.4, 0.35); tone('sine', 880, 440, 0.3, 0.1); break;
     case 'heal': [523, 659, 784, 1046].forEach((f, i) => tone('sine', f, f * 1.01, 0.35, 0.12, i * 0.06)); break;
     case 'dodge': hiss(700, 0.5, 0.18, 0.3, 'bandpass', 0, 2200); break;
+    case 'ghostFlicker': tone('sine', 1400, 1900, 0.3, 0.05); tone('sine', 1430, 1880, 0.3, 0.04, 0.04); break;
+    case 'ghostGlide': hiss(500, 0.6, 0.35, 0.28, 'bandpass', 0, 2600); tone('sine', 620, 240, 0.35, 0.07); break;
     case 'hurt': tone('sawtooth', 220, 90, 0.2, 0.25); hiss(800, 0.8, 0.15, 0.3); break;
     case 'enemyDie': tone('square', 240, 40, 0.3, 0.16); hiss(1200, 0.5, 0.3, 0.25, 'lowpass', 0, 200); break;
     case 'enemyShoot': tone('triangle', 700, 300, 0.18, 0.1); break;
@@ -159,6 +169,12 @@ export function sfx(name) {
     case 'bossRoar': tone('sawtooth', 110, 45, 1.4, 0.35); hiss(500, 0.4, 1.4, 0.4, 'lowpass', 0, 90); break;
     case 'bossShot': tone('sine', 500, 900, 0.12, 0.07); break;
     case 'die': tone('sawtooth', 300, 40, 1.4, 0.3); break;
+    case 'killBurst': tone('sine', 140, 38, 0.22, 0.4); hiss(900, 0.6, 0.25, 0.45, 'lowpass', 0, 150); break;
+    case 'hitHeavy': tone('sine', 120, 35, 0.2, 0.45); tone('square', 220, 80, 0.07, 0.15); hiss(1800, 1, 0.1, 0.3); break;
+    case 'itemLand': tone('triangle', 1900, 1700, 0.05, 0.08); tone('triangle', 2600, 2400, 0.05, 0.06, 0.06); break;
+    case 'upgrade': [784, 988, 1175, 1568].forEach((f, i) => tone('square', f, f, 0.12, 0.05, i * 0.06)); tone('sine', 1568, 1568, 0.5, 0.07, 0.24); break;
+    case 'lootRare': [988, 1319, 1976].forEach((f, i) => tone('sine', f, f, 0.5, 0.1, i * 0.05)); break;
+    case 'lootEpic': tone('sine', 98, 90, 1.6, 0.3); [523, 784, 1046, 1568, 2093].forEach((f, i) => tone('sine', f, f * 1.003, 1.4, 0.08, 0.1 + i * 0.08)); break;
     case 'victory': [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => tone('triangle', f, f, 0.6, 0.12, i * 0.12)); break;
   }
 }

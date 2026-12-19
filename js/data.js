@@ -76,7 +76,17 @@ export const BIOMES = {
     },
   },
 };
-export const biomeFor = (L) => (L <= 3 ? BIOMES.cellar : L <= 6 ? BIOMES.hell : BIOMES.heaven);
+// Depth layout: 1-2 cellar, 3-6 hell, 7-8 heaven. The last depth before a new biome lets the
+// next one bleed through: fire breaks into depth 2, heavenly light falls into depth 6.
+export const biomeTier = (L) => (L <= 2 ? 0 : L <= 6 ? 1 : 2);
+export const BLEED = { 2: 'hell', 6: 'heaven' };
+const BLEED_BIOMES = {
+  2: { ...BIOMES.cellar, title: 'The Smouldering Cellars', bleed: 'hell',
+    hemiGround: 0x4a2010, accent: 0xff7a30, bg: 0x160a06 },
+  6: { ...BIOMES.hell, title: 'The Threshold of Light', bleed: 'heaven',
+    hemiSky: 0xffc8a0, sun: 0xffe0b0, sunI: 1.45 },
+};
+export const biomeFor = (L) => BLEED_BIOMES[L] ?? [BIOMES.cellar, BIOMES.hell, BIOMES.heaven][biomeTier(L)];
 
 // ---------------------------------------------------------------- enemies
 // Five archetypes; each biome reskins them.
@@ -160,6 +170,17 @@ export const PATHS = {
   magic: { name: 'Mystic', title: 'The Mystic', color: 0x3a6ad8, css: '#5b8cff',
     perks: ['+30% mythic spell damage', '+40 max mana, faster mana regen', 'Resonance: bursts split into 3 more'] },
 };
+// Six heroes, a he and a she per path. Same path = same rules; the hero is look and feel only.
+export const HEROES = {
+  warrior:  { name: 'The Warrior',  path: 'sword', img: 'assets/heroes/warrior.jpg' },
+  valkyrie: { name: 'The Valkyrie', path: 'sword', img: 'assets/heroes/valkyrie.jpg' },
+  archer:   { name: 'The Archer',   path: 'bow',   img: 'assets/heroes/archer.jpg' },
+  ranger:   { name: 'The Ranger',   path: 'bow',   img: 'assets/heroes/ranger.jpg' },
+  mage:     { name: 'The Mage',     path: 'magic', img: 'assets/heroes/mage.jpg' },
+  witch:    { name: 'The Witch',    path: 'magic', img: 'assets/heroes/witch.jpg' },
+};
+export const HERO_ORDER = ['warrior', 'valkyrie', 'archer', 'ranger', 'mage', 'witch'];
+export const heroName = (p) => (p.hero && HEROES[p.hero] ? HEROES[p.hero].name.replace(/^The /, '') : PATHS[p.path].name);
 export const SCHOOL_NAME = { sword: 'the Blade', bow: 'the Hunt', magic: 'Arcana' };
 
 // ---------------------------------------------------------------- gems
@@ -167,19 +188,35 @@ export const GEM_TIERS = ['Chipped', 'Flawless', 'Perfect', 'Seraphic'];
 export const GEM_NUMERALS = ['I', 'II', 'III', 'IV'];
 export const MAX_GEM_TIER = 4; // tier 4 (Seraphic) only comes from the Altar of Chance
 // best gem tier the dungeon itself can drop at a depth
-export const dropTierFor = (L) => (L <= 3 ? 1 : L <= 6 ? 2 : 3);
+export const dropTierFor = (L) => biomeTier(L) + 1;
+// display rounding for gem effects (legendary gems have fractional power)
+const r1 = (v) => Math.round(v * 10) / 10;
 export const GEMS = {
   ruby:     { name: 'Ruby', css: '#ff3a52', hex: 0xff3a52,
-    w: (t) => `+${10 * t}% weapon damage`, a: (t) => `+${15 * t} max life`, b: (t) => `+${10 * t}% spell damage` },
+    w: (t) => `+${r1(10 * t)}% weapon damage`, a: (t) => `+${Math.round(15 * t)} max life`, b: (t) => `+${r1(10 * t)}% spell damage` },
   sapphire: { name: 'Sapphire', css: '#3a8cff', hex: 0x3a8cff,
-    w: (t) => `+${2 * t} mana on hit`, a: (t) => `+${15 * t} max mana`, b: (t) => `-${6 * t}% spell mana cost` },
+    w: (t) => `+${r1(2 * t)} mana on hit`, a: (t) => `+${Math.round(15 * t)} max mana`, b: (t) => `-${r1(6 * t)}% spell mana cost` },
   emerald:  { name: 'Emerald', css: '#2fd67a', hex: 0x2fd67a,
-    w: (t) => `${2 * t}% life steal`, a: (t) => `+${(0.6 * t).toFixed(1)} life per second`, b: (t) => `${2 * t}% spell life steal` },
+    w: (t) => `${r1(2 * t)}% life steal`, a: (t) => `+${(0.6 * t).toFixed(1)} life per second`, b: (t) => `${r1(2 * t)}% spell life steal` },
   topaz:    { name: 'Topaz', css: '#ffc23a', hex: 0xffc23a,
-    w: (t) => `+${8 * t}% attack speed`, a: (t) => `-${10 * t}% dodge cooldown, +${4 * t}% move speed`, b: (t) => `+${t} mana per second` },
+    w: (t) => `+${r1(8 * t)}% attack speed`, a: (t) => `-${r1(10 * t)}% dodge cooldown, +${r1(4 * t)}% move speed`, b: (t) => `+${r1(t)} mana per second` },
   amethyst: { name: 'Amethyst', css: '#c35cff', hex: 0xc35cff,
-    w: (t) => `+${15 * t}% of hits as bonus mythic damage`, a: (t) => `+${10 * t}% spell damage`, b: (t) => `+${12 * t}% spell area` },
+    w: (t) => `+${r1(15 * t)}% of hits as bonus mythic damage`, a: (t) => `+${r1(10 * t)}% spell damage`, b: (t) => `+${r1(12 * t)}% spell area` },
 };
+
+// Legendary gems (Altar of Chance only): two colours in one stone. Each colour works at 1/sqrt(2) (~71%) of a
+// normal gem of the same tier, so the pair is worth ~1.41 gems: stronger than any single gem, but no two full gems.
+export const LEGENDARY = { split: Math.SQRT1_2, dust: 1.5 };
+// [colour, power] pairs a gem contributes; power already includes Seraphic awakening
+export const gemParts = (gm) => (gm.gem2
+  ? [[gm.gem, gemPower(gm) * LEGENDARY.split], [gm.gem2, gemPower(gm) * LEGENDARY.split]]
+  : [[gm.gem, gemPower(gm)]]);
+// one number to compare gems by: total power over its colours
+export const gemScore = (gm) => (gm ? gemParts(gm).reduce((s, [, t]) => s + t, 0) : 0);
+// effect text of a gem in a slot kind: 'w' weapon, 'a' armor, 'b' spellbook
+export const gemEffect = (gm, k) => gemParts(gm).map(([c, t]) => GEMS[c][k](t)).join(', ');
+export const gemCss = (gm) => GEMS[gm.gem].css;
+export const gemName = (gm) => (gm.gem2 ? `${GEMS[gm.gem].name}-${GEMS[gm.gem2].name}` : GEMS[gm.gem].name);
 
 // ---------------------------------------------------------------- items
 export const scaleFor = (il) => 1 + 0.32 * (il - 1);
@@ -235,6 +272,12 @@ export function makeGem(il, forceTier) {
   const gem = pick(Object.keys(GEMS));
   return { id: nextId(), kind: 'gem', gem, t, il, name: `${GEM_TIERS[t - 1]} ${GEMS[gem].name}` };
 }
+export function makeLegendaryGem(il, t) {
+  const keys = Object.keys(GEMS);
+  const gem = pick(keys), gem2 = pick(keys.filter((k) => k !== gem));
+  return { id: nextId(), kind: 'gem', gem, gem2, legendary: true, t, il,
+    name: `Legendary ${GEM_TIERS[t - 1]} ${GEMS[gem].name}-${GEMS[gem2].name}` };
+}
 export function rollLoot(il, path) {
   const r = Math.random();
   const school = () => (Math.random() < 0.55 ? path : pick(['sword', 'bow', 'magic']));
@@ -278,14 +321,15 @@ export const TOWN = {
   // Altar of Chance stakes. Odds are relative to the best tier the dungeon drops at your deepest depth:
   //   capChance: one tier above that (the cap; Seraphic in heaven)
   //   topChance: the best dungeon tier; the rest is one tier lower
+  //   legendary: chance that the gem (whatever its tier) is a two-colour legendary gem (see LEGENDARY)
   stakes: [
-    { name: 'Small offering', cost: 40, capChance: 0, topChance: 0.25 },
-    { name: 'Generous offering', cost: 110, capChance: 0.015, topChance: 0.55 },
-    { name: 'Grand offering', cost: 260, capChance: 0.05, topChance: 0.75 },
+    { name: 'Small offering', cost: 40, capChance: 0, topChance: 0.25, legendary: 0.03 },
+    { name: 'Generous offering', cost: 110, capChance: 0.015, topChance: 0.55, legendary: 0.08 },
+    { name: 'Grand offering', cost: 260, capChance: 0.05, topChance: 0.75, legendary: 0.16 },
   ],
 };
 export function dustValue(it) {
-  if (it.kind === 'gem') return TOWN.dust.gem[it.t] || 0;
+  if (it.kind === 'gem') return Math.round((TOWN.dust.gem[it.t] || 0) * (it.gem2 ? LEGENDARY.dust : 1));
   const d = TOWN.dust[it.kind]; if (!d) return 0;
   return Math.round(d[0] + d[1] * (it.il || 1));
 }
@@ -298,3 +342,15 @@ export function rollGambleTier(stake, deepest) {
   if (r < stake.capChance + stake.topChance) return top;
   return Math.max(1, top - 1);
 }
+
+// ---------------------------------------------------------------- upgrade signals and bad-luck protection
+// Presentation of upgrades (arrow, label, sound) lives in js/upgrades.js. LUCK is the one balance lever there:
+// if no real upgrade for your class (gear, not gems) has dropped for a while, the next item drop is
+// re-forged into one. Game time in the dungeon only; the town and menus don't count.
+export const LUCK = {
+  softAfter: 100,   // seconds without a class upgrade before protection starts to kick in
+  hardAfter: 210,   // ... and by now the next item drop is guaranteed to be one
+  minGain: 0.05,    // what counts as a real upgrade: at least 5% better than what you wear (or an empty slot)
+  labelRange: 6.5,  // ground labels show for items this close to the hero
+  labelMax: 4,      // ... at most this many at once
+};

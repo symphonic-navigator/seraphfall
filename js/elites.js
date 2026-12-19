@@ -2,17 +2,18 @@
 // is guarded by one, and a few roam the main halls from depth 2 on. They drop better loot.
 import * as THREE from 'three';
 import { G } from './state.js';
-import { rand, randi, pick, rollEnemyType, rollLoot, biomeFor, lootLevel, MAX_CHAR_LEVEL } from './data.js';
+import { rand, randi, pick, rollEnemyType, rollLoot, biomeFor, biomeTier, lootLevel, MAX_CHAR_LEVEL } from './data.js';
 import { freeAt, lineClear } from './dungeon.js';
 import { GEO, basicC, spawnParticles, flashRing } from './gfx.js';
 import { sfx } from './audio.js';
 import { toast, dmgNum } from './ui.js';
+import { startGlide, GLIDE } from './glide.js';
 import { spawnEnemy, spawnPickup, spawnProj, damagePlayer, randomRoomSpot, isThorough, gainXp } from './entities.js';
 
 // ---------------------------------------------------------------- tuning
 export const ELITES = {
   hpMul: 3.2, dmgMul: 1.2, scale: 1.35, xpMul: 6,
-  affixes: (L) => (L <= 3 ? 1 : L <= 6 ? 2 : 3),
+  affixes: (L) => biomeTier(L) + 1,
   roaming: (L) => (L < 2 ? 0 : L < 5 ? 1 : 2), // elites in the main halls besides the side chambers
   loot: [1, 2], // items, rolled one depth deeper than the current one
 };
@@ -167,11 +168,9 @@ export function updateElites(dt) {
         for (let t = 0; t < 12; t++) {
           const a = rand(0, Math.PI * 2), r = rand(2, 3.5);
           const nx = p.pos.x + Math.sin(a) * r, nz = p.pos.z + Math.cos(a) * r;
-          if (!freeAt(nx, nz, 0.5) || !lineClear(p.pos.x, p.pos.z, nx, nz)) continue;
-          spawnParticles(e.pos.x, 1, e.pos.z, 18, [0xd070ff, 0x302040], { speed: 2.5, up: 2, life: 0.5 });
-          e.pos.x = nx; e.pos.z = nz; e.cd = Math.max(e.cd, 0.5);
-          spawnParticles(nx, 1, nz, 18, [0xd070ff, 0xffffff], { speed: 2.5, up: 2, life: 0.5 });
-          sfx('dodge');
+          if (!freeAt(nx, nz, 0.5) || !lineClear(p.pos.x, p.pos.z, nx, nz) || !lineClear(e.pos.x, e.pos.z, nx, nz)) continue;
+          if (e.glide || e.state === 'windup') break;
+          startGlide(e, nx, nz, { flicker: GLIDE.flickerElite, color: 0xd070ff });
           break;
         }
       }

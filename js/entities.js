@@ -3,12 +3,13 @@ import * as THREE from 'three';
 import { G } from './state.js';
 import {
   rand, randi, pick, clamp, ENEMIES, SKINS, rollEnemyType, enemyHpMul, enemyDmgMul, PLAYER, PATHS, GEMS,
-  makeWeapon, makeArmor, makeJewel, rollLoot, scaleFor, ITEM_COLOR, biomeFor, MAX_LEVEL, RUN, lootLevel, gemPower,
+  makeWeapon, makeArmor, makeJewel, rollLoot, scaleFor, ITEM_COLOR, biomeFor, MAX_LEVEL, RUN, lootLevel, gemPower, gemParts,
   WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, ARCHON_LAST_WORDS, relicLevel, DIFFICULTIES,
 } from './data.js';
 import { moveCircle, walkable, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, W, H, T } from './dungeon.js';
 import { GEO, part, toonC, basicC, spawnParticles, addTelegraph, flashRing, slashArc } from './gfx.js';
 import { makeHero, makeEnemyModel, makeKeyMesh, makeCrown, CROWN_AT } from './models.js';
+import { riggedFor, makeRiggedModel, updateRig, leaveCorpse, updateCorpses, crownRigged } from './rigged.js';
 import { In, stickToWorld } from './input.js';
 import { sfx, setTrack, duckMusic } from './audio.js';
 import { makeArchonModel, animateArchon, fallArchon, mendArchon } from './archon.js';
@@ -16,7 +17,10 @@ import { getModel, getTinted } from './assets.js';
 import { dmgNum, toast, onInventoryChanged, showBanner } from './ui.js';
 import { hitCracksArc, hitCracksAt } from './branches.js';
 import { spawnElites, onEliteDeath } from './elites.js';
+import { hitstop, shake, camKick, onEnemyHit, squashEnemy, killBurst, dropGrade, dropFx, updateDropFx, dropLanded, FEEL } from './juice.js';
+import { startGlide, updateGlide, updateAfterimages, GLIDE } from './glide.js';
 import { modEnemySpawn, modEnemyKill, modDrops, modDealt, modTaken, modStats } from './modifiers.js';
+import { rollDrop, updateUpgradeMark, pickupToast, tickLuck } from './upgrades.js';
 
 const V = new THREE.Vector3();
 const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
@@ -70,32 +74,29 @@ export function computeStats() {
     const it = eq[w]; if (!it) continue;
     if (it.kind === 'tome') {
       s.mul.magic += it.power / 100;
-      for (const gm of it.gems) {
-        if (!gm) continue; const t = gemPower(gm);
-        if (gm.gem === 'ruby') s.mul.magic += 0.1 * t;
-        if (gm.gem === 'sapphire') s.costMul *= 1 - 0.06 * t;
-        if (gm.gem === 'emerald') s.lifesteal.spell += 0.02 * t;
-        if (gm.gem === 'topaz') s.manaRegen += t;
-        if (gm.gem === 'amethyst') s.spellArea += 0.12 * t;
+      for (const gm of it.gems) for (const [c, t] of gm ? gemParts(gm) : []) {
+        if (c === 'ruby') s.mul.magic += 0.1 * t;
+        if (c === 'sapphire') s.costMul *= 1 - 0.06 * t;
+        if (c === 'emerald') s.lifesteal.spell += 0.02 * t;
+        if (c === 'topaz') s.manaRegen += t;
+        if (c === 'amethyst') s.spellArea += 0.12 * t;
       }
       continue;
     }
-    for (const gm of it.gems) {
-      if (!gm) continue; const t = gemPower(gm);
-      if (gm.gem === 'ruby') s.mul[w] += 0.1 * t;
-      if (gm.gem === 'sapphire') s.manaOnHit[w] += 2 * t;
-      if (gm.gem === 'emerald') s.lifesteal[w] += 0.02 * t;
-      if (gm.gem === 'topaz') s.atkSpd[w] += 0.08 * t;
-      if (gm.gem === 'amethyst') s.mythic[w] += 0.15 * t;
+    for (const gm of it.gems) for (const [c, t] of gm ? gemParts(gm) : []) {
+      if (c === 'ruby') s.mul[w] += 0.1 * t;
+      if (c === 'sapphire') s.manaOnHit[w] += 2 * t;
+      if (c === 'emerald') s.lifesteal[w] += 0.02 * t;
+      if (c === 'topaz') s.atkSpd[w] += 0.08 * t;
+      if (c === 'amethyst') s.mythic[w] += 0.15 * t;
     }
   }
-  for (const gm of eq.armor.gems) {
-    if (!gm) continue; const t = gemPower(gm);
-    if (gm.gem === 'ruby') s.maxHp += 15 * t;
-    if (gm.gem === 'sapphire') s.maxMana += 15 * t;
-    if (gm.gem === 'emerald') s.regen += 0.6 * t;
-    if (gm.gem === 'topaz') { s.dodgeCd *= 1 - 0.1 * t; s.speed *= 1 + 0.04 * t; }
-    if (gm.gem === 'amethyst') s.mul.magic += 0.1 * t;
+  for (const gm of eq.armor.gems) for (const [c, t] of gm ? gemParts(gm) : []) {
+    if (c === 'ruby') s.maxHp += Math.round(15 * t);
+    if (c === 'sapphire') s.maxMana += Math.round(15 * t);
+    if (c === 'emerald') s.regen += 0.6 * t;
+    if (c === 'topaz') { s.dodgeCd *= 1 - 0.1 * t; s.speed *= 1 + 0.04 * t; }
+    if (c === 'amethyst') s.mul.magic += 0.1 * t;
   }
   let match = 0;
   for (const k of ['ring1', 'ring2', 'amulet']) {
@@ -322,10 +323,16 @@ function swordHit() {
     if (d > range + e.r) continue;
     if (d > 0.6 && Math.abs(angDiff(dirAngle(dx, dz), p.face)) > PLAYER.swordArc / 2) continue;
     hits++;
-    hitEnemy(e, base, 'main', { kb: (p.combo === 2 ? 7 : 3.5) * (axe ? 1.4 : 1), fromX: p.pos.x, fromZ: p.pos.z });
+    hitEnemy(e, base, 'main', { kb: (p.combo === 2 ? 9 : 4.5) * (axe ? 1.4 : 1), fromX: p.pos.x, fromZ: p.pos.z });
   }
   hitCracksArc(p.pos.x, p.pos.z, p.face, range, PLAYER.swordArc, p.combo === 2 ? 2 : 1);
-  if (hits) { G.hitstop = (p.combo === 2 ? 0.07 : 0.035) * (axe ? 1.5 : 1); G.shake = Math.max(G.shake, (p.combo === 2 ? 0.25 : 0.1) * (axe ? 1.6 : 1)); }
+  if (hits) {
+    const fin = p.combo === 2;
+    hitstop((fin ? FEEL.stopFinisher : FEEL.stopHit) * (axe ? FEEL.stopAxe : 1));
+    shake((fin ? 0.28 : 0.12) * (axe ? 1.5 : 1));
+    camKick(Math.sin(p.face), Math.cos(p.face), (fin ? FEEL.kickFinisher : FEEL.kickHit) * (axe ? 1.4 : 1));
+    if (fin || axe) sfx('hitHeavy');
+  }
   if (p.combo === 2 && s.resonant && p.path === 'sword') {
     spawnProj({ kind: 'wave', owner: 'p', x: p.pos.x, z: p.pos.z, a: p.face, speed: 14, dmg: base * 0.8, type: 'phys', life: 0.5, r: 0.9, pierce: 99, src: 'main' });
   }
@@ -404,7 +411,8 @@ function crownGuardian(e) {
   e.guardian = true; e.name = `Crowned ${e.name}`;
   const [y, z, s] = CROWN_AT[e.type] || [1.5, 0, 1];
   const c = makeCrown(); c.position.set(0, y, z); c.scale.setScalar(s);
-  e.model.body.add(c); e.crown = c;
+  if (!crownRigged(e.model, c)) e.model.body.add(c);
+  e.crown = c;
 }
 // ---------------------------------------------------------------- patrols & hunters (pressure)
 export function spawnPatrols() {
@@ -541,7 +549,8 @@ export function randomRoomSpot(r, margin) {
 export function spawnEnemy(type, x, z, room, biome, L, elite = false) {
   const def = ENEMIES[type];
   const [name, color] = SKINS[biome][type];
-  const model = makeEnemyModel(type, biome, elite ? 0xffd24a : color);
+  const rigName = riggedFor(biome, type);
+  const model = rigName ? makeRiggedModel(rigName, elite ? 0xffd24a : null) : makeEnemyModel(type, biome, elite ? 0xffd24a : color);
   const sc = elite ? 1.3 : 1;
   model.group.scale.setScalar(sc);
   const e = {
@@ -579,11 +588,17 @@ export function damageEnemy(e, amount, type, o = {}) {
   if (e.isBoss && e.shield) mult *= 0.3;
   if (!o.noMod) mult *= modDealt();
   const dmg = Math.max(1, Math.round(amount * mult * rand(0.92, 1.08)));
+  const lethal = e.hp - dmg <= 0;
+  e.overkill = lethal ? (dmg - Math.max(0, e.hp)) / (e.maxHp || 1) : 0;
   e.hp -= dmg; e.flash = 0.12;
-  if (!o.silent) dmgNum(e.pos, `${dmg}`, type === 'myth' ? '#d88aff' : '#fff2c8', dmg >= 40 || o.big, mult < 0.7 ? 'resist' : mult > 1.2 ? 'weak' : '');
+  if (!o.silent) dmgNum(e.pos, `${dmg}`, type === 'myth' ? '#d88aff' : '#fff2c8', dmg >= 40 || o.big, lethal && !e.isBoss ? 'kill' : mult < 0.7 ? 'resist' : mult > 1.2 ? 'weak' : '');
   else dmgNum(e.pos, `${dmg}`, '#d88aff', false);
   sfx(type === 'myth' ? 'hitMyth' : 'hit');
-  spawnParticles(e.pos.x, 0.8, e.pos.z, 5, type === 'myth' ? [0xd88aff, 0xffffff] : [0xffe0a0, 0xffffff], { speed: 3, life: 0.35 });
+  onEnemyHit(e, o);
+  // sparks fly away from the attacker
+  const hd = Math.atan2(e.hitDz ?? 0, e.hitDx ?? 1);
+  spawnParticles(e.pos.x, 0.8, e.pos.z, 6, type === 'myth' ? [0xd88aff, 0xffffff] : [0xffe0a0, 0xffffff], { speed: 4.5, life: 0.3, dir: hd, cone: 0.7, glow: true, size: 0.08, grav: 5 });
+  spawnParticles(e.pos.x, 0.8, e.pos.z, 3, [0xffffff], { speed: 3, life: 0.35 });
   if (!o.noKb && o.kb && !e.isBoss && e.type !== 'brute') {
     const dx = e.pos.x - o.fromX, dz = e.pos.z - o.fromZ, l = Math.hypot(dx, dz) || 1;
     e.kbx += dx / l * o.kb; e.kbz += dz / l * o.kb;
@@ -598,8 +613,9 @@ function killEnemy(e) {
   G.run.kills++;
   if (!e.isBoss && e.def) gainXp((e.def.xp ?? 4) * xpMul(G.level) * (e.keybearer ? 4 : e.guardian ? 2 : 1) * (e.xpMul ?? 1));
   if (e.telegraph) e.telegraph.dead = true;
-  const col = new THREE.Color(SKINS[G.biome.id][e.type] ? SKINS[G.biome.id][e.type][1] : 0xffffff).getHex();
-  spawnParticles(e.pos.x, 0.6, e.pos.z, 22, [col, 0xffffff, G.biome.accent], { speed: 4.5, up: 4, life: 0.8 });
+  const col = new THREE.Color(SKINS[G.biome.id]?.[e.type] ? SKINS[G.biome.id][e.type][1] : 0xffffff).getHex();
+  if (e.isBoss) spawnParticles(e.pos.x, 0.6, e.pos.z, 22, [col, 0xffffff, G.biome.accent], { speed: 4.5, up: 4, life: 0.8 });
+  else killBurst(e, col, e.overkill || 0);
   sfx('enemyDie');
   if (e.isBoss) return;
   modEnemyKill(e);
@@ -607,10 +623,10 @@ function killEnemy(e) {
   const r = Math.random(), dm = modDrops();
   if (r < 0.28 * dm.hp) spawnPickup('hp', e.pos.x, e.pos.z);
   else if (r >= 0.28 && r < 0.28 + 0.24 * dm.mana) spawnPickup('mana', e.pos.x, e.pos.z);
-  if (Math.random() < 0.09 * dm.item) spawnPickup('item', e.pos.x + rand(-0.4, 0.4), e.pos.z + rand(-0.4, 0.4), rollLoot(lootLevel(G.level), G.player.path));
+  if (Math.random() < 0.09 * dm.item) spawnPickup('item', e.pos.x + rand(-0.4, 0.4), e.pos.z + rand(-0.4, 0.4), rollDrop());
   if (e.keybearer) {
     spawnPickup('key', e.pos.x, e.pos.z);
-    spawnPickup('item', e.pos.x + 0.6, e.pos.z, rollLoot(lootLevel(G.level), G.player.path));
+    spawnPickup('item', e.pos.x + 0.6, e.pos.z, rollDrop());
   }
   if (e.named) onEliteDeath(e);
   const room = G.map.rooms[e.room];
@@ -642,25 +658,37 @@ export function updateEnemies(dt) {
   const pRoom = roomAt(p.pos.x, p.pos.z);
   if (pRoom >= 0) { const r = G.map.rooms[pRoom]; r.visited = true; if (!r.activated) { r.activated = true; activateRoom(pRoom); } }
   const cam = G.camera;
+  updateAfterimages(dt);
+  updateCorpses(dt);
   for (let i = G.enemies.length - 1; i >= 0; i--) {
     const e = G.enemies[i];
     if (e.isBoss) continue;
     const m = e.model;
+    if (e.dead && m.rig) { // rigged: the body plays its death clip and lingers as a corpse (rigged.js)
+      leaveCorpse(e);
+      if (e.bar) G.levelGroup.remove(e.bar);
+      G.enemies.splice(i, 1);
+      continue;
+    }
     if (e.dead) {
       e.deathT += dt;
-      m.group.scale.setScalar(Math.max(0.01, (e.scale || 1) * (1 - e.deathT * 3)));
-      m.group.position.y = e.deathT * 2;
+      // pop: swell for a blink, then collapse fast; the gibs and splat sell the rest
+      const bs = e._bs ?? e.scale ?? 1, k = e.deathT;
+      m.group.scale.setScalar(Math.max(0.01, k < 0.05 ? bs * (1 + k * 6) : bs * 1.3 * (1 - (k - 0.05) * 7)));
       if (e.bar) e.bar.visible = false;
-      if (e.deathT > 0.35) { G.levelGroup.remove(m.group); if (e.bar) G.levelGroup.remove(e.bar); G.enemies.splice(i, 1); }
+      if (e.deathT > 0.2) { G.levelGroup.remove(m.group); if (e.bar) G.levelGroup.remove(e.bar); G.enemies.splice(i, 1); }
       continue;
     }
     e.flash -= dt; e.cd -= dt; e.bob += dt;
+    squashEnemy(e, dt);
     // knockback
-    if (Math.abs(e.kbx) + Math.abs(e.kbz) > 0.05) { moveCircle(e, e.kbx * dt, e.kbz * dt); e.kbx *= 0.84; e.kbz *= 0.84; }
-    if (e.active && !p.dead) aiStep(e, dt);
+    if (!e.glide && Math.abs(e.kbx) + Math.abs(e.kbz) > 0.05) { moveCircle(e, e.kbx * dt, e.kbz * dt); e.kbx *= 0.84; e.kbz *= 0.84; }
+    if (e.glide && !p.dead) updateGlide(e, dt);
+    else if (e.active && !p.dead) aiStep(e, dt);
     else if (!p.dead) idleStep(e, dt);
     m.group.position.set(e.pos.x, 0, e.pos.z);
     m.group.rotation.y = e.face;
+    if (m.rig) updateRig(e, dt);
     // flash
     const fl = e.flash > 0;
     if (fl !== e._fl) {
@@ -685,9 +713,9 @@ export function updateEnemies(dt) {
   // separation
   const act = G.enemies;
   for (let i = 0; i < act.length; i++) {
-    const a = act[i]; if (a.dead) continue;
+    const a = act[i]; if (a.dead || a.glide?.phase === 'dash') continue;
     for (let j = i + 1; j < act.length; j++) {
-      const b = act[j]; if (b.dead) continue;
+      const b = act[j]; if (b.dead || b.glide?.phase === 'dash') continue;
       const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d = Math.hypot(dx, dz), min = a.r + b.r;
       if (d < min && d > 0.001) {
         const push = (min - d) * 0.5;
@@ -793,11 +821,10 @@ function aiStep(e, dt) {
         for (let t = 0; t < 12; t++) {
           const a = rand(0, Math.PI * 2), r = rand(3.5, 6);
           const nx = p.pos.x + Math.sin(a) * r, nz = p.pos.z + Math.cos(a) * r;
-          if (freeAt(nx, nz, 0.45) && roomAt(nx, nz) === e.room) {
-            spawnParticles(e.pos.x, 0.9, e.pos.z, 14, [0x302040, 0x9a6ad0], { speed: 2, up: 2, life: 0.5 });
-            e.pos.x = nx; e.pos.z = nz;
-            spawnParticles(nx, 0.9, nz, 14, [0x302040, 0x9a6ad0], { speed: 2, up: 2, life: 0.5 });
-            break;
+          if (Math.hypot(nx - e.pos.x, nz - e.pos.z) < 2) continue;
+          if (freeAt(nx, nz, 0.45) && roomAt(nx, nz) === e.room && lineClear(e.pos.x, e.pos.z, nx, nz)) {
+            startGlide(e, nx, nz);
+            return;
           }
         }
       }
@@ -944,10 +971,17 @@ function pickupModel(kind, item) {
   const k = kind === 'item' ? item.kind : kind;
   const spec = PICKUP_MODELS[k];
   if (!spec) return null;
+  if (k === 'gem' && item.gem2) {
+    // legendary gem: two stones of its two colours, fused
+    const a = centred(getTinted('gem', spec[1], GEMS[item.gem].hex, 0.45)), b = centred(getTinted('gem', spec[1] * 0.8, GEMS[item.gem2].hex, 0.45));
+    if (!a || !b) return null;
+    const g = new THREE.Group(); a.position.x -= 0.11; b.position.x += 0.13; b.rotation.z = 0.5; g.add(a, b);
+    return g;
+  }
   const m = k === 'gem' ? getTinted('gem', spec[1], GEMS[item.gem].hex, 0.45) : getModel(spec[0], spec[1]);
   return centred(m);
 }
-export function spawnPickup(kind, x, z, item) {
+export function spawnPickup(kind, x, z, item, quiet = false) {
   const g = new THREE.Group();
   let color = 0xffffff;
   const model = pickupModel(kind, item);
@@ -963,7 +997,10 @@ export function spawnPickup(kind, x, z, item) {
     if (it.kind === 'gem') color = GEMS[it.gem].hex;
     else color = ITEM_COLOR[it.kind];
     if (model) g.add(model);
-    else if (it.kind === 'gem') g.add(new THREE.Mesh(gemGeo, toonC(color, color, 0.5)));
+    else if (it.kind === 'gem') {
+      g.add(new THREE.Mesh(gemGeo, toonC(color, color, 0.5)));
+      if (it.gem2) { const c2 = GEMS[it.gem2].hex, m2 = new THREE.Mesh(gemGeo, toonC(c2, c2, 0.5)); m2.scale.setScalar(0.75); m2.position.x = 0.22; g.add(m2); }
+    }
     else {
       if (it.kind === 'sword') { const s = part(GEO.box, toonC(0xeef3f8), 0.07, 0.04, 0.8, 0, 0, 0); s.rotation.x = Math.PI / 2.4; g.add(s); g.add(part(GEO.box, toonC(0xf2c048), 0.3, 0.06, 0.07, 0, -0.25, 0.1, false)); }
       else if (it.kind === 'bow') { const b = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.035, 6, 14, Math.PI), toonC(0xb07a3a)); b.rotation.z = Math.PI / 2; g.add(b); }
@@ -974,29 +1011,46 @@ export function spawnPickup(kind, x, z, item) {
       else { const r = new THREE.Mesh(GEO.torus, toonC(0xffd24a, 0x806000, 0.4)); r.scale.setScalar(it.kind === 'ring' ? 0.16 : 0.22); g.add(r); if (it.kind === 'amulet') { const s = new THREE.Mesh(gemGeo, toonC(0xff6ad8, 0xff6ad8, 0.4)); s.scale.setScalar(0.5); s.position.y = -0.22; g.add(s); } }
     }
   }
+  // beam, ring and sound scale with the drop grade (see juice.js)
+  let fx = null;
   if (kind !== 'hp' && kind !== 'mana') {
-    const beam = new THREE.Mesh(GEO.cyl, basicC(color, 0.25, true)); beam.scale.set(0.12, 3, 0.12); beam.position.y = 1.2; g.add(beam);
-    sfx('loot');
+    fx = dropFx(g, color, quiet ? 0 : kind === 'item' ? dropGrade(item) : 1);
+    if (quiet) fx.quiet = true; else sfx('loot');
   }
   g.position.set(x, 0.5, z);
   G.levelGroup.add(g);
   // scatter a bit, staying on walkable ground
   let tx = x, tz = z;
   for (let t = 0; t < 6; t++) { const nx = x + rand(-0.7, 0.7), nz = z + rand(-0.7, 0.7); if (walkable(nx, nz)) { tx = nx; tz = nz; break; } }
-  const pk = { kind, item, mesh: g, x: tx, z: tz, t: 0, y0: kind === 'hp' || kind === 'mana' ? 0.35 : 0.55 };
+  // drops are tossed: they fly up, fall and bounce once (h = height above the hover point)
+  const pk = { kind, item, mesh: g, x: tx, z: tz, t: 0, y0: kind === 'hp' || kind === 'mana' ? 0.35 : 0.55, fx, h: 0.2, vy: rand(4.5, 6), bounced: false, landed: false };
   G.pickups.push(pk);
   return pk;
 }
 
 export function updatePickups(dt) {
   const p = G.player;
+  tickLuck(dt);
   for (let i = G.pickups.length - 1; i >= 0; i--) {
     const pk = G.pickups[i]; pk.t += dt;
     const k = Math.min(1, pk.t * 4);
     const m = pk.mesh;
     m.position.x += (pk.x - m.position.x) * k * 0.3; m.position.z += (pk.z - m.position.z) * k * 0.3;
-    m.position.y = pk.y0 + Math.sin(pk.t * 3) * 0.1 + Math.max(0, (0.25 - pk.t) * 4);
-    m.rotation.y += dt * 1.6;
+    if (!pk.landed) {
+      pk.vy -= 22 * dt; pk.h += pk.vy * dt;
+      if (pk.h <= 0) {
+        pk.h = 0;
+        if (!pk.bounced) { pk.bounced = true; pk.vy *= -0.35; if (pk.kind !== 'hp' && pk.kind !== 'mana' && !pk.fx?.quiet) dropLanded(pk); }
+        else { pk.landed = true; pk.t0 = pk.t; }
+      }
+      m.position.y = pk.y0 + pk.h;
+      m.rotation.y += dt * 9;
+    } else {
+      m.position.y = pk.y0 + Math.sin((pk.t - pk.t0) * 3) * 0.1;
+      m.rotation.y += dt * 1.6;
+    }
+    updateDropFx(pk, dt);
+    if (pk.kind === 'item') updateUpgradeMark(pk, dt);
     if (p.dead || pk.t < 0.35) continue;
     const dx = p.pos.x - m.position.x, dz = p.pos.z - m.position.z, d = Math.hypot(dx, dz);
     if (pk.armed === false) { if (d > 1.8) pk.armed = true; else continue; }
@@ -1009,7 +1063,7 @@ export function updatePickups(dt) {
     else if (pk.kind === 'key') { G.keyHeld = true; toast('You found the key! Find the sealed gate.', 'gold'); sfx('key'); }
     else {
       if (p.bag.length >= PLAYER.bagSize) { taken = false; if (!pk.warned) { toast('Bag is full — open the inventory to discard'); pk.warned = true; } }
-      else { p.bag.push(pk.item); toast(`Picked up: ${pk.item.name}`, pk.item.kind === 'gem' ? 'gem' : 'item'); sfx('pickup'); onInventoryChanged(); }
+      else { pickupToast(pk.item); p.bag.push(pk.item); sfx('pickup'); onInventoryChanged(); }
     }
     if (taken) {
       spawnParticles(m.position.x, m.position.y, m.position.z, 8, 0xffffff, { speed: 2, life: 0.3 });
@@ -1020,7 +1074,7 @@ export function updatePickups(dt) {
 
 export function dropItem(item) {
   const p = G.player;
-  const pk = spawnPickup('item', p.pos.x, p.pos.z, item);
+  const pk = spawnPickup('item', p.pos.x, p.pos.z, item, true);
   pk.armed = false; // only pick up again after walking away
   return pk;
 }
@@ -1070,7 +1124,7 @@ export function updateChests(dt) {
     if (!p.dead && Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < 1.25) {
       c.open = true; sfx('chest');
       const n = Math.random() < 0.35 ? 2 : 1;
-      for (let i = 0; i < n; i++) spawnPickup('item', c.x + rand(-0.6, 0.6), c.z + rand(-0.6, 0.6), rollLoot(lootLevel(G.level), p.path));
+      for (let i = 0; i < n; i++) spawnPickup('item', c.x + rand(-0.6, 0.6), c.z + rand(-0.6, 0.6), rollDrop());
       spawnPickup(Math.random() < 0.5 ? 'hp' : 'mana', c.x, c.z);
       spawnParticles(c.x, 0.7, c.z, 24, [0xffd860, 0xffffff], { speed: 3, up: 5, life: 0.8 });
     }

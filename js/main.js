@@ -1,21 +1,26 @@
 // Seraphfall — main loop, level flow, camera, lighting and screen state machine.
 import * as THREE from 'three';
 import { G } from './state.js';
-import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN, LEVEL_CHOICES, makeWeapon, makeArmor, makeJewel, makeGem, DIFFICULTIES, RUN, unlockedTier, unlockTier, lootLevel } from './data.js';
-import { generate, buildLevel, computeFlow, W, H } from './dungeon.js';
+import { animateBleed } from './bleed.js';
+import { initBackdrop, resizeBackdrop, updateBackdrop, forceShadow } from './backdrop.js';
+import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN, LEVEL_CHOICES, makeWeapon, makeArmor, makeJewel, makeGem, makeLegendaryGem, DIFFICULTIES, RUN, unlockedTier, unlockTier, lootLevel, HERO_ORDER, heroName } from './data.js';
+import { generate, buildLevel, computeFlow, roomAt, W, H } from './dungeon.js';
 import { forgetSurface } from './textures.js';
 import { updateBranches } from './branches.js';
 import { updateElites, makeElite } from './elites.js';
 import { loadAssets } from './assets.js';
+import { loadRigs } from './rigged.js';
 import { initParticles, updateParticles, clearParticles, updateTelegraphs, clearTelegraphs, updateFlashes, clearFlashes, spawnParticles } from './gfx.js';
 import {
   createPlayer, updatePlayer, spawnEnemiesForLevel, updateEnemies, updateProjs, updatePickups, updateChests,
   updateDoors, spawnChest, spawnBoss, updateBoss, damageEnemy, spawnPickup, spawnPatrols, updateHunters,
-  gainXp, applyLevelChoice,
+  gainXp, applyLevelChoice, spawnEnemy,
 } from './entities.js';
 import { poll, In, CAM_YAW } from './input.js';
 import { generateTown, buildTown, townArrival, makeTownPortal, useFountain, fountainUsed, animateTown, openAltar, handleAltarInput } from './town.js';
 import { rollModifiers, populateModifiers, applyModifierEnv, updateModifiers, modSummary, modDescriptions, setModifiers } from './modifiers.js';
+import { applyCameraFeel, updateSplats, PREFS, cycleShakePref } from './juice.js';
+import { luckState } from './upgrades.js';
 import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioState, VOL, setVol } from './audio.js';
 import {
   updateHud, updateNums, clearNums, toast, showBanner, setLevelLabel, updateGlyphs, updateMinimap,
@@ -36,10 +41,10 @@ function init() {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x120d09);
   scene.fog = new THREE.Fog(0x120d09, 26, 48);
   camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
   G.scene = scene; G.camera = camera; G.renderer = renderer;
+  initBackdrop(renderer, scene); // animated sky in the void (scene.background)
 
   G.hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1.2); scene.add(G.hemi);
   const sun = new THREE.DirectionalLight(0xffffff, 1.5);
@@ -56,7 +61,7 @@ function init() {
   addEventListener('pointerdown', () => unlockAudio());
   addEventListener('keydown', () => unlockAudio());
   $('title').addEventListener('click', () => { if (G.mode === 'title') goClassSelect(); });
-  document.querySelectorAll('.cls').forEach((el, i) => el.addEventListener('click', () => { if (G.mode === 'class') { if (classSel.i === i) startRun(classSel.keys[i]); else { classSel.i = i; renderClassSel(); } } }));
+  document.querySelectorAll('.hero').forEach((el) => el.addEventListener('click', () => { if (G.mode !== 'class') return; const h = HERO_ORDER.indexOf(el.dataset.hero); if (classSel.h === h) startRun(classSel.path, classSel.hero); else { classSel.h = h; renderClassSel(); sfx('menu'); } }));
   $('dead').addEventListener('click', () => { if (G.mode === 'dead') goClassSelect(); });
   $('winChoices').addEventListener('click', (ev) => { const o = ev.target.closest('.opt'); if (G.mode === 'win' && o) { winSel.i = +o.dataset.i; winConfirm(); } });
   $('diffSel').addEventListener('click', () => { if (G.mode === 'class') cycleDiff(1); });
@@ -83,6 +88,7 @@ function resize() {
   camera.left = -viewH * aspect / 2; camera.right = viewH * aspect / 2;
   camera.top = viewH / 2; camera.bottom = -viewH / 2;
   camera.updateProjectionMatrix();
+  resizeBackdrop(renderer);
 }
 
 // ---------------------------------------------------------------- run / level flow
@@ -153,12 +159,13 @@ function ascend() {
   setTimeout(() => toast(`${RUN.diff.name}: ${RUN.diff.blurb}`, 'boss'), 2000);
 }
 
-function startRun(path) {
+function startRun(path, hero = null) {
   unlockAudio(); sfx('confirm');
   setDifficulty(Math.min(diffI, unlockedTier()));
   show('classSel', false);
   if (G.player) scene.remove(G.player.model.group);
   const p = createPlayer(path);
+  p.hero = hero; // look and feel only, same rules as the path
   scene.add(p.model.group);
   disposeZone(G.townStash); disposeZone(G.dungeonStash);
   if (G.zone === 'town') { disposeLevel(); G.levelGroup = null; G.built = null; }
@@ -167,7 +174,7 @@ function startRun(path) {
   G.deepest = 1; G.fountainUsed = new Set();
   G.plight.color.set(PATHS[path].color).lerp(new THREE.Color(0xffffff), 0.6);
   $('hud').classList.add('show');
-  $('pathBadge').textContent = PATHS[path].name; delete $('skSword').dataset.k;
+  $('pathBadge').textContent = heroName(p); delete $('skSword').dataset.k;
   $('pathBadge').style.background = PATHS[path].css;
   loadLevel(1);
   G.mode = 'play';
@@ -206,6 +213,7 @@ function applyLighting(b) {
   G.hemi.color.set(b.hemiSky); G.hemi.groundColor.set(b.hemiGround); G.hemi.intensity = b.hemiI;
   G.sun.color.set(b.sun); G.sun.intensity = b.sunI;
   G.plight.intensity = b.plightI;
+  G.skyDim = 0;
   applyAtmosphere(b.id === 'heaven' ? (G._corrK ?? 0) : 1);
   applyModifierEnv();
 }
@@ -377,15 +385,10 @@ function nextLevel() {
 // ---------------------------------------------------------------- atmosphere / corruption
 const cA = new THREE.Color(), cB = new THREE.Color();
 function applyAtmosphere(clean) {
+  // the sky itself (and the fog colour) is drawn by backdrop.js from G.biome / G._corrK / G._bossDark
   const b = G.biome;
-  if (b.id !== 'heaven') {
-    scene.background.set(b.bg); scene.fog.color.set(b.bg);
-    return;
-  }
+  if (b.id !== 'heaven') return;
   const c = b.corrupt;
-  scene.background.copy(cA.set(c.bg).lerp(cB.set(b.bg), clean));
-  if (G._bossDark) scene.background.lerp(cB.set(0x050208), G._bossDark);
-  scene.fog.color.copy(scene.background);
   G.hemi.color.copy(cA.set(c.hemiSky).lerp(cB.set(b.hemiSky), clean));
   G.hemi.groundColor.copy(cA.set(c.hemiGround).lerp(cB.set(b.hemiGround), clean));
 }
@@ -442,18 +445,19 @@ function loop(now) {
       if (In.pressed.confirm || In.pressed.pause) goClassSelect();
       break;
     case 'class':
-      if (In.nav.left) { classSel.i = (classSel.i + 2) % 3; renderClassSel(); sfx('menu'); }
-      if (In.nav.right) { classSel.i = (classSel.i + 1) % 3; renderClassSel(); sfx('menu'); }
+      if (In.nav.left) { classSel.h = (classSel.h + HERO_ORDER.length - 1) % HERO_ORDER.length; renderClassSel(); sfx('menu'); }
+      if (In.nav.right) { classSel.h = (classSel.h + 1) % HERO_ORDER.length; renderClassSel(); sfx('menu'); }
       if (In.nav.up) cycleDiff(-1);
       if (In.nav.down) cycleDiff(1);
-      if (In.pressed.confirm) startRun(classSel.keys[classSel.i]);
+      if (In.pressed.confirm) startRun(classSel.path, classSel.hero);
       break;
     case 'play': updatePlay(dt); break;
     case 'inv': handleInventoryInput(); break;
     case 'levelup': handleLevelUp(); break;
     case 'pause':
-      if (In.nav.up) { pauseSel.i = (pauseSel.i + 4) % 5; renderPause(); sfx('menu'); }
-      if (In.nav.down) { pauseSel.i = (pauseSel.i + 1) % 5; renderPause(); sfx('menu'); }
+      if (In.nav.up) { pauseSel.i = (pauseSel.i + 5) % 6; renderPause(); sfx('menu'); }
+      if (In.nav.down) { pauseSel.i = (pauseSel.i + 1) % 6; renderPause(); sfx('menu'); }
+      if ((In.nav.left || In.nav.right) && pauseSel.i === 3) { cycleShakePref(); renderVolumes(); sfx('menu'); }
       if ((In.nav.left || In.nav.right) && (pauseSel.i === 1 || pauseSel.i === 2)) {
         const k = pauseSel.i === 1 ? 'music' : 'sfx';
         setVol(k, VOL[k] + (In.nav.right ? 0.1 : -0.1)); renderVolumes(); sfx('menu');
@@ -476,6 +480,7 @@ function loop(now) {
     updateHud();
   }
   updateNums(G.mode === 'play' || G.mode === 'transition' ? dt : 0);
+  updateBackdrop(renderer, camera, camTarget, dt);
   renderer.render(scene, camera);
 }
 
@@ -483,11 +488,13 @@ function renderVolumes() {
   const bar = (v) => `<span class="vol"><i style="width:${v * 100}%"></i></span> ${Math.round(v * 100)}%`;
   $('volMusic').innerHTML = `Music ◀ ${bar(VOL.music)} ▶`;
   $('volSfx').innerHTML = `Effects ◀ ${bar(VOL.sfx)} ▶`;
+  $('optShake').textContent = `Screen shake ◀ ${PREFS.shake >= 1 ? 'Full' : PREFS.shake > 0 ? 'Half' : 'Off'} ▶`;
 }
 function pauseConfirm() {
   if (pauseSel.i === 0) { G.mode = 'play'; show('pause', false); }
-  else if (pauseSel.i === 3) { show('pause', false); openDebug(); return; }
-  else if (pauseSel.i === 4) { show('pause', false); goClassSelect(); }
+  else if (pauseSel.i === 3) { cycleShakePref(); renderVolumes(); }
+  else if (pauseSel.i === 4) { show('pause', false); openDebug(); return; }
+  else if (pauseSel.i === 5) { show('pause', false); goClassSelect(); }
   else return;
   sfx('confirm');
 }
@@ -551,16 +558,14 @@ function updateVisuals(dt) {
   const p = G.player;
   updateParticles(G.mode === 'play' || G.mode === 'transition' ? dt : 0);
   updateFlashes(dt);
+  updateSplats(G.mode === 'play' ? dt : 0);
   // camera follow with slight look-ahead
   camTarget.x += (p.pos.x - camTarget.x) * Math.min(1, dt * 6);
   camTarget.z += (p.pos.z - camTarget.z) * Math.min(1, dt * 6);
   camera.position.copy(camTarget).add(CAM_OFF);
-  if (G.shake > 0) {
-    G.shake = Math.max(0, G.shake - dt * 1.8);
-    const s = G.shake * 0.35;
-    camera.position.x += (Math.random() - 0.5) * s; camera.position.z += (Math.random() - 0.5) * s; camera.position.y += (Math.random() - 0.5) * s;
-  }
+  const roll = applyCameraFeel(camera, dt);
   camera.lookAt(camera.position.x - CAM_OFF.x, camera.position.y - CAM_OFF.y, camera.position.z - CAM_OFF.z);
+  if (roll) camera.rotateZ(roll);
   G.sun.position.set(camTarget.x + 7, 16, camTarget.z + 3);
   G.sun.target.position.copy(camTarget);
   G.plight.position.set(p.pos.x, 2.2, p.pos.z);
@@ -571,6 +576,7 @@ function updateVisuals(dt) {
     if (f) { const s = 1 + Math.sin(t * 13 + d.position.x * 3) * 0.12 + Math.sin(t * 7.3 + d.position.z) * 0.08; f.scale.y = (f.userData.sy ??= f.scale.y) * s; }
     if (d.userData.glow) d.userData.glow.material.opacity = 0.5 + Math.sin(t * 3) * 0.3;
     if (d.userData.ring) d.userData.ring.rotation.z = t * 0.8;
+    if (d.userData.shaft) animateBleed(d, t);
   }
   if (G.map.isTown) animateTown(t);
 }
@@ -613,6 +619,9 @@ const DBG_ROWS = [
   { label: () => 'Gain 500 XP', run: () => { gainXp(500); } },
   { label: () => 'Give gate key', run: () => { G.keyHeld = true; toast('Key added', 'gold'); } },
   { label: () => 'Spawn 6 random items', run: () => window.__dbg.loot(6) },
+  { label: () => 'Give a legendary gem', run: () => window.__dbg.legendary(Math.min(3, Math.max(1, Math.ceil((G.deepest || 1) / 3)))) },
+  { label: () => `Bad-luck protection: ${Math.round(window.__dbg.luck().dry)} s dry — fast-forward`, run: () => window.__dbg.luck(200) },
+  { label: () => 'Drop showcase: plain, notable and glorious loot', run: () => { closeDebug(); window.__dbg.drops(); } },
   { label: () => 'Kill all enemies on this depth', run: () => window.__dbg.killRoom() },
   { label: () => 'Give 500 magic dust', run: () => { G.run.dust += 500; toast('+500 magic dust', 'gold'); } },
   { label: () => 'Open a town portal here', run: () => { closeDebug(); if (!G.map.isTown) { openPortalHere(); zoneTravel(enterTown); } } },
@@ -656,6 +665,13 @@ window.__dbg = {
   key: () => { G.keyHeld = true; },
   god: () => { G.player.stats.maxHp = 99999; G.player.hp = 99999; },
   killRoom: () => { for (const e of [...G.enemies]) if (!e.dead && !e.isBoss) damageEnemy(e, 99999, 'myth'); },
+  // one drop of each grade (see juice.js dropGrade): a plain gem, an upgrade weapon, a Seraphic gem
+  drops: () => {
+    const p = G.player.pos, L = lootLevel(G.level);
+    const main = G.player.eq.main, up = makeWeapon(main.kind, L, { roll: 1.05 });
+    up.dmg = Math.max(up.dmg, Math.round(main.dmg * 1.3));
+    [makeGem(L, 1), up, makeGem(L, 4)].forEach((it, i) => setTimeout(() => spawnPickup('item', p.x + 1.5, p.z - 1.5 + i * 1.5, it), i * 700));
+  },
   loot: (n = 6) => { for (let i = 0; i < n; i++) spawnPickup('item', G.player.pos.x + 1, G.player.pos.z, rollLoot(lootLevel(G.level), G.player.path)); },
   goto: (L) => { loadLevel(L); G.mode = 'play'; },
   town: () => { if (!G.map.isTown) { openPortalHere(); zoneTravel(enterTown); } },
@@ -669,6 +685,11 @@ window.__dbg = {
   // mark every named elite of the run as slain (opens level 4, makes the Archon fight the thorough one)
   thorough: () => { G.run.eliteTotal = Math.max(1, G.run.eliteTotal || 0); G.run.elites = G.run.eliteTotal; gainXp(0); },
   elite: () => makeElite(G.player.pos.x + 2, G.player.pos.z, null, G.level),
+  // a wraith next to the player that glides right away (see glide.js)
+  wraith: () => { const p = G.player.pos; const room = G.map.rooms[roomAt(p.x, p.z)] || null; const e = spawnEnemy('shade', p.x + 3, p.z, room, G.biome.id, G.level); e.active = true; e.tpCd = 0.5; return e; },
+  sky: (kind = 'wing') => forceShadow(kind), // hell: summon a giant shadow ('chain' | 'wing')
+  // a rigged skeleton (rigged.js) next to the player; passive = it stands still for a look
+  skeleton: (passive = false) => { const p = G.player.pos; const room = G.map.rooms[roomAt(p.x, p.z)] || null; const e = spawnEnemy('warrior', p.x + 2.5, p.z, room, 'cellar', G.level); e.active = !passive; if (passive) e.leash = 0.01; return e; },
   secrets: () => (G.map.cracks || []).map((c) => ({ x: c.tiles[0][0], z: c.tiles[0][1], broken: c.broken, room: c.room })),
   branches: () => G.map.rooms.filter((r) => r.branch).map((r) => ({ id: r.id, kind: r.branch, x: r.cx, z: r.cy })),
   // model showcase: a chest and one of every pickup around the player, none collected until you walk off
@@ -681,8 +702,11 @@ window.__dbg = {
     kinds.forEach(([k, it], i) => { const a = -0.6 + i * 0.42; const pk = spawnPickup(k, p.x + Math.cos(a) * 2.3 - 0.4, p.z + Math.sin(a) * 2.3 + 0.6, it); pk.armed = false; pk.x = pk.mesh.position.x; pk.z = pk.mesh.position.z; });
   },
   mods: (...ids) => { setModifiers(ids); applyLighting(G.biome); return G.mods; },
+  // upgrade signals: bad-luck state ({ dry seconds, forged count, chance }), set the dry timer, legendary gems
+  luck: (dry) => { if (dry !== undefined) { G.run.luck ??= { dry: 0, forged: 0 }; G.run.luck.dry = dry; } return luckState(); },
+  legendary: (t = 2) => { const it = makeLegendaryGem(G.deepest || 1, t); G.player.bag.push(it); renderInventory(); return it; },
   renderInventory,
 };
 
 // props are optional: start after they load, or after 12 s with procedural fallbacks
-Promise.race([loadAssets(), new Promise((r) => setTimeout(r, 12000))]).then(init);
+Promise.race([Promise.all([loadAssets(), loadRigs()]), new Promise((r) => setTimeout(r, 12000))]).then(init);
