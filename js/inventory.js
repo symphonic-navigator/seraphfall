@@ -1,7 +1,7 @@
 // Gamepad-first inventory: a paper doll with sockets, a filterable bag grid, spatial d-pad navigation
 // and context-sensitive button hints.
 import { G } from './state.js';
-import { GEMS, PATHS, PLAYER, GEM_NUMERALS, GEM_TIERS, WEAPONS, isWeapon, canEquip, gemPower, gemScore, gemEffect, gemName, LEGENDARY, RUN } from './data.js';
+import { GEMS, PATHS, PLAYER, GEM_NUMERALS, GEM_TIERS, WEAPONS, isWeapon, canEquip, gemPower, gemScore, gemEffect, gemName, LEGENDARY, RUN, XP_TABLE } from './data.js';
 import { computeStats, spellDamage, weaponDamage, weaponSpeed, dropItem } from './entities.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
@@ -45,7 +45,7 @@ const gemText = (g, slot) => gemEffect(g, slot === 'armor' ? 'a' : G.player.eq[s
 // css colours of a gem: legendary gems carry a second colour
 const gemStyle = (g) => `--c:${GEMS[g.gem].css};--c2:${GEMS[g.gem2 ?? g.gem].css}`;
 const dps = (it) => it.dmg * (WEAPONS[it.kind]?.spd ?? 1);
-const XP_NEXT = (p) => [0, 550, 1800, 3900][p.lvl];
+const XP_NEXT = (p) => XP_TABLE[p.lvl];
 const S = { filter: 0, focus: 'slot:armor', mode: 'browse', pending: null };
 
 const eq = () => G.player.eq;

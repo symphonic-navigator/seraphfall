@@ -4,7 +4,7 @@ import { G } from './state.js';
 import {
   rand, randi, pick, clamp, ENEMIES, SKINS, rollEnemyType, enemyHpMul, enemyDmgMul, PLAYER, PATHS, GEMS,
   makeWeapon, makeArmor, makeJewel, rollLoot, scaleFor, ITEM_COLOR, biomeFor, MAX_LEVEL, RUN, lootLevel, gemPower, gemParts,
-  WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, ARCHON_LAST_WORDS, relicLevel, DIFFICULTIES,
+  WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, ARCHON_LAST_WORDS, relicLevel, DIFFICULTIES, threat,
 } from './data.js';
 import { moveCircle, walkable, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, W, H, T } from './dungeon.js';
 import { GEO, part, toonC, basicC, spawnParticles, addTelegraph, flashRing, slashArc } from './gfx.js';
@@ -387,10 +387,10 @@ export function damagePlayer(amount, fromX, fromZ) {
 
 // ================================================================ enemies
 export function spawnEnemiesForLevel() {
-  const map = G.map, L = map.L, biome = biomeFor(L).id;
+  const map = G.map, L = map.L, T = threat(L), biome = biomeFor(L).id;
   for (const r of map.rooms) {
     if (r.start || r.boss || r.secret) continue;
-    const n = Math.round((r.side ? randi(1, 2) + Math.floor(L * 0.3) : Math.min(10, randi(3, 4) + Math.floor(L * 0.6))) * RUN.diff.count); // side chambers: a few guards + a named elite
+    const n = Math.round((r.side ? randi(1, 2) + Math.floor(T * 0.3) : Math.min(10, randi(3, 4) + Math.floor(T * 0.6))) * RUN.diff.count); // side chambers: a few guards + a named elite
     for (let i = 0; i < n; i++) {
       const pos = randomRoomSpot(r, 1.5);
       if (!pos) continue;
@@ -401,7 +401,7 @@ export function spawnEnemiesForLevel() {
     if (r.stairs && !r.enemies.length) r.cleared = true;
     if (r.id === map.keyRoom) {
       const pos = randomRoomSpot(r, 2) || { x: r.cx, z: r.cy };
-      const e = spawnEnemy(Math.random() < 0.5 ? 'warrior' : (L >= 3 ? 'brute' : 'warrior'), pos.x, pos.z, r, biome, L, true);
+      const e = spawnEnemy(Math.random() < 0.5 ? 'warrior' : (T >= 3 ? 'brute' : 'warrior'), pos.x, pos.z, r, biome, L, true);
       e.keybearer = true;
     }
   }
@@ -420,14 +420,14 @@ export function spawnPatrols() {
   const st = map.rooms[map.start];
   const rooms = map.rooms.filter((r) => !r.start && !r.stairs && !r.boss && !r.branch);
   if (rooms.length < 2) return;
-  const n = 1 + Math.floor(L / 3);
+  const T = threat(L), n = 1 + Math.floor(T / 3);
   for (let k = 0; k < n; k++) {
     const route = [];
     const pool = [...rooms].sort(() => Math.random() - 0.5);
     for (const r of pool) { if (route.length >= 3) break; route.push(r); }
     const first = route[0];
     if (Math.hypot(first.cx - st.cx, first.cy - st.cy) < 12) continue;
-    const size = randi(2, 3) + (L >= 5 ? 1 : 0);
+    const size = randi(2, 3) + (T >= 5 ? 1 : 0);
     let leader = null;
     for (let i = 0; i < size; i++) {
       const pos = randomRoomSpot(first, 1.5); if (!pos) continue;
@@ -439,13 +439,13 @@ export function spawnPatrols() {
 }
 
 export function updateHunters(dt) {
-  const map = G.map, p = G.player, L = map.L;
-  if (!G.hunt) G.hunt = { t: Math.max(22, 48 - L * 2.5) };
+  const map = G.map, p = G.player, L = map.L, T = threat(L);
+  if (!G.hunt) G.hunt = { t: Math.max(22, 48 - T * 2.5) };
   if (p.dead || G.bossActive) return;
   const busy = G.enemies.some((e) => e.active && !e.dead && !e.isBoss && Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < 12);
   G.hunt.t -= busy ? dt * 0.25 : dt;
   if (G.hunt.t > 0) return;
-  G.hunt.t = Math.max(18, rand(38, 58) - L * 2.5);
+  G.hunt.t = Math.max(18, rand(38, 58) - T * 2.5);
   const alive = G.enemies.filter((e) => e.hunter && !e.dead).length;
   if (alive >= 6) return;
   // a spot the player can't see, 16-35 steps away along the floor
@@ -461,7 +461,7 @@ export function updateHunters(dt) {
   }
   if (!spot) return;
   const biome = biomeFor(L).id;
-  const size = randi(2, 3) + Math.floor(L / 3);
+  const size = randi(2, 3) + Math.floor(T / 3);
   for (let i = 0; i < size; i++) {
     const x = spot.x + rand(-0.8, 0.8), z = spot.z + rand(-0.8, 0.8);
     if (!freeAt(x, z, 0.4)) continue;
@@ -1164,14 +1164,15 @@ export function updateDoors(dt) {
 //   sanctum gone dark but for a few pools of light, lunges, vanishes into the dark, and the halo's fingers
 //   lie on the floor as grasping hands. In death the mask reforms and it says: "Thank you."
 export const BOSS = {
-  hp: 2600,            // form 1 life on Normal (times the tier's bossHp)
+  hp: 3900,            // form 1 life on Normal (times the tier's bossHp); was 2600 before the threat shift
+  dmg: 1.18,           // all Archon damage; follows depth 8's foes (enemyDmgMul at threat 10 vs 8)
   unboundHp: 0.6,      // form 2 life as a fraction of form 1
   transform: 4.2,      // seconds of the Seraphfall
   gazeFill: 0.2, gazeDrain: 0.45, gazeDmg: 46, // the Gaze (phase 2+ of form 1)
   hands: 8, handRoot: 0.9, handCd: 4,          // grasping hands (form 2)
   pools: 4, poolR: 3.0,                        // pools of light in the dark (form 2)
 };
-const bd = (x) => x * RUN.diff.dmg * (G.boss?.thorough ? THOROUGH.bossDmg : 1);
+const bd = (x) => x * BOSS.dmg * RUN.diff.dmg * (G.boss?.thorough ? THOROUGH.bossDmg : 1);
 
 export function spawnBoss(room) {
   const model = makeArchonModel();

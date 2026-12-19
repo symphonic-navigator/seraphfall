@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import { G } from '../../js/state.js';
 import {
   DIFFICULTIES, RUN, PLAYER, ENEMIES, MAX_LEVEL, XP_TABLE, MAX_CHAR_LEVEL, TOWN, THOROUGH, LUCK,
-  biomeFor, biomeTier, rand, randi, pick, dustValue, xpMul, rollGambleTier, makeGem, makeLegendaryGem, gemScore,
+  biomeFor, biomeTier, rand, randi, pick, dustValue, xpMul, rollGambleTier, makeGem, makeLegendaryGem, gemScore, enemyDmgMul,
 } from '../../js/data.js';
 import { generate } from '../../js/dungeon.js';
 import {
@@ -315,7 +315,7 @@ function fight(foes, stats, opts, ambush = false) {
     // omen: Volatile Dead corpses and elite Volatile bursts
     for (const e of alive) if (e.dead && !e._boom) {
       e._boom = true;
-      if (hasMod('volatile') && !e.isBoss && Math.random() < 0.5 && Math.random() >= sk.avoid.burst) takeHit(e, 13 * (1 + 0.24 * (G.level - 1)) * (e.type === 'brute' ? 1.4 : 1), stats, 'volatile omen');
+      if (hasMod('volatile') && !e.isBoss && Math.random() < 0.5 && Math.random() >= sk.avoid.burst) takeHit(e, 13 * enemyDmgMul(G.level) * (e.type === 'brute' ? 1.4 : 1), stats, 'volatile omen');
       if (e.affixes?.includes('volatile') && Math.random() >= sk.avoid.burst) takeHit(e, Math.round(e.dmg * 0.6) * randi(1, 2), stats, 'volatile elite');
     }
     if (p.levelUps > 0) levelUps(stats, opts);
@@ -480,15 +480,15 @@ function walkFor(seconds, stats, opts) {
 }
 
 function huntTick(dt, stats, opts) {
-  const L = G.level;
+  const L = G.level, T = threat(L);
   if (G.map.isBoss) return;
-  if (!G.hunt) G.hunt = { t: Math.max(22, 48 - L * 2.5) };
+  if (!G.hunt) G.hunt = { t: Math.max(22, 48 - T * 2.5) };
   G.hunt.t -= dt;
   if (G.hunt.t > 0) return;
-  G.hunt.t = Math.max(18, rand(38, 58) - L * 2.5);
+  G.hunt.t = Math.max(18, rand(38, 58) - T * 2.5);
   const alive = G.enemies.filter((e) => e.hunter && !e.dead).length;
   if (alive >= 6) return;
-  const size = randi(2, 3) + Math.floor(L / 3);
+  const size = randi(2, 3) + Math.floor(T / 3);
   const pack = [];
   for (let i = 0; i < size; i++) {
     const e = spawnEnemy(pickType(L), G.player.pos.x + rand(-3, 3), G.player.pos.z + rand(-3, 3), null, biomeFor(L).id, L);
@@ -498,7 +498,7 @@ function huntTick(dt, stats, opts) {
   fight(pack, stats, opts, true);
 }
 // rollEnemyType without importing it twice
-import { rollEnemyType as pickType } from '../../js/data.js';
+import { rollEnemyType as pickType, threat } from '../../js/data.js';
 
 function openChests(stats) {
   for (const c of G.chests) {

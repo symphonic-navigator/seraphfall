@@ -106,7 +106,7 @@ P();
 // ---------------------------------------------------------------- 4. levels
 P('## 4. Character levels against the XP curve');
 P();
-P('Design intent (data.js): level 2 at about the end of depth 2, level 3 at the end of depth 4, level 4 during depth 6 (and only once every named elite so far has fallen).');
+P('Design intent (data.js, since the threat shift): level 2 during depth 1, level 3 around depth 3, level 4 late in depth 5 (and only once every named elite so far has fallen).');
 P();
 const lv = [];
 for (const path of PATHS) for (const route of ['thorough', 'rush']) {
