@@ -84,9 +84,9 @@ export function socketOf(gm) {
 }
 // what changes in one socket when gem `cur` there becomes `next`: one line per stat, plus gem power
 export function socketSwapLines(s, cur, next) {
-  const ds = gemSwapDelta(cur, next, sockKind(s.k));
+  const k = sockKind(s.k), ds = gemSwapDelta(cur, next, k).map((x) => ({ ...x, dead: deadStat(G.player.path, k, x.id) }));
   return [
-    ...(ds.length ? ds.map((x) => `<span class="${x.sign > 0 ? 'up' : 'down'}">${x.sign > 0 ? '▲' : '▼'} ${esc(x.text)}</span>`) : ['<span class="muted">No change</span>']),
+    ...(ds.length ? ds.map((x) => `<span class="${deltaCls(x)}">${x.sign > 0 ? '▲' : '▼'} ${esc(x.text)}${x.dead ? ' (no use)' : ''}</span>`) : ['<span class="muted">No change</span>']),
     powerLine(cur, next),
   ];
 }
