@@ -181,7 +181,7 @@ export const PATHS = {
   sword: { name: 'Blade', title: 'The Blade', color: 0xc8323c, css: '#e2475a',
     perks: ['+30% sword damage', '+30 max life', 'Resonance: 3rd combo hit unleashes a shockwave'] },
   bow: { name: 'Hunter', title: 'The Hunter', color: 0x2f8a4a, css: '#46c06a',
-    perks: ['+100% bow damage', '+25% bow attack speed, arrows pierce, +20 max life, 50% longer dodge roll', 'Resonance: triple shot'] },
+    perks: ['+30% bow and crossbow damage', '+25% attack speed, arrows pierce, +20 max life, 50% longer dodge roll', 'Resonance: triple shot'] },
   magic: { name: 'Mystic', title: 'The Mystic', color: 0x3a6ad8, css: '#5b8cff',
     perks: ['+30% mythic spell damage', '+40 max mana, faster mana regen', 'Resonance: bursts split into 3 more'] },
 };
@@ -238,31 +238,45 @@ export const scaleFor = (il) => 1 + 0.32 * (il - 1);
 const MAT = (il) => (il <= 3 ? 'Iron' : il <= 6 ? 'Infernal' : 'Seraphic');
 const ADJ = ['Keen', 'Grim', 'Sturdy', 'Gilded', 'Ancient', 'Brutal', 'Swift', 'Hallowed', 'Notched', 'Runed'];
 
-// Weapons. Main hand: sword or axe (Blade, Hunter) or wand (Mystic). Off hand: bow (Blade, Hunter)
-// or spellbook (Mystic). spd = attacks per second relative to the sword.
+// Weapons. Main hand: sword or axe (Blade), bow (Hunter) or wand (Mystic). Off hand: bow (Blade), quiver
+// (Hunter) or spellbook (Mystic). The bow is the one kind whose slot depends on the path: the Hunter's
+// weapon hand, the Blade's sidearm (see slotOf). spd = attacks per second relative to the sword.
+// The quiver is passive like the spellbook: it adds bow damage (`power`, %) and has two sockets whose
+// gems work like gems in the bow.
 // Axe vs sword: the axe hits ~30% harder per blow (alpha strike), the sword keeps ~7% more damage per second.
 export const WEAPONS = {
   sword: { slot: 'main', base: 14, spd: 1, sockets: 1, nouns: ['Sword', 'Blade', 'Falchion', 'Longsword'] },
   axe:   { slot: 'main', base: 18.2, spd: 0.72, sockets: 1, nouns: ['Axe', 'Hatchet', 'Cleaver', 'Bearded Axe'] },
   wand:  { slot: 'main', base: 9, spd: 1, sockets: 1, nouns: ['Wand', 'Rod', 'Scepter', 'Focus'] },
   bow:   { slot: 'off', base: 10, spd: 1, sockets: 1, nouns: ['Bow', 'Longbow', 'Recurve', 'Warbow'] },
+  // the Hunter's other weapon (Chris): crossbow vs bow is axe vs sword, higher alpha strike, ~7% less damage per second
+  crossbow: { slot: 'main', base: 13, spd: 0.72, sockets: 1, nouns: ['Crossbow', 'Arbalest', 'Repeater', 'Latchbow'] },
   tome:  { slot: 'off', sockets: 2, nouns: ['Spellbook', 'Grimoire', 'Codex', 'Tome'] },
+  quiver: { slot: 'off', sockets: 2, nouns: ['Quiver', 'Arrow Case', 'Fletcher\'s Quiver', 'Bolt Sheath'] },
 };
+// passive off-hand items: no attack of their own, `power` instead of `dmg`
+export const isPassive = (kind) => kind === 'tome' || kind === 'quiver';
+// weapons that shoot arrows / bolts
+export const isRanged = (kind) => kind === 'bow' || kind === 'crossbow';
+// which hand a weapon kind goes into for a path
+export const slotOf = (kind, path) => (kind === 'bow' && path === 'bow' ? 'main' : WEAPONS[kind].slot);
+// the hand that holds the bow (the Hunter's main hand, everyone else's off hand)
+export const bowSlot = (path) => (path === 'bow' ? 'main' : 'off');
 export const SLOT_KINDS = {
-  main: { sword: ['sword', 'axe'], bow: ['sword', 'axe'], magic: ['wand'] },
-  off: { sword: ['bow'], bow: ['bow'], magic: ['tome'] },
+  main: { sword: ['sword', 'axe'], bow: ['bow', 'crossbow'], magic: ['wand'] },
+  off: { sword: ['bow'], bow: ['quiver'], magic: ['tome'] },
 };
 export const isWeapon = (it) => !!(it && WEAPONS[it.kind]);
 export const canEquip = (it, path) => {
   const w = WEAPONS[it.kind];
-  return !w || SLOT_KINDS[w.slot][path].includes(it.kind);
+  return !w || SLOT_KINDS[slotOf(it.kind, path)][path].includes(it.kind);
 };
 export function makeWeapon(kind, il, opts = {}) {
   const w = WEAPONS[kind];
   const roll = opts.roll ?? rand(0.9, 1.18);
   const name = opts.name || `${pick(ADJ)} ${MAT(il)} ${pick(w.nouns)}`;
   const it = { id: nextId(), kind, il, gems: Array(w.sockets).fill(null), name };
-  if (kind === 'tome') it.power = Math.max(1, Math.round((8 + 3 * il) * roll));
+  if (isPassive(kind)) it.power = Math.max(1, Math.round((8 + 3 * il) * roll));
   else it.dmg = Math.max(1, Math.round(w.base * scaleFor(il) * roll));
   return it;
 }
@@ -305,7 +319,7 @@ export function rollLoot(il, path) {
 }
 
 export const ITEM_COLOR = {
-  sword: 0xdfe6ee, axe: 0xc8ccd4, wand: 0xb88aff, tome: 0x8a5a3a, bow: 0xc89a5a, armor: 0x9aa8b8, ring: 0xffd65a, amulet: 0xff9ad8, key: 0xffd24a,
+  sword: 0xdfe6ee, axe: 0xc8ccd4, wand: 0xb88aff, tome: 0x8a5a3a, quiver: 0x9a6a3a, bow: 0xc89a5a, crossbow: 0x8a6a4a, armor: 0x9aa8b8, ring: 0xffd65a, amulet: 0xff9ad8, key: 0xffd24a,
 };
 
 // ---------------------------------------------------------------- player tuning
@@ -314,6 +328,8 @@ export const PLAYER = {
   dodgeTime: 0.32, dodgeSpeed: 13.5, dodgeCd: 0.8, iframes: 0.3,
   swordTime: 0.30, swordRange: 1.9, swordArc: 2.2,
   bowCd: 0.5, arrowSpeed: 21,
+  // the Hunter's Multishot (X): a fan of weaker arrows on its own cooldown
+  multishot: { arrows: 3, spread: 0.32, dmg: 0.55, cd: 1.1 },
   axeTime: 0.30 / 0.72, boltCd: 0.38, boltSpeed: 17, wandSpell: 2.0,
   novaCost: 18, novaCd: 1.4, novaRadius: 3.2, novaMul: 0.7,
   spellCost: 22, spellBase: 22, spellRadius: 2.3, spellSpeed: 13, spellCd: 0.55, offPathSpell: 0.55,
@@ -326,8 +342,20 @@ export const PLAYER = {
   // idea: the roll becomes the Hunter's own way to open distance and keep shooting)
   // dodgeCd: the Hunter's base roll cooldown is longer (Chris, in exchange for Fleetfoot); roll: cooldown cut per
   // Fleetfoot level-up (multiplies), so 0.92 s -> 0.78 / 0.66 / 0.56 s
-  hunter: { bowDmg: 1.0, bowSpd: 0.25, life: 20, dodge: 1.5, dodgeCd: 1.15, roll: 0.15 },
+  hunter: { bowDmg: 0.3, bowSpd: 0.25, life: 20, dodge: 1.5, dodgeCd: 1.15, roll: 0.15 },
   bagSize: 16,
+};
+
+// The Hunter's snare trap (Y), see js/trap.js. Elites break free sooner (Chris).
+export const TRAP = {
+  cost: 18,        // mana
+  cd: 6,           // seconds between traps
+  max: 2,          // traps on the ground at once (the oldest goes when you set a third)
+  arm: 0.5,        // seconds before it bites
+  radius: 0.85,    // trigger reach around the trap
+  hold: 2.8,       // seconds an ordinary foe is held
+  eliteHold: 1.1,  // named elites, keybearers, crowned guardians
+  life: 40,        // seconds an unsprung trap lies around
 };
 
 // ---------------------------------------------------------------- town
@@ -337,7 +365,7 @@ export const TOWN = {
   portalAlertRange: 16,    // no portal while an alerted enemy is this close
   // dust per sacrificed item: base + perLevel * item level; gems by tier
   dust: {
-    sword: [4, 2], axe: [4, 2], wand: [4, 2], tome: [5, 2.2], bow: [4, 2], armor: [5, 2.4], ring: [5, 2.5], amulet: [7, 3],
+    sword: [4, 2], axe: [4, 2], wand: [4, 2], tome: [5, 2.2], quiver: [5, 2.2], bow: [4, 2], crossbow: [4, 2], armor: [5, 2.4], ring: [5, 2.5], amulet: [7, 3],
     gem: [0, 12, 30, 70, 160],
   },
   // Altar of Chance stakes. Odds are relative to the best tier the dungeon drops at your deepest depth:

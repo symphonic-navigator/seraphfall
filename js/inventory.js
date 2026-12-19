@@ -2,7 +2,7 @@
 // items outside the chosen category, spatial d-pad navigation
 // and context-sensitive button hints.
 import { G } from './state.js';
-import { GEMS, PATHS, PLAYER, GEM_NUMERALS, GEM_TIERS, WEAPONS, isWeapon, canEquip, gemPower, gemScore, gemEffect, gemName, LEGENDARY, RUN, XP_TABLE } from './data.js';
+import { GEMS, PATHS, PLAYER, GEM_NUMERALS, GEM_TIERS, WEAPONS, isWeapon, canEquip, gemPower, gemScore, gemEffect, gemName, LEGENDARY, RUN, XP_TABLE, slotOf, isPassive, isRanged } from './data.js';
 import { computeStats, spellDamage, weaponDamage, weaponSpeed, dropItem } from './entities.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
@@ -12,12 +12,12 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // ---------------------------------------------------------------- model
-const KIND_NAME = { sword: 'Sword', axe: 'Axe', wand: 'Wand', bow: 'Bow', tome: 'Spellbook', armor: 'Armor', ring: 'Ring', amulet: 'Amulet', gem: 'Gem' };
+const KIND_NAME = { sword: 'Sword', axe: 'Axe', wand: 'Wand', bow: 'Bow', tome: 'Spellbook', quiver: 'Quiver', crossbow: 'Crossbow', armor: 'Armor', ring: 'Ring', amulet: 'Amulet', gem: 'Gem' };
 const SLOTS = [
   { key: 'amulet', label: () => 'Amulet', x: 50, y: 8 },
-  { key: 'off', label: () => (G.player.path === 'magic' ? 'Spellbook' : 'Bow'), x: 15, y: 34 },
+  { key: 'off', label: () => ({ magic: 'Spellbook', bow: 'Quiver' }[G.player.path] ?? 'Bow'), x: 15, y: 34 },
   { key: 'armor', label: () => 'Armor', x: 50, y: 42, big: true },
-  { key: 'main', label: () => (G.player.path === 'magic' ? 'Wand' : 'Weapon'), x: 85, y: 34 },
+  { key: 'main', label: () => ({ magic: 'Wand', bow: 'Bow' }[G.player.path] ?? 'Weapon'), x: 85, y: 34 },
   { key: 'ring1', label: () => 'Ring', x: 20, y: 86 },
   { key: 'ring2', label: () => 'Ring', x: 80, y: 86 },
 ];
@@ -42,7 +42,7 @@ function sockets() {
   return out;
 }
 // what a gem does in a given slot: weapon, armor or spellbook
-const gemText = (g, slot) => gemEffect(g, slot === 'armor' ? 'a' : G.player.eq[slot]?.kind === 'tome' ? 'b' : 'w');
+const gemText = (g, slot) => gemEffect(g, slot === 'armor' ? 'a' : G.player.eq[slot]?.kind === 'tome' ? 'b' : 'w'); // quiver gems work like bow gems
 // css colours of a gem: legendary gems carry a second colour
 const gemStyle = (g) => `--c:${GEMS[g.gem].css};--c2:${GEMS[g.gem2 ?? g.gem].css}`;
 const dps = (it) => it.dmg * (WEAPONS[it.kind]?.spd ?? 1);
@@ -62,12 +62,12 @@ export function compareItem(it) {
   if (!p || !it) return none;
   const rel = (v, ref) => (ref > 0 ? v / ref - 1 : v > 0 ? Infinity : 0);
   switch (it.kind) {
-    case 'sword': case 'axe': case 'wand': case 'bow': {
+    case 'sword': case 'axe': case 'wand': case 'bow': case 'crossbow': {
       if (!canEquip(it, p.path)) return none;
-      const cur = e[WEAPONS[it.kind].slot];
+      const cur = e[slotOf(it.kind, p.path)];
       return { gain: Math.max(0, rel(dps(it), dps(cur))), ref: cur };
     }
-    case 'tome': return canEquip(it, p.path) ? { gain: Math.max(0, rel(it.power, e.off.power ?? 0)), ref: e.off.kind === 'tome' ? e.off : null } : none;
+    case 'tome': case 'quiver': return canEquip(it, p.path) ? { gain: Math.max(0, rel(it.power, e.off.power ?? 0)), ref: e.off.kind === it.kind ? e.off : null } : none;
     case 'armor': return { gain: Math.max(0, rel(it.armor, e.armor.armor)), ref: e.armor };
     case 'ring': case 'amulet': {
       if (it.school !== p.path) return none;
@@ -111,9 +111,10 @@ export function deltaLine(it) {
   if (!canEquip(it, p.path)) return { text: `${PATHS[p.path].name}s can't use this`, cls: 'down' };
   const pack = (d, unit, what) => ({ text: `${sgn(d, unit)} ${what}`, cls: d > 0 ? 'up' : d < 0 ? 'down' : 'muted' });
   if (it.kind === 'tome') return e.off.kind === 'tome' ? pack(it.power - e.off.power, '%', 'spell damage') : { text: '', cls: 'muted' };
-  if (it.kind === 'bow') return pack(it.dmg - e.off.dmg, '', 'damage');
+  if (it.kind === 'quiver') return e.off.kind === 'quiver' ? pack(it.power - e.off.power, '%', 'bow damage') : { text: '', cls: 'muted' };
+  if (it.kind === 'bow' && p.path !== 'bow') return pack(it.dmg - e.off.dmg, '', 'damage');
   if (isWeapon(it)) {
-    const d = r1(dps(it) - dps(e[WEAPONS[it.kind].slot]));
+    const d = r1(dps(it) - dps(e[slotOf(it.kind, p.path)]));
     return pack(d, '', 'damage per second');
   }
   if (it.kind === 'armor') return pack(it.armor - e.armor.armor, '', 'armor');
@@ -167,7 +168,7 @@ export function icon(it, big) {
 }
 function mainStat(it) {
   if (!it) return '';
-  if (it.kind === 'tome') return `+${it.power}%`;
+  if (isPassive(it.kind)) return `+${it.power}%`;
   if (isWeapon(it)) return `${it.dmg}`;
   if (it.kind === 'armor') return `${it.armor}`;
   if (it.kind === 'ring' || it.kind === 'amulet') return `+${it.power}%`;
@@ -222,11 +223,13 @@ export function renderInventory() {
   // stats
   const dr = Math.round(s.armor / (s.armor + 60) * 100);
   const mainName = KIND_NAME[e.main.kind], hit = weaponDamage('main');
-  const offCell = e.off.kind === 'tome' ? `<div><span>Nova</span><b>${Math.round(spellDamage() * PLAYER.novaMul)}</b></div>` : `<div><span>Arrow</span><b>${Math.round(weaponDamage('off'))}</b></div>`;
+  const offCell = e.off.kind === 'tome' ? `<div><span>Nova</span><b>${Math.round(spellDamage() * PLAYER.novaMul)}</b></div>`
+    : e.off.kind === 'quiver' ? `<div><span>Multishot</span><b>${PLAYER.multishot.arrows} × ${Math.round(weaponDamage('main') * PLAYER.multishot.dmg)}</b></div>`
+    : `<div><span>Arrow</span><b>${Math.round(weaponDamage('off'))}</b></div>`;
   $('stats').innerHTML = `
     <div class="wide lvlrow"><span>Level ${p.lvl}${p.lvl >= 4 ? ' (max)' : ''}</span><b>${p.lvl >= 4 ? `${p.xp} XP` : `${p.xp} / ${XP_NEXT(p)} XP`}</b></div>
     <div><span>Life</span><b>${s.maxHp}</b></div><div><span>Mana</span><b>${s.maxMana}</b></div><div><span>Armor</span><b>${s.armor} <small>${dr}%</small></b></div>
-    <div><span>${mainName}</span><b>${Math.round(hit)} <small>${Math.round(hit * weaponSpeed('main') / (e.main.kind === 'wand' ? PLAYER.boltCd : PLAYER.swordTime))}/s</small></b></div>${offCell}<div><span>Burst</span><b>${Math.round(spellDamage())}</b></div>
+    <div><span>${mainName}</span><b>${Math.round(hit)} <small>${Math.round(hit * weaponSpeed('main') / (e.main.kind === 'wand' ? PLAYER.boltCd : isRanged(e.main.kind) ? PLAYER.bowCd : PLAYER.swordTime))}/s</small></b></div>${offCell}${p.path === 'bow' ? '' : `<div><span>Burst</span><b>${Math.round(spellDamage())}</b></div>`}
     <div class="wide res ${s.resonant ? 'on' : ''}"><span>Resonance of ${esc(PATHS[p.path].name)}</span><b>${s.resonance}/3${s.resonant ? ' — active' : ''}</b></div>`;
 
   ensureFocus();
@@ -267,13 +270,19 @@ function describe(it, equipped) {
     const cur = e.off;
     L.push(`<b>+${it.power}%</b> spell damage ${equipped || cur.kind !== 'tome' ? '' : delta(it.power, cur.power, '%') + ' <span class="muted">vs equipped</span>'}`);
     L.push('<span class="muted">Off hand · X / K casts Arcane Nova · 2 sockets, gems here empower your spells</span>');
+  } else if (it.kind === 'quiver') {
+    const cur = e.off;
+    L.push(`<b>+${it.power}%</b> bow damage ${equipped || cur.kind !== 'quiver' ? '' : delta(it.power, cur.power, '%') + ' <span class="muted">vs equipped</span>'}`);
+    L.push('<span class="muted">Off hand · passive · 2 sockets, gems here work like gems in your bow</span>');
   } else if (isWeapon(it)) {
-    const cur = e[WEAPONS[it.kind].slot], cmp = !equipped && usable && cur.kind !== 'tome';
+    const cur = e[slotOf(it.kind, p.path)], cmp = !equipped && usable && !isPassive(cur.kind);
     const per = (x) => Math.round(dps(x) * 10) / 10;
     L.push(`Damage per hit <b>${it.dmg}</b> ${cmp ? delta(it.dmg, cur.dmg) : ''}`);
-    if (it.kind !== 'bow') L.push(`Damage per second (relative) <b>${per(it)}</b> ${cmp ? delta(per(it), per(cur)) : ''}`);
+    if (it.kind !== 'bow' || p.path === 'bow') L.push(`Damage per second (relative) <b>${per(it)}</b> ${cmp ? delta(per(it), per(cur)) : ''}`);
     if (it.kind === 'axe') L.push('<span class="muted">Axe: slower, heavier blows. Higher alpha strike, slightly less damage per second than a sword.</span>');
     if (it.kind === 'sword') L.push('<span class="muted">Sword: quick strikes. Slightly more damage per second than an axe.</span>');
+    if (it.kind === 'crossbow') L.push('<span class="muted">Crossbow: slower, heavier bolts. Higher alpha strike, slightly less damage per second than a bow.</span>');
+    if (it.kind === 'bow' && p.path === 'bow') L.push('<span class="muted">Bow: quick shots. Slightly more damage per second than a crossbow.</span>');
     if (it.kind === 'wand') L.push(`<span class="muted">Fires arcane bolts and powers your Mythic Burst (${Math.round(it.dmg * PLAYER.wandSpell)} base)</span>`);
     L.push(`<span class="muted">${it.gems.length} socket${it.gems.length > 1 ? 's' : ''}${equipped || !usable ? '' : ' · your socketed gems move over when you equip'}</span>`);
   } else if (it.kind === 'armor') {
@@ -292,7 +301,7 @@ function describe(it, equipped) {
     if (it.t >= 4) L.push(RUN.diff.awaken ? `<span class="up">Awakened by ${RUN.diff.name}: ${RUN.diff.awaken === 1 ? 'one tier' : `${RUN.diff.awaken} tiers`} stronger</span>` : '<span class="muted">Dormant: awakens on Nightmare and Judgement</span>');
   }
   if (equipped && it.gems && it.gems.some(Boolean)) {
-    const slot = isWeapon(it) ? WEAPONS[it.kind].slot : 'armor';
+    const slot = isWeapon(it) ? slotOf(it.kind, p.path) : 'armor';
     for (const g of it.gems) if (g) L.push(`<span class="sockline" style="${gemStyle(g)}"><i>${GEM_NUMERALS[g.t - 1]}</i> ${esc(g.name)}: <b>${gemText(g, slot)}</b></span>`);
   }
   if (!usable) L.push(`<span class="down">${esc(PATHS[p.path].name)}s can't use this. Sacrifice it at the altar for magic dust.</span>`);
@@ -379,7 +388,7 @@ function useBagItem(it) {
   const replaceInBag = (old) => { if (old) p.bag[idx] = old; else p.bag.splice(idx, 1); };
   if (!canEquip(it, p.path)) { toast(`${PATHS[p.path].name}s can't use a ${KIND_NAME[it.kind].toLowerCase()}`); sfx('nomana'); return; }
   if (isWeapon(it) || it.kind === 'armor') {
-    const slot = isWeapon(it) ? WEAPONS[it.kind].slot : 'armor';
+    const slot = isWeapon(it) ? slotOf(it.kind, p.path) : 'armor';
     const old = e[slot];
     for (let i = 0; i < it.gems.length; i++) if (!it.gems[i] && old.gems[i]) { it.gems[i] = old.gems[i]; old.gems[i] = null; }
     e[slot] = it; replaceInBag(old); S.focus = `slot:${slot}`;

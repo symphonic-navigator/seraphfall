@@ -11,7 +11,7 @@
 // signature no longer matches: the hero keeps everything they carry and starts that depth afresh.
 // The Archon fight itself is not saved: on the boss depth the Archon starts over.
 import { G } from './state.js';
-import { RUN, bumpId } from './data.js';
+import { RUN, bumpId, isRanged, makeWeapon } from './data.js';
 import { computeStats, setHeroWeapons, spawnChest, spawnPickup } from './entities.js';
 
 export const SAVE = {
@@ -169,6 +169,13 @@ export function restorePlayer(p, sp) {
   if (sp.picks) Object.assign(p.picks, sp.picks);
   if (sp.eq) for (const k of Object.keys(p.eq)) if (k in sp.eq) p.eq[k] = sp.eq[k];
   if (!p.eq.main || !p.eq.off) throw new Error('save has no weapons');
+  // Hunters saved before the quiver (2026-12-19): the bow moves to the weapon hand, the blade into the bag,
+  // and the hero gets a fresh quiver
+  if (p.path === 'bow' && !isRanged(p.eq.main.kind)) {
+    const blade = p.eq.main, bow = p.eq.off.kind === 'bow' ? p.eq.off : makeWeapon('bow', 1, { roll: 1, name: 'Worn Shortbow' });
+    p.eq.main = bow; p.eq.off = makeWeapon('quiver', Math.max(1, bow.il || 1), { roll: 1, name: 'Frayed Quiver' });
+    if (Array.isArray(sp.bag)) sp.bag.push(blade);
+  }
   if (Array.isArray(sp.bag)) p.bag = sp.bag;
   // item ids must stay unique: new loot continues after the highest saved id
   let top = 0;

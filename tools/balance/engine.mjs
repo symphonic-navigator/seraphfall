@@ -14,12 +14,12 @@ import * as THREE from 'three';
 import { G } from '../../js/state.js';
 import {
   DIFFICULTIES, RUN, PLAYER, ENEMIES, MAX_LEVEL, XP_TABLE, MAX_CHAR_LEVEL, TOWN, THOROUGH, LUCK,
-  biomeFor, biomeTier, rand, randi, pick, dustValue, xpMul, rollGambleTier, makeGem, makeLegendaryGem, gemScore, enemyDmgMul,
+  biomeFor, biomeTier, rand, randi, pick, dustValue, xpMul, rollGambleTier, makeGem, makeLegendaryGem, gemScore, enemyDmgMul, slotOf, TRAP,
 } from '../../js/data.js';
 import { generate } from '../../js/dungeon.js';
 import {
   createPlayer, computeStats, spawnEnemiesForLevel, spawnPatrols, spawnEnemy, damageEnemy, damagePlayer,
-  weaponDamage, spellDamage, mainSwingTime, applyLevelChoice, BOSS,
+  weaponDamage, weaponSpeed, spellDamage, mainSwingTime, applyLevelChoice, BOSS,
 } from '../../js/entities.js';
 import { rollModifiers, populateModifiers, hasMod } from '../../js/modifiers.js';
 import { isClassUpgrade } from '../../js/upgrades.js';
@@ -50,7 +50,8 @@ const kiteOf = (p, sk) => {
 };
 
 // odds that an area attack also catches another engaged enemy
-const AREA = { cleave: 0.45, finisher: 0.6, wave: 0.5, pierce: 0.3, triple: 0.45, burst: 0.5, mini: 0.35, nova: 0.9 };
+// multi: chance that each extra Multishot arrow finds another engaged enemy
+const AREA = { cleave: 0.45, finisher: 0.6, wave: 0.5, pierce: 0.3, triple: 0.45, burst: 0.5, mini: 0.35, nova: 0.9, multi: 0.55 };
 const MELEE_SLOTS = 4;   // melee enemies that can hit you at the same time
 const DT = 0.05;         // simulation step (s)
 const WALK = 1.35;       // corridor detour factor over the straight line between rooms
@@ -113,7 +114,7 @@ function autoEquip() {
           slot = worth(e.ring1) <= worth(e.ring2) ? 'ring1' : 'ring2';
         } else if (it.kind === 'amulet') slot = 'amulet';
         else if (it.kind === 'armor') slot = 'armor';
-        else slot = it.kind === 'tome' || it.kind === 'bow' ? 'off' : 'main';
+        else slot = slotOf(it.kind, p.path);
         const old = e[slot];
         // gems move over to the new item where they fit
         if (old?.gems && it.gems) { for (let i = 0; i < Math.min(old.gems.length, it.gems.length); i++) if (!it.gems[i]) { it.gems[i] = old.gems[i]; old.gems[i] = null; } }
@@ -205,7 +206,7 @@ function fight(foes, stats, opts, ambush = false) {
     e._t0 = null;
   }
   const pending = new Set(foes);
-  let t = 0, swingT = 0, combo = 0, comboT = 0, boltT = 0, spellT = 0, novaT = 0, hunt = 0;
+  let t = 0, swingT = 0, combo = 0, comboT = 0, boltT = 0, spellT = 0, novaT = 0, hunt = 0, multiT = 0, trapT = 0;
   const fightStart = stats.t;
   while (true) {
     // enemies that joined mid-fight (brood spawn, summons) fight too
@@ -216,7 +217,7 @@ function fight(foes, stats, opts, ambush = false) {
     t += DT; stats.t += DT; d.fightTime += DT; d.time += DT;
     tickLuck(DT);
     // timers and regeneration
-    p.iframes -= DT; p.healCd -= DT; swingT -= DT; comboT -= DT; boltT -= DT; spellT -= DT; novaT -= DT;
+    p.iframes -= DT; p.healCd -= DT; swingT -= DT; comboT -= DT; boltT -= DT; spellT -= DT; novaT -= DT; multiT -= DT; trapT -= DT;
     p.hp = Math.min(s().maxHp, p.hp + s().regen * DT);
     p.mana = Math.min(s().maxMana, p.mana + s().manaRegen * DT);
     collectPickups(stats, stats.t, sk.orbDelay);
@@ -263,16 +264,33 @@ function fight(foes, stats, opts, ambush = false) {
           }
         }
       } else if (p.path === 'bow') {
+        // bow or crossbow in the weapon hand (main), the quiver passive
         if (boltT <= 0) {
-          boltT = PLAYER.bowCd / s().atkSpd.off;
+          boltT = PLAYER.bowCd / weaponSpeed('main');
           const arrows = s().resonant ? 3 : 1;
           for (let i = 0; i < arrows; i++) {
             const tg = i === 0 ? target : engaged[randi(0, engaged.length - 1)];
             if (Math.random() < (i === 0 ? sk.aim : AREA.triple)) {
-              hit(tg, weaponDamage('off'), 'off');
-              if (s().pierce) splash(tg, AREA.pierce, (o) => hit(o, weaponDamage('off'), 'off'));
+              hit(tg, weaponDamage('main'), 'main');
+              if (s().pierce) splash(tg, AREA.pierce, (o) => hit(o, weaponDamage('main'), 'main'));
             }
           }
+        }
+        // Multishot (X): a fan of weaker arrows whenever two or more foes are in the fight
+        if (multiT <= 0 && engaged.length >= 2) {
+          const ms = PLAYER.multishot, n = ms.arrows + (s().resonant ? 2 : 0), dmg = weaponDamage('main') * ms.dmg;
+          multiT = ms.cd / s().atkSpd.main;
+          for (let i = 0; i < n; i++) {
+            const tg = i === 0 ? target : engaged[randi(0, engaged.length - 1)];
+            if (Math.random() < (i === 0 ? sk.aim : AREA.multi)) hit(tg, dmg, 'main');
+          }
+        }
+        // snare trap (Y): holds the nearest melee foe; it can't reach or hit you meanwhile
+        const free = melee.filter((e) => !e.dead && !(e._snare > t));
+        if (trapT <= 0 && free.length && p.mana >= TRAP.cost + reserve && Math.random() < sk.aim) {
+          p.mana -= TRAP.cost; trapT = TRAP.cd; stats.casts++;
+          const e = free[0], hold = e.named || e.elite || e.keybearer || e.guardian ? TRAP.eliteHold : TRAP.hold;
+          e._snare = t + hold; e._wind = -1;
         }
       } else {
         if (boltT <= 0) {
@@ -286,7 +304,7 @@ function fight(foes, stats, opts, ambush = false) {
         }
       }
       // Mythic Burst: everyone has it; the Mystic leans on it
-      const want = p.path === 'magic' ? engaged.length >= 2 || target.hp > weaponDamage('main') * 4 : engaged.length >= 3;
+      const want = p.path === 'magic' ? engaged.length >= 2 || target.hp > weaponDamage('main') * 4 : p.path === 'bow' ? false : engaged.length >= 3; // the Hunter has no Burst
       if (want && spellT <= 0 && p.mana >= s().spellCost + reserve) {
         p.mana -= s().spellCost; spellT = p.path === 'magic' ? 0.4 : PLAYER.spellCd; stats.casts++;
         if (Math.random() < sk.aim) {
@@ -299,7 +317,7 @@ function fight(foes, stats, opts, ambush = false) {
     // ---- the enemies
     let slots = MELEE_SLOTS;
     for (const e of engaged) {
-      if (e.dead) continue;
+      if (e.dead || e._snare > t) continue; // snared foes neither hit nor take a melee slot
       const k = kindOf(e);
       if (isMeleeKind(k)) { if (slots <= 0) continue; slots--; }
       // affixes that act on their own
@@ -379,7 +397,7 @@ export function sheetDps(seconds = 20) {
     t += DT; swingT -= DT; comboT -= DT; boltT -= DT; spellT -= DT;
     p.mana = Math.min(s.maxMana, p.mana + s.manaRegen * DT);
     if (p.path === 'sword' && swingT <= 0) { combo = comboT > 0 ? (combo + 1) % 3 : 0; const dur = mainSwingTime() * (combo === 2 ? 1.25 : 1); swingT = dur; comboT = dur + 0.4; hit(weaponDamage('main') * (combo === 2 ? 1.8 : 1), 'phys', 'main'); }
-    if (p.path === 'bow' && boltT <= 0) { boltT = PLAYER.bowCd / s.atkSpd.off; hit(weaponDamage('off'), 'phys', 'off'); }
+    if (p.path === 'bow' && boltT <= 0) { boltT = PLAYER.bowCd / weaponSpeed('main'); hit(weaponDamage('main'), 'phys', 'main'); }
     if (p.path === 'magic' && boltT <= 0) { boltT = PLAYER.boltCd / s.atkSpd.main; hit(weaponDamage('main'), 'myth', null); }
     if (p.path === 'magic' && spellT <= 0 && p.mana >= s.spellCost) { p.mana -= s.spellCost; spellT = 0.4; hit(spellDamage(), 'myth', null); }
   }

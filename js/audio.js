@@ -105,7 +105,9 @@ const SAMPLE_KEYS = ['swing', 'swing3', 'hit', 'hitMyth', 'bow', 'arrowHit', 'sp
   // ghost glide (wraiths, Blinking elites)
   'ghostFlicker', 'ghostGlide',
   // breakable crates / barrels and the magic dust they sometimes hold
-  'woodHit', 'woodBreak', 'dustChime'];
+  'woodHit', 'woodBreak', 'dustChime',
+  // the Hunter's snare trap
+  'trapSnap'];
 // per-key gain so frequent sounds don't dominate
 const SAMPLE_GAIN = {
   hit: 0.55, hitMyth: 0.5, pickup: 0.45, arrowHit: 0.5, swing: 0.7, swing3: 0.85, bow: 0.65, enemyShoot: 0.45,
@@ -151,6 +153,8 @@ export function sfx(name) {
     case 'burst': hiss(900, 0.6, 0.45, 0.6, 'lowpass', 0, 200); tone('sine', 220, 40, 0.4, 0.35); tone('sine', 880, 440, 0.3, 0.1); break;
     case 'heal': [523, 659, 784, 1046].forEach((f, i) => tone('sine', f, f * 1.01, 0.35, 0.12, i * 0.06)); break;
     case 'dodge': hiss(700, 0.5, 0.18, 0.3, 'bandpass', 0, 2200); break;
+    case 'trapSet': tone('square', 900, 600, 0.05, 0.12); tone('triangle', 300, 220, 0.08, 0.15, 0.04); break;
+    case 'trapSnap': tone('square', 1400, 300, 0.07, 0.35); hiss(4000, 1.5, 0.12, 0.4, 'highpass'); tone('triangle', 180, 90, 0.15, 0.3); break;
     case 'ghostFlicker': tone('sine', 1400, 1900, 0.3, 0.05); tone('sine', 1430, 1880, 0.3, 0.04, 0.04); break;
     case 'ghostGlide': hiss(500, 0.6, 0.35, 0.28, 'bandpass', 0, 2600); tone('sine', 620, 240, 0.35, 0.07); break;
     case 'hurt': tone('sawtooth', 220, 90, 0.2, 0.25); hiss(800, 0.8, 0.15, 0.3); break;
