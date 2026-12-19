@@ -265,8 +265,9 @@ function sacrifice() {
   onInventoryChanged(); computeStats();
   renderAltar();
 }
-// three identical gems of a bag stack -> one gem of the next tier, for a fixed price in dust
-function fuse(st) {
+// three identical gems of a bag stack -> one gem of the next tier, for a fixed price in dust.
+// Rows: bag stacks with canFuse(it, G.deepest); cost TOWN.fuse[it.t]; result fusedGem(it).
+export function fuseStack(st) {
   const p = G.player, cost = TOWN.fuse[st.t];
   if (!canFuse(st, G.deepest) || !p.bag.includes(st)) return;
   if (G.run.dust < cost) { toast(`You need ✦ ${cost} magic dust for that`); sfx('menu'); return; }
@@ -285,7 +286,7 @@ function fuse(st) {
   renderAltar();
 }
 function gamble() {
-  const row = rows()[A.i]; if (row?.fuse) { fuse(row.fuse); return; }
+  const row = rows()[A.i]; if (row?.fuse) { fuseStack(row.fuse); return; }
   const s = TOWN.stakes[A.i]; if (!s) return;
   if (G.run.dust < s.cost) { toast(`You need ✦ ${s.cost} magic dust for that`); sfx('menu'); return; }
   G.run.dust -= s.cost;
