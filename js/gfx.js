@@ -105,13 +105,18 @@ export function clearParticles() { P.length = 0; }
 // shape: 'circle' {x,z,r} or 'line' {x,z,len,width,angle}
 export function addTelegraph(o) {
   const g = new THREE.Group();
-  const fill = new THREE.Mesh(o.shape === 'line' ? GEO.plane : GEO.circle, new THREE.MeshBasicMaterial({ color: o.color ?? 0xff2a2a, transparent: true, opacity: 0.22, depthWrite: false }));
-  const prog = new THREE.Mesh(o.shape === 'line' ? GEO.plane : GEO.circle, new THREE.MeshBasicMaterial({ color: o.color ?? 0xff2a2a, transparent: true, opacity: 0.45, depthWrite: false }));
+  if (o.shape === 'cone') o.geo = new THREE.CircleGeometry(1, 28, -o.half, o.half * 2).rotateX(-Math.PI / 2);
+  const shapeGeo = o.shape === 'line' ? GEO.plane : o.geo || GEO.circle;
+  const fill = new THREE.Mesh(shapeGeo, new THREE.MeshBasicMaterial({ color: o.color ?? 0xff2a2a, transparent: true, opacity: 0.22, depthWrite: false }));
+  const prog = new THREE.Mesh(shapeGeo, new THREE.MeshBasicMaterial({ color: o.color ?? 0xff2a2a, transparent: true, opacity: 0.45, depthWrite: false }));
   g.add(fill, prog);
   if (o.shape === 'line') {
     fill.scale.set(o.width, 1, o.len); fill.position.z = o.len / 2;
     prog.position.z = 0; prog.scale.set(o.width, 1, 0.001);
     g.rotation.y = o.angle;
+  } else if (o.shape === 'cone') {
+    fill.scale.set(o.r, 1, o.r);
+    g.rotation.y = o.angle - Math.PI / 2;
   } else {
     fill.scale.set(o.r, 1, o.r);
     const rim = new THREE.Mesh(GEO.ring, new THREE.MeshBasicMaterial({ color: o.color ?? 0xff2a2a, transparent: true, opacity: 0.8, depthWrite: false }));
@@ -134,6 +139,7 @@ export function updateTelegraphs(dt) {
       if (!t.dead && t.onFire) t.onFire(t);
       G.scene.remove(t.group);
       t.group.traverse((m) => m.material && m.material.dispose());
+      if (t.geo) t.geo.dispose();
       G.telegraphs.splice(i, 1);
     }
   }

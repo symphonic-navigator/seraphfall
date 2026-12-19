@@ -15,7 +15,7 @@ export function setVol(k, v) {
 export const AudioState = { unlocked: false, muted: false };
 
 export function initAudio() {
-  for (const name of ['cellar', 'hell', 'heaven', 'town']) {
+  for (const name of ['cellar', 'hell', 'heaven', 'town', 'boss', 'bossdark']) {
     const a = new Audio(`music/${name}.mp3`);
     a.loop = true; a.preload = 'auto'; a.volume = 0;
     tracks[name] = { el: a, vol: 0, target: 0 };
@@ -47,10 +47,15 @@ export function setTrack(name) {
 
 export function toggleMute() { AudioState.muted = !AudioState.muted; if (master) master.gain.value = AudioState.muted ? 0 : 0.7; }
 
+// silence the music for a moment (the Archon's tell before its worst attacks)
+let duckT = 0, duckK = 1;
+export function duckMusic(sec) { duckT = Math.max(duckT, sec); }
 export function updateAudio(dt) {
+  duckT -= dt;
+  duckK += ((duckT > 0 ? 0 : 1) - duckK) * Math.min(1, dt * (duckT > 0 ? 14 : 1.5));
   for (const t of Object.values(tracks)) {
     t.vol += Math.sign(t.target - t.vol) * Math.min(Math.abs(t.target - t.vol), dt * 0.6);
-    t.el.volume = Math.max(0, Math.min(1, t.vol * VOL.music * (AudioState.muted ? 0 : 1)));
+    t.el.volume = Math.max(0, Math.min(1, t.vol * VOL.music * duckK * (AudioState.muted ? 0 : 1)));
     if (t.vol <= 0.001 && t.target === 0 && !t.el.paused) t.el.pause();
   }
   if (ctx) AudioState.unlocked = ctx.state === 'running';
@@ -90,11 +95,13 @@ function hiss(freq, q, dur, vol, type = 'bandpass', delay = 0, f1) {
 
 // ------------------------------------------------------------- sampled SFX (ElevenLabs), synth as fallback
 const SAMPLE_KEYS = ['swing', 'swing3', 'hit', 'hitMyth', 'bow', 'arrowHit', 'spell', 'burst', 'heal', 'dodge', 'hurt',
-  'enemyDie', 'enemyShoot', 'slam', 'pickup', 'loot', 'key', 'door', 'chest', 'cleanse', 'stairs', 'bossRoar', 'bossShot'];
+  'enemyDie', 'enemyShoot', 'slam', 'pickup', 'loot', 'key', 'door', 'chest', 'cleanse', 'stairs', 'bossRoar', 'bossShot',
+  // the Archon (horror edition)
+  'porcelain', 'scream', 'choirInhale', 'crawl', 'wingTear', 'heartbeat', 'thanks'];
 // per-key gain so frequent sounds don't dominate
 const SAMPLE_GAIN = {
   hit: 0.55, hitMyth: 0.5, pickup: 0.45, arrowHit: 0.5, swing: 0.7, swing3: 0.85, bow: 0.65, enemyShoot: 0.45,
-  bossShot: 0.35, dodge: 0.6, enemyDie: 0.6, loot: 0.6, hurt: 0.8, slam: 0.9, burst: 0.8, spell: 0.7,
+  bossShot: 0.35, thanks: 1.4, scream: 0.9, crawl: 0.8, dodge: 0.6, enemyDie: 0.6, loot: 0.6, hurt: 0.8, slam: 0.9, burst: 0.8, spell: 0.7,
 };
 const buffers = {};
 let samplesRequested = false;
@@ -110,7 +117,7 @@ function loadSamples() {
 function playSample(name) {
   const b = buffers[name]; if (!b) return false;
   const src = ctx.createBufferSource(); src.buffer = b;
-  src.playbackRate.value = 0.93 + Math.random() * 0.14;
+  src.playbackRate.value = name === 'thanks' ? 1 : 0.93 + Math.random() * 0.14;
   const g = ctx.createGain(); g.gain.value = SAMPLE_GAIN[name] ?? 0.75;
   src.connect(g); g.connect(sfxBus); src.start();
   return true;

@@ -2,12 +2,12 @@
 // is guarded by one, and a few roam the main halls from depth 2 on. They drop better loot.
 import * as THREE from 'three';
 import { G } from './state.js';
-import { rand, randi, pick, rollEnemyType, rollLoot, biomeFor } from './data.js';
+import { rand, randi, pick, rollEnemyType, rollLoot, biomeFor, lootLevel, MAX_CHAR_LEVEL } from './data.js';
 import { freeAt, lineClear } from './dungeon.js';
 import { GEO, basicC, spawnParticles, flashRing } from './gfx.js';
 import { sfx } from './audio.js';
 import { toast, dmgNum } from './ui.js';
-import { spawnEnemy, spawnPickup, spawnProj, damagePlayer, randomRoomSpot } from './entities.js';
+import { spawnEnemy, spawnPickup, spawnProj, damagePlayer, randomRoomSpot, isThorough, gainXp } from './entities.js';
 
 // ---------------------------------------------------------------- tuning
 export const ELITES = {
@@ -48,14 +48,15 @@ const NAMES = {
 // Called once per depth after the regular enemies are placed.
 export function spawnElites(map) {
   const used = new Set();
+  const count = () => { G.run.eliteTotal = (G.run.eliteTotal || 0) + 1; }; // run-wide, for the level-4 gate
   for (const r of map.rooms) if (r.side) {
     const pos = randomRoomSpot(r, 1.5) || { x: r.cx - 0.5, z: r.cy - 0.5 };
-    makeElite(pos.x, pos.z, r, map.L, used);
+    makeElite(pos.x, pos.z, r, map.L, used); count();
   }
   const halls = map.rooms.filter((r) => !r.start && !r.stairs && !r.boss && !r.branch && r.id !== map.keyRoom);
   for (let i = 0; i < ELITES.roaming(map.L) && halls.length; i++) {
     const r = halls.splice(randi(0, halls.length - 1), 1)[0];
-    const pos = randomRoomSpot(r, 2); if (pos) makeElite(pos.x, pos.z, r, map.L, used);
+    const pos = randomRoomSpot(r, 2); if (pos) { makeElite(pos.x, pos.z, r, map.L, used); count(); }
   }
 }
 
@@ -190,11 +191,15 @@ export function onEliteDeath(e) {
     sfx('burst');
   }
   const n = randi(...ELITES.loot);
-  for (let i = 0; i < n; i++) spawnPickup('item', e.pos.x + rand(-0.7, 0.7), e.pos.z + rand(-0.7, 0.7), rollLoot(G.level + 1, p.path));
+  for (let i = 0; i < n; i++) spawnPickup('item', e.pos.x + rand(-0.7, 0.7), e.pos.z + rand(-0.7, 0.7), rollLoot(lootLevel(G.level) + 1, p.path));
   spawnPickup('hp', e.pos.x, e.pos.z);
   spawnParticles(e.pos.x, 1, e.pos.z, 40, [0xc070ff, 0xffffff, 0xffd860], { speed: 5, up: 5, life: 1 });
   G.shake = Math.max(G.shake || 0, 0.35);
   G.run.elites = (G.run.elites || 0) + 1;
   dmgNum({ x: e.pos.x, z: e.pos.z }, 'Slain!', '#d8a0ff', true);
   toast(`${e.name} has fallen`, 'gold');
+  if (isThorough()) {
+    setTimeout(() => toast(p.lvl + p.levelUps < MAX_CHAR_LEVEL ? 'Every elite so far has fallen. Level 4 is within reach.' : 'Every elite so far has fallen.', 'gold'), 1200);
+    gainXp(0); // a held-back level 4 comes through now
+  }
 }

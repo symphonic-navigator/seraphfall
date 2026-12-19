@@ -1,7 +1,7 @@
 // Gamepad-first inventory: a paper doll with sockets, a filterable bag grid, spatial d-pad navigation
 // and context-sensitive button hints.
 import { G } from './state.js';
-import { GEMS, PATHS, PLAYER, GEM_NUMERALS, GEM_TIERS, WEAPONS, isWeapon, canEquip } from './data.js';
+import { GEMS, PATHS, PLAYER, GEM_NUMERALS, GEM_TIERS, WEAPONS, isWeapon, canEquip, gemPower, RUN } from './data.js';
 import { computeStats, spellDamage, weaponDamage, weaponSpeed, dropItem } from './entities.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
@@ -41,7 +41,7 @@ function sockets() {
   return out;
 }
 // what a gem does in a given slot: weapon, armor or spellbook
-const gemText = (g, slot) => (slot === 'armor' ? GEMS[g.gem].a(g.t) : G.player.eq[slot]?.kind === 'tome' ? GEMS[g.gem].b(g.t) : GEMS[g.gem].w(g.t));
+const gemText = (g, slot) => (slot === 'armor' ? GEMS[g.gem].a(gemPower(g)) : G.player.eq[slot]?.kind === 'tome' ? GEMS[g.gem].b(gemPower(g)) : GEMS[g.gem].w(gemPower(g)));
 const dps = (it) => it.dmg * (WEAPONS[it.kind]?.spd ?? 1);
 const XP_NEXT = (p) => [0, 550, 1800, 3900][p.lvl];
 const S = { filter: 0, focus: 'slot:armor', mode: 'browse', pending: null };
@@ -206,9 +206,10 @@ function describe(it, equipped) {
   } else if (it.kind === 'gem') {
     const g = GEMS[it.gem];
     L.push(`Tier <b>${GEM_NUMERALS[it.t - 1]}</b> · ${GEM_TIERS[it.t - 1]}`);
-    L.push(`In a weapon: <b>${g.w(it.t)}</b>`);
-    L.push(`In armor: <b>${g.a(it.t)}</b>`);
-    if (p.path === 'magic') L.push(`In a spellbook: <b>${g.b(it.t)}</b>`);
+    L.push(`In a weapon: <b>${g.w(gemPower(it))}</b>`);
+    L.push(`In armor: <b>${g.a(gemPower(it))}</b>`);
+    if (p.path === 'magic') L.push(`In a spellbook: <b>${g.b(gemPower(it))}</b>`);
+    if (it.t >= 4) L.push(RUN.diff.awaken ? `<span class="up">Awakened by ${RUN.diff.name}: ${RUN.diff.awaken === 1 ? 'one tier' : `${RUN.diff.awaken} tiers`} stronger</span>` : '<span class="muted">Dormant: awakens on Nightmare and Judgement</span>');
   }
   if (equipped && it.gems && it.gems.some(Boolean)) {
     const slot = isWeapon(it) ? WEAPONS[it.kind].slot : 'armor';

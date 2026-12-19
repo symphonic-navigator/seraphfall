@@ -3,7 +3,7 @@
 // and never changes the start -> key -> exit route.
 import * as THREE from 'three';
 import { G } from './state.js';
-import { rand, randi, pick, rollLoot } from './data.js';
+import { rand, randi, pick, rollLoot, lootLevel } from './data.js';
 import { T } from './dungeon.js';
 import { GEO, part, basicC, spawnParticles, flashRing } from './gfx.js';
 import { sfx } from './audio.js';
@@ -232,7 +232,7 @@ function breakCrack(c) {
   G.run.secrets = (G.run.secrets || 0) + 1;
   // the treasure: a chest, a better item and some magic dust
   spawnChest(room);
-  spawnPickup('item', room.cx - 0.5 + rand(-1, 1), room.cy - 0.5 + rand(-1, 1), rollLoot(G.level + 1, G.player.path));
+  spawnPickup('item', room.cx - 0.5 + rand(-1, 1), room.cy - 0.5 + rand(-1, 1), rollLoot(lootLevel(G.level) + 1, G.player.path));
   const dust = randi(...BRANCHES.secretDust) * map.L;
   G.run.dust = (G.run.dust || 0) + dust;
   setTimeout(() => toast(`+${dust} magic dust`, 'gold'), 900);

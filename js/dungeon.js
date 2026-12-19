@@ -151,7 +151,9 @@ function tryGenerate(L) {
     if (r.id === start || r.w < 9 || r.h < 9) continue;
     const n = r.boss ? 4 : randi(1, 3);
     const spots = r.boss
-      ? [[r.x + 4, r.y + 4], [r.x + r.w - 5, r.y + 4], [r.x + 4, r.y + r.h - 5], [r.x + r.w - 5, r.y + r.h - 5]]
+      // the Archon's sanctum: eight pillars, cover from its Gaze
+      ? [[r.x + 4, r.y + 4], [r.x + r.w - 5, r.y + 4], [r.x + 4, r.y + r.h - 5], [r.x + r.w - 5, r.y + r.h - 5],
+        [Math.floor(r.cx), r.y + 3], [Math.floor(r.cx), r.y + r.h - 4], [r.x + 3, Math.floor(r.cy) - 2], [r.x + r.w - 4, Math.floor(r.cy) + 2]]
       : Array.from({ length: n }, () => [randi(r.x + 2, r.x + r.w - 3), randi(r.y + 2, r.y + r.h - 3)]);
     for (const [x, y] of spots) {
       if (Math.abs(x - r.cx) < 2 && Math.abs(y - r.cy) < 2) continue;
