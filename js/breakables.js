@@ -11,7 +11,7 @@ import { dmgNum } from './ui.js';
 import { shotHits } from './screenhit.js';
 
 export const BREAK = {
-  hp: { crate: 2, barrel: 2 },   // a normal hit deals 1, finishers / axe / spells 2: "one or two hits"
+  hp: { crate: 1, barrel: 1 },   // any hit breaks them (Chris, 2026-12-19); hits deal 1, finishers / axe / spells 2
   radius: { crate: 0.45, barrel: 0.36 },
   height: { crate: 0.7, barrel: 0.8 },
   hitImmune: 0.15,               // seconds a prop ignores further hits (piercing waves, multi-hits)
