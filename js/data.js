@@ -191,7 +191,7 @@ export const xpMul = (L) => 1 + 0.25 * (L - 1);
 // Start at level 1. XP_TABLE[n] = total XP needed for level n + 1. Eight levels (Chris, 2026-12-19): a thorough
 // hero reaches level 8 around the middle of hell (late depth 5 / early depth 6), roughly one level per depth
 // before that: level 2 during depth 1, 3 at the end of depth 2, 4 in depth 3, 5 in depth 4, 6 and 7 in depth 5.
-// Yardstick: the kill XP per depth in the balance simulator (tools/balance, report section 4). ADR 0022.
+// Yardstick: the kill XP per depth in the balance simulator (tools/balance, report section 4). ADR 0024.
 export const XP_TABLE = [0, 550, 1700, 3300, 5300, 7300, 9300, 11500];
 export const MAX_CHAR_LEVEL = 8;
 

@@ -107,7 +107,7 @@ P();
 // ---------------------------------------------------------------- 4. levels
 P('## 4. Character levels against the XP curve');
 P();
-P(`Design intent (data.js, ADR 0022): one level per depth, level ${MAX_CHAR_LEVEL} around the middle of hell (late depth 5 / early depth 6), the top level only once every named elite so far has fallen.`);
+P(`Design intent (data.js, ADR 0024): one level per depth, level ${MAX_CHAR_LEVEL} around the middle of hell (late depth 5 / early depth 6), the top level only once every named elite so far has fallen.`);
 P();
 const lv = [];
 for (const path of PATHS) for (const route of ['thorough', 'rush']) {
