@@ -94,10 +94,13 @@ export function makeHero(path, hero = null) {
   gear.orb.position.set(-0.3, 1.0, 0.35); body.add(gear.orb);
   gear.tome.position.set(-0.34, 0.62, 0.05); gear.tome.rotation.set(0, 0.3, 0.15); body.add(gear.tome); // at the left hip
   gear.quiver.position.set(0.14, 0.9, -0.3); gear.quiver.rotation.set(-0.15, 0, -0.45); body.add(gear.quiver); // on the back
-  gear.shield.position.set(-0.4, 0.78, 0.12); gear.shield.rotation.set(0, -0.55, 0); gear.shield.scale.setScalar(0.85); body.add(gear.shield); // on the left arm
-  gear.setWeapons('sword', 'bow');
+  // shield on the left forearm (the Blade's off hand, ADR 0013): the holder's face looks out along -x, turned
+  // a little forward; entities.js swings the holder to the front for the Shield Charge (shieldRest)
+  const shield = new THREE.Group(); shield.position.set(-0.42, 0.74, 0.08); shield.rotation.y = 0.45; body.add(shield);
+  gear.shield.rotation.y = -Math.PI / 2; gear.shield.scale.setScalar(0.8); shield.add(gear.shield);
+  gear.setWeapons('sword', 'shield');
   g.scale.setScalar(1.15);
-  return { group: g, body, arm, sword: gear.sword, bow: gear.bow, orb: gear.orb, shield: gear.shield, cape, setWeapons: gear.setWeapons };
+  return { group: g, body, arm, sword: gear.sword, bow: gear.bow, orb: gear.orb, cape, shield, shieldRest: { y: 0.45, z: 0.08 }, setWeapons: gear.setWeapons };
 }
 
 // archetype: swarmer | warrior | caster | brute | shade
