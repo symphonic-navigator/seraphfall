@@ -2,7 +2,7 @@
 // items outside the chosen category, spatial d-pad navigation
 // and context-sensitive button hints.
 import { G } from './state.js';
-import { GEMS, PATHS, PLAYER, GEM_NUMERALS, GEM_TIERS, WEAPONS, isWeapon, canEquip, gemPower, gemScore, gemEffect, gemName, LEGENDARY, RUN, XP_TABLE, slotOf, isPassive, isRanged } from './data.js';
+import { GEMS, PATHS, PLAYER, GEM_NUMERALS, GEM_TIERS, WEAPONS, isWeapon, canEquip, gemPower, gemScore, gemEffect, gemName, gemSwapDelta, LEGENDARY, RUN, XP_TABLE, slotOf, isPassive, isRanged } from './data.js';
 import { computeStats, spellDamage, weaponDamage, weaponSpeed, dropItem } from './entities.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
@@ -43,7 +43,17 @@ function sockets() {
 }
 // what a gem does in a given slot: weapon, armor or spellbook
 // quiver gems work like bow gems, shield gems like armor gems
-const gemText = (g, slot) => gemEffect(g, slot === 'armor' || G.player.eq[slot]?.kind === 'shield' ? 'a' : G.player.eq[slot]?.kind === 'tome' ? 'b' : 'w');
+const sockKind = (slot) => (slot === 'armor' || G.player.eq[slot]?.kind === 'shield' ? 'a' : G.player.eq[slot]?.kind === 'tome' ? 'b' : 'w');
+const gemText = (g, slot) => gemEffect(g, sockKind(slot));
+// Diablo-style comparison: what changes, stat by stat, when gem `g` goes into socket `s` ({ k, i }).
+// Gains first (green), losses after (red); a legendary gem lists both of its colours.
+const swapLines = (g, s) => gemSwapDelta(G.player.eq[s.k].gems[s.i], g, sockKind(s.k));
+const deltaChips = (ds) => (ds.length ? ds.map((x) => `<span class="${x.sign > 0 ? 'up' : 'down'}">${esc(x.text)}</span>`).join('<span class="muted"> · </span>') : '<span class="muted">no change</span>');
+// net gem power (tier, awakening and the legendary split in one number) before -> after
+function powerLine(cur, g) {
+  const a = Math.round(gemScore(cur) * 100) / 100, b = Math.round(gemScore(g) * 100) / 100, d = Math.round((b - a) * 100) / 100;
+  return `<span class="muted">Gem power ${a} → ${b}</span> <span class="${d > 0 ? 'up' : d < 0 ? 'down' : 'muted'}">(${d > 0 ? '+' : ''}${d})</span>`;
+}
 // css colours of a gem: legendary gems carry a second colour
 const gemStyle = (g) => `--c:${GEMS[g.gem].css};--c2:${GEMS[g.gem2 ?? g.gem].css}`;
 const dps = (it) => it.dmg * (WEAPONS[it.kind]?.spd ?? 1);
@@ -308,6 +318,23 @@ function describe(it, equipped) {
     L.push(`In armor${p.path === 'sword' ? ' or a shield' : ''}: <b>${gemEffect(it, 'a')}</b>`);
     if (p.path === 'magic') L.push(`In a spellbook: <b>${gemEffect(it, 'b')}</b>`);
     if (!equipped) { const dl = deltaLine(it); if (dl.text) L.push(`<span class="${dl.cls}">${esc(dl.text)}</span>`); }
+    if (!equipped) {
+      // one row per socket; sockets of the same item with the same outcome (e.g. two empty ones) share a row.
+      // The socket with the biggest gain in gem power is starred.
+      const rows = [];
+      let bestGain = 0, best = null;
+      for (const s of sockets()) {
+        const cur = e[s.k].gems[s.i], chips = deltaChips(swapLines(it, s)), gain = gemScore(it) - gemScore(cur);
+        const row = rows.find((r) => r.k === s.k && r.chips === chips);
+        if (row) row.labels.push(s.label); else rows.push({ k: s.k, chips, cur, gain, labels: [s.label] });
+      }
+      for (const r of rows) if (r.gain > bestGain + 1e-9) { bestGain = r.gain; best = r; }
+      L.push('<span class="muted gcmphead">If socketed, per socket:</span>');
+      for (const r of rows) {
+        const label = r.labels.length > 1 ? `${r.labels[0]}, ${r.labels.slice(1).map((l) => l.split(' ').pop()).join(', ')}` : r.labels[0];
+        L.push(`<span class="gcmp${r === best ? ' best' : ''}"><span class="sock mini ${r.cur ? `full t${r.cur.t}${r.cur.gem2 ? ' leg' : ''}` : ''}" ${r.cur ? `style="${gemStyle(r.cur)}"` : ''}></span><b>${esc(label)}${r === best ? ' ★' : ''}</b> ${r.chips}</span>`);
+      }
+    }
     if (it.t >= 4) L.push(RUN.diff.awaken ? `<span class="up">Awakened by ${RUN.diff.name}: ${RUN.diff.awaken === 1 ? 'one tier' : `${RUN.diff.awaken} tiers`} stronger</span>` : '<span class="muted">Dormant: awakens on Nightmare and Judgement</span>');
   }
   if (equipped && it.gems && it.gems.some(Boolean)) {
@@ -325,8 +352,11 @@ function renderDetail() {
     const g = S.pending;
     if (f.kind === 'sock') {
       const where = sockets().find((s) => s.k === f.slot && s.i === f.i).label;
-      html = `<h4>Socket ${esc(g.name)} (${GEM_NUMERALS[g.t - 1]}) into ${where}</h4><div><b>${gemText(g, f.slot)}</b></div>` +
-        (f.gem ? `<div class="${gemScore(f.gem) >= gemScore(g) ? 'down' : 'muted'}">Replaces and destroys ${esc(f.gem.name)} (tier ${GEM_NUMERALS[f.gem.t - 1]}: ${gemText(f.gem, f.slot)})${gemScore(f.gem) > gemScore(g) ? ' — a stronger gem!' : gemScore(f.gem) === gemScore(g) ? ' — just as strong' : ''}</div>` : '<div class="muted">Empty socket</div>');
+      const ds = swapLines(g, { k: f.slot, i: f.i });
+      html = `<h4>Socket ${esc(g.name)} (${GEM_NUMERALS[g.t - 1]}) into ${where}</h4>` +
+        (f.gem ? `<div class="${gemScore(f.gem) >= gemScore(g) ? 'down' : 'muted'}">Replaces and destroys ${esc(f.gem.name)} (tier ${GEM_NUMERALS[f.gem.t - 1]}: ${gemText(f.gem, f.slot)})${gemScore(f.gem) > gemScore(g) ? ' — a stronger gem!' : gemScore(f.gem) === gemScore(g) ? ' — just as strong' : ''}</div>` : '<div class="muted">Empty socket</div>') +
+        `<div class="gdelta">${ds.length ? ds.map((x) => `<div class="${x.sign > 0 ? 'up' : 'down'}">${x.sign > 0 ? '▲' : '▼'} ${esc(x.text)}</div>`).join('') : '<div class="muted">No change</div>'}</div>` +
+        `<div>${powerLine(f.gem, g)}</div>`;
     }
   } else if (S.mode === 'ring') {
     const it = S.pending;

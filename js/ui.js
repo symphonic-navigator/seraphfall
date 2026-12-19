@@ -239,9 +239,12 @@ export function updateMinimap(dt, force) {
     c.fillRect(x * S, y * S, S + 0.2, S + 0.2);
   }
   const sp = map.rooms[map.stairs], sd = map.stairsDown;
+  const exitCol = map.isBoss ? '#d040ff' : '#6af0ff';
+  let exit = null;
   if (!map.isTown && rev[Math.floor(sp.cy) * W + Math.floor(sp.cx)]) {
     const mx = sd ? sd.x : sp.cx, mz = sd ? sd.z - 1 : sp.cy;
-    c.fillStyle = map.isBoss ? '#d040ff' : '#6af0ff'; c.beginPath(); c.arc(mx * S, mz * S, 3.5, 0, 7); c.fill();
+    exit = { x: mx, z: mz };
+    c.fillStyle = exitCol; c.beginPath(); c.arc(mx * S, mz * S, 3.5, 0, 7); c.fill();
   }
   // the stairs up: a pale triangle pointing up
   const su = map.stairsUp;
@@ -254,6 +257,30 @@ export function updateMinimap(dt, force) {
   c.fillStyle = '#ffffff'; c.strokeStyle = '#000'; c.lineWidth = 1.5;
   c.beginPath(); c.arc(p.pos.x * S, p.pos.z * S, 3.5, 0, 7); c.fill(); c.stroke();
   c.restore();
+  // once the way down has been seen, an arrow on the rim points to it while it lies outside the window
+  if (exit) exitArrow(c, (exit.x - ox) * S, (exit.z - oz) * S, (p.pos.x - ox) * S, (p.pos.z - oz) * S, exitCol);
+}
+
+// Minimap rim arrow (see docs/adr/0015-minimap-exit-arrow.md). Pure geometry, exported for the smoke test.
+export const MM_ARROW = { inset: 9, size: 8 };
+export function rimArrowPos(tx, ty, fx, fy, w, h, inset = MM_ARROW.inset) {
+  if (tx >= inset && ty >= inset && tx <= w - inset && ty <= h - inset) return null;  // on the map already
+  fx = Math.max(inset, Math.min(w - inset, fx)); fy = Math.max(inset, Math.min(h - inset, fy));  // hero hugging the map edge
+  const dx = tx - fx, dy = ty - fy; if (!dx && !dy) return null;
+  // walk from the hero towards the target until the ray meets the inset rim
+  let k = Infinity;
+  if (dx > 0) k = Math.min(k, (w - inset - fx) / dx); else if (dx < 0) k = Math.min(k, (inset - fx) / dx);
+  if (dy > 0) k = Math.min(k, (h - inset - fy) / dy); else if (dy < 0) k = Math.min(k, (inset - fy) / dy);
+  k = Math.max(0, Math.min(1, k));
+  return { x: fx + dx * k, y: fy + dy * k, a: Math.atan2(dy, dx) };
+}
+function exitArrow(c, tx, ty, fx, fy, col) {
+  const at = rimArrowPos(tx, ty, fx, fy, c.canvas.width, c.canvas.height); if (!at) return;
+  const s = MM_ARROW.size, pulse = 0.7 + 0.3 * Math.sin(performance.now() / 260);
+  c.save(); c.translate(at.x, at.y); c.rotate(at.a);
+  c.globalAlpha = pulse; c.fillStyle = col; c.strokeStyle = '#000'; c.lineWidth = 1.5; c.lineJoin = 'round';
+  c.beginPath(); c.moveTo(s, 0); c.lineTo(-s * 0.8, s * 0.75); c.lineTo(-s * 0.35, 0); c.lineTo(-s * 0.8, -s * 0.75); c.closePath();
+  c.stroke(); c.fill(); c.restore();
 }
 
 // ---------------------------------------------------------------- inventory (see inventory.js)
