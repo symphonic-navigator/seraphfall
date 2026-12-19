@@ -48,11 +48,21 @@ function load(url, srgb, repeat) {
 }
 
 /** Texture pair for a surface, e.g. ('cellar', 'floor', 'a'). `repeat` [u, v] is for mesh-UV use. */
-export function surfaceTextures(set, kind, variant = 'a', repeat = null) {
+export function surfaceTextures(set, kind, variant = 'a', repeat = null, glow = false) {
   const v = (kind === 'floor' || kind === 'wall') && (urlTex === 'a' || urlTex === 'b') ? urlTex : variant;
   const p = `${BASE}/${set}/${kind}_${v}`;
-  return { map: load(`${p}.jpg`, true, repeat), normalMap: load(`${p}_n.jpg`, false, repeat) };
+  const t = { map: load(`${p}.jpg`, true, repeat), normalMap: load(`${p}_n.jpg`, false, repeat) };
+  if (glow) t.emissiveMap = load(`${p}_e.jpg`, true, repeat); // lava mask (tools/textures/glow_mask.py)
+  return t;
 }
+
+// ---------------------------------------------------------------- burning glow (hell depths)
+// Lava seams pulse in slow waves that roll across the floor, with a faster flicker on top.
+// Brightness range and colour live here; which depths glow is `tex.glow` in js/data.js.
+export const GLOW = { color: 0xff5a18, min: 0.35, max: 1.35, speed: 1.0 };
+const glowTime = { value: 0 };
+/** Advance the glow animation; call once per frame with the game time in seconds. */
+export function tickTextures(t) { glowTime.value = t * GLOW.speed; }
 
 /**
  * Put a surface texture on a material and switch it to world-space UVs:
@@ -62,6 +72,8 @@ export function surfaceTextures(set, kind, variant = 'a', repeat = null) {
 export function applySurface(mat, tex, flatColor, uvScale = UV_SCALE) {
   mat.map = tex.map;
   mat.normalMap = tex.normalMap;
+  const glow = !!tex.emissiveMap;
+  if (glow) { mat.emissiveMap = tex.emissiveMap; mat.emissive.set(GLOW.color); mat.emissiveIntensity = 1; }
   mat.normalScale.set(0.9, 0.9);
   mat.userData.flatColor = flatColor;
   mat.onBeforeCompile = (sh) => {
@@ -82,9 +94,22 @@ export function applySurface(mat, tex, flatColor, uvScale = UV_SCALE) {
         #ifdef USE_NORMALMAP
           vNormalMapUv = wuv;
         #endif
+        ${glow ? 'vEmissiveMapUv = wuv; vGlowWp = wp.xyz;' : ''}
+      }`);
+    if (!glow) return;
+    sh.uniforms.uGlowT = glowTime;
+    sh.vertexShader = 'varying vec3 vGlowWp;\n' + sh.vertexShader;
+    sh.fragmentShader = 'varying vec3 vGlowWp;\nuniform float uGlowT;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      {
+        vec3 p = vGlowWp;
+        float wave = 0.5 + 0.5 * sin(uGlowT * 1.1 + p.x * 0.55 + p.z * 0.35);          // slow swell rolling across the room
+        float ripple = 0.5 + 0.5 * sin(uGlowT * 2.7 - p.x * 1.9 + p.z * 1.3 + p.y * 2.0); // finer, faster ripple
+        float flick = 0.85 + 0.15 * sin(uGlowT * 11.0 + p.x * 7.3 + p.z * 5.1);           // ember flicker
+        float k = mix(${GLOW.min.toFixed(2)}, ${GLOW.max.toFixed(2)}, wave * 0.65 + ripple * 0.35) * flick;
+        totalEmissiveRadiance *= k;
       }`);
   };
-  mat.customProgramCacheKey = () => `worldUV${uvScale}`;
+  mat.customProgramCacheKey = () => `worldUV${uvScale}${glow ? 'glow' : ''}`;
   mat.needsUpdate = true;
   mats.add(mat);
   return mat;
@@ -111,13 +136,13 @@ const propCache = new Map();
  * - uv:    'world' (default, scale = repeats per world unit) or 'mesh' (repeat = [u, v] on the mesh UVs)
  * Cached and never disposed, like toonC.
  */
-export function texMat(set, kind, { color = 0xffffff, flat = color, uv = 'world', scale = 0.5, repeat = [1, 1], emissive = 0, ei = 0, shared = true } = {}) {
+export function texMat(set, kind, { color = 0xffffff, flat = color, uv = 'world', scale = 0.5, repeat = [1, 1], emissive = 0, ei = 0, shared = true, variant = 'a' } = {}) {
   if (!texturesEnabled) return toonC(flat, emissive, ei);
-  const key = [set, kind, color, flat, uv, scale, repeat, emissive, ei].join('|');
+  const key = [set, kind, variant, color, flat, uv, scale, repeat, emissive, ei].join('|');
   if (shared && propCache.has(key)) return propCache.get(key);
   const m = toon(color, emissive ? { emissive, emissiveIntensity: ei } : {});
-  if (uv === 'mesh') applyMeshUV(m, surfaceTextures(set, kind, 'a', repeat), flat);
-  else applySurface(m, surfaceTextures(set, kind, 'a'), flat, scale);
+  if (uv === 'mesh') applyMeshUV(m, surfaceTextures(set, kind, variant, repeat), flat);
+  else applySurface(m, surfaceTextures(set, kind, variant), flat, scale);
   if (shared) propCache.set(key, m);
   return m;
 }

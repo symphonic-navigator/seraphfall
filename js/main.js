@@ -8,7 +8,7 @@ import { initBackdrop, resizeBackdrop, updateBackdrop, forceShadow } from './bac
 import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN, LEVEL_CHOICES, makeWeapon, makeArmor, makeJewel, makeGem, makeLegendaryGem, bagAdd, DIFFICULTIES, RUN, unlockedTier, unlockTier, lootLevel, HERO_ORDER, heroName, LOOT_CAP } from './data.js';
 import { STAIRS } from './stairs.js';
 import { generate, buildLevel, computeFlow, roomAt, W, H, makeCrate, makeBarrel } from './dungeon.js';
-import { forgetSurface } from './textures.js';
+import { forgetSurface, tickTextures } from './textures.js';
 import { updateBranches } from './branches.js';
 import { updateBreakables, registerBreakable } from './breakables.js';
 import { updateTraps } from './trap.js';
@@ -777,6 +777,7 @@ function updatePlay(dt) {
   let gdt = dt;
   if (G.hitstop > 0) { G.hitstop -= dt; gdt = dt * 0.15; }
   G.time += gdt;
+  tickTextures(G.time);
   const inTown = G.map.isTown;
   if (inTown && townInteract()) In.pressed.attack = false;
   if (!inTown) $('prompt').classList.remove('show');

@@ -41,3 +41,19 @@ Props use `texMat(set, kind, opts)` from `js/textures.js`: a cached textured too
 2. `uv run tools/textures/process.py <raw_dir> assets/textures` blends the wrap seams, downsizes to 1024² and writes the normal maps. Raw files are named `<biome>_<floor|wall>_<variant>.png`.
 
 Forest and root-hollow tiles: 5 more Higgsfield `nano_banana_3` 2K renders (2026-12-19, 3.75 credits); `forest/wall_b` and `roots/cap_a` are copies (undergrowth, root wall).
+
+## Variants per depth (Chris, 2026-12-19)
+
+| Depth | Floor | Wall | Glow |
+|---|---|---|---|
+| 3 The Cellars | A | A | – |
+| 4 The Smouldering Cellars | B | A | – |
+| 5 The Burning Deep | A | A | yes |
+| 6 The Threshold of Light | B | B | yes |
+| 7–8 The Shattered Heavens | B | B | – |
+
+Set in `BIOMES.*.tex` and `BLEED_BIOMES[4|6].tex` in `js/data.js`.
+
+## Burning glow (hell depths)
+
+`tex.glow: true` loads `<kind>_<variant>_e.jpg`, an emissive mask of the lava seams made by `uv run tools/textures/glow_mask.py <texture.jpg>`. The shader in `js/textures.js` lets the glow swell in slow waves that roll across the room, with a finer ripple and an ember flicker on top. Strength and colour: `GLOW` in `js/textures.js` (`min`/`max` intensity, `speed`).

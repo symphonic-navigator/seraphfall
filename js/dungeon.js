@@ -322,8 +322,8 @@ export function buildLevel(map) {
     if (textured) {
       // heaven's cap texture is grey engraved metal: the palette (violet -> gold) tints it as before
       applySurface(m.cap, surfaceTextures(biome.tex.set ?? biome.id, 'cap', 'a'), capFlat, 0.5);
-      applySurface(m.floor, surfaceTextures(biome.tex.set ?? biome.id, 'floor', biome.tex.floor), fFlat);
-      applySurface(m.wall, surfaceTextures(biome.tex.set ?? biome.id, 'wall', biome.tex.wall), pal.wall);
+      applySurface(m.floor, surfaceTextures(biome.tex.set ?? biome.id, 'floor', biome.tex.floor, null, biome.tex.glow), fFlat);
+      applySurface(m.wall, surfaceTextures(biome.tex.set ?? biome.id, 'wall', biome.tex.wall, null, biome.tex.glow), pal.wall);
     }
     return m;
   };
