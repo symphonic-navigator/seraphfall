@@ -228,7 +228,7 @@ export function icon(it, big) {
   if (src) return `<span class="ic pic ${it.kind}${big ? ' big' : ''}" style="background-image:url(assets/icons/${src}.webp)"></span>`;
   return `<span class="ic ${it.kind}${big ? ' big' : ''}"></span>`;
 }
-// Painted item icons (assets/icons, made by tools/icons/make_icons.py, ADR 0028).
+// Painted item icons (assets/icons, made by tools/icons/make_icons.py, ADR 0029).
 // Jewelry has one picture per school so a ring of the Blade reads differently from one of the Mystic.
 const one = (name) => () => name;
 const ICON_ART = {
@@ -286,9 +286,10 @@ export function renderInventory() {
     if (!it) { cells += `<div class="cell empty" data-key="empty:${i}"></div>`; continue; }
     const up = ups.has(it);
     // greyed items get a key navigable() ignores: no focus, no click, no actions
-    if (!test(it)) { cells += `<div class="cell dim" data-key="dim:${it.id}">${icon(it, true)}<b class="stat">${mainStat(it)}</b></div>`; continue; }
+    const lk = it.locked ? '<i class="lockb" title="Locked: never sacrificed or dropped">🔒</i>' : '';
+    if (!test(it)) { cells += `<div class="cell dim" data-key="dim:${it.id}">${icon(it, true)}<b class="stat">${mainStat(it)}</b>${lk}</div>`; continue; }
     const cnt = stackCount(it) > 1 ? `<i class="cnt">×${stackCount(it)}</i>` : '';
-    cells += `<div class="cell ${up ? 'up' : ''} ${offPath(it) ? 'off' : ''}" data-key="bag:${it.id}">${icon(it, true)}<b class="stat">${mainStat(it)}</b>${cnt}${up ? '<i class="upb">▲</i>' : ''}</div>`;
+    cells += `<div class="cell ${up ? 'up' : ''} ${offPath(it) ? 'off' : ''} ${it.locked ? 'locked' : ''}" data-key="bag:${it.id}">${icon(it, true)}<b class="stat">${mainStat(it)}</b>${cnt}${up ? '<i class="upb">▲</i>' : ''}${lk}</div>`;
   }
   $('bagGrid').innerHTML = cells;
   $('bagCount2').textContent = `${p.bag.length}/${PLAYER.bagSize}`;
@@ -406,7 +407,7 @@ function renderDetail() {
   } else if (S.mode === 'ring') {
     const it = S.pending;
     if (f.kind === 'slot' && f.item) html = `<h4>Replace ${esc(f.item.name)}?</h4><div>${esc(it.name)} <b>+${it.power}%</b> ${delta(it.power, f.item.power, '%')}</div><div class="muted">The old ring goes back into your bag.</div>`;
-  } else if (f.kind === 'bag' && f.item) html = describe(f.item, false);
+  } else if (f.kind === 'bag' && f.item) html = describe(f.item, false) + (f.item.locked ? `<div class="lockline">🔒 Locked: it can't be sacrificed or dropped${f.item.kind === 'gem' ? ', but you can still socket and fuse it' : ''}.</div>` : '');
   else if (f.kind === 'slot') html = f.item ? describe(f.item, true) : `<h4>${f.slot.startsWith('ring') ? 'Ring' : 'Amulet'} slot</h4><div class="muted">Empty — press the button below to see what fits.</div>`;
   else if (f.kind === 'sock') {
     const where = sockets().find((s) => s.k === f.slot && s.i === f.i)?.label ?? '';
@@ -424,7 +425,9 @@ function renderHints() {
   else {
     if (f.kind === 'bag' && f.item) {
       const it = f.item;
-      H.push(['confirm', it.kind === 'gem' ? 'Socket…' : 'Equip'], ['discard', 'Drop on floor']);
+      H.push(['confirm', it.kind === 'gem' ? 'Socket…' : 'Equip']);
+      if (!it.locked) H.push(['discard', 'Drop on floor']);
+      H.push(['lockItem', it.locked ? 'Unlock' : 'Lock']);
     } else if (f.kind === 'slot') {
       H.push(['confirm', 'Show items for this slot']);
       if (f.item && (f.slot.startsWith('ring') || f.slot === 'amulet')) H.push(['discard', 'Take off']);
@@ -465,6 +468,14 @@ function moveFocus(dx, dy) {
 }
 
 // ---------------------------------------------------------------- actions
+// Lock / unlock a bag item (ADR 0029): a locked item (a whole gem stack) is never sacrificed at the altar,
+// not even by "mark everything", and can't be dropped. Socketing, fusing and refining still work.
+export function toggleLock(it) {
+  if (!it) return;
+  if (it.locked) delete it.locked; else it.locked = true;
+  toast(it.locked ? `🔒 ${it.name} locked: safe from sacrifice` : `${it.name} unlocked`);
+  sfx('menu');
+}
 function finish(msg, kind) { computeStats(); if (msg) toast(msg, kind); sfx('confirm'); renderInventory(); }
 
 function useBagItem(it) {
@@ -508,6 +519,7 @@ function confirmAction() {
   if (S.mode === 'socket') {
     if (f.kind !== 'sock') return;
     const st = S.pending, g = takeOneGem(p.bag, st);
+    delete g.locked; // the lock guards the bag stack, not the socketed gem
     e[f.slot].gems[f.i] = g;
     S.mode = 'browse'; S.pending = null;
     if (p.bag.includes(st)) S.focus = `bag:${st.id}`;
@@ -535,6 +547,7 @@ function discardAction() {
   const p = G.player, f = focusedThing();
   if (S.mode !== 'browse') return;
   if (f.kind === 'bag' && f.item) {
+    if (f.item.locked) { toast(`${f.item.name} is locked. Unlock it first`); sfx('nomana'); return; }
     p.bag.splice(p.bag.indexOf(f.item), 1);
     dropItem(f.item);
     finish(`Dropped ${f.item.name} on the floor`);
@@ -562,11 +575,14 @@ export function handleInventoryInput() {
   }
   if (In.pressed.confirm) confirmAction();
   else if (In.pressed.discard) discardAction();
+  else if (In.pressed.lockItem) { const f = focusedThing(); if (f.kind === 'bag' && f.item) { toggleLock(f.item); renderInventory(); } }
 }
 
 // mouse: click focuses, clicking the focused element acts
 addEventListener('click', (ev) => {
   if (G.mode !== 'inv') return;
+  const hint = ev.target.closest('#invHints span');
+  if (hint && /Lock|Unlock/.test(hint.textContent)) { const f = focusedThing(); if (f.kind === 'bag' && f.item) { toggleLock(f.item); renderInventory(); } return; }
   const flt = ev.target.closest('.flt');
   if (flt) { S.filter = +flt.dataset.f; refocusBag(); sfx('menu'); renderInventory(); return; }
   const el = ev.target.closest('#inv [data-key]');

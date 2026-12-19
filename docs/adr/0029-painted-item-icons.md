@@ -1,4 +1,4 @@
-# 0028: Painted bitmap icons for gear in the inventory
+# 0029: Painted bitmap icons for gear in the inventory
 
 Date: 2026-12-19 · Status: accepted
 
