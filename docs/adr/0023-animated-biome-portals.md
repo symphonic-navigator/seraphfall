@@ -1,4 +1,4 @@
-# ADR 0022: Animated, biome-themed portals
+# ADR 0023: Animated, biome-themed portals
 
 - Status: accepted
 - Date: 2026-12-19
