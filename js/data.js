@@ -192,10 +192,12 @@ export function rollEnemyType(L) {
 }
 
 // enemy life and damage on depth L (read through its threat)
-export const enemyHpMul = (L) => 1 + 0.38 * (threat(L) - 1);
+// slopes in SCALING so the Balancing Lab can tune them (js/tuning.js)
+export const SCALING = { hp: 0.38, dmg: 0.30 };
+export const enemyHpMul = (L) => 1 + SCALING.hp * (threat(L) - 1);
 // damage slope 0.30 (was 0.24; Chris, 2026-12-19, ADR 0022): with eight levels and the Blade's block the game had
 // become too easy; the game should be relatively hard and keep the player engaged. The Archon is not affected.
-export const enemyDmgMul = (L) => 1 + 0.30 * (threat(L) - 1);
+export const enemyDmgMul = (L) => 1 + SCALING.dmg * (threat(L) - 1);
 export const xpMul = (L) => 1 + 0.25 * (L - 1);
 
 // ---------------------------------------------------------------- character levels
@@ -297,7 +299,8 @@ export function statDelta(id, d) {
   const shown = st.inv ? -sign : sign;
   return { text: `${shown > 0 ? '+' : shown < 0 ? '-' : '±'}${numText(st, r)}${st.unit} ${st.label}`, sign };
 }
-const GEM_SPEC = {
+// exported so the Balancing Lab can tune a gem's numbers (js/tuning.js); computeStats reads them from here
+export const GEM_SPEC = {
   ruby:     { name: 'Ruby', css: '#ff3a52', hex: 0xff3a52,
     w: { wdmg: 10 }, a: { life: 15 }, b: { sdmg: 10 } },
   sapphire: { name: 'Sapphire', css: '#3a8cff', hex: 0x3a8cff,
@@ -557,13 +560,19 @@ export const PLAYER = {
   // idea: the roll becomes the Hunter's own way to open distance and keep shooting)
   // dodgeCd: the Hunter's base roll cooldown is longer (Chris, in exchange for Fleetfoot); roll: cooldown cut per
   // Fleetfoot level-up (multiplies), so 0.92 s -> 0.78 / 0.66 / 0.56 s
-  hunter: { bowDmg: 0.3, bowSpd: 0.25, life: 20, dodge: 1.5, dodgeCd: 1.15, roll: 0.15 },
+  // power: a multiplier on every hit the path deals, vigor: on its max life (both 1; for experiments in the
+  // Balancing Lab, js/tuning.js, so "this path 20 % stronger" is one number)
+  hunter: { bowDmg: 0.3, bowSpd: 0.25, life: 20, dodge: 1.5, dodgeCd: 1.15, roll: 0.15, power: 1, vigor: 1 },
   // the Blade's kit (ADR 0013): X = Cleave, a wide sweeping blow that hits everything in a broad arc;
   // Y = Shield Charge, a short dash shield-first that bowls foes over and stuns them
   cleave: { arc: 4.4, range: 2.7, dmg: 1.1, kb: 7.5, time: 0.38, cd: 2.5, cost: 12 },
   // the Blade's path bonus on top of +30 % damage (Chris, 2026-12-19, ADR 0026): +20 % attack speed for
   // sword and axe (combo, Cleave), about +20 % damage per second; it played "like wading through tar"
-  blade: { atkSpd: 0.2 },
+  // dmg (+30 % sword and axe damage) and life (+30) are the rest of its path bonus; power and vigor as for the Hunter
+  blade: { atkSpd: 0.2, dmg: 0.3, life: 30, power: 1, vigor: 1 },
+  // the Mystic's path bonus: +30 % magic damage, +40 mana, +5 mana per second, cheaper burst and heal, a 1.3 x
+  // heal and a shorter burst cooldown; power and vigor as for the Hunter
+  mystic: { dmg: 0.3, mana: 40, manaRegen: 5, spellCost: 15, healCost: 22, heal: 1.3, spellCd: 0.4, power: 1, vigor: 1 },
   charge: { dist: 4.6, time: 0.26, width: 1.05, dmg: 0.9, kb: 14, stun: 1.2, eliteStun: 0.5, cd: 6, cost: 16 },
   // the Shield Charge as the Blade's centrepiece (Chris, 2026-12-19, ADR 0038):
   // slam: where the rush ends, the shield slams the ground; every foe within `r` takes `dmg` weapon damage and
@@ -606,6 +615,15 @@ export const TRAP = {
   hold: 2.8,       // seconds an ordinary foe is held
   eliteHold: 1.1,  // named elites, keybearers, crowned guardians
   life: 40,        // seconds an unsprung trap lies around
+  // the snap is a small vortex (ADR 0036): ordinary small foes around it are dragged into the jaws and held,
+  // so a Multishot fan catches the whole knot. Named elites, keybearers, crowned guardians, big foes
+  // (brutes, r > maxR) and the Archon are not pulled.
+  pull: { radius: 4.5, time: 0.4, hold: 2.0, maxR: 0.6 },
+  // emergency switch: set the trap while a foe within snapReach winds up a red attack (or tells a pounce,
+  // rush or leap) and it is flung under that foe and bites at once, breaking the attack. A tough foe caught
+  // like this is held breakHold instead of eliteHold.
+  snapReach: 3.5,
+  breakHold: 2.2,
 };
 
 // ---------------------------------------------------------------- town

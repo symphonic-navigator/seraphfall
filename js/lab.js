@@ -4,6 +4,9 @@
 //   Situation  an arena (size, biome, pillars), the depth and difficulty the foes fight at, omens, and every
 //              enemy placed by hand: type, skin, elite affixes (or an elite template), keybearer, multipliers
 //   Elite      a saved set of affixes (and optionally a creature and a name) to put on any placed enemy
+//   Experiment a saved set of tuning changes (js/tuning.js, ADR 0037): "Blade power x1.2, cleave cost x0.8".
+//              A character can carry one (an experimental build); a fight can also bring its own, so one
+//              character can be compared with and without it. The game as it ships is never changed.
 //
 // The three are kept apart in a library (localStorage, exportable as JSON) so one situation can be fought by
 // any character. A fight runs at a fixed step of 1/60 s from a seed: the same character, situation, seed and
@@ -29,6 +32,7 @@ import { setModifiers, MODIFIERS, updateModifiers } from './modifiers.js';
 import { In } from './input.js';
 import { CL, foeId, logEvent } from './combatlog.js';
 import { clearRecap } from './recap.js';
+import { useExperiment, restoreRunExperiment, experimentRows, KNOBS, KNOB_GROUPS, knobValue, currentExperiment } from './tuning.js';
 
 // ---------------------------------------------------------------- constants
 export const LAB = {
@@ -78,9 +82,9 @@ function labUnseed() {
 export const randomSeed = () => ((realRandom || Math.random)() * 1e9) >>> 0;
 
 // ---------------------------------------------------------------- the library (characters, situations, elites)
-const KINDS = ['characters', 'situations', 'elites'];
+const KINDS = ['characters', 'situations', 'elites', 'experiments'];
 let lib = null;
-function emptyLib() { return { characters: {}, situations: {}, elites: {} }; }
+function emptyLib() { return { characters: {}, situations: {}, elites: {}, experiments: {} }; }
 export function library() {
   if (lib) return lib;
   lib = emptyLib();
@@ -104,9 +108,17 @@ export function importLib(data, replace = false) {
   library();
   for (const k of KINDS) Object.assign(lib[k], clone(d[k] || {}));
   saveLib();
-  return { characters: listLib('characters').length, situations: listLib('situations').length, elites: listLib('elites').length };
+  return Object.fromEntries(KINDS.map((k) => [k, listLib(k).length]));
 }
 const resolve = (kind, x) => (typeof x === 'string' ? (getLib(kind, x) || (() => { throw new Error(`[lab] no ${kind.slice(0, -1)} named "${x}"`); })()) : clone(x));
+// an experiment by name or as { knobs }; null, '' or undefined: none (the game as it ships)
+export function resolveExperiment(x) {
+  if (!x) return null;
+  const e = resolve('experiments', x);
+  return { name: e.name || (typeof x === 'string' ? x : 'unnamed'), note: e.note || '', knobs: { ...(e.knobs || {}) } };
+}
+// the experiment a fight runs with: the fight's own if it names one (null: none), else its character's
+const fightExperiment = (spec, ch) => resolveExperiment(spec.experiment !== undefined ? spec.experiment : ch.experiment);
 
 // ---------------------------------------------------------------- specs
 // gear piece: weapons { kind, il, roll, gems }, armor { il, roll, gems }, jewels { kind: 'ring'|'amulet', school, il, roll }
@@ -254,6 +266,8 @@ export function setupFight(spec, keepSeed = false) {
   const seed = (spec.seed ?? 1) >>> 0;
   CL.on = false;
   host.teardown();
+  const exp = fightExperiment(spec, ch);
+  useExperiment(exp);
   labSeed(seed);
   host.setDifficulty(clampN(sit.tier, 0, DIFFICULTIES.length - 1, 0) | 0);
   LOOT_CAP.il = 0;
@@ -289,7 +303,7 @@ export function setupFight(spec, keepSeed = false) {
   p.model.group.rotation.y = p.face;
   computeFlow(p.pos.x, p.pos.z);
   if (keepSeed) labSeed(seed + 2); else labUnseed();
-  return { ch, sit, seed };
+  return { ch, sit, seed, exp };
 }
 
 // ---------------------------------------------------------------- the fight
@@ -311,10 +325,10 @@ function heroSheet(p) {
 // Start a fight: driver 'human' (the keyboard / pad), 'bot' or 'replay' (spec.inputs from an earlier log)
 export function startFight(spec) {
   const driver = ['human', 'bot', 'replay'].includes(spec.driver) ? spec.driver : 'bot';
-  const { ch, sit, seed } = setupFight(spec, true);
+  const { ch, sit, seed, exp } = setupFight(spec, true);
   const p = G.player;
   F = {
-    seed, driver, ch, sit, t: 0, step: 0, maxTime: clampN(spec.maxTime, 5, 1800, LAB.maxTime), ended: false, outcome: null,
+    seed, driver, ch, sit, exp, actions: 0, wasPressed: {}, t: 0, step: 0, maxTime: clampN(spec.maxTime, 5, 1800, LAB.maxTime), ended: false, outcome: null,
     acc: 0, speed: clampN(spec.speed, 0.1, 16, 1), pend: {}, flowT: 0, nextTick: 0, graceT: 0,
     bot: driver === 'bot' ? makeBot(spec.bot) : null,
     inputs: [], inKey: '', replay: driver === 'replay' ? { list: spec.inputs || [], i: 0, cur: null } : null,
@@ -364,6 +378,8 @@ export function stepFight() {
   if (F.driver === 'bot') botThink(F.bot);
   else if (F.driver === 'replay') replayInput();
   else recordInput();
+  // the player's workload: every new button press counts (a button pressed on every step, as the bot does, once)
+  for (const k of PRESSED) { const on = !!In.pressed[k]; if (on && !F.wasPressed[k]) F.actions++; F.wasPressed[k] = on; }
   let gdt = dt;
   if (G.hitstop > 0) { G.hitstop -= dt; gdt = dt * 0.15; }
   G.time += gdt; F.t += gdt; F.step++;
@@ -398,6 +414,7 @@ function endFight(outcome) {
   F.result = summarize();
   F.events = CL.events; CL.events = [];
   labUnseed();
+  restoreRunExperiment();
   return outcome;
 }
 export function abortFight() {
@@ -432,6 +449,10 @@ function summarize() {
     left: G.enemies.filter((e) => !e.dead).map((e) => ({ id: foeId(e), hp: Math.round(e.hp), maxHp: Math.round(e.maxHp) })),
     dealt: Math.round(dealt), taken: Math.round(taken), omenDealt: Math.round(omenDealt), healed: Math.round(healed),
     dps: time ? r2(dealt / time) : 0, dtps: time ? r2(taken / time) : 0, avoided, blocked, parried, casts, skills, byFoe: foes,
+    // clearing speed (foes slain per minute) and workload (button presses per minute)
+    kpm: time ? r2(Object.values(foes).filter((f) => f.killedAt !== null).length / time * 60) : 0,
+    actions: F.actions, apm: time ? r2(F.actions / time * 60) : 0,
+    experiment: F.exp ? F.exp.name : null,
   };
 }
 
@@ -441,6 +462,7 @@ export function fightLog(f = F, opts = {}) {
   const log = {
     format: LAB.format, version: LAB.version, name: f.name, seed: f.seed, driver: f.driver, bot: f.bot ? { skill: f.bot.skillName } : null,
     dt: LAB.dt, steps: f.step, character: f.ch, situation: f.sit, hero: f.hero0, foes: f.foes0, result: f.result || null,
+    experiment: f.exp ? { ...f.exp, changes: experimentRows(f.exp) } : null,
     events: f.events || CL.events,
   };
   if (f.driver === 'human' || opts.inputs) log.inputs = f.inputs;
@@ -639,6 +661,18 @@ const EXAMPLES = {
     'Blade L3 depth 4': ex('sword', 3, 4, { life: 1, might: 1 }, 1),
     'Hunter L3 depth 4': ex('bow', 3, 4, { life: 1, might: 1 }, 1),
     'Mystic L3 depth 4': ex('magic', 3, 4, { life: 1, might: 1 }, 1),
+    'Mystic L3 depth 4 (experimental)': { ...ex('magic', 3, 4, { life: 1, might: 1 }, 1), experiment: 'Mystic bigger blasts' },
+  },
+  experiments: {
+    'Blade +20 % power': { note: 'Every hit of the Blade deals 20 % more.', knobs: { 'PLAYER.blade.power': 1.2 } },
+    'Hunter -20 % power': { note: 'Every hit of the Hunter deals 20 % less.', knobs: { 'PLAYER.hunter.power': 0.8 } },
+    'Mystic +20 % power': { note: 'Every hit of the Mystic deals 20 % more.', knobs: { 'PLAYER.mystic.power': 1.2 } },
+    'Mystic bigger blasts': {
+      note: 'A first try at a more brachial Mystic: wider, harder, more frequent Arcane Nova and wider bursts.',
+      knobs: { 'PLAYER.novaRadius': 1.25, 'PLAYER.novaMul': 1.3, 'PLAYER.novaCd': 0.8, 'PLAYER.spellRadius': 1.25 },
+    },
+    'Life steal halved': { note: 'Emerald life steal in weapons and spellbooks at half strength.', knobs: { 'GEM_SPEC.emerald.w.lsteal': 0.5, 'GEM_SPEC.emerald.b.slsteal': 0.5 } },
+    'Foes +20 % life': { note: 'Every foe type has 20 % more life.', knobs: Object.fromEntries(Object.keys(ENEMIES).map((k) => [`ENEMIES.${k}.hp`, 1.2])) },
   },
   elites: {
     'Volatile Swift': { affixes: ['volatile', 'swift'], type: 'warrior', title: '' },
@@ -671,6 +705,51 @@ const EXAMPLES = {
   },
 };
 
+// ---------------------------------------------------------------- comparing
+// the mean of several results (one per seed)
+const MEAN_KEYS = ['time', 'dealt', 'taken', 'healed', 'dps', 'dtps', 'kpm', 'apm', 'avoided'];
+export function aggregate(results) {
+  const n = results.length || 1, won = results.filter((r) => r.outcome === 'victory');
+  const out = { runs: results.length, won: won.length, died: results.filter((r) => r.outcome === 'death').length };
+  for (const k of MEAN_KEYS) out[k] = r2(results.reduce((s, r) => s + (r[k] || 0), 0) / n);
+  out.hpLeft = won.length ? r2(won.reduce((s, r) => s + r.hp / r.maxHp, 0) / won.length) : 0; // share of life left in the fights won
+  out.winTime = won.length ? r2(won.reduce((s, r) => s + r.time, 0) / won.length) : null;
+  return out;
+}
+const seedList = (from, n) => Array.from({ length: Math.max(1, n | 0) }, (_, i) => (from + i) >>> 0);
+// the same fight in several variants: [{ label, experiment?, character? }] -> [{ label, ...aggregate, results }]
+export function compareVariants(spec, variants, n = 10) {
+  const seeds = seedList(spec.seed ?? 1, n);
+  return variants.map((v) => {
+    const s = { ...spec, ...(v.character ? { character: v.character } : {}), ...('experiment' in v ? { experiment: v.experiment } : {}) };
+    const results = seeds.map((seed) => ({ seed, ...runFight({ ...s, seed }).result }));
+    return { label: v.label, ...aggregate(results), results };
+  });
+}
+// with and without an experiment (the character's own if none is named)
+export function compareExperiment(spec, experiment, n = 10) {
+  const ch = resolve('characters', spec.character);
+  const exp = experiment !== undefined ? experiment : (spec.experiment !== undefined ? spec.experiment : ch.experiment);
+  const name = resolveExperiment(exp)?.name || 'no experiment';
+  return compareVariants({ ...spec, character: ch }, [{ label: 'as it ships', experiment: null }, { label: name, experiment: exp || null }], n);
+}
+// a character of each path at the same level and gear level as this one (typical gear, the same number of
+// level-up picks: its life picks, the rest as might), to compare the three paths in one situation
+export function samePowerCharacters(chIn) {
+  const ch = resolve('characters', chIn), picks = ch.picks || {};
+  const il = ch.gear?.main?.il ?? ch.gear?.main?.item?.il ?? 1;
+  const gemT = ch.gear?.main?.gems?.[0]?.t ?? ch.gear?.main?.item?.gems?.find?.((g) => g)?.t ?? 0;
+  const total = Object.values(picks).reduce((a, b) => a + (+b || 0), 0), life = Math.min(total, +picks.life || 0);
+  return Object.fromEntries(Object.keys(PATHS).map((path) => [path, {
+    ...defaultCharacter(path), lvl: ch.lvl || 1, picks: { life, might: total - life }, gear: typicalGear(path, il, gemT),
+    ...(ch.experiment ? { experiment: ch.experiment } : {}),
+  }]));
+}
+export function comparePaths(spec, n = 10) {
+  const chs = samePowerCharacters(spec.character);
+  return compareVariants(spec, Object.entries(chs).map(([path, c]) => ({ label: PATHS[path].name, character: c })), n);
+}
+
 // ---------------------------------------------------------------- the programmatic interface
 // Everything a script needs: the library, building and running fights, the last log. See tools/lab/README.md.
 export function labApi(ui) {
@@ -685,11 +764,20 @@ export function labApi(ui) {
     run: (spec) => { const log = runFight(spec); ui?.refresh?.(); return log; },
     // the same fight for several seeds: a list of results ({ seed, ...result })
     runSeeds: (spec, seeds) => seeds.map((seed) => ({ seed, ...runFight({ ...spec, seed }).result })),
-    setup: (spec) => { setupFight(spec); G.mode = 'lab'; return { hero: heroSheet(G.player), foes: G.enemies.map(describeFoe) }; },
+    setup: (spec) => { setupFight(spec); G.mode = 'lab'; const out = { hero: heroSheet(G.player), foes: G.enemies.map(describeFoe) }; restoreRunExperiment(); return out; },
     // start a fight on screen: driver 'human' to play it, 'bot' to watch, 'replay' with inputs
     watch: (spec) => ui?.startOnScreen ? ui.startOnScreen(spec) : startFight(spec),
     abort: () => { abortFight(); return fightLog(); },
     log: () => fightLog(),
+    // experiments (js/tuning.js): the knobs, comparing with and without one, the three paths side by side
+    knobs: (group) => Object.values(KNOBS).filter((k) => !group || k.group === group).map((k) => ({ ...k, now: knobValue(k.id) })),
+    knobGroups: KNOB_GROUPS,
+    experimentRows: (x) => experimentRows(resolveExperiment(x)),
+    currentExperiment,
+    compareExperiment: (spec, experiment, n = 10) => compareExperiment(spec, experiment, n),
+    comparePaths: (spec, n = 10) => comparePaths(spec, n),
+    compareVariants: (spec, variants, n = 10) => compareVariants(spec, variants, n),
+    samePowerCharacters,
     state: () => (F ? { t: r2(F.t), step: F.step, ended: F.ended, outcome: F.outcome, hp: Math.round(G.player?.hp ?? 0), foes: G.enemies.filter((e) => !e.dead).length } : null),
   };
 }

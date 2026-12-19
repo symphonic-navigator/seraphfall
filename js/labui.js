@@ -5,7 +5,9 @@ import { G } from './state.js';
 import {
   LAB, BOT_SKILL, catalogue, listLib, getLib, putLib, deleteLib, exportLib, importLib, defaultCharacter, defaultSituation,
   typicalGear, characterFromSave, startFight, abortFight, fightLog, currentFight, labFrame, runFight, setupFight, labApi, randomSeed, initLabHost,
+  aggregate, samePowerCharacters, resolveExperiment,
 } from './lab.js';
+import { KNOBS, KNOB_GROUPS, knobLabel, experimentRows, experimentSummary, restoreRunExperiment, runExperiment } from './tuning.js';
 import { WEAPONS, SLOT_KINDS, GEMS, GEM_TIERS, LEVEL_CHOICES, HEROES, HERO_ORDER, PATHS, SKINS, ENEMIES, MAX_CHAR_LEVEL, MAX_LEVEL, DIFFICULTIES, SCHOOL_NAME, scaleFor, SHIELD_ARMOR, MAX_GEM_TIER, threat } from './data.js';
 import { AFFIXES } from './elites.js';
 import { MODIFIERS } from './modifiers.js';
@@ -25,7 +27,9 @@ const GEAR_SLOTS = ['main', 'off', 'armor', 'ring1', 'ring2', 'amulet'];
 let host = null;
 const ui = {
   open: false, ch: null, chName: '', sit: null, sitName: '', sel: -1, tool: 'place', placeType: 'warrior', placeSkin: '', placeElite: '',
-  seed: 1, skill: 'average', maxTime: LAB.maxTime, speed: 1, batch: 10, last: null, batchRes: null, drag: null, preview: false, dirty: { ch: false, sit: false },
+  seed: 1, skill: 'average', maxTime: LAB.maxTime, speed: 1, batch: 10, last: null, batchRes: null, drag: null, preview: false, dirty: { ch: false, sit: false, exp: false },
+  // the experiment editor (js/tuning.js): open, the experiment being edited, which knobs are listed; cmp: the last comparison
+  expOpen: false, exp: { note: '', knobs: {} }, expName: '', expGroup: 'Blade', expFilter: '', expOnly: false, cmp: null, busy: false,
 };
 
 // ---------------------------------------------------------------- setup
@@ -47,21 +51,31 @@ export function initLab(h) {
   };
 }
 
-export function openLab() {
+export function openLab(o = {}) {
   for (const id of ['title', 'slots', 'classSel', 'dead', 'win', 'pause', 'inv', 'debug']) { const el = $(id); if (el) show(id, false); }
   ui.open = true; G.lab = { open: true }; G.mode = 'lab';
   $('lab').classList.add('show');
   $('hud').classList.remove('show');
   preview(false);
+  if (o.experiments) openExp();
+  $('expBadge')?.classList.remove('show');
   renderAll();
 }
 function closeLab() {
   abortFight();
   CL.on = false;
-  ui.open = false; G.lab = null;
-  $('lab').classList.remove('show'); $('labBar').classList.remove('show');
+  ui.open = false; G.lab = null; ui.expOpen = false;
+  $('lab').classList.remove('show', 'expmode'); $('labBar').classList.remove('show');
   host.teardown();
+  restoreRunExperiment();
+  showRunExperiment();
   host.openTitle();
+}
+// the badge that says a run plays with an experiment (debug menu)
+export function showRunExperiment() {
+  const b = $('expBadge'), e = runExperiment(); if (!b) return;
+  b.textContent = e ? `⚗ Experiment: ${e.name}` : ''; b.title = e ? experimentSummary(e) : '';
+  b.classList.toggle('show', !!e && !ui.open);
 }
 
 // ---------------------------------------------------------------- per frame (main.js loop)
@@ -134,6 +148,16 @@ function injectDom() {
 #lab .out{font-family:Cinzel,serif;font-size:20px}
 #lab .victory{color:#8affa0}#lab .death{color:#ff7a7a}#lab .timeout,#lab .aborted{color:#ffd27a}
 #lab .dirty::after{content:' •';color:var(--gold)}
+#lab .exp{flex:1;min-height:0;display:none;grid-template-columns:minmax(300px,1fr) 2.4fr;gap:10px}
+#lab.expmode .exp{display:grid}
+#lab.expmode .cols{display:none}
+#lab .knobs td{white-space:nowrap}
+#lab .knobs tr.chg{background:#f2c04818}
+#lab .up{color:#8affa0}#lab .down{color:#ff9a8a}
+#lab .tabs{display:flex;flex-wrap:wrap;gap:4px}
+#lab .tabs button.on{background:#5a3a10;border-color:var(--gold)}
+#expBadge{position:fixed;top:104px;left:18px;z-index:22;display:none;background:#5a3a10e0;border:1px solid var(--gold);border-radius:10px;padding:4px 10px;font-size:13px;color:var(--gold2)}
+#expBadge.show{display:block}
 #labBar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:23;display:none;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 14px;font-size:14px}
 #labBar.show{display:block}
 `;
@@ -149,6 +173,9 @@ function injectDom() {
   <button data-a="batch" title="The bot fights it once per seed, from the seed below on">∑ Bot × <input type="number" id="labBatch" min="2" max="200" value="10"> seeds</button>
   <button data-a="replay" id="labReplayBtn" title="Run your last own fight again with the same inputs (after a balance change it may go differently)">↻ Replay my inputs</button>
   <button data-a="look" title="Build the arena and look at it">👁 Look at it</button>
+  <button data-a="expOpen" title="Experimental builds: change tuning numbers (+20 %, -20 % ...) without touching the game as it ships">⚗ Experiments</button>
+  <button data-a="cmpExp" title="The bot fights it with and without the character's experiment, once per seed">⇄ With/without</button>
+  <button data-a="cmpPaths" title="A Blade, a Hunter and a Mystic of the same level and gear level fight it, once per seed">⚔ 3 paths</button>
   <label>Seed <input type="number" id="labSeed" min="0" step="1"></label><button data-a="dice" title="New random seed">🎲</button>
   <label>Bot <select id="labSkill">${Object.keys(BOT_SKILL).map((k) => opt(k, k)).join('')}</select></label>
   <label>Speed <select id="labSpeed">${[0.5, 1, 2, 4].map((v) => opt(v, `${v}×`, v === 1)).join('')}</select></label>
@@ -163,8 +190,10 @@ function injectDom() {
   <div class="col" id="labChar"></div>
   <div class="col" id="labSit"></div>
   <div class="col" id="labSide"></div>
-</div>`;
+</div>
+<div class="exp" id="labExp"><div class="col" id="labExpList"></div><div class="col" id="labExpKnobs"></div></div>`;
   document.body.appendChild(el);
+  const badge = document.createElement('div'); badge.id = 'expBadge'; document.body.appendChild(badge);
   const bar = document.createElement('div'); bar.id = 'labBar'; bar.innerHTML = '<span id="labBarText"></span> · <span class="muted">Esc ends</span>';
   document.body.appendChild(bar);
   el.addEventListener('click', onClick);
@@ -184,6 +213,7 @@ function renderAll() {
   $('labSeed').value = ui.seed; $('labSkill').value = ui.skill; $('labMax').value = ui.maxTime; $('labSpeed').value = ui.speed; $('labBatch').value = ui.batch;
   $('labReplayBtn').disabled = !(ui.last?.inputs?.length);
   renderChar(); renderSit(); renderSide();
+  if (ui.expOpen) renderExp();
 }
 function dirty(k) { ui.dirty[k] = true; }
 
@@ -245,6 +275,8 @@ function renderChar() {
   <label>Level <select data-f="lvl">${Array.from({ length: MAX_CHAR_LEVEL }, (_, i) => opt(i + 1, i + 1, i + 1 === +c.lvl)).join('')}</select></label></div>
 <div class="row">${choices.map((x) => `<label title="${esc(x.text)}">${esc(x.name)} <input type="number" data-f="pick" data-k="${x.id}" min="0" max="20" value="${+c.picks?.[x.id] || 0}"></label>`).join('')}
   <span class="${used === c.lvl - 1 ? 'muted' : 'curse'}">${used} of ${c.lvl - 1} picks</span></div>
+<div class="row"><label title="An experimental build: this character fights with these tuning changes (⚗ Experiments edits them)">Build <select data-f="experiment">${opt('', '— as the game ships', !c.experiment)}${listLib('experiments').map((n) => opt(n, `⚗ ${n}`, n === c.experiment)).join('')}${c.experiment && !getLib('experiments', c.experiment) ? opt(c.experiment, `⚗ ${c.experiment} (missing)`, true) : ''}</select></label>
+  ${c.experiment ? `<button data-a="expEditCh" title="Open this experiment">⚗ edit</button><span class="muted">${esc(expLine(c.experiment))}</span>` : ''}</div>
 <div class="row"><label>Life <input type="number" data-f="life" min="1" max="100" value="${Math.round((c.life ?? 1) * 100)}">%</label>
   <label>Mana <input type="number" data-f="mana" min="0" max="100" value="${Math.round((c.mana ?? 1) * 100)}">%</label></div>
 <h4>Gear</h4>
@@ -321,6 +353,7 @@ function renderResult() {
       <div class="muted">${esc(b.name)} · ${b.skill} · seeds ${b.runs[0].seed}–${b.runs[n - 1].seed}</div>
       <div class="row"><button data-a="batchCopy">Copy results JSON</button></div>`;
   }
+  if (ui.cmp) html += renderCompare();
   if (!L?.result) return html;
   const r = L.result;
   const foes = Object.fromEntries((L.foes || []).map((f) => [f.id, f]));
@@ -329,6 +362,7 @@ function renderResult() {
 <div class="row"><span class="out ${r.outcome}">${r.outcome}</span><span>after ${r.time} s · ${L.driver}${L.bot ? ` (${L.bot.skill})` : ''} · seed ${L.seed}</span></div>
 <div>Hero ${r.hp} / ${r.maxHp} life, ${r.mana} / ${r.maxMana} mana · killed ${r.kills} of ${r.foes}</div>
 <div>Dealt ${r.dealt} (${r.dps}/s)${r.omenDealt ? ` + omens ${r.omenDealt}` : ''} · taken ${r.taken} (${r.dtps}/s) · healed ${r.healed}</div>
+<div>Clearing ${r.kpm ?? '—'} kills/min · workload ${r.apm ?? '—'} presses/min${L.experiment ? ` · <span class="mixed">⚗ ${esc(L.experiment.name)}</span>` : ''}</div>
 <div>Avoided ${r.avoided} · blocked ${r.blocked} · parried ${r.parried} · casts ${Object.entries(r.casts).map(([k, v]) => `${k} ${v}`).join(', ') || '—'}</div>
 <h4>Foes</h4><table><tr><th>id</th><th>foe</th><th>hit hero</th><th>took</th><th>fell</th></tr>
 ${Object.entries(r.byFoe).map(([id, x]) => `<tr><td>${id}</td><td>${esc(foes[id]?.name || '')}</td><td>${x.dealt} (${x.hits})</td><td>${x.taken}</td><td>${x.killedAt ?? '—'}</td></tr>`).join('')}</table>
@@ -428,6 +462,11 @@ function onChange(ev) {
   else if (t.id === 'labPlaceElite') ui.placeElite = t.value;
   else if (t.id === 'labChName') ui.chName = t.value.trim();
   else if (t.id === 'labSitName') ui.sitName = t.value.trim();
+  else if (t.id === 'expName') ui.expName = t.value.trim();
+  else if (t.id === 'expNote') { ui.exp.note = t.value; ui.dirty.exp = true; }
+  else if (t.id === 'expFilter') { ui.expFilter = t.value.trim().toLowerCase(); renderExp(); }
+  else if (t.id === 'expOnly') { ui.expOnly = t.checked; renderExp(); }
+  else if (t.dataset.km) { const k = KNOBS[t.dataset.km]; const v = +t.value; if (!k || !Number.isFinite(v)) return; setKnob(k.id, t.dataset.kind === 'value' ? (k.base ? v / k.base : 1) : v / (t.dataset.kind === 'pct' ? 100 : 1)); }
   else if (t.dataset.f) return charField(t);
   else if (t.dataset.s) return sitField(t);
   else if (t.dataset.e) return foeField(t);
@@ -437,6 +476,7 @@ function charField(t) {
   if (f === 'tool') { ui.tool = t.value; return; }
   if (f === 'path') { const n = defaultCharacter(t.value); ui.ch = { ...n, lvl: c.lvl, picks: {}, life: c.life, mana: c.mana, gear: typicalGear(t.value, Math.max(1, c.gear?.main?.il || 1)) }; }
   else if (f === 'hero') c.hero = t.value;
+  else if (f === 'experiment') { if (t.value) c.experiment = t.value; else delete c.experiment; }
   else if (f === 'lvl') c.lvl = +t.value;
   else if (f === 'pick') { c.picks = { ...c.picks, [t.dataset.k]: Math.max(0, +t.value | 0) }; }
   else if (f === 'life') c.life = Math.min(1, Math.max(0.01, +t.value / 100));
@@ -496,6 +536,21 @@ function onClick(ev) {
     case 'replay': if (ui.last?.inputs?.length) startOnScreen({ ...spec('replay'), character: ui.last.character, situation: ui.last.situation, seed: ui.last.seed, inputs: ui.last.inputs }); return;
     case 'batch': return void runBatch();
     case 'look': return void preview(true);
+    case 'expOpen': return openExp();
+    case 'expClose': ui.expOpen = false; $('lab').classList.remove('expmode'); renderAll(); return;
+    case 'expEditCh': return openExp(ui.ch.experiment);
+    case 'cmpExp': return void runCompare('exp');
+    case 'cmpPaths': return void runCompare('paths');
+    case 'cmpCopy': return copy(JSON.stringify(ui.cmp));
+    case 'expGroup': ui.expGroup = b.dataset.g; renderExp(); return;
+    case 'expNew': ui.exp = { note: '', knobs: {} }; ui.expName = ''; ui.dirty.exp = true; renderExp(); return;
+    case 'expSave': if (need(ui.expName, 'experiment')) { putLib('experiments', ui.expName, ui.exp); ui.dirty.exp = false; toast(`Saved experiment “${ui.expName}”`, 'gold'); renderAll(); } return;
+    case 'expDel': if (ui.expName && deleteLib('experiments', ui.expName)) { toast(`Deleted experiment “${ui.expName}”`); if (ui.ch.experiment === ui.expName) delete ui.ch.experiment; ui.expName = ''; ui.exp = { note: '', knobs: {} }; } renderAll(); return;
+    case 'expLoad': loadExp(b.dataset.n); return;
+    case 'expUse': if (need(ui.expName, 'experiment')) { if (ui.dirty.exp) { putLib('experiments', ui.expName, ui.exp); ui.dirty.exp = false; } ui.ch.experiment = ui.expName; dirty('ch'); toast(`${ui.chName || 'The character'} now fights with “${ui.expName}” (save the character to keep it)`, 'gold'); renderAll(); } return;
+    case 'knobStep': { const id = b.dataset.k, f = +b.dataset.f, m = (ui.exp.knobs[id] ?? 1) * f; setKnob(id, m); return; }
+    case 'knobReset': setKnob(b.dataset.k, 1); return;
+    case 'expClear': ui.exp.knobs = {}; ui.dirty.exp = true; renderExp(); return;
     case 'dice': ui.seed = randomSeed() % 100000; renderAll(); return;
     case 'close': return closeLab();
     case 'chSave': if (need(ui.chName, 'character')) { putLib('characters', ui.chName, ui.ch); ui.dirty.ch = false; toast(`Saved character “${ui.chName}”`, 'gold'); renderChar(); } return;
@@ -554,4 +609,104 @@ function download(name, text) {
 }
 function copy(text) {
   navigator.clipboard?.writeText(text).then(() => toast('Copied to the clipboard', 'gold'), () => toast('The clipboard is not available here; use the download', 'warn'));
+}
+
+// ---------------------------------------------------------------- experiments (js/tuning.js, ADR 0037)
+const expLine = (name) => { const e = resolveSafe(name); return e ? experimentSummary(e) : 'not in the library'; };
+function resolveSafe(name) { try { return resolveExperiment(name); } catch (e) { return null; } }
+function openExp(name) {
+  ui.expOpen = true; $('lab').classList.add('expmode');
+  if (name !== undefined) loadExp(name); else renderExp();
+}
+function loadExp(name) {
+  const e = getLib('experiments', name); if (!e) { toast(`No experiment “${name}”`, 'warn'); return; }
+  ui.exp = { note: e.note || '', knobs: { ...(e.knobs || {}) } }; ui.expName = name; ui.dirty.exp = false;
+  const first = experimentRows({ knobs: ui.exp.knobs })[0]; if (first) ui.expGroup = first.group;
+  renderExp();
+}
+function setKnob(id, m) {
+  m = Math.round(m * 1000) / 1000;
+  if (!Number.isFinite(m) || m <= 0 || Math.abs(m - 1) < 1e-9) delete ui.exp.knobs[id]; else ui.exp.knobs[id] = m;
+  ui.dirty.exp = true; renderExp();
+}
+const fmt = (v) => (Math.abs(v) >= 100 ? v.toFixed(0) : Math.abs(v) >= 10 ? v.toFixed(1) : (+v.toFixed(3)).toString());
+function renderExp() {
+  if (!ui.expOpen) return;
+  const e = ui.exp, rows = experimentRows({ knobs: e.knobs });
+  const byGroup = {}; for (const r of rows) byGroup[r.group] = (byGroup[r.group] || 0) + 1;
+  $('labExpList').innerHTML = `
+<h3 class="${ui.dirty.exp ? 'dirty' : ''}">Experiment</h3>
+<div class="row"><input class="name" id="expName" placeholder="name" value="${esc(ui.expName)}"><button data-a="expSave">Save</button><button class="danger" data-a="expDel">Delete</button><button data-a="expNew">New</button></div>
+<div class="row"><input id="expNote" style="width:100%" placeholder="what it tries" value="${esc(e.note || '')}"></div>
+<div class="row"><button class="go" data-a="expUse" title="The character on the left fights with this experiment">Use for ${esc(ui.chName || 'this character')}</button><button data-a="expClear">Reset all</button><button data-a="expClose">✕ Back to the editor</button></div>
+<h4>Changes (${rows.length})</h4>
+<table>${rows.map((r) => `<tr><td>${esc(r.group)}</td><td>${esc(knobLabel(r.id))}</td><td>${fmt(r.base)} → <b>${fmt(r.value)}</b></td><td class="${r.mul > 1 ? 'up' : 'down'}">×${r.mul}</td></tr>`).join('') || '<tr><td class="muted">None yet: pick numbers on the right.</td></tr>'}</table>
+<h4>Saved experiments</h4>
+<table>${listLib('experiments').map((n) => `<tr><td><a href="#" data-a="expLoad" data-n="${esc(n)}"><b>${esc(n)}</b></a></td><td class="muted">${esc(expLine(n))}</td></tr>`).join('')}</table>
+<p class="muted">An experiment multiplies the game's own numbers; the game as it ships stays as it is. A character fights with it when its Build names it. In the debug menu (F2) a run can be played with one. Weapon base damage only reaches items made after the change.</p>`;
+  const q = ui.expFilter;
+  const list = Object.values(KNOBS).filter((k) => (q ? k.id.toLowerCase().includes(q) : k.group === ui.expGroup) && (!ui.expOnly || e.knobs[k.id]));
+  $('labExpKnobs').innerHTML = `
+<div class="row"><div class="tabs">${KNOB_GROUPS.map((g) => `<button data-a="expGroup" data-g="${esc(g)}" class="${g === ui.expGroup && !q ? 'on' : ''}">${esc(g)}${byGroup[g] ? ` (${byGroup[g]})` : ''}</button>`).join('')}</div>
+  <input id="expFilter" placeholder="search all, e.g. cleave" value="${esc(ui.expFilter)}"><label><input type="checkbox" id="expOnly" ${ui.expOnly ? 'checked' : ''}> changed only</label></div>
+<table class="knobs"><tr><th>number</th><th>ships as</th><th>change</th><th>×</th><th>%</th><th>becomes</th><th></th></tr>
+${list.map((k) => {
+    const m = e.knobs[k.id] ?? 1, v = k.whole ? Math.round(k.base * m) : k.base * m;
+    return `<tr class="${m !== 1 ? 'chg' : ''}"><td title="${esc(k.id)}">${esc(q ? k.id : knobLabel(k.id))}</td><td>${fmt(k.base)}</td>
+<td><button data-a="knobStep" data-k="${k.id}" data-f="0.8">−20 %</button><button data-a="knobStep" data-k="${k.id}" data-f="0.9">−10 %</button><button data-a="knobStep" data-k="${k.id}" data-f="${1 / 0.9}">+10 %</button><button data-a="knobStep" data-k="${k.id}" data-f="1.2">+20 %</button></td>
+<td><input type="number" step="0.05" min="0.01" data-km="${k.id}" data-kind="mul" value="${+m.toFixed(3)}"></td>
+<td><input type="number" step="5" data-km="${k.id}" data-kind="pct" value="${Math.round(m * 100)}"></td>
+<td><input type="number" step="any" data-km="${k.id}" data-kind="value" value="${+(+v).toFixed(4)}" class="${m > 1 ? 'up' : m < 1 ? 'down' : ''}"></td>
+<td>${m !== 1 ? `<button data-a="knobReset" data-k="${k.id}" title="back to the shipped number">↺</button>` : ''}</td></tr>`;
+  }).join('')}</table>
+<p class="muted">power: every hit the path deals · vigor: its max life · dmg, life, mana: the path bonus · cd: cooldown in seconds (lower is faster) · cost: mana. Foes: hp, dmg, speed, cd and windup per role; SCALING is how much life and damage foes gain per threat step.</p>`;
+}
+
+// ---- comparing: the bot fights the same situation in several variants, once per seed
+const CMP_COLS = [['won', 'won'], ['winTime', 'time (wins)'], ['hpLeft', 'life left'], ['dps', 'dealt/s'], ['dtps', 'taken/s'], ['kpm', 'kills/min'], ['apm', 'presses/min'], ['healed', 'healed']];
+async function runCompare(kind) {
+  if (ui.busy) return;
+  const base = spec('bot');
+  let variants;
+  if (kind === 'exp') {
+    const name = ui.ch.experiment;
+    if (!name) { toast('Pick a Build (an experiment) for the character first, or open ⚗ Experiments', 'warn'); return; }
+    variants = [{ label: 'as it ships', experiment: null }, { label: `⚗ ${name}`, experiment: name }];
+  } else {
+    const chs = samePowerCharacters(ui.ch);
+    variants = Object.entries(chs).map(([path, c]) => ({ label: PATHS[path].name + (c.experiment ? ` ⚗ ${c.experiment}` : ''), character: c }));
+  }
+  ui.busy = true;
+  const out = [], n = ui.batch;
+  try {
+    for (const v of variants) {
+      const results = [];
+      for (let i = 0; i < n; i++) {
+        const s = { ...base, ...(v.character ? { character: v.character } : {}), ...('experiment' in v ? { experiment: v.experiment } : {}), seed: ui.seed + i };
+        results.push({ seed: s.seed, ...runFight(s).result });
+        $('labBarText').textContent = `${v.label}: ${i + 1} / ${n}`;
+        await new Promise((r) => setTimeout(r, 0));
+      }
+      out.push({ label: v.label, ...aggregate(results), results });
+    }
+  } catch (e) { toast(String(e.message || e), 'warn'); }
+  ui.busy = false; G.mode = 'lab';
+  ui.cmp = { kind, name: base.name, skill: ui.skill, seeds: [ui.seed, ui.seed + n - 1], rows: out };
+  ui.batchRes = null;
+  renderAll();
+}
+function renderCompare() {
+  const c = ui.cmp, first = c.rows[0];
+  const delta = (r, k) => {
+    if (r === first || first[k] == null || r[k] == null || !first[k]) return '';
+    const d = (r[k] - first[k]) / Math.abs(first[k]) * 100; if (Math.abs(d) < 0.5) return '';
+    return ` <span class="${d > 0 === (k !== 'dtps' && k !== 'winTime' && k !== 'apm') ? 'up' : 'down'}">${d > 0 ? '+' : ''}${d.toFixed(0)} %</span>`;
+  };
+  const cell = (r, k) => (k === 'won' ? `${r.won} / ${r.runs}` : k === 'hpLeft' ? `${Math.round(r.hpLeft * 100)} %` : r[k] ?? '—');
+  return `<h3 style="margin-top:12px">${c.kind === 'exp' ? 'With and without' : 'Three paths'}</h3>
+<div class="muted">${esc(c.name)} · bot ${c.skill} · seeds ${c.seeds[0]}–${c.seeds[1]}</div>
+<table><tr><th></th>${CMP_COLS.map(([, l]) => `<th>${l}</th>`).join('')}</tr>
+${c.rows.map((r) => `<tr><td><b>${esc(r.label)}</b></td>${CMP_COLS.map(([k]) => `<td>${cell(r, k)}${delta(r, k)}</td>`).join('')}</tr>`).join('')}</table>
+<div class="muted">Kills/min is the clearing speed, presses/min the workload (the bot's presses, so a yardstick, not a person). Green: better for the hero than the first row.</div>
+<div class="row"><button data-a="cmpCopy">Copy results JSON</button></div>`;
 }

@@ -12,6 +12,10 @@
 //   --check            run every scenario twice and fail unless both logs are identical (determinism)
 //   --url URL          use a running server instead of starting one (e.g. http://localhost:8000/)
 //   --headed           show the browser
+//   --experiment X     fight with experiment X (a name from the lab library or a JSON file { name, knobs })
+//                      instead of each scenario's own; "none" fights as the game ships
+//   --compare          with --experiment: run every scenario for --seeds seeds (default 10) with and without
+//                      it and print both rows side by side
 //
 // A scenario file holds one scenario or a list: { name, character, situation, seed, bot: { skill }, maxTime }.
 // character / situation are a name from the lab library or a full spec. A file may carry a `library`
@@ -32,7 +36,7 @@ try { ({ chromium } = require('playwright')); } catch (e) {
 }
 
 // ---------------------------------------------------------------- arguments
-const args = process.argv.slice(2), files = [], opt = { out: path.join(here, 'out'), baseline: null, save: false, seeds: 1, skill: null, check: false, url: null, headed: false };
+const args = process.argv.slice(2), files = [], opt = { out: path.join(here, 'out'), baseline: null, save: false, seeds: 1, skill: null, check: false, url: null, headed: false, experiment: undefined, compare: false };
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
   if (a === '--out') opt.out = path.resolve(args[++i]);
@@ -43,6 +47,8 @@ for (let i = 0; i < args.length; i++) {
   else if (a === '--check') opt.check = true;
   else if (a === '--url') opt.url = args[++i];
   else if (a === '--headed') opt.headed = true;
+  else if (a === '--experiment') { const x = args[++i]; opt.experiment = x === 'none' ? null : x.endsWith('.json') ? JSON.parse(await readFile(path.resolve(x), 'utf8')) : x; }
+  else if (a === '--compare') opt.compare = true;
   else if (a === '-h' || a === '--help') { console.log(await readFile(fileURLToPath(import.meta.url), 'utf8').then((s) => s.split('\n').filter((l) => l.startsWith('//')).map((l) => l.slice(3)).join('\n'))); process.exit(0); }
   else files.push(path.resolve(a));
 }
@@ -117,13 +123,20 @@ const rows = [];
 for (const sc of scenarios) {
   if (sc.library && !imported.has(sc.library)) { await page.evaluate((lib) => window.__lab.importLibrary(lib), sc.library); imported.add(sc.library); }
   const spec = { character: sc.character, situation: sc.situation, seed: sc.seed ?? 1, bot: { ...(sc.bot || {}), ...(opt.skill ? { skill: opt.skill } : {}) }, maxTime: sc.maxTime, name: sc.name, ...(sc.inputs ? { driver: 'replay', inputs: sc.inputs } : {}) };
+  if (opt.experiment !== undefined) spec.experiment = opt.experiment; else if (sc.experiment !== undefined) spec.experiment = sc.experiment;
+  if (opt.compare) {
+    const rowsC = await page.evaluate(([s, x, n]) => window.__lab.compareExperiment(s, x, n), [spec, spec.experiment, opt.seeds > 1 ? opt.seeds : 10]);
+    for (const r of rowsC) rows.push({ scenario: sc.name, variant: r.label, won: `${r.won}/${r.runs}`, winTime: r.winTime, hpLeft: r.hpLeft, dps: r.dps, dtps: r.dtps, kpm: r.kpm, apm: r.apm });
+    await writeFile(path.join(opt.out, `${fileName(sc.name)}.compare.json`), JSON.stringify({ scenario: sc.name, build: sha, spec, rows: rowsC }, null, 1));
+    continue;
+  }
   const t0 = Date.now();
   if (opt.seeds > 1) {
     const seeds = Array.from({ length: opt.seeds }, (_, i) => spec.seed + i);
     const res = await page.evaluate(([s, ss]) => window.__lab.runSeeds(s, ss), [spec, seeds]);
     const wins = res.filter((r) => r.outcome === 'victory');
     const avg = (xs, k) => (xs.length ? xs.reduce((a, r) => a + r[k], 0) / xs.length : 0);
-    rows.push({ scenario: sc.name, runs: res.length, won: `${wins.length}/${res.length}`, time: avg(res, 'time').toFixed(1), hpLeftWins: avg(wins, 'hp').toFixed(0), dealt: avg(res, 'dealt').toFixed(0), taken: avg(res, 'taken').toFixed(0), ms: Date.now() - t0 });
+    rows.push({ scenario: sc.name, runs: res.length, won: `${wins.length}/${res.length}`, time: avg(res, 'time').toFixed(1), hpLeftWins: avg(wins, 'hp').toFixed(0), dealt: avg(res, 'dealt').toFixed(0), taken: avg(res, 'taken').toFixed(0), kpm: avg(res, 'kpm').toFixed(1), apm: avg(res, 'apm').toFixed(0), ms: Date.now() - t0 });
     await writeFile(path.join(opt.out, `${fileName(sc.name)}.seeds.json`), JSON.stringify({ scenario: sc.name, build: sha, spec, results: res }, null, 1));
     continue;
   }
