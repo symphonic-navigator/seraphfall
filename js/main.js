@@ -11,6 +11,7 @@ import { updateElites, makeElite } from './elites.js';
 import { loadAssets } from './assets.js';
 import { loadRigs } from './rigged.js';
 import { initLighting, updateLighting, lightingInfo, LIGHT } from './lighting.js';
+import { initPerf, updatePerf, setPerfOverlay, perfOverlayOn, toggleShadows } from './perf.js';
 import { initParticles, updateParticles, clearParticles, updateTelegraphs, clearTelegraphs, updateFlashes, clearFlashes, spawnParticles } from './gfx.js';
 import {
   createPlayer, updatePlayer, spawnEnemiesForLevel, updateEnemies, updateProjs, updatePickups, updateChests,
@@ -56,7 +57,8 @@ function init() {
   sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.02;
   scene.add(sun, sun.target); G.sun = sun;
   G.plight = new THREE.PointLight(0xffaa55, 30, 12, 1.5); scene.add(G.plight); // the hero's own warm light
-  initLighting(scene); // flickering torches with shadows, line-of-sight darkness (lighting.js)
+  initLighting(scene);
+  initPerf(); // F3: FPS overlay, F4: shadows on/off (perf.js) // flickering torches with shadows, line-of-sight darkness (lighting.js)
 
   initParticles(scene);
   initAudio();
@@ -435,7 +437,8 @@ let last = performance.now();
 let flowT = 0;
 function loop(now) {
   requestAnimationFrame(loop);
-  let dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const rawDt = (now - last) / 1000;
+  let dt = Math.min(0.05, rawDt); last = now;
   poll(dt);
   updateGlyphs();
   updateAudio(dt);
@@ -485,6 +488,7 @@ function loop(now) {
   updateNums(G.mode === 'play' || G.mode === 'transition' ? dt : 0);
   updateBackdrop(renderer, camera, camTarget, dt);
   renderer.render(scene, camera);
+  updatePerf(rawDt);
 }
 
 function renderVolumes() {
@@ -632,6 +636,8 @@ const DBG_ROWS = [
   { label: () => 'Give 500 magic dust', run: () => { G.run.dust += 500; toast('+500 magic dust', 'gold'); } },
   { label: () => 'Open a town portal here', run: () => { closeDebug(); if (!G.map.isTown) { openPortalHere(); zoneTravel(enterTown); } } },
   { label: () => 'Reroll level omens', run: () => { rollModifiers(G.level, G.map.isBoss); applyLighting(G.biome); toast(modSummary() || 'No omens', 'gold'); } },
+  { label: () => `FPS counter: ${perfOverlayOn() ? 'ON' : 'off'}  (F3)`, run: () => setPerfOverlay(!perfOverlayOn()) },
+  { label: () => `Shadows: ${G.renderer.shadowMap.enabled ? 'ON' : 'off'}  (F4)`, run: () => toggleShadows() },
   { label: () => 'Reveal whole map', run: () => { G.revealed.fill(1); updateMinimap(0, true); } },
   { label: () => `Difficulty  ◀ ${DIFFICULTIES[dbg.diff].name} ▶  (reloads depth)`, run: () => { closeDebug(); setDifficulty(dbg.diff); unlockTier(dbg.diff); diffI = dbg.diff; loadLevel(G.level); }, lr: 'diff' },
   { label: () => 'Slay all elites (thorough run, opens level 4)', run: () => { window.__dbg.thorough(); toast('Every named elite counts as slain', 'gold'); } },

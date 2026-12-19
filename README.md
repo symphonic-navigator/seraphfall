@@ -70,6 +70,8 @@ Any static file server works. Click once (or press a key) to enable sound; brows
 | Inventory | View | I / Tab |
 | Pause | Menu | Esc |
 | Debug menu | via Pause | F2 |
+| FPS counter (frame times, draw calls, shadow lights) | via debug menu | F3 (or `?fps`) |
+| Shadows on/off (for comparing performance) | via debug menu | F4 |
 | Music volume | via Pause | `,` `.` and `M` |
 
 The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means along the corridor.
@@ -97,6 +99,7 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `js/glide.js` | Ghost glide: the flicker tell, the translucent dash and its afterimage veil (wraiths, Blinking elites) |
 | `js/juice.js` | Game feel: hit-stop, screen shake and camera kicks, enemy squash, kill bursts and floor splats, drop grades and their beams |
 | `js/bleed.js` | Biome bleed: hellfire in depth 2, heavenly light in depth 6 |
+| `js/perf.js` | Performance overlay: FPS, frame times, draw calls, triangles, shadow lights; shadows on/off |
 | `js/lighting.js` | Torch light pool with shadows, the hero's light, line-of-sight darkness (visibility map + global shader patch) |
 | `js/backdrop.js` | Animated biome skies in the void below the level (procedural shader, parallax, hell's giant shadows) |
 | `js/textures.js` | Biome floor/wall textures, world-space UVs, flat-colour fallback |
