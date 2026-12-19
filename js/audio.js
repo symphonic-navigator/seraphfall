@@ -135,12 +135,15 @@ const SAMPLE_KEYS = ['swing', 'swing3', 'hit', 'hitMyth', 'bow', 'arrowHit', 'sp
   // breakable crates / barrels and the magic dust they sometimes hold
   'woodHit', 'woodBreak', 'dustChime',
   // the Hunter's snare trap
-  'trapSnap'];
+  'trapSnap', 'trapSet',
+  // sound rework (2026-12-19): formerly synth-only cues
+  'nomana', 'wisp', 'confirm', 'clear', 'victory', 'die'];
 // per-key gain so frequent sounds don't dominate
 const SAMPLE_GAIN = {
   hit: 0.55, hitMyth: 0.5, pickup: 0.45, arrowHit: 0.5, swing: 0.7, swing3: 0.85, bow: 0.65, enemyShoot: 0.45,
   ghostFlicker: 0.45, ghostGlide: 0.55, woodHit: 0.6, woodBreak: 0.7, dustChime: 0.55,
   killBurst: 0.6, hitHeavy: 0.7, itemLand: 0.45, lootRare: 0.8, lootEpic: 1.0, upgrade: 0.85,
+  trapSet: 0.6, nomana: 0.7, wisp: 0.6, confirm: 0.6, clear: 0.8, victory: 0.9, die: 1.0,
   bossShot: 0.35, thanks: 1.4, scream: 0.9, crawl: 0.8, dodge: 0.6, enemyDie: 0.6, loot: 0.6, hurt: 0.8, slam: 0.9, burst: 0.8, spell: 0.7,
 };
 const buffers = {};
@@ -203,7 +206,7 @@ export function sfx(name) {
     case 'wisp': [1568, 2093, 2637, 3136].forEach((f, i) => tone('sine', f, f * 1.015, 0.9 - i * 0.12, 0.035, i * 0.11)); hiss(5200, 4, 0.7, 0.04, 'bandpass', 0, 7000); break;
     case 'stairs': tone('sine', 400, 80, 1.0, 0.25); hiss(600, 0.5, 1.0, 0.2, 'lowpass', 0, 100); break;
     case 'nomana': tone('square', 160, 150, 0.08, 0.08); break;
-    case 'menu': tone('triangle', 660, 660, 0.05, 0.08); break;
+    case 'menu': break; // deliberately silent (Chris, sound rework 2026-12-19)
     case 'confirm': tone('triangle', 660, 990, 0.1, 0.12); break;
     case 'bossRoar': tone('sawtooth', 110, 45, 1.4, 0.35); hiss(500, 0.4, 1.4, 0.4, 'lowpass', 0, 90); break;
     case 'bossShot': tone('sine', 500, 900, 0.12, 0.07); break;
