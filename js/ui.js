@@ -139,26 +139,28 @@ export function updateHud() {
   $('keySlot').classList.toggle('have', G.keyHeld);
   const dust = G.run?.dust ?? 0;
   if ($('dust').dataset.v !== String(dust)) { $('dust').dataset.v = String(dust); $('dust').textContent = `✦ ${dust}`; }
-  const tome = p.eq.off.kind === 'tome', hunter = p.eq.off.kind === 'quiver';
+  const tome = p.eq.off.kind === 'tome', hunter = p.eq.off.kind === 'quiver', blade = p.path === 'sword';
   const main = p.eq.main.kind, ranged = main === 'wand' || main === 'bow' || main === 'crossbow';
   // every slot: cooldown sweep + seconds + ready flash, blue when mana is short, grey when unusable
   cdSlot('skSword', ranged ? p.bowCd : p.atkT);
   if (tome) cdSlot('skBow', p.novaCd, { nomana: p.mana < s.novaCost });
   else if (hunter) cdSlot('skBow', p.multiCd, { nomana: p.mana < Math.round((PLAYER.multishot.cost ?? 0) * (s.costMul ?? 1)) });
+  else if (blade) cdSlot('skBow', p.cleaveCd, { nomana: p.mana < s.cleaveCost });
   else cdSlot('skBow', p.bowCd);
   if (hunter) cdSlot('skSpell', p.trapCd, { nomana: p.mana < TRAP.cost });
+  else if (blade) cdSlot('skSpell', p.chargeCd, { nomana: p.mana < s.chargeCost });
   else cdSlot('skSpell', p.spellCd, { nomana: p.mana < s.spellCost });
   cdSlot('skHeal', p.healCd, { nomana: p.mana < s.healCost });
   cdSlot('skDodge', p.dodgeCd);
   cdSlot('skPortal', 0, { blocked: !G.channel && !!G.portalWhy, chan: G.channel ? G.channel.t / TOWN.portalChannel : -1 });
   $('skLock').classList.toggle('on', !!p.lock);
-  const names = { sword: 'Sword', axe: 'Axe', wand: 'Wand', bow: 'Bow', crossbow: 'Crossbow', tome: 'Nova', quiver: 'Multishot' };
+  const names = { sword: 'Sword', axe: 'Axe', wand: 'Wand', bow: 'Bow', crossbow: 'Crossbow', tome: 'Nova', quiver: 'Multishot', shield: 'Cleave' };
   const lbl = `${p.eq.main.kind}|${p.eq.off.kind}|${p.lvl}`;
   if ($('skSword').dataset.k !== lbl) {
     $('skSword').dataset.k = lbl;
     $('skSword').querySelector('b').textContent = names[p.eq.main.kind];
     $('skBow').querySelector('b').textContent = names[p.eq.off.kind];
-    $('skSpell').querySelector('b').textContent = hunter ? 'Trap' : 'Burst';
+    $('skSpell').querySelector('b').textContent = hunter ? 'Trap' : blade ? 'Charge' : 'Burst';
     $('pathBadge').textContent = `${heroName(p)} · Lv ${p.lvl}`;
   }
   $('xpFill').style.width = `${(xpProgress() * 100).toFixed(1)}%`;

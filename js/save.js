@@ -195,6 +195,12 @@ export function restorePlayer(p, sp) {
     p.eq.main = bow; p.eq.off = makeWeapon('quiver', Math.max(1, bow.il || 1), { roll: 1, name: 'Frayed Quiver' });
     if (Array.isArray(sp.bag)) sp.bag.push(blade);
   }
+  // Blades saved before the shield (ADR 0013): the bow sidearm goes into the bag, a fresh shield on the arm
+  if (p.path === 'sword' && p.eq.off.kind !== 'shield') {
+    const old = p.eq.off;
+    p.eq.off = makeWeapon('shield', Math.max(1, old.il || 1), { roll: 1, name: 'Battered Buckler' });
+    if (Array.isArray(sp.bag)) sp.bag.push(old);
+  }
   if (Array.isArray(sp.bag)) p.bag = sp.bag;
   // item ids must stay unique: new loot continues after the highest saved id
   let top = 0;
