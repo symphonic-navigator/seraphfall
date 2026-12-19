@@ -1,4 +1,4 @@
-// Pressure on ranged heroes (Chris, 2026-12-19, ADR 0015). A Hunter or Mystic who keeps walking backwards used
+// Pressure on ranged heroes (Chris, 2026-12-19, ADR 0022). A Hunter or Mystic who keeps walking backwards used
 // to be untouchable: melee foes never caught up. These moves close the gap, and they only fire when the hero is
 // out of reach, so a hero who stands and fights in melee (the Blade) mostly meets them once, on the way in.
 //

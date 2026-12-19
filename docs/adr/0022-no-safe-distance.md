@@ -1,4 +1,4 @@
-# 21. No safe distance: gap closers and volleys pressure ranged heroes
+# 22. No safe distance: gap closers and volleys pressure ranged heroes
 
 Date: 2026-12-19 · Status: accepted
 

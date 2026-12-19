@@ -48,7 +48,7 @@ Modelled (`engine.mjs`, constants at the top):
   pins next to the hero) and stuns it like the trap holds one. Heals below the
   skill's threshold (with the real per-path heal cooldown), picks up orbs, equips whatever `compareItem` calls
   better, sells the rest in town and always stakes the Grand offering. Fountain once per depth when low.
-- **Gap closers and volleys** (`js/pressure.js`, ADR 0021): against a ranged hero, swarmers, warriors and brutes
+- **Gap closers and volleys** (`js/pressure.js`, ADR 0022): against a ranged hero, swarmers, warriors and brutes
   that may pounce, rush or leap arrive sooner, a pounce or leap that lands bites (`avoid.leap`, `avoid.slam`), the
   move comes again every few seconds while the hero kites, and it takes back part of what kiting denies (`CUT`).
   A caster's volley hits with its middle bolt as usual and each outer bolt with `VOLLEY_SIDE`.

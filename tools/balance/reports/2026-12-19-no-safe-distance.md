@@ -1,6 +1,6 @@
 # No safe distance: before and after (2026-12-19)
 
-Balance sim, 200 runs per batch, on master + PR 55 (eight character levels), with the Blade's block and parry modelled (`SKILLS.block`, `SKILLS.perfect`). "Off" = gap closers and volleys switched off, "On" = this change (ADR 0021).
+Balance sim, 200 runs per batch, on master + PR 55 (eight character levels), with the Blade's block and parry modelled (`SKILLS.block`, `SKILLS.perfect`). "Off" = gap closers and volleys switched off, "On" = this change (ADR 0022).
 
 ## Off
 

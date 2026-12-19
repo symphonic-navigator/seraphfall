@@ -56,7 +56,7 @@ const kiteOf = (p, sk) => {
 // multi: chance that each extra Multishot arrow finds another engaged enemy
 // spin: chance that Cleave's wide arc also catches each other engaged melee foe (ranged ones: half that)
 // bowl: chance that the Shield Charge also runs over each other engaged melee foe
-// Gap closers (js/pressure.js, ADR 0015). A pounce, rush or leap shortens the walk in and, against a ranged hero,
+// Gap closers (js/pressure.js, ADR 0022). A pounce, rush or leap shortens the walk in and, against a ranged hero,
 // takes back part of the distance kiting buys: CUT is the share of the kiting denial each move cancels.
 // A pounce that lands bites (avoided with avoid.leap); a leap comes down as the brute's slam (avoid.slam: the
 // same big ring, with an even longer warning). VOLLEY_SIDE: chance each outer bolt of a volley
