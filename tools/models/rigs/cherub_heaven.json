@@ -1,0 +1,508 @@
+{
+  "name": "cherub_heaven",
+  "comment": "Fallen Cherub (heaven biome, swarmer archetype): small creepy cherub, cracked porcelain doll face weeping black, big head, violet tunic to the knees, small grey feathered wings, clawed hands and feet, arms out. Landmarks in metres after normalisation: height 1.1, feet on z=0, facing -Y, character's left = +X. Big head (chin ~0.85, crown 1.1): landmarks read from mesh slices, not human proportions. Body centre sits ~8 cm in front of the bbox centre (the wings set it), hence recentre_y. Only the left side is given; the right side is mirrored.",
+  "source": {
+    "concept": "Higgsfield seedream_5_5 job 37bcc470-d98e-45ea-85b3-ec79fac80293 (cherub_heaven_concept.jpg)",
+    "mesh": "Higgsfield tripo_h3_1_image_to_3d job ea9c893f-37a5-4cca-949b-62e37dc15e06, face_limit 20000, texture_quality detailed",
+    "cost_credits": 13.5
+  },
+  "import_rotate_z": -90,
+  "recentre_y": -0.08,
+  "height": 1.1,
+  "bones": {
+    "spine": [
+      [
+        0,
+        0.03,
+        0.29
+      ],
+      [
+        0,
+        0.03,
+        0.39
+      ]
+    ],
+    "spine.001": [
+      null,
+      [
+        0,
+        0.03,
+        0.49
+      ]
+    ],
+    "spine.002": [
+      null,
+      [
+        0,
+        0.03,
+        0.6
+      ]
+    ],
+    "spine.003": [
+      null,
+      [
+        0,
+        0.03,
+        0.71
+      ]
+    ],
+    "spine.004": [
+      null,
+      [
+        0,
+        0.02,
+        0.78
+      ]
+    ],
+    "spine.005": [
+      null,
+      [
+        0,
+        0.01,
+        0.84
+      ]
+    ],
+    "spine.006": [
+      null,
+      [
+        0,
+        0.01,
+        1.1
+      ]
+    ],
+    "shoulder.L": [
+      [
+        0.02,
+        0.02,
+        0.7
+      ],
+      [
+        0.11,
+        0.02,
+        0.71
+      ]
+    ],
+    "upper_arm.L": [
+      [
+        0.13,
+        0.01,
+        0.68
+      ],
+      [
+        0.22,
+        0.0,
+        0.565
+      ]
+    ],
+    "forearm.L": [
+      null,
+      [
+        0.285,
+        -0.09,
+        0.455
+      ]
+    ],
+    "hand.L": [
+      null,
+      [
+        0.37,
+        -0.145,
+        0.44
+      ]
+    ],
+    "breast.L": [
+      [
+        0.06,
+        -0.02,
+        0.62
+      ],
+      [
+        0.06,
+        -0.1,
+        0.62
+      ]
+    ],
+    "pelvis.L": [
+      [
+        0,
+        0.03,
+        0.29
+      ],
+      [
+        0.08,
+        -0.04,
+        0.35
+      ]
+    ],
+    "thigh.L": [
+      [
+        0.065,
+        0.04,
+        0.28
+      ],
+      [
+        0.07,
+        0.03,
+        0.16
+      ]
+    ],
+    "shin.L": [
+      null,
+      [
+        0.065,
+        0.06,
+        0.065
+      ]
+    ],
+    "foot.L": [
+      null,
+      [
+        0.09,
+        -0.03,
+        0.02
+      ]
+    ],
+    "toe.L": [
+      null,
+      [
+        0.1,
+        -0.09,
+        0.02
+      ]
+    ],
+    "heel.02.L": [
+      [
+        0.03,
+        0.1,
+        0.0
+      ],
+      [
+        0.13,
+        0.1,
+        0.0
+      ]
+    ]
+  },
+  "rigid": [
+    {
+      "comment": "wings: small feathered plates behind the shoulders, covered by slanted capsules every 0.05 m (one per side and band, fitted to the feather vertices y>0.14), all bound to the upper chest so the arms never drag feathers. This one: left wing z 0.40",
+      "bone": "DEF-spine.003",
+      "a": [
+        0.223,
+        0.319,
+        0.4
+      ],
+      "b": [
+        0.241,
+        0.328,
+        0.4
+      ],
+      "radius": 0.055
+    },
+    {
+      "comment": "right wing z 0.40",
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.223,
+        0.319,
+        0.4
+      ],
+      "b": [
+        -0.241,
+        0.328,
+        0.4
+      ],
+      "radius": 0.055
+    },
+    {
+      "comment": "left wing z 0.45",
+      "bone": "DEF-spine.003",
+      "a": [
+        0.183,
+        0.275,
+        0.45
+      ],
+      "b": [
+        0.248,
+        0.328,
+        0.45
+      ],
+      "radius": 0.055
+    },
+    {
+      "comment": "right wing z 0.45",
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.183,
+        0.275,
+        0.45
+      ],
+      "b": [
+        -0.248,
+        0.328,
+        0.45
+      ],
+      "radius": 0.055
+    },
+    {
+      "comment": "left wing z 0.50",
+      "bone": "DEF-spine.003",
+      "a": [
+        0.168,
+        0.274,
+        0.5
+      ],
+      "b": [
+        0.252,
+        0.326,
+        0.5
+      ],
+      "radius": 0.055
+    },
+    {
+      "comment": "right wing z 0.50",
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.168,
+        0.274,
+        0.5
+      ],
+      "b": [
+        -0.252,
+        0.326,
+        0.5
+      ],
+      "radius": 0.055
+    },
+    {
+      "comment": "left wing z 0.55",
+      "bone": "DEF-spine.003",
+      "a": [
+        0.16,
+        0.263,
+        0.55
+      ],
+      "b": [
+        0.252,
+        0.321,
+        0.55
+      ],
+      "radius": 0.055
+    },
+    {
+      "comment": "right wing z 0.55",
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.16,
+        0.263,
+        0.55
+      ],
+      "b": [
+        -0.252,
+        0.321,
+        0.55
+      ],
+      "radius": 0.055
+    },
+    {
+      "comment": "left wing z 0.60",
+      "bone": "DEF-spine.003",
+      "a": [
+        0.151,
+        0.259,
+        0.6
+      ],
+      "b": [
+        0.254,
+        0.317,
+        0.6
+      ],
+      "radius": 0.055
+    },
+    {
+      "comment": "right wing z 0.60",
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.151,
+        0.259,
+        0.6
+      ],
+      "b": [
+        -0.254,
+        0.317,
+        0.6
+      ],
+      "radius": 0.055
+    },
+    {
+      "comment": "left wing z 0.65",
+      "bone": "DEF-spine.003",
+      "a": [
+        0.127,
+        0.235,
+        0.65
+      ],
+      "b": [
+        0.253,
+        0.31,
+        0.65
+      ],
+      "radius": 0.055
+    },
+    {
+      "comment": "right wing z 0.65",
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.127,
+        0.235,
+        0.65
+      ],
+      "b": [
+        -0.253,
+        0.31,
+        0.65
+      ],
+      "radius": 0.055
+    },
+    {
+      "comment": "left wing z 0.70",
+      "bone": "DEF-spine.003",
+      "a": [
+        0.072,
+        0.179,
+        0.7
+      ],
+      "b": [
+        0.252,
+        0.293,
+        0.7
+      ],
+      "radius": 0.055
+    },
+    {
+      "comment": "right wing z 0.70",
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.072,
+        0.179,
+        0.7
+      ],
+      "b": [
+        -0.252,
+        0.293,
+        0.7
+      ],
+      "radius": 0.055
+    },
+    {
+      "comment": "left wing z 0.75",
+      "bone": "DEF-spine.003",
+      "a": [
+        0.061,
+        0.173,
+        0.75
+      ],
+      "b": [
+        0.244,
+        0.278,
+        0.75
+      ],
+      "radius": 0.055
+    },
+    {
+      "comment": "right wing z 0.75",
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.061,
+        0.173,
+        0.75
+      ],
+      "b": [
+        -0.244,
+        0.278,
+        0.75
+      ],
+      "radius": 0.055
+    },
+    {
+      "comment": "left wing z 0.80",
+      "bone": "DEF-spine.003",
+      "a": [
+        0.093,
+        0.186,
+        0.8
+      ],
+      "b": [
+        0.234,
+        0.259,
+        0.8
+      ],
+      "radius": 0.055
+    },
+    {
+      "comment": "right wing z 0.80",
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.093,
+        0.186,
+        0.8
+      ],
+      "b": [
+        -0.234,
+        0.259,
+        0.8
+      ],
+      "radius": 0.055
+    },
+    {
+      "comment": "left wing z 0.85",
+      "bone": "DEF-spine.003",
+      "a": [
+        0.128,
+        0.211,
+        0.85
+      ],
+      "b": [
+        0.22,
+        0.243,
+        0.85
+      ],
+      "radius": 0.055
+    },
+    {
+      "comment": "right wing z 0.85",
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.128,
+        0.211,
+        0.85
+      ],
+      "b": [
+        -0.22,
+        0.243,
+        0.85
+      ],
+      "radius": 0.055
+    },
+    {
+      "comment": "a loose tatter of the tunic hem over the left foot took 100% DEF-toe.L from the heat weights (spiked 15 cm in walk/death); pin it to the pelvis like the hem around it",
+      "bone": "DEF-pelvis.L",
+      "a": [
+        0.06,
+        -0.105,
+        0.27
+      ],
+      "b": [
+        0.135,
+        -0.07,
+        0.265
+      ],
+      "radius": 0.03
+    }
+  ],
+  "voxel": 0.008,
+  "anim": {
+    "attack": "chop",
+    "hunch": 10
+  }
+}

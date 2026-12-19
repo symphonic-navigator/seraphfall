@@ -1,0 +1,390 @@
+{
+  "name": "colossus_heaven",
+  "comment": "Defiled Colossus (heaven biome, brute archetype): headless golem of cracked white marble and gold armour with violet corruption veins, broken gold halo floating above the neck stump, huge stone fists, short pillar legs. Landmarks in metres after normalisation: height 2.4 including the halo (neck stump top ~2.22, halo 2.33-2.40), feet on z=0, facing -Y, character's left = +X. Mesh stands in a stride: left foot ~0.25 m forward, right foot ~0.25 m back, so the leg bones are given for both sides; arms are mirrored. No head: spine.004-006 run from the neck stump to just under the halo.",
+  "source": {
+    "concept": "Higgsfield seedream_5_5 job e2760114-ed5f-4486-9c80-121a770500a7 (colossus_heaven_concept.jpg)",
+    "mesh": "Higgsfield tripo_h3_1_image_to_3d job 67810b38-9a65-489e-8f2b-f67d69d4c7c1, face_limit 20000, texture_quality detailed",
+    "cost_credits": 13.5
+  },
+  "import_rotate_z": -90,
+  "height": 2.4,
+  "bones": {
+    "spine": [
+      [
+        0,
+        0.0,
+        1.0
+      ],
+      [
+        0,
+        0.0,
+        1.18
+      ]
+    ],
+    "spine.001": [
+      null,
+      [
+        0,
+        -0.02,
+        1.38
+      ]
+    ],
+    "spine.002": [
+      null,
+      [
+        0,
+        -0.03,
+        1.62
+      ]
+    ],
+    "spine.003": [
+      null,
+      [
+        0,
+        -0.04,
+        1.95
+      ]
+    ],
+    "spine.004": [
+      null,
+      [
+        0,
+        -0.05,
+        2.04
+      ]
+    ],
+    "spine.005": [
+      null,
+      [
+        0,
+        -0.06,
+        2.12
+      ]
+    ],
+    "spine.006": [
+      null,
+      [
+        0,
+        -0.08,
+        2.31
+      ]
+    ],
+    "shoulder.L": [
+      [
+        0.06,
+        -0.03,
+        1.86
+      ],
+      [
+        0.42,
+        0.0,
+        1.86
+      ]
+    ],
+    "upper_arm.L": [
+      [
+        0.6,
+        0.02,
+        1.73
+      ],
+      [
+        0.74,
+        0.03,
+        1.22
+      ]
+    ],
+    "forearm.L": [
+      null,
+      [
+        0.82,
+        -0.08,
+        0.93
+      ]
+    ],
+    "hand.L": [
+      null,
+      [
+        0.82,
+        -0.1,
+        0.68
+      ]
+    ],
+    "breast.L": [
+      [
+        0.2,
+        -0.2,
+        1.62
+      ],
+      [
+        0.2,
+        -0.38,
+        1.62
+      ]
+    ],
+    "pelvis.L": [
+      [
+        0,
+        0.0,
+        1.0
+      ],
+      [
+        0.18,
+        -0.12,
+        1.1
+      ]
+    ],
+    "thigh.L": [
+      [
+        0.2,
+        -0.05,
+        0.98
+      ],
+      [
+        0.3,
+        -0.2,
+        0.6
+      ]
+    ],
+    "shin.L": [
+      null,
+      [
+        0.32,
+        -0.08,
+        0.18
+      ]
+    ],
+    "foot.L": [
+      null,
+      [
+        0.36,
+        -0.38,
+        0.05
+      ]
+    ],
+    "toe.L": [
+      null,
+      [
+        0.37,
+        -0.52,
+        0.03
+      ]
+    ],
+    "heel.02.L": [
+      [
+        0.25,
+        0.05,
+        0.0
+      ],
+      [
+        0.45,
+        0.05,
+        0.0
+      ]
+    ],
+    "thigh.R": [
+      [
+        -0.2,
+        0.05,
+        0.98
+      ],
+      [
+        -0.3,
+        0.12,
+        0.6
+      ]
+    ],
+    "shin.R": [
+      null,
+      [
+        -0.31,
+        0.32,
+        0.18
+      ]
+    ],
+    "foot.R": [
+      null,
+      [
+        -0.35,
+        0.05,
+        0.05
+      ]
+    ],
+    "toe.R": [
+      null,
+      [
+        -0.36,
+        -0.07,
+        0.03
+      ]
+    ],
+    "heel.02.R": [
+      [
+        -0.25,
+        0.52,
+        0.0
+      ],
+      [
+        -0.45,
+        0.52,
+        0.0
+      ]
+    ]
+  },
+  "rigid": [
+    {
+      "comment": "broken gold halo floating above the neck stump: ring of capsules (centre 0.00 -0.12 2.37, ring radius 0.205), rigid on the head bone; segment 1 of 10",
+      "bone": "DEF-spine.006",
+      "a": [
+        0.205,
+        -0.12,
+        2.37
+      ],
+      "b": [
+        0.166,
+        0.0,
+        2.37
+      ],
+      "radius": 0.08
+    },
+    {
+      "comment": "halo segment 2",
+      "bone": "DEF-spine.006",
+      "a": [
+        0.166,
+        0.0,
+        2.37
+      ],
+      "b": [
+        0.063,
+        0.075,
+        2.37
+      ],
+      "radius": 0.08
+    },
+    {
+      "comment": "halo segment 3",
+      "bone": "DEF-spine.006",
+      "a": [
+        0.063,
+        0.075,
+        2.37
+      ],
+      "b": [
+        -0.063,
+        0.075,
+        2.37
+      ],
+      "radius": 0.08
+    },
+    {
+      "comment": "halo segment 4",
+      "bone": "DEF-spine.006",
+      "a": [
+        -0.063,
+        0.075,
+        2.37
+      ],
+      "b": [
+        -0.166,
+        0.0,
+        2.37
+      ],
+      "radius": 0.08
+    },
+    {
+      "comment": "halo segment 5",
+      "bone": "DEF-spine.006",
+      "a": [
+        -0.166,
+        0.0,
+        2.37
+      ],
+      "b": [
+        -0.205,
+        -0.12,
+        2.37
+      ],
+      "radius": 0.08
+    },
+    {
+      "comment": "halo segment 6",
+      "bone": "DEF-spine.006",
+      "a": [
+        -0.205,
+        -0.12,
+        2.37
+      ],
+      "b": [
+        -0.166,
+        -0.24,
+        2.37
+      ],
+      "radius": 0.08
+    },
+    {
+      "comment": "halo segment 7",
+      "bone": "DEF-spine.006",
+      "a": [
+        -0.166,
+        -0.24,
+        2.37
+      ],
+      "b": [
+        -0.063,
+        -0.315,
+        2.37
+      ],
+      "radius": 0.08
+    },
+    {
+      "comment": "halo segment 8",
+      "bone": "DEF-spine.006",
+      "a": [
+        -0.063,
+        -0.315,
+        2.37
+      ],
+      "b": [
+        0.063,
+        -0.315,
+        2.37
+      ],
+      "radius": 0.08
+    },
+    {
+      "comment": "halo segment 9",
+      "bone": "DEF-spine.006",
+      "a": [
+        0.063,
+        -0.315,
+        2.37
+      ],
+      "b": [
+        0.166,
+        -0.24,
+        2.37
+      ],
+      "radius": 0.08
+    },
+    {
+      "comment": "halo segment 10",
+      "bone": "DEF-spine.006",
+      "a": [
+        0.166,
+        -0.24,
+        2.37
+      ],
+      "b": [
+        0.205,
+        -0.12,
+        2.37
+      ],
+      "radius": 0.08
+    }
+  ],
+  "voxel": 0.014,
+  "anim": {
+    "attack": "slam",
+    "hunch": 10
+  }
+}

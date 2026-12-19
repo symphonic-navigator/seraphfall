@@ -21,13 +21,25 @@ export const RIGS = {
   // Tripo dropped the orb that floats over the oracle's left palm in the concept: a glowing sphere on the hand bone
   oracle_heaven: { height: 2.3, hitAt: 14 / 30, walkSpeed: 2.4, headBone: /spine\.?006$/, crown: [0, 0.5, 0, 1.5],
     orb: { bone: /hand\.L$/, at: [0, 0.16, -0.06], r: 0.075, color: 0xe27aff } },
+  shadow_hell: { height: 2.2, hitAt: 14 / 30, walkSpeed: 2.8, headBone: /spine\.?006$/, crown: [0, 0.3, 0.02, 1.5], float: true },
+  pit_fiend_hell: { height: 2.6, hitAt: 14 / 30, walkSpeed: 2.2, headBone: /spine\.?006$/, crown: [0, 0.4, 0.02, 2.4] },
+  colossus_heaven: { height: 2.7, hitAt: 14 / 30, walkSpeed: 2.2, headBone: /spine\.?006$/, crown: [0, 0.34, 0.03, 1.8] },
+  ghoul_brute_cellar: { height: 2.6, hitAt: 14 / 30, walkSpeed: 2.2, headBone: /spine\.?006$/, crown: [0, 0.43, 0, 1.8] },
+  cherub_heaven: { height: 1.2, hitAt: 14 / 30, walkSpeed: 0.9, headBone: /spine\.?006$/, crown: [0, 0.29, 0, 1.6] },
+  wraith_cellar: { height: 2.1, hitAt: 14 / 30, walkSpeed: 2.4, headBone: /spine\.?006$/, crown: [0, 0.35, 0, 1.5], float: true },
+  // quadrupeds (tools/models/rig_q.sh): head_top is a non-deforming bone on the skull, y up; short legs need a faster walk clip
+  rat_cellar: { height: 0.85, hitAt: 14 / 30, walkSpeed: 1.16, headBone: /head_top$/, crown: [0, 0.005, 0, 1.0], maxRate: 4.5 },
+  hound_hell: { height: 1.3, hitAt: 14 / 30, walkSpeed: 1.79, headBone: /head_top$/, crown: [0, 0.005, 0, 1.6], maxRate: 3 },
+  // Tripo dropped the violet halo of the concept too: a glowing ring floats above the hood (halo, on the head bone)
+  void_angel_heaven: { height: 2.2, hitAt: 14 / 30, walkSpeed: 2.8, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.6], float: true,
+    halo: { at: [0, 0.4, 0], r: 0.17, color: 0xb070ff } },
   imp_hell: { height: 1.4, hitAt: 14 / 30, walkSpeed: 1.4, headBone: /spine\.?006$/, crown: [0, 0.33, 0, 1.3] },
 };
 // biome -> archetype -> rig
 export const RIGGED_SKINS = {
-  cellar: { warrior: 'skeleton_cellar', caster: 'bone_mage_cellar' },
-  hell: { warrior: 'demon_hell', caster: 'imp_hell' },
-  heaven: { warrior: 'seraph_heaven', caster: 'oracle_heaven' },
+  cellar: { warrior: 'skeleton_cellar', caster: 'bone_mage_cellar', brute: 'ghoul_brute_cellar', shade: 'wraith_cellar', swarmer: 'rat_cellar' },
+  hell: { warrior: 'demon_hell', caster: 'imp_hell', shade: 'shadow_hell', brute: 'pit_fiend_hell', swarmer: 'hound_hell' },
+  heaven: { warrior: 'seraph_heaven', caster: 'oracle_heaven', brute: 'colossus_heaven', swarmer: 'cherub_heaven', shade: 'void_angel_heaven' },
 };
 export const riggedFor = (biome, type) => {
   const n = RIGGED_SKINS[biome]?.[type];
@@ -91,6 +103,7 @@ export function loadRigs(base = 'assets/models/', which = () => true) {
 }
 
 const orbGeo = new THREE.SphereGeometry(1, 16, 12);
+const haloGeo = new THREE.TorusGeometry(1, 0.09, 8, 32);
 const orbMats = new Map();
 const orbMat = (c, halo = false) => {
   const k = `${c}|${halo}`;
@@ -128,6 +141,12 @@ export function makeRiggedModel(name, tint = null) {
     orb.position.set(...o.at); orb.scale.setScalar(o.r);
     const glow = new THREE.Mesh(orbGeo, orbMat(o.color, true)); glow.scale.setScalar(1.8); orb.add(glow);
     orbBone.add(orb);
+  }
+  if (cfg.halo && head) { // a flat glowing ring in head-bone space (bone y = up the neck)
+    const o = cfg.halo, ring = new THREE.Mesh(haloGeo, orbMat(o.color));
+    ring.position.set(...o.at); ring.scale.setScalar(o.r); ring.rotation.x = Math.PI / 2;
+    const glow = new THREE.Mesh(haloGeo, orbMat(o.color, true)); glow.scale.set(1.15, 1.15, 3); ring.add(glow);
+    head.add(ring);
   }
   const mixer = new THREE.AnimationMixer(inst);
   const actions = {};
@@ -170,7 +189,7 @@ export function updateRig(e, dt) {
   const m = e.model, r = m.rig;
   // the procedural models lean and hop via `body`; the clips do that here
   m.body.rotation.set(0, 0, 0);
-  if (!(e.alertT > 0)) m.body.position.y = 0;
+  if (!(e.alertT > 0) && !r.cfg.float) m.body.position.y = 0; // floaters keep the AI's hover bob
   const moved = r.lastX == null ? 0 : Math.hypot(e.pos.x - r.lastX, e.pos.z - r.lastZ);
   r.lastX = e.pos.x; r.lastZ = e.pos.z;
   r.spd += ((dt > 0 ? moved / dt : 0) - r.spd) * Math.min(1, dt * 10);
@@ -188,7 +207,7 @@ export function updateRig(e, dt) {
   } else {
     r.atk = null;
     if (r.hitT > 0) { r.hitT -= dt; play(r, 'hit', 0.05); }
-    else if (r.spd > 0.25) play(r, 'walk', FADE, THREE.MathUtils.clamp(r.spd / r.cfg.walkSpeed, 0.45, 1.7));
+    else if (r.spd > 0.25) play(r, 'walk', FADE, THREE.MathUtils.clamp(r.spd / r.cfg.walkSpeed, 0.45, r.cfg.maxRate ?? 1.7));
     else play(r, 'idle', 0.25);
   }
   r.mixer.update(dt);

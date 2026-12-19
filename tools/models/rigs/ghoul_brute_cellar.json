@@ -1,0 +1,356 @@
+{
+  "name": "ghoul_brute_cellar",
+  "comment": "Cellar Ghoul Brute (brute archetype). Landmarks in metres after normalisation: height 2.2, feet on z=0, facing -Y, character's left = +X. Hulking hunched ghoul: small head low and forward (face at y -0.47) in front of a huge trapezius hump, gorilla arms hanging almost straight down to the knees, short thick legs. The mesh stands in a slight stride (left foot about 0.2 m ahead of the right) and the right arm hangs about 0.1 m further back, so the .R leg and arm bones are given explicitly. Clawed hands are rigid on the hand bones.",
+  "source": {
+    "concept": "Higgsfield seedream_5_5 job 211af131-e6f2-40b4-b928-839ba98afdeb (ghoul_brute_cellar_concept.jpg)",
+    "mesh": "Higgsfield tripo_h3_1_image_to_3d job 775d870c-56f4-4dfc-a12f-9d6b9b104d35, face_limit 20000, texture_quality detailed",
+    "cost_credits": 13.5
+  },
+  "import_rotate_z": -90,
+  "height": 2.2,
+  "bones": {
+    "spine": [
+      [
+        0,
+        0.08,
+        0.88
+      ],
+      [
+        0,
+        0.08,
+        1.05
+      ]
+    ],
+    "spine.001": [
+      null,
+      [
+        0,
+        0.08,
+        1.25
+      ]
+    ],
+    "spine.002": [
+      null,
+      [
+        0,
+        0.08,
+        1.45
+      ]
+    ],
+    "spine.003": [
+      null,
+      [
+        0,
+        0.06,
+        1.65
+      ]
+    ],
+    "spine.004": [
+      null,
+      [
+        0,
+        -0.04,
+        1.73
+      ]
+    ],
+    "spine.005": [
+      null,
+      [
+        0,
+        -0.13,
+        1.8
+      ]
+    ],
+    "spine.006": [
+      null,
+      [
+        0,
+        -0.25,
+        2.2
+      ]
+    ],
+    "shoulder.L": [
+      [
+        0.06,
+        0.05,
+        1.8
+      ],
+      [
+        0.42,
+        0.1,
+        1.78
+      ]
+    ],
+    "upper_arm.L": [
+      [
+        0.5,
+        0.1,
+        1.74
+      ],
+      [
+        0.73,
+        0.12,
+        1.28
+      ]
+    ],
+    "forearm.L": [
+      null,
+      [
+        0.76,
+        -0.02,
+        0.92
+      ]
+    ],
+    "hand.L": [
+      null,
+      [
+        0.72,
+        -0.08,
+        0.6
+      ]
+    ],
+    "breast.L": [
+      [
+        0.17,
+        -0.1,
+        1.5
+      ],
+      [
+        0.17,
+        -0.25,
+        1.5
+      ]
+    ],
+    "pelvis.L": [
+      [
+        0,
+        0.08,
+        0.88
+      ],
+      [
+        0.2,
+        -0.05,
+        1.0
+      ]
+    ],
+    "thigh.L": [
+      [
+        0.26,
+        0.04,
+        0.8
+      ],
+      [
+        0.31,
+        0.02,
+        0.47
+      ]
+    ],
+    "shin.L": [
+      null,
+      [
+        0.34,
+        0.08,
+        0.13
+      ]
+    ],
+    "foot.L": [
+      null,
+      [
+        0.36,
+        -0.2,
+        0.03
+      ]
+    ],
+    "toe.L": [
+      null,
+      [
+        0.37,
+        -0.34,
+        0.03
+      ]
+    ],
+    "heel.02.L": [
+      [
+        0.29,
+        0.2,
+        0.0
+      ],
+      [
+        0.44,
+        0.2,
+        0.0
+      ]
+    ],
+    "shoulder.R": [
+      [
+        -0.06,
+        0.08,
+        1.8
+      ],
+      [
+        -0.42,
+        0.16,
+        1.78
+      ]
+    ],
+    "upper_arm.R": [
+      [
+        -0.5,
+        0.18,
+        1.74
+      ],
+      [
+        -0.72,
+        0.23,
+        1.28
+      ]
+    ],
+    "forearm.R": [
+      null,
+      [
+        -0.75,
+        0.08,
+        0.92
+      ]
+    ],
+    "hand.R": [
+      null,
+      [
+        -0.71,
+        0.0,
+        0.6
+      ]
+    ],
+    "thigh.R": [
+      [
+        -0.26,
+        0.1,
+        0.8
+      ],
+      [
+        -0.29,
+        0.2,
+        0.47
+      ]
+    ],
+    "shin.R": [
+      null,
+      [
+        -0.33,
+        0.27,
+        0.13
+      ]
+    ],
+    "foot.R": [
+      null,
+      [
+        -0.36,
+        0.02,
+        0.03
+      ]
+    ],
+    "toe.R": [
+      null,
+      [
+        -0.37,
+        -0.14,
+        0.03
+      ]
+    ],
+    "heel.02.R": [
+      [
+        -0.29,
+        0.4,
+        0.0
+      ],
+      [
+        -0.44,
+        0.4,
+        0.0
+      ]
+    ]
+  },
+  "rigid": [
+    {
+      "comment": "left clawed hand (wrist down to the claw tips) rigid, so the long claws follow the hand",
+      "bone": "DEF-hand.L",
+      "a": [
+        0.75,
+        -0.04,
+        0.82
+      ],
+      "b": [
+        0.7,
+        -0.09,
+        0.5
+      ],
+      "radius": 0.17
+    },
+    {
+      "comment": "right clawed hand, the arm hangs ~0.1 m further back",
+      "bone": "DEF-hand.R",
+      "a": [
+        -0.74,
+        0.06,
+        0.82
+      ],
+      "b": [
+        -0.7,
+        0.0,
+        0.5
+      ],
+      "radius": 0.17
+    },
+    {
+      "comment": "left side of the loincloth next to the hand: heat weights gave a few vertices to the hand (strands in every clip); pin them to the thigh",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.44,
+        -0.14,
+        0.7
+      ],
+      "b": [
+        0.44,
+        0.18,
+        0.7
+      ],
+      "radius": 0.075
+    },
+    {
+      "comment": "right side of the loincloth, same",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.44,
+        -0.12,
+        0.7
+      ],
+      "b": [
+        -0.44,
+        0.2,
+        0.7
+      ],
+      "radius": 0.07
+    },
+    {
+      "comment": "tip of the front loincloth flap between the knees got a quarter of its weight from the right toe; pin it to the hips",
+      "bone": "DEF-spine",
+      "a": [
+        -0.01,
+        -0.177,
+        0.55
+      ],
+      "b": [
+        0.06,
+        -0.172,
+        0.61
+      ],
+      "radius": 0.03
+    }
+  ],
+  "voxel": 0.016,
+  "anim": {
+    "attack": "slam",
+    "hunch": 14,
+    "arm_in": 2
+  }
+}

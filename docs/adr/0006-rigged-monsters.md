@@ -38,3 +38,13 @@ monsters, not one hand-made showpiece.
 - Non-bipeds (rats, hounds, the brute's hunched body, winged things) need their own metarig and anims file; the
   weighting, export and game side stay the same.
 - Skinned meshes are drawn with `frustumCulled = false` (their bounds are the bind pose). Fine at a few dozen enemies.
+
+## Addendum (2026-12-19): every enemy rigged, quadrupeds without Rigify
+
+- All fifteen biome/archetype pairs now have a rig. Brutes and ghosts reuse the humanoid rig with new clip options
+  (`slam` attack, `float` style, `arm_in` stance); floating rigs keep the AI's hover bob in the game.
+- Rats and hounds use a plain armature built by `tools/models/rig_quadruped.py` instead of Rigify's animal metarigs:
+  their generated rigs bring paw IK/FK controls that are awkward to drive headless, and the game only needs deform
+  bones plus clips. `anims_quadruped.py` places each paw with its own two-bone IK per frame so stance feet stay
+  planted. Weighting, export and the game side are unchanged; `RIGS` gains `maxRate` (short legs need the walk clip
+  played up to 3-4.5×) and `halo` (a glow ring on the head bone, for an extra Tripo dropped).
