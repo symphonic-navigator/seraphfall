@@ -12,7 +12,7 @@ const opt = (k, d) => { const i = args.indexOf(`--${k}`); return i >= 0 ? args[i
 const flag = (k) => args.includes(`--${k}`);
 const cfg = {
   path: opt('path', 'sword'), skill: opt('skill', 'average'), runs: +opt('runs', 100), seed: +opt('seed', 1),
-  route: opt('route', 'thorough'), loot: opt('loot', 'all'), levels: opt('levels', 'balanced'), ascend: flag('ascend'), mods: !flag('no-mods'),
+  route: opt('route', 'thorough'), loot: opt('loot', 'all'), levels: opt('levels', 'balanced'), ascend: flag('ascend'), mods: !flag('no-mods'), start: +opt('start', 1),
   out: opt('out', null),
 };
 seedMathRandom(cfg.seed);
@@ -29,7 +29,7 @@ function compact(r) {
 const results = [];
 const t0 = Date.now();
 for (let i = 0; i < cfg.runs; i++) {
-  const base = { path: cfg.path, skill: SKILLS[cfg.skill], skillName: cfg.skill, route: cfg.route, loot: cfg.loot, levels: cfg.levels, mods: cfg.mods };
+  const base = { path: cfg.path, skill: SKILLS[cfg.skill], skillName: cfg.skill, route: cfg.route, loot: cfg.loot, levels: cfg.levels, mods: cfg.mods, start: cfg.start };
   if (!cfg.ascend) { results.push(compact(simulateRun({ ...base, tier: 0 }))); continue; }
   G.player = null;
   const chain = [];
