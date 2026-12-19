@@ -1,13 +1,16 @@
 // Seraphfall — main loop, level flow, camera, lighting and screen state machine.
 import * as THREE from 'three';
 import { G } from './state.js';
-import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN } from './data.js';
+import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN, makeWeapon, makeArmor, makeJewel, makeGem } from './data.js';
 import { generate, buildLevel, computeFlow, W, H } from './dungeon.js';
 import { forgetSurface } from './textures.js';
+import { updateBranches } from './branches.js';
+import { updateElites, makeElite } from './elites.js';
+import { loadAssets } from './assets.js';
 import { initParticles, updateParticles, clearParticles, updateTelegraphs, clearTelegraphs, updateFlashes, clearFlashes, spawnParticles } from './gfx.js';
 import {
   createPlayer, updatePlayer, spawnEnemiesForLevel, updateEnemies, updateProjs, updatePickups, updateChests,
-  updateDoors, spawnBoss, updateBoss, damageEnemy, spawnPickup, spawnPatrols, updateHunters,
+  updateDoors, spawnChest, spawnBoss, updateBoss, damageEnemy, spawnPickup, spawnPatrols, updateHunters,
 } from './entities.js';
 import { poll, In, CAM_YAW } from './input.js';
 import { generateTown, buildTown, townArrival, makeTownPortal, useFountain, fountainUsed, animateTown, openAltar, handleAltarInput } from './town.js';
@@ -440,6 +443,8 @@ function updatePlay(dt) {
   updatePickups(gdt);
   updateChests(gdt);
   updateDoors(gdt);
+  updateBranches(gdt);
+  updateElites(gdt);
   updateTelegraphs(gdt);
   updateCorruption(gdt);
   updateModifiers(gdt);
@@ -546,8 +551,21 @@ window.__dbg = {
   dust: (n = 500) => { G.run.dust += n; },
   start: (path = 'sword') => startRun(path),
   tp: (x, z) => { G.player.pos.set(x, 0, z); },
+  elite: () => makeElite(G.player.pos.x + 2, G.player.pos.z, null, G.level),
+  secrets: () => (G.map.cracks || []).map((c) => ({ x: c.tiles[0][0], z: c.tiles[0][1], broken: c.broken, room: c.room })),
+  branches: () => G.map.rooms.filter((r) => r.branch).map((r) => ({ id: r.id, kind: r.branch, x: r.cx, z: r.cy })),
+  // model showcase: a chest and one of every pickup around the player, none collected until you walk off
+  props: () => {
+    const p = G.player.pos;
+    spawnChest({ cx: p.x, cy: p.z, id: -1 }); const c = G.chests.at(-1); c.x = p.x + 1.6; c.z = p.z - 1.0; c.g.position.set(c.x, 0, c.z);
+    const L = G.level;
+    const items = [makeWeapon('sword', L), makeWeapon('bow', L), makeArmor(L), makeJewel('ring', L, 'magic'), makeJewel('amulet', L, 'sword'), makeGem(L), makeGem(L)];
+    const kinds = [['hp'], ['mana'], ['key'], ...items.map((it) => ['item', it])];
+    kinds.forEach(([k, it], i) => { const a = -0.6 + i * 0.42; const pk = spawnPickup(k, p.x + Math.cos(a) * 2.3 - 0.4, p.z + Math.sin(a) * 2.3 + 0.6, it); pk.armed = false; pk.x = pk.mesh.position.x; pk.z = pk.mesh.position.z; });
+  },
   mods: (...ids) => { setModifiers(ids); applyLighting(G.biome); return G.mods; },
   renderInventory,
 };
 
-init();
+// props are optional: start after they load, or after 12 s with procedural fallbacks
+Promise.race([loadAssets(), new Promise((r) => setTimeout(r, 12000))]).then(init);

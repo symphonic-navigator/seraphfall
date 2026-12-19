@@ -10,7 +10,10 @@ import { GEO, part, toonC, basicC, spawnParticles, addTelegraph, flashRing, slas
 import { makeHero, makeEnemyModel, makeKeyMesh, makeBossModel, makeCrown, CROWN_AT } from './models.js';
 import { In, stickToWorld } from './input.js';
 import { sfx } from './audio.js';
+import { getModel, getTinted } from './assets.js';
 import { dmgNum, toast, onInventoryChanged } from './ui.js';
+import { hitCracksArc, hitCracksAt } from './branches.js';
+import { spawnElites, onEliteDeath } from './elites.js';
 import { modEnemySpawn, modEnemyKill, modDrops, modDealt, modTaken, modStats } from './modifiers.js';
 
 const V = new THREE.Vector3();
@@ -221,6 +224,7 @@ function swordHit() {
     hits++;
     hitEnemy(e, base, 'sword', { kb: p.combo === 2 ? 7 : 3.5, fromX: p.pos.x, fromZ: p.pos.z });
   }
+  hitCracksArc(p.pos.x, p.pos.z, p.face, range, PLAYER.swordArc, p.combo === 2 ? 2 : 1);
   if (hits) { G.hitstop = p.combo === 2 ? 0.07 : 0.035; G.shake = Math.max(G.shake, p.combo === 2 ? 0.25 : 0.1); }
   if (p.combo === 2 && s.resonant && p.path === 'sword') {
     spawnProj({ kind: 'wave', owner: 'p', x: p.pos.x, z: p.pos.z, a: p.face, speed: 14, dmg: base * 0.8, type: 'phys', life: 0.5, r: 0.9, pierce: 99, src: 'sword' });
@@ -262,8 +266,8 @@ export function damagePlayer(amount, fromX, fromZ) {
 export function spawnEnemiesForLevel() {
   const map = G.map, L = map.L, biome = biomeFor(L).id;
   for (const r of map.rooms) {
-    if (r.start || r.boss) continue;
-    const n = Math.min(10, randi(3, 4) + Math.floor(L * 0.6));
+    if (r.start || r.boss || r.secret) continue;
+    const n = r.side ? randi(1, 2) + Math.floor(L * 0.3) : Math.min(10, randi(3, 4) + Math.floor(L * 0.6)); // side chambers: a few guards + a named elite
     for (let i = 0; i < n; i++) {
       const pos = randomRoomSpot(r, 1.5);
       if (!pos) continue;
@@ -278,6 +282,7 @@ export function spawnEnemiesForLevel() {
       e.keybearer = true;
     }
   }
+  spawnElites(map); // named elites: one per side chamber, a few roaming (elites.js)
 }
 function crownGuardian(e) {
   e.guardian = true; e.name = `Crowned ${e.name}`;
@@ -289,7 +294,7 @@ function crownGuardian(e) {
 export function spawnPatrols() {
   const map = G.map, L = map.L, biome = biomeFor(L).id;
   const st = map.rooms[map.start];
-  const rooms = map.rooms.filter((r) => !r.start && !r.stairs && !r.boss);
+  const rooms = map.rooms.filter((r) => !r.start && !r.stairs && !r.boss && !r.branch);
   if (rooms.length < 2) return;
   const n = 1 + Math.floor(L / 3);
   for (let k = 0; k < n; k++) {
@@ -427,14 +432,14 @@ export function spawnEnemy(type, x, z, room, biome, L, elite = false) {
     type, def, name: elite ? `Keybearer ${name}` : name, pos: new THREE.Vector3(x, 0, z), r: def.r * sc,
     hp: Math.round(def.hp * enemyHpMul(L) * (elite ? 2.6 : 1)), dmg: def.dmg * enemyDmgMul(L) * (elite ? 1.2 : 1),
     speed: def.speed * rand(0.92, 1.08), room: room ? room.id : -1, active: false, state: 'chase', t: 0, cd: rand(0.4, 1.4),
-    face: rand(0, Math.PI * 2), model, elite, flash: 0, kbx: 0, kbz: 0, dead: false, deathT: 0, bob: rand(0, 6),
+    face: rand(0, Math.PI * 2), model, elite, scale: sc, flash: 0, kbx: 0, kbz: 0, dead: false, deathT: 0, bob: rand(0, 6),
     strafe: Math.random() < 0.5 ? 1 : -1, tpCd: rand(2, 4), bar: null, telegraph: null,
     home: { x, z }, leash: rand(2.2, 4.2), wanderT: rand(0, 2.5), senseT: rand(0, 0.2), alertT: 0, slot: rand(0, Math.PI * 2),
   };
   modEnemySpawn(e);
   e.maxHp = e.hp;
   model.group.position.copy(e.pos);
-  if (elite) { const k = makeKeyMesh(); k.position.y = 2.6; k.scale.setScalar(1.6); model.group.add(k); e.keyMesh = k; }
+  if (elite) { const k = keyModel(0.55) || makeKeyMesh(); k.position.y = 2.6; k.scale.setScalar(1.6); model.group.add(k); e.keyMesh = k; }
   G.levelGroup.add(model.group);
   G.enemies.push(e);
   if (room) room.enemies.push(e);
@@ -446,7 +451,7 @@ function ensureBar(e) {
   if (e.bar) return;
   const g = new THREE.Group();
   const bg = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.12), new THREE.MeshBasicMaterial({ color: 0x1a0a0a, depthTest: false, transparent: true }));
-  const fg = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.12), new THREE.MeshBasicMaterial({ color: e.elite ? 0xffd24a : 0xff3a3a, depthTest: false, transparent: true }));
+  const fg = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.12), new THREE.MeshBasicMaterial({ color: e.barColor ?? (e.elite ? 0xffd24a : 0xff3a3a), depthTest: false, transparent: true }));
   fg.position.z = 0.001; bg.renderOrder = 10; fg.renderOrder = 11;
   g.add(bg, fg); g.userData.fg = fg;
   G.levelGroup.add(g); e.bar = g;
@@ -490,6 +495,7 @@ function killEnemy(e) {
     spawnPickup('key', e.pos.x, e.pos.z);
     spawnPickup('item', e.pos.x + 0.6, e.pos.z, rollLoot(G.level, G.player.path));
   }
+  if (e.named) onEliteDeath(e);
   const room = G.map.rooms[e.room];
   if (room && !room.cleared && room.enemies.every((x) => x.dead)) roomCleared(room);
 }
@@ -525,7 +531,7 @@ export function updateEnemies(dt) {
     const m = e.model;
     if (e.dead) {
       e.deathT += dt;
-      m.group.scale.setScalar(Math.max(0.01, (e.elite ? 1.3 : 1) * (1 - e.deathT * 3)));
+      m.group.scale.setScalar(Math.max(0.01, (e.scale || 1) * (1 - e.deathT * 3)));
       m.group.position.y = e.deathT * 2;
       if (e.bar) e.bar.visible = false;
       if (e.deathT > 0.35) { G.levelGroup.remove(m.group); if (e.bar) G.levelGroup.remove(e.bar); G.enemies.splice(i, 1); }
@@ -553,7 +559,7 @@ export function updateEnemies(dt) {
     if (e.hp < e.maxHp) {
       ensureBar(e);
       e.bar.visible = true;
-      e.bar.position.set(e.pos.x, (e.type === 'brute' ? 2.3 : 1.85) * (e.elite ? 1.3 : 1), e.pos.z);
+      e.bar.position.set(e.pos.x, (e.type === 'brute' ? 2.3 : 1.85) * (e.scale || 1), e.pos.z);
       e.bar.quaternion.copy(cam.quaternion);
       const k = Math.max(0, e.hp / e.maxHp);
       e.bar.userData.fg.scale.x = Math.max(0.001, k); e.bar.userData.fg.position.x = -(1 - k) / 2;
@@ -743,6 +749,7 @@ function explodeBurst(pr) {
   spawnParticles(pr.mesh.position.x, 0.6, pr.mesh.position.z, 30, [0xc35cff, 0xffffff, 0xff9aff], { speed: 6, up: 3, life: 0.6 });
   sfx('burst'); G.shake = Math.max(G.shake, 0.2);
   makeNoise(pr.mesh.position.x, pr.mesh.position.z, 8);
+  if (!pr.mini) hitCracksAt(pr.mesh.position.x, pr.mesh.position.z, 0.6, 3);
   for (const e of G.enemies) {
     if (e.dead) continue;
     if (Math.hypot(e.pos.x - pr.mesh.position.x, e.pos.z - pr.mesh.position.z) <= R + e.r) damageEnemy(e, pr.dmg * (pr.mini ? 0.5 : 1), 'myth', { kb: 4, fromX: pr.mesh.position.x, fromZ: pr.mesh.position.z });
@@ -771,6 +778,7 @@ export function updateProjs(dt) {
     if (!walkable(nx, nz) && pr.kind !== 'wave') {
       dead = true;
       if (pr.kind === 'arrow') sfx('arrowHit');
+      if (pr.owner === 'p' && pr.kind !== 'burst') hitCracksAt(nx, nz, 0.1, 1);
       spawnParticles(nx, 0.8, nz, 6, pr.kind === 'arrow' ? 0xd8c8a0 : (pr.color ?? 0xc35cff), { speed: 2, life: 0.3 });
     }
     pr.mesh.position.x = nx; pr.mesh.position.z = nz;
@@ -805,20 +813,38 @@ export function updateProjs(dt) {
 
 // ================================================================ pickups
 const gemGeo = new THREE.OctahedronGeometry(0.22);
+// Generated item models: [name, largest dimension, lift]. Centred on the hover point.
+const PICKUP_MODELS = {
+  hp: ['potion_hp', 0.55], mana: ['potion_mana', 0.55], key: ['key', 0.75],
+  sword: ['sword', 1.1], bow: ['bow', 1.0], armor: ['armor', 0.8], ring: ['ring', 0.5], amulet: ['amulet', 0.6], gem: ['gem', 0.45],
+};
+function centred(m) { if (m) m.position.y = -m.userData.dims.y / 2; return m; }
+function keyModel(size) { const m = getModel('key', size); if (!m) return null; const g = new THREE.Group(); g.add(centred(m)); return g; }
+function pickupModel(kind, item) {
+  const k = kind === 'item' ? item.kind : kind;
+  const spec = PICKUP_MODELS[k];
+  if (!spec) return null;
+  const m = k === 'gem' ? getTinted('gem', spec[1], GEMS[item.gem].hex, 0.45) : getModel(spec[0], spec[1]);
+  return centred(m);
+}
 export function spawnPickup(kind, x, z, item) {
   const g = new THREE.Group();
   let color = 0xffffff;
+  const model = pickupModel(kind, item);
   if (kind === 'hp' || kind === 'mana') {
     color = kind === 'hp' ? 0xff3a4a : 0x3a8cff;
-    const s = new THREE.Mesh(GEO.sphere, basicC(color)); s.scale.setScalar(0.17); g.add(s);
-    const gl = new THREE.Mesh(GEO.sphere, basicC(color, 0.4, true)); gl.scale.setScalar(0.3); g.add(gl);
+    if (model) g.add(model);
+    else { const s = new THREE.Mesh(GEO.sphere, basicC(color)); s.scale.setScalar(0.17); g.add(s); }
+    const gl = new THREE.Mesh(GEO.sphere, basicC(color, model ? 0.22 : 0.4, true)); gl.scale.setScalar(0.3); g.add(gl);
   } else if (kind === 'key') {
-    color = 0xffd24a; const k = makeKeyMesh(); k.scale.setScalar(1.8); g.add(k);
+    color = 0xffd24a; if (model) g.add(model); else { const k = makeKeyMesh(); k.scale.setScalar(1.8); g.add(k); }
   } else {
     const it = item;
-    if (it.kind === 'gem') { color = GEMS[it.gem].hex; g.add(new THREE.Mesh(gemGeo, toonC(color, color, 0.5))); }
+    if (it.kind === 'gem') color = GEMS[it.gem].hex;
+    else color = ITEM_COLOR[it.kind];
+    if (model) g.add(model);
+    else if (it.kind === 'gem') g.add(new THREE.Mesh(gemGeo, toonC(color, color, 0.5)));
     else {
-      color = ITEM_COLOR[it.kind];
       if (it.kind === 'sword') { const s = part(GEO.box, toonC(0xeef3f8), 0.07, 0.04, 0.8, 0, 0, 0); s.rotation.x = Math.PI / 2.4; g.add(s); g.add(part(GEO.box, toonC(0xf2c048), 0.3, 0.06, 0.07, 0, -0.25, 0.1, false)); }
       else if (it.kind === 'bow') { const b = new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.035, 6, 14, Math.PI), toonC(0xb07a3a)); b.rotation.z = Math.PI / 2; g.add(b); }
       else if (it.kind === 'armor') { g.add(part(GEO.box, toonC(0xa8b4c4), 0.45, 0.5, 0.25, 0, 0, 0)); }
@@ -885,24 +911,39 @@ export function spawnChest(room) {
   }
   if (!pos) pos = { x: room.cx, z: room.cy };
   const g = new THREE.Group();
-  const wood = toonC(0x8a4e24), gold = toonC(0xf2c048, 0x805000, 0.3);
-  g.add(part(GEO.box, wood, 0.9, 0.5, 0.6, 0, 0.25, 0));
-  g.add(part(GEO.box, gold, 0.95, 0.08, 0.1, 0, 0.3, 0.27, false));
-  const lid = new THREE.Group(); lid.position.set(0, 0.5, -0.3); g.add(lid);
-  lid.add(part(GEO.box, wood, 0.9, 0.22, 0.6, 0, 0.11, 0.3));
-  lid.add(part(GEO.box, gold, 0.16, 0.12, 0.08, 0, 0.0, 0.62, false));
-  g.position.set(pos.x, 0, pos.z); g.rotation.y = Math.PI / 4;
+  const biome = G.biome?.id === 'hell' || G.biome?.id === 'heaven' ? G.biome.id : 'cellar';
+  const model = getModel(`chest_${biome}`, 1.2);
+  let lid = model && model.getObjectByName('lid'), openAxis = 'z', openTo = 1.15;
+  if (lid) {
+    // generated chest: front (lock) faces local +X, the lid pivots on its back edge
+    g.add(model); g.rotation.y = -Math.PI / 3 + rand(-0.35, 0.35);
+  } else {
+    const wood = toonC(0x8a4e24), gold = toonC(0xf2c048, 0x805000, 0.3);
+    g.add(part(GEO.box, wood, 0.9, 0.5, 0.6, 0, 0.25, 0));
+    g.add(part(GEO.box, gold, 0.95, 0.08, 0.1, 0, 0.3, 0.27, false));
+    lid = new THREE.Group(); lid.position.set(0, 0.5, -0.3); g.add(lid);
+    lid.add(part(GEO.box, wood, 0.9, 0.22, 0.6, 0, 0.11, 0.3));
+    lid.add(part(GEO.box, gold, 0.16, 0.12, 0.08, 0, 0.0, 0.62, false));
+    g.rotation.y = Math.PI / 4; openAxis = 'x'; openTo = -1.9;
+  }
+  g.position.set(pos.x, 0, pos.z);
   g.scale.setScalar(0.01);
   G.levelGroup.add(g);
   spawnParticles(pos.x, 0.5, pos.z, 20, [0xffd860, 0xffffff], { speed: 3, up: 3, life: 0.7 });
-  G.chests.push({ g, lid, x: pos.x, z: pos.z, open: false, t: 0, room: room.id });
+  G.chests.push({ g, lid, openAxis, openTo, x: pos.x, z: pos.z, open: false, t: 0, room: room.id });
 }
 export function updateChests(dt) {
   const p = G.player;
   for (const c of G.chests) {
     c.t += dt;
     c.g.scale.setScalar(Math.min(1, c.t * 4));
-    if (c.open) { c.lid.rotation.x = Math.max(-1.9, c.lid.rotation.x - dt * 8); continue; }
+    if (c.open) {
+      // ease the lid open on its hinge, with a little overshoot-free settle
+      c.ot = Math.min(1, (c.ot || 0) + dt * 2.2);
+      const e = 1 - Math.pow(1 - c.ot, 3);
+      c.lid.rotation[c.openAxis] = c.openTo * e;
+      continue;
+    }
     if (!p.dead && Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < 1.25) {
       c.open = true; sfx('chest');
       const n = Math.random() < 0.35 ? 2 : 1;

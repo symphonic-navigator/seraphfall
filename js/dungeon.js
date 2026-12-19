@@ -4,8 +4,11 @@ import { G } from './state.js';
 import { rand, randi, pick, biomeFor, MAX_LEVEL } from './data.js';
 import { toon, toonC, basicC, GEO, part } from './gfx.js';
 import { texturesEnabled, surfaceTextures, applySurface, texMat } from './textures.js';
+import { carveBranches, buildCracks } from './branches.js';
+import { getModel } from './assets.js';
 
-export const W = 64, H = 64;
+// 128 x 128 tiles: four times the area of the original 64 x 64 depths.
+export const W = 128, H = 128;
 export const T = { VOID: 0, FLOOR: 1, WALL: 2, PILLAR: 3 };
 
 // ---------------------------------------------------------------- generation
@@ -22,19 +25,19 @@ function tryGenerate(L) {
   const roomId = new Int16Array(W * H).fill(-1);
   const rooms = [];
   const isBoss = L === MAX_LEVEL;
-  const nRooms = Math.min(9, 6 + Math.floor(L / 2));
+  const nRooms = Math.min(26, 18 + L);
   const overlaps = (a, b, m) => a.x - m < b.x + b.w && a.x + a.w + m > b.x && a.y - m < b.y + b.h && a.y + a.h + m > b.y;
 
   if (isBoss) {
     const w = 17, h = 15;
     rooms.push({ x: randi(3, W - w - 3), y: randi(3, H - h - 3), w, h, boss: true });
   }
-  for (let tries = 0; tries < 600 && rooms.length < nRooms; tries++) {
-    const w = randi(7, 12), h = randi(7, 11);
+  for (let tries = 0; tries < 2500 && rooms.length < nRooms; tries++) {
+    const w = randi(7, 13), h = randi(7, 12);
     const r = { x: randi(2, W - w - 2), y: randi(2, H - h - 2), w, h };
     if (rooms.every((o) => !overlaps(r, o, 3))) rooms.push(r);
   }
-  if (rooms.length < 5) return null;
+  if (rooms.length < Math.min(nRooms, 14)) return null;
   rooms.forEach((r, i) => { r.id = i; r.cx = r.x + r.w / 2; r.cy = r.y + r.h / 2; r.enemies = []; r.cleared = false; r.clean = 0; r.visited = false; });
 
   for (const r of rooms) for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) { grid[y * W + x] = T.FLOOR; roomId[y * W + x] = r.id; }
@@ -81,7 +84,7 @@ function tryGenerate(L) {
     return pts;
   };
   const extra = [];
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < 6; i++) {
     const a = randi(0, rooms.length - 1), b = randi(0, rooms.length - 1);
     if (a !== b && a !== stairs && b !== stairs) extra.push([a, b]);
   }
@@ -160,7 +163,9 @@ function tryGenerate(L) {
 
   rooms[start].cleared = true; rooms[start].start = true;
   rooms[stairs].stairs = true;
-  return { L, W, H, grid, roomId, rooms, start, stairs, keyRoom, doorTiles, doorSet, isBoss };
+  const map = { L, W, H, grid, roomId, rooms, start, stairs, keyRoom, doorTiles, doorSet, isBoss };
+  carveBranches(map); // optional side chambers and secret rooms (js/branches.js)
+  return map;
 }
 
 // ---------------------------------------------------------------- queries
@@ -314,7 +319,7 @@ export function buildLevel(map) {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const t = g[y * W + x];
     if (t === T.FLOOR || t === T.PILLAR) floors[rid[y * W + x] >= 0 ? rid[y * W + x] : nReg - 1].push([x, y]);
-    else if (t === T.WALL) {
+    else if (t === T.WALL && !map.crackSet?.has(y * W + x)) { // crumbling walls are built by branches.js
       // walls between the camera (+x,+z) and the floor are kept low so they don't hide the action
       const f = (X, Y) => X >= 0 && Y >= 0 && X < W && Y < H && g[Y * W + X] !== T.WALL && g[Y * W + X] !== T.VOID;
       const front = (f(x - 1, y) || f(x, y - 1) || f(x - 1, y - 1)) && !f(x + 1, y) && !f(x, y + 1);
@@ -345,6 +350,8 @@ export function buildLevel(map) {
     if (cap) for (let i = 0; i < walls[r].length; i++) { const [x, y] = walls[r][i]; m4.makeTranslation(x, 1.62, y); cap.setMatrixAt(i, m4); }
   }
 
+  buildCracks(map, group, mats, biome);
+
   // pillars
   const decor = [];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (g[y * W + x] === T.PILLAR && !map.isTown) group.add(makePillar(biome, x, y));
@@ -355,9 +362,10 @@ export function buildLevel(map) {
     // torches on tall walls bordering rooms
     for (let r = 0; r < nReg - 1; r++) walls[r].forEach(([x, y], i) => {
       if (i % 7 !== 3) return;
-      const t = makeTorch(); t.position.set(x, 1.0, y);
-      // push toward the floor side
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (g[(y + dy) * W + x + dx] === T.FLOOR) { t.position.x += dx * 0.55; t.position.z += dy * 0.55; break; }
+      // mount on the face that looks onto the floor
+      const side = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dy]) => g[(y + dy) * W + x + dx] === T.FLOOR);
+      if (!side) return;
+      const t = makeWallTorch(side[0], side[1]); t.position.x += x; t.position.z += y;
       group.add(t); decor.push(t);
     });
     // barrels / crates in room corners
@@ -460,10 +468,31 @@ function makeCrate(x, y) {
   g.rotation.y = rand(-0.3, 0.3); return g;
 }
 function makeBarrel(x, y) { return part(GEO.cyl, texMat('props', 'barrel', { flat: 0x7a4a26, uv: 'mesh', repeat: [2, 1] }), 0.32, 0.8, 0.32, x + 0.4, 0.4, y + 0.4); }
+// Wall torch for the cellar. (dx, dz) points from the wall tile to the floor it lights;
+// the group's origin is the wall tile's centre, so callers only add the tile position.
+export function makeWallTorch(dx, dz) {
+  const m = getModel('torch_cellar', 1.0);
+  if (!m) { const t = makeTorch(); t.position.set(dx * 0.55, 1.0, dz * 0.55); return t; }
+  const g = new THREE.Group();
+  g.position.set(dx * 0.5, 0, dz * 0.5);
+  g.rotation.y = Math.atan2(-dx, -dz); // the model's wall plate faces its local +Z
+  const back = m.userData.dims.z / 2, y0 = 0.72;
+  m.position.set(0, y0, -back); g.add(m);
+  const top = m.userData.top;
+  const f = new THREE.Mesh(GEO.cone, basicC(0xffa030)); f.scale.set(0.11, 0.3, 0.11); f.position.set(top.x, y0 + top.y + 0.1, top.z - back); g.add(f);
+  const f2 = new THREE.Mesh(GEO.cone, basicC(0xfff0a0)); f2.scale.set(0.055, 0.17, 0.055); f2.position.copy(f.position); f2.position.y -= 0.02; g.add(f2);
+  g.userData.flame = f;
+  return g;
+}
+// Hell: iron fire bowl on claws. Heaven: marble pedestal with a winged golden bowl.
 export function makeBrazier(gold) {
   const g = new THREE.Group();
-  g.add(part(GEO.cyl, toonC(gold ? 0xe8c050 : 0x2a2020), 0.3, 0.7, 0.3, 0, 0.35, 0));
-  const f = new THREE.Mesh(GEO.cone, basicC(gold ? 0xfff0b0 : 0xff5a10)); f.scale.set(0.25, 0.55, 0.25); f.position.y = 0.95; g.add(f);
+  const m = getModel(gold ? 'brazier_heaven' : 'brazier_hell', gold ? 1.2 : 0.95);
+  let fy = 0.95, fs = [0.25, 0.55];
+  if (m) { g.add(m); fy = m.userData.top.y + (gold ? 0.18 : 0.22); fs = gold ? [0.2, 0.42] : [0.3, 0.55]; }
+  else g.add(part(GEO.cyl, toonC(gold ? 0xe8c050 : 0x2a2020), 0.3, 0.7, 0.3, 0, 0.35, 0));
+  const f = new THREE.Mesh(GEO.cone, basicC(gold ? 0xfff0b0 : 0xff5a10)); f.scale.set(fs[0], fs[1], fs[0]); f.position.y = fy; g.add(f);
+  if (m) { const f2 = new THREE.Mesh(GEO.cone, basicC(gold ? 0xffffff : 0xffc040)); f2.scale.set(fs[0] * 0.5, fs[1] * 0.6, fs[0] * 0.5); f2.position.y = fy - 0.04; g.add(f2); }
   g.userData.flame = f;
   return g;
 }

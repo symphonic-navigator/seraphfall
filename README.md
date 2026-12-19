@@ -24,12 +24,16 @@ Any static file server works. Click once (or press a key) to enable sound; brows
 - **Combat:** 3-hit sword combo, bow (right stick aims, soft auto-aim), Mythic Burst (area spell, mythic damage), heal, dodge roll with i-frames.
 - **Paths:** Blade, Hunter or Mystic. Rings and amulets belong to a school. Wearing three of your own path unlocks **Resonance**: a shockwave, a triple shot or splitting bursts.
 - **Gems:** Ruby, Sapphire, Emerald, Topaz and Amethyst in three tiers (Chipped, Flawless, Perfect), plus a fourth, **Seraphic**, that only the Altar of Chance grants. Sockets: 1 in the sword, 1 in the bow, 3 in the armor. A gem does something different in a weapon than in armor.
+- **Side chambers:** every depth branches off its main route into optional chambers (3 at depth 1, up to 6 in heaven). Each is guarded by a **named elite** and pays out a chest once cleared.
+- **Named elites:** tougher, larger enemies with a name and epithet per biome ("Grimwald the Unbowed", "Azkhar the Flayer", "Seraphiel of the Hollow Choir") and 1–3 affixes: Swift, Mighty, Stoneskin, Spellwarded, Regenerating, Searing (burning aura), Blinking (teleports next to you), Volatile (bursts into a ring of bolts on death) and Packleader (brings a pack). Their name plate shows the affixes; they drop 1–2 items rolled one depth deeper. A few also roam the main halls from depth 2 on (purple on the minimap).
+- **Secret rooms:** now and then a wall is crumbling: look for cracks and trickling dust. Break it with the sword (3 hits, the combo finisher counts double), arrows or one Mythic Burst to find a hidden chamber with a chest, an extra item and magic dust. In heaven, a secret chamber is a sanctuary the corruption never reached.
 - **Living enemies:** 5 archetypes reskinned per biome. They wander, see and hear you and alert their friends. Patrols move between rooms, and hunting packs come for you if you linger.
 - **Boss:** The Fallen Archon, with 3 phases of bullet rings, spirals, ground strikes, charges and summons.
 - **Town (Emberhold):** open a town portal anywhere it is safe. Stand still for 3 seconds; taking damage, moving or attacking breaks it, and it won't open while enemies are hunting you nearby. The depth stays exactly as you left it, and the portal stays open until you go deeper.
   - **Fountain of Renewal:** refills life and mana, once per depth.
   - **Altar of Sacrifice:** give up unwanted items for magic dust (✦). Gems are worth the most.
   - **Altar of Chance:** offer dust for a random gem. Three offerings with better odds the more you give. It never grants more than one tier above what the dungeon drops at your deepest depth (Cellars: Chipped, Hell: Flawless, Heaven: Perfect), and that top tier is rare (1.5 % / 5 %).
+- **3D props:** generated models for the chests (one per biome: wooden, rusted iron, marble and gold), whose lids swing open on their hinges when you touch them, the cellar wall torches, the hell and heaven braziers, and every pickup: swords, bows, armour, rings, amulets, gems (tinted per type), the key and life/mana potions. If a model fails to load, the old primitive shape stands in.
 - **Omens (level modifiers):** every depth rolls random omens, shown under the depth name and in the arrival banner (hover a chip for details). Depth 1 gets one, deeper depths one or two curses, often with a blessing on top. The boss arena has none, and omens never follow you into town.
   - Curses: **Volatile Dead** (corpses explode, chain reactions included), **Lights Out** (darkness, only your own light), **Frenzy** (faster, more aggressive enemies), **Ironhide** (tougher enemies, more loot), **The Horde** (extra swarmer packs), **Brood** (warriors and brutes split into swarmers), **Crumbling Vaults / Ember Rain / Wrath from Above** (falling debris while you fight, it hurts enemies too), **Bloodless** (no life orbs, more mana orbs).
   - Mixed: **Glass Cannon** (deal and take 50% more damage).
@@ -68,6 +72,8 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `index.html` | UI shell (HUD, menus, inventory, debug) and the import map |
 | `js/main.js` | Game loop, camera, level flow, corruption/cleansing, modes, debug menu |
 | `js/dungeon.js` | Level generator, flow field and pathfinding, level meshes |
+| `js/branches.js` | Side chambers and secret rooms (post-pass on the generated map), crumbling walls |
+| `js/elites.js` | Named elites: names, affixes, name plates, behaviour, loot |
 | `js/entities.js` | Player, enemy AI, patrols, hunters, projectiles, loot, chests, boss |
 | `js/inventory.js` | Paper-doll inventory with sockets and filters |
 | `js/modifiers.js` | Omens: the random per-depth modifiers, their hooks and HUD chips |
@@ -77,19 +83,22 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `js/ui.js`, `gfx.js`, `models.js`, `input.js`, `audio.js`, `state.js` | HUD, rendering helpers, primitive models, input, audio, shared state |
 | `music/`, `sfx/` | Audio |
 | `assets/textures/` | Floor and wall textures per biome (colour + normal map), see its README |
-| `assets/props/` | 3D props (GLB) |
+| `assets/props/` | Source of the cellar chest (GLB) |
+| `assets/models/` | Game-ready props: `<name>.glb` plus `<name>.json` (the same GLB as base64, which the claude.ai artifact sandbox can load) |
+| `js/assets.js` | Loads the models, turns them into outlined toon meshes, hands out clones |
+| `tools/models/` | `split_chest.py` (Blender: cut a chest into base + hinged lid), `pack.sh` (shrink a GLB and write both files) |
 | `tools/textures/process.py` | Makes raw texture renders seamless and derives normal maps (`uv run`) |
 
 ## Debugging
 
-`F2` opens the debug menu: restore life, god mode, jump to any depth, give key, spawn loot, give 500 magic dust, open a town portal, kill all enemies, reroll the depth's omens and reveal the map. In the console, `window.__dbg` (`god()`, `goto(n)`, `loot()`, `killRoom()`, `key()`, `tp(x, z)`, `town()`, `dust(n)`, `mods('volatile', 'darkness')`) and `window.__G` (game state) are available.
+`F2` opens the debug menu: restore life, god mode, jump to any depth, give key, spawn loot, give 500 magic dust, open a town portal, kill all enemies, reroll the depth's omens and reveal the map. In the console, `window.__dbg` (`god()`, `goto(n)`, `loot()`, `killRoom()`, `key()`, `tp(x, z)`, `town()`, `dust(n)`, `mods('volatile', 'darkness')`, `elite()` (named elite next to you), `secrets()` and `branches()` (where they are), `props()` for a chest and one of every pickup around you) and `window.__G` (game state) are available.
 
 ## Credits
 
 - Design and direction: Chris Tidesson (Tidesson Communications)
 - Code: written with Claude (Anthropic)
 - Music and sound effects: generated with [ElevenLabs](https://elevenlabs.io) (town theme: ElevenLabs Music v2.5)
-- Textures and 3D props: generated with [Higgsfield](https://higgsfield.ai)
+- Textures and 3D props: generated with [Higgsfield](https://higgsfield.ai) (props: Nano Banana concept art, then Tripo image-to-3D)
 - Engine: [three.js](https://threejs.org) (MIT)
 
 ## License
