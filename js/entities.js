@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { G } from './state.js';
 import {
-  rand, randi, pick, clamp, ENEMIES, SKINS, rollEnemyType, enemyHpMul, enemyDmgMul, PLAYER, PATHS, GEMS,
+  rand, randi, pick, clamp, ENEMIES, SKINS, SKIN_TUNE, rollEnemyType, enemyHpMul, enemyDmgMul, PLAYER, PATHS, GEMS,
   makeWeapon, makeArmor, makeJewel, rollLoot, scaleFor, ITEM_COLOR, biomeFor, foeBiomeFor, MAX_LEVEL, RUN, lootLevel, gemPower, gemParts,
   WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, ARCHON_LAST_WORDS, relicLevel, DIFFICULTIES, bowSlot, isPassive, isRanged, threat, bagAdd, gemStackKey,
 } from './data.js';
@@ -83,7 +83,7 @@ export function computeStats() {
     resonance: 0, resonant: false, pierce: 0, spellCost: PLAYER.spellCost, healCost: PLAYER.healCost,
     spellArea: 1, costMul: 1,
   };
-  if (p.path === 'sword') { s.mul.main += 0.3; s.maxHp += 30; }
+  if (p.path === 'sword') { s.mul.main += 0.3; s.atkSpd.main += PLAYER.blade.atkSpd; s.maxHp += 30; }
   if (p.path === 'bow') { const h = PLAYER.hunter; s.mul.main += h.bowDmg; s.atkSpd.main += h.bowSpd; s.maxHp += h.life; s.pierce = 1; s.dodgeCd *= h.dodgeCd * (1 - h.roll) ** (pk.roll || 0); }
   if (p.path === 'magic') { s.mul.magic += 0.3; s.maxMana += 40; s.manaRegen += 5; s.spellCost = 15; s.healCost = 22; }
   // level-up choices
@@ -811,13 +811,14 @@ export function randomRoomSpot(r, margin) {
 export function spawnEnemy(type, x, z, room, biome, L, elite = false) {
   const def = ENEMIES[type];
   const [name, color] = SKINS[biome][type];
+  const tune = SKIN_TUNE[biome]?.[type] || {};
   const rigName = riggedFor(biome, type);
   const model = rigName ? makeRiggedModel(rigName, elite ? 0xffd24a : null) : makeEnemyModel(type, biome, elite ? 0xffd24a : color);
   const sc = elite ? 1.3 : 1;
   model.group.scale.setScalar(sc);
   const e = {
     type, def, name: elite ? `Keybearer ${name}` : name, pos: new THREE.Vector3(x, 0, z), r: def.r * sc,
-    hp: Math.round(def.hp * enemyHpMul(L) * RUN.diff.hp * (elite ? 2.6 : 1)), dmg: def.dmg * enemyDmgMul(L) * RUN.diff.dmg * (elite ? 1.2 : 1),
+    hp: Math.round(def.hp * (tune.hp ?? 1) * enemyHpMul(L) * RUN.diff.hp * (elite ? 2.6 : 1)), dmg: def.dmg * (tune.dmg ?? 1) * enemyDmgMul(L) * RUN.diff.dmg * (elite ? 1.2 : 1),
     speed: def.speed * RUN.diff.speed * rand(0.92, 1.08), room: room ? room.id : -1, active: false, state: 'chase', t: 0, cd: rand(0.4, 1.4),
     face: rand(0, Math.PI * 2), model, elite, scale: sc, flash: 0, kbx: 0, kbz: 0, dead: false, deathT: 0, bob: rand(0, 6),
     strafe: Math.random() < 0.5 ? 1 : -1, tpCd: rand(2, 4), bar: null, telegraph: null,
