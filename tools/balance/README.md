@@ -48,6 +48,13 @@ Modelled (`engine.mjs`, constants at the top):
   pins next to the hero) and stuns it like the trap holds one. Heals below the
   skill's threshold (with the real per-path heal cooldown), picks up orbs, equips whatever `compareItem` calls
   better, sells the rest in town and always stakes the Grand offering. Fountain once per depth when low.
+- **Gap closers and volleys** (`js/pressure.js`, ADR 0022): against a ranged hero, swarmers, warriors and brutes
+  that may pounce, rush or leap arrive sooner, a pounce or leap that lands bites (`avoid.leap`, `avoid.slam`), the
+  move comes again every few seconds while the hero kites, and it takes back part of what kiting denies (`CUT`).
+  A caster's volley hits with its middle bolt as usual and each outer bolt with `VOLLEY_SIDE`.
+- **The Blade's block and parry** (ADR 0020): a share of the melee blows (`SKILLS.block`) meets a raised shield
+  and the real `shieldGuard` decides what gets through (mana per block, guard break); `SKILLS.perfect` of those
+  are parries. The Riposte bonus is not modelled.
 - **The Archon** is a damage race (life of both forms / sustained damage), not a simulated fight.
 
 Treat absolute death rates as depending on these assumptions; the shape of the curves (which depth spikes,

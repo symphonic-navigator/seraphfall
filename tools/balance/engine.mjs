@@ -27,16 +27,19 @@ import { isClassUpgrade } from '../../js/upgrades.js';
 const tickLuck = (dt) => { (G.run.luck ??= { dry: 0, forged: 0 }).dry += dt; };
 import { compareItem } from '../../js/inventory.js';
 import { hitCracksAt } from '../../js/branches.js';
+import { PRESSURE, PATIENCE, pressureMove, volleyFor } from '../../js/pressure.js';
 
 // ---------------------------------------------------------------- assumptions (all in one place)
 // avoid: chance that one enemy attack of that kind misses (dodge roll, stepping out, a wall in between).
 // aim: share of the player's projectiles that hit. kite: share of melee attacks a ranged hero denies by
 // keeping distance. uptime: share of melee swings that connect (positioning, chasing). secretFind: chance a crumbling wall is found and broken. healAt: life share at which
-// the heal is cast.
+// the heal is cast. block (Blade only): share of the melee blows that hit which meet a raised shield (ADR 0020);
+// perfect: share of those that are perfect blocks (parries: nothing gets through). The parry's damage bonus is
+// not modelled.
 export const SKILLS = {
-  novice:  { avoid: { melee: 0.15, slam: 0.35, ranged: 0.25, shade: 0.15, aura: 0.1, burst: 0.3 }, aim: 0.7, uptime: 0.65, kite: 0.1, orbDelay: 3, healAt: 0.35, secretFind: 0.25 },
-  average: { avoid: { melee: 0.35, slam: 0.6, ranged: 0.5, shade: 0.35, aura: 0.3, burst: 0.5 }, aim: 0.85, uptime: 0.8, kite: 0.35, orbDelay: 1.5, healAt: 0.45, secretFind: 0.5 },
-  expert:  { avoid: { melee: 0.6, slam: 0.85, ranged: 0.75, shade: 0.55, aura: 0.5, burst: 0.75 }, aim: 0.95, uptime: 0.92, kite: 0.6, orbDelay: 0.8, healAt: 0.55, secretFind: 0.85 },
+  novice:  { avoid: { melee: 0.15, slam: 0.35, ranged: 0.25, shade: 0.15, aura: 0.1, burst: 0.3, leap: 0.3 }, block: 0.1, perfect: 0.1, aim: 0.7, uptime: 0.65, kite: 0.1, orbDelay: 3, healAt: 0.35, secretFind: 0.25 },
+  average: { avoid: { melee: 0.35, slam: 0.6, ranged: 0.5, shade: 0.35, aura: 0.3, burst: 0.5, leap: 0.5 }, block: 0.3, perfect: 0.25, aim: 0.85, uptime: 0.8, kite: 0.35, orbDelay: 1.5, healAt: 0.45, secretFind: 0.5 },
+  expert:  { avoid: { melee: 0.6, slam: 0.85, ranged: 0.75, shade: 0.55, aura: 0.5, burst: 0.75, leap: 0.75 }, block: 0.5, perfect: 0.45, aim: 0.95, uptime: 0.92, kite: 0.6, orbDelay: 0.8, healAt: 0.55, secretFind: 0.85 },
 };
 // The Hunter's longer dodge roll (PLAYER.hunter.dodge): each roll opens dodge times the gap, so melee foes need
 // that much longer to close in again. Modelled as more of the kiting share: kite' = 1 - (1 - kite) / (1 + (dodge - 1) * kite),
@@ -53,6 +56,13 @@ const kiteOf = (p, sk) => {
 // multi: chance that each extra Multishot arrow finds another engaged enemy
 // spin: chance that Cleave's wide arc also catches each other engaged melee foe (ranged ones: half that)
 // bowl: chance that the Shield Charge also runs over each other engaged melee foe
+// Gap closers (js/pressure.js, ADR 0022). A pounce, rush or leap shortens the walk in and, against a ranged hero,
+// takes back part of the distance kiting buys: CUT is the share of the kiting denial each move cancels.
+// A pounce that lands bites (avoided with avoid.leap); a leap comes down as the brute's slam (avoid.slam: the
+// same big ring, with an even longer warning). VOLLEY_SIDE: chance each outer bolt of a volley
+// also catches the hero once the middle one does (close range, rolling the wrong way).
+const CUT = { pounce: 0.25, rush: 0.35, leap: 0.15 };
+const VOLLEY_SIDE = 0.35;
 const AREA = { spin: 0.8, bowl: 0.35, cleave: 0.45, finisher: 0.6, wave: 0.5, pierce: 0.3, triple: 0.45, burst: 0.5, mini: 0.35, nova: 0.9, multi: 0.55 };
 const MELEE_SLOTS = 4;   // melee enemies that can hit you at the same time
 const DT = 0.05;         // simulation step (s)
@@ -204,6 +214,18 @@ function fight(foes, stats, opts, ambush = false) {
     // melee enemies need time to reach you; you meet ranged ones where they stand
     const dist = ambush ? rand(1.5, 4) : ranged ? rand(5, 9) : rand(3, 6);
     e._arrive = isMeleeKind(k) ? dist / Math.max(1, e.speed) : rand(0.3, 0.8);
+    // a pounce, rush or leap cuts the walk in short (pressure.js)
+    // (only against a ranged hero: a Blade walks up to them and never lets their patience run out)
+    e._gap = isMeleeKind(k) && ranged ? pressureMove(e.type, G.level) : null;
+    if (e._gap) {
+      const P = PRESSURE[e._gap];
+      if (dist >= P.min && !ambush) {
+        const via = PATIENCE + (e._gap === 'rush' ? P.tell + dist / Math.max(1, e.speed * P.speed) : P.tell + P.air);
+        if (via < e._arrive) { e._arrive = via; e._land = e._gap !== 'rush'; }
+        else e._land = e._gap !== 'rush' && Math.random() < kiteOf(p, sk); // fast foes: only if the hero backs off
+      }
+      e._gapT = rand(P.cd[0], P.cd[1]);
+    }
     e._wind = -1;
     e._t0 = null;
   }
@@ -343,6 +365,14 @@ function fight(foes, stats, opts, ambush = false) {
       if (e.dead || e._snare > t) continue; // snared foes neither hit nor take a melee slot
       const k = kindOf(e);
       if (isMeleeKind(k)) { if (slots <= 0) continue; slots--; }
+      // gap closers: the landing bite on arrival, then against a kiting hero every few seconds
+      if (e._gap) {
+        const P = PRESSURE[e._gap];
+        let land = false;
+        if (e._land) { e._land = false; land = true; }
+        else if ((e._gapT -= DT) <= 0) { e._gapT = rand(P.cd[0], P.cd[1]); land = e._gap !== 'rush' && Math.random() < kiteOf(p, sk); }
+        if (land && Math.random() >= (e._gap === 'leap' ? sk.avoid.slam : sk.avoid.leap)) takeHit(e, Math.round(e.dmg * P.dmg), stats, e.named ? 'elite' : e._gap);
+      }
       // affixes that act on their own
       if (e.affixes?.includes('searing') && isMeleeKind(k)) {
         e._sear = (e._sear ?? 0) - DT;
@@ -360,8 +390,14 @@ function fight(foes, stats, opts, ambush = false) {
       e._wind = -1;
       e.cd = e.def.cd * rand(0.85, 1.15) * (e.cdMul ?? 1);
       let miss = sk.avoid[k];
-      if (isMeleeKind(k) && p.path !== 'sword') miss = 1 - (1 - miss) * (1 - kiteOf(p, sk));
-      if (Math.random() >= miss) takeHit(e, e.dmg, stats, e.named ? 'elite' : e.type);
+      if (isMeleeKind(k) && p.path !== 'sword') miss = 1 - (1 - miss) * (1 - kiteOf(p, sk) * (1 - (CUT[e._gap] ?? 0)));
+      const vol = k === 'ranged' ? volleyFor(e) : null;
+      if (vol) { // a fan of bolts: the middle one as usual, the outer ones only now and then
+        if (Math.random() >= miss) {
+          let n = 1; for (let i = 1; i < vol.shots; i++) if (Math.random() < VOLLEY_SIDE) n++;
+          takeHit(e, Math.round(e.dmg * vol.dmg * n), stats, e.named ? 'elite' : 'volley');
+        }
+      } else if (Math.random() >= miss) takeHit(e, e.dmg, stats, e.named ? 'elite' : e.type);
     }
     for (const e of alive) if (e.dead && !e._rec) record(e, stats);
     // omen: Volatile Dead corpses and elite Volatile bursts
@@ -388,7 +424,16 @@ function takeHit(e, dmg, stats, cause) {
   // so the hero faces the shooter half of the time; blocking itself is a skill the sim does not model.
   const ranged = e.def && kindOf(e) === 'ranged';
   if (ranged) p.face = Math.atan2(e.pos.x - p.pos.x, e.pos.z - p.pos.z) + (Math.random() < 0.5 ? 0 : Math.PI);
-  if (!damagePlayer(dmg, e.pos.x, e.pos.z, undefined, { ranged })) return;
+  // the Blade's block (ADR 0020): the real shieldGuard decides what gets through (mana cost, guard break, parry)
+  const sk = SKILLS[stats.skill] ?? SKILLS.average;
+  if (p.path === 'sword' && !ranged && e.def && Math.random() < sk.block) {
+    p.blocking = true; p.face = Math.atan2(e.pos.x - p.pos.x, e.pos.z - p.pos.z);
+    p.guardFresh = true; p.guardT = Math.random() < sk.perfect ? 0 : 1;
+    stats.blocks = (stats.blocks || 0) + 1;
+  }
+  const hurt = damagePlayer(dmg, e.pos.x, e.pos.z, undefined, { ranged });
+  p.blocking = false; p.guardFresh = false; p.parry = false;
+  if (!hurt) return;
   const d = stats.depth[G.level];
   d.taken += before - Math.max(0, p.hp);
   stats.fightMin = Math.min(stats.fightMin, Math.max(0, p.hp) / p.stats.maxHp);
