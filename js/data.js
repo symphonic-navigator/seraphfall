@@ -321,7 +321,7 @@ export const PLAYER = {
   // heal cooldown per path: long for the Blade, medium for the Hunter, short for the Mystic
   healCd: { sword: 12, bow: 7, magic: 3 },
   // the Hunter's path bonus (Hunter buff 2026-12-19: was +30% damage and no life, the weakest path by far
-  // in the balance simulator and the one the threat shift hit hardest).
+  // in the balance simulator and the one the threat shift hit hardest)
   // dodge: the Hunter's roll is this much faster, so it covers 150% of the distance in the same time (Chris'
   // idea: the roll becomes the Hunter's own way to open distance and keep shooting)
   hunter: { bowDmg: 1.0, bowSpd: 0.25, life: 20, dodge: 1.5 },
