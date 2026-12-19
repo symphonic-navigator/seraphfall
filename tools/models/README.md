@@ -141,3 +141,22 @@ point of the mesh (below 0 = through the floor). References: `rigs/rat_cellar.js
   of numbers (see `make()` in `anims_quadruped.py`).
 - **Landmarks:** render the raw mesh from four sides, then read joints off a side and a top view with a metre grid, and
   check the paws with z-slices of the mesh (the lowest 10 cm, split by side and front/back, give paw and wrist/hock).
+
+## Heroes (the six player figures)
+
+Decided in `docs/adr/0012-rigged-heroes.md`. Reference: `rigs/hero_warrior.json`.
+
+1. **Mesh** from the approved turnaround sheet: crop front, the character's left side and back, each figure centred on a
+   square of the sheet's grey (mirror a side view that faces image-right). Edit floating props out of the sheet first.
+   `generate_3d` with `tripo_h3_1_multiview_to_3d` (12 credits), medias in the order front, left, back (optionally right),
+   `face_limit` 30000, `texture_quality: detailed`, PBR on. Check all four sides with `preview_clips.py`: one Witch mesh had a
+   second face on the back of the head (fixed by passing all four views).
+2. **Rig file** as for monsters plus `"anims": "hero"` (picks `anims_hero.py`). Pin the torso flanks under the arms to
+   `DEF-spine.002`; the hero clips raise the arms much higher than the monsters' and the armpits tear otherwise.
+3. **Check** with `quad_check.py`, then in the running game: `node tools/models/hero_poses.cjs <hero> <dir> [wand]` (an http
+   server on port 8123) renders 18 frozen close-ups with the gear on the hands.
+4. **In the game:** `HERO_RIGS` in `js/heroes.js` (file, game height, run speed, `quiverBaked`, `floatingTome`).
+
+Hero clips (`anims_hero.py`, 30 fps): `idle` 60 loop, `run` 20 loop (two strides), `slash1` / `slash2` 15 (blow frame 7),
+`slash3` 18 (blow frame 8), `shoot` 14 (release 4-5), `aim` 12, `throw` 16 (hurl frame 6), `nova` 20 (burst frame 7),
+`heal` 20, `hit` 12, `death` 36. The game also plays an upper-body copy of every action over a legs-only run.

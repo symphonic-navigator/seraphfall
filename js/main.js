@@ -13,6 +13,7 @@ import { updateTraps } from './trap.js';
 import { updateElites, makeElite } from './elites.js';
 import { loadAssets } from './assets.js';
 import { loadRigs, RIGGED_SKINS } from './rigged.js';
+import { loadHero } from './heroes.js';
 import { initLighting, updateLighting, lightingInfo, LIGHT } from './lighting.js';
 import { initWisp, updateWisp, callWisp, wispInfo } from './wisp.js';
 import { initPerf, updatePerf, setPerfOverlay, perfOverlayOn, toggleShadows } from './perf.js';
@@ -185,8 +186,7 @@ function startRun(path, hero = null) {
   setDifficulty(Math.min(diffI, unlockedTier()));
   show('classSel', false);
   if (G.player) scene.remove(G.player.model.group);
-  const p = createPlayer(path);
-  p.hero = hero; // look and feel only, same rules as the path
+  const p = createPlayer(path, hero); // the hero: look and feel only, same rules as the path
   scene.add(p.model.group);
   disposeZone(G.townStash); disposeZone(G.dungeonStash);
   if (G.zone === 'town') { disposeLevel(); G.levelGroup = null; G.built = null; }
@@ -212,8 +212,7 @@ function resumeRun() {
   suspendSave(true);
   try {
     diffI = Math.min(s.tier || 0, DIFFICULTIES.length - 1); setDifficulty(diffI);
-    const p = createPlayer(s.player.path);
-    p.hero = s.player.hero ?? null;
+    const p = createPlayer(s.player.path, s.player.hero ?? null);
     restorePlayer(p, s.player);
     scene.add(p.model.group);
     G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
@@ -840,3 +839,4 @@ window.__dbg = {
 const firstRigs = (n) => n.endsWith('_forest'); // depth 1 is the forest
 Promise.race([Promise.all([loadAssets(), loadRigs(undefined, firstRigs)]), new Promise((r) => setTimeout(r, 12000))]).then(init);
 const laterRigs = loadRigs(undefined, (n) => !firstRigs(n)); // cellar, hell and heaven monsters load in the background
+HERO_ORDER.forEach((id) => loadHero(id)); // the six rigged heroes stream in while the title screen shows
