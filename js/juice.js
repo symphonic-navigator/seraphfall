@@ -5,7 +5,7 @@
 // Tuning is in FEEL below; the player's screen-shake preference is remembered in localStorage.
 import * as THREE from 'three';
 import { G } from './state.js';
-import { GEO, spawnParticles, flashRing } from './gfx.js';
+import { GEO, spawnParticles, flashRing, FX } from './gfx.js';
 import { sfx } from './audio.js';
 import { WEAPONS, scaleFor, lootLevel, slotOf, isPassive } from './data.js';
 import { upgradeLanded } from './upgrades.js';
@@ -96,8 +96,11 @@ export function killBurst(e, col, overkill = 0) {
   const dark = tmpC.set(col).multiplyScalar(0.55).getHex();
   // chunky gibs, mostly along the blow
   spawnParticles(x, 0.7 * big, z, Math.round(14 * mess), [col, dark, dark], { speed: 6.5, up: 4.5, life: 0.9, size: 0.24, dir: dirA, cone: 0.9 });
-  // fine spray all around
-  spawnParticles(x, 0.8 * big, z, Math.round(16 * mess), [col, 0xffffff, G.biome.accent], { speed: 4, up: 3.5, life: 0.6, size: 0.1 });
+  // blood/ichor droplets all around, smeared along their flight
+  spawnParticles(x, 0.8 * big, z, Math.round(18 * mess), [col, col, dark], { tex: 'drop', speed: 4.5, up: 3.5, life: 0.8, size: 0.11 });
+  // a flash of the biome's light and a breath of smoke where the body was
+  spawnParticles(x, 0.8 * big, z, 1, 0xfff2c0, { tex: 'flare', speed: 0, up: 0, life: 0.3, size: 0.7 * big, spread: 0 });
+  FX.dust(x, z, Math.round(5 * big), [dark, 0x3a3238, 0x5a5058], big);
   // hot sparks (additive)
   spawnParticles(x, 0.9 * big, z, 10, [0xfff2c0, G.biome.accent], { speed: 7, up: 2, life: 0.35, size: 0.09, grav: 4, glow: true, dir: dirA, cone: 1.3 });
   flashRing(x, z, 1.4 * big, 0xfff2c0, 0.22);

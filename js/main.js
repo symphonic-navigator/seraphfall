@@ -16,7 +16,7 @@ import { loadRigs, RIGGED_SKINS } from './rigged.js';
 import { initLighting, updateLighting, lightingInfo, LIGHT } from './lighting.js';
 import { initWisp, updateWisp, callWisp, wispInfo } from './wisp.js';
 import { initPerf, updatePerf, setPerfOverlay, perfOverlayOn, toggleShadows } from './perf.js';
-import { initParticles, updateParticles, clearParticles, updateTelegraphs, clearTelegraphs, updateFlashes, clearFlashes, spawnParticles } from './gfx.js';
+import { initParticles, updateParticles, clearParticles, updateTelegraphs, clearTelegraphs, updateFlashes, clearFlashes, spawnParticles, FX } from './gfx.js';
 import {
   createPlayer, updatePlayer, spawnEnemiesForLevel, updateEnemies, updateProjs, updatePickups, updateChests,
   updateDoors, spawnChest, spawnBoss, updateBoss, damageEnemy, spawnPickup, spawnPatrols, updateHunters,
@@ -338,7 +338,9 @@ function openPortalHere() {
   const m = makeTownPortal(); m.position.set(p.pos.x, 0, p.pos.z);
   G.levelGroup.add(m); G.built.decor.push(m);
   G.portal = { x: p.pos.x, z: p.pos.z, mesh: m, level: G.level };
-  spawnParticles(p.pos.x, 1.2, p.pos.z, 40, [0x6ab8ff, 0xffffff], { speed: 3, up: 3, life: 0.8 });
+  FX.rise(p.pos.x, p.pos.z, [0x6ab8ff, 0xffffff, 0xb8e0ff], 30, 1.2);
+  spawnParticles(p.pos.x, 1.2, p.pos.z, 1, 0x6ab8ff, { tex: 'flare', speed: 0, up: 0, life: 0.5, size: 1.2, spread: 0 });
+  spawnParticles(p.pos.x, 0.06, p.pos.z, 1, 0x6ab8ff, { tex: 'rune', speed: 0, up: 0, life: 1.0, size: 1.6, spread: 0 });
 }
 function portalBlocked() {
   const p = G.player;
@@ -362,7 +364,7 @@ function updatePortal(dt) {
     if (moved || p.hp < c.hp || p.dead || portalBlocked()) { G.channel = null; toast('Portal interrupted'); }
     else {
       c.t += dt;
-      if (Math.random() < 0.6) spawnParticles(p.pos.x + (Math.random() - 0.5) * 1.6, 0.1, p.pos.z + (Math.random() - 0.5) * 1.6, 1, [0x6ab8ff, 0xffffff], { speed: 0.3, up: 3, grav: -1, life: 0.7 });
+      if (Math.random() < 0.6) spawnParticles(p.pos.x + (Math.random() - 0.5) * 1.6, 0.1, p.pos.z + (Math.random() - 0.5) * 1.6, 1, [0x6ab8ff, 0xffffff], { tex: 'ember', speed: 0.3, up: 3, grav: -1, life: 0.7, size: 0.08 });
       if (c.t >= TOWN.portalChannel) { openPortalHere(); zoneTravel(enterTown); }
     }
   }
