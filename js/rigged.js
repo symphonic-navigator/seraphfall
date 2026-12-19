@@ -52,13 +52,13 @@ export const RIGGED_SKINS = {
   hell: { warrior: 'demon_hell', caster: 'imp_hell', shade: 'shadow_hell', brute: 'pit_fiend_hell', swarmer: 'hound_hell' },
   heaven: { warrior: 'seraph_heaven', caster: 'oracle_heaven', brute: 'colossus_heaven', swarmer: 'cherub_heaven', shade: 'void_angel_heaven' },
 };
-export const hasRig = (n) => templates.has(n);
 export const riggedFor = (biome, type) => {
   const n = RIGGED_SKINS[biome]?.[type];
   return n && templates.has(n) ? n : null;
 };
 
 const templates = new Map();
+export const hasRig = (name) => templates.has(name);
 const outlineMat = new THREE.MeshBasicMaterial({ color: 0x120a10, side: THREE.BackSide });
 const FADE = 0.15;
 
