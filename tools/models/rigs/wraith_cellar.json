@@ -1,0 +1,313 @@
+{
+  "name": "wraith_cellar",
+  "comment": "Cellar Wraith (shade archetype): hooded wraith in a ragged pale blue-grey shroud, tattered strips instead of legs, glowing blue eyes in an empty hood, long skeletal clawed hands reaching forward. Landmarks in metres after normalisation: height 1.9 (hood top to the lowest tatter), lowest point on z=0, facing -Y, character's left = +X. Only the left side is given; the right side is mirrored. No legs: the leg bones sit inside the shroud near the centre (style float) so the tatters follow them softly. The hands reach forward (y ~ -0.3) out of wide sleeves whose tattered drapes hang to z ~0.4. Voxel 0.020: heat weighting fails outright (0 weighted) at 0.011-0.016 and 0.03; works at 0.010, 0.020, 0.022, 0.025. The side drapes and flanks below the sleeves are pinned to the chest (DEF-spine.002): heat weights gave them to the shin/foot/forearm bones.",
+  "source": {
+    "concept": "Higgsfield seedream_5_5 job c8604f19-3b7b-4520-87c4-6cbbb047e777 (wraith_cellar_concept.jpg)",
+    "mesh": "Higgsfield tripo_h3_1_image_to_3d job 44d08ebf-e257-42e5-8131-d4e91744be1e, face_limit 20000, texture_quality detailed",
+    "cost_credits": 13.5
+  },
+  "import_rotate_z": -90,
+  "height": 1.9,
+  "bones": {
+    "spine": [
+      [
+        0,
+        0.08,
+        0.95
+      ],
+      [
+        0,
+        0.08,
+        1.07
+      ]
+    ],
+    "spine.001": [
+      null,
+      [
+        0,
+        0.08,
+        1.18
+      ]
+    ],
+    "spine.002": [
+      null,
+      [
+        0,
+        0.08,
+        1.3
+      ]
+    ],
+    "spine.003": [
+      null,
+      [
+        0,
+        0.07,
+        1.42
+      ]
+    ],
+    "spine.004": [
+      null,
+      [
+        0,
+        0.06,
+        1.5
+      ]
+    ],
+    "spine.005": [
+      null,
+      [
+        0,
+        0.04,
+        1.57
+      ]
+    ],
+    "spine.006": [
+      null,
+      [
+        0,
+        -0.02,
+        1.86
+      ]
+    ],
+    "shoulder.L": [
+      [
+        0.04,
+        0.07,
+        1.45
+      ],
+      [
+        0.17,
+        0.07,
+        1.46
+      ]
+    ],
+    "upper_arm.L": [
+      [
+        0.2,
+        0.07,
+        1.43
+      ],
+      [
+        0.38,
+        0.0,
+        1.24
+      ]
+    ],
+    "forearm.L": [
+      null,
+      [
+        0.5,
+        -0.15,
+        1.12
+      ]
+    ],
+    "hand.L": [
+      null,
+      [
+        0.64,
+        -0.3,
+        0.95
+      ]
+    ],
+    "breast.L": [
+      [
+        0.1,
+        -0.02,
+        1.32
+      ],
+      [
+        0.1,
+        -0.12,
+        1.32
+      ]
+    ],
+    "pelvis.L": [
+      [
+        0,
+        0.08,
+        0.95
+      ],
+      [
+        0.1,
+        0.0,
+        1.03
+      ]
+    ],
+    "thigh.L": [
+      [
+        0.1,
+        0.08,
+        0.92
+      ],
+      [
+        0.1,
+        0.08,
+        0.5
+      ]
+    ],
+    "shin.L": [
+      null,
+      [
+        0.1,
+        0.1,
+        0.12
+      ]
+    ],
+    "foot.L": [
+      null,
+      [
+        0.1,
+        0.02,
+        0.05
+      ]
+    ],
+    "toe.L": [
+      null,
+      [
+        0.1,
+        -0.06,
+        0.04
+      ]
+    ],
+    "heel.02.L": [
+      [
+        0.05,
+        0.14,
+        0.0
+      ],
+      [
+        0.15,
+        0.14,
+        0.0
+      ]
+    ]
+  },
+  "rigid": [
+    {
+      "comment": "tattered drape hanging below the left sleeve (|x| 0.30-0.52, z 0.3-1.0; three capsules front to back), rigid on the chest: heat weights tied it to the shin/foot bones and tore it; bound to the upper arm it tore away from the body in the cast",
+      "bone": "DEF-spine.002",
+      "a": [
+        0.41,
+        -0.06,
+        0.3
+      ],
+      "b": [
+        0.41,
+        -0.06,
+        0.98
+      ],
+      "radius": 0.11
+    },
+    {
+      "comment": "tattered drape hanging below the left sleeve (|x| 0.30-0.52, z 0.3-1.0; three capsules front to back), rigid on the chest: heat weights tied it to the shin/foot bones and tore it; bound to the upper arm it tore away from the body in the cast",
+      "bone": "DEF-spine.002",
+      "a": [
+        0.41,
+        0.04,
+        0.3
+      ],
+      "b": [
+        0.41,
+        0.04,
+        0.98
+      ],
+      "radius": 0.11
+    },
+    {
+      "comment": "tattered drape hanging below the left sleeve (|x| 0.30-0.52, z 0.3-1.0; three capsules front to back), rigid on the chest: heat weights tied it to the shin/foot bones and tore it; bound to the upper arm it tore away from the body in the cast",
+      "bone": "DEF-spine.002",
+      "a": [
+        0.41,
+        0.14,
+        0.3
+      ],
+      "b": [
+        0.41,
+        0.14,
+        0.98
+      ],
+      "radius": 0.11
+    },
+    {
+      "comment": "tattered drape hanging below the right sleeve (|x| 0.30-0.52, z 0.3-1.0; three capsules front to back), rigid on the chest: heat weights tied it to the shin/foot bones and tore it; bound to the upper arm it tore away from the body in the cast",
+      "bone": "DEF-spine.002",
+      "a": [
+        -0.41,
+        -0.06,
+        0.3
+      ],
+      "b": [
+        -0.41,
+        -0.06,
+        0.98
+      ],
+      "radius": 0.11
+    },
+    {
+      "comment": "tattered drape hanging below the right sleeve (|x| 0.30-0.52, z 0.3-1.0; three capsules front to back), rigid on the chest: heat weights tied it to the shin/foot bones and tore it; bound to the upper arm it tore away from the body in the cast",
+      "bone": "DEF-spine.002",
+      "a": [
+        -0.41,
+        0.04,
+        0.3
+      ],
+      "b": [
+        -0.41,
+        0.04,
+        0.98
+      ],
+      "radius": 0.11
+    },
+    {
+      "comment": "tattered drape hanging below the right sleeve (|x| 0.30-0.52, z 0.3-1.0; three capsules front to back), rigid on the chest: heat weights tied it to the shin/foot bones and tore it; bound to the upper arm it tore away from the body in the cast",
+      "bone": "DEF-spine.002",
+      "a": [
+        -0.41,
+        0.14,
+        0.3
+      ],
+      "b": [
+        -0.41,
+        0.14,
+        0.98
+      ],
+      "radius": 0.11
+    },
+    {
+      "comment": "left flank of the shroud under the sleeve (|x| 0.21-0.33, z 0.6-1.05): heat weights gave it to the forearm and tore it in the cast",
+      "bone": "DEF-spine.002",
+      "a": [
+        0.27,
+        0.05,
+        0.62
+      ],
+      "b": [
+        0.27,
+        0.05,
+        1.02
+      ],
+      "radius": 0.07
+    },
+    {
+      "comment": "right flank of the shroud under the sleeve (|x| 0.21-0.33, z 0.6-1.05): heat weights gave it to the forearm and tore it in the cast",
+      "bone": "DEF-spine.002",
+      "a": [
+        -0.27,
+        0.05,
+        0.62
+      ],
+      "b": [
+        -0.27,
+        0.05,
+        1.02
+      ],
+      "radius": 0.07
+    }
+  ],
+  "voxel": 0.02,
+  "anim": {
+    "style": "float",
+    "attack": "cast",
+    "hunch": 8
+  }
+}

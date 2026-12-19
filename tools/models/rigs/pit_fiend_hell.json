@@ -1,0 +1,335 @@
+{
+  "name": "pit_fiend_hell",
+  "comment": "Hell Pit Fiend (brute archetype): obsidian rock demon with magma seams, horns, spiked iron gauntlets, chains, iron belly plate, short hoofed legs. Landmarks in metres after normalisation: height 2.3 (horn tips), feet on z=0, facing -Y, character's left = +X. The mesh stands off-symmetric (left foot and left fist forward, right foot back), so every .R bone is given explicitly. Horns ride the head bone rigidly; the hanging hip chains and the front loincloth are pinned to the hips.",
+  "source": {
+    "concept": "Higgsfield seedream_5_5 job 2c517132-ee98-4f80-90c9-1037b340cb9b (pit_fiend_hell_concept.jpg)",
+    "mesh": "Higgsfield tripo_h3_1_image_to_3d job 734a422b-f14b-4bed-b3af-10e15a83323f, face_limit 20000, texture_quality detailed",
+    "cost_credits": 13.5
+  },
+  "import_rotate_z": -90,
+  "height": 2.3,
+  "bones": {
+    "spine": [
+      [
+        0,
+        0.0,
+        0.88
+      ],
+      [
+        0,
+        0.0,
+        1.02
+      ]
+    ],
+    "spine.001": [
+      null,
+      [
+        0,
+        0.0,
+        1.17
+      ]
+    ],
+    "spine.002": [
+      null,
+      [
+        0,
+        0.0,
+        1.33
+      ]
+    ],
+    "spine.003": [
+      null,
+      [
+        0,
+        0.0,
+        1.52
+      ]
+    ],
+    "spine.004": [
+      null,
+      [
+        0,
+        -0.03,
+        1.66
+      ]
+    ],
+    "spine.005": [
+      null,
+      [
+        0,
+        -0.07,
+        1.78
+      ]
+    ],
+    "spine.006": [
+      null,
+      [
+        0,
+        -0.12,
+        2.14
+      ]
+    ],
+    "shoulder.L": [
+      [
+        0.06,
+        0.02,
+        1.62
+      ],
+      [
+        0.36,
+        0.03,
+        1.66
+      ]
+    ],
+    "upper_arm.L": [
+      [
+        0.45,
+        0.0,
+        1.6
+      ],
+      [
+        0.63,
+        -0.03,
+        1.28
+      ]
+    ],
+    "forearm.L": [
+      null,
+      [
+        0.68,
+        -0.13,
+        0.93
+      ]
+    ],
+    "hand.L": [
+      null,
+      [
+        0.68,
+        -0.19,
+        0.7
+      ]
+    ],
+    "shoulder.R": [
+      [
+        -0.06,
+        0.02,
+        1.62
+      ],
+      [
+        -0.36,
+        0.05,
+        1.66
+      ]
+    ],
+    "upper_arm.R": [
+      [
+        -0.45,
+        0.08,
+        1.6
+      ],
+      [
+        -0.63,
+        0.06,
+        1.28
+      ]
+    ],
+    "forearm.R": [
+      null,
+      [
+        -0.67,
+        -0.03,
+        0.93
+      ]
+    ],
+    "hand.R": [
+      null,
+      [
+        -0.67,
+        -0.09,
+        0.7
+      ]
+    ],
+    "breast.L": [
+      [
+        0.18,
+        -0.05,
+        1.45
+      ],
+      [
+        0.18,
+        -0.25,
+        1.45
+      ]
+    ],
+    "breast.R": [
+      [
+        -0.18,
+        -0.05,
+        1.45
+      ],
+      [
+        -0.18,
+        -0.25,
+        1.45
+      ]
+    ],
+    "pelvis.L": [
+      [
+        0,
+        0.0,
+        0.88
+      ],
+      [
+        0.2,
+        -0.1,
+        0.98
+      ]
+    ],
+    "pelvis.R": [
+      [
+        0,
+        0.0,
+        0.88
+      ],
+      [
+        -0.2,
+        -0.1,
+        0.98
+      ]
+    ],
+    "thigh.L": [
+      [
+        0.21,
+        -0.02,
+        0.86
+      ],
+      [
+        0.29,
+        -0.07,
+        0.52
+      ]
+    ],
+    "shin.L": [
+      null,
+      [
+        0.34,
+        -0.08,
+        0.17
+      ]
+    ],
+    "foot.L": [
+      null,
+      [
+        0.38,
+        -0.28,
+        0.04
+      ]
+    ],
+    "toe.L": [
+      null,
+      [
+        0.39,
+        -0.38,
+        0.03
+      ]
+    ],
+    "heel.02.L": [
+      [
+        0.28,
+        0.04,
+        0.0
+      ],
+      [
+        0.46,
+        0.04,
+        0.0
+      ]
+    ],
+    "thigh.R": [
+      [
+        -0.21,
+        0.03,
+        0.86
+      ],
+      [
+        -0.29,
+        0.1,
+        0.52
+      ]
+    ],
+    "shin.R": [
+      null,
+      [
+        -0.35,
+        0.2,
+        0.17
+      ]
+    ],
+    "foot.R": [
+      null,
+      [
+        -0.38,
+        0.0,
+        0.04
+      ]
+    ],
+    "toe.R": [
+      null,
+      [
+        -0.39,
+        -0.07,
+        0.03
+      ]
+    ],
+    "heel.02.R": [
+      [
+        -0.28,
+        0.28,
+        0.0
+      ],
+      [
+        -0.46,
+        0.28,
+        0.0
+      ]
+    ]
+  },
+  "rigid": [
+    {
+      "comment": "left horn",
+      "bone": "DEF-spine.006",
+      "a": [
+        0.12,
+        -0.2,
+        2.02
+      ],
+      "b": [
+        0.12,
+        -0.27,
+        2.3
+      ],
+      "radius": 0.1
+    },
+    {
+      "comment": "right horn",
+      "bone": "DEF-spine.006",
+      "a": [
+        -0.12,
+        -0.2,
+        2.02
+      ],
+      "b": [
+        -0.12,
+        -0.27,
+        2.3
+      ],
+      "radius": 0.1
+    }
+  ],
+  "voxel": 0.014,
+  "anim": {
+    "hunch": 12,
+    "attack": "slam",
+    "arm_in": 10
+  }
+}

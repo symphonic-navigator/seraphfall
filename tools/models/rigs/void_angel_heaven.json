@@ -1,0 +1,718 @@
+{
+  "name": "void_angel_heaven",
+  "comment": "Void Angel (heaven biome, shade archetype): faceless hooded angel in long void-black star-speckled robes that trail into tatters instead of legs, two large dark wings, pale hands reaching forward. Tripo dropped the concept's violet halo (the mesh tops out at the hood's point), so there is no halo rigid part; the game can add a glowing ring on the head bone. Landmarks in metres after normalisation: height 2.0 (hood point to the lowest tatter), lowest point on z=0, facing -Y, character's left = +X. Only the left side is given; the right side is mirrored. The body leans slightly forward (centre y~-0.1); the hands reach forward to y~-0.43. Leg bones sit inside the robe (float style, no real legs). Voxel 0.0155: bone heat fails outright (0 weighted) at every other size from 0.010 to 0.0245 except 0.025-0.0275 and 0.03 (scanned in 0.0005 steps); 0.0155 is the finest that works. Cloth: the open sleeve curtains are welded to the skirt, so they and the waist flanks are pinned to the chest (DEF-spine.002) up to the elbow; the seam to the arm sits under the elbow (max edge stretch ~0.57 m in attack frames 9-12, hidden by the arm).",
+  "source": {
+    "concept": "Higgsfield seedream_5_5 job f9b98265-1454-4a9c-ba7e-c89a036e7cbf (void_angel_heaven_concept.jpg)",
+    "mesh": "Higgsfield tripo_h3_1_image_to_3d job fc29d927-d469-47bb-a2d1-040c9b5030f2, face_limit 20000, texture_quality detailed",
+    "cost_credits": 13.5
+  },
+  "import_rotate_z": -90,
+  "height": 2.0,
+  "bones": {
+    "spine": [
+      [
+        0,
+        -0.1,
+        1.0
+      ],
+      [
+        0,
+        -0.1,
+        1.12
+      ]
+    ],
+    "spine.001": [
+      null,
+      [
+        0,
+        -0.1,
+        1.25
+      ]
+    ],
+    "spine.002": [
+      null,
+      [
+        0,
+        -0.1,
+        1.38
+      ]
+    ],
+    "spine.003": [
+      null,
+      [
+        0,
+        -0.1,
+        1.52
+      ]
+    ],
+    "spine.004": [
+      null,
+      [
+        0,
+        -0.11,
+        1.6
+      ]
+    ],
+    "spine.005": [
+      null,
+      [
+        0,
+        -0.12,
+        1.68
+      ]
+    ],
+    "spine.006": [
+      null,
+      [
+        0,
+        -0.13,
+        1.98
+      ]
+    ],
+    "shoulder.L": [
+      [
+        0.04,
+        -0.1,
+        1.57
+      ],
+      [
+        0.17,
+        -0.1,
+        1.59
+      ]
+    ],
+    "upper_arm.L": [
+      [
+        0.2,
+        -0.09,
+        1.57
+      ],
+      [
+        0.32,
+        -0.13,
+        1.33
+      ]
+    ],
+    "forearm.L": [
+      null,
+      [
+        0.46,
+        -0.32,
+        1.2
+      ]
+    ],
+    "hand.L": [
+      null,
+      [
+        0.54,
+        -0.43,
+        1.12
+      ]
+    ],
+    "breast.L": [
+      [
+        0.1,
+        -0.15,
+        1.42
+      ],
+      [
+        0.1,
+        -0.27,
+        1.42
+      ]
+    ],
+    "pelvis.L": [
+      [
+        0,
+        -0.1,
+        1.0
+      ],
+      [
+        0.11,
+        -0.18,
+        1.07
+      ]
+    ],
+    "thigh.L": [
+      [
+        0.11,
+        -0.08,
+        0.97
+      ],
+      [
+        0.11,
+        -0.06,
+        0.5
+      ]
+    ],
+    "shin.L": [
+      null,
+      [
+        0.08,
+        -0.05,
+        0.12
+      ]
+    ],
+    "foot.L": [
+      null,
+      [
+        0.08,
+        -0.13,
+        0.05
+      ]
+    ],
+    "toe.L": [
+      null,
+      [
+        0.08,
+        -0.21,
+        0.04
+      ]
+    ],
+    "heel.02.L": [
+      [
+        0.04,
+        -0.02,
+        0.0
+      ],
+      [
+        0.13,
+        -0.02,
+        0.0
+      ]
+    ]
+  },
+  "rigid": [
+    {
+      "bone": "DEF-spine.003",
+      "a": [
+        0.71,
+        0.434,
+        0.9
+      ],
+      "b": [
+        0.755,
+        0.451,
+        0.9
+      ],
+      "radius": 0.085,
+      "comment": "wings: two feathered plates behind the body, from the shoulder blades (z 1.3-1.95) out and down to the tips at x 0.8, z 0.88; rigid on the chest, one capsule per side every 15 cm (fitted to the wing vertices of each slice). left wing z 0.90"
+    },
+    {
+      "bone": "DEF-spine.003",
+      "a": [
+        0.804,
+        0.445,
+        1.05
+      ],
+      "b": [
+        0.565,
+        0.38,
+        1.05
+      ],
+      "radius": 0.085,
+      "comment": "left wing z 1.05"
+    },
+    {
+      "bone": "DEF-spine.003",
+      "a": [
+        0.769,
+        0.41,
+        1.2
+      ],
+      "b": [
+        0.463,
+        0.33,
+        1.2
+      ],
+      "radius": 0.09,
+      "comment": "left wing z 1.20"
+    },
+    {
+      "bone": "DEF-spine.003",
+      "a": [
+        0.204,
+        0.228,
+        1.35
+      ],
+      "b": [
+        0.755,
+        0.39,
+        1.35
+      ],
+      "radius": 0.087,
+      "comment": "left wing z 1.35"
+    },
+    {
+      "bone": "DEF-spine.003",
+      "a": [
+        0.165,
+        0.193,
+        1.5
+      ],
+      "b": [
+        0.696,
+        0.331,
+        1.5
+      ],
+      "radius": 0.116,
+      "comment": "left wing z 1.50"
+    },
+    {
+      "bone": "DEF-spine.003",
+      "a": [
+        0.641,
+        0.282,
+        1.65
+      ],
+      "b": [
+        0.131,
+        0.165,
+        1.65
+      ],
+      "radius": 0.109,
+      "comment": "left wing z 1.65"
+    },
+    {
+      "bone": "DEF-spine.003",
+      "a": [
+        0.616,
+        0.257,
+        1.8
+      ],
+      "b": [
+        0.215,
+        0.143,
+        1.8
+      ],
+      "radius": 0.111,
+      "comment": "left wing z 1.80"
+    },
+    {
+      "bone": "DEF-spine.003",
+      "a": [
+        0.441,
+        0.195,
+        1.95
+      ],
+      "b": [
+        0.269,
+        0.121,
+        1.95
+      ],
+      "radius": 0.096,
+      "comment": "left wing z 1.95"
+    },
+    {
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.702,
+        0.434,
+        0.9
+      ],
+      "b": [
+        -0.749,
+        0.451,
+        0.9
+      ],
+      "radius": 0.085,
+      "comment": "right wing z 0.90"
+    },
+    {
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.802,
+        0.448,
+        1.05
+      ],
+      "b": [
+        -0.559,
+        0.381,
+        1.05
+      ],
+      "radius": 0.085,
+      "comment": "right wing z 1.05"
+    },
+    {
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.454,
+        0.33,
+        1.2
+      ],
+      "b": [
+        -0.759,
+        0.411,
+        1.2
+      ],
+      "radius": 0.085,
+      "comment": "right wing z 1.20"
+    },
+    {
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.747,
+        0.389,
+        1.35
+      ],
+      "b": [
+        -0.193,
+        0.226,
+        1.35
+      ],
+      "radius": 0.087,
+      "comment": "right wing z 1.35"
+    },
+    {
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.147,
+        0.192,
+        1.5
+      ],
+      "b": [
+        -0.696,
+        0.335,
+        1.5
+      ],
+      "radius": 0.119,
+      "comment": "right wing z 1.50"
+    },
+    {
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.622,
+        0.283,
+        1.65
+      ],
+      "b": [
+        -0.124,
+        0.163,
+        1.65
+      ],
+      "radius": 0.108,
+      "comment": "right wing z 1.65"
+    },
+    {
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.186,
+        0.138,
+        1.8
+      ],
+      "b": [
+        -0.61,
+        0.257,
+        1.8
+      ],
+      "radius": 0.109,
+      "comment": "right wing z 1.80"
+    },
+    {
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.435,
+        0.197,
+        1.95
+      ],
+      "b": [
+        -0.264,
+        0.11,
+        1.95
+      ],
+      "radius": 0.097,
+      "comment": "right wing z 1.95"
+    },
+    {
+      "bone": "DEF-spine",
+      "a": [
+        0.3,
+        0.0,
+        1.0
+      ],
+      "b": [
+        0.36,
+        0.32,
+        0.68
+      ],
+      "radius": 0.07,
+      "comment": "left sleeve ribbon trailing back and down (pinned to the hips)"
+    },
+    {
+      "bone": "DEF-spine",
+      "a": [
+        -0.3,
+        0.0,
+        1.0
+      ],
+      "b": [
+        -0.36,
+        0.32,
+        0.68
+      ],
+      "radius": 0.07,
+      "comment": "right sleeve ribbon trailing back and down (pinned to the hips)"
+    },
+    {
+      "bone": "DEF-spine",
+      "a": [
+        0.0,
+        -0.39,
+        0.55
+      ],
+      "b": [
+        0.02,
+        -0.39,
+        0.75
+      ],
+      "radius": 0.05,
+      "comment": "front robe flap below the hands (heat gave it hand weights)"
+    },
+    {
+      "bone": "DEF-spine.002",
+      "a": [
+        0.31,
+        -0.27,
+        0.85
+      ],
+      "b": [
+        0.31,
+        0.18,
+        0.85
+      ],
+      "radius": 0.1,
+      "comment": "the open hanging sleeves (curtains at x \u00b10.23-0.36 from the elbow down to z 0.8) are pinned to the chest (DEF-spine.002) (heat weights split them between shin, forearm and upper arm; rigid on the arm they tore the skirt they are welded to in the cast); left sleeve z 0.85"
+    },
+    {
+      "bone": "DEF-spine.002",
+      "a": [
+        0.31,
+        -0.27,
+        0.95
+      ],
+      "b": [
+        0.31,
+        0.18,
+        0.95
+      ],
+      "radius": 0.1,
+      "comment": "left sleeve z 0.95"
+    },
+    {
+      "bone": "DEF-spine.002",
+      "a": [
+        0.31,
+        -0.27,
+        1.05
+      ],
+      "b": [
+        0.31,
+        0.18,
+        1.05
+      ],
+      "radius": 0.1,
+      "comment": "left sleeve z 1.05"
+    },
+    {
+      "bone": "DEF-spine.002",
+      "a": [
+        -0.31,
+        -0.27,
+        0.85
+      ],
+      "b": [
+        -0.31,
+        0.18,
+        0.85
+      ],
+      "radius": 0.1,
+      "comment": "right sleeve z 0.85"
+    },
+    {
+      "bone": "DEF-spine.002",
+      "a": [
+        -0.31,
+        -0.27,
+        0.95
+      ],
+      "b": [
+        -0.31,
+        0.18,
+        0.95
+      ],
+      "radius": 0.1,
+      "comment": "right sleeve z 0.95"
+    },
+    {
+      "bone": "DEF-spine.002",
+      "a": [
+        -0.31,
+        -0.27,
+        1.05
+      ],
+      "b": [
+        -0.31,
+        0.18,
+        1.05
+      ],
+      "radius": 0.1,
+      "comment": "right sleeve z 1.05"
+    },
+    {
+      "bone": "DEF-spine.002",
+      "a": [
+        0.31,
+        -0.15,
+        1.15
+      ],
+      "b": [
+        0.31,
+        0.0,
+        1.15
+      ],
+      "radius": 0.09,
+      "comment": "left sleeve z 1.15"
+    },
+    {
+      "bone": "DEF-spine.002",
+      "a": [
+        0.29,
+        -0.12,
+        1.25
+      ],
+      "b": [
+        0.29,
+        0.0,
+        1.25
+      ],
+      "radius": 0.07,
+      "comment": "left sleeve z 1.25"
+    },
+    {
+      "bone": "DEF-spine.002",
+      "a": [
+        -0.31,
+        -0.15,
+        1.15
+      ],
+      "b": [
+        -0.31,
+        0.0,
+        1.15
+      ],
+      "radius": 0.09,
+      "comment": "right sleeve z 1.15"
+    },
+    {
+      "bone": "DEF-spine.002",
+      "a": [
+        -0.29,
+        -0.12,
+        1.25
+      ],
+      "b": [
+        -0.29,
+        0.0,
+        1.25
+      ],
+      "radius": 0.07,
+      "comment": "right sleeve z 1.25"
+    },
+    {
+      "bone": "DEF-spine.002",
+      "a": [
+        0.215,
+        -0.2,
+        0.98
+      ],
+      "b": [
+        0.215,
+        -0.2,
+        1.3
+      ],
+      "radius": 0.05,
+      "comment": "left waist flank where the sleeve curtain joins the robe, up to the armpit (heat gave it arm weights)"
+    },
+    {
+      "bone": "DEF-spine.002",
+      "a": [
+        0.215,
+        -0.125,
+        0.98
+      ],
+      "b": [
+        0.215,
+        -0.125,
+        1.3
+      ],
+      "radius": 0.05,
+      "comment": "left waist flank where the sleeve curtain joins the robe, up to the armpit (heat gave it arm weights)"
+    },
+    {
+      "bone": "DEF-spine.002",
+      "a": [
+        0.215,
+        -0.05,
+        0.98
+      ],
+      "b": [
+        0.215,
+        -0.05,
+        1.3
+      ],
+      "radius": 0.05,
+      "comment": "left waist flank where the sleeve curtain joins the robe, up to the armpit (heat gave it arm weights)"
+    },
+    {
+      "bone": "DEF-spine.002",
+      "a": [
+        -0.215,
+        -0.2,
+        0.98
+      ],
+      "b": [
+        -0.215,
+        -0.2,
+        1.3
+      ],
+      "radius": 0.05,
+      "comment": "right waist flank where the sleeve curtain joins the robe, up to the armpit (heat gave it arm weights)"
+    },
+    {
+      "bone": "DEF-spine.002",
+      "a": [
+        -0.215,
+        -0.125,
+        0.98
+      ],
+      "b": [
+        -0.215,
+        -0.125,
+        1.3
+      ],
+      "radius": 0.05,
+      "comment": "right waist flank where the sleeve curtain joins the robe, up to the armpit (heat gave it arm weights)"
+    },
+    {
+      "bone": "DEF-spine.002",
+      "a": [
+        -0.215,
+        -0.05,
+        0.98
+      ],
+      "b": [
+        -0.215,
+        -0.05,
+        1.3
+      ],
+      "radius": 0.05,
+      "comment": "right waist flank where the sleeve curtain joins the robe, up to the armpit (heat gave it arm weights)"
+    }
+  ],
+  "voxel": 0.0155,
+  "anim": {
+    "style": "float",
+    "attack": "cast",
+    "hunch": 8
+  }
+}

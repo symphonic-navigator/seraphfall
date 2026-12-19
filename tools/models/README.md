@@ -63,6 +63,22 @@ Five monsters were rigged in parallel, one agent each. What came up:
 - **Check with numbers, not only the sheet:** an edge-stretch script on the `.blend` (longest edge per clip frame
   against the rest pose) finds spikes the 7-frame sheet hides.
 
+### Lessons from the third batch (brutes, ghosts, cherub, quadrupeds)
+
+- **New `anim` options:** `"attack": "slam"` (both fists high, then a full-body slam down; brutes), `"style": "float"`
+  (ghosts: legs trail, no steps, the game keeps the AI's hover bob for rigs with `float: true`) and `"arm_in"` (degrees
+  the arms hang in from the T-pose in the base stance, default 24; gorilla-armed brutes need 2-10 or the arms sink
+  into the thighs).
+- **Voxel size, again:** Ghoul Brute failed at 0.011/0.014/0.018 and worked at 0.016; Wraith failed at 0.011-0.018
+  and worked at 0.020; Void Angel worked only at 0.0155, 0.025-0.0275 and 0.030; Cherub needs 0.007-0.009. On
+  cloth-heavy meshes try the coarser 0.02-0.025 early.
+- **Ghost sleeves:** wide sleeves that join the robe tear when pinned to the upper arm; pin them (and the flanks under
+  them) to the chest (`DEF-spine.002`) instead.
+- **Loose tatters pick odd bones:** with a fine proxy a hem tatter took its weight from the toe bone under it. The
+  edge-stretch check (`quad_check.py` works on any rigged `.blend`) catches this; the sheet barely shows it.
+- **Tripo drops glowing extras:** the Void Angel's halo was lost; the game adds it (`halo` in `RIGS`, like `orb`).
+- **Tall models:** `preview_clips.py` crops models over ~2.3 m and wide death poses; that is the camera, not the rig.
+
 ### How the rigging works (and why)
 
 - **Rigify basic human**, generated as usual, then the DEF bones' B-Bone segments are set to 1 (glTF has no bendy
@@ -84,3 +100,35 @@ Five monsters were rigged in parallel, one agent each. What came up:
 
 About 13.5 Higgsfield credits (two concepts 1.5, one Tripo mesh 12). The Skeleton cost exactly that, and so did each of
 the five monsters of the second batch (67.5 credits in all).
+
+## Quadrupeds (rats, hounds)
+
+`rig_q.sh <tripo.glb> <rig.json> [size]` is `rig.sh` for four-legged monsters (`rig_quadruped.py` + `anims_quadruped.py`);
+same outputs (`assets/models/<name>.glb/.json`, `/tmp/rig-<name>/sheet.png` and `.blend`). The sheet comes from
+`preview_quad.py`, which fits the camera to the animal and looks from the front-left side; `quad_check.py` (any rigged
+`.blend`, bipeds too) prints per clip the worst edge growth in metres and ratio, the bones on that edge, and the lowest
+point of the mesh (below 0 = through the floor). References: `rigs/rat_cellar.json`, `rigs/hound_hell.json`.
+
+- **No Rigify:** a plain armature built from the rig file. Bones (left side; `.R` mirrored unless given, `null` head =
+  joint with the parent): `spine` (root, at the pelvis, pointing forward) > `spine.001` > `spine.002` > `neck` > `head`
+  (skull base to nose) > `jaw` (hinge to chin), `head_top` (non-deforming, on the skull pointing up: the crown's mount,
+  its local Y is up in the GLB), `tail`, `tail.001`, ... (any number), `thigh` > `shin` > `foot` > `toe` (hip joint, knee,
+  hock, ball, toe tip), `upper_arm` > `forearm` > `hand` > `f_toe` (shoulder joint, elbow, wrist, knuckle, tip). All bones
+  are exported.
+- **Rig file:** like the bipeds (`import_rotate_z`, `height` or `length` = y extent, `recentre_x/y`, `voxel`, `rigid`), plus
+  `limb_radius` (default 0.3 x pelvis height: leg bones lose their weights beyond it, faded, to the spine), `leak` (0.15),
+  `smooth` (4 Laplacian passes over the final weights) and `anim`: `stride` (paw travel in a stance, m), `duty` (stance
+  share of the cycle, 0.4 = a fast trot with a short flight), `lift` (swing height, m), `crouch` (attack scale), `jaw`
+  (bite opening, degrees).
+- **Weights** as for bipeds (voxel proxy, heat at 10x, transfer), plus: small loose proxy blobs (whiskers, spike tips)
+  are deleted before the heat solve (the rat's whiskers otherwise went to a front toe); weights of bones far from a
+  vertex compared to its nearest bone are dropped; jaw and first tail bone fade out behind their root (the jaw must not
+  pull the throat, the tail not the hips); leg weights are capped at `limb_radius`.
+- **Clips** (same contract): `idle` 60 frames (breathing, a look around, a sniffing burst, tail sway), `walk` 30 frames =
+  one trot cycle (FL+HR, FR+HL; ground speed = stride / duty per second), `attack` 30 (crouch back, spring, jaw open,
+  snaps shut on frame 14, a head shake, back), `hit` 13, `death` 36 (legs give way, rolls onto its left flank; the final
+  pose is dropped exactly onto the floor). Paws are placed by a two-bone IK each frame (knee bent as in the rest pose),
+  so stance feet stay planted; a paw target blends between the floor and the body (death). Key poses are flat dicts
+  of numbers (see `make()` in `anims_quadruped.py`).
+- **Landmarks:** render the raw mesh from four sides, then read joints off a side and a top view with a metre grid, and
+  check the paws with z-slices of the mesh (the lowest 10 cm, split by side and front/back, give paw and wrist/hock).
