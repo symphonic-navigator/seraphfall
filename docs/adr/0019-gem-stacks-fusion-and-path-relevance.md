@@ -1,4 +1,4 @@
-# 0016: Gem stacks, gem fusion and gems a path can't use
+# 0019: Gem stacks, gem fusion and gems a path can't use
 
 - Status: accepted (Chris, 2026-12-19, voice call)
 - Context: gems flood the bag and force town trips; three Chipped Rubies are worth little apart. The "every gem is
