@@ -241,20 +241,55 @@ export const GEM_NUMERALS = ['I', 'II', 'III', 'IV'];
 export const MAX_GEM_TIER = 4; // tier 4 (Seraphic) only comes from the Altar of Chance
 // best gem tier the dungeon itself can drop at a depth
 export const dropTierFor = (L) => biomeTier(L) + 1;
-// display rounding for gem effects (legendary gems have fractional power)
-const r1 = (v) => Math.round(v * 10) / 10;
-export const GEMS = {
-  ruby:     { name: 'Ruby', css: '#ff3a52', hex: 0xff3a52,
-    w: (t) => `+${r1(10 * t)}% weapon damage`, a: (t) => `+${Math.round(15 * t)} max life`, b: (t) => `+${r1(10 * t)}% spell damage` },
-  sapphire: { name: 'Sapphire', css: '#3a8cff', hex: 0x3a8cff,
-    w: (t) => `+${r1(2 * t)} mana on hit`, a: (t) => `+${Math.round(15 * t)} max mana`, b: (t) => `-${r1(6 * t)}% spell mana cost` },
-  emerald:  { name: 'Emerald', css: '#2fd67a', hex: 0x2fd67a,
-    w: (t) => `${r1(2 * t)}% life steal`, a: (t) => `+${(0.6 * t).toFixed(1)} life per second`, b: (t) => `${r1(2 * t)}% spell life steal` },
-  topaz:    { name: 'Topaz', css: '#ffc23a', hex: 0xffc23a,
-    w: (t) => `+${r1(8 * t)}% attack speed`, a: (t) => `-${r1(10 * t)}% dodge cooldown, +${r1(4 * t)}% move speed`, b: (t) => `+${r1(t)} mana per second` },
-  amethyst: { name: 'Amethyst', css: '#c35cff', hex: 0xc35cff,
-    w: (t) => `+${r1(15 * t)}% of hits as bonus mythic damage`, a: (t) => `+${r1(10 * t)}% spell damage`, b: (t) => `+${r1(12 * t)}% spell area` },
+// What a gem colour gives per slot kind ('w' weapon, 'a' armor, 'b' spellbook), as structured stats so the
+// inventory can add them up and compare two gems stat by stat. `GEMS[c].w(t)` etc. still return the effect text.
+// GEM_STATS: label, unit, d = decimals, fixed = always show the decimals, inv = shown with a minus (a reduction
+// that helps), plain = no sign in the effect text.
+export const GEM_STATS = {
+  wdmg:      { label: 'weapon damage', unit: '%', d: 1 },
+  manaHit:   { label: 'mana on hit', unit: '', d: 1 },
+  lsteal:    { label: 'life steal', unit: '%', d: 1, plain: true },
+  aspd:      { label: 'attack speed', unit: '%', d: 1 },
+  mythic:    { label: 'of hits as bonus mythic damage', unit: '%', d: 1 },
+  life:      { label: 'max life', unit: '', d: 0 },
+  mana:      { label: 'max mana', unit: '', d: 0 },
+  regen:     { label: 'life per second', unit: '', d: 1, fixed: true },
+  dodgeCd:   { label: 'dodge cooldown', unit: '%', d: 1, inv: true },
+  move:      { label: 'move speed', unit: '%', d: 1 },
+  sdmg:      { label: 'spell damage', unit: '%', d: 1 },
+  manaCost:  { label: 'spell mana cost', unit: '%', d: 1, inv: true },
+  slsteal:   { label: 'spell life steal', unit: '%', d: 1, plain: true },
+  manaRegen: { label: 'mana per second', unit: '', d: 1 },
+  area:      { label: 'spell area', unit: '%', d: 1 },
 };
+const roundTo = (v, d) => { const m = 10 ** d; return Math.round(v * m) / m; };
+const numText = (st, v) => (st.fixed ? Math.abs(v).toFixed(st.d) : String(Math.abs(roundTo(v, st.d))));
+// effect text of one stat: "+15 max life", "-6% spell mana cost", "2% life steal"
+export const statText = (id, v) => { const st = GEM_STATS[id]; return `${st.plain ? '' : st.inv ? '-' : '+'}${numText(st, v)}${st.unit} ${st.label}`; };
+// change of one stat, `d` in "more is better" terms: { text: "+7.1% weapon damage", sign: 1 | -1 | 0 }
+export function statDelta(id, d) {
+  const st = GEM_STATS[id], r = roundTo(d, st.d), sign = Math.sign(r);
+  const shown = st.inv ? -sign : sign;
+  return { text: `${shown > 0 ? '+' : shown < 0 ? '-' : '±'}${numText(st, r)}${st.unit} ${st.label}`, sign };
+}
+const GEM_SPEC = {
+  ruby:     { name: 'Ruby', css: '#ff3a52', hex: 0xff3a52,
+    w: { wdmg: 10 }, a: { life: 15 }, b: { sdmg: 10 } },
+  sapphire: { name: 'Sapphire', css: '#3a8cff', hex: 0x3a8cff,
+    w: { manaHit: 2 }, a: { mana: 15 }, b: { manaCost: 6 } },
+  emerald:  { name: 'Emerald', css: '#2fd67a', hex: 0x2fd67a,
+    w: { lsteal: 2 }, a: { regen: 0.6 }, b: { slsteal: 2 } },
+  topaz:    { name: 'Topaz', css: '#ffc23a', hex: 0xffc23a,
+    w: { aspd: 8 }, a: { dodgeCd: 10, move: 4 }, b: { manaRegen: 1 } },
+  amethyst: { name: 'Amethyst', css: '#c35cff', hex: 0xc35cff,
+    w: { mythic: 15 }, a: { sdmg: 10 }, b: { area: 12 } },
+};
+// GEMS[c].stats[k](t) -> { statId: value }; GEMS[c][k](t) -> effect text
+export const GEMS = Object.fromEntries(Object.entries(GEM_SPEC).map(([c, g]) => {
+  const stats = Object.fromEntries(['w', 'a', 'b'].map((k) => [k, (t) => Object.fromEntries(Object.entries(g[k]).map(([id, per]) => [id, per * t]))]));
+  const text = Object.fromEntries(['w', 'a', 'b'].map((k) => [k, (t) => Object.entries(stats[k](t)).map(([id, v]) => statText(id, v)).join(', ')]));
+  return [c, { name: g.name, css: g.css, hex: g.hex, stats, ...text }];
+}));
 
 // Legendary gems (Altar of Chance only): two colours in one stone. Each colour works at 1/sqrt(2) (~71%) of a
 // normal gem of the same tier, so the pair is worth ~1.41 gems: stronger than any single gem, but no two full gems.
@@ -277,6 +312,8 @@ export const DEAD_GEMS = {
 };
 export const gemUseful = (path, colour, k) => !DEAD_GEMS[path]?.[k]?.includes(colour);
 // a gem's power in one socket kind, counting only the colours the path can use there
+// a stat (GEM_STATS id) the path never uses in that socket kind: every colour giving it there is dead
+export const deadStat = (path, k, id) => Object.entries(GEM_SPEC).every(([c, g]) => !(id in g[k]) || !gemUseful(path, c, k));
 export const gemValue = (gm, path, k) => (gm ? gemParts(gm).reduce((s, [c, t]) => s + (gemUseful(path, c, k) ? t : 0), 0) : 0);
 
 // Identical gems stack in the bag (Chris, 2026-12-19): same colour(s) and tier share one bag place, `n` counts them.
@@ -300,6 +337,22 @@ export function takeOneGem(bag, st) {
   const one = { ...st, id: nextId() }; delete one.n; return one;
 }
 export const gemCss = (gm) => GEMS[gm.gem].css;
+// summed stats of a gem in a slot kind (both colours of a legendary gem; same stat adds up)
+export function gemStats(gm, k) {
+  const out = {};
+  if (gm) for (const [c, t] of gemParts(gm)) for (const [id, v] of Object.entries(GEMS[c].stats[k](t))) out[id] = (out[id] || 0) + v;
+  return out;
+}
+// what changes when gem `next` replaces gem `cur` (either may be null) in a slot kind, biggest gain first:
+// [{ id, d, text, sign }], `d` in "more is better" terms
+export function gemSwapDelta(cur, next, k) {
+  const a = gemStats(cur, k), b = gemStats(next, k);
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])]
+    .map((id) => ({ id, d: (b[id] || 0) - (a[id] || 0) }))
+    .map((x) => ({ ...x, ...statDelta(x.id, x.d) }))
+    .filter((x) => x.sign !== 0)
+    .sort((x, y) => y.sign - x.sign);
+}
 export const gemName = (gm) => (gm.gem2 ? `${GEMS[gm.gem].name}-${GEMS[gm.gem2].name}` : GEMS[gm.gem].name);
 
 // ---------------------------------------------------------------- items
