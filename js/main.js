@@ -349,6 +349,7 @@ function portalBlocked() {
 }
 function updatePortal(dt) {
   const p = G.player;
+  G.portalWhy = p.dead ? 'dead' : portalBlocked(); // greys the portal skill slot
   // channel a new portal
   if (In.pressed.portal && !p.dead && !G.channel) {
     const why = portalBlocked();
