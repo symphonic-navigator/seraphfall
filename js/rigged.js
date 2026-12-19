@@ -39,6 +39,10 @@ export const RIGS = {
   sporecaller_forest: { height: 1.9, hitAt: 14 / 30, walkSpeed: 2.3, headBone: /spine\.?006$/, crown: [0, 0.46, 0, 1.7] },
   antlered_forest: { height: 2.7, hitAt: 14 / 30, walkSpeed: 2.2, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.8] },
   dryad_forest: { height: 2.2, hitAt: 14 / 30, walkSpeed: 2.4, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5], float: true },
+  // townsfolk (js/town.js NPCS): only the idle clip plays; `rest` clips keep the mesh's own pose (tools/models/anims_humanoid.py)
+  npc_priest: { height: 1.8, hitAt: 14 / 30, walkSpeed: 2.4, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5] },
+  npc_wisewoman: { height: 1.65, hitAt: 14 / 30, walkSpeed: 2.0, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5] },
+  npc_gambler: { height: 1.85, hitAt: 14 / 30, walkSpeed: 2.4, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5] },
   briar_wolf_forest: { height: 1.3, hitAt: 14 / 30, walkSpeed: 1.79, headBone: /head_top$/, crown: [0, 0.005, 0, 1.6], maxRate: 3 },
 };
 // biome -> archetype -> rig
@@ -54,6 +58,7 @@ export const riggedFor = (biome, type) => {
 };
 
 const templates = new Map();
+export const hasRig = (name) => templates.has(name);
 const outlineMat = new THREE.MeshBasicMaterial({ color: 0x120a10, side: THREE.BackSide });
 const FADE = 0.15;
 

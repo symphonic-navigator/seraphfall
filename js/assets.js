@@ -11,6 +11,7 @@ export const GEAR_NAMES = ['sword', 'axe', 'bow', 'crossbow', 'quiver', 'wand', 
 export const MODEL_NAMES = [
   'chest_cellar', 'chest_hell', 'chest_heaven',
   'torch_cellar', 'brazier_hell', 'brazier_heaven',
+  'town_hut', 'town_ship',
   'armor', 'ring', 'amulet', 'gem', 'key', 'potion_hp', 'potion_mana',
   // the heroes' gear, authored in the gear frame (tools/models/fit_weapon.py + weapons.json): kept as is
   ...GEAR_NAMES,

@@ -94,6 +94,8 @@ def build(rig, cfg):
         'torso': [('loc', (0, 0, -0.015))],
         'upper_arm_fk.R': [('X', -14)],     # sword arm a little forward
     }
+    if cfg.get('rest'):  # townsfolk: the mesh already stands as it should; keep the rest pose (arms, legs, chest)
+        BASE = {'head': [('X', 2)]}
     clips = {}
 
     def clip(name, keys, loop=False):
@@ -115,9 +117,14 @@ def build(rig, cfg):
     # ---- idle: 2 s breathing sway, a creepy head twitch
     sway = lambda a: {'chest': [('X', 2 * a), ('Z', 1.5 * a)], 'head': [('Z', -3 * a), ('Y', 2 * a)],
                       'upper_arm_fk': [('X', -3 * a)], 'torso': [('loc', (0, 0, -0.01 * abs(a)))]}
-    clip('idle', [(0, sway(0)), (15, sway(1)), (30, sway(0)), (38, sway(-1)),
-                  (41, merge(sway(-1), {'head': [('Y', 14), ('X', -6)]})),
-                  (44, sway(-1)), (60, sway(0))], loop=True)
+    if cfg.get('rest'):  # calm breathing and a slow look around, arms still (they hold things)
+        calm = lambda a, b=0: {'chest': [('X', 1.2 * a), ('Z', 1.0 * b)], 'head': [('Z', -4 * b), ('X', 1.5 * a)],
+                               'torso': [('loc', (0, 0, -0.006 * abs(a)))]}
+        clip('idle', [(0, calm(0, 0)), (15, calm(1, 0.5)), (30, calm(0, 1)), (45, calm(1, 0)), (60, calm(0, 0))], loop=True)
+    else:
+        clip('idle', [(0, sway(0)), (15, sway(1)), (30, sway(0)), (38, sway(-1)),
+                      (41, merge(sway(-1), {'head': [('Y', 14), ('X', -6)]})),
+                      (44, sway(-1)), (60, sway(0))], loop=True)
 
     # ---- walk: 1 s cycle (two steps), shambling
     def step(ph):

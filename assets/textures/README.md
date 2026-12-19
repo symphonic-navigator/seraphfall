@@ -21,7 +21,7 @@ Each surface has `<kind>_<variant>.jpg` (colour, sRGB, 1024²) and `<kind>_<vari
 | `hell/pillar_a` | basalt columns and their spikes | mesh UV |
 | `heaven/pillar_a` | fluted marble columns | mesh UV |
 | `props/crate_a`, `props/barrel_a` | cellar crates (one face per side) and barrels | mesh UV |
-| `town/stone_a`, `town/altar_a`, `town/bark_a` | fountain and Altar of Chance, Altar of Sacrifice, tree trunks, campfire logs and torch sticks | world / mesh UV |
+| `town/stone_a`, `town/altar_a`, `town/bark_a` | fountain, Altar of Sacrifice, tree trunks, campfire logs and torch sticks | world / mesh UV |
 | `town/leaves_a` | fir tree foliage (three tints) | mesh UV |
 
 Stairs reuse the biome's `cap_a` (heaven: `floor_a`).

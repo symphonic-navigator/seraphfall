@@ -29,7 +29,7 @@ import {
 } from './entities.js';
 import { walkable } from './dungeon.js';
 import { poll, In, CAM_YAW } from './input.js';
-import { generateTown, buildTown, townArrival, makeTownPortal, useFountain, fountainUsed, animateTown, openAltar, handleAltarInput } from './town.js';
+import { generateTown, buildTown, townArrival, makeTownPortal, useFountain, fountainUsed, animateTown, openAltar, openNpc, handleAltarInput } from './town.js';
 import { rollModifiers, populateModifiers, applyModifierEnv, updateModifiers, modSummary, modDescriptions, setModifiers } from './modifiers.js';
 import { applyCameraFeel, updateSplats, PREFS, cycleShakePref } from './juice.js';
 import { luckState } from './upgrades.js';
@@ -423,7 +423,7 @@ function townInteract() {
   // returns true when the press was used for an interaction (so the sword doesn't swing)
   const p = G.player, tw = G.built.town;
   let near = null, nd = NEAR;
-  for (const o of tw.interact) { const d = Math.hypot(p.pos.x - o.x, p.pos.z - o.z); if (d < nd) { nd = d; near = o; } }
+  for (const o of tw.interact) { const d = Math.hypot(p.pos.x - o.x, p.pos.z - o.z) - (o.r ? o.r - NEAR : 0); if (d < nd) { nd = d; near = o; } }
   const pr = $('prompt');
   if (near) {
     const label = near.id === 'fountain' && fountainUsed() ? 'The fountain lies still' : near.label;
@@ -433,7 +433,7 @@ function townInteract() {
   } else pr.classList.remove('show');
   if (!near || !In.pressed.attack) return false;
   if (near.id === 'fountain') useFountain();
-  else { pr.classList.remove('show'); openAltar(near.id); }
+  else { pr.classList.remove('show'); if (near.npc) openNpc(near.npc); else openAltar(near.id); }
   return true;
 }
 const diffTag = () => (RUN.tier ? ` · ${RUN.diff.name}` : '');

@@ -102,6 +102,10 @@ Five monsters were rigged in parallel, one agent each. What came up:
 - **Clips are code** (`anims_humanoid.py`): poses as rotations about the shared armature axes, converted to each
   control's rest frame, so the same clips fit every monster of this body plan. Tune a monster's character through
   `anim` in its rig file (for now `hunch`); a body plan that is not a biped gets its own anims file.
+- **Townsfolk (`npc_*`):** the same pipeline with `"anim": {"rest": true}`: a calm breathing idle that leaves the
+  arms in their A-pose (bending them stretched held props such as the priest's bowl or the wise woman's staff). Props
+  stay rigid through `rigid` capsules on a spine bone. The models were built with `tripo_h3_1_multiview_to_3d` from
+  front/side/back crops of the approved character sheets; check them with `quad_check.py` (idle stretch under 2 cm).
 - Clip contract with the game: `idle` (loop, 2 s), `walk` (loop, 1 s = two steps), `attack` (blow on frame 14 at
   30 fps), `hit` (0.4 s), `death` (ends lying on the floor). `js/rigged.js` stretches the attack so the blow lands
   when the enemy's windup ends, and the walk with the actual ground speed.

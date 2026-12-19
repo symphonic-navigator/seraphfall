@@ -1,13 +1,16 @@
 // Seraphfall — the town: a safe hub reached by town portal.
-// Holds the Fountain of Renewal (refills life and mana once per depth), the Altar of Sacrifice
-// (tabs: unwanted items -> magic dust, three identical gems fused into one of the next tier, legendary gems refined
-// one tier up) and the Altar of Chance (dust -> a random gem).
+// Holds the Fountain of Renewal (refills life and mana once per depth) and three townsfolk who share the gem trade
+// through one altar window (ADR 0025): Father Aldric at the Altar of Sacrifice (items -> magic dust), Mother Wenna
+// (three identical gems fused into one of the next tier, legendary gems refined one tier up) and Corvin Saltgrave
+// with his parrot (dust -> a random gem; the window kind is still called 'chance').
 import * as THREE from 'three';
 import { makeFire } from './fire.js';
 import { G } from './state.js';
 import { W, H, T, buildLevel, makeTorch } from './dungeon.js';
 import { toonC, basicC, GEO, part, spawnParticles } from './gfx.js';
 import { texMat } from './textures.js';
+import { getModel } from './assets.js';
+import { makeRiggedModel, hasRig } from './rigged.js';
 import { GEMS, GEM_TIERS, TOWN, PLAYER, RUN, LEGENDARY, dustValue, rollGambleTier, dropTierFor, makeGem, makeLegendaryGem, rand, bagAdd, stackCount, takeOneGem, canFuse, fusedGem, altarGemCap, legendaryTierFor, refineCost, refineTotal, refinedGem, legendaryName, refineCap, refineUnlock } from './data.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
@@ -27,29 +30,50 @@ export const TOWN_BIOME = {
   accent: 0x6ab8ff, bars: 0x55555f, music: 'town',
 };
 
-// plaza bounds (tiles)
-const PX = 23, PY = 23, PW = 20, PH = 17;
+// Layout (Chris, 2026-12-19, ADR 0025): the portal stands in the middle of the plaza, the arrival campfire just
+// south of it; in the north a semicircle faces the portal: the folk priest at the Altar of Sacrifice (west), the
+// healing well at the apex, the wise woman before her hut (east). The pirate gambler keeps his wrecked ship in an
+// alcove off the east edge, a little apart from the honest square.
+const PX = 20, PY = 21, PW = 26, PH = 22;          // plaza bounds (tiles): x 20-45, y 21-42, centre (33, 32)
+const NOOK = { x: 46, y: 29, w: 6, h: 9 };          // the gambler's alcove east of the plaza
 const SPOTS = {
-  fire: [33, 31],
-  fountain: [27, 27],
-  sacrifice: [39, 27],
-  chance: [39, 35],
-  portal: [27, 36],
+  portal: [33, 32],
+  fire: [33, 37.5],
+  fountain: [33, 25],
+  sacrifice: [26.5, 26.5],   // the altar
+  hut: [40.5, 24.5],         // the wise woman's hut (3 x 3 tiles)
+  ship: [49.6, 32.4],        // the gambler's wrecked ship
 };
+// the three townsfolk: where they stand, what they offer (openAltar kind/tabs), who they are
+export const NPCS = [
+  { id: 'priest', rig: 'npc_priest', at: [28, 27.6], face: [33, 32], kind: 'sacrifice', tabs: ['sacrifice'],
+    name: 'Father Aldric', title: 'Father Aldric', what: 'Sacrifice for magic dust',
+    sub: 'Give up what you no longer need. Father Aldric turns it into magic dust for the living.' },
+  { id: 'wisewoman', rig: 'npc_wisewoman', at: [38.6, 27.4], face: [33, 32], kind: 'sacrifice', tabs: ['fuse', 'refine'],
+    name: 'Mother Wenna', title: 'Mother Wenna', what: 'Fuse and refine gems', sub: null },
+  { id: 'gambler', rig: 'npc_gambler', at: [46.6, 35.2], face: [33, 32], kind: 'chance', tabs: null,
+    name: 'Corvin Saltgrave', title: 'Corvin Saltgrave and Ha\'penny', what: 'Gamble dust for gems',
+    sub: 'Pay in magic dust, draw a gem. Bigger stakes, kinder odds. The parrot keeps the books.' },
+];
+const inRect = (x, y, r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h;
 
 export function generateTown() {
   const grid = new Uint8Array(W * H);
   const roomId = new Int16Array(W * H).fill(-1);
   const room = { id: 0, x: PX, y: PY, w: PW, h: PH, cx: PX + PW / 2, cy: PY + PH / 2, enemies: [], cleared: true, start: true, visited: true, activated: true, clean: 1 };
-  for (let y = PY; y < PY + PH; y++) for (let x = PX; x < PX + PW; x++) { grid[y * W + x] = T.FLOOR; roomId[y * W + x] = 0; }
+  const plaza = { x: PX, y: PY, w: PW, h: PH };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (inRect(x, y, plaza) || inRect(x, y, NOOK)) { grid[y * W + x] = T.FLOOR; roomId[y * W + x] = 0; }
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     if (grid[y * W + x] !== T.VOID) continue;
     let near = false;
     for (let oy = -1; oy <= 1 && !near; oy++) for (let ox = -1; ox <= 1; ox++) { const X = x + ox, Y = y + oy; if (X >= 0 && Y >= 0 && X < W && Y < H && grid[Y * W + X] === T.FLOOR) { near = true; break; } }
     if (near) grid[y * W + x] = T.WALL;
   }
-  // solid props block their tile
-  for (const k of ['fire', 'fountain', 'sacrifice', 'chance']) { const [x, y] = SPOTS[k]; grid[y * W + x] = T.PILLAR; }
+  // solid props block their tiles
+  const block = (cx, cy, rx = 0, ry = rx) => { for (let y = Math.round(cy - ry); y <= Math.round(cy + ry); y++) for (let x = Math.round(cx - rx); x <= Math.round(cx + rx); x++) grid[y * W + x] = T.PILLAR; };
+  block(...SPOTS.fire); block(...SPOTS.fountain); block(...SPOTS.sacrifice);
+  block(SPOTS.hut[0], SPOTS.hut[1], 1); block(SPOTS.ship[0], SPOTS.ship[1], 1, 2);
+  for (const n of NPCS) block(...n.at); // the townsfolk stand their ground
   return {
     L: 0, W, H, grid, roomId, rooms: [room], start: 0, stairs: 0, keyRoom: -1,
     doorTiles: [], doorSet: new Set(), doorsOpen: true, isBoss: false, isTown: true, biome: TOWN_BIOME,
@@ -113,42 +137,88 @@ function makeTree(x, z) {
 const LEAVES = [0x2e5a3a, 0x3a6a44, 0x28503a];
 const LEAF_TINTS = [0xe8f0e8, 0xffffff, 0xd0dcd0]; // multiply the painted foliage texture
 
+// fallbacks while (or if) the generated props are missing
+function makeHutFallback() {
+  const g = new THREE.Group();
+  g.add(part(GEO.box, texMat('town', 'stone', { flat: 0x8a8070, scale: 1 }), 2.6, 1.6, 2.4, 0, 0.8, 0));
+  const roof = part(GEO.cone, toonC(0x7a6a3a), 2.2, 1.5, 2.2, 0, 2.3, 0); roof.rotation.y = Math.PI / 4; g.add(roof);
+  const win = new THREE.Mesh(GEO.box, basicC(0xb070ff)); win.scale.set(0.5, 0.4, 0.05); win.position.set(0.6, 1.0, 1.22); g.add(win);
+  return g;
+}
+function makeShipFallback() {
+  const g = new THREE.Group();
+  const wood = toonC(0x4a3424, 0x1a1008, 0.3);
+  const hull = part(GEO.box, wood, 1.8, 1.0, 4.2, 0, 0.5, 0); g.add(hull);
+  g.add(part(GEO.cyl, wood, 0.12, 3.4, 0.12, 0, 2.0, 0.4));
+  const sail = new THREE.Mesh(GEO.box, toonC(0xd8ccaa)); sail.scale.set(0.05, 1.4, 2.4); sail.position.set(0, 2.6, 0.2); g.add(sail);
+  return g;
+}
+// A townsperson: the rigged model (js/rigged.js, idle clip) or, until it loads, a hooded stand-in.
+function makeNpc(n) {
+  const m = hasRig(n.rig) ? makeRiggedModel(n.rig) : null;
+  if (m) return { group: m.group, rig: m.rig };
+  const g = new THREE.Group();
+  const col = { priest: 0x6a5a48, wisewoman: 0x3e4a32, gambler: 0x6a2028 }[n.id];
+  g.add(part(GEO.cone, toonC(col), 0.45, 1.5, 0.45, 0, 0.75, 0));
+  g.add(part(GEO.sphere, toonC(0xd8b090), 0.2, 0.22, 0.2, 0, 1.6, 0));
+  return { group: g, rig: null };
+}
+// a soft ring of light on the ground marks each townsperson, in their colour
+const NPC_GLOW = { priest: 0xff5a3a, wisewoman: 0xb070ff, gambler: 0xffc050 };
+
 export function buildTown(map) {
   const built = buildLevel(map);
   const { group, decor } = built;
   const at = (k, obj) => { const [x, z] = SPOTS[k]; obj.position.set(x, 0, z); group.add(obj); decor.push(obj); return obj; };
   const fountain = at('fountain', makeFountain());
   at('sacrifice', makeAltar('sacrifice'));
-  at('chance', makeAltar('chance'));
   at('fire', makeCampfire());
   const portal = at('portal', makeTownPortal());
-  // lanterns along the plaza edge
-  for (const [x, z] of [[PX, PY], [PX + PW - 1, PY], [PX, PY + PH - 1], [PX + PW - 1, PY + PH - 1], [PX + PW / 2, PY]]) {
-    const t = makeTorch(); t.position.set(x, 1.0, z); group.add(t); decor.push(t);
-  }
+  const hut = at('hut', getModel('town_hut', 3.4) || makeHutFallback());
+  hut.rotation.y = -0.35; // the door looks toward the portal
+  const ship = at('ship', getModel('town_ship', 4.3) || makeShipFallback());
+  ship.rotation.y = Math.PI / 2 + 0.25; // bow points north-west, its deck toward the plaza
+  // the townsfolk, turned toward the portal
+  const npcs = NPCS.map((n) => {
+    const { group: g, rig } = makeNpc(n);
+    g.position.set(n.at[0], 0, n.at[1]);
+    g.rotation.y = Math.atan2(n.face[0] - n.at[0], n.face[1] - n.at[1]);
+    const ring = new THREE.Mesh(GEO.ring, basicC(NPC_GLOW[n.id], 0.45, true)); ring.scale.setScalar(0.9); ring.position.y = 0.03;
+    g.add(ring);
+    group.add(g); decor.push(g);
+    return { n, group: g, rig, ring };
+  });
+  // lanterns: the north arc, the plaza corners and the path to the gambler's alcove
+  const lamps = [[PX, PY], [PX + PW - 1, PY], [PX, PY + PH - 1], [PX + PW - 1, PY + PH - 1], [30, 23], [36, 23], [24, 30], [43, 29.2], [43, 36.8], [NOOK.x + NOOK.w - 1, NOOK.y], [NOOK.x + NOOK.w - 1, NOOK.y + NOOK.h - 1]];
+  for (const [x, z] of lamps) { const t = makeTorch(); t.position.set(x, 1.0, z); group.add(t); decor.push(t); }
   // a ring of trees outside the walls, and grass beyond
   const grass = new THREE.Mesh(new THREE.PlaneGeometry(140, 140).rotateX(-Math.PI / 2), toonC(0x2a3a28));
   grass.position.set(W / 2, -0.32, H / 2); grass.receiveShadow = true; group.add(grass);
-  for (let i = 0; i < 70; i++) {
-    const a = Math.random() * Math.PI * 2, r = rand(12.5, 24);
-    group.add(makeTree(PX + PW / 2 + Math.cos(a) * r * 1.1, PY + PH / 2 + Math.sin(a) * r));
+  for (let i = 0; i < 80; i++) {
+    const a = Math.random() * Math.PI * 2, r = rand(15, 27);
+    const x = PX + PW / 2 + Math.cos(a) * r * 1.1, z = PY + PH / 2 + Math.sin(a) * r;
+    if (x > NOOK.x - 2 && x < NOOK.x + NOOK.w + 2 && z > NOOK.y - 2 && z < NOOK.y + NOOK.h + 2) continue;
+    group.add(makeTree(x, z));
   }
   built.stairsPos = null;
   built.town = {
     fountain,
     portal,
+    npcs,
     spots: SPOTS,
     interact: [
       { id: 'fountain', x: SPOTS.fountain[0], z: SPOTS.fountain[1], label: 'Drink from the Fountain of Renewal' },
-      { id: 'sacrifice', x: SPOTS.sacrifice[0], z: SPOTS.sacrifice[1], label: 'Altar of Sacrifice' },
-      { id: 'chance', x: SPOTS.chance[0], z: SPOTS.chance[1], label: 'Altar of Chance' },
+      ...NPCS.map((n) => ({ id: n.id, npc: n, x: n.at[0], z: n.at[1], r: 2.1, label: `${n.name} · ${n.what}` })),
     ],
   };
   return built;
 }
 
+// talk to a townsperson: their window of the altar (ADR 0021/0025)
+export function openNpc(n) { openAltar(n.kind, 0, { tabs: n.tabs, who: n.name, title: n.title, sub: n.sub, at: n.at }); }
+
 // spawn spot in town (next to the return portal)
-export const townArrival = () => ({ x: SPOTS.portal[0] + 1.4, z: SPOTS.portal[1] - 1.0 });
+export const townArrival = () => ({ x: SPOTS.portal[0], z: SPOTS.portal[1] + 2.4 }); // between portal and campfire
 
 // ---------------------------------------------------------------- fountain
 export function fountainUsed() { return G.fountainUsed.has(G.level); }
@@ -163,8 +233,20 @@ export function useFountain() {
   spawnParticles(p.pos.x, 0.8, p.pos.z, 24, [0x6dff8a, 0x9ad8ff], { speed: 2, up: 3, life: 0.8 });
 }
 
+let lastT = null;
 export function animateTown(t) {
   const tw = G.built?.town; if (!tw) return;
+  const dt = lastT == null ? 0 : Math.min(0.1, Math.max(0, t - lastT)); lastT = t;
+  // townsfolk breathe (idle clip), and swap their stand-in for the rigged model once it has streamed in
+  for (const o of tw.npcs) {
+    if (!o.rig && hasRig(o.n.rig)) {
+      const m = makeRiggedModel(o.n.rig);
+      for (const c of [...o.group.children]) if (c !== o.ring) o.group.remove(c);
+      o.group.add(m.group); o.rig = m.rig;
+    }
+    o.rig?.mixer.update(dt);
+    if (o.ring) o.ring.material.opacity = 0.32 + Math.sin(t * 2 + o.n.at[0]) * 0.12;
+  }
   const dry = fountainUsed();
   const f = tw.fountain.userData;
   f.water.material.opacity = dry ? 0.35 : 0.85;
@@ -183,17 +265,19 @@ export function animateTown(t) {
 // The Altar of Chance (dust -> random gem) has no tabs.
 const TABS = [
   { id: 'sacrifice', name: 'Sacrifice', sub: 'Give up what you no longer need. The altar returns it as magic dust.' },
-  { id: 'fuse', name: 'Fuse', sub: `Bring ${TOWN.fuseCount} identical gems and the altar fuses them into one of the next tier.` },
+  { id: 'fuse', name: 'Fuse', sub: `Bring ${TOWN.fuseCount} identical gems and Mother Wenna fuses them into one of the next tier.` },
   { id: 'refine', name: 'Refine legendary', sub: 'Feed a legendary gem magic dust and it grows one tier: up to Seraphic, beyond that on the harder tiers. It may stay in its socket.' },
 ];
 // A.tabs: the tabs this altar window shows (indices into TABS); A.tab indexes A.tabs
-const A = { kind: null, tabs: [0, 1, 2], tab: 0, i: 0, marked: new Set(), last: null };
+const A = { kind: null, tabs: [0, 1, 2], tab: 0, i: 0, marked: new Set(), last: null, host: {} };
+const who = () => A.host.who || 'The altar';
+const fxSpot = () => A.host.at || SPOTS.sacrifice; // where the window's effects burst: the townsperson, else the altar
 const tabId = () => (A.kind === 'sacrifice' ? TABS[A.tabs[A.tab]].id : 'chance');
 
 // openAltar('sacrifice', 'refine') opens on a tab; opts.tabs (e.g. ['fuse', 'refine']) shows only those tabs,
 // so another host (an NPC) can offer a subset. The Altar of Chance ('chance') has no tabs.
 export function openAltar(kind, tab = 0, opts = {}) {
-  A.kind = kind;
+  A.kind = kind; A.host = opts; // opts.who / title / sub: the townsperson behind this window
   A.tabs = (opts.tabs || TABS.map((t) => t.id)).map((id) => TABS.findIndex((t) => t.id === id)).filter((i) => i >= 0);
   if (!A.tabs.length) A.tabs = [0];
   const want = typeof tab === 'string' ? TABS.findIndex((t) => t.id === tab) : A.tabs[tab] ?? A.tabs[0];
@@ -259,7 +343,7 @@ function renderFuse(list, dust) {
     return `<div class="arow fuse ${sel(i)} ${dust < cost ? 'poor' : ''}" data-i="${i}">${icon(st)}<span class="an">${TOWN.fuseCount} × ${esc(st.name)} → <b>${esc(to.name)}</b><small>you hold ${stackCount(st)}</small></span><span class="av">✦ ${cost}</span></div>`;
   }).join('');
   if (!list.length) body = `<div class="muted" style="padding:10px">No gem you carry comes in a stack of ${TOWN.fuseCount}. Identical gems (same colour and tier) stack in your bag.</div>`;
-  body += `<div class="muted anote">Costs: ${[1, 2, 3].map((t) => `${GEM_TIERS[t - 1]} → ${GEM_TIERS[t]} ✦ ${TOWN.fuse[t]}`).join(' · ')}. The altar fuses up to ${GEM_TIERS[cap - 1]} at your depth (${G.deepest}).</div>`;
+  body += `<div class="muted anote">Costs: ${[1, 2, 3].map((t) => `${GEM_TIERS[t - 1]} → ${GEM_TIERS[t]} ✦ ${TOWN.fuse[t]}`).join(' · ')}. She fuses up to ${GEM_TIERS[cap - 1]} at your depth (${G.deepest}).</div>`;
   const r = list[A.i];
   let detail = '';
   if (r) {
@@ -286,10 +370,10 @@ function renderRefine(list, dust) {
     const next = cost ? `→ ${GEM_TIERS[gm.t]}${gm.t + 1 < cap ? ` · ✦ ${refineTotal(gm, deep)} to ${GEM_TIERS[cap - 1]}` : ''}` : refineUnlock(gm.t) ? 'locked for now' : 'fully refined';
     return `<div class="arow ${sel(i)} ${cost && dust < cost ? 'poor' : ''} ${cost ? '' : 'done'}" data-i="${i}">${icon(gm)}<span class="an">${esc(gm.name)}<small>${where} · ${next}</small></span><span class="av">${cost ? `✦ ${cost}` : refineUnlock(gm.t) ? '🔒' : '★'}</span></div>`;
   }).join('');
-  if (!list.length) body = '<div class="muted" style="padding:10px">You carry no legendary gem. The Altar of Chance sometimes grants one.</div>';
+  if (!list.length) body = '<div class="muted" style="padding:10px">You carry no legendary gem. Corvin sometimes deals one.</div>';
   const steps = [];
   for (let t = 1; t < GEM_TIERS.length; t++) steps.push(`${GEM_TIERS[t - 1]} → ${GEM_TIERS[t]} ✦ ${LEGENDARY.refine[t]}${t + 1 > cap ? ' 🔒' : ''}`);
-  body += `<div class="muted anote">Costs: ${steps.join(' · ')}. On ${RUN.diff.name} at depth ${deep} you can refine up to ${GEM_TIERS[cap - 1]}${cap < GEM_TIERS.length ? ` (${refineLock({ t: cap })})` : ''}. The Altar of Chance grants legendary gems as ${GEM_TIERS[legendaryTierFor(deep) - 1]} here.</div>`;
+  body += `<div class="muted anote">Costs: ${steps.join(' · ')}. On ${RUN.diff.name} at depth ${deep} you can refine up to ${GEM_TIERS[cap - 1]}${cap < GEM_TIERS.length ? ` (${refineLock({ t: cap })})` : ''}. Corvin deals legendary gems as ${GEM_TIERS[legendaryTierFor(deep) - 1]} here.</div>`;
   const r = list[A.i];
   let detail = '';
   if (r) {
@@ -316,7 +400,7 @@ function renderChance(list, dust) {
     return `<div class="arow ${sel(i)} ${dust < s.cost ? 'poor' : ''}" data-i="${i}"><span class="an">${s.name}<small>${odds}</small></span><span class="av">✦ ${s.cost}</span></div>`;
   }).join('');
   const cap = altarGemCap(deep);
-  body += `<div class="muted anote">The altar knows how deep you have gone (depth ${deep}). It never grants more than one tier beyond what the dungeon gives you there: ${GEM_TIERS[cap - 1]}. Sometimes it fuses two colours into one legendary gem (${GEM_TIERS[lt - 1]} at your depth on ${RUN.diff.name}): both bonuses, each a little weaker. Refine it at the Altar of Sacrifice.</div>`;
+  body += `<div class="muted anote">Ha'penny knows how deep you have gone (depth ${deep}). Corvin never deals more than one tier beyond what the dungeon gives you there: ${GEM_TIERS[cap - 1]}. Sometimes he draws two colours fused into one legendary gem (${GEM_TIERS[lt - 1]} at your depth on ${RUN.diff.name}): both bonuses, each a little weaker. Mother Wenna refines it.</div>`;
   const detail = A.last ? `<div class="alast t${A.last.t}">${icon(A.last, true)} ${esc(A.last.name)}</div>` : '';
   return { body, detail, hints: `<span>${glyph('confirm')} Make offering</span>` };
 }
@@ -329,8 +413,8 @@ export function renderAltar() {
   const tabs = A.kind === 'sacrifice' && A.tabs.length > 1, cur = TABS[A.tabs[A.tab]];
   $('altarTabs').innerHTML = tabs ? glyph('tabL') + A.tabs.map((ti, i) => `<span class="atab ${i === A.tab ? 'on' : ''}" data-tab="${i}">${TABS[ti].name}</span>`).join('') + glyph('tabR') : '';
   $('altarTabs').style.display = tabs ? '' : 'none';
-  $('altarTitle').textContent = A.kind === 'sacrifice' ? 'Altar of Sacrifice' : 'Altar of Chance';
-  $('altarSub').textContent = A.kind === 'sacrifice' ? cur.sub : 'Offer magic dust and receive a gem. The greater the offering, the kinder the odds.';
+  $('altarTitle').textContent = A.host.title || (A.kind === 'sacrifice' ? 'Altar of Sacrifice' : 'Altar of Chance');
+  $('altarSub').textContent = A.host.sub && (A.kind === 'chance' || A.tabs.length < 2) ? A.host.sub : A.kind === 'sacrifice' ? cur.sub : 'Offer magic dust and receive a gem. The greater the offering, the kinder the odds.';
   $('altarDust').textContent = `✦ ${dust} magic dust`;
   $('altarList').innerHTML = body;
   $('altarDetail').innerHTML = detail;
@@ -356,8 +440,8 @@ function sacrifice() {
   const n = A.marked.size;
   A.marked.clear();
   G.run.dust += total;
-  sfx('burst'); toast(`The altar accepts ${n} offering${n > 1 ? 's' : ''}: +${total} magic dust`, 'gold');
-  const [x, z] = SPOTS.sacrifice;
+  sfx('burst'); toast(`${who()} accepts ${n} offering${n > 1 ? 's' : ''}: +${total} magic dust`, 'gold');
+  const [x, z] = fxSpot();
   spawnParticles(x, 1.1, z, 40, [0xff5a3a, 0xffd860, 0xffffff], { speed: 3, up: 5, life: 0.9 });
   onInventoryChanged(); computeStats();
   renderAltar();
@@ -375,9 +459,9 @@ export function fuseStack(st) {
   if (!bagAdd(p.bag, gem, PLAYER.bagSize)) { dropItem(gem); toast('Your bag is full: the gem lies at your feet'); }
   A.last = gem;
   onInventoryChanged(); computeStats();
-  toast(`The altar fuses three into one: ${gem.name}`, 'gem');
+  toast(`${who()} fuses three into one: ${gem.name}`, 'gem');
   sfx('loot');
-  const [x, z] = SPOTS.sacrifice;
+  const [x, z] = fxSpot();
   spawnParticles(x, 1.3, z, 45, [GEMS[gem.gem].hex, 0xffffff, GEMS[gem.gem2 ?? gem.gem].hex], { speed: 3.5, up: 5, life: 1.0 });
   renderAltar();
 }
@@ -397,9 +481,9 @@ export function refineLegendary(gm) {
   if (inBag && !bagAdd(p.bag, one, PLAYER.bagSize)) { dropItem(one); toast('Your bag is full: the gem lies at your feet'); }
   onInventoryChanged(); computeStats();
   const top = one.t >= 4;
-  toast(`The altar refines it: ${one.name}${top ? '!' : ''}`, top ? 'gold' : 'gem');
+  toast(`${who()} refines it: ${one.name}${top ? '!' : ''}`, top ? 'gold' : 'gem');
   sfx(top ? 'victory' : 'loot');
-  const [x, z] = SPOTS.sacrifice;
+  const [x, z] = fxSpot();
   spawnParticles(x, 1.3, z, top ? 110 : 60, [GEMS[one.gem].hex, 0xffffff, GEMS[one.gem2].hex, 0xffd860], { speed: top ? 5 : 3.5, up: 5.5, life: top ? 1.5 : 1.1 });
   if (top) G.shake = Math.max(G.shake, 0.35);
   // keep the cursor on the refined gem (its row may have moved after a stack split)
@@ -420,9 +504,9 @@ function gamble() {
   else { dropItem(gem); toast('Your bag is full: the gem lies at your feet'); }
   const top = dropTierFor(G.deepest);
   const lucky = (!leg && t > top) || leg;
-  toast(`The altar grants: ${gem.name}${lucky ? '!' : ''}`, lucky ? 'gold' : 'gem');
+  toast(`${who()} grants: ${gem.name}${lucky ? '!' : ''}`, lucky ? 'gold' : 'gem');
   sfx(lucky ? 'victory' : 'loot');
-  const [x, z] = SPOTS.chance;
+  const [x, z] = fxSpot();
   spawnParticles(x, 1.3, z, lucky ? 90 : 30, [GEMS[gem.gem].hex, 0xffffff, gem.gem2 ? GEMS[gem.gem2].hex : lucky ? 0xffd860 : GEMS[gem.gem].hex], { speed: lucky ? 5 : 3, up: 5, life: lucky ? 1.4 : 0.9 });
   if (lucky) G.shake = Math.max(G.shake, 0.3);
   renderAltar();
