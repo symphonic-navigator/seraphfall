@@ -44,6 +44,7 @@ Any static file server works. Click once (or press a key) to enable sound; brows
   - **Fountain of Renewal:** refills life and mana, once per depth.
   - **Altar of Sacrifice:** give up unwanted items for magic dust (✦). Gems are worth the most.
   - **Altar of Chance:** offer dust for a random gem. Three offerings with better odds the more you give. It never grants more than one tier above what the dungeon drops at your deepest depth (Cellars: Chipped, Hell: Flawless, Heaven: Perfect), and that top tier is rare (1.5 % / 5 %). Sometimes the altar fuses two colours into one **legendary gem** (3 % / 8 % / 16 % by offering): both colours work, each at 1/√2 ≈ 71 % strength, so a legendary is worth about 1.41 gems of its tier.
+- **Rigged monsters:** the cellar **Skeleton** is the first fully rigged and animated enemy: a generated, hand-painted 3D model with a Rigify skeleton and five clips (idle with a twitching head, a shambling walk, an overhead chop whose blow lands exactly when the attack hits, a flinch when struck and a death fall). Slain skeletons don't burst: they topple over, lie among their scattered bones for a few seconds and sink into the floor. The other enemies still use their primitive models until they get the same treatment (`js/rigged.js`, pipeline in `tools/models/README.md`, see `docs/adr/0006`).
 - **3D props:** generated models for the chests (one per biome: wooden, rusted iron, marble and gold), whose lids swing open on their hinges when you touch them, the cellar wall torches, the hell and heaven braziers, and every pickup: swords, bows, armour, rings, amulets, gems (tinted per type), the key and life/mana potions. If a model fails to load, the old primitive shape stands in.
 - **Omens (level modifiers):** every depth rolls random omens, shown under the depth name and in the arrival banner (hover a chip for details). Depth 1 gets one, deeper depths one or two curses, often with a blessing on top. The boss arena has none, and omens never follow you into town.
   - Curses: **Volatile Dead** (corpses explode, chain reactions included), **Lights Out** (darkness, only your own light), **Frenzy** (faster, more aggressive enemies), **Ironhide** (tougher enemies, more loot), **The Horde** (extra swarmer packs), **Brood** (warriors and brutes split into swarmers), **Crumbling Vaults / Ember Rain / Wrath from Above** (falling debris while you fight, it hurts enemies too), **Bloodless** (no life orbs, more mana orbs).
@@ -103,9 +104,10 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `assets/props/` | Source of the cellar chest (GLB) |
 | `assets/models/` | Game-ready props: `<name>.glb` plus `<name>.json` (the same GLB as base64, which the claude.ai artifact sandbox can load) |
 | `js/assets.js` | Loads the models, turns them into outlined toon meshes, hands out clones |
-| `tools/models/` | `split_chest.py` (Blender: cut a chest into base + hinged lid), `pack.sh` (shrink a GLB and write both files) |
+| `js/rigged.js` | Rigged enemies: loads skinned models, picks the clip from the enemy's AI state, corpses that sink away |
+| `tools/models/` | `split_chest.py` (Blender: cut a chest into base + hinged lid), `pack.sh` (shrink a GLB and write both files), `rig.sh` + `rig_humanoid.py` + `anims_humanoid.py` (Blender/Rigify: rig and animate a generated humanoid), `rigs/` (one landmark file per monster); see `tools/models/README.md` |
 | `tools/textures/process.py` | Makes raw texture renders seamless and derives normal maps (`uv run`) |
-| `tools/balance/` | Headless balance simulator: plays thousands of runs with the real game code and writes a report (`pnpm all`), see its README and `docs/adr/0004` |
+| `tools/balance/` | Headless balance simulator: plays thousands of runs with the real game code and writes a report (`pnpm all`), see its README and `docs/adr/0005` |
 
 ## Balance simulation
 
@@ -120,14 +122,14 @@ cd tools/balance && pnpm install && pnpm all   # writes out/report.md
 
 ## Debugging
 
-`F2` opens the debug menu: restore life, god mode, gain 500 XP, jump to any depth, give key, spawn loot, give 500 magic dust, open a town portal, kill all enemies, reroll the depth's omens, reveal the map, drop a loot showcase (one plain, one notable and one glorious drop), give a legendary gem, fast-forward the bad-luck timer, switch the difficulty tier, count every elite as slain and wound the Archon to 1 life. In the console, `window.__dbg` (`god()`, `goto(n)`, `xp(n)`, `loot()`, `killRoom()`, `key()`, `tp(x, z)`, `town()`, `dust(n)`, `mods('volatile', 'darkness')`, `elite()` (named elite next to you), `wraith()` (a wraith that glides right away), `sky('chain')` / `sky('wing')` (a giant shadow drifts through hell), `secrets()` and `branches()` (where they are), `drops()` for the loot showcase, `legendary(t)` for a legendary gem of tier t, `luck()` / `luck(seconds)` to read or set the bad-luck timer, `props()` for a chest and one of every pickup around you, `arena()` to stand at the Archon's door, `diff(i)` to set the tier, `thorough()` to count every elite as slain, `win()` for the win screen) and `window.__G` (game state) are available.
+`F2` opens the debug menu: restore life, god mode, gain 500 XP, jump to any depth, give key, spawn loot, give 500 magic dust, open a town portal, kill all enemies, reroll the depth's omens, reveal the map, drop a loot showcase (one plain, one notable and one glorious drop), give a legendary gem, fast-forward the bad-luck timer, switch the difficulty tier, count every elite as slain and wound the Archon to 1 life. In the console, `window.__dbg` (`god()`, `goto(n)`, `xp(n)`, `loot()`, `killRoom()`, `key()`, `tp(x, z)`, `town()`, `dust(n)`, `mods('volatile', 'darkness')`, `elite()` (named elite next to you), `skeleton()` (a rigged skeleton that attacks; `skeleton(true)` stands still for a look), `wraith()` (a wraith that glides right away), `sky('chain')` / `sky('wing')` (a giant shadow drifts through hell), `secrets()` and `branches()` (where they are), `drops()` for the loot showcase, `legendary(t)` for a legendary gem of tier t, `luck()` / `luck(seconds)` to read or set the bad-luck timer, `props()` for a chest and one of every pickup around you, `arena()` to stand at the Archon's door, `diff(i)` to set the tier, `thorough()` to count every elite as slain, `win()` for the win screen) and `window.__G` (game state) are available.
 
 ## Credits
 
 - Design and direction: Chris Tidesson (Tidesson Communications)
 - Code: written with Claude (Anthropic)
 - Music and sound effects: generated with [ElevenLabs](https://elevenlabs.io) (cellar, town, boss and Seraphfall themes: ElevenLabs Music v2.5; the Archon's voice line: ElevenLabs v4 TTS; kill, heavy-hit, drop, upgrade and ghost-glide sounds: ElevenLabs Sound Effects v3)
-- Textures and 3D props: generated with [Higgsfield](https://higgsfield.ai) (props: Nano Banana concept art, then Tripo image-to-3D)
+- Textures and 3D props: generated with [Higgsfield](https://higgsfield.ai) (props: Nano Banana concept art, then Tripo image-to-3D; the rigged Skeleton: Seedream concept, Tripo H3.1, rigged and animated in Blender with Rigify)
 - Engine: [three.js](https://threejs.org) (MIT)
 
 ## License

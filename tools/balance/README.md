@@ -5,7 +5,7 @@ depth, when levels come against the XP curve, how often upgrades and gems drop, 
 Chance turns into gems, where runs die and how long the Archon takes to burn down.
 
 It runs the **real game code** from `js/` (no copy of the formulas), with drawing, sound, input and the DOM
-swapped for inert stubs. See `docs/adr/0004-balance-simulator-runs-the-real-game-code.md`.
+swapped for inert stubs. See `docs/adr/0005-balance-simulator-runs-the-real-game-code.md`.
 
 ## Run it
 

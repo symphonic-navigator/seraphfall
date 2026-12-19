@@ -1,4 +1,4 @@
-# ADR 0004: The balance simulator runs the real game code
+# ADR 0005: The balance simulator runs the real game code
 
 - Status: accepted
 - Date: 2026-12-19
