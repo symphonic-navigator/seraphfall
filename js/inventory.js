@@ -360,7 +360,7 @@ function describe(it, equipped) {
   } else if (it.kind === 'gem') {
     L.push(`Tier <b>${GEM_NUMERALS[it.t - 1]}</b> · ${GEM_TIERS[it.t - 1]}${it.gem2 ? ' · <span class="leg">Legendary</span>' : ''}`);
     if (it.gem2) L.push(`<span class="muted">Two colours in one stone: ${gemName(it)}, each at ${Math.round(LEGENDARY.split * 100)}% strength</span>`);
-    if (stackCount(it) > 1) L.push(`<span class="muted">A stack of ${stackCount(it)}: socketing takes one${stackCount(it) >= TOWN.fuseCount ? ` · the Altar of Sacrifice (Fuse tab) fuses ${TOWN.fuseCount} into one of the next tier` : ''}</span>`);
+    if (stackCount(it) > 1) L.push(`<span class="muted">A stack of ${stackCount(it)}: socketing takes one${stackCount(it) >= TOWN.fuseCount ? ` · Mother Wenna fuses ${TOWN.fuseCount} into one of the next tier` : ''}</span>`);
     // effects the path never uses are greyed out (they still work, they just aren't worth a socket)
     const eff = (k) => (gemUsefulIn(it, k) ? `<b>${gemEffect(it, k)}</b>` : `<span class="muted">${gemEffect(it, k)} (no use to you)</span>`);
     L.push(`In a ${p.path === 'magic' ? 'wand' : p.path === 'bow' ? 'bow or quiver' : 'weapon'}: ${eff('w')}`);
@@ -368,7 +368,7 @@ function describe(it, equipped) {
     if (p.path === 'magic') L.push(`In a spellbook: ${eff('b')}`);
     if (!equipped) { const dl = deltaLine(it); if (dl.text) L.push(`<span class="${dl.cls}">${esc(dl.text)}</span>`); }
     if (!equipped) L.push(...socketCompareLines(it));
-    if (it.gem2 && refineCost(it, G.deepest)) L.push(`<span class="muted">Refine it at the Altar of Sacrifice: ✦ ${LEGENDARY.refine[it.t]} to ${GEM_TIERS[it.t]}</span>`);
+    if (it.gem2 && refineCost(it, G.deepest)) L.push(`<span class="muted">Mother Wenna refines it: ✦ ${LEGENDARY.refine[it.t]} to ${GEM_TIERS[it.t]}</span>`);
     if (it.t >= 4) L.push(RUN.diff.awaken ? `<span class="up">Awakened by ${RUN.diff.name}: ${RUN.diff.awaken === 1 ? 'one tier' : `${RUN.diff.awaken} tiers`} stronger</span>` : '<span class="muted">Dormant: awakens on Nightmare and Judgement</span>');
   }
   if (equipped && it.gems && it.gems.some(Boolean)) {

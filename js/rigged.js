@@ -39,6 +39,10 @@ export const RIGS = {
   sporecaller_forest: { height: 1.9, hitAt: 14 / 30, walkSpeed: 2.3, headBone: /spine\.?006$/, crown: [0, 0.46, 0, 1.7] },
   antlered_forest: { height: 2.7, hitAt: 14 / 30, walkSpeed: 2.2, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.8] },
   dryad_forest: { height: 2.2, hitAt: 14 / 30, walkSpeed: 2.4, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5], float: true },
+  // townsfolk (js/town.js NPCS): only the idle clip plays; `rest` clips keep the mesh's own pose (tools/models/anims_humanoid.py)
+  npc_priest: { height: 1.8, hitAt: 14 / 30, walkSpeed: 2.4, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5] },
+  npc_wisewoman: { height: 1.65, hitAt: 14 / 30, walkSpeed: 2.0, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5] },
+  npc_gambler: { height: 1.85, hitAt: 14 / 30, walkSpeed: 2.4, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5] },
   briar_wolf_forest: { height: 1.3, hitAt: 14 / 30, walkSpeed: 1.79, headBone: /head_top$/, crown: [0, 0.005, 0, 1.6], maxRate: 3 },
 };
 // biome -> archetype -> rig
@@ -48,6 +52,7 @@ export const RIGGED_SKINS = {
   hell: { warrior: 'demon_hell', caster: 'imp_hell', shade: 'shadow_hell', brute: 'pit_fiend_hell', swarmer: 'hound_hell' },
   heaven: { warrior: 'seraph_heaven', caster: 'oracle_heaven', brute: 'colossus_heaven', swarmer: 'cherub_heaven', shade: 'void_angel_heaven' },
 };
+export const hasRig = (n) => templates.has(n);
 export const riggedFor = (biome, type) => {
   const n = RIGGED_SKINS[biome]?.[type];
   return n && templates.has(n) ? n : null;

@@ -249,7 +249,7 @@ export function updateMinimap(dt, force) {
   // the stairs up: a pale triangle pointing up
   const su = map.stairsUp;
   if (su && !map.isTown) { const x = su.x * S, z = (su.z - 1) * S; c.fillStyle = '#f0e6c8'; c.beginPath(); c.moveTo(x, z - 4); c.lineTo(x + 3.5, z + 2.5); c.lineTo(x - 3.5, z + 2.5); c.closePath(); c.fill(); }
-  if (map.isTown && G.built?.town) { const tw = G.built.town; c.fillStyle = '#6ab8ff'; c.beginPath(); c.arc(tw.spots.portal[0] * S, tw.spots.portal[1] * S, 3.5, 0, 7); c.fill(); for (const o of tw.interact) { c.fillStyle = o.id === 'fountain' ? '#4aa8ff' : o.id === 'sacrifice' ? '#ff5a3a' : '#c35cff'; c.fillRect(o.x * S - 2.5, o.z * S - 2.5, 5, 5); } }
+  if (map.isTown && G.built?.town) { const tw = G.built.town; c.fillStyle = '#6ab8ff'; c.beginPath(); c.arc(tw.spots.portal[0] * S, tw.spots.portal[1] * S, 3.5, 0, 7); c.fill(); for (const o of tw.interact) { c.fillStyle = { fountain: '#4aa8ff', priest: '#ff5a3a', wisewoman: '#b070ff', gambler: '#ffc050' }[o.id] || '#c35cff'; c.fillRect(o.x * S - 2.5, o.z * S - 2.5, 5, 5); } }
   else if (G.portal && G.portal.level === G.level) { c.fillStyle = '#6ab8ff'; c.beginPath(); c.arc(G.portal.x * S, G.portal.z * S, 3, 0, 7); c.fill(); }
   for (const ch of G.chests) if (!ch.open) { c.fillStyle = '#ffb040'; c.fillRect(ch.x * S - 2, ch.z * S - 2, 4, 4); }
   for (const pk of G.pickups) if (pk.kind === 'key' || pk.kind === 'item') { c.fillStyle = pk.kind === 'key' ? '#ffd24a' : '#ffffff'; c.fillRect(pk.x * S - 1.5, pk.z * S - 1.5, 3, 3); }

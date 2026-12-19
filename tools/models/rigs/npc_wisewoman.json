@@ -1,0 +1,346 @@
+{
+ "name": "npc_wisewoman",
+ "comment": "Town NPC: Mother Wenna, the wise woman. 1.45 m (hooded, stooped); her rune staff in the right hand reaches 1.65 m, so height is 1.65 and the body sits off-centre (x +0.04, y +0.1). Facing -Y, left = +X. Only the idle clip is used in town.",
+ "source": {
+  "concept": "Higgsfield seedream_5_5 job b559a6df-575d-4ecb-8b0a-a0cbd5b08cda (sheet B)",
+  "mesh": "Higgsfield tripo_h3_1_multiview_to_3d job b68a67df-1cb9-41cd-8f6a-26801ed0506f (front, left, back crops of the approved sheet), face_limit 30000, texture_quality detailed",
+  "cost_credits": 12
+ },
+ "import_rotate_z": -90,
+ "height": 1.65,
+ "voxel": 0.016,
+ "anim": {
+  "rest": true
+ },
+ "smooth": {
+  "repeat": 6,
+  "factor": 0.5
+ },
+ "bones": {
+  "spine": [
+   [
+    0.04,
+    0.1,
+    0.78
+   ],
+   [
+    0.04,
+    0.1,
+    0.88
+   ]
+  ],
+  "spine.001": [
+   null,
+   [
+    0.04,
+    0.1,
+    0.97
+   ]
+  ],
+  "spine.002": [
+   null,
+   [
+    0.04,
+    0.1,
+    1.06
+   ]
+  ],
+  "spine.003": [
+   null,
+   [
+    0.04,
+    0.1,
+    1.14
+   ]
+  ],
+  "spine.004": [
+   null,
+   [
+    0.04,
+    0.1,
+    1.2
+   ]
+  ],
+  "spine.005": [
+   null,
+   [
+    0.04,
+    0.04000000000000001,
+    1.25
+   ]
+  ],
+  "spine.006": [
+   null,
+   [
+    0.04,
+    0.04000000000000001,
+    1.43
+   ]
+  ],
+  "shoulder.L": [
+   [
+    0.07,
+    0.1,
+    1.12
+   ],
+   [
+    0.19,
+    0.1,
+    1.12
+   ]
+  ],
+  "upper_arm.L": [
+   [
+    0.22,
+    0.1,
+    1.1
+   ],
+   [
+    0.27,
+    0.1,
+    0.9
+   ]
+  ],
+  "forearm.L": [
+   null,
+   [
+    0.27999999999999997,
+    0.07,
+    0.74
+   ]
+  ],
+  "hand.L": [
+   null,
+   [
+    0.27999999999999997,
+    0.060000000000000005,
+    0.66
+   ]
+  ],
+  "shoulder.R": [
+   [
+    0.010000000000000002,
+    0.1,
+    1.12
+   ],
+   [
+    -0.10999999999999999,
+    0.1,
+    1.12
+   ]
+  ],
+  "upper_arm.R": [
+   [
+    -0.13999999999999999,
+    0.1,
+    1.1
+   ],
+   [
+    -0.19999999999999998,
+    0.04000000000000001,
+    0.9
+   ]
+  ],
+  "forearm.R": [
+   null,
+   [
+    -0.2,
+    -0.12,
+    0.97
+   ]
+  ],
+  "hand.R": [
+   null,
+   [
+    -0.2,
+    -0.17,
+    1.0
+   ]
+  ],
+  "breast.L": [
+   [
+    0.12,
+    0.020000000000000004,
+    1.02
+   ],
+   [
+    0.12,
+    -0.06,
+    1.02
+   ]
+  ],
+  "pelvis.L": [
+   [
+    0.04,
+    0.1,
+    0.78
+   ],
+   [
+    0.14,
+    0.04000000000000001,
+    0.84
+   ]
+  ],
+  "thigh.L": [
+   [
+    0.12,
+    0.1,
+    0.75
+   ],
+   [
+    0.16,
+    0.08,
+    0.42
+   ]
+  ],
+  "shin.L": [
+   null,
+   [
+    0.17,
+    0.1,
+    0.07
+   ]
+  ],
+  "foot.L": [
+   null,
+   [
+    0.18,
+    0.0,
+    0.02
+   ]
+  ],
+  "toe.L": [
+   null,
+   [
+    0.18,
+    -0.06,
+    0.02
+   ]
+  ],
+  "heel.02.L": [
+   [
+    0.13,
+    0.14,
+    0
+   ],
+   [
+    0.23,
+    0.14,
+    0
+   ]
+  ],
+  "thigh.R": [
+   [
+    -0.04,
+    0.1,
+    0.75
+   ],
+   [
+    -0.07,
+    0.08,
+    0.42
+   ]
+  ],
+  "shin.R": [
+   null,
+   [
+    -0.08,
+    0.1,
+    0.07
+   ]
+  ],
+  "foot.R": [
+   null,
+   [
+    -0.08,
+    0.0,
+    0.02
+   ]
+  ],
+  "toe.R": [
+   null,
+   [
+    -0.08,
+    -0.06,
+    0.02
+   ]
+  ],
+  "heel.02.R": [
+   [
+    -0.03,
+    0.14,
+    0
+   ],
+   [
+    -0.13,
+    0.14,
+    0
+   ]
+  ]
+ },
+ "rigid": [
+  {
+   "comment": "the rune staff stays planted and straight: rigid on the hips (the idle sways the hand only a little)",
+   "bone": "DEF-spine",
+   "a": [
+    -0.18,
+    -0.17,
+    0.0
+   ],
+   "b": [
+    -0.23,
+    -0.24,
+    1.65
+   ],
+   "radius": 0.12,
+   "hard": true
+  },
+  {
+   "comment": "cloak back stays with the chest",
+   "bone": "DEF-spine.002",
+   "a": [
+    0.04,
+    0.25,
+    0.6
+   ],
+   "b": [
+    0.04,
+    0.25,
+    1.2
+   ],
+   "radius": 0.1
+  },
+  {
+   "comment": "her right hand stays on the staff",
+   "bone": "DEF-spine",
+   "a": [
+    -0.2,
+    -0.17,
+    0.9
+   ],
+   "b": [
+    -0.2,
+    -0.17,
+    1.08
+   ],
+   "radius": 0.07,
+   "hard": true
+  },
+  {
+   "comment": "right forearm on the staff",
+   "bone": "DEF-spine",
+   "a": [
+    -0.22,
+    0.06,
+    0.9
+   ],
+   "b": [
+    -0.2,
+    -0.17,
+    1.0
+   ],
+   "radius": 0.08,
+   "hard": true
+  }
+ ]
+}

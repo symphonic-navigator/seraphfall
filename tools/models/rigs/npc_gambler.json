@@ -1,0 +1,269 @@
+{
+ "name": "npc_gambler",
+ "comment": "Town NPC: Corvin Saltgrave, the pirate gambler, with the parrot Ha'penny on his right shoulder. Height 1.85 m incl. hat, facing -Y, left = +X. Right hand raised before the belly with dice. Only the idle clip is used in town.",
+ "source": {
+  "concept": "Higgsfield seedream_5_5 job 20e48cdb-3104-401d-92bb-15eb14c299db (sheet A)",
+  "mesh": "Higgsfield tripo_h3_1_multiview_to_3d job 5459b311-e4bc-490b-8737-c2e83e2212f3 (front, left, back crops of the approved sheet), face_limit 30000, texture_quality detailed",
+  "cost_credits": 12
+ },
+ "import_rotate_z": -90,
+ "height": 1.85,
+ "voxel": 0.014,
+ "anim": {
+  "rest": true
+ },
+ "smooth": {
+  "repeat": 4,
+  "factor": 0.5
+ },
+ "bones": {
+  "spine": [
+   [
+    0,
+    0,
+    0.95
+   ],
+   [
+    0,
+    0,
+    1.07
+   ]
+  ],
+  "spine.001": [
+   null,
+   [
+    0,
+    0,
+    1.18
+   ]
+  ],
+  "spine.002": [
+   null,
+   [
+    0,
+    0,
+    1.3
+   ]
+  ],
+  "spine.003": [
+   null,
+   [
+    0,
+    0,
+    1.44
+   ]
+  ],
+  "spine.004": [
+   null,
+   [
+    0,
+    0,
+    1.54
+   ]
+  ],
+  "spine.005": [
+   null,
+   [
+    0,
+    -0.02,
+    1.6
+   ]
+  ],
+  "spine.006": [
+   null,
+   [
+    0,
+    -0.02,
+    1.83
+   ]
+  ],
+  "shoulder.L": [
+   [
+    0.04,
+    0,
+    1.46
+   ],
+   [
+    0.19,
+    0.01,
+    1.47
+   ]
+  ],
+  "upper_arm.L": [
+   [
+    0.23,
+    0.02,
+    1.45
+   ],
+   [
+    0.31,
+    0.03,
+    1.15
+   ]
+  ],
+  "forearm.L": [
+   null,
+   [
+    0.33,
+    -0.02,
+    0.9
+   ]
+  ],
+  "hand.L": [
+   null,
+   [
+    0.32,
+    -0.04,
+    0.78
+   ]
+  ],
+  "upper_arm.R": [
+   [
+    -0.23,
+    0.02,
+    1.45
+   ],
+   [
+    -0.3,
+    0.04,
+    1.15
+   ]
+  ],
+  "forearm.R": [
+   null,
+   [
+    -0.3,
+    -0.1,
+    1.12
+   ]
+  ],
+  "hand.R": [
+   null,
+   [
+    -0.3,
+    -0.17,
+    1.14
+   ]
+  ],
+  "breast.L": [
+   [
+    0.11,
+    -0.1,
+    1.34
+   ],
+   [
+    0.11,
+    -0.2,
+    1.34
+   ]
+  ],
+  "pelvis.L": [
+   [
+    0,
+    0,
+    0.95
+   ],
+   [
+    0.12,
+    -0.08,
+    1.02
+   ]
+  ],
+  "thigh.L": [
+   [
+    0.1,
+    0,
+    0.92
+   ],
+   [
+    0.12,
+    -0.01,
+    0.5
+   ]
+  ],
+  "shin.L": [
+   null,
+   [
+    0.14,
+    0.02,
+    0.1
+   ]
+  ],
+  "foot.L": [
+   null,
+   [
+    0.16,
+    -0.12,
+    0.03
+   ]
+  ],
+  "toe.L": [
+   null,
+   [
+    0.17,
+    -0.22,
+    0.03
+   ]
+  ],
+  "heel.02.L": [
+   [
+    0.11,
+    0.06,
+    0
+   ],
+   [
+    0.21,
+    0.06,
+    0
+   ]
+  ]
+ },
+ "rigid": [
+  {
+   "comment": "the parrot on the right shoulder rides the chest",
+   "bone": "DEF-spine.003",
+   "a": [
+    -0.2,
+    0.02,
+    1.5
+   ],
+   "b": [
+    -0.2,
+    0.02,
+    1.7
+   ],
+   "radius": 0.1,
+   "hard": true
+  },
+  {
+   "comment": "coat flanks under the arms stay with the ribcage",
+   "bone": "DEF-spine.002",
+   "a": [
+    0.16,
+    0,
+    1.08
+   ],
+   "b": [
+    0.16,
+    0,
+    1.34
+   ],
+   "radius": 0.06
+  },
+  {
+   "comment": "same, right",
+   "bone": "DEF-spine.002",
+   "a": [
+    -0.16,
+    0,
+    1.08
+   ],
+   "b": [
+    -0.16,
+    0,
+    1.34
+   ],
+   "radius": 0.06
+  }
+ ]
+}
