@@ -204,7 +204,7 @@ export function updateRig(e, dt) {
   if (e.flash > r.flash + 0.01 && e.state !== 'windup' && e.state !== 'recover') r.hitT = r.actions.hit.getClip().duration;
   r.flash = e.flash;
   if (e.state === 'windup' && e.active) {
-    if (r.atk !== 'windup') { r.atk = 'windup'; const a = play(r, 'attack', 0.08, r.cfg.hitAt / Math.max(0.1, e.def.windup)); a.reset(); }
+    if (r.atk !== 'windup') { r.atk = 'windup'; const a = play(r, 'attack', 0.08, r.cfg.hitAt / Math.max(0.1, e.windupLen ?? e.def.windup)); a.reset(); }
   } else if (e.state === 'recover' && e.active) {
     if (r.atk !== 'recover') {
       r.atk = 'recover';

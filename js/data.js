@@ -165,7 +165,7 @@ export const threat = (L) => THREAT_RAMP[L] ?? L + THREAT_SHIFT;
 // `L` is the depth; the mix follows its threat
 export function rollEnemyType(L) {
   const T = threat(L);
-  const w = [['swarmer', 3], ['warrior', 2.4], ['shade', T >= 2 ? 0.9 : 0.5], ['caster', T >= 2 ? 1.6 : 0.9]];
+  const w = [['swarmer', 3], ['warrior', 2.4], ['shade', T >= 2 ? 0.9 : 0.5], ['caster', T >= 4 ? 1.9 : T >= 2 ? 1.6 : 0.9]];
   if (T >= 2) w.push(['brute', T === 2 ? 0.45 : 0.9 + T * 0.08]);
   const total = w.reduce((s, x) => s + x[1], 0);
   let r = Math.random() * total;

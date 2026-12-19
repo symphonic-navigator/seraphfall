@@ -69,7 +69,7 @@ export function updateTraps(dt) {
     glow.material.opacity = armed ? 0.25 + 0.15 * Math.sin(t.t * 4) : 0.08;
     if (!armed) continue;
     for (const e of G.enemies) {
-      if (e.dead || e.isBoss || e.glide?.phase === 'dash' || (e.snareT || 0) > 0) continue;
+      if (e.dead || e.isBoss || e.glide?.phase === 'dash' || e.gap?.phase === 'air' || (e.snareT || 0) > 0) continue;
       if (Math.hypot(e.pos.x - t.x, e.pos.z - t.z) > TRAP.radius + e.r * 0.5) continue;
       spring(t, e);
       break;

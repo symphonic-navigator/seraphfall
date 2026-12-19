@@ -22,6 +22,7 @@ import { shotHits } from './screenhit.js';
 import { spawnElites, onEliteDeath } from './elites.js';
 import { hitstop, shake, camKick, onEnemyHit, squashEnemy, killBurst, impactFx, shotLanded, onPlayerHurt, dropGrade, dropFx, updateDropFx, dropLanded, FEEL } from './juice.js';
 import { startGlide, updateGlide, updateAfterimages, GLIDE } from './glide.js';
+import { tryPressure, updatePressure, endPressure, volleyFor, ATTACK_NAMES } from './pressure.js';
 import { modEnemySpawn, modEnemyKill, modDrops, modDealt, modTaken, modStats } from './modifiers.js';
 import { rollDrop, updateUpgradeMark, pickupToast, tickLuck } from './upgrades.js';
 import { updateLock, lockAngle, noteHit } from './lock.js';
@@ -771,6 +772,7 @@ function killEnemy(e) {
   G.run.kills++;
   if (!e.isBoss && e.def) gainXp((e.def.xp ?? 4) * xpMul(G.level) * (e.keybearer ? 4 : e.guardian ? 2 : 1) * (e.xpMul ?? 1));
   if (e.telegraph) e.telegraph.dead = true;
+  if (e.gap) endPressure(e, false);
   const col = new THREE.Color(SKINS[G.biome.id]?.[e.type] ? SKINS[G.biome.id][e.type][1] : 0xffffff).getHex();
   if (e.isBoss) spawnParticles(e.pos.x, 0.6, e.pos.z, 22, [col, 0xffffff, G.biome.accent], { speed: 4.5, up: 4, life: 0.8 });
   else killBurst(e, col, e.overkill || 0);
@@ -841,11 +843,12 @@ export function updateEnemies(dt) {
     squashEnemy(e, dt);
     // knockback
     if (!e.glide && Math.abs(e.kbx) + Math.abs(e.kbz) > 0.05) { moveCircle(e, e.kbx * dt, e.kbz * dt); e.kbx *= 0.84; e.kbz *= 0.84; }
-    if (e.snareT > 0) { e.snareT -= dt; e.face += Math.sin(G.time * 30) * 0.02; } // held by the Hunter's trap: no moving, no attacking
+    if (e.gap && !p.dead && (e.gap.phase === 'air' || !(e.snareT > 0))) updatePressure(e, dt, damagePlayer); // pounce, rush, leap (pressure.js)
+    else if (e.snareT > 0) { e.snareT -= dt; e.face += Math.sin(G.time * 30) * 0.02; if (e.gap) endPressure(e, false); } // held by the Hunter's trap: no moving, no attacking
     else if (e.glide && !p.dead) updateGlide(e, dt);
     else if (e.active && !p.dead) aiStep(e, dt);
     else if (!p.dead) idleStep(e, dt);
-    m.group.position.set(e.pos.x, 0, e.pos.z);
+    m.group.position.set(e.pos.x, e.lift || 0, e.pos.z);
     m.group.rotation.y = e.face;
     if (m.rig) updateRig(e, dt);
     // flash
@@ -872,9 +875,9 @@ export function updateEnemies(dt) {
   // separation
   const act = G.enemies;
   for (let i = 0; i < act.length; i++) {
-    const a = act[i]; if (a.dead || a.glide?.phase === 'dash') continue;
+    const a = act[i]; if (a.dead || a.glide?.phase === 'dash' || a.gap?.phase === 'air') continue;
     for (let j = i + 1; j < act.length; j++) {
-      const b = act[j]; if (b.dead || b.glide?.phase === 'dash') continue;
+      const b = act[j]; if (b.dead || b.glide?.phase === 'dash' || b.gap?.phase === 'air') continue;
       const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d = Math.hypot(dx, dz), min = a.r + b.r;
       if (d < min && d > 0.001) {
         const push = (min - d) * 0.5;
@@ -942,6 +945,8 @@ function aiStep(e, dt) {
   m.body.rotation.x = 0;
   const sp = e.speed;
   if (def.kind === 'melee' || def.kind === 'slam') {
+    // out of reach: pounce, rush or leap at the hero (pressure.js)
+    if (tryPressure(e, d, toP, dt)) return;
     // spread out around the player instead of queueing up behind each other
     let tx = p.pos.x, tz = p.pos.z;
     if (d > 2.2 && d < 9) { const r = def.range * 0.9; const ax = p.pos.x + Math.sin(e.slot) * r, az = p.pos.z + Math.cos(e.slot) * r; if (walkable(ax, az)) { tx = ax; tz = az; } }
@@ -1016,7 +1021,13 @@ function strike(e, d, toP) {
     const tz = p.pos.z + (In.move.y ? stickToWorld(In.move.x, In.move.y).z * p.stats.speed * lead : 0);
     const a = dirAngle(tx - e.pos.x, tz - e.pos.z);
     const color = def.kind === 'shade' ? 0x8a4ad0 : G.biome.id === 'hell' ? 0xff7a20 : G.biome.id === 'heaven' ? 0xe27aff : G.biome.id === 'forest' ? 0xa8ff5a : 0x7ac8ff;
-    spawnProj({ kind: 'bolt', owner: 'e', x: e.pos.x + Math.sin(a) * 0.5, z: e.pos.z + Math.cos(a) * 0.5, a, speed: def.projSpeed, dmg: e.dmg, life: 3, r: 0.25, color, homing: def.kind === 'shade' ? 0.8 : 0, by: foeSrc(e, attackName(e)) });
+    // every second cast of a caster is a fan of bolts (pressure.js)
+    const vol = volleyFor(e);
+    const shots = vol ? vol.shots : 1, by = foeSrc(e, vol ? ATTACK_NAMES.volley : attackName(e));
+    for (let i = 0; i < shots; i++) {
+      const ai = a + (i - (shots - 1) / 2) * (vol ? vol.spread : 0);
+      spawnProj({ kind: 'bolt', owner: 'e', x: e.pos.x + Math.sin(ai) * 0.5, z: e.pos.z + Math.cos(ai) * 0.5, a: ai, speed: def.projSpeed, dmg: e.dmg * (vol ? vol.dmg : 1), life: 3, r: 0.25, color, homing: def.kind === 'shade' ? 0.8 : 0, by });
+    }
     sfx('enemyShoot');
   }
 }
