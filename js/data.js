@@ -79,6 +79,8 @@ export const BIOMES = {
     bg: 0x8ec4f2, hemiSky: 0xffffff, hemiGround: 0xd8c8a0, hemiI: 0.8,
     sun: 0xfff2d0, sunI: 0.9, plight: 0xfff0c8, plightI: 16,
     accent: 0xffd860, bars: 0xe8c050, music: 'heaven',
+    // floating marble islands joined by bridges of light over a sea of clouds (heaven.js, ADR 0012)
+    islands: true,
     // heaven keeps its palette as tint: corruption (violet) and cleansing (gold-white) recolour the marble
     tex: { floor: 'a', wall: 'b' },
     corrupt: {

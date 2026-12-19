@@ -29,7 +29,7 @@ import { rollModifiers, populateModifiers, applyModifierEnv, updateModifiers, mo
 import { applyCameraFeel, updateSplats, PREFS, cycleShakePref } from './juice.js';
 import { luckState } from './upgrades.js';
 import { newSeed, seedRandom, unseedRandom, tagLevel, saveNow, tickSave, clearSave, suspendSave, loadSave, restorePlayer, restoreDepth, restoreRun } from './save.js';
-import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioState, VOL, setVol } from './audio.js';
+import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioState, VOL, setVol, TRACKS, playTrack, trackInfo } from './audio.js';
 import {
   updateHud, updateNums, clearNums, toast, showBanner, setLevelLabel, updateGlyphs, updateMinimap,
   openInventory, handleInventoryInput, show, classSel, renderClassSel, pauseSel, renderPause, renderRunStats,
@@ -717,11 +717,19 @@ addEventListener('click', (e) => {
 });
 
 // ---------------------------------------------------------------- debug menu (F2)
-const dbg = { i: 0, depth: 1, diff: 0 };
+const dbg = { i: 0, depth: 1, diff: 0, track: 0 };
+const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function musicLabel() {
+  const now = trackInfo();
+  const playing = now ? `  ·  now: ${now.name} ${mmss(now.pos)}${now.dur ? ' / ' + mmss(now.dur) : ''}` : '';
+  return `Music player  ◀ ${TRACKS[dbg.track]} ▶  (Enter plays)${playing}`;
+}
 const DBG_ROWS = [
   { label: () => 'Restore life & mana', run: () => { const p = G.player; p.dead = false; p.deadT = 0; p.hp = p.stats.maxHp; p.mana = p.stats.maxMana; p.model.body.rotation.x = 0; toast('Life and mana restored'); } },
   { label: () => `God mode: ${G.god ? 'ON' : 'off'}`, run: () => { G.god = !G.god; } },
   { label: () => `Go to depth  ◀ ${dbg.depth} ▶`, run: () => { closeDebug(); loadLevel(dbg.depth); }, lr: true },
+  { label: musicLabel, run: () => { playTrack(TRACKS[dbg.track]); if (AudioState.muted) toast('Sound is muted (M)', 'warn'); }, lr: 'music' },
+  { label: () => 'Music: back to this depth\'s track', run: () => { setTrack(G.boss && G.bossActive ? 'boss' : G.biome.music); } },
   { label: () => 'Gain 500 XP', run: () => { gainXp(500); } },
   { label: () => 'Give gate key', run: () => { G.keyHeld = true; toast('Key added', 'gold'); } },
   { label: () => 'Spawn 6 random items', run: () => window.__dbg.loot(6) },
@@ -754,7 +762,11 @@ function handleDebug() {
   if (In.pressed.debug || In.pressed.back || In.pressed.pause) { closeDebug(); return; }
   if (In.nav.up) { dbg.i = (dbg.i + DBG_ROWS.length - 1) % DBG_ROWS.length; sfx('menu'); renderDebug(); }
   if (In.nav.down) { dbg.i = (dbg.i + 1) % DBG_ROWS.length; sfx('menu'); renderDebug(); }
-  if (DBG_ROWS[dbg.i].lr === 'diff') {
+  if (DBG_ROWS[dbg.i].lr === 'music') {
+    const n = TRACKS.length;
+    if (In.nav.left) { dbg.track = (dbg.track + n - 1) % n; sfx('menu'); renderDebug(); }
+    if (In.nav.right) { dbg.track = (dbg.track + 1) % n; sfx('menu'); renderDebug(); }
+  } else if (DBG_ROWS[dbg.i].lr === 'diff') {
     const n = DIFFICULTIES.length;
     if (In.nav.left) { dbg.diff = (dbg.diff + n - 1) % n; sfx('menu'); renderDebug(); }
     if (In.nav.right) { dbg.diff = (dbg.diff + 1) % n; sfx('menu'); renderDebug(); }

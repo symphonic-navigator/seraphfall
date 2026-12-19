@@ -17,8 +17,10 @@ export const AudioState = { unlocked: false, muted: false };
 try { AudioState.muted = localStorage.getItem('seraphfall.muted') === '1'; } catch (e) { /* storage unavailable */ }
 const masterGain = () => (AudioState.muted ? 0 : 0.7);
 
+// every music track, in the order the debug music player lists them
+export const TRACKS = ['forest', 'cellar', 'hell', 'heaven', 'town', 'boss', 'bossdark'];
 export function initAudio() {
-  for (const name of ['forest', 'cellar', 'hell', 'heaven', 'town', 'boss', 'bossdark']) {
+  for (const name of TRACKS) {
     const a = new Audio(`music/${name}.mp3`);
     a.loop = true; a.preload = 'auto'; a.volume = 0;
     tracks[name] = { el: a, vol: 0, target: 0 };
@@ -46,6 +48,18 @@ export function setTrack(name) {
     t.target = k === name ? 1 : 0;
     if (k === name) t.el.play().catch(() => {});
   }
+}
+
+// debug music player: switch to a track and play it from the start
+export function playTrack(name) {
+  const t = tracks[name]; if (!t) return;
+  t.el.currentTime = 0;
+  current = null; setTrack(name);
+}
+/** { name, pos, dur } of the track that is playing now (seconds), for the debug music player. */
+export function trackInfo() {
+  const t = current && tracks[current];
+  return t ? { name: current, pos: t.el.currentTime || 0, dur: t.el.duration || 0 } : null;
 }
 
 export function setMuted(on) {

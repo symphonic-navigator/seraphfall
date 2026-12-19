@@ -9,6 +9,7 @@ import { getModel } from './assets.js';
 import { addBleed } from './bleed.js';
 import { registerBreakable } from './breakables.js';
 import { shapeOrganicRoom, wobbleOffsets, buildForestDecor, makeForestPillar } from './forest.js';
+import { HEAVEN, buildHeavenLevel, buildHeavenDecor } from './heaven.js';
 
 // 128 x 128 tiles: four times the area of the original 64 x 64 depths.
 export const W = 128, H = 128;
@@ -46,8 +47,10 @@ function tryGenerate(L) {
   rooms.forEach((r, i) => { r.id = i; r.cx = r.x + r.w / 2; r.cy = r.y + r.h / 2; r.enemies = []; r.cleared = false; r.clean = 0; r.visited = false; });
 
   const organic = !isBoss && !!biomeFor(L).organic; // forest depths: rounded rooms, meandering paths (forest.js)
+  const islands = !!biomeFor(L).islands; // heaven: round floating islands (heaven.js); the Archon's sanctum stays square
   for (const r of rooms) {
     if (organic) shapeOrganicRoom(r, grid, roomId, W, T.FLOOR);
+    else if (islands && !r.boss) shapeOrganicRoom(r, grid, roomId, W, T.FLOOR, HEAVEN.roomNoise);
     else for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) { grid[y * W + x] = T.FLOOR; roomId[y * W + x] = r.id; }
   }
 
@@ -354,7 +357,9 @@ export function buildLevel(map) {
     group.add(im);
     return im;
   };
-  for (let r = 0; r < nReg; r++) {
+  const islands = !!biome.islands && !map.isTown;
+  const heaven = islands ? buildHeavenLevel(map, group, mats, floors, W, T) : null;
+  if (!islands) for (let r = 0; r < nReg; r++) {
     inst(tileGeo, mats[r].floor, floors[r], true);
     inst(wallGeo, mats[r].wall, walls[r], false);
     inst(lowWallGeo, mats[r].wall, lows[r], false);
@@ -407,7 +412,8 @@ export function buildLevel(map) {
   } else if (biome.id === 'town') {
     // town decor is added by town.js
   } else {
-    // the sky below the level is drawn by backdrop.js
+    // the sky below the level is drawn by backdrop.js; heaven's floating paths add rings, clouds and rifts
+    if (islands) buildHeavenDecor(map, group, decor, mats, floors, W, T, heaven); // animates its own clouds
     // golden braziers
     for (const r of map.rooms) if (!r.start) { const b = makeBrazier(true); b.position.set(r.x + 0.6, 0, r.y + 0.6); group.add(b); decor.push(b); }
   }
