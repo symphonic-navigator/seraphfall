@@ -57,8 +57,8 @@ function init() {
   sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.02;
   scene.add(sun, sun.target); G.sun = sun;
   G.plight = new THREE.PointLight(0xffaa55, 30, 12, 1.5); scene.add(G.plight); // the hero's own warm light
-  initLighting(scene);
-  initPerf(); // F3: FPS overlay, F4: shadows on/off (perf.js) // flickering torches with shadows, line-of-sight darkness (lighting.js)
+  initLighting(scene); // flickering torches with shadows, line-of-sight darkness (lighting.js)
+  initPerf(); // F3: FPS overlay, F4: shadows on/off (perf.js)
 
   initParticles(scene);
   initAudio();
