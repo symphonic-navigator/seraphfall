@@ -15,7 +15,7 @@ import { GEMS, GEM_TIERS, TOWN, PLAYER, RUN, LEGENDARY, dustValue, rollGambleTie
 import { In } from './input.js';
 import { sfx } from './audio.js';
 import { toast, glyph } from './ui.js';
-import { icon, bagUpgrades, onInventoryChanged, socketCompareLines, socketSwapLines, socketOf } from './inventory.js';
+import { icon, bagUpgrades, onInventoryChanged, socketCompareLines, socketSwapLines, socketOf, toggleLock } from './inventory.js';
 import { computeStats, dropItem } from './entities.js';
 
 const $ = (id) => document.getElementById(id);
@@ -328,11 +328,13 @@ function renderSacrifice(list) {
   const total = [...A.marked].reduce((s, it) => s + dustValue(it), 0);
   const ups = bagUpgrades();
   const body = list.map((it, i) => {
-    if (it.all) return `<div class="arow ${sel(i)}" data-i="${i}"><span class="ic"></span><span class="an">Mark everything except upgrades</span><span class="av"></span></div>`;
+    if (it.all) return `<div class="arow ${sel(i)}" data-i="${i}"><span class="ic"></span><span class="an">Mark everything except upgrades and locked items</span><span class="av"></span></div>`;
     const up = ups.has(it);
+    if (it.locked) return `<div class="arow locked ${sel(i)}" data-i="${i}">${icon(it)}<span class="an">${esc(it.name)}${stackCount(it) > 1 ? ` ×${stackCount(it)}` : ''}<small class="muted">Locked: kept out of every offering</small></span><span class="av">🔒</span></div>`;
     return `<div class="arow ${sel(i)} ${A.marked.has(it) ? 'marked' : ''}" data-i="${i}">${icon(it)}<span class="an">${esc(it.name)}${stackCount(it) > 1 ? ` ×${stackCount(it)}` : ''}${up ? ' <em class="aup">▲ upgrade</em>' : ''}${it.gem2 && refineTotal(it) ? '<small class="muted">Legendary: you can refine it instead (Refine tab)</small>' : ''}</span><span class="av">✦ ${dustValue(it)}</span></div>`;
   }).join('') + (list.length === 1 ? '<div class="muted" style="padding:10px">Your bag is empty. Bring back what the dungeon gives you.</div>' : '');
-  const hints = `<span>${glyph('confirm')} Mark</span><span>${glyph('discard')} Sacrifice ${A.marked.size ? `${A.marked.size} for ✦ ${total}` : ''}</span>`;
+  const cur = list[A.i], lk = cur && !cur.all ? `<span>${glyph('lockItem')} ${cur.locked ? 'Unlock' : 'Lock'}</span>` : '';
+  const hints = `<span>${glyph('confirm')} Mark</span><span>${glyph('discard')} Sacrifice ${A.marked.size ? `${A.marked.size} for ✦ ${total}` : ''}</span>${lk}`;
   return { body, detail: '', hints };
 }
 
@@ -428,14 +430,17 @@ function toggleRow() {
   if (it.all) {
     A.marked.clear();
     const ups = bagUpgrades();
-    for (const b of G.player.bag) if (!ups.has(b)) A.marked.add(b);
-  } else if (A.marked.has(it)) A.marked.delete(it); else A.marked.add(it);
+    for (const b of G.player.bag) if (!ups.has(b) && !b.locked) A.marked.add(b);
+  } else if (it.locked) { toast(`${it.name} is locked. Unlock it first`); sfx('nomana'); return; }
+  else if (A.marked.has(it)) A.marked.delete(it); else A.marked.add(it);
   sfx('menu'); renderAltar();
 }
 function sacrifice() {
   const p = G.player;
   if (!A.marked.size) { toast('Mark the items you want to give up first'); return; }
   let total = 0;
+  for (const it of [...A.marked]) if (it.locked) A.marked.delete(it); // never offer a locked item (ADR 0028)
+  if (!A.marked.size) { toast('Every marked item is locked'); return; }
   for (const it of A.marked) { total += dustValue(it); const i = p.bag.indexOf(it); if (i >= 0) p.bag.splice(i, 1); }
   const n = A.marked.size;
   A.marked.clear();
@@ -529,6 +534,12 @@ export function handleAltarInput() {
   if (In.nav.down && n) { A.i = (A.i + 1) % n; sfx('menu'); renderAltar(); }
   if (In.pressed.confirm) confirmRow();
   if (tabId() === 'sacrifice' && In.pressed.discard) sacrifice();
+  if (tabId() === 'sacrifice' && In.pressed.lockItem) lockRow();
+}
+// lock / unlock the selected bag item right at the altar (ADR 0028); a locked item leaves the offering
+function lockRow() {
+  const it = rows()[A.i]; if (!it || it.all) return;
+  toggleLock(it); A.marked.delete(it); renderAltar();
 }
 addEventListener('click', (e) => {
   if (G.mode !== 'altar') return;
@@ -537,5 +548,5 @@ addEventListener('click', (e) => {
   const r = e.target.closest('#altarList .arow');
   if (r) { A.i = +r.dataset.i; confirmRow(); return; }
   const h = e.target.closest('#altarHints span');
-  if (h) { const t = h.textContent; if (/Sacrifice/.test(t)) sacrifice(); else if (/Leave/.test(t)) closeAltar(); else if (/Fuse|Refine/.test(t)) confirmRow(); else if (/Tabs/.test(t)) switchTab(1); }
+  if (h) { const t = h.textContent; if (/Sacrifice/.test(t)) sacrifice(); else if (/Lock|Unlock/.test(t)) lockRow(); else if (/Leave/.test(t)) closeAltar(); else if (/Fuse|Refine/.test(t)) confirmRow(); else if (/Tabs/.test(t)) switchTab(1); }
 });
