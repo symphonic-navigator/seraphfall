@@ -329,7 +329,7 @@ export const PLAYER = {
   swordTime: 0.30, swordRange: 1.9, swordArc: 2.2,
   bowCd: 0.5, arrowSpeed: 21,
   // the Hunter's Multishot (X): a fan of weaker arrows on its own cooldown
-  multishot: { arrows: 3, spread: 0.32, dmg: 0.55, cd: 1.1 },
+  multishot: { arrows: 3, spread: 0.32, dmg: 0.55, cd: 1.1, cost: 8 }, // cost: mana (Chris)
   axeTime: 0.30 / 0.72, boltCd: 0.38, boltSpeed: 17, wandSpell: 2.0,
   novaCost: 18, novaCd: 1.4, novaRadius: 3.2, novaMul: 0.7,
   spellCost: 22, spellBase: 22, spellRadius: 2.3, spellSpeed: 13, spellCd: 0.55, offPathSpell: 0.55,

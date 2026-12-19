@@ -71,7 +71,7 @@ export function updateHud() {
   if (tome) cd('skBow', p.novaCd || 0, PLAYER.novaCd);
   else if (hunter) cd('skBow', p.multiCd || 0, PLAYER.multishot.cd / s.atkSpd.main);
   else cd('skBow', p.bowCd, PLAYER.bowCd / s.atkSpd.off);
-  $('skBow').classList.toggle('nomana', tome && p.mana < s.novaCost);
+  $('skBow').classList.toggle('nomana', (tome && p.mana < s.novaCost) || (hunter && p.mana < Math.round(PLAYER.multishot.cost * s.costMul)));
   const names = { sword: 'Sword', axe: 'Axe', wand: 'Wand', bow: 'Bow', crossbow: 'Crossbow', tome: 'Nova', quiver: 'Multishot' };
   const lbl = `${p.eq.main.kind}|${p.eq.off.kind}|${p.lvl}`;
   if ($('skSword').dataset.k !== lbl) {
