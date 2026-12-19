@@ -80,7 +80,7 @@ export function updateHud() {
   $('xpFill').style.width = `${(xpProgress() * 100).toFixed(1)}%`;
   $('xpBar').classList.toggle('ready', p.levelUps > 0);
   cd('skSpell', p.spellCd, 0.35);
-  cd('skHeal', p.healCd, 1);
+  cd('skHeal', p.healCd, PLAYER.healCd[p.path]);
   $('skSpell').classList.toggle('nomana', p.mana < s.spellCost);
   $('skHeal').classList.toggle('nomana', p.mana < s.healCost);
   const b = G.boss;
