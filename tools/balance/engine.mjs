@@ -51,7 +51,9 @@ const kiteOf = (p, sk) => {
 
 // odds that an area attack also catches another engaged enemy
 // multi: chance that each extra Multishot arrow finds another engaged enemy
-const AREA = { cleave: 0.45, finisher: 0.6, wave: 0.5, pierce: 0.3, triple: 0.45, burst: 0.5, mini: 0.35, nova: 0.9, multi: 0.55 };
+// spin: chance that Cleave's wide arc also catches each other engaged melee foe (ranged ones: half that)
+// bowl: chance that the Shield Charge also runs over each other engaged melee foe
+const AREA = { spin: 0.8, bowl: 0.35, cleave: 0.45, finisher: 0.6, wave: 0.5, pierce: 0.3, triple: 0.45, burst: 0.5, mini: 0.35, nova: 0.9, multi: 0.55 };
 const MELEE_SLOTS = 4;   // melee enemies that can hit you at the same time
 const DT = 0.05;         // simulation step (s)
 const WALK = 1.35;       // corridor detour factor over the straight line between rooms
@@ -206,7 +208,7 @@ function fight(foes, stats, opts, ambush = false) {
     e._t0 = null;
   }
   const pending = new Set(foes);
-  let t = 0, swingT = 0, combo = 0, comboT = 0, boltT = 0, spellT = 0, novaT = 0, hunt = 0, multiT = 0, trapT = 0;
+  let t = 0, swingT = 0, combo = 0, comboT = 0, boltT = 0, spellT = 0, novaT = 0, hunt = 0, multiT = 0, trapT = 0, cleaveT = 0, chargeT = 0;
   const fightStart = stats.t;
   while (true) {
     // enemies that joined mid-fight (brood spawn, summons) fight too
@@ -217,7 +219,7 @@ function fight(foes, stats, opts, ambush = false) {
     t += DT; stats.t += DT; d.fightTime += DT; d.time += DT;
     tickLuck(DT);
     // timers and regeneration
-    p.iframes -= DT; p.healCd -= DT; swingT -= DT; comboT -= DT; boltT -= DT; spellT -= DT; novaT -= DT; multiT -= DT; trapT -= DT;
+    p.iframes -= DT; p.healCd -= DT; swingT -= DT; comboT -= DT; boltT -= DT; spellT -= DT; novaT -= DT; multiT -= DT; trapT -= DT; cleaveT -= DT; chargeT -= DT;
     p.hp = Math.min(s().maxHp, p.hp + s().regen * DT);
     p.mana = Math.min(s().maxMana, p.mana + s().manaRegen * DT);
     collectPickups(stats, stats.t, sk.orbDelay);
@@ -255,12 +257,32 @@ function fight(foes, stats, opts, ambush = false) {
           const dur = mainSwingTime() * (combo === 2 ? 1.25 : 1);
           swingT = dur; comboT = dur + 0.4;
           // ranged foes back off: chasing them costs swings
-          const reach = sk.uptime * (isMeleeKind(kindOf(target)) ? 1 : 0.6);
+          const reach = sk.uptime * (isMeleeKind(kindOf(target)) || target._pinned > t ? 1 : 0.6); // a charged foe is pinned next to you
           if (Math.random() < reach) {
             const base = weaponDamage('main') * (combo === 2 ? 1.8 : 1);
             hit(target, base, 'main');
             splash(target, combo === 2 ? AREA.finisher : AREA.cleave, (o) => isMeleeKind(kindOf(o)) && hit(o, base, 'main'));
             if (combo === 2 && s().resonant) { hit(target, base * 0.8, 'main'); splash(target, AREA.wave, (o) => hit(o, base * 0.8, 'main')); }
+          }
+        }
+        // Cleave (X): whenever two or more foes are in reach; it takes the place of a swing
+        const cl = PLAYER.cleave;
+        if (cleaveT <= 0 && swingT <= 0.05 && engaged.length >= 2 && p.mana >= s().cleaveCost + reserve) {
+          p.mana -= s().cleaveCost; cleaveT = cl.cd; swingT = cl.time / s().atkSpd.main; stats.casts++;
+          const base = weaponDamage('main') * cl.dmg;
+          if (Math.random() < sk.uptime) hit(target, base, 'main');
+          splash(target, 1, (o) => Math.random() < AREA.spin * (isMeleeKind(kindOf(o)) ? 1 : 0.5) && hit(o, base, 'main'));
+        }
+        // Shield Charge (Y): opens on a fresh foe (a ranged one first: the charge closes the gap), stuns it
+        const ch = PLAYER.charge;
+        const fresh = engaged.filter((e) => !e.dead && !(e._snare > t) && !e.isBoss);
+        if (chargeT <= 0 && fresh.length && p.mana >= s().chargeCost + reserve && Math.random() < sk.aim) {
+          p.mana -= s().chargeCost; chargeT = ch.cd; stats.casts++;
+          const first = fresh.find((e) => !isMeleeKind(kindOf(e))) || fresh[0];
+          const run = [first, ...fresh.filter((e) => e !== first && isMeleeKind(kindOf(e)) && Math.random() < AREA.bowl)];
+          for (const e of run) {
+            hit(e, weaponDamage('main') * ch.dmg, 'main');
+            if (!e.dead) { e._snare = t + (e.named || e.elite || e.keybearer || e.guardian ? ch.eliteStun : ch.stun); e._wind = -1; e._pinned = t + 3; }
           }
         }
       } else if (p.path === 'bow') {
@@ -305,7 +327,7 @@ function fight(foes, stats, opts, ambush = false) {
         }
       }
       // Mythic Burst: everyone has it; the Mystic leans on it
-      const want = p.path === 'magic' ? engaged.length >= 2 || target.hp > weaponDamage('main') * 4 : p.path === 'bow' ? false : engaged.length >= 3; // the Hunter has no Burst
+      const want = p.path === 'magic' ? engaged.length >= 2 || target.hp > weaponDamage('main') * 4 : false; // only the Mystic casts the Burst
       if (want && spellT <= 0 && p.mana >= s().spellCost + reserve) {
         p.mana -= s().spellCost; spellT = p.path === 'magic' ? 0.4 : PLAYER.spellCd; stats.casts++;
         if (Math.random() < sk.aim) {
@@ -552,7 +574,7 @@ export function simulateRun(opts) {
     healed: 0, heals: 0, leech: 0, orbHeal: 0, dealt: 0, casts: 0, fountains: 0, town: {}, gambles: [], dustIn: 0,
     secrets: 0, chests: 0, hunts: 0, stalls: 0, fightMin: 1,
   };
-  for (let L = 1; L <= MAX_LEVEL && !G.player.dead; L++) playDepth(L, stats, opts);
+  for (let L = opts.start || 1; L <= MAX_LEVEL && !G.player.dead; L++) playDepth(L, stats, opts);
   const p = G.player;
   stats.win = !p.dead;
   stats.final = {

@@ -992,7 +992,7 @@ window.__dbg = {
     const p = G.player.pos;
     spawnChest({ cx: p.x, cy: p.z, id: -1 }); const c = G.chests.at(-1); c.x = p.x + 1.6; c.z = p.z - 1.0; c.g.position.set(c.x, 0, c.z);
     const L = G.level;
-    const items = [makeWeapon('sword', L), makeWeapon('bow', L), makeArmor(L), makeJewel('ring', L, 'magic'), makeJewel('amulet', L, 'sword'), makeGem(L), makeGem(L)];
+    const items = [makeWeapon('sword', L), makeWeapon('shield', L), makeArmor(L), makeJewel('ring', L, 'magic'), makeJewel('amulet', L, 'sword'), makeGem(L), makeGem(L)];
     const kinds = [['hp'], ['mana'], ['key'], ...items.map((it) => ['item', it])];
     kinds.forEach(([k, it], i) => { const a = -0.6 + i * 0.42; const pk = spawnPickup(k, p.x + Math.cos(a) * 2.3 - 0.4, p.z + Math.sin(a) * 2.3 + 0.6, it); pk.armed = false; pk.x = pk.mesh.position.x; pk.z = pk.mesh.position.z; });
   },

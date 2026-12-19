@@ -156,7 +156,11 @@ export const SKINS = {
 // heaven 7-8), loot levels and gem tiers still follow the depth itself; only the foes read the threat:
 // their life and damage, the roster mix, how many there are and how often packs hunt you.
 export const THREAT_SHIFT = 2;
-export const threat = (L) => L + THREAT_SHIFT;
+// Depth 1 eases in (Chris, 2026-12-19, ADR 0014): with the full shift a fresh hero with starter gear died more
+// often on depth 1 than on any later depth. Depth 1 now fights at threat 2.25 (between the old depths 2 and 3);
+// from depth 2 on the full shift applies. Fractional threats are fine: every reader scales or floors it.
+export const THREAT_RAMP = { 1: 2.25 };
+export const threat = (L) => THREAT_RAMP[L] ?? L + THREAT_SHIFT;
 
 // `L` is the depth; the mix follows its threat
 export function rollEnemyType(L) {
@@ -212,7 +216,7 @@ export const LEVEL_CHOICES = {
 // ---------------------------------------------------------------- paths
 export const PATHS = {
   sword: { name: 'Blade', title: 'The Blade', color: 0xc8323c, css: '#e2475a',
-    perks: ['+30% sword damage', '+30 max life', 'Resonance: 3rd combo hit unleashes a shockwave'] },
+    perks: ['+30% sword and axe damage, +30 max life', 'Shield: Cleave sweeps a wide arc, Shield Charge stuns', 'Resonance: 3rd combo hit unleashes a shockwave'] },
   bow: { name: 'Hunter', title: 'The Hunter', color: 0x2f8a4a, css: '#46c06a',
     perks: ['+30% bow and crossbow damage', '+25% attack speed, arrows pierce, +20 max life, 50% longer dodge roll', 'Resonance: triple shot'] },
   magic: { name: 'Mystic', title: 'The Mystic', color: 0x3a6ad8, css: '#5b8cff',
@@ -237,20 +241,55 @@ export const GEM_NUMERALS = ['I', 'II', 'III', 'IV'];
 export const MAX_GEM_TIER = 4; // tier 4 (Seraphic) only comes from the Altar of Chance
 // best gem tier the dungeon itself can drop at a depth
 export const dropTierFor = (L) => biomeTier(L) + 1;
-// display rounding for gem effects (legendary gems have fractional power)
-const r1 = (v) => Math.round(v * 10) / 10;
-export const GEMS = {
-  ruby:     { name: 'Ruby', css: '#ff3a52', hex: 0xff3a52,
-    w: (t) => `+${r1(10 * t)}% weapon damage`, a: (t) => `+${Math.round(15 * t)} max life`, b: (t) => `+${r1(10 * t)}% spell damage` },
-  sapphire: { name: 'Sapphire', css: '#3a8cff', hex: 0x3a8cff,
-    w: (t) => `+${r1(2 * t)} mana on hit`, a: (t) => `+${Math.round(15 * t)} max mana`, b: (t) => `-${r1(6 * t)}% spell mana cost` },
-  emerald:  { name: 'Emerald', css: '#2fd67a', hex: 0x2fd67a,
-    w: (t) => `${r1(2 * t)}% life steal`, a: (t) => `+${(0.6 * t).toFixed(1)} life per second`, b: (t) => `${r1(2 * t)}% spell life steal` },
-  topaz:    { name: 'Topaz', css: '#ffc23a', hex: 0xffc23a,
-    w: (t) => `+${r1(8 * t)}% attack speed`, a: (t) => `-${r1(10 * t)}% dodge cooldown, +${r1(4 * t)}% move speed`, b: (t) => `+${r1(t)} mana per second` },
-  amethyst: { name: 'Amethyst', css: '#c35cff', hex: 0xc35cff,
-    w: (t) => `+${r1(15 * t)}% of hits as bonus mythic damage`, a: (t) => `+${r1(10 * t)}% spell damage`, b: (t) => `+${r1(12 * t)}% spell area` },
+// What a gem colour gives per slot kind ('w' weapon, 'a' armor, 'b' spellbook), as structured stats so the
+// inventory can add them up and compare two gems stat by stat. `GEMS[c].w(t)` etc. still return the effect text.
+// GEM_STATS: label, unit, d = decimals, fixed = always show the decimals, inv = shown with a minus (a reduction
+// that helps), plain = no sign in the effect text.
+export const GEM_STATS = {
+  wdmg:      { label: 'weapon damage', unit: '%', d: 1 },
+  manaHit:   { label: 'mana on hit', unit: '', d: 1 },
+  lsteal:    { label: 'life steal', unit: '%', d: 1, plain: true },
+  aspd:      { label: 'attack speed', unit: '%', d: 1 },
+  mythic:    { label: 'of hits as bonus mythic damage', unit: '%', d: 1 },
+  life:      { label: 'max life', unit: '', d: 0 },
+  mana:      { label: 'max mana', unit: '', d: 0 },
+  regen:     { label: 'life per second', unit: '', d: 1, fixed: true },
+  dodgeCd:   { label: 'dodge cooldown', unit: '%', d: 1, inv: true },
+  move:      { label: 'move speed', unit: '%', d: 1 },
+  sdmg:      { label: 'spell damage', unit: '%', d: 1 },
+  manaCost:  { label: 'spell mana cost', unit: '%', d: 1, inv: true },
+  slsteal:   { label: 'spell life steal', unit: '%', d: 1, plain: true },
+  manaRegen: { label: 'mana per second', unit: '', d: 1 },
+  area:      { label: 'spell area', unit: '%', d: 1 },
 };
+const roundTo = (v, d) => { const m = 10 ** d; return Math.round(v * m) / m; };
+const numText = (st, v) => (st.fixed ? Math.abs(v).toFixed(st.d) : String(Math.abs(roundTo(v, st.d))));
+// effect text of one stat: "+15 max life", "-6% spell mana cost", "2% life steal"
+export const statText = (id, v) => { const st = GEM_STATS[id]; return `${st.plain ? '' : st.inv ? '-' : '+'}${numText(st, v)}${st.unit} ${st.label}`; };
+// change of one stat, `d` in "more is better" terms: { text: "+7.1% weapon damage", sign: 1 | -1 | 0 }
+export function statDelta(id, d) {
+  const st = GEM_STATS[id], r = roundTo(d, st.d), sign = Math.sign(r);
+  const shown = st.inv ? -sign : sign;
+  return { text: `${shown > 0 ? '+' : shown < 0 ? '-' : '±'}${numText(st, r)}${st.unit} ${st.label}`, sign };
+}
+const GEM_SPEC = {
+  ruby:     { name: 'Ruby', css: '#ff3a52', hex: 0xff3a52,
+    w: { wdmg: 10 }, a: { life: 15 }, b: { sdmg: 10 } },
+  sapphire: { name: 'Sapphire', css: '#3a8cff', hex: 0x3a8cff,
+    w: { manaHit: 2 }, a: { mana: 15 }, b: { manaCost: 6 } },
+  emerald:  { name: 'Emerald', css: '#2fd67a', hex: 0x2fd67a,
+    w: { lsteal: 2 }, a: { regen: 0.6 }, b: { slsteal: 2 } },
+  topaz:    { name: 'Topaz', css: '#ffc23a', hex: 0xffc23a,
+    w: { aspd: 8 }, a: { dodgeCd: 10, move: 4 }, b: { manaRegen: 1 } },
+  amethyst: { name: 'Amethyst', css: '#c35cff', hex: 0xc35cff,
+    w: { mythic: 15 }, a: { sdmg: 10 }, b: { area: 12 } },
+};
+// GEMS[c].stats[k](t) -> { statId: value }; GEMS[c][k](t) -> effect text
+export const GEMS = Object.fromEntries(Object.entries(GEM_SPEC).map(([c, g]) => {
+  const stats = Object.fromEntries(['w', 'a', 'b'].map((k) => [k, (t) => Object.fromEntries(Object.entries(g[k]).map(([id, per]) => [id, per * t]))]));
+  const text = Object.fromEntries(['w', 'a', 'b'].map((k) => [k, (t) => Object.entries(stats[k](t)).map(([id, v]) => statText(id, v)).join(', ')]));
+  return [c, { name: g.name, css: g.css, hex: g.hex, stats, ...text }];
+}));
 
 // Legendary gems (Altar of Chance only): two colours in one stone. Each colour works at 1/sqrt(2) (~71%) of a
 // normal gem of the same tier, so the pair is worth ~1.41 gems: stronger than any single gem, but no two full gems.
@@ -264,6 +303,22 @@ export const gemScore = (gm) => (gm ? gemParts(gm).reduce((s, [, t]) => s + t, 0
 // effect text of a gem in a slot kind: 'w' weapon, 'a' armor, 'b' spellbook
 export const gemEffect = (gm, k) => gemParts(gm).map(([c, t]) => GEMS[c][k](t)).join(', ');
 export const gemCss = (gm) => GEMS[gm.gem].css;
+// summed stats of a gem in a slot kind (both colours of a legendary gem; same stat adds up)
+export function gemStats(gm, k) {
+  const out = {};
+  if (gm) for (const [c, t] of gemParts(gm)) for (const [id, v] of Object.entries(GEMS[c].stats[k](t))) out[id] = (out[id] || 0) + v;
+  return out;
+}
+// what changes when gem `next` replaces gem `cur` (either may be null) in a slot kind, biggest gain first:
+// [{ id, d, text, sign }], `d` in "more is better" terms
+export function gemSwapDelta(cur, next, k) {
+  const a = gemStats(cur, k), b = gemStats(next, k);
+  return [...new Set([...Object.keys(a), ...Object.keys(b)])]
+    .map((id) => ({ id, d: (b[id] || 0) - (a[id] || 0) }))
+    .map((x) => ({ ...x, ...statDelta(x.id, x.d) }))
+    .filter((x) => x.sign !== 0)
+    .sort((x, y) => y.sign - x.sign);
+}
 export const gemName = (gm) => (gm.gem2 ? `${GEMS[gm.gem].name}-${GEMS[gm.gem2].name}` : GEMS[gm.gem].name);
 
 // ---------------------------------------------------------------- items
@@ -277,33 +332,38 @@ export const scaleFor = (il) => 1 + 0.32 * (il - 1);
 const MAT = (il) => (il <= 3 ? 'Iron' : il <= 6 ? 'Infernal' : 'Seraphic');
 const ADJ = ['Keen', 'Grim', 'Sturdy', 'Gilded', 'Ancient', 'Brutal', 'Swift', 'Hallowed', 'Notched', 'Runed'];
 
-// Weapons. Main hand: sword or axe (Blade), bow (Hunter) or wand (Mystic). Off hand: bow (Blade), quiver
-// (Hunter) or spellbook (Mystic). The bow is the one kind whose slot depends on the path: the Hunter's
-// weapon hand, the Blade's sidearm (see slotOf). spd = attacks per second relative to the sword.
+// Weapons. Main hand: sword or axe (Blade), bow or crossbow (Hunter) or wand (Mystic). Off hand: shield
+// (Blade), quiver (Hunter) or spellbook (Mystic). spd = attacks per second relative to the sword.
 // The quiver is passive like the spellbook: it adds bow damage (`power`, %) and has two sockets whose
-// gems work like gems in the bow.
+// gems work like gems in the bow. The shield (ADR 0013) is passive too: it adds `armor` and has two
+// sockets whose gems work like gems in body armor; it carries the Blade's Shield Charge.
 // Axe vs sword: the axe hits ~30% harder per blow (alpha strike), the sword keeps ~7% more damage per second.
 export const WEAPONS = {
   sword: { slot: 'main', base: 14, spd: 1, sockets: 1, nouns: ['Sword', 'Blade', 'Falchion', 'Longsword'] },
   axe:   { slot: 'main', base: 18.2, spd: 0.72, sockets: 1, nouns: ['Axe', 'Hatchet', 'Cleaver', 'Bearded Axe'] },
   wand:  { slot: 'main', base: 9, spd: 1, sockets: 1, nouns: ['Wand', 'Rod', 'Scepter', 'Focus'] },
-  bow:   { slot: 'off', base: 10, spd: 1, sockets: 1, nouns: ['Bow', 'Longbow', 'Recurve', 'Warbow'] },
+  bow:   { slot: 'main', base: 10, spd: 1, sockets: 1, nouns: ['Bow', 'Longbow', 'Recurve', 'Warbow'] },
   // the Hunter's other weapon (Chris): crossbow vs bow is axe vs sword, higher alpha strike, ~7% less damage per second
   crossbow: { slot: 'main', base: 13, spd: 0.72, sockets: 1, nouns: ['Crossbow', 'Arbalest', 'Repeater', 'Latchbow'] },
   tome:  { slot: 'off', sockets: 2, nouns: ['Spellbook', 'Grimoire', 'Codex', 'Tome'] },
   quiver: { slot: 'off', sockets: 2, nouns: ['Quiver', 'Arrow Case', 'Fletcher\'s Quiver', 'Bolt Sheath'] },
+  shield: { slot: 'off', sockets: 2, nouns: ['Shield', 'Buckler', 'Kite Shield', 'Heater', 'Round Shield'] },
 };
-// passive off-hand items: no attack of their own, `power` instead of `dmg`
-export const isPassive = (kind) => kind === 'tome' || kind === 'quiver';
+// passive off-hand items: no attack of their own, `power` (tome, quiver) or `armor` (shield) instead of `dmg`
+export const isPassive = (kind) => kind === 'tome' || kind === 'quiver' || kind === 'shield';
+// shield armor per item level step: about 40 % of a body armor of the same level
+export const SHIELD_ARMOR = 5;
 // weapons that shoot arrows / bolts
 export const isRanged = (kind) => kind === 'bow' || kind === 'crossbow';
-// which hand a weapon kind goes into for a path
-export const slotOf = (kind, path) => (kind === 'bow' && path === 'bow' ? 'main' : WEAPONS[kind].slot);
-// the hand that holds the bow (the Hunter's main hand, everyone else's off hand)
+// which hand a weapon kind goes into (the path argument stays for callers; since the Blade lost its bow
+// sidearm every kind has one fixed hand)
+export const slotOf = (kind, _path) => WEAPONS[kind].slot;
+// the damage multiplier that bow-school jewelry feeds: the Hunter's weapon hand; for the other paths an
+// unused one, so off-path Hunt jewelry does nothing for them (it used to feed the Blade's sidearm)
 export const bowSlot = (path) => (path === 'bow' ? 'main' : 'off');
 export const SLOT_KINDS = {
   main: { sword: ['sword', 'axe'], bow: ['bow', 'crossbow'], magic: ['wand'] },
-  off: { sword: ['bow'], bow: ['quiver'], magic: ['tome'] },
+  off: { sword: ['shield'], bow: ['quiver'], magic: ['tome'] },
 };
 export const isWeapon = (it) => !!(it && WEAPONS[it.kind]);
 export const canEquip = (it, path) => {
@@ -315,7 +375,8 @@ export function makeWeapon(kind, il, opts = {}) {
   const roll = opts.roll ?? rand(0.9, LOOT_CAP.il ? LOOT_CAP.roll : 1.18);
   const name = opts.name || `${pick(ADJ)} ${MAT(il)} ${pick(w.nouns)}`;
   const it = { id: nextId(), kind, il, gems: Array(w.sockets).fill(null), name };
-  if (isPassive(kind)) it.power = Math.max(1, Math.round((8 + 3 * il) * roll));
+  if (kind === 'shield') it.armor = Math.max(1, Math.round(SHIELD_ARMOR * scaleFor(il) * roll));
+  else if (isPassive(kind)) it.power = Math.max(1, Math.round((8 + 3 * il) * roll));
   else it.dmg = Math.max(1, Math.round(w.base * scaleFor(il) * roll));
   return it;
 }
@@ -361,7 +422,7 @@ export function rollLoot(il, path) {
 }
 
 export const ITEM_COLOR = {
-  sword: 0xdfe6ee, axe: 0xc8ccd4, wand: 0xb88aff, tome: 0x8a5a3a, quiver: 0x9a6a3a, bow: 0xc89a5a, crossbow: 0x8a6a4a, armor: 0x9aa8b8, ring: 0xffd65a, amulet: 0xff9ad8, key: 0xffd24a,
+  sword: 0xdfe6ee, axe: 0xc8ccd4, wand: 0xb88aff, tome: 0x8a5a3a, quiver: 0x9a6a3a, shield: 0xb8c4d4, bow: 0xc89a5a, crossbow: 0x8a6a4a, armor: 0x9aa8b8, ring: 0xffd65a, amulet: 0xff9ad8, key: 0xffd24a,
 };
 
 // ---------------------------------------------------------------- player tuning
@@ -385,6 +446,10 @@ export const PLAYER = {
   // dodgeCd: the Hunter's base roll cooldown is longer (Chris, in exchange for Fleetfoot); roll: cooldown cut per
   // Fleetfoot level-up (multiplies), so 0.92 s -> 0.78 / 0.66 / 0.56 s
   hunter: { bowDmg: 0.3, bowSpd: 0.25, life: 20, dodge: 1.5, dodgeCd: 1.15, roll: 0.15 },
+  // the Blade's kit (ADR 0013): X = Cleave, a wide sweeping blow that hits everything in a broad arc;
+  // Y = Shield Charge, a short dash shield-first that bowls foes over and stuns them
+  cleave: { arc: 4.4, range: 2.7, dmg: 1.1, kb: 7.5, time: 0.38, cd: 2.5, cost: 12 },
+  charge: { dist: 4.6, time: 0.26, width: 1.05, dmg: 0.9, kb: 11, stun: 1.2, eliteStun: 0.5, cd: 6, cost: 16 },
   bagSize: 16,
 };
 
@@ -407,7 +472,7 @@ export const TOWN = {
   portalAlertRange: 16,    // no portal while an alerted enemy is this close
   // dust per sacrificed item: base + perLevel * item level; gems by tier
   dust: {
-    sword: [4, 2], axe: [4, 2], wand: [4, 2], tome: [5, 2.2], quiver: [5, 2.2], bow: [4, 2], crossbow: [4, 2], armor: [5, 2.4], ring: [5, 2.5], amulet: [7, 3],
+    sword: [4, 2], axe: [4, 2], wand: [4, 2], tome: [5, 2.2], quiver: [5, 2.2], shield: [5, 2.2], bow: [4, 2], crossbow: [4, 2], armor: [5, 2.4], ring: [5, 2.5], amulet: [7, 3],
     gem: [0, 12, 30, 70, 160],
   },
   // Altar of Chance stakes. Odds are relative to the best tier the dungeon drops at your deepest depth:

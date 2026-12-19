@@ -22,7 +22,7 @@ node report.mjs out          # rebuild out/report.md and out/summary.json from t
 
 `sim.mjs` options: `--path sword|bow|magic`, `--skill novice|average|expert`, `--runs`, `--seed` (runs are
 reproducible), `--route thorough|rush` (rush skips side chambers and a third of the halls), `--loot all|upgrades`,
-`--levels balanced|offense|defense`, `--ascend` (Normal, then Nightmare, then Judgement with the same hero),
+`--levels balanced|offense|defense`, `--start 3` (a fresh hero begins on that depth, like the debug jump), `--ascend` (Normal, then Nightmare, then Judgement with the same hero),
 `--no-mods` (no omens).
 
 A full matrix (about 4,000 runs) takes a few minutes on four cores. Snapshots of reports worth keeping go to
@@ -42,8 +42,10 @@ Modelled (`engine.mjs`, constants at the top):
   most four can hit you at once, and each attack follows the enemy's real cooldown and wind-up.
 - **Skill** (`SKILLS`): chance to avoid an attack per kind (melee, slam, bolt, shade, burning aura, bursts),
   aim, melee uptime, how much a ranged hero kites, when the heal is cast, how often secret walls are found.
-- **The player:** attacks the weakest engaged enemy with the real attack rate of the path (combo, arrows, wand
-  bolts, Arcane Nova, Mythic Burst); area hits catch other enemies with fixed odds (`AREA`). Heals below the
+- **The player:** attacks the weakest engaged enemy with the real attack rate of the path (combo, Cleave and
+  Shield Charge, arrows, Multishot and the snare trap, wand bolts, Arcane Nova, Mythic Burst); area hits catch
+  other enemies with fixed odds (`AREA`). The Shield Charge opens on a fresh foe (ranged ones first, which it
+  pins next to the hero) and stuns it like the trap holds one. Heals below the
   skill's threshold (with the real per-path heal cooldown), picks up orbs, equips whatever `compareItem` calls
   better, sells the rest in town and always stakes the Grand offering. Fountain once per depth when low.
 - **The Archon** is a damage race (life of both forms / sustained damage), not a simulated fight.

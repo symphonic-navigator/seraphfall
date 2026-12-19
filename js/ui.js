@@ -139,26 +139,28 @@ export function updateHud() {
   $('keySlot').classList.toggle('have', G.keyHeld);
   const dust = G.run?.dust ?? 0;
   if ($('dust').dataset.v !== String(dust)) { $('dust').dataset.v = String(dust); $('dust').textContent = `✦ ${dust}`; }
-  const tome = p.eq.off.kind === 'tome', hunter = p.eq.off.kind === 'quiver';
+  const tome = p.eq.off.kind === 'tome', hunter = p.eq.off.kind === 'quiver', blade = p.path === 'sword';
   const main = p.eq.main.kind, ranged = main === 'wand' || main === 'bow' || main === 'crossbow';
   // every slot: cooldown sweep + seconds + ready flash, blue when mana is short, grey when unusable
   cdSlot('skSword', ranged ? p.bowCd : p.atkT);
   if (tome) cdSlot('skBow', p.novaCd, { nomana: p.mana < s.novaCost });
   else if (hunter) cdSlot('skBow', p.multiCd, { nomana: p.mana < Math.round((PLAYER.multishot.cost ?? 0) * (s.costMul ?? 1)) });
+  else if (blade) cdSlot('skBow', p.cleaveCd, { nomana: p.mana < s.cleaveCost });
   else cdSlot('skBow', p.bowCd);
   if (hunter) cdSlot('skSpell', p.trapCd, { nomana: p.mana < TRAP.cost });
+  else if (blade) cdSlot('skSpell', p.chargeCd, { nomana: p.mana < s.chargeCost });
   else cdSlot('skSpell', p.spellCd, { nomana: p.mana < s.spellCost });
   cdSlot('skHeal', p.healCd, { nomana: p.mana < s.healCost });
   cdSlot('skDodge', p.dodgeCd);
   cdSlot('skPortal', 0, { blocked: !G.channel && !!G.portalWhy, chan: G.channel ? G.channel.t / TOWN.portalChannel : -1 });
   $('skLock').classList.toggle('on', !!p.lock);
-  const names = { sword: 'Sword', axe: 'Axe', wand: 'Wand', bow: 'Bow', crossbow: 'Crossbow', tome: 'Nova', quiver: 'Multishot' };
+  const names = { sword: 'Sword', axe: 'Axe', wand: 'Wand', bow: 'Bow', crossbow: 'Crossbow', tome: 'Nova', quiver: 'Multishot', shield: 'Cleave' };
   const lbl = `${p.eq.main.kind}|${p.eq.off.kind}|${p.lvl}`;
   if ($('skSword').dataset.k !== lbl) {
     $('skSword').dataset.k = lbl;
     $('skSword').querySelector('b').textContent = names[p.eq.main.kind];
     $('skBow').querySelector('b').textContent = names[p.eq.off.kind];
-    $('skSpell').querySelector('b').textContent = hunter ? 'Trap' : 'Burst';
+    $('skSpell').querySelector('b').textContent = hunter ? 'Trap' : blade ? 'Charge' : 'Burst';
     $('pathBadge').textContent = `${heroName(p)} · Lv ${p.lvl}`;
   }
   $('xpFill').style.width = `${(xpProgress() * 100).toFixed(1)}%`;
@@ -237,9 +239,12 @@ export function updateMinimap(dt, force) {
     c.fillRect(x * S, y * S, S + 0.2, S + 0.2);
   }
   const sp = map.rooms[map.stairs], sd = map.stairsDown;
+  const exitCol = map.isBoss ? '#d040ff' : '#6af0ff';
+  let exit = null;
   if (!map.isTown && rev[Math.floor(sp.cy) * W + Math.floor(sp.cx)]) {
     const mx = sd ? sd.x : sp.cx, mz = sd ? sd.z - 1 : sp.cy;
-    c.fillStyle = map.isBoss ? '#d040ff' : '#6af0ff'; c.beginPath(); c.arc(mx * S, mz * S, 3.5, 0, 7); c.fill();
+    exit = { x: mx, z: mz };
+    c.fillStyle = exitCol; c.beginPath(); c.arc(mx * S, mz * S, 3.5, 0, 7); c.fill();
   }
   // the stairs up: a pale triangle pointing up
   const su = map.stairsUp;
@@ -252,6 +257,30 @@ export function updateMinimap(dt, force) {
   c.fillStyle = '#ffffff'; c.strokeStyle = '#000'; c.lineWidth = 1.5;
   c.beginPath(); c.arc(p.pos.x * S, p.pos.z * S, 3.5, 0, 7); c.fill(); c.stroke();
   c.restore();
+  // once the way down has been seen, an arrow on the rim points to it while it lies outside the window
+  if (exit) exitArrow(c, (exit.x - ox) * S, (exit.z - oz) * S, (p.pos.x - ox) * S, (p.pos.z - oz) * S, exitCol);
+}
+
+// Minimap rim arrow (see docs/adr/0015-minimap-exit-arrow.md). Pure geometry, exported for the smoke test.
+export const MM_ARROW = { inset: 9, size: 8 };
+export function rimArrowPos(tx, ty, fx, fy, w, h, inset = MM_ARROW.inset) {
+  if (tx >= inset && ty >= inset && tx <= w - inset && ty <= h - inset) return null;  // on the map already
+  fx = Math.max(inset, Math.min(w - inset, fx)); fy = Math.max(inset, Math.min(h - inset, fy));  // hero hugging the map edge
+  const dx = tx - fx, dy = ty - fy; if (!dx && !dy) return null;
+  // walk from the hero towards the target until the ray meets the inset rim
+  let k = Infinity;
+  if (dx > 0) k = Math.min(k, (w - inset - fx) / dx); else if (dx < 0) k = Math.min(k, (inset - fx) / dx);
+  if (dy > 0) k = Math.min(k, (h - inset - fy) / dy); else if (dy < 0) k = Math.min(k, (inset - fy) / dy);
+  k = Math.max(0, Math.min(1, k));
+  return { x: fx + dx * k, y: fy + dy * k, a: Math.atan2(dy, dx) };
+}
+function exitArrow(c, tx, ty, fx, fy, col) {
+  const at = rimArrowPos(tx, ty, fx, fy, c.canvas.width, c.canvas.height); if (!at) return;
+  const s = MM_ARROW.size, pulse = 0.7 + 0.3 * Math.sin(performance.now() / 260);
+  c.save(); c.translate(at.x, at.y); c.rotate(at.a);
+  c.globalAlpha = pulse; c.fillStyle = col; c.strokeStyle = '#000'; c.lineWidth = 1.5; c.lineJoin = 'round';
+  c.beginPath(); c.moveTo(s, 0); c.lineTo(-s * 0.8, s * 0.75); c.lineTo(-s * 0.35, 0); c.lineTo(-s * 0.8, -s * 0.75); c.closePath();
+  c.stroke(); c.fill(); c.restore();
 }
 
 // ---------------------------------------------------------------- inventory (see inventory.js)

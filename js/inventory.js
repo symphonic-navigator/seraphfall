@@ -2,7 +2,7 @@
 // items outside the chosen category, spatial d-pad navigation
 // and context-sensitive button hints.
 import { G } from './state.js';
-import { GEMS, PATHS, PLAYER, GEM_NUMERALS, GEM_TIERS, WEAPONS, isWeapon, canEquip, gemPower, gemScore, gemEffect, gemName, LEGENDARY, RUN, XP_TABLE, slotOf, isPassive, isRanged } from './data.js';
+import { GEMS, PATHS, PLAYER, GEM_NUMERALS, GEM_TIERS, WEAPONS, isWeapon, canEquip, gemPower, gemScore, gemEffect, gemName, gemSwapDelta, LEGENDARY, RUN, XP_TABLE, slotOf, isPassive, isRanged } from './data.js';
 import { computeStats, spellDamage, weaponDamage, weaponSpeed, dropItem } from './entities.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
@@ -12,10 +12,10 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // ---------------------------------------------------------------- model
-const KIND_NAME = { sword: 'Sword', axe: 'Axe', wand: 'Wand', bow: 'Bow', tome: 'Spellbook', quiver: 'Quiver', crossbow: 'Crossbow', armor: 'Armor', ring: 'Ring', amulet: 'Amulet', gem: 'Gem' };
+const KIND_NAME = { sword: 'Sword', axe: 'Axe', wand: 'Wand', bow: 'Bow', tome: 'Spellbook', quiver: 'Quiver', shield: 'Shield', crossbow: 'Crossbow', armor: 'Armor', ring: 'Ring', amulet: 'Amulet', gem: 'Gem' };
 const SLOTS = [
   { key: 'amulet', label: () => 'Amulet', x: 50, y: 8 },
-  { key: 'off', label: () => ({ magic: 'Spellbook', bow: 'Quiver' }[G.player.path] ?? 'Bow'), x: 15, y: 34 },
+  { key: 'off', label: () => ({ magic: 'Spellbook', bow: 'Quiver' }[G.player.path] ?? 'Shield'), x: 15, y: 34 },
   { key: 'armor', label: () => 'Armor', x: 50, y: 42, big: true },
   { key: 'main', label: () => ({ magic: 'Wand', bow: 'Bow' }[G.player.path] ?? 'Weapon'), x: 85, y: 34 },
   { key: 'ring1', label: () => 'Ring', x: 20, y: 86 },
@@ -42,7 +42,18 @@ function sockets() {
   return out;
 }
 // what a gem does in a given slot: weapon, armor or spellbook
-const gemText = (g, slot) => gemEffect(g, slot === 'armor' ? 'a' : G.player.eq[slot]?.kind === 'tome' ? 'b' : 'w'); // quiver gems work like bow gems
+// quiver gems work like bow gems, shield gems like armor gems
+const sockKind = (slot) => (slot === 'armor' || G.player.eq[slot]?.kind === 'shield' ? 'a' : G.player.eq[slot]?.kind === 'tome' ? 'b' : 'w');
+const gemText = (g, slot) => gemEffect(g, sockKind(slot));
+// Diablo-style comparison: what changes, stat by stat, when gem `g` goes into socket `s` ({ k, i }).
+// Gains first (green), losses after (red); a legendary gem lists both of its colours.
+const swapLines = (g, s) => gemSwapDelta(G.player.eq[s.k].gems[s.i], g, sockKind(s.k));
+const deltaChips = (ds) => (ds.length ? ds.map((x) => `<span class="${x.sign > 0 ? 'up' : 'down'}">${esc(x.text)}</span>`).join('<span class="muted"> · </span>') : '<span class="muted">no change</span>');
+// net gem power (tier, awakening and the legendary split in one number) before -> after
+function powerLine(cur, g) {
+  const a = Math.round(gemScore(cur) * 100) / 100, b = Math.round(gemScore(g) * 100) / 100, d = Math.round((b - a) * 100) / 100;
+  return `<span class="muted">Gem power ${a} → ${b}</span> <span class="${d > 0 ? 'up' : d < 0 ? 'down' : 'muted'}">(${d > 0 ? '+' : ''}${d})</span>`;
+}
 // css colours of a gem: legendary gems carry a second colour
 const gemStyle = (g) => `--c:${GEMS[g.gem].css};--c2:${GEMS[g.gem2 ?? g.gem].css}`;
 const dps = (it) => it.dmg * (WEAPONS[it.kind]?.spd ?? 1);
@@ -67,6 +78,7 @@ export function compareItem(it) {
       const cur = e[slotOf(it.kind, p.path)];
       return { gain: Math.max(0, rel(dps(it), dps(cur))), ref: cur };
     }
+    case 'shield': return canEquip(it, p.path) ? { gain: Math.max(0, rel(it.armor, e.off.armor ?? 0)), ref: e.off.kind === 'shield' ? e.off : null } : none;
     case 'tome': case 'quiver': return canEquip(it, p.path) ? { gain: Math.max(0, rel(it.power, e.off.power ?? 0)), ref: e.off.kind === it.kind ? e.off : null } : none;
     case 'armor': return { gain: Math.max(0, rel(it.armor, e.armor.armor)), ref: e.armor };
     case 'ring': case 'amulet': {
@@ -87,17 +99,20 @@ export function compareItem(it) {
 }
 export const upgradeGain = (it) => compareItem(it).gain;
 
-// In the bag only the single best upgrade per slot type counts (two armour upgrades 16 and 17: only 17 is marked).
-// Ties go to the item that came first. Ground labels and pickups still use isUpgrade.
+// In the bag only the single best gear upgrade per slot type counts (two armour upgrades 16 and 17: only 17 is
+// marked). Ties go to the item that came first. Gems are the exception: every gem stays marked as long as some
+// socket is empty or holds a weaker gem, only sockets full of stronger (or equal) gems end it.
+// Ground labels and pickups still use isUpgrade.
 const upgradeGroup = (it) => (WEAPONS[it.kind] ? WEAPONS[it.kind].slot : it.kind);
 export function bagUpgrades() {
-  const best = new Map();
+  const best = new Map(), gems = [];
   for (const it of G.player?.bag ?? []) {
     const g = upgradeGain(it); if (!(g > 0)) continue;
+    if (it.kind === 'gem') { gems.push(it); continue; }
     const k = upgradeGroup(it), cur = best.get(k);
     if (!cur || g > cur.g) best.set(k, { it, g });
   }
-  return new Set([...best.values()].map((b) => b.it));
+  return new Set([...best.values()].map((b) => b.it).concat(gems));
 }
 export const isBagUpgrade = (it) => bagUpgrades().has(it);
 
@@ -112,7 +127,7 @@ export function deltaLine(it) {
   const pack = (d, unit, what) => ({ text: `${sgn(d, unit)} ${what}`, cls: d > 0 ? 'up' : d < 0 ? 'down' : 'muted' });
   if (it.kind === 'tome') return e.off.kind === 'tome' ? pack(it.power - e.off.power, '%', 'spell damage') : { text: '', cls: 'muted' };
   if (it.kind === 'quiver') return e.off.kind === 'quiver' ? pack(it.power - e.off.power, '%', 'bow damage') : { text: '', cls: 'muted' };
-  if (it.kind === 'bow' && p.path !== 'bow') return pack(it.dmg - e.off.dmg, '', 'damage');
+  if (it.kind === 'shield') return e.off.kind === 'shield' ? pack(it.armor - e.off.armor, '', 'armor') : { text: '', cls: 'muted' };
   if (isWeapon(it)) {
     const d = r1(dps(it) - dps(e[slotOf(it.kind, p.path)]));
     return pack(d, '', 'damage per second');
@@ -168,6 +183,7 @@ export function icon(it, big) {
 }
 function mainStat(it) {
   if (!it) return '';
+  if (it.kind === 'shield') return `${it.armor}`;
   if (isPassive(it.kind)) return `+${it.power}%`;
   if (isWeapon(it)) return `${it.dmg}`;
   if (it.kind === 'armor') return `${it.armor}`;
@@ -225,11 +241,11 @@ export function renderInventory() {
   const mainName = KIND_NAME[e.main.kind], hit = weaponDamage('main');
   const offCell = e.off.kind === 'tome' ? `<div><span>Nova</span><b>${Math.round(spellDamage() * PLAYER.novaMul)}</b></div>`
     : e.off.kind === 'quiver' ? `<div><span>Multishot</span><b>${PLAYER.multishot.arrows} × ${Math.round(weaponDamage('main') * PLAYER.multishot.dmg)}</b></div>`
-    : `<div><span>Arrow</span><b>${Math.round(weaponDamage('off'))}</b></div>`;
+    : `<div><span>Cleave</span><b>${Math.round(weaponDamage('main') * PLAYER.cleave.dmg)}</b></div>`;
   $('stats').innerHTML = `
     <div class="wide lvlrow"><span>Level ${p.lvl}${p.lvl >= 4 ? ' (max)' : ''}</span><b>${p.lvl >= 4 ? `${p.xp} XP` : `${p.xp} / ${XP_NEXT(p)} XP`}</b></div>
     <div><span>Life</span><b>${s.maxHp}</b></div><div><span>Mana</span><b>${s.maxMana}</b></div><div><span>Armor</span><b>${s.armor} <small>${dr}%</small></b></div>
-    <div><span>${mainName}</span><b>${Math.round(hit)} <small>${Math.round(hit * weaponSpeed('main') / (e.main.kind === 'wand' ? PLAYER.boltCd : isRanged(e.main.kind) ? PLAYER.bowCd : PLAYER.swordTime))}/s</small></b></div>${offCell}${p.path === 'bow' ? '' : `<div><span>Burst</span><b>${Math.round(spellDamage())}</b></div>`}
+    <div><span>${mainName}</span><b>${Math.round(hit)} <small>${Math.round(hit * weaponSpeed('main') / (e.main.kind === 'wand' ? PLAYER.boltCd : isRanged(e.main.kind) ? PLAYER.bowCd : PLAYER.swordTime))}/s</small></b></div>${offCell}${p.path === 'magic' ? `<div><span>Burst</span><b>${Math.round(spellDamage())}</b></div>` : p.path === 'sword' ? `<div><span>Charge</span><b>${Math.round(weaponDamage('main') * PLAYER.charge.dmg)}</b></div>` : ''}
     <div class="wide res ${s.resonant ? 'on' : ''}"><span>Resonance of ${esc(PATHS[p.path].name)}</span><b>${s.resonance}/3${s.resonant ? ' — active' : ''}</b></div>`;
 
   ensureFocus();
@@ -270,6 +286,10 @@ function describe(it, equipped) {
     const cur = e.off;
     L.push(`<b>+${it.power}%</b> spell damage ${equipped || cur.kind !== 'tome' ? '' : delta(it.power, cur.power, '%') + ' <span class="muted">vs equipped</span>'}`);
     L.push('<span class="muted">Off hand · X / K casts Arcane Nova · 2 sockets, gems here empower your spells</span>');
+  } else if (it.kind === 'shield') {
+    const cur = e.off;
+    L.push(`Armor <b>${it.armor}</b> ${equipped || cur.kind !== 'shield' ? '' : delta(it.armor, cur.armor) + ' <span class="muted">vs equipped</span>'}`);
+    L.push('<span class="muted">Off hand · Y / L charges shield-first, X / K cleaves · 2 sockets, gems here work like gems in your armor</span>');
   } else if (it.kind === 'quiver') {
     const cur = e.off;
     L.push(`<b>+${it.power}%</b> bow damage ${equipped || cur.kind !== 'quiver' ? '' : delta(it.power, cur.power, '%') + ' <span class="muted">vs equipped</span>'}`);
@@ -278,7 +298,7 @@ function describe(it, equipped) {
     const cur = e[slotOf(it.kind, p.path)], cmp = !equipped && usable && !isPassive(cur.kind);
     const per = (x) => Math.round(dps(x) * 10) / 10;
     L.push(`Damage per hit <b>${it.dmg}</b> ${cmp ? delta(it.dmg, cur.dmg) : ''}`);
-    if (it.kind !== 'bow' || p.path === 'bow') L.push(`Damage per second (relative) <b>${per(it)}</b> ${cmp ? delta(per(it), per(cur)) : ''}`);
+    L.push(`Damage per second (relative) <b>${per(it)}</b> ${cmp ? delta(per(it), per(cur)) : ''}`);
     if (it.kind === 'axe') L.push('<span class="muted">Axe: slower, heavier blows. Higher alpha strike, slightly less damage per second than a sword.</span>');
     if (it.kind === 'sword') L.push('<span class="muted">Sword: quick strikes. Slightly more damage per second than an axe.</span>');
     if (it.kind === 'crossbow') L.push('<span class="muted">Crossbow: slower, heavier bolts. Higher alpha strike, slightly less damage per second than a bow.</span>');
@@ -295,9 +315,26 @@ function describe(it, equipped) {
     L.push(`Tier <b>${GEM_NUMERALS[it.t - 1]}</b> · ${GEM_TIERS[it.t - 1]}${it.gem2 ? ' · <span class="leg">Legendary</span>' : ''}`);
     if (it.gem2) L.push(`<span class="muted">Two colours in one stone: ${gemName(it)}, each at ${Math.round(LEGENDARY.split * 100)}% strength</span>`);
     L.push(`In a weapon: <b>${gemEffect(it, 'w')}</b>`);
-    L.push(`In armor: <b>${gemEffect(it, 'a')}</b>`);
+    L.push(`In armor${p.path === 'sword' ? ' or a shield' : ''}: <b>${gemEffect(it, 'a')}</b>`);
     if (p.path === 'magic') L.push(`In a spellbook: <b>${gemEffect(it, 'b')}</b>`);
     if (!equipped) { const dl = deltaLine(it); if (dl.text) L.push(`<span class="${dl.cls}">${esc(dl.text)}</span>`); }
+    if (!equipped) {
+      // one row per socket; sockets of the same item with the same outcome (e.g. two empty ones) share a row.
+      // The socket with the biggest gain in gem power is starred.
+      const rows = [];
+      let bestGain = 0, best = null;
+      for (const s of sockets()) {
+        const cur = e[s.k].gems[s.i], chips = deltaChips(swapLines(it, s)), gain = gemScore(it) - gemScore(cur);
+        const row = rows.find((r) => r.k === s.k && r.chips === chips);
+        if (row) row.labels.push(s.label); else rows.push({ k: s.k, chips, cur, gain, labels: [s.label] });
+      }
+      for (const r of rows) if (r.gain > bestGain + 1e-9) { bestGain = r.gain; best = r; }
+      L.push('<span class="muted gcmphead">If socketed, per socket:</span>');
+      for (const r of rows) {
+        const label = r.labels.length > 1 ? `${r.labels[0]}, ${r.labels.slice(1).map((l) => l.split(' ').pop()).join(', ')}` : r.labels[0];
+        L.push(`<span class="gcmp${r === best ? ' best' : ''}"><span class="sock mini ${r.cur ? `full t${r.cur.t}${r.cur.gem2 ? ' leg' : ''}` : ''}" ${r.cur ? `style="${gemStyle(r.cur)}"` : ''}></span><b>${esc(label)}${r === best ? ' ★' : ''}</b> ${r.chips}</span>`);
+      }
+    }
     if (it.t >= 4) L.push(RUN.diff.awaken ? `<span class="up">Awakened by ${RUN.diff.name}: ${RUN.diff.awaken === 1 ? 'one tier' : `${RUN.diff.awaken} tiers`} stronger</span>` : '<span class="muted">Dormant: awakens on Nightmare and Judgement</span>');
   }
   if (equipped && it.gems && it.gems.some(Boolean)) {
@@ -315,8 +352,11 @@ function renderDetail() {
     const g = S.pending;
     if (f.kind === 'sock') {
       const where = sockets().find((s) => s.k === f.slot && s.i === f.i).label;
-      html = `<h4>Socket ${esc(g.name)} (${GEM_NUMERALS[g.t - 1]}) into ${where}</h4><div><b>${gemText(g, f.slot)}</b></div>` +
-        (f.gem ? `<div class="${gemScore(f.gem) >= gemScore(g) ? 'down' : 'muted'}">Replaces and destroys ${esc(f.gem.name)} (tier ${GEM_NUMERALS[f.gem.t - 1]}: ${gemText(f.gem, f.slot)})${gemScore(f.gem) > gemScore(g) ? ' — a stronger gem!' : gemScore(f.gem) === gemScore(g) ? ' — just as strong' : ''}</div>` : '<div class="muted">Empty socket</div>');
+      const ds = swapLines(g, { k: f.slot, i: f.i });
+      html = `<h4>Socket ${esc(g.name)} (${GEM_NUMERALS[g.t - 1]}) into ${where}</h4>` +
+        (f.gem ? `<div class="${gemScore(f.gem) >= gemScore(g) ? 'down' : 'muted'}">Replaces and destroys ${esc(f.gem.name)} (tier ${GEM_NUMERALS[f.gem.t - 1]}: ${gemText(f.gem, f.slot)})${gemScore(f.gem) > gemScore(g) ? ' — a stronger gem!' : gemScore(f.gem) === gemScore(g) ? ' — just as strong' : ''}</div>` : '<div class="muted">Empty socket</div>') +
+        `<div class="gdelta">${ds.length ? ds.map((x) => `<div class="${x.sign > 0 ? 'up' : 'down'}">${x.sign > 0 ? '▲' : '▼'} ${esc(x.text)}</div>`).join('') : '<div class="muted">No change</div>'}</div>` +
+        `<div>${powerLine(f.gem, g)}</div>`;
     }
   } else if (S.mode === 'ring') {
     const it = S.pending;

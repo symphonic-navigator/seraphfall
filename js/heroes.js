@@ -1,10 +1,10 @@
 // Rigged, animated player heroes (the six figures of ADR 0003): a generated mesh (Tripo multiview from the
 // approved turnaround) -> Rigify rig + the hero clip set (tools/models/anims_hero.py) -> skinned GLB as
-// base64 JSON. See docs/adr/0013-rigged-heroes.md.
+// base64 JSON. See docs/adr/0016-rigged-heroes.md.
 //
 // The hero model keeps the procedural hero's interface ({ group, body, arm, sword, bow, orb, cape,
 // setWeapons }) so js/entities.js drives it the same way; the swappable gear (sword, axe, wand, crossbow,
-// bow, quiver, tome) is the procedural gear, hung on the hand bones. A small blend tree picks the clips:
+// bow, quiver, tome, shield) is the procedural gear, hung on the hand bones. A small blend tree picks the clips:
 // idle or run when free, an action clip for the whole body when standing, and its upper half over the
 // running legs when the hero acts on the move. Until a hero's GLB has loaded the procedural hero stands in
 // and is swapped out when it arrives.
@@ -111,6 +111,17 @@ export function makeRiggedHero(id) {
   pose(t.clips.idle, 0);
   // the weapon hand: blade forward, tipped down a little
   socket(handR, gear.sword, g, gripAt(handR), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.55, 0, 0)), 1.15);
+  // the Blade's shield on the left forearm, its face turned out to the side and a little forward
+  const foreL = findBone(inst, /forearm\.?L$/);
+  if (foreL) {
+    g.updateMatrixWorld(true);
+    const a = g.worldToLocal(new THREE.Vector3().setFromMatrixPosition(foreL.matrixWorld));
+    const b = g.worldToLocal(new THREE.Vector3().setFromMatrixPosition(handL.matrixWorld));
+    const mid = a.add(b).multiplyScalar(0.5), sx = Math.sign(mid.x) || 1;
+    mid.x += sx * 0.07;
+    const turn = sx > 0 ? Math.PI - 0.45 : 0.45; // the shield's face looks along -X
+    socket(foreL, gear.shield, g, mid, new THREE.Quaternion().setFromEuler(new THREE.Euler(0, turn, 0)), 1.0);
+  }
   gear.orb.position.set(0, 0.12, 0); handL.add(gear.orb); gear.orb.scale.setScalar(0.16 / t.k);
   pose(t.clips.shoot, 4.2 / FPS);
   // the bow: limbs up and down, bulging forward, its grip in the left fist
@@ -136,7 +147,7 @@ export function makeRiggedHero(id) {
   actions.idle.setEffectiveWeight(1);
   const rig = { id, cfg, mixer, actions, w: { idle: 1 }, act: null, actEnd: 0, seq: 0, hurt: 0, dead: false, head, tome: tomeHolder, t: Math.random() * 10 };
   const arm = new THREE.Object3D(), cape = new THREE.Object3D(); // the procedural hero animates these; here they do nothing
-  return { group: g, body, arm, cape, sword: gear.sword, bow: gear.bow, orb: gear.orb, setWeapons: gear.setWeapons, rig };
+  return { group: g, body, arm, cape, sword: gear.sword, bow: gear.bow, orb: gear.orb, shield: gear.shield, setWeapons: gear.setWeapons, rig };
 }
 
 // ---------------------------------------------------------------- per frame

@@ -40,7 +40,7 @@ export function createPlayer(path, hero = null) {
     path, hero, pos: new THREE.Vector3(), r: 0.38, face: 0, model,
     eq: {
       main: path === 'magic' ? makeWeapon('wand', 1, { roll: 1, name: 'Apprentice Wand' }) : path === 'bow' ? makeWeapon('bow', 1, { roll: 1, name: 'Worn Shortbow' }) : makeWeapon('sword', 1, { roll: 1, name: 'Rusty Iron Sword' }),
-      off: path === 'magic' ? makeWeapon('tome', 1, { roll: 1, name: 'Tattered Spellbook' }) : path === 'bow' ? makeWeapon('quiver', 1, { roll: 1, name: 'Frayed Quiver' }) : makeWeapon('bow', 1, { roll: 1, name: 'Worn Shortbow' }),
+      off: path === 'magic' ? makeWeapon('tome', 1, { roll: 1, name: 'Tattered Spellbook' }) : path === 'bow' ? makeWeapon('quiver', 1, { roll: 1, name: 'Frayed Quiver' }) : makeWeapon('shield', 1, { roll: 1, name: 'Battered Buckler' }),
       armor: makeArmor(1, { roll: 1, name: 'Padded Jerkin' }),
       ring1: makeJewel('ring', 1, path), ring2: null, amulet: null,
     },
@@ -60,6 +60,16 @@ export function createPlayer(path, hero = null) {
   return p;
 }
 
+// gems in body armor (and in the Blade's shield)
+function armorGems(s, gems) {
+  for (const gm of gems) for (const [c, t] of gm ? gemParts(gm) : []) {
+    if (c === 'ruby') s.maxHp += Math.round(15 * t);
+    if (c === 'sapphire') s.maxMana += Math.round(15 * t);
+    if (c === 'emerald') s.regen += 0.6 * t;
+    if (c === 'topaz') { s.dodgeCd *= 1 - 0.1 * t; s.speed *= 1 + 0.04 * t; }
+    if (c === 'amethyst') s.mul.magic += 0.1 * t;
+  }
+}
 // school (path) of jewelry -> the damage multiplier it feeds
 const schoolMul = (school, path) => (school === 'bow' ? bowSlot(path) : school === 'sword' ? 'main' : 'magic');
 export function computeStats() {
@@ -80,6 +90,8 @@ export function computeStats() {
   s.mul[schoolMul(p.path, p.path)] += 0.15 * pk.might;
   for (const w of ['main', 'off']) {
     const it = eq[w]; if (!it) continue;
+    // the shield (Blade off hand): armor, and its gems work like gems in body armor
+    if (it.kind === 'shield') { s.armor += it.armor || 0; armorGems(s, it.gems); continue; }
     if (it.kind === 'tome') {
       s.mul.magic += it.power / 100;
       for (const gm of it.gems) for (const [c, t] of gm ? gemParts(gm) : []) {
@@ -102,13 +114,7 @@ export function computeStats() {
       if (c === 'amethyst') s.mythic[ws] += 0.15 * t;
     }
   }
-  for (const gm of eq.armor.gems) for (const [c, t] of gm ? gemParts(gm) : []) {
-    if (c === 'ruby') s.maxHp += Math.round(15 * t);
-    if (c === 'sapphire') s.maxMana += Math.round(15 * t);
-    if (c === 'emerald') s.regen += 0.6 * t;
-    if (c === 'topaz') { s.dodgeCd *= 1 - 0.1 * t; s.speed *= 1 + 0.04 * t; }
-    if (c === 'amethyst') s.mul.magic += 0.1 * t;
-  }
+  armorGems(s, eq.armor.gems);
   let match = 0;
   for (const k of ['ring1', 'ring2', 'amulet']) {
     const j = eq[k]; if (!j) continue;
@@ -122,6 +128,8 @@ export function computeStats() {
   s.spellCost = Math.round(s.spellCost * s.costMul);
   s.healCost = Math.round(s.healCost * s.costMul);
   s.novaCost = Math.round(PLAYER.novaCost * s.costMul);
+  s.cleaveCost = Math.round(PLAYER.cleave.cost * s.costMul);
+  s.chargeCost = Math.round(PLAYER.charge.cost * s.costMul);
   p.stats = s;
   p.hp = Math.min(p.hp, s.maxHp); p.mana = Math.min(p.mana, s.maxMana);
   setHeroWeapons();
@@ -210,6 +218,7 @@ export function updatePlayer(dt) {
   }
   // timers
   p.atkT -= dt; p.comboT -= dt; p.bowCd -= dt; p.multiCd = (p.multiCd || 0) - dt; p.spellCd -= dt; p.healCd -= dt; p.novaCd = (p.novaCd || 0) - dt;
+  p.cleaveCd = (p.cleaveCd || 0) - dt; p.chargeCd = (p.chargeCd || 0) - dt;
   p.dodgeCd -= dt; p.iframes -= dt; p.hurtT -= dt; p.bowShow -= dt; p.castShow -= dt; p.rootT = (p.rootT || 0) - dt;
   p.hp = Math.min(s.maxHp, p.hp + s.regen * dt);
   p.mana = Math.min(s.maxMana, p.mana + s.manaRegen * dt);
@@ -234,7 +243,7 @@ export function updatePlayer(dt) {
   };
 
   // ---- dodge
-  if (In.pressed.dodge && p.dodgeCd <= 0 && p.dodgeT <= 0) {
+  if (In.pressed.dodge && p.dodgeCd <= 0 && p.dodgeT <= 0 && !(p.chargeT > 0)) {
     const d = mvLen > 0.2 ? { x: mv.x / mvLen, z: mv.z / mvLen } : { x: Math.sin(p.face), z: Math.cos(p.face) };
     p.rootT = 0; // a dodge roll breaks a grasping hand's hold
     p.dodgeDir = d; p.dodgeT = PLAYER.dodgeTime; p.iframes = PLAYER.iframes; p.dodgeCd = s.dodgeCd;
@@ -248,10 +257,13 @@ export function updatePlayer(dt) {
     moveCircle(p, p.dodgeDir.x * k * dt, p.dodgeDir.z * k * dt);
     m.body.rotation.x = (1 - p.dodgeT / PLAYER.dodgeTime) * Math.PI * 2;
     m.body.position.y = Math.sin((1 - p.dodgeT / PLAYER.dodgeTime) * Math.PI) * 0.25;
+  } else if (p.chargeT > 0) {
+    updateCharge(dt);
   } else {
     m.body.rotation.x = 0;
     const wand = p.eq.main.kind === 'wand', tome = p.eq.off.kind === 'tome';
     const archer = isRanged(p.eq.main.kind); // the Hunter: bow or crossbow in the weapon hand, no blade
+    const blade = p.path === 'sword'; // the Blade: sword or axe and a shield (ADR 0013), no bow, no Burst
     // ---- wand bolt (Mystic main hand): hold to keep casting
     if (wand && In.held.attack && p.bowCd <= 0 && p.atkT <= 0) {
       const a = aimAt(10, 0.8);
@@ -263,7 +275,7 @@ export function updatePlayer(dt) {
     }
     // ---- sword / axe
     if (!wand && !archer && In.pressed.attack && p.atkT <= 0) {
-      p.combo = p.comboT > 0 ? (p.combo + 1) % 3 : 0;
+      p.combo = p.comboT > 0 ? (p.combo + 1) % 3 : 0; p.cleaving = false;
       p.atkDur = mainSwingTime() * (p.combo === 2 ? 1.25 : 1);
       p.atkT = p.atkDur; p.comboT = p.atkDur + 0.4; p.hitDone = false;
       p.face = aimAt(3.6, 1.3);
@@ -272,15 +284,39 @@ export function updatePlayer(dt) {
       // lunge
       moveCircle(p, Math.sin(p.face) * 0.25, Math.cos(p.face) * 0.25);
     }
-    if (!p.hitDone && p.atkT <= p.atkDur * 0.55) { p.hitDone = true; swordHit(); }
+    // ---- Cleave (the Blade's X): one wide, heavy sweep that hits everything in a broad arc
+    if (blade && In.pressed.bow && p.atkT <= 0 && p.cleaveCd <= 0) {
+      if (p.mana < s.cleaveCost) { sfx('nomana'); toast('Not enough mana'); }
+      else {
+        const c = PLAYER.cleave;
+        p.mana -= s.cleaveCost; p.cleaveCd = c.cd; p.cleaving = true; p.combo = 0; p.comboT = 0;
+        p.atkDur = c.time / s.atkSpd.main; p.atkT = p.atkDur; p.hitDone = false;
+        p.face = aimAt(3.6, 1.6);
+        heroAct(p, 'slash3', p.atkDur);
+        sfx('swing3');
+      }
+    }
+    if (!p.hitDone && p.atkT <= p.atkDur * 0.55) { p.hitDone = true; if (p.cleaving) cleaveHit(); else swordHit(); }
+    // ---- Shield Charge (the Blade's Y): a short dash shield-first; foes in the way are bowled over and stunned
+    if (blade && In.pressed.spell && p.chargeCd <= 0) {
+      if (p.mana < s.chargeCost) { sfx('nomana'); toast('Not enough mana'); }
+      else {
+        const a = aimAt(PLAYER.charge.dist + 1.5, 0.9);
+        p.mana -= s.chargeCost; p.chargeCd = PLAYER.charge.cd;
+        p.face = a; p.chargeT = PLAYER.charge.time; p.chargeDir = { x: Math.sin(a), z: Math.cos(a) }; p.chargeHit = new Set();
+        p.atkT = 0; p.hitDone = true; p.iframes = Math.max(p.iframes, PLAYER.charge.time);
+        sfx('dodge'); sfx('hitHeavy');
+        FX.dust(p.pos.x, p.pos.z, 8, [0xb8a890, 0x8a7a68], 1.2);
+      }
+    } else if (blade && In.pressed.spell && p.chargeCd > 0) { sfx('nomana'); toast(`Shield Charge ready in ${Math.ceil(p.chargeCd)} s`); }
     // ---- spellbook: Arcane Nova (Mystic off hand)
     if (tome && In.pressed.bow && p.novaCd <= 0) {
       if (p.mana >= s.novaCost) { p.mana -= s.novaCost; p.novaCd = PLAYER.novaCd; p.castShow = 0.4; heroAct(p, 'nova'); arcaneNova(); }
       else { sfx('nomana'); toast('Not enough mana'); }
     }
-    // ---- bow: the Hunter shoots on A (held), everyone else's sidearm on X
-    const bs = archer ? 'main' : 'off';
-    if (!tome && (archer ? In.held.attack : In.held.bow) && p.bowCd <= 0 && p.atkT <= 0) {
+    // ---- bow: the Hunter shoots on A (held); nobody else carries a bow any more
+    const bs = 'main';
+    if (archer && In.held.attack && p.bowCd <= 0 && p.atkT <= 0) {
       const a = aimAt(14, 0.75);
       p.face = a;
       fireArrow(a, bs);
@@ -305,8 +341,8 @@ export function updatePlayer(dt) {
       const r = placeTrap();
       if (r === 'mana') { sfx('nomana'); toast('Not enough mana'); }
     }
-    // ---- spells (the Hunter has no Burst)
-    if (In.pressed.spell && p.spellCd <= 0 && !archer) {
+    // ---- spells (only the Mystic casts the Burst; the Hunter sets traps, the Blade charges)
+    if (In.pressed.spell && p.spellCd <= 0 && !archer && !blade) {
       if (p.mana >= s.spellCost) {
         p.mana -= s.spellCost; p.spellCd = p.path === 'magic' ? 0.4 : PLAYER.spellCd; p.castShow = 0.3;
         heroAct(p, 'throw');
@@ -343,15 +379,23 @@ export function updatePlayer(dt) {
   // ---- visuals
   m.group.position.copy(p.pos);
   m.group.rotation.y = p.face;
-  if (p.atkT > 0) {
+  if (p.atkT > 0 && p.cleaving) {
+    // Cleave: one big sweep from far right to far left, body twisting with it
+    const k = 1 - p.atkT / p.atkDur;
+    m.arm.rotation.set(-0.2, 2.2 - k * 4.4, 0);
+    m.body.rotation.y = Math.sin(k * Math.PI) * -0.6; p._twist = true;
+  } else if (p.atkT > 0) {
     const k = 1 - p.atkT / p.atkDur;
     const dir = p.combo === 1 ? -1 : 1;
     m.arm.rotation.set(0, dir * (1.4 - k * 2.8), 0);
     if (p.combo === 2) m.arm.rotation.x = -0.6 + k * 1.2;
   } else { m.arm.rotation.set(0.9, 0.3, 0); }
-  // the Hunter always carries the bow (left hand, drawn with the right); the Blade only shows it while shooting
-  m.sword.visible = p.eq.main.kind === 'crossbow' || (p.bowShow <= 0 && p.eq.main.kind !== 'bow');
-  m.bow.visible = p.eq.main.kind === 'bow' || (p.bowShow > 0 && p.eq.off.kind === 'bow');
+  if (p._twist && !(p.atkT > 0 && p.cleaving)) { m.body.rotation.y = 0; p._twist = false; }
+  // the shield comes forward for the charge
+  if (m.shield && m.shieldRest) { const ch = p.chargeT > 0; m.shield.rotation.y = ch ? 1.35 : m.shieldRest.y; m.shield.position.z = ch ? 0.3 : m.shieldRest.z; }
+  // the Hunter always carries the bow (left hand, drawn with the right); nobody else has one
+  m.sword.visible = p.eq.main.kind !== 'bow';
+  m.bow.visible = p.eq.main.kind === 'bow';
   m.orb.visible = p.castShow > 0;
   m.cape.rotation.x = 0.15 + Math.min(0.5, mvLen * 0.4);
   if (m.rig) updateHeroRig(p, dt, p.dodgeT > 0 ? s.speed : mvLen > 0.05 && p.rootT <= 0 ? s.speed * mvLen * (p.atkT > 0 ? 0.35 : 1) * (p.bowShow > 0 ? 0.6 : 1) : 0);
@@ -386,6 +430,73 @@ function swordHit() {
   }
   if (p.combo === 2 && s.resonant && p.path === 'sword') {
     spawnProj({ kind: 'wave', owner: 'p', x: p.pos.x, z: p.pos.z, a: p.face, speed: 14, dmg: base * 0.8, type: 'phys', life: 0.5, r: 0.9, pierce: 99, src: 'main' });
+  }
+}
+
+// Cleave: the swing machinery of the combo, but one wide arc at longer reach and more damage
+function cleaveHit() {
+  const p = G.player, c = PLAYER.cleave, axe = p.eq.main.kind === 'axe';
+  const base = weaponDamage('main') * c.dmg;
+  slashArc(p.pos.x, p.pos.z, p.face, c.range, c.arc, 0xffc86a);
+  slashArc(p.pos.x, p.pos.z, p.face, c.range * 0.7, c.arc, 0xffffff);
+  makeNoise(p.pos.x, p.pos.z, 7);
+  let hits = 0;
+  for (const e of G.enemies) {
+    if (e.dead) continue;
+    const dx = e.pos.x - p.pos.x, dz = e.pos.z - p.pos.z, d = Math.hypot(dx, dz);
+    if (d > c.range + e.r) continue;
+    if (d > 0.6 && Math.abs(angDiff(dirAngle(dx, dz), p.face)) > c.arc / 2) continue;
+    hits++;
+    hitEnemy(e, base, 'main', { kb: c.kb * (axe ? 1.3 : 1), fromX: p.pos.x, fromZ: p.pos.z });
+  }
+  hitCracksArc(p.pos.x, p.pos.z, p.face, c.range, c.arc, 2);
+  hitBreakablesArc(p.pos.x, p.pos.z, p.face, c.range, c.arc, 2);
+  if (hits) {
+    hitstop(FEEL.stopFinisher * (hits > 1 ? 1.2 : 1));
+    shake(0.2 + Math.min(0.2, hits * 0.05));
+    camKick(Math.sin(p.face), Math.cos(p.face), FEEL.kickFinisher);
+    sfx('hitHeavy');
+  }
+}
+
+// Shield Charge: the hero rushes along chargeDir; every foe the shield meets takes a blow, is flung aside
+// and stunned (shorter for elites, never the Archon). Walls end the charge early.
+function updateCharge(dt) {
+  const p = G.player, m = p.model, c = PLAYER.charge;
+  const step = Math.min(dt, p.chargeT);
+  p.chargeT -= dt;
+  const v = c.dist / c.time * step, x0 = p.pos.x, z0 = p.pos.z;
+  moveCircle(p, p.chargeDir.x * v, p.chargeDir.z * v);
+  const moved = Math.hypot(p.pos.x - x0, p.pos.z - z0);
+  m.body.rotation.x = -0.25; m.body.position.y = 0;
+  if (Math.random() < 0.6) spawnParticles(p.pos.x, 0.15, p.pos.z, 2, 0xd8ccb8, { speed: 1.5, up: 0.8, life: 0.35 });
+  const base = weaponDamage('main') * c.dmg;
+  for (const e of G.enemies) {
+    if (e.dead || p.chargeHit.has(e)) continue;
+    const dx = e.pos.x - p.pos.x, dz = e.pos.z - p.pos.z;
+    const along = dx * p.chargeDir.x + dz * p.chargeDir.z, side = Math.abs(dx * p.chargeDir.z - dz * p.chargeDir.x);
+    if (along < -0.4 || along > c.width + e.r || side > c.width * 0.75 + e.r) continue;
+    p.chargeHit.add(e);
+    // fling them off to the side of the charge line, a little forward
+    const sgn = (dx * p.chargeDir.z - dz * p.chargeDir.x) >= 0 ? 1 : -1;
+    const fx = p.pos.x - p.chargeDir.z * sgn * 0.8 - p.chargeDir.x * 0.6, fz = p.pos.z + p.chargeDir.x * sgn * 0.8 - p.chargeDir.z * 0.6;
+    hitEnemy(e, base, 'main', { kb: c.kb, fromX: fx, fromZ: fz });
+    if (!e.dead && !e.isBoss) {
+      const tough = e.named || e.elite || e.keybearer || e.guardian;
+      e.snareT = Math.max(e.snareT || 0, tough ? c.eliteStun : c.stun); e.snareMax = e.snareT; e.active = true;
+      dmgNum(e.pos, 'Stunned', '#ffd860', false);
+    }
+    hitstop(FEEL.stopHit); shake(0.18); sfx('hitHeavy');
+    spawnParticles(e.pos.x, 0.9, e.pos.z, 8, [0xffe08a, 0xffffff], { tex: 'spark', speed: 6, up: 1.5, life: 0.3, size: 0.08 });
+  }
+  hitBreakablesArc(p.pos.x, p.pos.z, Math.atan2(p.chargeDir.x, p.chargeDir.z), c.width + 0.4, 1.6, 2);
+  // a wall stops the charge
+  if (moved < v * 0.3) p.chargeT = 0;
+  if (p.chargeT <= 0) {
+    m.body.rotation.x = 0;
+    flashRing(p.pos.x, p.pos.z, 1.4, 0xffd860, 0.3);
+    FX.dust(p.pos.x, p.pos.z, 6, [0xb8a890, 0x8a7a68], 1);
+    makeNoise(p.pos.x, p.pos.z, 7);
   }
 }
 
@@ -498,13 +609,14 @@ export function spawnPatrols() {
 }
 
 export function updateHunters(dt) {
-  const map = G.map, p = G.player, L = map.L, T = threat(L);
-  if (!G.hunt) G.hunt = { t: Math.max(22, 48 - T * 2.5) };
+  // the threat is `th`: `T` is the tile enum, and a shadowing `T` made `T.FLOOR` undefined so no pack ever spawned
+  const map = G.map, p = G.player, L = map.L, th = threat(L);
+  if (!G.hunt) G.hunt = { t: Math.max(22, 48 - th * 2.5) };
   if (p.dead || G.bossActive) return;
   const busy = G.enemies.some((e) => e.active && !e.dead && !e.isBoss && Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < 12);
   G.hunt.t -= busy ? dt * 0.25 : dt;
   if (G.hunt.t > 0) return;
-  G.hunt.t = Math.max(18, rand(38, 58) - T * 2.5);
+  G.hunt.t = Math.max(18, rand(38, 58) - th * 2.5);
   const alive = G.enemies.filter((e) => e.hunter && !e.dead).length;
   if (alive >= 6) return;
   // a spot the player can't see, 16-35 steps away along the floor
@@ -520,7 +632,7 @@ export function updateHunters(dt) {
   }
   if (!spot) return;
   const biome = foeBiomeFor(L);
-  const size = randi(2, 3) + Math.floor(T / 3);
+  const size = randi(2, 3) + Math.floor(th / 3);
   for (let i = 0; i < size; i++) {
     const x = spot.x + rand(-0.8, 0.8), z = spot.z + rand(-0.8, 0.8);
     if (!freeAt(x, z, 0.4)) continue;
@@ -1083,6 +1195,7 @@ export function spawnPickup(kind, x, z, item, quiet = false) {
       else if (it.kind === 'wand') { const w = part(GEO.cyl, toonC(0x5a3a6a), 0.03, 0.6, 0.03, 0, 0, 0); w.rotation.x = Math.PI / 2.4; g.add(w); const o = new THREE.Mesh(GEO.sphere, basicC(0xb88aff, 0.9, true)); o.scale.setScalar(0.1); o.position.set(0, 0.24, 0.12); g.add(o); }
       else if (it.kind === 'tome') { g.add(part(GEO.box, toonC(0x7a3a2a), 0.36, 0.46, 0.12, 0, 0, 0)); g.add(part(GEO.box, toonC(0xf2e6c8), 0.32, 0.42, 0.13, 0.02, 0, 0, false)); g.add(part(GEO.box, toonC(0xf2c048, 0x704a00, 0.3), 0.1, 0.1, 0.14, 0, 0, 0, false)); }
       else if (it.kind === 'crossbow') { g.add(part(GEO.box, toonC(0x6a4426), 0.08, 0.06, 0.7, 0, 0, 0)); const lb = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.03, 6, 12, Math.PI), toonC(0x9a9aa4, 0x303038, 0.3)); lb.position.z = 0.22; g.add(lb); }
+      else if (it.kind === 'shield') { const f = part(GEO.cyl, toonC(0xb02a30), 0.32, 0.05, 0.32, 0, 0, 0); f.rotation.x = Math.PI / 2.4; g.add(f); const r = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.03, 6, 20), toonC(0xc8ccd4, 0x505860, 0.3)); r.rotation.x = Math.PI / 2.4 - Math.PI / 2; g.add(r); g.add(part(GEO.sphere, toonC(0xf2c048, 0x704a00, 0.3), 0.09, 0.09, 0.09, 0, 0.03, 0.02, false)); }
       else if (it.kind === 'quiver') { const q = part(GEO.cyl, toonC(0x8a5a30), 0.13, 0.5, 0.13, 0, 0, 0); q.rotation.z = 0.5; g.add(q); for (let i = 0; i < 3; i++) g.add(part(GEO.cone, toonC(0xeae0cc), 0.06, 0.12, 0.03, -0.14 + i * 0.05, 0.28, (i - 1) * 0.05, false)); }
       else if (it.kind === 'armor') { g.add(part(GEO.box, toonC(0xa8b4c4), 0.45, 0.5, 0.25, 0, 0, 0)); }
       else { const r = new THREE.Mesh(GEO.torus, toonC(0xffd24a, 0x806000, 0.4)); r.scale.setScalar(it.kind === 'ring' ? 0.16 : 0.22); g.add(r); if (it.kind === 'amulet') { const s = new THREE.Mesh(gemGeo, toonC(0xff6ad8, 0xff6ad8, 0.4)); s.scale.setScalar(0.5); s.position.y = -0.22; g.add(s); } }
