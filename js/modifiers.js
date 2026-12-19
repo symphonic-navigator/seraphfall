@@ -167,7 +167,7 @@ function blast(x, z, r, dmg, colors, ring, src) {
   if (!p.dead && Math.hypot(p.pos.x - x, p.pos.z - z) <= r + p.r * 0.5) damagePlayer(dmg, x, z, src);
   for (const o of [...G.enemies]) {
     if (o.dead || o.isBoss) continue;
-    if (Math.hypot(o.pos.x - x, o.pos.z - z) <= r + o.r) damageEnemy(o, dmg * 1.6, 'myth', { kb: 5, fromX: x, fromZ: z, noMod: true });
+    if (Math.hypot(o.pos.x - x, o.pos.z - z) <= r + o.r) damageEnemy(o, dmg * 1.6, 'myth', { kb: 5, fromX: x, fromZ: z, noMod: true, by: 'omen', skill: src?.what || 'blast' });
   }
 }
 

@@ -1,0 +1,15 @@
+{
+  "name": "seraphfall-lab",
+  "private": true,
+  "type": "module",
+  "description": "Headless Balancing Lab runner: replays saved lab fights in Chromium and diffs them against baselines",
+  "scripts": {
+    "lab": "node run.mjs",
+    "check": "node run.mjs --check",
+    "baseline": "node run.mjs --save-baseline",
+    "diff": "node run.mjs --baseline baselines"
+  },
+  "devDependencies": {
+    "playwright": "^1.50.0"
+  }
+}

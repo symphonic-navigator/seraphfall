@@ -1,0 +1,13 @@
+{
+  "scenarios": [
+    { "name": "blade-L3-vs-cellar-elite", "character": "Blade L3 depth 4", "situation": "Depth 3 cellar elite", "seed": 1 },
+    { "name": "hunter-L3-vs-cellar-elite", "character": "Hunter L3 depth 4", "situation": "Depth 3 cellar elite", "seed": 1 },
+    { "name": "mystic-L3-vs-cellar-elite", "character": "Mystic L3 depth 4", "situation": "Depth 3 cellar elite", "seed": 1 },
+    { "name": "blade-L3-vs-volatile-horde", "character": "Blade L3 depth 4", "situation": "Volatile Dead horde", "seed": 1 },
+    { "name": "hunter-L3-vs-volatile-horde", "character": "Hunter L3 depth 4", "situation": "Volatile Dead horde", "seed": 1 },
+    { "name": "mystic-L3-vs-volatile-horde", "character": "Mystic L3 depth 4", "situation": "Volatile Dead horde", "seed": 1 },
+    { "name": "blade-L3-vs-hell-gauntlet", "character": "Blade L3 depth 4", "situation": "Depth 5 hell gauntlet", "seed": 1 },
+    { "name": "hunter-L3-vs-hell-gauntlet", "character": "Hunter L3 depth 4", "situation": "Depth 5 hell gauntlet", "seed": 1 },
+    { "name": "mystic-L3-vs-hell-gauntlet", "character": "Mystic L3 depth 4", "situation": "Depth 5 hell gauntlet", "seed": 1 }
+  ]
+}

@@ -77,16 +77,18 @@ function rollName(biome, used) {
   return `${pick(n.first)} ${pick(n.epithet)}`;
 }
 
-export function makeElite(x, z, room, L, used = new Set(), type) {
-  const biome = biomeFor(L).id;
+// opts (the Balancing Lab, lab.js): affixes (ids, instead of rolled ones), biome (the skin), name
+export function makeElite(x, z, room, L, used = new Set(), type, opts = {}) {
+  const biome = opts.biome || biomeFor(L).id;
   type = type || (() => { let t = rollEnemyType(L); if (t === 'swarmer' && Math.random() < 0.6) t = rollEnemyType(L); return t; })();
   const e = spawnEnemy(type, x, z, room, biome, L);
   const kind = e.name;
-  e.named = true; e.kind = kind; e.name = rollName(biome, used);
+  e.named = true; e.kind = kind; e.name = opts.name || rollName(biome, used);
   e.scale = ELITES.scale; e.model.group.scale.setScalar(e.scale); e.r *= ELITES.scale;
   e.hp = e.maxHp = Math.round(e.hp * ELITES.hpMul); e.dmg *= ELITES.dmgMul;
   e.xpMul = ELITES.xpMul; e.barColor = 0xc070ff; e.leash *= 0.6;
-  const keys = Object.keys(AFFIXES).sort(() => Math.random() - 0.5).slice(0, ELITES.affixes(L));
+  const keys = opts.affixes ? opts.affixes.filter((k) => AFFIXES[k]) : Object.keys(AFFIXES).sort(() => Math.random() - 0.5).slice(0, ELITES.affixes(L));
+  if (!keys.length) keys.push('mighty'); // an elite has at least one affix
   e.affixes = keys;
   for (const k of keys) AFFIXES[k].apply?.(e);
   const col = AFFIXES[keys[0]].color;
