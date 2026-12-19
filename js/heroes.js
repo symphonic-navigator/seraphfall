@@ -1,6 +1,6 @@
 // Rigged, animated player heroes (the six figures of ADR 0003): a generated mesh (Tripo multiview from the
 // approved turnaround) -> Rigify rig + the hero clip set (tools/models/anims_hero.py) -> skinned GLB as
-// base64 JSON. See docs/adr/0013-rigged-heroes.md.
+// base64 JSON. See docs/adr/0016-rigged-heroes.md.
 //
 // The hero model keeps the procedural hero's interface ({ group, body, arm, sword, bow, orb, cape,
 // setWeapons }) so js/entities.js drives it the same way; the swappable gear (sword, axe, wand, crossbow,

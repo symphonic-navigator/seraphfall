@@ -1,4 +1,4 @@
-# 0013 Rigged heroes
+# 0016 Rigged heroes
 
 Date: 2026-12-19. Status: accepted.
 

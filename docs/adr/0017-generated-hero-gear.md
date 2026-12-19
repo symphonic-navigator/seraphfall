@@ -1,10 +1,10 @@
-# 0015 Generated hero gear
+# 0017 Generated hero gear
 
 Date: 2026-12-19. Status: accepted.
 
 ## Context
 
-The rigged heroes (ADR 0013, rigged heroes) still held the procedural primitive gear: a box for a blade, a torus for a
+The rigged heroes (ADR 0016) still held the procedural primitive gear: a box for a blade, a torus for a
 bow, a cylinder for a quiver. Chris asked for real models for the weapons the heroes carry, and for the Blade's new
 shield (ADR 0013, Blade kit).
 
