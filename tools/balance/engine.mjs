@@ -33,11 +33,13 @@ import { PRESSURE, PATIENCE, pressureMove, volleyFor } from '../../js/pressure.j
 // avoid: chance that one enemy attack of that kind misses (dodge roll, stepping out, a wall in between).
 // aim: share of the player's projectiles that hit. kite: share of melee attacks a ranged hero denies by
 // keeping distance. uptime: share of melee swings that connect (positioning, chasing). secretFind: chance a crumbling wall is found and broken. healAt: life share at which
-// the heal is cast.
+// the heal is cast. block (Blade only): share of the melee blows that hit which meet a raised shield (ADR 0020);
+// perfect: share of those that are perfect blocks (parries: nothing gets through). The parry's damage bonus is
+// not modelled.
 export const SKILLS = {
-  novice:  { avoid: { melee: 0.15, slam: 0.35, ranged: 0.25, shade: 0.15, aura: 0.1, burst: 0.3, leap: 0.3 }, aim: 0.7, uptime: 0.65, kite: 0.1, orbDelay: 3, healAt: 0.35, secretFind: 0.25 },
-  average: { avoid: { melee: 0.35, slam: 0.6, ranged: 0.5, shade: 0.35, aura: 0.3, burst: 0.5, leap: 0.5 }, aim: 0.85, uptime: 0.8, kite: 0.35, orbDelay: 1.5, healAt: 0.45, secretFind: 0.5 },
-  expert:  { avoid: { melee: 0.6, slam: 0.85, ranged: 0.75, shade: 0.55, aura: 0.5, burst: 0.75, leap: 0.75 }, aim: 0.95, uptime: 0.92, kite: 0.6, orbDelay: 0.8, healAt: 0.55, secretFind: 0.85 },
+  novice:  { avoid: { melee: 0.15, slam: 0.35, ranged: 0.25, shade: 0.15, aura: 0.1, burst: 0.3, leap: 0.3 }, block: 0.1, perfect: 0.1, aim: 0.7, uptime: 0.65, kite: 0.1, orbDelay: 3, healAt: 0.35, secretFind: 0.25 },
+  average: { avoid: { melee: 0.35, slam: 0.6, ranged: 0.5, shade: 0.35, aura: 0.3, burst: 0.5, leap: 0.5 }, block: 0.3, perfect: 0.25, aim: 0.85, uptime: 0.8, kite: 0.35, orbDelay: 1.5, healAt: 0.45, secretFind: 0.5 },
+  expert:  { avoid: { melee: 0.6, slam: 0.85, ranged: 0.75, shade: 0.55, aura: 0.5, burst: 0.75, leap: 0.75 }, block: 0.5, perfect: 0.45, aim: 0.95, uptime: 0.92, kite: 0.6, orbDelay: 0.8, healAt: 0.55, secretFind: 0.85 },
 };
 // The Hunter's longer dodge roll (PLAYER.hunter.dodge): each roll opens dodge times the gap, so melee foes need
 // that much longer to close in again. Modelled as more of the kiting share: kite' = 1 - (1 - kite) / (1 + (dodge - 1) * kite),
@@ -422,7 +424,16 @@ function takeHit(e, dmg, stats, cause) {
   // so the hero faces the shooter half of the time; blocking itself is a skill the sim does not model.
   const ranged = e.def && kindOf(e) === 'ranged';
   if (ranged) p.face = Math.atan2(e.pos.x - p.pos.x, e.pos.z - p.pos.z) + (Math.random() < 0.5 ? 0 : Math.PI);
-  if (!damagePlayer(dmg, e.pos.x, e.pos.z, undefined, { ranged })) return;
+  // the Blade's block (ADR 0020): the real shieldGuard decides what gets through (mana cost, guard break, parry)
+  const sk = SKILLS[stats.skill] ?? SKILLS.average;
+  if (p.path === 'sword' && !ranged && e.def && Math.random() < sk.block) {
+    p.blocking = true; p.face = Math.atan2(e.pos.x - p.pos.x, e.pos.z - p.pos.z);
+    p.guardFresh = true; p.guardT = Math.random() < sk.perfect ? 0 : 1;
+    stats.blocks = (stats.blocks || 0) + 1;
+  }
+  const hurt = damagePlayer(dmg, e.pos.x, e.pos.z, undefined, { ranged });
+  p.blocking = false; p.guardFresh = false; p.parry = false;
+  if (!hurt) return;
   const d = stats.depth[G.level];
   d.taken += before - Math.max(0, p.hp);
   stats.fightMin = Math.min(stats.fightMin, Math.max(0, p.hp) / p.stats.maxHp);
