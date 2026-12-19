@@ -159,6 +159,12 @@ export const SKINS = {
   },
 };
 
+// Per-skin tuning on top of the role's numbers (Chris, 2026-12-19, ADR 0026): the Antlered Horror (forest
+// brute) took a level-1 Blade ~12 blows while each slam took a quarter of its life; it is the depth-1 outlier.
+export const SKIN_TUNE = {
+  forest: { brute: { hp: 0.7, dmg: 0.8 } },
+};
+
 // ---------------------------------------------------------------- threat (difficulty per depth)
 // How hard a depth fights, apart from how it looks. Recalibrated 2026-12-19 (Chris): depth 1 now fights like
 // the old depth 3 and every depth after it climbs from there. The biome split (cellar 1-2, hell 3-6,
@@ -228,7 +234,7 @@ export const LEVEL_CHOICES = {
 // ---------------------------------------------------------------- paths
 export const PATHS = {
   sword: { name: 'Blade', title: 'The Blade', color: 0xc8323c, css: '#e2475a',
-    perks: ['+30% sword and axe damage, +30 max life', 'Shield: Cleave sweeps a wide arc, Shield Charge stuns', 'Resonance: 3rd combo hit unleashes a shockwave'] },
+    perks: ['+30% sword and axe damage, +20% attack speed, +30 max life', 'Shield: Cleave sweeps a wide arc, Shield Charge stuns', 'Resonance: 3rd combo hit unleashes a shockwave'] },
   bow: { name: 'Hunter', title: 'The Hunter', color: 0x2f8a4a, css: '#46c06a',
     perks: ['+30% bow and crossbow damage', '+25% attack speed, arrows pierce, +20 max life, 50% longer dodge roll', 'Resonance: triple shot'] },
   magic: { name: 'Mystic', title: 'The Mystic', color: 0x3a6ad8, css: '#5b8cff',
@@ -534,6 +540,9 @@ export const PLAYER = {
   // the Blade's kit (ADR 0013): X = Cleave, a wide sweeping blow that hits everything in a broad arc;
   // Y = Shield Charge, a short dash shield-first that bowls foes over and stuns them
   cleave: { arc: 4.4, range: 2.7, dmg: 1.1, kb: 7.5, time: 0.38, cd: 2.5, cost: 12 },
+  // the Blade's path bonus on top of +30 % damage (Chris, 2026-12-19, ADR 0026): +20 % attack speed for
+  // sword and axe (combo, Cleave), about +20 % damage per second; it played "like wading through tar"
+  blade: { atkSpd: 0.2 },
   charge: { dist: 4.6, time: 0.26, width: 1.05, dmg: 0.9, kb: 11, stun: 1.2, eliteStun: 0.5, cd: 6, cost: 16 },
   // the Blade's shield (ADR 0020): Y raises a block at once; let go within `tap` s and it was a Shield Charge.
   // Holding blocks hits from the front (within `arc` rad of where the hero faces): `reduce` of the damage is
