@@ -29,6 +29,9 @@ only the Antlered Horror, and give the Blade about 20 % more damage per second.
 - **Antlered Horror:** a per-skin tuning table `SKIN_TUNE` (data.js) multiplies a role's life and damage for one
   biome. The forest brute gets 70 % life and 80 % damage: 183 → 128 life (about 7-8 sword hits) and a
   41 → 33 slam at depth 1. Cellar, hell and heaven brutes are unchanged.
+- **Follow-up, same evening:** Chris saw the Horror shrug off Volatile Dead blasts (about 29 damage to foes at
+  depth 1) that kill the other forest foes; at 128 life it took 4-5 of them. Life is now 50 % of a brute's:
+  92 at depth 1, three blasts or about six sword hits, a little tougher than a Hollow Woodsman (69).
 
 ## Consequences
 
