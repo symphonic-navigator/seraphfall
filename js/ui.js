@@ -88,7 +88,9 @@ export function cdSlot(id, rem, o = {}) {
 // XP (bottom, left to right), mana (left, bottom up). The ring follows the hero on screen and scales with the zoom.
 // Warnings: the bag arc turns yellow at RING.bagWarn items and red when the bag is full; the life arc pulses red
 // below RING.lowHp of maximum life (the screen-edge vignette uses the same threshold).
-export const RING = { bagWarn: 14, lowHp: 1 / 3, span: 70, r: 50, worldR: 1.45, minPx: 46, maxPx: 150 };
+// Heal call: while the heal is ready (off cooldown, mana for it) and life is below RING.healHint, the life bar
+// and the life arc flash green; below RING.healUrgent they flash faster and brighter (see healCall()).
+export const RING = { bagWarn: 14, lowHp: 1 / 3, healHint: 0.75, healUrgent: 0.5, span: 70, r: 50, worldR: 1.45, minPx: 46, maxPx: 150 };
 const RING_ARCS = { Bag: [-90 - RING.span / 2, -90 + RING.span / 2], Hp: [RING.span / 2, -RING.span / 2],
   Xp: [90 + RING.span / 2, 90 - RING.span / 2], Mp: [180 - RING.span / 2, 180 + RING.span / 2] };
 function arcPath([a0, a1]) {
@@ -103,6 +105,13 @@ function ringFill(k, f) {
   ringSt.f[k] = f;
   $('ring' + k).style.strokeDasharray = `${f.toFixed(4)} 1`;
   $('ring' + k).style.opacity = f > 0 ? 1 : 0;
+}
+// '' | 'healcall' | 'healcall urgent': the heal is ready and life is low enough that using it would pay off
+export function healCall(p = G.player) {
+  if (!p || p.hp <= 0) return '';
+  const s = p.stats, f = p.hp / s.maxHp;
+  if (f >= RING.healHint || p.healCd > 0 || p.mana < s.healCost) return '';
+  return f < RING.healUrgent ? 'healcall urgent' : 'healcall';
 }
 export function updateRing() {
   const p = G.player, el = $('ring'); if (!p || !el || !G.camera) return;
@@ -123,7 +132,7 @@ export function updateRing() {
   ringFill('Hp', hpF); ringFill('Mp', p.mana / s.maxMana); ringFill('Xp', xpProgress()); ringFill('Bag', n / max);
   const held = p.lvl === MAX_CHAR_LEVEL - 1 && p.levelUps === 0 && xpProgress() >= 0.999;
   const cls = [hpF < RING.lowHp && p.hp > 0 ? 'lowhp' : '', n >= max ? 'bagfull' : n >= RING.bagWarn ? 'bagwarn' : '',
-    held ? 'held' : '', p.levelUps > 0 ? 'ready' : ''].filter(Boolean).join(' ');
+    held ? 'held' : '', p.levelUps > 0 ? 'ready' : '', healCall(p)].filter(Boolean).join(' ');
   if (cls !== ringSt.cls) { ringSt.cls = cls; el.setAttribute('class', cls); }
   const bt = `${n}/${max}`;
   if ($('ringBagN').textContent !== bt) $('ringBagN').textContent = bt;
@@ -186,6 +195,8 @@ export function updateHud() {
     $('gazeFill').style.width = `${gv * 100}%`;
   }
   $('hud').classList.toggle('lowhp', p.hp / s.maxHp < RING.lowHp);
+  const hc = healCall(p), hb = $('hpFill').parentNode;
+  if (hb.dataset.hc !== hc) { hb.dataset.hc = hc; hb.classList.toggle('healcall', !!hc); hb.classList.toggle('urgent', hc.includes('urgent')); }
   updateRing();
 }
 export function setLevelLabel(text) { $('lvl').textContent = text; }
