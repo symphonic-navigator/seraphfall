@@ -32,8 +32,8 @@ function groupOf(id) {
   if (t === 'PRESSURE') return 'Foe moves';
   if (t === 'ELITES') return 'Elites';
   if (t === 'BOSS') return 'Archon';
-  if (['blade', 'cleave', 'charge', 'block', 'swordTime', 'swordRange', 'swordArc', 'axeTime'].includes(a) || id === 'PLAYER.healCd.sword') return 'Blade';
-  if (['hunter', 'multishot', 'bowCd', 'arrowSpeed', 'boltCd', 'boltSpeed'].includes(a) || id === 'PLAYER.healCd.bow') return 'Hunter';
+  if (['blade', 'cleave', 'charge', 'chargeX', 'block', 'swordTime', 'swordRange', 'swordArc', 'axeTime'].includes(a) || id === 'PLAYER.healCd.sword') return 'Blade';
+  if (['hunter', 'fury', 'multishot', 'bowCd', 'arrowSpeed', 'boltCd', 'boltSpeed'].includes(a) || id === 'PLAYER.healCd.bow') return 'Hunter';
   if (['mystic', 'wandSpell', 'novaCost', 'novaCd', 'novaRadius', 'novaMul', 'spellCost', 'spellBase', 'spellRadius', 'spellSpeed', 'spellCd', 'offPathSpell'].includes(a) || id === 'PLAYER.healCd.magic') return 'Mystic';
   return 'Heroes';
 }
