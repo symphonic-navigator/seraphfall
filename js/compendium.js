@@ -53,7 +53,7 @@ const CHAPTERS = [
         row(g('inv'), 'Inventory: gear, gems, jewelry, sockets.'),
         row(g('pause'), 'Pause menu, settings and this Compendium.'),
       ])}
-      <p><b>The hero ring</b> around your hero: <b style="color:var(--hp)">life</b> on the right and <b style="color:var(--mp)">mana</b> on the left (both fill from the bottom up), <b style="color:#ffd860">experience</b> below and the <b>bag</b> above (${PLAYER.bagSize} places). The bag arc turns <b style="color:#ffd24a">yellow</b> at ${RING.bagWarn} items and <b style="color:#ff3b30">red</b> when the bag is full; below ${pct(RING.lowHp)} life the life arc pulses red. Exact numbers stay in the top-left corner.</p>
+      <p><b>The hero ring</b> around your hero: <b style="color:var(--hp)">life</b> on the right and <b style="color:var(--mp)">mana</b> on the left (both fill from the bottom up), <b style="color:#ffd860">experience</b> below and the <b>bag</b> above (${PLAYER.bagSize} places for gear; gems go to the pouch, which has no limit). The bag arc turns <b style="color:#ffd24a">yellow</b> at ${RING.bagWarn} items and <b style="color:#ff3b30">red</b> when the bag is full; below ${pct(RING.lowHp)} life the life arc pulses red. Exact numbers stay in the top-left corner.</p>
       <p class="cx-note">Without the lock, attacks go where the right stick points, else a light aim assist picks the nearest enemy in the direction you move. Keyboard: , and . change music volume, M mutes all sound (also the speaker button on the title screen), F3 shows the frame rate.</p>`;
   } },
 
@@ -66,11 +66,11 @@ const CHAPTERS = [
         <li>Block: press and hold ${g('spell')} and the shield comes up at once. It stops ${pct(bl.reduce)} of every hit from the front (${Math.round(bl.arc * 2 * 180 / Math.PI)}° around where you face) for ${bl.mana} mana a hit; out of mana, the guard breaks for ${sec(bl.breakT)}. Behind the shield you move at ${pct(bl.move)} speed and turn slowly. Attacking lowers it; it comes back up while you hold.</li>
         <li>Perfect block: a hit in the first ${sec(bl.perfect)} after you raise the shield is stopped completely, and your next blow that lands (combo, Cleave or Charge) deals ${pct(bl.parryMul - 1)} more damage, as long as it lands within ${sec(bl.parryWin)} after the shield comes down.</li>
         <li>Even lowered, the shield stops ${pct(bl.ranged)} of ranged damage (shots, beams, the Archon's Hymn) from the front.</li>
-        <li>Shield Charge: tap ${g('spell')} (let go within ${sec(bl.tap)}) to rush ${ch.dist} m shield-first. Every foe in the way takes ${pct(ch.dmg)} weapon damage, is flung aside and stunned for ${sec(ch.stun)} (named elites, keybearers and crowned guardians ${sec(ch.eliteStun)}; the Archon is never stunned). You can't be hurt during the rush; a wall stops it. ${ch.cost} mana, ${sec(ch.cd)} cooldown.</li>
+        <li>Shield Charge: tap ${g('spell')} (let go within ${sec(bl.tap)}) to rush ${ch.dist} m shield-first. Every foe in the way takes ${pct(ch.dmg)} weapon damage, is flung aside and stunned for ${sec(ch.stun)} (named elites, keybearers and crowned guardians ${sec(ch.eliteStun)}; the Archon is never stunned). A stun during a wind-up interrupts the attack: the red warning vanishes and the foe waits half its cooldown after the stun. You can't be hurt during the rush; a wall stops it. ${ch.cost} mana, ${sec(ch.cd)} cooldown.</li>
         <li>No bow and no Mythic Burst.</li>`,
       bow: `<li>Main hand: ${kinds(SLOT_KINDS.main.bow)}. Off hand: ${kinds(SLOT_KINDS.off.bow)}, passive: +% bow damage and two sockets whose gems work like gems in the bow.</li>
         <li>Multishot on ${g('bow')}: a fan of ${ms.arrows} arrows at ${pct(ms.dmg)} damage each${ms.cost ? `, costs ${ms.cost} mana` : ''}, ${sec(ms.cd)} cooldown. Resonance adds two more arrows.</li>
-        <li>Snare trap on ${g('spell')}: ${TRAP.cost} mana, ${sec(TRAP.cd)} cooldown. Arms after ${sec(TRAP.arm)}, holds a foe for ${sec(TRAP.hold)} (named elites, keybearers and crowned guardians ${sec(TRAP.eliteHold)}; the Archon is immune). At most ${TRAP.max} traps at once: setting another removes the oldest. Unsprung traps vanish after ${TRAP.life} s.</li>
+        <li>Snare trap on ${g('spell')}: ${TRAP.cost} mana, ${sec(TRAP.cd)} cooldown. Arms after ${sec(TRAP.arm)}, holds a foe for ${sec(TRAP.hold)} (named elites, keybearers and crowned guardians ${sec(TRAP.eliteHold)}; the Archon is immune). A foe caught mid wind-up loses that attack. At most ${TRAP.max} traps at once: setting another removes the oldest. Unsprung traps vanish after ${TRAP.life} s.</li>
         <li>Dodge roll covers ${pct(h.dodge)} of the normal distance, but the base cooldown is ${pct(h.dodgeCd - 1)} longer. No Mythic Burst.</li>`,
       magic: `<li>Main hand: ${kinds(SLOT_KINDS.main.magic)} (bolts, sets your spell power). Off hand: ${kinds(SLOT_KINDS.off.magic)}, passive, with two sockets for spell gems.</li>
         <li>Arcane Nova on ${g('bow')}: a ring of force around you (${PLAYER.novaCost} mana). Mythic Burst on ${g('spell')} recasts quickly.</li>
@@ -115,7 +115,9 @@ const CHAPTERS = [
         row('Spellbook, quiver, shield', 'Passive off-hand items: no attack of their own. The spellbook and quiver add power to your spells or bow, the shield adds armor; gems in a shield work like gems in body armor.'),
         row('Off-path loot', 'Items of other paths still drop; sacrifice them at the altar for dust.'),
       ])}
-      <p>The inventory filter greys out what you cannot use. Only the best gear upgrade per slot type is marked; every gem counts as an upgrade until all your sockets hold stronger gems. Gem effects your path never uses don't count (see Gems).</p>`;
+      <p>The inventory filter greys out what you cannot use. Only the best gear upgrade per slot type is marked; every gem counts as an upgrade until all your sockets hold stronger gems. Gem effects your path never uses don't count (see Gems).</p>
+      <p><b>Gem pouch:</b> gems don't take bag places. The Gems tab is a sorted grid with no limit: a row per colour (and one per legendary pairing you own), a column per tier. A golden frame marks three or more that Mother Wenna can fuse right now.</p>
+      <p><b>Locking:</b> ${g('lockItem')} locks or unlocks a bag item (🔒). Locked items are never sacrificed, not even by "mark everything", and can't be dropped; locked gems can still be socketed, fused and refined. In the gem pouch a lock belongs to the cell: lock an empty cell and every such gem you find arrives locked; lock a colour's name to lock that colour at every tier.</p>`;
   } },
 
   { id: 'gems', title: 'Gems', html() {

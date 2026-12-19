@@ -4,7 +4,7 @@ import { G } from './state.js';
 import {
   rand, randi, pick, clamp, ENEMIES, SKINS, SKIN_TUNE, rollEnemyType, enemyHpMul, enemyDmgMul, PLAYER, PATHS, GEMS,
   makeWeapon, makeArmor, makeJewel, rollLoot, scaleFor, ITEM_COLOR, biomeFor, foeBiomeFor, MAX_LEVEL, RUN, lootLevel, gemPower, gemParts,
-  WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, ARCHON_LAST_WORDS, relicLevel, DIFFICULTIES, bowSlot, isPassive, isRanged, threat, bagAdd, gemStackKey,
+  WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, ARCHON_LAST_WORDS, relicLevel, DIFFICULTIES, bowSlot, isPassive, isRanged, threat, bagAdd, gearCount,
 } from './data.js';
 import { moveCircle, walkable, passable, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, W, H, T } from './dungeon.js';
 import { GEO, part, toonC, basicC, spawnParticles, addTelegraph, flashRing, slashArc, FX } from './gfx.js';
@@ -961,7 +961,10 @@ export function updateEnemies(dt) {
     // knockback
     if (!e.glide && Math.abs(e.kbx) + Math.abs(e.kbz) > 0.05) { moveCircle(e, e.kbx * dt, e.kbz * dt); e.kbx *= 0.84; e.kbz *= 0.84; }
     if (e.gap && !p.dead && (e.gap.phase === 'air' || !(e.snareT > 0))) updatePressure(e, dt, damagePlayer); // pounce, rush, leap (pressure.js)
-    else if (e.snareT > 0) { e.snareT -= dt; e.face += Math.sin(G.time * 30) * 0.02; if (e.gap) endPressure(e, false); } // held by the Hunter's trap: no moving, no attacking
+    else if (e.snareT > 0) { // stunned by the Shield Charge or held by the Hunter's trap: no moving, no attacking
+      e.snareT -= dt; e.face += Math.sin(G.time * 30) * 0.02; if (e.gap) endPressure(e, false);
+      if (e.state === 'windup') interruptAttack(e);
+    }
     else if (e.glide && !p.dead) updateGlide(e, dt);
     else if (e.active && !p.dead) aiStep(e, dt);
     else if (!p.dead) idleStep(e, dt);
@@ -1112,6 +1115,17 @@ function aiStep(e, dt) {
     }
     if (d <= def.range && los && e.cd <= 0) { e.state = 'windup'; e.t = def.windup; }
   }
+}
+
+// A stun or snare during a wind-up breaks the attack (ADR 0027): the red telegraph goes, nothing lands later,
+// and the foe has to wind up again after half its cooldown. Before this the attack only paused and struck,
+// unannounced, the moment the hold ended.
+function interruptAttack(e) {
+  if (e.telegraph) { e.telegraph.dead = true; e.telegraph = null; }
+  e.state = 'chase'; e.t = 0; e.slamAt = null;
+  e.cd = Math.max(e.cd, (e.snareT || 0) + (e.def?.cd ?? 1) * 0.5); // half a cooldown after the stun ends
+  if (e.model?.body) e.model.body.rotation.x = 0;
+  dmgNum(e.pos, 'Interrupted', '#ffd860', true);
 }
 
 function strike(e, d, toP) {
@@ -1392,7 +1406,8 @@ export function updatePickups(dt) {
     else if (pk.kind === 'key') { G.keyHeld = true; toast('You found the key! Find the sealed gate.', 'gold'); sfx('key'); }
     else {
       // pickupToast first: it compares against the bag as it was (a gem joining a stack is still news)
-      if (p.bag.length >= PLAYER.bagSize && !(pk.item.kind === 'gem' && p.bag.some((b) => b.kind === 'gem' && gemStackKey(b) === gemStackKey(pk.item)))) {
+      // gems go to the pouch, which has no limit (ADR 0031)
+      if (pk.item.kind !== 'gem' && gearCount(p.bag) >= PLAYER.bagSize) {
         taken = false; if (!pk.warned) { toast('Bag is full — open the inventory to discard'); pk.warned = true; }
       } else { pickupToast(pk.item); bagAdd(p.bag, pk.item, PLAYER.bagSize); sfx('pickup'); onInventoryChanged(); }
     }

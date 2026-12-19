@@ -1,7 +1,7 @@
 // HUD, floating damage numbers, toasts, minimap, inventory and menu screens.
 import * as THREE from 'three';
 import { G } from './state.js';
-import { HEROES, HERO_ORDER, heroName, GEMS, PATHS, SCHOOL_NAME, PLAYER, GEM_TIERS, RUN, MAX_LEVEL, MAX_CHAR_LEVEL, TRAP, TOWN } from './data.js';
+import { HEROES, HERO_ORDER, heroName, GEMS, PATHS, SCHOOL_NAME, PLAYER, GEM_TIERS, RUN, MAX_LEVEL, MAX_CHAR_LEVEL, TRAP, TOWN, gearCount } from './data.js';
 import { computeStats, spellDamage, weaponDamage, xpProgress } from './entities.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
@@ -88,7 +88,9 @@ export function cdSlot(id, rem, o = {}) {
 // XP (bottom, left to right), mana (left, bottom up). The ring follows the hero on screen and scales with the zoom.
 // Warnings: the bag arc turns yellow at RING.bagWarn items and red when the bag is full; the life arc pulses red
 // below RING.lowHp of maximum life (the screen-edge vignette uses the same threshold).
-export const RING = { bagWarn: 14, lowHp: 1 / 3, span: 70, r: 50, worldR: 1.45, minPx: 46, maxPx: 150 };
+// Heal call: while the heal is ready (off cooldown, mana for it) and life is below RING.healHint, the life bar
+// and the life arc flash green; below RING.healUrgent they flash faster and brighter (see healCall()).
+export const RING = { bagWarn: 14, lowHp: 1 / 3, healHint: 0.75, healUrgent: 0.5, span: 70, r: 50, worldR: 1.45, minPx: 46, maxPx: 150 };
 const RING_ARCS = { Bag: [-90 - RING.span / 2, -90 + RING.span / 2], Hp: [RING.span / 2, -RING.span / 2],
   Xp: [90 + RING.span / 2, 90 - RING.span / 2], Mp: [180 - RING.span / 2, 180 + RING.span / 2] };
 function arcPath([a0, a1]) {
@@ -103,6 +105,13 @@ function ringFill(k, f) {
   ringSt.f[k] = f;
   $('ring' + k).style.strokeDasharray = `${f.toFixed(4)} 1`;
   $('ring' + k).style.opacity = f > 0 ? 1 : 0;
+}
+// '' | 'healcall' | 'healcall urgent': the heal is ready and life is low enough that using it would pay off
+export function healCall(p = G.player) {
+  if (!p || p.hp <= 0) return '';
+  const s = p.stats, f = p.hp / s.maxHp;
+  if (f >= RING.healHint || p.healCd > 0 || p.mana < s.healCost) return '';
+  return f < RING.healUrgent ? 'healcall urgent' : 'healcall';
 }
 export function updateRing() {
   const p = G.player, el = $('ring'); if (!p || !el || !G.camera) return;
@@ -119,11 +128,11 @@ export function updateRing() {
   const sc = px / RING.r;
   el.style.transform = `translate(${(cx - 60 * sc).toFixed(1)}px,${(cy - 60 * sc).toFixed(1)}px) scale(${sc.toFixed(3)})`;
   el.style.transformOrigin = '0 0';
-  const s = p.stats, hpF = p.hp / s.maxHp, n = p.bag.length, max = PLAYER.bagSize;
+  const s = p.stats, hpF = p.hp / s.maxHp, n = gearCount(p.bag), max = PLAYER.bagSize;
   ringFill('Hp', hpF); ringFill('Mp', p.mana / s.maxMana); ringFill('Xp', xpProgress()); ringFill('Bag', n / max);
   const held = p.lvl === MAX_CHAR_LEVEL - 1 && p.levelUps === 0 && xpProgress() >= 0.999;
   const cls = [hpF < RING.lowHp && p.hp > 0 ? 'lowhp' : '', n >= max ? 'bagfull' : n >= RING.bagWarn ? 'bagwarn' : '',
-    held ? 'held' : '', p.levelUps > 0 ? 'ready' : ''].filter(Boolean).join(' ');
+    held ? 'held' : '', p.levelUps > 0 ? 'ready' : '', healCall(p)].filter(Boolean).join(' ');
   if (cls !== ringSt.cls) { ringSt.cls = cls; el.setAttribute('class', cls); }
   const bt = `${n}/${max}`;
   if ($('ringBagN').textContent !== bt) $('ringBagN').textContent = bt;
@@ -186,16 +195,18 @@ export function updateHud() {
     $('gazeFill').style.width = `${gv * 100}%`;
   }
   $('hud').classList.toggle('lowhp', p.hp / s.maxHp < RING.lowHp);
+  const hc = healCall(p), hb = $('hpFill').parentNode;
+  if (hb.dataset.hc !== hc) { hb.dataset.hc = hc; hb.classList.toggle('healcall', !!hc); hb.classList.toggle('urgent', hc.includes('urgent')); }
   updateRing();
 }
 export function setLevelLabel(text) { $('lvl').textContent = text; }
 
 const GLYPHS = {
-  pad: { attack: 'A', bow: 'X', spell: 'Y', heal: 'LB', portal: 'RB', dodge: 'B', lock: 'LT', inv: 'View', pause: 'Menu', confirm: 'A', discard: 'X', back: 'B', tabL: 'LB', tabR: 'RB', nav: '✚' },
-  kb: { attack: 'J', bow: 'K', spell: 'L', heal: 'H', portal: 'T', dodge: 'Space', lock: 'F', inv: 'I', pause: 'Esc', confirm: 'Enter', discard: 'X', back: 'Esc', tabL: 'Q', tabR: 'E', nav: 'Arrows' },
+  pad: { attack: 'A', bow: 'X', spell: 'Y', heal: 'LB', portal: 'RB', dodge: 'B', lock: 'LT', inv: 'View', pause: 'Menu', confirm: 'A', discard: 'X', back: 'B', tabL: 'LB', tabR: 'RB', nav: '✚', lockItem: 'Y' },
+  kb: { attack: 'J', bow: 'K', spell: 'L', heal: 'H', portal: 'T', dodge: 'Space', lock: 'F', inv: 'I', pause: 'Esc', confirm: 'Enter', discard: 'X', back: 'Esc', tabL: 'Q', tabR: 'E', nav: 'Arrows', lockItem: 'R' },
 };
 let lastDev = null;
-const GMAP = { confirm: 'attack', discard: 'bow', back: 'dodge', tabL: 'heal', tabR: 'heal', nav: 'heal', portal: 'heal', lock: 'heal' };
+const GMAP = { confirm: 'attack', discard: 'bow', back: 'dodge', tabL: 'heal', tabR: 'heal', nav: 'heal', portal: 'heal', lock: 'heal', lockItem: 'spell' };
 export function glyph(name) {
   const dev = In.lastDevice === 'pad' ? 'pad' : 'kb';
   return `<span data-glyph="${name}" class="glyph g-${dev === 'pad' ? (GMAP[name] || name) : 'kb'}">${GLYPHS[dev][name]}</span>`;

@@ -2,7 +2,8 @@
 // items outside the chosen category, spatial d-pad navigation
 // and context-sensitive button hints.
 import { G } from './state.js';
-import { GEMS, PATHS, PLAYER, GEM_NUMERALS, GEM_TIERS, WEAPONS, isWeapon, canEquip, gemPower, gemScore, gemEffect, gemName, gemSwapDelta, LEGENDARY, RUN, XP_TABLE, MAX_CHAR_LEVEL, slotOf, isPassive, isRanged, gemValue, gemUseful, gemParts, deadStat, stackCount, takeOneGem, TOWN, refineCost } from './data.js';
+import { GEMS, PATHS, PLAYER, GEM_NUMERALS, GEM_TIERS, WEAPONS, isWeapon, canEquip, gemPower, gemScore, gemEffect, gemName, gemSwapDelta, LEGENDARY, RUN, XP_TABLE, MAX_CHAR_LEVEL, slotOf, isPassive, isRanged, gemValue, gemUseful, gemParts, deadStat, stackCount, takeOneGem, TOWN, refineCost, gearCount, gemKind, canFuse } from './data.js';
+import { syncGemLocks, pouchRows, pouchTiers, stackAt, cellKeyOf, cellLocked, rowLocked, toggleCellLock, toggleRowLock, kindName, cellName, ghostGem, isLegendaryKind } from './pouch.js';
 import { computeStats, spellDamage, weaponDamage, weaponSpeed, dropItem } from './entities.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
@@ -29,8 +30,13 @@ const FILTERS = [
   { label: 'Weapons', test: (it) => isWeapon(it) },
   { label: 'Armor', test: (it) => it.kind === 'armor' },
   { label: 'Jewelry', test: (it) => it.kind === 'ring' || it.kind === 'amulet' },
-  { label: 'Gems', test: (it) => it.kind === 'gem' },
+  // the gem pouch (ADR 0031): its own tab, a sorted grid instead of the bag
+  { label: 'Gems', pouch: true, test: (it) => it.kind === 'gem' },
 ];
+const POUCH = FILTERS.findIndex((f) => f.pouch);
+const inPouch = () => S.filter === POUCH;
+// the bag's gear (gems live in the pouch and never take a bag place)
+const gearBag = () => G.player.bag.filter((it) => it.kind !== 'gem');
 // every socket the player currently has, in paper-doll order
 const ROMAN = ['I', 'II', 'III'];
 function sockets() {
@@ -198,34 +204,54 @@ export function deltaLine(it) {
 }
 
 // ---------------------------------------------------------------- open / close
-export function onInventoryChanged() { if (G.mode === 'inv') renderInventory(); updateBagBadge(); }
-export function updateBagBadge() { const p = G.player; $('bagCount').textContent = p ? `${p.bag.length}/${PLAYER.bagSize}` : ''; }
+export function onInventoryChanged() { syncGemLocks(); if (G.mode === 'inv') renderInventory(); updateBagBadge(); }
+export function updateBagBadge() { const p = G.player; $('bagCount').textContent = p ? `${gearCount(p.bag)}/${PLAYER.bagSize}` : ''; }
 
 export function openInventory() {
   G.mode = 'inv'; S.mode = 'browse'; S.pending = null;
-  const first = matchingBag()[0];
-  S.focus = first ? `bag:${first.id}` : 'slot:armor';
+  syncGemLocks();
+  if (inPouch()) S.focus = firstPouchKey();
+  else { const first = matchingBag()[0]; S.focus = first ? `bag:${first.id}` : 'slot:armor'; }
   $('inv').classList.add('show'); renderInventory(); sfx('menu');
 }
 export function closeInventory() { G.mode = 'play'; $('inv').classList.remove('show'); sfx('menu'); }
 
 // The whole bag is always shown; the filter only greys out (and locks) items outside its category.
-const matchingBag = () => G.player.bag.filter(FILTERS[S.filter].test);
+const matchingBag = () => gearBag().filter(FILTERS[S.filter].test);
+// the pouch cell to start on: the first stack the hero owns, else the first cell
+function firstPouchKey() {
+  const st = pouchRows().flatMap((k) => pouchTiers().map((t) => stackAt(k, t))).find(Boolean);
+  return st ? cellKeyOf(st) : `gem:${pouchRows()[0]}:1`;
+}
 // after a filter change: keep the focused item if it still matches, else jump to the first match
 function refocusBag() {
+  if (inPouch()) { if (!S.focus.startsWith('gem')) S.focus = firstPouchKey(); return; }
+  if (S.focus.startsWith('gem')) S.focus = 'empty:0';
   if (!S.focus.startsWith('bag:') && !S.focus.startsWith('empty:')) return;
   const cur = S.focus.startsWith('bag:') ? G.player.bag.find((x) => x.id === +S.focus.slice(4)) : null;
   if (cur && FILTERS[S.filter].test(cur)) return;
   const first = matchingBag()[0];
-  S.focus = first ? `bag:${first.id}` : `empty:${G.player.bag.length < PLAYER.bagSize ? G.player.bag.length : 0}`;
+  const n = gearCount(G.player.bag);
+  S.focus = first ? `bag:${first.id}` : `empty:${n < PLAYER.bagSize ? n : 0}`;
 }
 
 // ---------------------------------------------------------------- rendering
 export function icon(it, big) {
   if (!it) return '';
   if (it.kind === 'gem') return `<span class="ic gem t${it.t}${it.gem2 ? ' leg' : ''}${big ? ' big' : ''}" style="${gemStyle(it)}"></span>`;
+  const src = ICON_ART[it.kind]?.(it);
+  if (src) return `<span class="ic pic ${it.kind}${big ? ' big' : ''}" style="background-image:url(assets/icons/${src}.webp)"></span>`;
   return `<span class="ic ${it.kind}${big ? ' big' : ''}"></span>`;
 }
+// Painted item icons (assets/icons, made by tools/icons/make_icons.py, ADR 0029).
+// Jewelry has one picture per school so a ring of the Blade reads differently from one of the Mystic.
+const one = (name) => () => name;
+const ICON_ART = {
+  sword: one('sword'), axe: one('axe'), wand: one('wand'), bow: one('bow'), crossbow: one('crossbow'),
+  tome: one('tome'), quiver: one('quiver'), shield: one('shield'), armor: one('armor'),
+  ring: (it) => `ring_${it.school in PATHS ? it.school : 'sword'}`,
+  amulet: (it) => `amulet_${it.school in PATHS ? it.school : 'sword'}`,
+};
 function mainStat(it) {
   if (!it) return '';
   if (it.kind === 'shield') return `${it.armor}`;
@@ -246,7 +272,7 @@ export function renderInventory() {
   const p = G.player, e = p.eq, s = p.stats;
   // filter tabs
   $('filters').innerHTML = glyph('tabL') + FILTERS.map((f, i) => {
-    const n = p.bag.filter(f.test).length;
+    const n = f.pouch ? p.bag.reduce((a, it) => a + (it.kind === 'gem' ? stackCount(it) : 0), 0) : gearBag().filter(f.test).length;
     return `<span class="flt ${i === S.filter ? 'on' : ''}" data-f="${i}">${f.label}<small>${n}</small></span>`;
   }).join('') + glyph('tabR');
 
@@ -267,20 +293,25 @@ export function renderInventory() {
   }).join('') + Object.entries(GEM_NODES).map(([k, n]) =>
     `<div class="gnode" style="left:${n.x}%;top:${n.y}%">${e[k].gems.map((g, i) => gemDiamond(g, `sock:${k}:${i}`, isTarget('sock:') ? 'target' : '')).join('')}</div>`).join('');
 
-  // bag grid (always 16 cells, every item in bag order; the filter greys out what doesn't fit)
-  const test = FILTERS[S.filter].test, ups = bagUpgrades();
+  // bag grid (always 16 cells, every piece of gear in bag order; the filter greys out what doesn't fit)
+  // or, on the Gems tab, the sorted gem pouch
+  const test = FILTERS[S.filter].test, ups = bagUpgrades(), gear = gearBag();
+  $('bagGrid').hidden = inPouch(); $('gemGrid').hidden = !inPouch();
+  if (inPouch()) renderPouch(ups);
   let cells = '';
-  for (let i = 0; i < PLAYER.bagSize; i++) {
-    const it = p.bag[i];
+  for (let i = 0; i < PLAYER.bagSize && !inPouch(); i++) {
+    const it = gear[i];
     if (!it) { cells += `<div class="cell empty" data-key="empty:${i}"></div>`; continue; }
     const up = ups.has(it);
     // greyed items get a key navigable() ignores: no focus, no click, no actions
-    if (!test(it)) { cells += `<div class="cell dim" data-key="dim:${it.id}">${icon(it, true)}<b class="stat">${mainStat(it)}</b></div>`; continue; }
+    const lk = it.locked ? '<i class="lockb" title="Locked: never sacrificed or dropped">🔒</i>' : '';
+    if (!test(it)) { cells += `<div class="cell dim" data-key="dim:${it.id}">${icon(it, true)}<b class="stat">${mainStat(it)}</b>${lk}</div>`; continue; }
     const cnt = stackCount(it) > 1 ? `<i class="cnt">×${stackCount(it)}</i>` : '';
-    cells += `<div class="cell ${up ? 'up' : ''} ${offPath(it) ? 'off' : ''}" data-key="bag:${it.id}">${icon(it, true)}<b class="stat">${mainStat(it)}</b>${cnt}${up ? '<i class="upb">▲</i>' : ''}</div>`;
+    cells += `<div class="cell ${up ? 'up' : ''} ${offPath(it) ? 'off' : ''} ${it.locked ? 'locked' : ''}" data-key="bag:${it.id}">${icon(it, true)}<b class="stat">${mainStat(it)}</b>${cnt}${up ? '<i class="upb">▲</i>' : ''}${lk}</div>`;
   }
-  $('bagGrid').innerHTML = cells;
-  $('bagCount2').textContent = `${p.bag.length}/${PLAYER.bagSize}`;
+  if (!inPouch()) $('bagGrid').innerHTML = cells;
+  $('bagTitle').textContent = inPouch() ? 'Gem pouch' : 'Bag';
+  $('bagCount2').textContent = inPouch() ? 'no limit' : `${gear.length}/${PLAYER.bagSize}`;
 
   // stats
   const dr = Math.round(s.armor / (s.armor + 60) * 100);
@@ -296,15 +327,37 @@ export function renderInventory() {
 
   ensureFocus();
   document.querySelectorAll('#inv [data-key]').forEach((el) => el.classList.toggle('focus', el.dataset.key === S.focus));
-  const f = document.querySelector('#inv .focus'); if (f && f.closest('#bagGrid')) f.scrollIntoView({ block: 'nearest' });
+  const f = document.querySelector('#inv .focus'); if (f && f.closest('#bagGrid, #gemGrid')) f.scrollIntoView({ block: 'nearest' });
   renderDetail();
   renderHints();
   updateBagBadge();
 }
 
+// The gem pouch (ADR 0031): one row per gem kind (the five colours always, then each legendary pairing owned
+// or locked), one column per tier. A cell holds that kind's one stack; 3+ that Mother Wenna can fuse right now
+// get a golden frame. Row heads lock a whole colour; empty cells can be locked before the first such gem drops.
+function renderPouch(ups) {
+  const tiers = pouchTiers(), lockI = '<i class="lockb" title="Locked: never sacrificed or dropped">🔒</i>';
+  let h = `<div class="ph"></div>${tiers.map((t) => `<div class="ph">${GEM_NUMERALS[t - 1]}</div>`).join('')}`;
+  for (const gk of pouchRows()) {
+    const g0 = ghostGem(gk, 1);
+    h += `<div class="prow ${rowLocked(gk) ? 'locked' : ''} ${isLegendaryKind(gk) ? 'leg' : ''}" data-key="gemrow:${gk}"><span class="sock mini full ${g0.gem2 ? 'leg' : ''}" style="${gemStyle(g0)}"></span><span>${esc(kindName(gk))}</span>${rowLocked(gk) ? '<i>🔒</i>' : ''}</div>`;
+    for (const t of tiers) {
+      const st = stackAt(gk, t), lk = cellLocked(gk, t) ? lockI : '';
+      if (!st) { h += `<div class="cell pc none ${lk ? 'locked' : ''}" data-key="gem:${gk}:${t}">${icon(ghostGem(gk, t))}${lk}</div>`; continue; }
+      const up = ups.has(st), n = stackCount(st), fuse = canFuse(st, G.deepest);
+      h += `<div class="cell pc ${up ? 'up' : ''} ${fuse ? 'fuse' : ''} ${st.locked ? 'locked' : ''}" data-key="gem:${gk}:${t}" title="${esc(st.name)}">${icon(st)}${n > 1 ? `<i class="cnt">×${n}</i>` : ''}${up ? '<i class="upb">▲</i>' : ''}${lk}</div>`;
+    }
+  }
+  const el = $('gemGrid');
+  el.style.setProperty('--tiers', tiers.length);
+  el.innerHTML = h;
+}
+
 function ensureFocus() {
   const els = navigable();
   if (els.some((el) => el.dataset.key === S.focus)) return;
+  if (inPouch() && S.mode === 'browse') { S.focus = firstPouchKey(); return; }
   // keep position in the bag if the focused item went away (greyed cells are skipped)
   const all = [...document.querySelectorAll('#bagGrid .cell')], idx = S._lastBagIndex ?? 0;
   const live = (el) => el.dataset.key.startsWith('bag:');
@@ -317,6 +370,11 @@ function focusedThing() {
   if (k.startsWith('bag:')) { const id = +k.slice(4); return { kind: 'bag', item: p.bag.find((x) => x.id === id) }; }
   if (k.startsWith('slot:')) { const sk = k.slice(5); return { kind: 'slot', slot: sk, item: p.eq[sk] }; }
   if (k.startsWith('sock:')) { const [, sk, i] = k.split(':'); return { kind: 'sock', slot: sk, i: +i, gem: p.eq[sk].gems[+i] }; }
+  if (k.startsWith('gem:')) {
+    const [, gk, t] = k.split(':'), item = stackAt(gk, +t);
+    return item ? { kind: 'bag', item, cell: { gk, t: +t } } : { kind: 'gemcell', cell: { gk, t: +t } };
+  }
+  if (k.startsWith('gemrow:')) return { kind: 'gemrow', gk: k.slice(7) };
   return { kind: 'empty' };
 }
 
@@ -395,7 +453,16 @@ function renderDetail() {
   } else if (S.mode === 'ring') {
     const it = S.pending;
     if (f.kind === 'slot' && f.item) html = `<h4>Replace ${esc(f.item.name)}?</h4><div>${esc(it.name)} <b>+${it.power}%</b> ${delta(it.power, f.item.power, '%')}</div><div class="muted">The old ring goes back into your bag.</div>`;
-  } else if (f.kind === 'bag' && f.item) html = describe(f.item, false);
+  } else if (f.kind === 'bag' && f.item) html = describe(f.item, false) + (f.item.locked ? `<div class="lockline">🔒 Locked: it can't be sacrificed or dropped${f.item.kind === 'gem' ? `, but you can still socket and fuse it${rowLocked(gemKind(f.item)) ? `. Every ${kindName(gemKind(f.item))} is locked` : ''}` : ''}.</div>` : '');
+  else if (f.kind === 'gemcell') {
+    const { gk, t } = f.cell, lk = cellLocked(gk, t);
+    html = `<h4>${esc(cellName(gk, t))} <small>none yet</small></h4><div class="muted">${f.cell.t > 1 ? `Find one, or have Mother Wenna fuse three of tier ${GEM_NUMERALS[t - 2]}.` : 'Gems drop from enemies and chests, Corvin sells them for dust.'}</div>` +
+      (lk ? `<div class="lockline">🔒 Locked in advance: every ${esc(cellName(gk, t))} you find arrives locked.</div>` : `<div class="muted">Lock it now and every one you find arrives locked.</div>`);
+  } else if (f.kind === 'gemrow') {
+    const n = G.player.bag.reduce((a, it) => a + (it.kind === 'gem' && gemKind(it) === f.gk ? stackCount(it) : 0), 0);
+    html = `<h4>${esc(isLegendaryKind(f.gk) ? `Legendary ${kindName(f.gk)}` : kindName(f.gk))} <small>${n} in the pouch</small></h4>` +
+      (rowLocked(f.gk) ? `<div class="lockline">🔒 The whole colour is locked: every tier, also gems you don't have yet.</div>` : '<div class="muted">Lock the whole colour: every tier, also gems you don\'t have yet, stays safe from sacrifice.</div>');
+  }
   else if (f.kind === 'slot') html = f.item ? describe(f.item, true) : `<h4>${f.slot.startsWith('ring') ? 'Ring' : 'Amulet'} slot</h4><div class="muted">Empty — press the button below to see what fits.</div>`;
   else if (f.kind === 'sock') {
     const where = sockets().find((s) => s.k === f.slot && s.i === f.i)?.label ?? '';
@@ -413,8 +480,12 @@ function renderHints() {
   else {
     if (f.kind === 'bag' && f.item) {
       const it = f.item;
-      H.push(['confirm', it.kind === 'gem' ? 'Socket…' : 'Equip'], ['discard', 'Drop on floor']);
-    } else if (f.kind === 'slot') {
+      H.push(['confirm', it.kind === 'gem' ? 'Socket…' : 'Equip']);
+      if (!it.locked) H.push(['discard', 'Drop on floor']);
+      H.push(['lockItem', it.locked ? 'Unlock' : 'Lock']);
+    } else if (f.kind === 'gemcell') H.push(['lockItem', cellLocked(f.cell.gk, f.cell.t) ? 'Unlock' : 'Lock in advance']);
+    else if (f.kind === 'gemrow') H.push(['lockItem', rowLocked(f.gk) ? 'Unlock colour' : 'Lock colour']);
+    else if (f.kind === 'slot') {
       H.push(['confirm', 'Show items for this slot']);
       if (f.item && (f.slot.startsWith('ring') || f.slot === 'amulet')) H.push(['discard', 'Take off']);
     }
@@ -427,7 +498,7 @@ function renderHints() {
 function navigable() {
   if (S.mode === 'socket') return [...document.querySelectorAll('#inv [data-key^="sock:"]')];
   if (S.mode === 'ring') return [...document.querySelectorAll('#inv [data-key="slot:ring1"], #inv [data-key="slot:ring2"]')];
-  return [...document.querySelectorAll('#inv [data-key^="slot:"], #inv [data-key^="bag:"], #inv [data-key^="empty:"]')];
+  return [...document.querySelectorAll('#inv [data-key^="slot:"], #inv [data-key^="bag:"], #inv [data-key^="empty:"], #inv [data-key^="gem:"], #inv [data-key^="gemrow:"]')];
 }
 const center = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
 function moveFocus(dx, dy) {
@@ -454,6 +525,35 @@ function moveFocus(dx, dy) {
 }
 
 // ---------------------------------------------------------------- actions
+// Lock / unlock a bag item (ADR 0029): a locked item (a whole gem stack) is never sacrificed at the altar,
+// not even by "mark everything", and can't be dropped. Socketing, fusing and refining still work.
+// Gems lock by pouch cell (ADR 0031): the lock stays on the cell when the stack is used up.
+export function toggleLock(it) {
+  if (!it) return;
+  if (it.kind === 'gem') { lockCell(gemKind(it), it.t); return; }
+  if (it.locked) delete it.locked; else it.locked = true;
+  toast(it.locked ? `🔒 ${it.name} locked: safe from sacrifice` : `${it.name} unlocked`);
+  sfx('menu');
+}
+function lockCell(gk, t) {
+  const on = toggleCellLock(gk, t), name = cellName(gk, t);
+  toast(on ? `🔒 ${name} locked: safe from sacrifice${stackAt(gk, t) ? '' : ', also the ones you find later'}` : `${name} unlocked`);
+  sfx('menu');
+}
+function lockRow(gk) {
+  const on = toggleRowLock(gk);
+  toast(on ? `🔒 Every ${kindName(gk)} locked, whatever the tier` : `${kindName(gk)} unlocked`);
+  sfx('menu');
+}
+// the lock button on whatever has focus: a bag item, a pouch cell or a pouch row
+function lockFocused() {
+  const f = focusedThing();
+  if (f.kind === 'bag' && f.item) toggleLock(f.item);
+  else if (f.kind === 'gemcell') lockCell(f.cell.gk, f.cell.t);
+  else if (f.kind === 'gemrow') lockRow(f.gk);
+  else return;
+  renderInventory();
+}
 function finish(msg, kind) { computeStats(); if (msg) toast(msg, kind); sfx('confirm'); renderInventory(); }
 
 function useBagItem(it) {
@@ -497,9 +597,10 @@ function confirmAction() {
   if (S.mode === 'socket') {
     if (f.kind !== 'sock') return;
     const st = S.pending, g = takeOneGem(p.bag, st);
+    delete g.locked; // the lock guards the bag stack, not the socketed gem
     e[f.slot].gems[f.i] = g;
     S.mode = 'browse'; S.pending = null;
-    if (p.bag.includes(st)) S.focus = `bag:${st.id}`;
+    S.focus = cellKeyOf(st);
     finish(`Socketed ${g.name}`, 'gem');
     return;
   }
@@ -512,6 +613,7 @@ function confirmAction() {
     return;
   }
   if (f.kind === 'bag' && f.item) useBagItem(f.item);
+  else if (f.kind === 'gemrow') lockFocused();
   else if (f.kind === 'slot') {
     S.filter = SLOT_FILTER[f.slot];
     const first = matchingBag()[0];
@@ -524,11 +626,12 @@ function discardAction() {
   const p = G.player, f = focusedThing();
   if (S.mode !== 'browse') return;
   if (f.kind === 'bag' && f.item) {
+    if (f.item.locked) { toast(`${f.item.name} is locked. Unlock it first`); sfx('nomana'); return; }
     p.bag.splice(p.bag.indexOf(f.item), 1);
     dropItem(f.item);
     finish(`Dropped ${f.item.name} on the floor`);
   } else if (f.kind === 'slot' && f.item && (f.slot.startsWith('ring') || f.slot === 'amulet')) {
-    if (p.bag.length >= PLAYER.bagSize) { toast('Bag is full'); return; }
+    if (gearCount(p.bag) >= PLAYER.bagSize) { toast('Bag is full'); return; }
     p.bag.push(f.item); p.eq[f.slot] = null;
     finish(`Took off ${f.item.name}`);
   }
@@ -541,7 +644,7 @@ export function handleInventoryInput() {
   if (In.nav.right) moveFocus(1, 0);
   if (S.mode !== 'browse') {
     if (In.pressed.confirm) confirmAction();
-    else if (In.pressed.back || In.pressed.inv) { S.mode = 'browse'; S.focus = `bag:${S.pending.id}`; S.pending = null; sfx('menu'); renderInventory(); }
+    else if (In.pressed.back || In.pressed.inv) { S.mode = 'browse'; S.focus = S.pending.kind === 'gem' ? cellKeyOf(S.pending) : `bag:${S.pending.id}`; S.pending = null; sfx('menu'); renderInventory(); }
     return;
   }
   if (In.pressed.inv || In.pressed.back || In.pressed.pause) { closeInventory(); return; }
@@ -551,11 +654,14 @@ export function handleInventoryInput() {
   }
   if (In.pressed.confirm) confirmAction();
   else if (In.pressed.discard) discardAction();
+  else if (In.pressed.lockItem) lockFocused();
 }
 
 // mouse: click focuses, clicking the focused element acts
 addEventListener('click', (ev) => {
   if (G.mode !== 'inv') return;
+  const hint = ev.target.closest('#invHints span');
+  if (hint && /Lock|Unlock/.test(hint.textContent)) { lockFocused(); return; }
   const flt = ev.target.closest('.flt');
   if (flt) { S.filter = +flt.dataset.f; refocusBag(); sfx('menu'); renderInventory(); return; }
   const el = ev.target.closest('#inv [data-key]');
