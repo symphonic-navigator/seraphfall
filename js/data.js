@@ -302,6 +302,40 @@ export const gemParts = (gm) => (gm.gem2
 export const gemScore = (gm) => (gm ? gemParts(gm).reduce((s, [, t]) => s + t, 0) : 0);
 // effect text of a gem in a slot kind: 'w' weapon, 'a' armor, 'b' spellbook
 export const gemEffect = (gm, k) => gemParts(gm).map(([c, t]) => GEMS[c][k](t)).join(', ');
+// Gem effects a path never uses (Chris, 2026-12-19): Blade and Hunter don't need mana and cast no spells, the
+// Mystic's wand bolts ignore weapon damage. Keyed by socket kind: 'w' weapon (and quiver), 'a' armor (and
+// shield), 'b' spellbook. Such a gem still works in the socket, it just doesn't count as an upgrade.
+export const DEAD_GEMS = {
+  sword: { w: ['sapphire'], a: ['sapphire', 'amethyst'] },
+  bow: { w: ['sapphire'], a: ['sapphire', 'amethyst'] },
+  magic: { w: ['ruby'] },
+};
+export const gemUseful = (path, colour, k) => !DEAD_GEMS[path]?.[k]?.includes(colour);
+// a gem's power in one socket kind, counting only the colours the path can use there
+// a stat (GEM_STATS id) the path never uses in that socket kind: every colour giving it there is dead
+export const deadStat = (path, k, id) => Object.entries(GEM_SPEC).every(([c, g]) => !(id in g[k]) || !gemUseful(path, c, k));
+export const gemValue = (gm, path, k) => (gm ? gemParts(gm).reduce((s, [c, t]) => s + (gemUseful(path, c, k) ? t : 0), 0) : 0);
+
+// Identical gems stack in the bag (Chris, 2026-12-19): same colour(s) and tier share one bag place, `n` counts them.
+export const GEM_STACK_MAX = 99;
+export const gemStackKey = (gm) => `${[gm.gem, gm.gem2].filter(Boolean).sort().join('+')}:${gm.t}`;
+export const stackCount = (it) => it?.n || 1;
+// Put an item into a bag: a gem joins a stack of its kind first. Returns false if there is no room.
+export function bagAdd(bag, it, size) {
+  if (it.kind === 'gem') {
+    const k = gemStackKey(it);
+    const st = bag.find((b) => b !== it && b.kind === 'gem' && gemStackKey(b) === k && stackCount(b) + stackCount(it) <= GEM_STACK_MAX);
+    if (st) { st.n = stackCount(st) + stackCount(it); return true; }
+  }
+  if (bag.length >= size) return false;
+  bag.push(it); return true;
+}
+// take one gem off a bag stack: the stack itself if it was the last one, else a fresh single copy
+export function takeOneGem(bag, st) {
+  if (stackCount(st) <= 1) { bag.splice(bag.indexOf(st), 1); delete st.n; return st; }
+  st.n -= 1;
+  const one = { ...st, id: nextId() }; delete one.n; return one;
+}
 export const gemCss = (gm) => GEMS[gm.gem].css;
 // summed stats of a gem in a slot kind (both colours of a legendary gem; same stat adds up)
 export function gemStats(gm, k) {
@@ -479,6 +513,11 @@ export const TOWN = {
   //   capChance: one tier above that (the cap; Seraphic in heaven)
   //   topChance: the best dungeon tier; the rest is one tier lower
   //   legendary: chance that the gem (whatever its tier) is a two-colour legendary gem (see LEGENDARY)
+  // Gem fusion at the Altar of Chance (Chris, 2026-12-19): three identical gems of tier t become one of tier t+1,
+  // for fuse[t] dust. Deterministic, so a fusion into the top tier costs more than the Grand offering's gamble.
+  // Capped like the altar's gifts: never above one tier beyond the best gem of your deepest depth.
+  fuse: [0, 30, 130, 340],
+  fuseCount: 3,
   stakes: [
     { name: 'Small offering', cost: 40, capChance: 0, topChance: 0.25, legendary: 0.03 },
     { name: 'Generous offering', cost: 110, capChance: 0.015, topChance: 0.55, legendary: 0.08 },
@@ -486,14 +525,24 @@ export const TOWN = {
   ],
 };
 export function dustValue(it) {
-  if (it.kind === 'gem') return Math.round((TOWN.dust.gem[it.t] || 0) * (it.gem2 ? LEGENDARY.dust : 1));
+  if (it.kind === 'gem') return Math.round((TOWN.dust.gem[it.t] || 0) * (it.gem2 ? LEGENDARY.dust : 1)) * stackCount(it);
   const d = TOWN.dust[it.kind]; if (!d) return 0;
   return Math.round(d[0] + d[1] * (it.il || 1));
+}
+// highest tier the Altar of Chance grants or fuses, given the deepest depth reached this run
+export const altarGemCap = (deepest) => Math.min(MAX_GEM_TIER, dropTierFor(deepest) + 1);
+// can this bag stack be fused right now? (enough gems, below the cap)
+export const canFuse = (it, deepest) => it.kind === 'gem' && stackCount(it) >= TOWN.fuseCount && it.t < altarGemCap(deepest);
+// the gem three of `st` fuse into: same colour(s), one tier higher
+export function fusedGem(st) {
+  const t = st.t + 1;
+  const name = st.gem2 ? `Legendary ${GEM_TIERS[t - 1]} ${GEMS[st.gem].name}-${GEMS[st.gem2].name}` : `${GEM_TIERS[t - 1]} ${GEMS[st.gem].name}`;
+  return { id: nextId(), kind: 'gem', gem: st.gem, ...(st.gem2 ? { gem2: st.gem2, legendary: true } : {}), t, il: st.il, name };
 }
 // Roll a gem tier for a stake. `deepest` = deepest depth reached this run.
 export function rollGambleTier(stake, deepest) {
   const top = dropTierFor(deepest);
-  const cap = Math.min(MAX_GEM_TIER, top + 1);
+  const cap = altarGemCap(deepest);
   const r = Math.random();
   if (r < stake.capChance) return cap;
   if (r < stake.capChance + stake.topChance) return top;
