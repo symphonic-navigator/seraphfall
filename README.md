@@ -30,7 +30,8 @@ Any static file server works. Click once (or press a key) to enable sound; brows
 - **Named elites:** tougher, larger enemies with a name and epithet per biome ("Grimwald the Unbowed", "Azkhar the Flayer", "Seraphiel of the Hollow Choir") and 1–3 affixes: Swift, Mighty, Stoneskin, Spellwarded, Regenerating, Searing (burning aura), Blinking (teleports next to you), Volatile (bursts into a ring of bolts on death) and Packleader (brings a pack). Their name plate shows the affixes; they drop 1–2 items rolled one depth deeper. A few also roam the main halls from depth 2 on (purple on the minimap).
 - **Secret rooms:** now and then a wall is crumbling: look for cracks and trickling dust. Break it with the sword (3 hits, the combo finisher counts double), arrows or one Mythic Burst to find a hidden chamber with a chest, an extra item and magic dust. In heaven, a secret chamber is a sanctuary the corruption never reached.
 - **Living enemies:** 5 archetypes reskinned per biome, tuned tougher, harder-hitting and faster than in early builds. They wander, see and hear you and alert their friends. Patrols move between rooms, and hunting packs come for you if you linger.
-- **Boss:** The Fallen Archon, with 3 phases of bullet rings, spirals, ground strikes, charges and summons.
+- **End boss: The Fallen Archon**, with its own battle theme. Form one has 3 phases of bullet rings, spirals, ground strikes, charges and summons, and from phase 2 on fans of light lances and a cross of judgement centred on you. When the Archon falls, the corruption tears free: **the Archon Unbound** rises with fresh life, faster patterns, double crosses and the **eclipse** (rings of void orbs with one gap to slip through), while the void closes in from the walls of the sanctum and burns anyone it touches.
+- **Difficulty tiers:** beating the Archon unlocks **Nightmare**, beating it on Nightmare unlocks **Judgement** (kept in this browser). On the win screen your hero can **ascend** into the next tier with all gear, levels and dust and starts again at depth 1, or you begin anew and pick the tier on the path screen (d-pad up/down). Harder tiers bring tougher, faster and more numerous enemies, a stronger Archon and loot rolled at a higher item level. Seraphic gems drop in the dungeon there (Nightmare 12 %, Judgement 25 % of deep Perfect drops) and **awaken**: one tier stronger on Nightmare, two on Judgement. On Normal they lie dormant. Tuning lives in `DIFFICULTIES` and `BOSS`.
 - **Town (Emberhold):** open a town portal anywhere it is safe. Stand still for 3 seconds; taking damage, moving or attacking breaks it, and it won't open while enemies are hunting you nearby. The depth stays exactly as you left it, and the portal stays open until you go deeper.
   - **Fountain of Renewal:** refills life and mana, once per depth.
   - **Altar of Sacrifice:** give up unwanted items for magic dust (✦). Gems are worth the most.
@@ -80,7 +81,7 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `js/inventory.js` | Paper-doll inventory with sockets and filters |
 | `js/modifiers.js` | Omens: the random per-depth modifiers, their hooks and HUD chips |
 | `js/town.js` | Town hub: layout and props, fountain, Altar of Sacrifice and Altar of Chance |
-| `js/data.js` | All tuning: biomes, enemies, XP and level-up choices, weapons, items, gems, paths |
+| `js/data.js` | All tuning (difficulty tiers in `DIFFICULTIES`): biomes, enemies, XP and level-up choices, weapons, items, gems, paths |
 | `js/textures.js` | Biome floor/wall textures, world-space UVs, flat-colour fallback |
 | `js/ui.js`, `gfx.js`, `models.js`, `input.js`, `audio.js`, `state.js` | HUD, rendering helpers, primitive models, input, audio, shared state |
 | `music/`, `sfx/` | Audio |
@@ -93,13 +94,13 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 
 ## Debugging
 
-`F2` opens the debug menu: restore life, god mode, gain 500 XP, jump to any depth, give key, spawn loot, give 500 magic dust, open a town portal, kill all enemies, reroll the depth's omens and reveal the map. In the console, `window.__dbg` (`god()`, `goto(n)`, `xp(n)`, `loot()`, `killRoom()`, `key()`, `tp(x, z)`, `town()`, `dust(n)`, `mods('volatile', 'darkness')`, `elite()` (named elite next to you), `secrets()` and `branches()` (where they are), `props()` for a chest and one of every pickup around you) and `window.__G` (game state) are available.
+`F2` opens the debug menu: restore life, god mode, gain 500 XP, jump to any depth, give key, spawn loot, give 500 magic dust, open a town portal, kill all enemies, reroll the depth's omens, reveal the map, switch the difficulty tier and wound the Archon to 1 life. In the console, `window.__dbg` (`god()`, `goto(n)`, `xp(n)`, `loot()`, `killRoom()`, `key()`, `tp(x, z)`, `town()`, `dust(n)`, `mods('volatile', 'darkness')`, `elite()` (named elite next to you), `secrets()` and `branches()` (where they are), `props()` for a chest and one of every pickup around you, `arena()` to stand at the Archon's door, `diff(i)` to set the tier, `win()` for the win screen) and `window.__G` (game state) are available.
 
 ## Credits
 
 - Design and direction: Chris Tidesson (Tidesson Communications)
 - Code: written with Claude (Anthropic)
-- Music and sound effects: generated with [ElevenLabs](https://elevenlabs.io) (town theme: ElevenLabs Music v2.5)
+- Music and sound effects: generated with [ElevenLabs](https://elevenlabs.io) (town and boss themes: ElevenLabs Music v2.5)
 - Textures and 3D props: generated with [Higgsfield](https://higgsfield.ai) (props: Nano Banana concept art, then Tripo image-to-3D)
 - Engine: [three.js](https://threejs.org) (MIT)
 
