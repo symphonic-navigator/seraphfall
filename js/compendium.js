@@ -34,7 +34,7 @@ const table = (rows) => `<table class="cx-t">${rows.join('')}</table>`;
 const CHAPTERS = [
   { id: 'controls', title: 'Controls', html() {
     const p = run();
-    const ms = PLAYER.multishot, cl = PLAYER.cleave, ch = PLAYER.charge;
+    const ms = PLAYER.multishot, cl = PLAYER.cleave, ch = PLAYER.charge, bl = PLAYER.block;
     const cols = ['sword', 'bow', 'magic'];
     const head = `<tr><th></th>${cols.map((c) => `<th class="cx-p" style="color:${PATHS[c].css}">${PATHS[c].name}${youTag(p?.path === c)}</th>`).join('')}</tr>`;
     const line = (gl, a, b, c) => `<tr><th>${g(gl)}</th><td>${a}</td><td>${b}</td><td>${c}</td></tr>`;
@@ -42,7 +42,7 @@ const CHAPTERS = [
       <table class="cx-t cx-ctl">${head}
       ${line('attack', 'Sword or axe: tap for a 3-hit combo', 'Shoot (hold to keep firing)', 'Wand bolts (hold)')}
       ${line('bow', `Cleave: ${pct(cl.dmg)} damage in a wide arc, ${cl.cost} mana, ${sec(cl.cd)} cooldown`, `Multishot: ${ms.arrows} arrows at ${pct(ms.dmg)} damage${ms.cost ? `, ${ms.cost} mana` : ''}, ${sec(ms.cd)} cooldown`, `Arcane Nova: ${PLAYER.novaCost} mana, ${sec(PLAYER.novaCd)} cooldown`)}
-      ${line('spell', `Shield Charge: ${ch.cost} mana, ${sec(ch.cd)} cooldown`, `Snare trap: ${TRAP.cost} mana, ${sec(TRAP.cd)} cooldown`, `Mythic Burst: ${PLAYER.spellCost} mana, fast recast`)}
+      ${line('spell', `Hold: block. Tap (let go within ${sec(bl.tap)}): Shield Charge, ${ch.cost} mana, ${sec(ch.cd)} cooldown`, `Snare trap: ${TRAP.cost} mana, ${sec(TRAP.cd)} cooldown`, `Mythic Burst: ${PLAYER.spellCost} mana, fast recast`)}
       ${line('heal', `Heal, ${PLAYER.healCd.sword} s cooldown`, `Heal, ${PLAYER.healCd.bow} s cooldown`, `Heal, ${PLAYER.healCd.magic} s cooldown`)}
       </table>
       ${table([
@@ -58,11 +58,14 @@ const CHAPTERS = [
 
   { id: 'paths', title: 'Paths & heroes', html() {
     const p = run();
-    const ms = PLAYER.multishot, h = PLAYER.hunter, cl = PLAYER.cleave, ch = PLAYER.charge;
+    const ms = PLAYER.multishot, h = PLAYER.hunter, cl = PLAYER.cleave, ch = PLAYER.charge, bl = PLAYER.block;
     const extra = {
       sword: `<li>Main hand: ${kinds(SLOT_KINDS.main.sword)}. Off hand: ${kinds(SLOT_KINDS.off.sword)}, passive: adds armor and has two sockets whose gems work like gems in body armor.</li>
         <li>Cleave on ${g('bow')}: one heavy sweep at ${pct(cl.dmg)} weapon damage that hits every foe in a ${Math.round(cl.arc * 180 / Math.PI)}° arc up to ${cl.range} m away and throws them back. ${cl.cost} mana, ${sec(cl.cd)} cooldown.</li>
-        <li>Shield Charge on ${g('spell')}: rush ${ch.dist} m shield-first. Every foe in the way takes ${pct(ch.dmg)} weapon damage, is flung aside and stunned for ${sec(ch.stun)} (named elites, keybearers and crowned guardians ${sec(ch.eliteStun)}; the Archon is never stunned). You can't be hurt during the rush; a wall stops it. ${ch.cost} mana, ${sec(ch.cd)} cooldown.</li>
+        <li>Block: press and hold ${g('spell')} and the shield comes up at once. It stops ${pct(bl.reduce)} of every hit from the front (${Math.round(bl.arc * 2 * 180 / Math.PI)}° around where you face) for ${bl.mana} mana a hit; out of mana, the guard breaks for ${sec(bl.breakT)}. Behind the shield you move at ${pct(bl.move)} speed and turn slowly. Attacking lowers it; it comes back up while you hold.</li>
+        <li>Perfect block: a hit in the first ${sec(bl.perfect)} after you raise the shield is stopped completely, and your next blow that lands (combo, Cleave or Charge) deals ${pct(bl.parryMul - 1)} more damage, as long as it lands within ${sec(bl.parryWin)} after the shield comes down.</li>
+        <li>Even lowered, the shield stops ${pct(bl.ranged)} of ranged damage (shots, beams, the Archon's Hymn) from the front.</li>
+        <li>Shield Charge: tap ${g('spell')} (let go within ${sec(bl.tap)}) to rush ${ch.dist} m shield-first. Every foe in the way takes ${pct(ch.dmg)} weapon damage, is flung aside and stunned for ${sec(ch.stun)} (named elites, keybearers and crowned guardians ${sec(ch.eliteStun)}; the Archon is never stunned). You can't be hurt during the rush; a wall stops it. ${ch.cost} mana, ${sec(ch.cd)} cooldown.</li>
         <li>No bow and no Mythic Burst.</li>`,
       bow: `<li>Main hand: ${kinds(SLOT_KINDS.main.bow)}. Off hand: ${kinds(SLOT_KINDS.off.bow)}, passive: +% bow damage and two sockets whose gems work like gems in the bow.</li>
         <li>Multishot on ${g('bow')}: a fan of ${ms.arrows} arrows at ${pct(ms.dmg)} damage each${ms.cost ? `, costs ${ms.cost} mana` : ''}, ${sec(ms.cd)} cooldown. Resonance adds two more arrows.</li>
