@@ -16,11 +16,13 @@ import {
   updateDoors, spawnChest, spawnBoss, updateBoss, damageEnemy, spawnPickup, spawnPatrols, updateHunters,
   gainXp, applyLevelChoice, spawnEnemy,
 } from './entities.js';
+import { walkable } from './dungeon.js';
 import { poll, In, CAM_YAW } from './input.js';
 import { generateTown, buildTown, townArrival, makeTownPortal, useFountain, fountainUsed, animateTown, openAltar, handleAltarInput } from './town.js';
 import { rollModifiers, populateModifiers, applyModifierEnv, updateModifiers, modSummary, modDescriptions, setModifiers } from './modifiers.js';
 import { applyCameraFeel, updateSplats, PREFS, cycleShakePref } from './juice.js';
 import { luckState } from './upgrades.js';
+import { newSeed, seedRandom, unseedRandom, tagLevel, saveNow, tickSave, clearSave, suspendSave, loadSave, restorePlayer, restoreDepth, restoreRun } from './save.js';
 import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioState, VOL, setVol } from './audio.js';
 import {
   updateHud, updateNums, clearNums, toast, showBanner, setLevelLabel, updateGlyphs, updateMinimap,
@@ -74,9 +76,11 @@ function init() {
 
   setInventoryRenderer(renderInventory);
   renderVolumes();
-  G.mode = 'title';
   $('loading').remove();
-  show('title');
+  // a reload mid-run (e.g. a new build was published) drops the hero back where they were (save.js)
+  if (!resumeRun()) { G.mode = 'title'; show('title'); }
+  addEventListener('pagehide', () => saveNow());
+  addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
   requestAnimationFrame(loop);
 }
 
@@ -94,6 +98,7 @@ function resize() {
 // ---------------------------------------------------------------- run / level flow
 function goClassSelect() {
   unlockAudio();
+  clearSave(); // the run is over or abandoned
   for (const id of ['title', 'dead', 'win', 'pause', 'inv']) show(id, false);
   G.mode = 'class'; show('classSel'); renderClassSel(); renderDiffSel(); sfx('confirm');
   $('hud').classList.remove('show');
@@ -125,6 +130,7 @@ const winSel = { i: 0, opts: [] };
 function showWin() {
   const next = DIFFICULTIES[RUN.tier + 1];
   const fresh = next && unlockTier(RUN.tier + 1);
+  clearSave(); // a won run is not resumed; ascending starts a new save
   G.mode = 'win'; renderRunStats('winStats'); show('win'); sfx('victory'); $('hud').classList.remove('show');
   setTrack('heaven');
   $('winText').innerHTML = next
@@ -155,7 +161,7 @@ function ascend() {
   G.deepest = 1; G.fountainUsed = new Set();
   $('hud').classList.add('show');
   loadLevel(1);
-  G.mode = 'play';
+  G.mode = 'play'; saveNow();
   setTimeout(() => toast(`${RUN.diff.name}: ${RUN.diff.blurb}`, 'boss'), 2000);
 }
 
@@ -172,12 +178,65 @@ function startRun(path, hero = null) {
   G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
   G.run = { kills: 0, startTime: performance.now(), dust: 0 };
   G.deepest = 1; G.fountainUsed = new Set();
-  G.plight.color.set(PATHS[path].color).lerp(new THREE.Color(0xffffff), 0.6);
-  $('hud').classList.add('show');
-  $('pathBadge').textContent = heroName(p); delete $('skSword').dataset.k;
-  $('pathBadge').style.background = PATHS[path].css;
+  heroHud(p);
   loadLevel(1);
   G.mode = 'play';
+  saveNow();
+}
+function heroHud(p) {
+  G.plight.color.set(PATHS[p.path].color).lerp(new THREE.Color(0xffffff), 0.6);
+  $('hud').classList.add('show');
+  $('pathBadge').textContent = heroName(p); delete $('skSword').dataset.k;
+  $('pathBadge').style.background = PATHS[p.path].css;
+}
+
+// ---------------------------------------------------------------- resume after a reload (save.js)
+function resumeRun() {
+  const s = loadSave();
+  if (!s) return false;
+  suspendSave(true);
+  try {
+    diffI = Math.min(s.tier || 0, DIFFICULTIES.length - 1); setDifficulty(diffI);
+    const p = createPlayer(s.player.path);
+    p.hero = s.player.hero ?? null;
+    restorePlayer(p, s.player);
+    scene.add(p.model.group);
+    G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
+    G.run = { kills: 0, startTime: performance.now(), dust: 0 };
+    G.deepest = s.deepest || s.level; G.fountainUsed = new Set(s.fountain || []);
+    heroHud(p);
+    loadLevel(s.level, s.seed);
+    const exact = restoreDepth(s);
+    restoreRun(s, exact);
+    G.deepest = Math.max(G.deepest, s.deepest || 1);
+    if (exact) {
+      if (Array.isArray(s.mods)) { setModifiers(s.mods); applyLighting(G.biome); }
+      if (s.portal) { p.pos.set(s.portal.x, 0, s.portal.z); openPortalHere(); }
+      if (walkable(s.player.x, s.player.z)) placePlayer(s.player.x, s.player.z);
+      else { const st = G.map.rooms[G.map.start]; placePlayer(Math.floor(st.cx), Math.floor(st.cy)); }
+      G.portalArmed = false;
+      if (s.inTown && G.portal) enterTown();
+    }
+    updateMinimap(0, true); updateHud();
+    // resume paused: nothing gets a free hit while the page was reloading
+    G.mode = 'pause'; pauseSel.i = 0; renderPause(); show('pause');
+    setTimeout(() => toast(exact ? 'Run restored. Resume when you are ready.' : 'Run restored. This depth was reshaped by a new build: you start at its entrance.', 'gold'), 700);
+    suspendSave(false);
+    saveNow();
+    return true;
+  } catch (e) {
+    console.warn('[save] could not resume the saved run', e);
+    unseedRandom();
+    suspendSave(false);
+    clearSave();
+    if (G.player) { scene.remove(G.player.model.group); }
+    try { disposeLevel(); disposeGroup(G.levelGroup, G.built); } catch (e2) { /* nothing built yet */ }
+    G.player = null; G.map = null; G.levelGroup = null; G.built = null;
+    $('hud').classList.remove('show');
+    show('pause', false);
+    setTimeout(() => toast('The saved run could not be restored by this build.', 'warn'), 700);
+    return false;
+  }
 }
 
 function disposeGroup(group, built) {
@@ -258,7 +317,7 @@ function zoneTravel(fn) {
   if (G.mode !== 'play') return;
   G.mode = 'transition'; sfx('stairs'); G.channel = null;
   $('fade').classList.add('on');
-  setTimeout(() => { fn(); $('fade').classList.remove('on'); G.mode = 'play'; }, 650);
+  setTimeout(() => { fn(); $('fade').classList.remove('on'); G.mode = 'play'; saveNow(); }, 650);
 }
 function openPortalHere() {
   const p = G.player;
@@ -324,7 +383,7 @@ function townInteract() {
 const diffTag = () => (RUN.tier ? ` · ${RUN.diff.name}` : '');
 const levelLabel = () => `Depth ${G.level} · ${G.map.isBoss ? 'The Archon’s Sanctum' : G.biome.title}${diffTag()}`;
 
-function loadLevel(L) {
+function loadLevel(L, seed = newSeed()) {
   if (G.zone === 'town') {
     // leaving the town for a different depth: drop the town (it is rebuilt on the next visit)
     disposeLevel(); G.levelGroup = null; G.built = null;
@@ -334,12 +393,16 @@ function loadLevel(L) {
   G.portal = null; G.channel = null;
   disposeLevel();
   G.deepest = Math.max(G.deepest || 1, L);
+  // the depth is built from a seed, so a saved run can rebuild it exactly (save.js)
+  G.levelSeed = seed; seedRandom(seed);
   const map = generate(L);
   map.doorsOpen = false;
   G.map = map; G.level = L; G.biome = biomeFor(L);
   G._bossDark = 0; G.gaze = 0; G.keyHeld = false; G.boss = null; G.bossActive = false; G._corrK = 0; G._bossCleansed = false;
   G.revealed = new Uint8Array(W * H);
   rollModifiers(L, map.isBoss);
+  // each step gets its own stream: a step that draws a different amount (first-time caches) can't shift the next
+  seedRandom(seed + 1);
   const built = buildLevel(map);
   G.built = built; G.levelGroup = built.group; G.doors = built.doors;
   scene.add(built.group);
@@ -353,11 +416,14 @@ function loadLevel(L) {
   p.dodgeT = 0; p.atkT = 0; p.kbx = p.kbz = 0; p.iframes = 1.0;
   camTarget.copy(p.pos);
   if (b.id === 'heaven') st.cleanseT = 99;
-  spawnEnemiesForLevel();
-  spawnPatrols();
-  populateModifiers();
+  seedRandom(seed + 2); spawnEnemiesForLevel();
+  seedRandom(seed + 3); spawnPatrols();
+  seedRandom(seed + 4); populateModifiers();
   G.hunt = null;
+  seedRandom(seed + 5);
   if (map.isBoss) spawnBoss(map.rooms[map.stairs]);
+  unseedRandom();
+  tagLevel();
   computeFlow(p.pos.x, p.pos.z);
   setTrack(b.music);
   const name = map.isBoss ? 'The Archon’s Sanctum' : b.title;
@@ -369,6 +435,7 @@ function loadLevel(L) {
   if (b.id === 'heaven' && L === 7) setTimeout(() => toast('Heaven lies corrupted. Clear each hall to cleanse it.', 'gold'), 1800);
   updateMinimap(0, true);
   updateHud();
+  saveNow();
 }
 
 function nextLevel() {
@@ -480,6 +547,7 @@ function loop(now) {
     updateHud();
   }
   updateNums(G.mode === 'play' || G.mode === 'transition' ? dt : 0);
+  tickSave();
   updateBackdrop(renderer, camera, camTarget, dt);
   renderer.render(scene, camera);
 }
@@ -544,6 +612,7 @@ function updatePlay(dt) {
   // death / victory
   if (p.dead && p.deadT > 1.6) {
     G.mode = 'dead'; renderRunStats('deadStats'); show('dead'); $('hud').classList.remove('show');
+    clearSave();
   }
   if (G.boss && G.boss.dead && G.boss.deathT > (G.boss.apotheosis ? 11 : 4.2)) {
     showWin();
