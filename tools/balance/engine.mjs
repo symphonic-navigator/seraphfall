@@ -18,7 +18,7 @@ import {
 } from '../../js/data.js';
 import { generate } from '../../js/dungeon.js';
 import {
-  createPlayer, computeStats, spawnEnemiesForLevel, spawnPatrols, spawnEnemy, damageEnemy, damagePlayer,
+  createPlayer, computeStats, spawnEnemiesForLevel, spawnPatrols, spawnEnemy, damageEnemy, damagePlayer, rollInterrupt,
   weaponDamage, weaponSpeed, spellDamage, mainSwingTime, applyLevelChoice, BOSS,
 } from '../../js/entities.js';
 import { rollModifiers, populateModifiers, hasMod } from '../../js/modifiers.js';
@@ -265,6 +265,8 @@ function fight(foes, stats, opts, ambush = false) {
       let dealt = damageEnemy(e, base, type, { fromX: p.pos.x, fromZ: p.pos.z });
       const myth = src && type === 'phys' ? base * s().mythic[src] : 0;
       if (myth > 0) dealt += damageEnemy(e, myth, 'myth', { silent: true, noKb: true });
+      // a hit during a red (slam) wind-up may break it, as in the game (ADR 0034)
+      if (!e.dead && e._wind > 0 && e.def?.kind === 'slam' && rollInterrupt(e)) { e._wind = -1; e.cd = e.def.cd * 0.5; stats.interrupts = (stats.interrupts || 0) + 1; }
       if (src && s().lifesteal[src] > 0) { const h = Math.min(dealt * s().lifesteal[src], s().maxHp - p.hp); p.hp += h; stats.leech += h; }
       if (src && s().manaOnHit[src] > 0) p.mana = Math.min(s().maxMana, p.mana + s().manaOnHit[src]);
       if (!src && type === 'myth' && s().lifesteal.spell > 0) { const h = Math.min(dealt * s().lifesteal.spell, s().maxHp - p.hp); p.hp += h; stats.leech += h; }
