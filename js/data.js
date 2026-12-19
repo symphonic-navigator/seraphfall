@@ -179,7 +179,7 @@ export const PATHS = {
   sword: { name: 'Blade', title: 'The Blade', color: 0xc8323c, css: '#e2475a',
     perks: ['+30% sword damage', '+30 max life', 'Resonance: 3rd combo hit unleashes a shockwave'] },
   bow: { name: 'Hunter', title: 'The Hunter', color: 0x2f8a4a, css: '#46c06a',
-    perks: ['+80% bow damage', '+25% bow attack speed, arrows pierce, +15 max life', 'Resonance: triple shot'] },
+    perks: ['+100% bow damage', '+25% bow attack speed, arrows pierce, +20 max life', 'Resonance: triple shot'] },
   magic: { name: 'Mystic', title: 'The Mystic', color: 0x3a6ad8, css: '#5b8cff',
     perks: ['+30% mythic spell damage', '+40 max mana, faster mana regen', 'Resonance: bursts split into 3 more'] },
 };
