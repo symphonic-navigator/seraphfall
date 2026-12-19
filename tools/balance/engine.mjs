@@ -40,6 +40,9 @@ export const SKILLS = {
   novice:  { avoid: { melee: 0.15, slam: 0.35, ranged: 0.25, shade: 0.15, aura: 0.1, burst: 0.3, leap: 0.3 }, block: 0.1, perfect: 0.1, aim: 0.7, uptime: 0.65, kite: 0.1, orbDelay: 3, healAt: 0.35, secretFind: 0.25 },
   average: { avoid: { melee: 0.35, slam: 0.6, ranged: 0.5, shade: 0.35, aura: 0.3, burst: 0.5, leap: 0.5 }, block: 0.3, perfect: 0.25, aim: 0.85, uptime: 0.8, kite: 0.35, orbDelay: 1.5, healAt: 0.45, secretFind: 0.5 },
   expert:  { avoid: { melee: 0.6, slam: 0.85, ranged: 0.75, shade: 0.55, aura: 0.5, burst: 0.75, leap: 0.75 }, block: 0.5, perfect: 0.45, aim: 0.95, uptime: 0.92, kite: 0.6, orbDelay: 0.8, healAt: 0.55, secretFind: 0.85 },
+  // semi-AFK: holds attack and stands in it. No dodging (only walls and bad enemy aim miss), no kiting,
+  // no blocking, heals late, picks orbs up slowly. The yardstick for "can you play this half asleep?"
+  afk:     { avoid: { melee: 0.1, slam: 0.15, ranged: 0.15, shade: 0.1, aura: 0.05, burst: 0.1, leap: 0.1 }, block: 0, perfect: 0, aim: 0.75, uptime: 0.75, kite: 0, orbDelay: 4, healAt: 0.3, secretFind: 0.2 },
 };
 // The Hunter's longer dodge roll (PLAYER.hunter.dodge): each roll opens dodge times the gap, so melee foes need
 // that much longer to close in again. Modelled as more of the kiting share: kite' = 1 - (1 - kite) / (1 + (dodge - 1) * kite),
@@ -371,7 +374,7 @@ function fight(foes, stats, opts, ambush = false) {
         let land = false;
         if (e._land) { e._land = false; land = true; }
         else if ((e._gapT -= DT) <= 0) { e._gapT = rand(P.cd[0], P.cd[1]); land = e._gap !== 'rush' && Math.random() < kiteOf(p, sk); }
-        if (land && Math.random() >= (e._gap === 'leap' ? sk.avoid.slam : sk.avoid.leap)) takeHit(e, Math.round(e.dmg * P.dmg), stats, e.named ? 'elite' : e._gap);
+        if (land && Math.random() >= (e._gap === 'leap' ? sk.avoid.slam : sk.avoid.leap)) takeHit(e, Math.round(e.dmg * P.dmg), stats, e.named ? 'elite' : e._gap, 'gap');
       }
       // affixes that act on their own
       if (e.affixes?.includes('searing') && isMeleeKind(k)) {
@@ -395,7 +398,7 @@ function fight(foes, stats, opts, ambush = false) {
       if (vol) { // a fan of bolts: the middle one as usual, the outer ones only now and then
         if (Math.random() >= miss) {
           let n = 1; for (let i = 1; i < vol.shots; i++) if (Math.random() < VOLLEY_SIDE) n++;
-          takeHit(e, Math.round(e.dmg * vol.dmg * n), stats, e.named ? 'elite' : 'volley');
+          takeHit(e, Math.round(e.dmg * vol.dmg * n), stats, e.named ? 'elite' : 'volley', 'ranged');
         }
       } else if (Math.random() >= miss) takeHit(e, e.dmg, stats, e.named ? 'elite' : e.type);
     }
@@ -417,7 +420,7 @@ function fight(foes, stats, opts, ambush = false) {
   return stats.t - fightStart;
 }
 
-function takeHit(e, dmg, stats, cause) {
+function takeHit(e, dmg, stats, cause, kind) {
   const p = G.player;
   const before = p.hp;
   // ranged shots: the Blade's shield stops part of them from the front (ADR 0020). The sim has no facing,
@@ -435,7 +438,12 @@ function takeHit(e, dmg, stats, cause) {
   p.blocking = false; p.guardFresh = false; p.parry = false;
   if (!hurt) return;
   const d = stats.depth[G.level];
-  d.taken += before - Math.max(0, p.hp);
+  const lost = before - Math.max(0, p.hp);
+  d.taken += lost;
+  // where the damage comes from: the attack kind, or the affix/omen that caused it
+  const src = kind ?? (cause === 'searing' ? 'aura' : cause.startsWith('volatile') ? 'burst' : e.def ? kindOf(e) : 'other');
+  d.takenBy[src] = (d.takenBy[src] || 0) + lost;
+  d.bigHit = Math.max(d.bigHit, lost / p.stats.maxHp);
   stats.fightMin = Math.min(stats.fightMin, Math.max(0, p.hp) / p.stats.maxHp);
   if (p.dead) { stats.death = { depth: G.level, cause, t: stats.t, lvl: p.lvl }; }
 }
@@ -479,7 +487,7 @@ export function sheetDps(seconds = 20) {
 
 // ---------------------------------------------------------------- one depth
 function newDepthStats(L) {
-  return { L, time: 0, fightTime: 0, kills: 0, taken: 0, minHp: 1, items: 0, classUps: 0, gems: {}, legendary: 0, ttk: {}, htk: {}, xpRaw: 0, mods: [], enemies: 0, elites: 0, dps: 0, lvlIn: 0, lvlOut: 0, xpOut: 0, forged: 0, maxDry: 0 };
+  return { L, time: 0, fightTime: 0, kills: 0, taken: 0, takenBy: {}, bigHit: 0, minHp: 1, items: 0, classUps: 0, gems: {}, legendary: 0, ttk: {}, htk: {}, xpRaw: 0, mods: [], enemies: 0, elites: 0, dps: 0, lvlIn: 0, lvlOut: 0, xpOut: 0, forged: 0, maxDry: 0 };
 }
 
 function playDepth(L, stats, opts) {

@@ -41,7 +41,7 @@ P();
 P('## 1. Survival: who dies where');
 P();
 const surv = [];
-for (const path of PATHS) for (const skill of SK) {
+for (const path of PATHS) for (const skill of [...SK, 'afk']) {
   const rs = runsOf({ ...base, path, skill });
   if (!rs.length) continue;
   const deaths = rs.filter((r) => r.death);
@@ -54,7 +54,7 @@ for (const path of PATHS) for (const skill of SK) {
 }
 P(table(['Path', 'Skill', 'Runs', 'Reach the Archon', ...DEPTHS.map((L) => `† D${L}`), 'Run time', 'Killed by'], surv));
 P();
-P('"Reach the Archon" = cleared depths 1–8 up to the boss door. † D*n* = share of runs that die on depth *n*. Run time = median for survivors, incl. walking and town trips (no boss fight).');
+P('"Reach the Archon" = cleared depths 1–8 up to the boss door. *afk* = semi-AFK: holds attack, never dodges or kites, heals late (`SKILLS.afk`). † D*n* = share of runs that die on depth *n*. Run time = median for survivors, incl. walking and town trips (no boss fight).');
 P();
 
 // ---------------------------------------------------------------- 2. depth by depth
@@ -78,6 +78,26 @@ for (const path of PATHS) {
   P();
 }
 P('Sheet DPS = sustained single-target damage per second on entering the depth (no misses, no movement). Low HP p10 = the lowest life share in a fight, worst 10 % of runs. Class ups = drops that are a real upgrade (≥ 5 %) at the moment they drop. Forged = items re-forged by bad-luck protection. Dry p90 = longest stretch without a class upgrade (90th percentile).');
+
+// ---------------------------------------------------------------- 2b. where the damage comes from
+P('## 2b. Where the damage comes from');
+P();
+const SRC = ['melee', 'slam', 'gap', 'ranged', 'shade', 'aura', 'burst'];
+const srcRows = [];
+for (const path of PATHS) for (const skill of [...SK, 'afk']) {
+  const rs = runsOf({ ...base, path, skill });
+  if (!rs.length) continue;
+  const ds = rs.flatMap((r) => Object.values(r.depth));
+  const by = Object.fromEntries(SRC.map((k) => [k, sum(ds.map((d) => d.takenBy?.[k] || 0))]));
+  const all = sum(Object.values(by)) || 1;
+  const fight = sum(ds.map((d) => d.fightTime)) || 1;
+  const big = ds.map((d) => d.bigHit || 0);
+  srcRows.push([PNAME[path], skill, f1(all / fight), ...SRC.map((k) => (by[k] ? pc(by[k] / all) : '·')), pc(med(big)), pc(q(big, 0.9))]);
+  ((summary.sources ||= {})[`${path}/${skill}`] = { perSec: all / fight, share: Object.fromEntries(SRC.map((k) => [k, by[k] / all])), bigHitMed: med(big), bigHitP90: q(big, 0.9) });
+}
+P(table(['Path', 'Skill', 'Dmg taken/s', ...SRC.map((k) => k[0].toUpperCase() + k.slice(1)), 'Biggest hit (med)', 'Biggest hit p90'], srcRows));
+P();
+P('Share of all damage taken (all depths, fighting time) by attack kind: melee swings, brute slams, gap closers (leaps and dashes that land), ranged bolts and volleys, shades, burning (Searing) auras and bursts (Volatile). Biggest hit = the largest single hit in a depth as a share of max life.');
 P();
 
 // ---------------------------------------------------------------- 3. time to kill
