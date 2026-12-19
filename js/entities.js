@@ -4,7 +4,7 @@ import { G } from './state.js';
 import {
   rand, randi, pick, clamp, ENEMIES, SKINS, SKIN_TUNE, rollEnemyType, enemyHpMul, enemyDmgMul, PLAYER, PATHS, GEMS,
   makeWeapon, makeArmor, makeJewel, rollLoot, scaleFor, ITEM_COLOR, biomeFor, foeBiomeFor, MAX_LEVEL, RUN, lootLevel, gemPower, gemParts,
-  WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, ARCHON_LAST_WORDS, relicLevel, DIFFICULTIES, bowSlot, isPassive, isRanged, threat, bagAdd, gemStackKey,
+  WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, ARCHON_LAST_WORDS, relicLevel, DIFFICULTIES, bowSlot, isPassive, isRanged, threat, bagAdd, gearCount,
 } from './data.js';
 import { moveCircle, walkable, passable, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, W, H, T } from './dungeon.js';
 import { GEO, part, toonC, basicC, spawnParticles, addTelegraph, flashRing, slashArc, FX } from './gfx.js';
@@ -1377,7 +1377,8 @@ export function updatePickups(dt) {
     else if (pk.kind === 'key') { G.keyHeld = true; toast('You found the key! Find the sealed gate.', 'gold'); sfx('key'); }
     else {
       // pickupToast first: it compares against the bag as it was (a gem joining a stack is still news)
-      if (p.bag.length >= PLAYER.bagSize && !(pk.item.kind === 'gem' && p.bag.some((b) => b.kind === 'gem' && gemStackKey(b) === gemStackKey(pk.item)))) {
+      // gems go to the pouch, which has no limit (ADR 0031)
+      if (pk.item.kind !== 'gem' && gearCount(p.bag) >= PLAYER.bagSize) {
         taken = false; if (!pk.warned) { toast('Bag is full — open the inventory to discard'); pk.warned = true; }
       } else { pickupToast(pk.item); bagAdd(p.bag, pk.item, PLAYER.bagSize); sfx('pickup'); onInventoryChanged(); }
     }
