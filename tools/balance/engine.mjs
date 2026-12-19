@@ -277,7 +277,8 @@ function fight(foes, stats, opts, ambush = false) {
           }
         }
         // Multishot (X): a fan of weaker arrows whenever two or more foes are in the fight
-        if (multiT <= 0 && engaged.length >= 2) {
+        if (multiT <= 0 && engaged.length >= 2 && p.mana >= Math.round(PLAYER.multishot.cost * s().costMul) + reserve) {
+          p.mana -= Math.round(PLAYER.multishot.cost * s().costMul); stats.casts++;
           const ms = PLAYER.multishot, n = ms.arrows + (s().resonant ? 2 : 0), dmg = weaponDamage('main') * ms.dmg;
           multiT = ms.cd / s().atkSpd.main;
           for (let i = 0; i < n; i++) {
