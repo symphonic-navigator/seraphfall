@@ -13,7 +13,8 @@
 // signature no longer matches: the hero keeps everything they carry and starts that depth afresh.
 // The Archon fight itself is not saved: on the boss depth the Archon starts over.
 import { G } from './state.js';
-import { RUN, bumpId, isRanged, makeWeapon } from './data.js';
+import { RUN, bumpId, isRanged, makeWeapon, mergeGemStacks } from './data.js';
+import { syncGemLocks } from './pouch.js';
 import { computeStats, setHeroWeapons, spawnChest, spawnPickup } from './entities.js';
 
 // Save slots (ADR 0018): each slot holds exactly one run, overwritten as it goes, so several heroes can be on
@@ -122,7 +123,7 @@ function snapshot() {
     run,
     player: {
       path: p.path, hero: p.hero ?? null, hp: p.hp, mana: p.mana, lvl: p.lvl, xp: p.xp, levelUps: p.levelUps,
-      picks: p.picks, eq: p.eq, bag: p.bag, face: p.face, x: r2(pos.x), z: r2(pos.z),
+      picks: p.picks, eq: p.eq, bag: p.bag, gemLocks: p.gemLocks || [], face: p.face, x: r2(pos.x), z: r2(pos.z),
     },
     depth: depthChanges(Z, map),
   };
@@ -212,7 +213,10 @@ export function restorePlayer(p, sp) {
     p.eq.off = makeWeapon('shield', Math.max(1, old.il || 1), { roll: 1, name: 'Battered Buckler' });
     if (Array.isArray(sp.bag)) sp.bag.push(old);
   }
-  if (Array.isArray(sp.bag)) p.bag = sp.bag;
+  // gem pouch (ADR 0031): one stack per kind and tier; locks per pouch cell (older saves: stack locks move there)
+  if (Array.isArray(sp.bag)) p.bag = mergeGemStacks(sp.bag);
+  p.gemLocks = Array.isArray(sp.gemLocks) ? sp.gemLocks.filter((k) => typeof k === 'string') : [];
+  syncGemLocks();
   // item ids must stay unique: new loot continues after the highest saved id
   let top = 0;
   const seen = (it) => { if (it && typeof it.id === 'number') top = Math.max(top, it.id); };

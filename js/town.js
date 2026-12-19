@@ -12,6 +12,7 @@ import { texMat } from './textures.js';
 import { getModel } from './assets.js';
 import { makeRiggedModel, hasRig } from './rigged.js';
 import { GEMS, GEM_TIERS, TOWN, PLAYER, RUN, LEGENDARY, dustValue, rollGambleTier, dropTierFor, makeGem, makeLegendaryGem, rand, bagAdd, stackCount, takeOneGem, canFuse, fusedGem, altarGemCap, legendaryTierFor, refineCost, refineTotal, refinedGem, legendaryName, refineCap, refineUnlock } from './data.js';
+import { syncGemLocks } from './pouch.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
 import { toast, glyph } from './ui.js';
@@ -427,6 +428,7 @@ export function renderAltar() {
 
 function toggleRow() {
   const list = rows(), it = list[A.i]; if (!it) return;
+  syncGemLocks();
   if (it.all) {
     A.marked.clear();
     const ups = bagUpgrades();
@@ -439,6 +441,7 @@ function sacrifice() {
   const p = G.player;
   if (!A.marked.size) { toast('Mark the items you want to give up first'); return; }
   let total = 0;
+  syncGemLocks();
   for (const it of [...A.marked]) if (it.locked) A.marked.delete(it); // never offer a locked item (ADR 0028)
   if (!A.marked.size) { toast('Every marked item is locked'); return; }
   for (const it of A.marked) { total += dustValue(it); const i = p.bag.indexOf(it); if (i >= 0) p.bag.splice(i, 1); }

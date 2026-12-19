@@ -53,7 +53,7 @@ const CHAPTERS = [
         row(g('inv'), 'Inventory: gear, gems, jewelry, sockets.'),
         row(g('pause'), 'Pause menu, settings and this Compendium.'),
       ])}
-      <p><b>The hero ring</b> around your hero: <b style="color:var(--hp)">life</b> on the right and <b style="color:var(--mp)">mana</b> on the left (both fill from the bottom up), <b style="color:#ffd860">experience</b> below and the <b>bag</b> above (${PLAYER.bagSize} places). The bag arc turns <b style="color:#ffd24a">yellow</b> at ${RING.bagWarn} items and <b style="color:#ff3b30">red</b> when the bag is full; below ${pct(RING.lowHp)} life the life arc pulses red. Exact numbers stay in the top-left corner.</p>
+      <p><b>The hero ring</b> around your hero: <b style="color:var(--hp)">life</b> on the right and <b style="color:var(--mp)">mana</b> on the left (both fill from the bottom up), <b style="color:#ffd860">experience</b> below and the <b>bag</b> above (${PLAYER.bagSize} places for gear; gems go to the pouch, which has no limit). The bag arc turns <b style="color:#ffd24a">yellow</b> at ${RING.bagWarn} items and <b style="color:#ff3b30">red</b> when the bag is full; below ${pct(RING.lowHp)} life the life arc pulses red. Exact numbers stay in the top-left corner.</p>
       <p class="cx-note">Without the lock, attacks go where the right stick points, else a light aim assist picks the nearest enemy in the direction you move. Keyboard: , and . change music volume, M mutes all sound (also the speaker button on the title screen), F3 shows the frame rate.</p>`;
   } },
 
@@ -116,7 +116,8 @@ const CHAPTERS = [
         row('Off-path loot', 'Items of other paths still drop; sacrifice them at the altar for dust.'),
       ])}
       <p>The inventory filter greys out what you cannot use. Only the best gear upgrade per slot type is marked; every gem counts as an upgrade until all your sockets hold stronger gems. Gem effects your path never uses don't count (see Gems).</p>
-      <p><b>Locking:</b> ${g('lockItem')} locks or unlocks a bag item (🔒). Locked items are never sacrificed, not even by "mark everything", and can't be dropped; locked gems can still be socketed, fused and refined. Lock a stack while you collect three for Mother Wenna.</p>`;
+      <p><b>Gem pouch:</b> gems don't take bag places. The Gems tab is a sorted grid with no limit: a row per colour (and one per legendary pairing you own), a column per tier. A golden frame marks three or more that Mother Wenna can fuse right now.</p>
+      <p><b>Locking:</b> ${g('lockItem')} locks or unlocks a bag item (🔒). Locked items are never sacrificed, not even by "mark everything", and can't be dropped; locked gems can still be socketed, fused and refined. In the gem pouch a lock belongs to the cell: lock an empty cell and every such gem you find arrives locked; lock a colour's name to lock that colour at every tier.</p>`;
   } },
 
   { id: 'gems', title: 'Gems', html() {
