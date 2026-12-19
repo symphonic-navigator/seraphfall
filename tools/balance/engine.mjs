@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import { G } from '../../js/state.js';
 import {
   DIFFICULTIES, RUN, PLAYER, ENEMIES, MAX_LEVEL, XP_TABLE, MAX_CHAR_LEVEL, TOWN, THOROUGH, LUCK,
-  biomeFor, biomeTier, rand, randi, pick, dustValue, xpMul, rollGambleTier, makeGem, makeLegendaryGem, gemScore, enemyDmgMul, slotOf, TRAP,
+  biomeFor, biomeTier, rand, randi, pick, dustValue, xpMul, rollGambleTier, makeGem, makeLegendaryGem, legendaryTierFor, gemScore, enemyDmgMul, slotOf, TRAP,
 } from '../../js/data.js';
 import { generate } from '../../js/dungeon.js';
 import {
@@ -191,7 +191,7 @@ function townTrip(stats, why) {
   while (G.run.dust >= s.cost) {
     G.run.dust -= s.cost;
     const t = rollGambleTier(s, G.deepest);
-    const gem = Math.random() < (s.legendary || 0) ? makeLegendaryGem(G.deepest, t) : makeGem(G.deepest, t);
+    const gem = Math.random() < (s.legendary || 0) ? makeLegendaryGem(G.deepest, legendaryTierFor(G.deepest)) : makeGem(G.deepest, t);
     stats.gambles.push({ depth: G.level, t, legendary: !!gem.gem2 });
     p.bag.push(gem);
   }
