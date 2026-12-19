@@ -1,0 +1,514 @@
+{
+  "name": "hero_valkyrie",
+  "comment": "Player hero: The Valkyrie. Landmarks in metres after normalisation: height 1.82, feet on z=0, facing -Y, character's left = +X. Winged helmet, braid down the back, steel cuirass (deep breastplate to y=-0.24), black feather pauldrons, dark-blue cape hanging from the left shoulder down the back (x 0.10..0.36, y 0.08..0.24, z 0.45..1.40), mail skirt, greaves. The body is x-symmetric (the cape only adds +X behind), so .R bones are mirrored. Weapon-free mesh: the game attaches weapons to DEF-hand.R / DEF-hand.L. Clips from anims_hero.py.",
+  "source": {
+    "concept": "Higgsfield nano_banana_3 job 7d492cc5-1eba-4f24-beca-274aa6b4e0f3",
+    "mesh": "Higgsfield tripo_h3_1_multiview_to_3d job a2f4026c-9ddd-4c6e-8077-5d4523a8aa71",
+    "cost_credits": 12
+  },
+  "import_rotate_z": -90,
+  "height": 1.82,
+  "voxel": 0.014,
+  "anims": "hero",
+  "anim": {
+    "hunch": 2,
+    "arm_in": 22
+  },
+  "bones": {
+    "spine": [
+      [
+        0,
+        0.0,
+        0.94
+      ],
+      [
+        0,
+        0.0,
+        1.05
+      ]
+    ],
+    "spine.001": [
+      null,
+      [
+        0,
+        0.0,
+        1.16
+      ]
+    ],
+    "spine.002": [
+      null,
+      [
+        0,
+        0.0,
+        1.28
+      ]
+    ],
+    "spine.003": [
+      null,
+      [
+        0,
+        0.0,
+        1.41
+      ]
+    ],
+    "spine.004": [
+      null,
+      [
+        0,
+        -0.01,
+        1.51
+      ]
+    ],
+    "spine.005": [
+      null,
+      [
+        0,
+        -0.02,
+        1.57
+      ]
+    ],
+    "spine.006": [
+      null,
+      [
+        0,
+        -0.03,
+        1.8
+      ]
+    ],
+    "shoulder.L": [
+      [
+        0.04,
+        -0.01,
+        1.43
+      ],
+      [
+        0.17,
+        0.0,
+        1.42
+      ]
+    ],
+    "upper_arm.L": [
+      [
+        0.21,
+        0.0,
+        1.38
+      ],
+      [
+        0.33,
+        0.01,
+        1.11
+      ]
+    ],
+    "forearm.L": [
+      null,
+      [
+        0.44,
+        -0.06,
+        0.93
+      ]
+    ],
+    "hand.L": [
+      null,
+      [
+        0.48,
+        -0.11,
+        0.79
+      ]
+    ],
+    "breast.L": [
+      [
+        0.1,
+        -0.12,
+        1.27
+      ],
+      [
+        0.1,
+        -0.24,
+        1.27
+      ]
+    ],
+    "pelvis.L": [
+      [
+        0,
+        0.0,
+        0.94
+      ],
+      [
+        0.12,
+        -0.08,
+        1.01
+      ]
+    ],
+    "thigh.L": [
+      [
+        0.11,
+        0.0,
+        0.9
+      ],
+      [
+        0.14,
+        -0.02,
+        0.47
+      ]
+    ],
+    "shin.L": [
+      null,
+      [
+        0.165,
+        0.0,
+        0.1
+      ]
+    ],
+    "foot.L": [
+      null,
+      [
+        0.19,
+        -0.12,
+        0.03
+      ]
+    ],
+    "toe.L": [
+      null,
+      [
+        0.2,
+        -0.21,
+        0.03
+      ]
+    ],
+    "heel.02.L": [
+      [
+        0.13,
+        0.07,
+        0.0
+      ],
+      [
+        0.26,
+        0.07,
+        0.0
+      ]
+    ]
+  },
+  "rigid": [
+    {
+      "comment": "helmet wing, left",
+      "bone": "DEF-spine.006",
+      "a": [
+        0.115,
+        -0.04,
+        1.62
+      ],
+      "b": [
+        0.12,
+        0.07,
+        1.82
+      ],
+      "radius": 0.04,
+      "hard": true
+    },
+    {
+      "comment": "helmet wing, right",
+      "bone": "DEF-spine.006",
+      "a": [
+        -0.115,
+        -0.04,
+        1.62
+      ],
+      "b": [
+        -0.12,
+        0.07,
+        1.82
+      ],
+      "radius": 0.04,
+      "hard": true
+    },
+    {
+      "comment": "braid down the back rides the chest",
+      "bone": "DEF-spine.003",
+      "a": [
+        0,
+        0.12,
+        1.45
+      ],
+      "b": [
+        0,
+        0.17,
+        1.1
+      ],
+      "radius": 0.05
+    },
+    {
+      "comment": "cape z=1.40",
+      "bone": "DEF-spine.003",
+      "a": [
+        0.11,
+        0.115,
+        1.4
+      ],
+      "b": [
+        0.25,
+        0.115,
+        1.4
+      ],
+      "radius": 0.032
+    },
+    {
+      "comment": "cape z=1.34",
+      "bone": "DEF-spine.003",
+      "a": [
+        0.11,
+        0.118,
+        1.34
+      ],
+      "b": [
+        0.29,
+        0.118,
+        1.34
+      ],
+      "radius": 0.032
+    },
+    {
+      "comment": "cape z=1.28",
+      "bone": "DEF-spine.003",
+      "a": [
+        0.11,
+        0.125,
+        1.28
+      ],
+      "b": [
+        0.29,
+        0.125,
+        1.28
+      ],
+      "radius": 0.038
+    },
+    {
+      "comment": "cape z=1.22",
+      "bone": "DEF-spine.003",
+      "a": [
+        0.11,
+        0.125,
+        1.22
+      ],
+      "b": [
+        0.29,
+        0.125,
+        1.22
+      ],
+      "radius": 0.038
+    },
+    {
+      "comment": "cape z=1.16",
+      "bone": "DEF-spine.002",
+      "a": [
+        0.11,
+        0.125,
+        1.16
+      ],
+      "b": [
+        0.29,
+        0.125,
+        1.16
+      ],
+      "radius": 0.038
+    },
+    {
+      "comment": "cape z=1.10",
+      "bone": "DEF-spine.002",
+      "a": [
+        0.11,
+        0.14,
+        1.1
+      ],
+      "b": [
+        0.29,
+        0.14,
+        1.1
+      ],
+      "radius": 0.055
+    },
+    {
+      "comment": "cape z=1.04",
+      "bone": "DEF-spine.002",
+      "a": [
+        0.11,
+        0.14,
+        1.04
+      ],
+      "b": [
+        0.29,
+        0.14,
+        1.04
+      ],
+      "radius": 0.055
+    },
+    {
+      "comment": "cape z=0.98",
+      "bone": "DEF-spine.002",
+      "a": [
+        0.11,
+        0.14,
+        0.98
+      ],
+      "b": [
+        0.33,
+        0.14,
+        0.98
+      ],
+      "radius": 0.055
+    },
+    {
+      "comment": "cape z=0.92",
+      "bone": "DEF-spine.001",
+      "a": [
+        0.11,
+        0.14,
+        0.92
+      ],
+      "b": [
+        0.33,
+        0.14,
+        0.92
+      ],
+      "radius": 0.055
+    },
+    {
+      "comment": "cape z=0.86",
+      "bone": "DEF-spine.001",
+      "a": [
+        0.1,
+        0.165,
+        0.86
+      ],
+      "b": [
+        0.35,
+        0.165,
+        0.86
+      ],
+      "radius": 0.085
+    },
+    {
+      "comment": "cape z=0.80",
+      "bone": "DEF-spine",
+      "a": [
+        0.1,
+        0.165,
+        0.8
+      ],
+      "b": [
+        0.35,
+        0.165,
+        0.8
+      ],
+      "radius": 0.085
+    },
+    {
+      "comment": "cape z=0.74",
+      "bone": "DEF-spine",
+      "a": [
+        0.1,
+        0.165,
+        0.74
+      ],
+      "b": [
+        0.35,
+        0.165,
+        0.74
+      ],
+      "radius": 0.085
+    },
+    {
+      "comment": "cape z=0.68",
+      "bone": "DEF-spine",
+      "a": [
+        0.1,
+        0.165,
+        0.68
+      ],
+      "b": [
+        0.35,
+        0.165,
+        0.68
+      ],
+      "radius": 0.085
+    },
+    {
+      "comment": "cape z=0.62",
+      "bone": "DEF-spine",
+      "a": [
+        0.1,
+        0.165,
+        0.62
+      ],
+      "b": [
+        0.35,
+        0.165,
+        0.62
+      ],
+      "radius": 0.085
+    },
+    {
+      "comment": "cape z=0.56",
+      "bone": "DEF-spine",
+      "a": [
+        0.1,
+        0.165,
+        0.56
+      ],
+      "b": [
+        0.35,
+        0.165,
+        0.56
+      ],
+      "radius": 0.085
+    },
+    {
+      "comment": "cape z=0.50",
+      "bone": "DEF-spine",
+      "a": [
+        0.1,
+        0.165,
+        0.5
+      ],
+      "b": [
+        0.35,
+        0.165,
+        0.5
+      ],
+      "radius": 0.085
+    },
+    {
+      "comment": "torso flank under the arm stays with the ribcage",
+      "bone": "DEF-spine.002",
+      "a": [
+        0.14,
+        -0.02,
+        1.08
+      ],
+      "b": [
+        0.14,
+        -0.02,
+        1.3
+      ],
+      "radius": 0.055
+    },
+    {
+      "comment": "same, right side",
+      "bone": "DEF-spine.002",
+      "a": [
+        -0.14,
+        -0.02,
+        1.08
+      ],
+      "b": [
+        -0.14,
+        -0.02,
+        1.3
+      ],
+      "radius": 0.055
+    }
+  ],
+  "smooth": {
+    "repeat": 3,
+    "factor": 0.5
+  }
+}

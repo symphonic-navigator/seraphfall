@@ -1,0 +1,336 @@
+{
+  "name": "hero_archer",
+  "comment": "Player hero: The Archer. Landmarks in metres after normalisation: height 1.84, feet on z=0, facing -Y, character's left = +X. Green felt hood with a shoulder capelet, tunic, leather bracers, boots. Quiver baked on the back (top behind the right shoulder, bottom at the left of the waist) and a short sword in a scabbard on the left hip: both rigid. The game attaches the bow to DEF-hand.L. Joints measured from mesh slices of the landmarks_dump output. Clips from anims_hero.py.",
+  "source": {
+    "concept": "Higgsfield nano_banana_3 job db945fe3-ba98-4124-aab2-9f470709e7ad",
+    "mesh": "Higgsfield tripo_h3_1_multiview_to_3d job 5bd9214a-c2a9-479e-adb1-b4cedeaee8ff (multiview)",
+    "cost_credits": 12
+  },
+  "import_rotate_z": -90,
+  "height": 1.84,
+  "voxel": 0.012,
+  "anims": "hero",
+  "anim": {
+    "hunch": 2,
+    "arm_in": 20
+  },
+  "bones": {
+    "spine": [
+      [
+        0,
+        -0.02,
+        0.95
+      ],
+      [
+        0,
+        -0.02,
+        1.06
+      ]
+    ],
+    "spine.001": [
+      null,
+      [
+        0,
+        -0.02,
+        1.18
+      ]
+    ],
+    "spine.002": [
+      null,
+      [
+        0,
+        -0.02,
+        1.3
+      ]
+    ],
+    "spine.003": [
+      null,
+      [
+        0,
+        -0.02,
+        1.44
+      ]
+    ],
+    "spine.004": [
+      null,
+      [
+        0,
+        -0.03,
+        1.55
+      ]
+    ],
+    "spine.005": [
+      null,
+      [
+        0,
+        -0.04,
+        1.62
+      ]
+    ],
+    "spine.006": [
+      null,
+      [
+        0,
+        -0.07,
+        1.84
+      ]
+    ],
+    "shoulder.L": [
+      [
+        0.03,
+        -0.01,
+        1.47
+      ],
+      [
+        0.17,
+        0.0,
+        1.48
+      ]
+    ],
+    "upper_arm.L": [
+      [
+        0.21,
+        0.0,
+        1.43
+      ],
+      [
+        0.325,
+        0.0,
+        1.1
+      ]
+    ],
+    "forearm.L": [
+      null,
+      [
+        0.4,
+        -0.07,
+        0.92
+      ]
+    ],
+    "hand.L": [
+      null,
+      [
+        0.42,
+        -0.11,
+        0.78
+      ]
+    ],
+    "breast.L": [
+      [
+        0.1,
+        -0.12,
+        1.33
+      ],
+      [
+        0.1,
+        -0.22,
+        1.33
+      ]
+    ],
+    "pelvis.L": [
+      [
+        0,
+        -0.02,
+        0.95
+      ],
+      [
+        0.12,
+        -0.1,
+        1.02
+      ]
+    ],
+    "thigh.L": [
+      [
+        0.11,
+        -0.01,
+        0.91
+      ],
+      [
+        0.135,
+        -0.03,
+        0.49
+      ]
+    ],
+    "shin.L": [
+      null,
+      [
+        0.165,
+        0.0,
+        0.1
+      ]
+    ],
+    "foot.L": [
+      null,
+      [
+        0.18,
+        -0.15,
+        0.03
+      ]
+    ],
+    "toe.L": [
+      null,
+      [
+        0.185,
+        -0.23,
+        0.03
+      ]
+    ],
+    "heel.02.L": [
+      [
+        0.13,
+        0.05,
+        0.0
+      ],
+      [
+        0.24,
+        0.05,
+        0.0
+      ]
+    ]
+  },
+  "rigid": [
+    {
+      "comment": "torso flanks under the arms stay with the ribcage",
+      "bone": "DEF-spine.002",
+      "a": [
+        0.15,
+        -0.02,
+        1.08
+      ],
+      "b": [
+        0.15,
+        -0.02,
+        1.32
+      ],
+      "radius": 0.06
+    },
+    {
+      "comment": "same, right side",
+      "bone": "DEF-spine.002",
+      "a": [
+        -0.15,
+        -0.02,
+        1.08
+      ],
+      "b": [
+        -0.15,
+        -0.02,
+        1.32
+      ],
+      "radius": 0.06
+    },
+    {
+      "comment": "hood capelet over the upper back stays with the chest (heat gave it to the upper arms; tore against the quiver)",
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.11,
+        0.1,
+        1.38
+      ],
+      "b": [
+        0.11,
+        0.1,
+        1.38
+      ],
+      "radius": 0.08
+    },
+    {
+      "comment": "same, lower edge of the capelet",
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.11,
+        0.1,
+        1.24
+      ],
+      "b": [
+        0.11,
+        0.1,
+        1.24
+      ],
+      "radius": 0.08
+    },
+    {
+      "comment": "quiver, upper end with the arrow fletchings behind the right shoulder",
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.24,
+        0.21,
+        1.73
+      ],
+      "b": [
+        -0.17,
+        0.19,
+        1.5
+      ],
+      "radius": 0.08,
+      "hard": true
+    },
+    {
+      "comment": "quiver, middle",
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.17,
+        0.19,
+        1.5
+      ],
+      "b": [
+        -0.07,
+        0.16,
+        1.28
+      ],
+      "radius": 0.055,
+      "hard": true
+    },
+    {
+      "comment": "quiver, lower end at the left of the waist",
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.07,
+        0.16,
+        1.28
+      ],
+      "b": [
+        0.03,
+        0.14,
+        1.05
+      ],
+      "radius": 0.045,
+      "hard": true
+    },
+    {
+      "comment": "short sword hilt and scabbard mouth on the left hip: with the hips, not the thigh",
+      "bone": "DEF-pelvis.L",
+      "a": [
+        0.235,
+        -0.09,
+        0.97
+      ],
+      "b": [
+        0.28,
+        -0.09,
+        0.74
+      ],
+      "radius": 0.045
+    },
+    {
+      "comment": "short sword scabbard, lower part (clear of the thigh)",
+      "bone": "DEF-pelvis.L",
+      "a": [
+        0.28,
+        -0.09,
+        0.74
+      ],
+      "b": [
+        0.36,
+        -0.07,
+        0.42
+      ],
+      "radius": 0.05,
+      "hard": true
+    }
+  ],
+  "smooth": {
+    "repeat": 3,
+    "factor": 0.5
+  }
+}

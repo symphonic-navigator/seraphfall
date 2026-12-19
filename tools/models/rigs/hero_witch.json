@@ -1,0 +1,317 @@
+{
+  "name": "hero_witch",
+  "comment": "Player hero: The Witch (Mystic path). Landmarks in metres after normalisation: height 1.8, feet on z=0, facing -Y, character's left = +X. Curvy, black corset, very long black wavy hair down the back, floor-length layered skirt closed at z~0.27 over heeled boots (legs hidden: hips/knees estimated from the boots and proportions). Weapon-free mesh: the game attaches the wand/orb to the hands. Clips from anims_hero.py.",
+  "source": {
+    "concept": "Higgsfield job f7741784-fa8b-47df-a407-ebb273086238 (turnaround), grimoire edited out by job aa1a3a2d-3a89-48a9-b6e6-953a002a5ae1",
+    "mesh": "Higgsfield tripo_h3_1_image_to_3d job cf24db4c-764e-4a4d-a324-a715303f1b2b (front view; two earlier multiview tries had a face on the back of the head)",
+    "cost_credits": 36.75
+  },
+  "import_rotate_z": -90,
+  "height": 1.8,
+  "voxel": 0.02,
+  "anims": "hero",
+  "anim": {
+    "hunch": 2,
+    "arm_in": 22
+  },
+  "bones": {
+    "spine": [
+      [
+        0,
+        -0.08,
+        0.95
+      ],
+      [
+        0,
+        -0.09,
+        1.07
+      ]
+    ],
+    "spine.001": [
+      null,
+      [
+        0,
+        -0.09,
+        1.18
+      ]
+    ],
+    "spine.002": [
+      null,
+      [
+        0,
+        -0.08,
+        1.3
+      ]
+    ],
+    "spine.003": [
+      null,
+      [
+        0,
+        -0.05,
+        1.43
+      ]
+    ],
+    "spine.004": [
+      null,
+      [
+        0,
+        -0.02,
+        1.52
+      ]
+    ],
+    "spine.005": [
+      null,
+      [
+        0,
+        -0.03,
+        1.58
+      ]
+    ],
+    "spine.006": [
+      null,
+      [
+        0,
+        -0.05,
+        1.8
+      ]
+    ],
+    "shoulder.L": [
+      [
+        0.03,
+        -0.05,
+        1.45
+      ],
+      [
+        0.15,
+        -0.03,
+        1.46
+      ]
+    ],
+    "upper_arm.L": [
+      [
+        0.19,
+        -0.03,
+        1.44
+      ],
+      [
+        0.29,
+        -0.04,
+        1.19
+      ]
+    ],
+    "forearm.L": [
+      null,
+      [
+        0.4,
+        -0.09,
+        0.96
+      ]
+    ],
+    "hand.L": [
+      null,
+      [
+        0.44,
+        -0.11,
+        0.82
+      ]
+    ],
+    "breast.L": [
+      [
+        0.09,
+        -0.13,
+        1.32
+      ],
+      [
+        0.09,
+        -0.24,
+        1.32
+      ]
+    ],
+    "pelvis.L": [
+      [
+        0,
+        -0.08,
+        0.95
+      ],
+      [
+        0.12,
+        -0.15,
+        1.0
+      ]
+    ],
+    "thigh.L": [
+      [
+        0.1,
+        -0.07,
+        0.92
+      ],
+      [
+        0.11,
+        -0.05,
+        0.5
+      ]
+    ],
+    "shin.L": [
+      null,
+      [
+        0.12,
+        -0.01,
+        0.09
+      ]
+    ],
+    "foot.L": [
+      null,
+      [
+        0.125,
+        -0.12,
+        0.03
+      ]
+    ],
+    "toe.L": [
+      null,
+      [
+        0.125,
+        -0.19,
+        0.03
+      ]
+    ],
+    "heel.02.L": [
+      [
+        0.08,
+        0.05,
+        0.0
+      ],
+      [
+        0.17,
+        0.05,
+        0.0
+      ]
+    ]
+  },
+  "rigid": [
+    {
+      "comment": "long hair down the back z=1.20: rides the chest, not the arms",
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.12,
+        0.1,
+        1.2
+      ],
+      "b": [
+        0.12,
+        0.1,
+        1.2
+      ],
+      "radius": 0.05
+    },
+    {
+      "comment": "long hair down the back z=1.27: rides the chest, not the arms",
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.12,
+        0.1,
+        1.27
+      ],
+      "b": [
+        0.12,
+        0.1,
+        1.27
+      ],
+      "radius": 0.05
+    },
+    {
+      "comment": "long hair down the back z=1.34: rides the chest, not the arms",
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.12,
+        0.1,
+        1.34
+      ],
+      "b": [
+        0.12,
+        0.1,
+        1.34
+      ],
+      "radius": 0.05
+    },
+    {
+      "comment": "long hair down the back z=1.41: rides the chest, not the arms",
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.12,
+        0.1,
+        1.41
+      ],
+      "b": [
+        0.12,
+        0.1,
+        1.41
+      ],
+      "radius": 0.05
+    },
+    {
+      "comment": "hair at the nape z=1.48: on the neck",
+      "bone": "DEF-spine.004",
+      "a": [
+        -0.11,
+        0.09,
+        1.48
+      ],
+      "b": [
+        0.11,
+        0.09,
+        1.48
+      ],
+      "radius": 0.05
+    },
+    {
+      "comment": "hair at the nape z=1.55: on the neck",
+      "bone": "DEF-spine.004",
+      "a": [
+        -0.11,
+        0.09,
+        1.55
+      ],
+      "b": [
+        0.11,
+        0.09,
+        1.55
+      ],
+      "radius": 0.05
+    },
+    {
+      "comment": "torso flank under the left arm stays with the ribcage",
+      "bone": "DEF-spine.002",
+      "a": [
+        0.12,
+        -0.08,
+        1.08
+      ],
+      "b": [
+        0.12,
+        -0.08,
+        1.32
+      ],
+      "radius": 0.055
+    },
+    {
+      "comment": "torso flank under the right arm stays with the ribcage",
+      "bone": "DEF-spine.002",
+      "a": [
+        -0.12,
+        -0.08,
+        1.08
+      ],
+      "b": [
+        -0.12,
+        -0.08,
+        1.32
+      ],
+      "radius": 0.055
+    }
+  ],
+  "smooth": {
+    "repeat": 3,
+    "factor": 0.5
+  }
+}

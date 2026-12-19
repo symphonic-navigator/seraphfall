@@ -1,0 +1,227 @@
+{
+  "name": "hero_warrior",
+  "comment": "Player hero: The Warrior (Blade path). Landmarks in metres after normalisation: height 1.9, feet on z=0, facing -Y, character's left = +X. Plated, deep chest, long blond hair. Weapon-free mesh: the game attaches the sword/axe to DEF-hand.R and the bow to DEF-hand.L. Clips from anims_hero.py.",
+  "source": {
+    "concept": "Higgsfield nano_banana_3 job bd545a28-737b-45c9-b152-ed4fcaa39f9f (approved turnaround, option B plated)",
+    "mesh": "Higgsfield tripo_h3_1_multiview_to_3d job 53e15176-7920-4494-aaaa-beba010c14c9 (front, left, back crops), face_limit 30000, texture_quality detailed",
+    "cost_credits": 12
+  },
+  "import_rotate_z": -90,
+  "height": 1.9,
+  "voxel": 0.014,
+  "anims": "hero",
+  "anim": {
+    "hunch": 2,
+    "arm_in": 22
+  },
+  "bones": {
+    "spine": [
+      [
+        0,
+        0.0,
+        0.98
+      ],
+      [
+        0,
+        0.0,
+        1.1
+      ]
+    ],
+    "spine.001": [
+      null,
+      [
+        0,
+        0.0,
+        1.22
+      ]
+    ],
+    "spine.002": [
+      null,
+      [
+        0,
+        0.0,
+        1.35
+      ]
+    ],
+    "spine.003": [
+      null,
+      [
+        0,
+        0.0,
+        1.5
+      ]
+    ],
+    "spine.004": [
+      null,
+      [
+        0,
+        0.0,
+        1.6
+      ]
+    ],
+    "spine.005": [
+      null,
+      [
+        0,
+        -0.01,
+        1.66
+      ]
+    ],
+    "spine.006": [
+      null,
+      [
+        0,
+        -0.02,
+        1.9
+      ]
+    ],
+    "shoulder.L": [
+      [
+        0.04,
+        0.0,
+        1.52
+      ],
+      [
+        0.2,
+        0.02,
+        1.53
+      ]
+    ],
+    "upper_arm.L": [
+      [
+        0.27,
+        0.03,
+        1.5
+      ],
+      [
+        0.4,
+        0.04,
+        1.17
+      ]
+    ],
+    "forearm.L": [
+      null,
+      [
+        0.46,
+        -0.04,
+        0.95
+      ]
+    ],
+    "hand.L": [
+      null,
+      [
+        0.48,
+        -0.06,
+        0.8
+      ]
+    ],
+    "breast.L": [
+      [
+        0.12,
+        -0.1,
+        1.38
+      ],
+      [
+        0.12,
+        -0.22,
+        1.38
+      ]
+    ],
+    "pelvis.L": [
+      [
+        0,
+        0.0,
+        0.98
+      ],
+      [
+        0.13,
+        -0.08,
+        1.05
+      ]
+    ],
+    "thigh.L": [
+      [
+        0.12,
+        0.0,
+        0.94
+      ],
+      [
+        0.17,
+        -0.02,
+        0.5
+      ]
+    ],
+    "shin.L": [
+      null,
+      [
+        0.21,
+        0.03,
+        0.1
+      ]
+    ],
+    "foot.L": [
+      null,
+      [
+        0.24,
+        -0.12,
+        0.03
+      ]
+    ],
+    "toe.L": [
+      null,
+      [
+        0.25,
+        -0.22,
+        0.03
+      ]
+    ],
+    "heel.02.L": [
+      [
+        0.17,
+        0.08,
+        0.0
+      ],
+      [
+        0.3,
+        0.08,
+        0.0
+      ]
+    ]
+  },
+  "rigid": [
+    {
+      "comment": "torso flanks under the arms stay with the ribcage (heat weights gave them to the upper arm and pelvis: armpit tears when the sword arm rises)",
+      "bone": "DEF-spine.002",
+      "a": [
+        0.15,
+        0.0,
+        1.08
+      ],
+      "b": [
+        0.15,
+        0.0,
+        1.36
+      ],
+      "radius": 0.07
+    },
+    {
+      "comment": "same, right side",
+      "bone": "DEF-spine.002",
+      "a": [
+        -0.15,
+        0.0,
+        1.08
+      ],
+      "b": [
+        -0.15,
+        0.0,
+        1.36
+      ],
+      "radius": 0.07
+    }
+  ],
+  "smooth": {
+    "repeat": 2,
+    "factor": 0.5
+  }
+}
