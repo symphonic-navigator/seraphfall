@@ -1509,8 +1509,14 @@ function seraphfallBeats(b) {
   const m = b.model, T = b.transT;
   if (!b.trans.tore && T > 1.2) {
     b.trans.tore = true; sfx('wingTear'); G.shake = 0.6;
-    // the torn wings tumble away
-    for (const side of [-1, 1]) {
+    // the torn wings tumble away (the rigged model's own wings come off its back)
+    if (m.rigged) {
+      for (const w of [...m.wings.children]) {
+        const side = w.userData.side;
+        G.levelGroup.attach(w);
+        bossFx(b, w, 2.2, (f, dt) => { f.mesh.position.y = Math.max(0.1, f.mesh.position.y - dt * 3.5); f.mesh.position.x += side * dt * 2.5; f.mesh.rotation.z += side * dt * 2; });
+      }
+    } else for (const side of [-1, 1]) {
       const w = featherMesh(); w.scale.set(2.2, 2.2, 2.2);
       w.position.set(b.pos.x + side * 1.2, 3, b.pos.z - 0.4); w.rotation.set(0.3, side * 1.2, side * 0.6);
       bossFx(b, w, 2.2, (f, dt) => { f.mesh.position.y = Math.max(0.1, f.mesh.position.y - dt * 3.5); f.mesh.position.x += side * dt * 2.5; f.mesh.rotation.z += side * dt * 2; });
@@ -1689,7 +1695,7 @@ export function updateBoss(dt) {
     m.body.rotation.x *= 0.95;
     m.body.rotation.z = Math.sin(b.deathT * 30) * 0.03 * Math.max(0, 1 - b.deathT / 3);
     m.group.position.y = Math.min(1.2, b.deathT * 0.5);
-    animateArchon(m, dt, b.bob, p.pos);
+    animateArchon(m, dt, b.bob, p.pos, b);
     if (Math.random() < 0.7) spawnParticles(b.pos.x + rand(-1, 1), rand(0.5, 3.5), b.pos.z + rand(-1, 1), 3, [0xffffff, 0xfff2a0, 0xffd860], { speed: 2, up: 3, life: 1 });
     if (b.deathT > 3 && m.group.visible) { m.group.visible = false; spawnParticles(b.pos.x, 2, b.pos.z, 120, [0xffffff, 0xfff2a0, 0xffd860], { speed: 9, up: 6, life: 1.6, size: 0.2 }); flashRing(b.pos.x, b.pos.z, 10, 0xfff2a0, 1.2); G.shake = 0.6; }
     if (b.deathT > 3.5 && b.pools) cleanupBossScene(b);
@@ -1708,10 +1714,10 @@ export function updateBoss(dt) {
         : 'He was the most beautiful thing in heaven. Hell did not kill him. It moved in.');
     }
     m.body.position.y = 0.3 + Math.sin(b.bob * 1.5) * 0.15;
-    animateArchon(m, dt, b.bob, p.pos);
+    animateArchon(m, dt, b.bob, p.pos, b);
     return;
   }
-  animateArchon(m, dt, b.bob, p.pos);
+  animateArchon(m, dt, b.bob, p.pos, b);
   // the Seraphfall
   if (b.transT !== undefined) {
     b.transT += dt;
@@ -1928,11 +1934,13 @@ export function updateBoss(dt) {
   m.group.visible = !(b.form === 2 && b.hidden && !inLight(b, b.pos.x, b.pos.z));
   if (b.form === 1) {
     m.body.position.y = 0.3 + Math.sin(b.bob * 1.5) * 0.15;
-    m.wings.rotation.x = Math.sin(b.bob * 3) * 0.12;
-    m.wings.children.forEach((w, i) => { w.rotation.y = (i ? 1 : -1) * (0.35 + Math.sin(b.bob * 3) * 0.15); });
-    m.halo.rotation.z += dt * (ai.phase >= 2 ? 2.6 : 1.2);
+    if (!m.rigged) { // the rigged wings and halo move in animateArchon
+      m.wings.rotation.x = Math.sin(b.bob * 3) * 0.12;
+      m.wings.children.forEach((w, i) => { w.rotation.y = (i ? 1 : -1) * (0.35 + Math.sin(b.bob * 3) * 0.15); });
+      m.halo.rotation.z += dt * (ai.phase >= 2 ? 2.6 : 1.2);
+    }
   } else {
-    m.body.position.y = 0.5 + Math.abs(Math.sin(b.bob * 9)) * 0.08;
+    m.body.position.y = m.rigged ? 0 : 0.5 + Math.abs(Math.sin(b.bob * 9)) * 0.08; // the crawl clips carry the body
   }
   const fl = b.flash > 0;
   if (fl !== b._fl) {

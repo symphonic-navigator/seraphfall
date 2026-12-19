@@ -15,6 +15,7 @@ import { updateTraps } from './trap.js';
 import { updateElites, makeElite } from './elites.js';
 import { loadAssets } from './assets.js';
 import { loadRigs, RIGGED_SKINS } from './rigged.js';
+import { loadArchonParts } from './archon.js';
 import { loadHero } from './heroes.js';
 import { updateFire } from './fire.js';
 import { initLighting, updateLighting, lightingInfo, LIGHT, sightAt } from './lighting.js';
@@ -1007,4 +1008,5 @@ window.__dbg = {
 const firstRigs = (n) => n.endsWith('_forest'); // depth 1 is the forest
 Promise.race([Promise.all([loadAssets(), loadRigs(undefined, firstRigs)]), new Promise((r) => setTimeout(r, 12000))]).then(init);
 const laterRigs = loadRigs(undefined, (n) => !firstRigs(n)); // cellar, hell and heaven monsters load in the background
+loadArchonParts(); // the Fallen Archon's wings and mask (its two bodies come with the rigs above)
 HERO_ORDER.forEach((id) => loadHero(id)); // the six rigged heroes stream in while the title screen shows

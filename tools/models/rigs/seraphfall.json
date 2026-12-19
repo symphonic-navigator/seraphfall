@@ -1,0 +1,43 @@
+{
+  "name": "seraphfall",
+  "comment": "The Fallen Archon, form 3 (Seraphfall): what is left once wings, robe and halo are torn away. Emaciated grey body, open ribcage, wing stumps, cracked half-mask with a screaming mouth, very long arms and legs. Rigged as an upright biped (Rigify basic human) and posed into a four-limbed crawl by anims_seraphfall.py. Landmarks in metres after normalisation: height 2.0, facing -Y, left = +X. Arms reach forward to the hands at y -0.34. Wing stumps (behind the shoulders, y 0.1-0.45, z 1.3-1.9) and the hair are rigid on the chest and head.",
+  "source": {
+    "concept": "Higgsfield seedream_5_5 job 052c95f4-c83a-4550-9654-33e7d56cc6b1 (seraphfall_concept.jpg; edit of 53f0fab1 with the second pair of arms removed), reference: archon concept phase 3",
+    "mesh": "Higgsfield tripo_h3_1_image_to_3d job d88947d9-2761-4fe0-a9fb-4cd7c31401e9, face_limit 20000, texture_quality detailed",
+    "cost_credits": 15.0
+  },
+  "import_rotate_z": -90,
+  "height": 2.0,
+  "bones": {
+    "spine": [[0, 0.0, 1.05], [0, -0.01, 1.17]],
+    "spine.001": [null, [0, -0.03, 1.29]],
+    "spine.002": [null, [0, -0.05, 1.42]],
+    "spine.003": [null, [0, -0.06, 1.58]],
+    "spine.004": [null, [0, -0.08, 1.68]],
+    "spine.005": [null, [0, -0.11, 1.78]],
+    "spine.006": [null, [0, -0.14, 2.0]],
+    "shoulder.L": [[0.04, -0.03, 1.62], [0.2, -0.02, 1.6]],
+    "upper_arm.L": [[0.24, -0.04, 1.56], [0.48, -0.15, 1.3]],
+    "forearm.L": [null, [0.66, -0.31, 1.03]],
+    "hand.L": [null, [0.72, -0.36, 0.86]],
+    "breast.L": [[0.1, -0.12, 1.45], [0.1, -0.18, 1.45]],
+    "pelvis.L": [[0, 0.0, 1.05], [0.13, -0.1, 1.12]],
+    "thigh.L": [[0.14, -0.03, 1.02], [0.19, -0.06, 0.55]],
+    "shin.L": [null, [0.22, -0.02, 0.1]],
+    "foot.L": [null, [0.25, -0.15, 0.03]],
+    "toe.L": [null, [0.26, -0.23, 0.01]],
+    "heel.02.L": [[0.2, 0.06, 0.0], [0.29, 0.06, 0.0]]
+  },
+  "rigid": [
+    {"bone": "DEF-spine.003", "a": [0.2, 0.25, 1.75], "b": [0.45, 0.4, 1.78], "radius": 0.16, "comment": "left wing stump (feathers up and back)"},
+    {"bone": "DEF-spine.003", "a": [0.15, 0.18, 1.5], "b": [0.3, 0.32, 1.4], "radius": 0.12, "comment": "left wing stump, lower feathers"},
+    {"bone": "DEF-spine.003", "a": [-0.2, 0.25, 1.75], "b": [-0.45, 0.4, 1.78], "radius": 0.16, "comment": "right wing stump"},
+    {"bone": "DEF-spine.003", "a": [-0.15, 0.18, 1.5], "b": [-0.3, 0.32, 1.4], "radius": 0.12, "comment": "right wing stump, lower feathers"},
+    {"bone": "DEF-spine.006", "a": [0, 0.08, 1.85], "b": [0, 0.12, 1.55], "radius": 0.11, "comment": "hair down the back of the neck"}
+  ],
+  "smooth": {"repeat": 3, "factor": 0.5},
+  "strip_far": [{"bones": "DEF-(upper_arm|forearm|hand|f_)", "radius": 0.15}],
+  "voxel": 0.016,
+  "anims": "seraphfall",
+  "anim": {}
+}

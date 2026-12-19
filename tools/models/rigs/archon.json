@@ -1,0 +1,204 @@
+{
+  "name": "archon",
+  "comment": "The Fallen Archon, forms 1-2 (Serene Mask, Choir Within): gaunt robed figure with very long arms, porcelain mask, no wings or halo (wings, mask overlay, halo, chest doors and eyes are separate parts the game hangs on bones). Floats (style float): legs trail under the robe. Landmarks in metres after normalisation: height 2.0, facing -Y, left = +X. The A-pose arms reach forward to the hands at y -0.25. The game scales it to RIGS.archon.height.",
+  "source": {
+    "concept": "Higgsfield seedream_5_5 job 3cc68a4e-4fd5-4bed-9f22-b71aa7985f08 (archon_concept.jpg), reference: archon concept phase 1",
+    "mesh": "Higgsfield tripo_h3_1_image_to_3d job 55579b83-746a-44c7-86bb-930938228ddf, face_limit 20000, texture_quality detailed",
+    "cost_credits": 13.5
+  },
+  "import_rotate_z": -90,
+  "height": 2.0,
+  "bones": {
+    "spine": [
+      [
+        0,
+        0.02,
+        0.95
+      ],
+      [
+        0,
+        0.02,
+        1.08
+      ]
+    ],
+    "spine.001": [
+      null,
+      [
+        0,
+        0.02,
+        1.2
+      ]
+    ],
+    "spine.002": [
+      null,
+      [
+        0,
+        0.02,
+        1.33
+      ]
+    ],
+    "spine.003": [
+      null,
+      [
+        0,
+        0.02,
+        1.5
+      ]
+    ],
+    "spine.004": [
+      null,
+      [
+        0,
+        0.03,
+        1.63
+      ]
+    ],
+    "spine.005": [
+      null,
+      [
+        0,
+        0.03,
+        1.76
+      ]
+    ],
+    "spine.006": [
+      null,
+      [
+        0,
+        0.03,
+        2.0
+      ]
+    ],
+    "shoulder.L": [
+      [
+        0.04,
+        0.02,
+        1.57
+      ],
+      [
+        0.18,
+        0.02,
+        1.56
+      ]
+    ],
+    "upper_arm.L": [
+      [
+        0.21,
+        0.01,
+        1.53
+      ],
+      [
+        0.4,
+        -0.07,
+        1.3
+      ]
+    ],
+    "forearm.L": [
+      null,
+      [
+        0.53,
+        -0.18,
+        1.12
+      ]
+    ],
+    "hand.L": [
+      null,
+      [
+        0.63,
+        -0.25,
+        1.0
+      ]
+    ],
+    "breast.L": [
+      [
+        0.1,
+        -0.08,
+        1.4
+      ],
+      [
+        0.1,
+        -0.16,
+        1.4
+      ]
+    ],
+    "pelvis.L": [
+      [
+        0,
+        0.02,
+        0.95
+      ],
+      [
+        0.12,
+        -0.08,
+        1.05
+      ]
+    ],
+    "thigh.L": [
+      [
+        0.1,
+        0.02,
+        0.95
+      ],
+      [
+        0.1,
+        -0.01,
+        0.52
+      ]
+    ],
+    "shin.L": [
+      null,
+      [
+        0.1,
+        0.05,
+        0.1
+      ]
+    ],
+    "foot.L": [
+      null,
+      [
+        0.1,
+        -0.06,
+        0.03
+      ]
+    ],
+    "toe.L": [
+      null,
+      [
+        0.1,
+        -0.13,
+        0.01
+      ]
+    ],
+    "heel.02.L": [
+      [
+        0.06,
+        0.08,
+        0.0
+      ],
+      [
+        0.14,
+        0.08,
+        0.0
+      ]
+    ]
+  },
+  "rigid": [],
+  "smooth": {
+    "repeat": 3,
+    "factor": 0.5
+  },
+  "voxel": 0.0155,
+  "anims": "archon",
+  "anim": {
+    "style": "float",
+    "attack": "cast",
+    "hunch": 6,
+    "arm_in": 10
+  },
+  "strip_far": [
+    {
+      "bones": "DEF-(upper_arm|forearm|hand|f_)",
+      "radius": 0.17
+    }
+  ]
+}
