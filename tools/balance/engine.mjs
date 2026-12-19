@@ -38,6 +38,11 @@ export const SKILLS = {
   average: { avoid: { melee: 0.35, slam: 0.6, ranged: 0.5, shade: 0.35, aura: 0.3, burst: 0.5 }, aim: 0.85, uptime: 0.8, kite: 0.35, orbDelay: 1.5, healAt: 0.45, secretFind: 0.5 },
   expert:  { avoid: { melee: 0.6, slam: 0.85, ranged: 0.75, shade: 0.55, aura: 0.5, burst: 0.75 }, aim: 0.95, uptime: 0.92, kite: 0.6, orbDelay: 0.8, healAt: 0.55, secretFind: 0.85 },
 };
+// The Hunter's longer dodge roll (PLAYER.hunter.dodge): each roll opens dodge times the gap, so melee foes need
+// that much longer to close in again. Modelled as more of the kiting share: kite' = 1 - (1 - kite) / (1 + (dodge - 1) * kite),
+// so it helps a hero who already kites (expert) more than one who doesn't (novice).
+const kiteOf = (p, sk) => (p.path === 'bow' ? 1 - (1 - sk.kite) / (1 + (PLAYER.hunter.dodge - 1) * sk.kite) : sk.kite);
+
 // odds that an area attack also catches another engaged enemy
 const AREA = { cleave: 0.45, finisher: 0.6, wave: 0.5, pierce: 0.3, triple: 0.45, burst: 0.5, mini: 0.35, nova: 0.9 };
 const MELEE_SLOTS = 4;   // melee enemies that can hit you at the same time
@@ -294,7 +299,7 @@ function fight(foes, stats, opts, ambush = false) {
       // affixes that act on their own
       if (e.affixes?.includes('searing') && isMeleeKind(k)) {
         e._sear = (e._sear ?? 0) - DT;
-        const near = p.path === 'sword' ? 1 : 1 - sk.kite;
+        const near = p.path === 'sword' ? 1 : 1 - kiteOf(p, sk);
         if (e._sear <= 0) { e._sear = 0.8; if (Math.random() < near * (1 - sk.avoid.aura)) takeHit(e, Math.round(e.dmg * 0.3), stats, 'searing'); }
       }
       if (e.affixes?.includes('regenerating')) { e._since = e.flash > 0 ? 0 : (e._since || 0) + DT; e.flash = Math.max(0, (e.flash || 0) - DT); if (e._since > 2.5 && e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * 0.03 * DT); }
@@ -308,7 +313,7 @@ function fight(foes, stats, opts, ambush = false) {
       e._wind = -1;
       e.cd = e.def.cd * rand(0.85, 1.15) * (e.cdMul ?? 1);
       let miss = sk.avoid[k];
-      if (isMeleeKind(k) && p.path !== 'sword') miss = 1 - (1 - miss) * (1 - sk.kite);
+      if (isMeleeKind(k) && p.path !== 'sword') miss = 1 - (1 - miss) * (1 - kiteOf(p, sk));
       if (Math.random() >= miss) takeHit(e, e.dmg, stats, e.named ? 'elite' : e.type);
     }
     for (const e of alive) if (e.dead && !e._rec) record(e, stats);

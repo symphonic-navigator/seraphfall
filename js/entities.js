@@ -217,7 +217,7 @@ export function updatePlayer(dt) {
   }
   if (p.dodgeT > 0) {
     p.dodgeT -= dt;
-    const k = PLAYER.dodgeSpeed * (0.5 + p.dodgeT / PLAYER.dodgeTime * 0.8);
+    const k = PLAYER.dodgeSpeed * (p.path === 'bow' ? PLAYER.hunter.dodge : 1) * (0.5 + p.dodgeT / PLAYER.dodgeTime * 0.8);
     moveCircle(p, p.dodgeDir.x * k * dt, p.dodgeDir.z * k * dt);
     m.body.rotation.x = (1 - p.dodgeT / PLAYER.dodgeTime) * Math.PI * 2;
     m.body.position.y = Math.sin((1 - p.dodgeT / PLAYER.dodgeTime) * Math.PI) * 0.25;

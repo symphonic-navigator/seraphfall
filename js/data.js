@@ -179,7 +179,7 @@ export const PATHS = {
   sword: { name: 'Blade', title: 'The Blade', color: 0xc8323c, css: '#e2475a',
     perks: ['+30% sword damage', '+30 max life', 'Resonance: 3rd combo hit unleashes a shockwave'] },
   bow: { name: 'Hunter', title: 'The Hunter', color: 0x2f8a4a, css: '#46c06a',
-    perks: ['+100% bow damage', '+25% bow attack speed, arrows pierce, +20 max life', 'Resonance: triple shot'] },
+    perks: ['+100% bow damage', '+25% bow attack speed, arrows pierce, +20 max life, 50% longer dodge roll', 'Resonance: triple shot'] },
   magic: { name: 'Mystic', title: 'The Mystic', color: 0x3a6ad8, css: '#5b8cff',
     perks: ['+30% mythic spell damage', '+40 max mana, faster mana regen', 'Resonance: bursts split into 3 more'] },
 };
@@ -319,8 +319,10 @@ export const PLAYER = {
   // heal cooldown per path: long for the Blade, medium for the Hunter, short for the Mystic
   healCd: { sword: 12, bow: 7, magic: 3 },
   // the Hunter's path bonus (Hunter buff 2026-12-19: was +30% damage and no life, the weakest path by far
-  // in the balance simulator and the one the threat shift hit hardest)
-  hunter: { bowDmg: 1.0, bowSpd: 0.25, life: 20 },
+  // in the balance simulator and the one the threat shift hit hardest).
+  // dodge: the Hunter's roll is this much faster, so it covers 150% of the distance in the same time (Chris'
+  // idea: the roll becomes the Hunter's own way to open distance and keep shooting)
+  hunter: { bowDmg: 1.0, bowSpd: 0.25, life: 20, dodge: 1.5 },
   bagSize: 16,
 };
 

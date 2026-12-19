@@ -35,5 +35,8 @@ Loot is unchanged: the loot flood the simulator found is still there and is a se
   so Chris asked for a **Hunter buff** in the same change: path bonus +30 % → +100 % bow damage and +20 max
   life (`PLAYER.hunter`). Average runs reaching the Archon: Blade 73 %, Hunter 79 %, Mystic 86 %; experts 99–100 %.
   The Hunter's Archon race stays the longest (~23 s vs ~12 s), offset by fighting at range.
+- Chris then gave the Hunter its own mechanic: the dodge roll is 1.5× as fast (150 % distance in the same
+  time, `PLAYER.hunter.dodge`). The simulator models it as extra kiting (`kiteOf` in engine.mjs); it moves the
+  numbers only a little (novice 9 → 13 %, average 79 %), so the damage buff stays. Its real worth is in hand feel.
 - Later depths are harder but stay beatable: once the first levels are in, deaths spread thinly over depths 2–8.
 - Shifting further (or back) is one constant.
