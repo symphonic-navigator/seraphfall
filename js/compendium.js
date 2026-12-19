@@ -16,6 +16,7 @@ import { AFFIXES, ELITES } from './elites.js';
 import { BRANCHES } from './branches.js';
 import { BREAK } from './breakables.js';
 import { LOCK } from './lock.js';
+import { PRESSURE, PATIENCE } from './pressure.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -173,6 +174,14 @@ const CHAPTERS = [
       ])}
       <h4>Foes per biome</h4>
       <table class="cx-t"><tr><th></th><th>Forest</th><th>Cellars</th><th>Hell</th><th>Heaven</th></tr>${Object.keys(ENEMIES).map((t) => `<tr><th>${{ swarmer: 'Swarmer', warrior: 'Warrior', caster: 'Caster', brute: 'Brute', shade: 'Shade' }[t]}</th>${['forest', 'cellar', 'hell', 'heaven'].map((b) => `<td>${SKINS[b][t][0]}</td>`).join('')}</tr>`).join('')}</table>
+      <h4>No safe distance</h4>
+      <p>A foe that chases you for ${PATIENCE} s without reaching you closes the gap. A red ring marks where a pounce or leap lands: roll out of it.</p>
+      ${table([
+        row('Swarmers: Pounce', `From ${PRESSURE.pounce.min}-${PRESSURE.pounce.max} m: crouch ${sec(PRESSURE.pounce.tell)}, leap, bite on landing (${pct(PRESSURE.pounce.dmg)} of a hit).`),
+        row('Warriors: Rush', `From threat ${PRESSURE.rush.minThreat}: a war cry, then a sprint at ${PRESSURE.rush.speed}x speed until they reach you.`),
+        row('Brutes: Leaping Slam', `From threat ${PRESSURE.leap.minThreat}: ${sec(PRESSURE.leap.tell)} wind-up, then they come down as their slam where you stood.`),
+        row('Casters: Volley', `From threat ${PRESSURE.volley.minThreat}: every second spell is a fan of ${PRESSURE.volley.shots} bolts (${pct(PRESSURE.volley.dmg)} each).`),
+      ])}
       <p class="cx-note">Shades resist physical damage (${pct(ENEMIES.shade.resPhys)}) and take more mythic damage: use spells or amethysts.</p>`;
   } },
 
