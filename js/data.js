@@ -194,7 +194,7 @@ export const xpMul = (L) => 1 + 0.25 * (L - 1);
 // hero (Chris, 2026-12-19, ADR 0024): levels 2-5 on Normal (2 in depth 1, 3 in depth 2, 4 in depth 4, 5 in hell),
 // level 6 in the first third of Nightmare, level 7 in its second third, level 8 around the middle of Judgement.
 // XP carries over when the hero ascends. Yardstick: the kill XP of ascending chains in the balance simulator.
-export const XP_TABLE = [0, 550, 1800, 5000, 12000, 25000, 34000, 57000];
+export const XP_TABLE = [0, 550, 1800, 5000, 12000, 25000, 32000, 57000];
 export const MAX_CHAR_LEVEL = 8;
 
 // ---------------------------------------------------------------- thoroughness (the top level as a reward)
