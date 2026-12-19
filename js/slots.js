@@ -1,4 +1,4 @@
-// Title menu and save slots (ADR 0016).
+// Title menu and save slots (ADR 0018).
 //
 // The title screen offers Continue (the run played last), New hero (into the first empty slot) and Save slots.
 // The slot screen lists every slot: a slot holds exactly one run, overwritten as it goes, never older copies of
