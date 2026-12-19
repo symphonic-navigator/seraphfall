@@ -184,18 +184,21 @@ export function rollEnemyType(L) {
 
 // enemy life and damage on depth L (read through its threat)
 export const enemyHpMul = (L) => 1 + 0.38 * (threat(L) - 1);
-export const enemyDmgMul = (L) => 1 + 0.24 * (threat(L) - 1);
+// damage slope 0.30 (was 0.24; Chris, 2026-12-19, ADR 0022): with eight levels and the Blade's block the game had
+// become too easy; the game should be relatively hard and keep the player engaged. The Archon is not affected.
+export const enemyDmgMul = (L) => 1 + 0.30 * (threat(L) - 1);
 export const xpMul = (L) => 1 + 0.25 * (L - 1);
 
 // ---------------------------------------------------------------- character levels
-// Start at level 1. XP_TABLE[n] = total XP needed for level n + 1. Since the threat shift (more, tougher foes
-// that are worth the same XP each) the steps are wider: level 2 during depth 1 (the first breather), level 3
-// around depth 3, level 4 late in depth 5 (balance simulator, 2026-12-19).
-export const XP_TABLE = [0, 550, 3000, 9000];
-export const MAX_CHAR_LEVEL = 4;
+// Start at level 1. XP_TABLE[n] = total XP needed for level n + 1. Eight levels over three runs with the same
+// hero (Chris, 2026-12-19, ADR 0024): levels 2-5 on Normal (2 in depth 1, 3 in depth 2, 4 in depth 4, 5 in hell),
+// level 6 in the first third of Nightmare, level 7 in its second third, level 8 around the middle of Judgement.
+// XP carries over when the hero ascends. Yardstick: the kill XP of ascending chains in the balance simulator.
+export const XP_TABLE = [0, 550, 1800, 5000, 12000, 25000, 32000, 57000];
+export const MAX_CHAR_LEVEL = 8;
 
-// ---------------------------------------------------------------- thoroughness (level 4 as a reward)
-// The Archon is tuned for a level-3 hero. Level 4 can only be reached while every named elite of the run
+// ---------------------------------------------------------------- thoroughness (the top level as a reward)
+// The top level (MAX_CHAR_LEVEL, reached on Judgement) can only be reached while every named elite of the run
 // (side chambers and roaming ones) has been slain; until then XP stops just short of it.
 // A thorough hero (all elites slain) faces a stronger Archon, who drops one extra relic rolled like loot
 // from `relicDepth` of the next tier. On Judgement, a thorough win ends in the Apotheosis.

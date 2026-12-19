@@ -158,16 +158,16 @@ export function setHeroWeapons() {
 }
 
 // ---------------------------------------------------------------- experience
-// every named elite of the run so far is slain (the level-4 gate and the Archon's reward)
+// every named elite of the run so far is slain (the top-level gate and the Archon's reward)
 export const isThorough = () => (G.run?.eliteTotal || 0) > 0 && (G.run.elites || 0) >= G.run.eliteTotal;
 export function gainXp(n) {
   const p = G.player;
   if (!p || p.dead || p.lvl >= MAX_CHAR_LEVEL) return;
   p.xp += Math.round(n);
-  // level 4 is held back until every named elite has fallen (the XP is kept and comes through then)
+  // the top level is held back until every named elite has fallen (the XP is kept and comes through then)
   const top = MAX_CHAR_LEVEL - (isThorough() ? 0 : 1);
   if (top < MAX_CHAR_LEVEL && p.lvl + p.levelUps >= top && p.xp >= XP_TABLE[top] && !G.run.gateToast) {
-    G.run.gateToast = true; toast('Your power stalls. Slay every named elite to reach level 4.', 'boss');
+    G.run.gateToast = true; toast(`Your power stalls. Slay every named elite to reach level ${MAX_CHAR_LEVEL}.`, 'boss');
   }
   while (p.lvl + p.levelUps < top && p.xp >= XP_TABLE[p.lvl + p.levelUps]) {
     p.levelUps++;
