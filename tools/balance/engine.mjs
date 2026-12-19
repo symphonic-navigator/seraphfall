@@ -41,7 +41,13 @@ export const SKILLS = {
 // The Hunter's longer dodge roll (PLAYER.hunter.dodge): each roll opens dodge times the gap, so melee foes need
 // that much longer to close in again. Modelled as more of the kiting share: kite' = 1 - (1 - kite) / (1 + (dodge - 1) * kite),
 // so it helps a hero who already kites (expert) more than one who doesn't (novice).
-const kiteOf = (p, sk) => (p.path === 'bow' ? 1 - (1 - sk.kite) / (1 + (PLAYER.hunter.dodge - 1) * sk.kite) : sk.kite);
+// A shorter roll cooldown (Fleetfoot, topaz) rolls more often: the gap opened per second scales with
+// dodge / (cooldown relative to the default), g below.
+const kiteOf = (p, sk) => {
+  if (p.path !== 'bow') return sk.kite;
+  const g = PLAYER.hunter.dodge * PLAYER.dodgeCd / p.stats.dodgeCd;
+  return 1 - (1 - sk.kite) / (1 + (g - 1) * sk.kite);
+};
 
 // odds that an area attack also catches another engaged enemy
 const AREA = { cleave: 0.45, finisher: 0.6, wave: 0.5, pierce: 0.3, triple: 0.45, burst: 0.5, mini: 0.35, nova: 0.9 };
@@ -77,7 +83,7 @@ function levelUps(stats, opts) {
   while (p.levelUps > 0) {
     const order = LEVEL_POLICY[opts.levels] || LEVEL_POLICY.balanced;
     let id = order[(p.lvl - 1) % order.length];
-    if (id === 'cap') id = p.path === 'sword' ? 'armor' : 'mana';
+    if (id === 'cap') id = { sword: 'armor', bow: 'roll', magic: 'mana' }[p.path];
     applyLevelChoice(id);
     stats.levelAt.push({ lvl: p.lvl, depth: G.level, t: stats.t, xp: p.xp });
   }
