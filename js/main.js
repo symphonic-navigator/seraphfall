@@ -35,7 +35,9 @@ import { applyCameraFeel, updateSplats, PREFS, cycleShakePref } from './juice.js
 import { luckState } from './upgrades.js';
 import { newSeed, seedRandom, unseedRandom, tagLevel, saveNow, tickSave, clearSave, suspendSave, loadSave, restorePlayer, restoreDepth, restoreRun, depthRecord, useSlot, liveSlot, leaveSlot } from './save.js';
 import { initSlots, openTitle, handleTitleInput, handleSlotsInput } from './slots.js';
-import { initLab, openLab, labTick } from './labui.js';
+import { initLab, openLab, labTick, showRunExperiment } from './labui.js';
+import { setRunExperiment, runExperiment, experimentSummary } from './tuning.js';
+import { listLib, getLib } from './lab.js';
 import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioState, VOL, setVol, MUSIC_TRACKS, currentTrack, trackPos, nearSeam } from './audio.js';
 import {
   updateHud, updateNums, clearNums, toast, showBanner, setLevelLabel, updateGlyphs, updateMinimap,
@@ -892,7 +894,19 @@ addEventListener('click', (e) => {
 });
 
 // ---------------------------------------------------------------- debug menu (F2)
-const dbg = { i: 0, depth: 1, diff: 0, song: 0, scene: undefined, renderT: 0 };
+const dbg = { i: 0, depth: 1, diff: 0, song: 0, scene: undefined, renderT: 0, exp: 0 };
+// experiments for a run (js/tuning.js): 0 = none, then the Balancing Lab's saved experiments
+const expChoices = () => ['', ...listLib('experiments')];
+function expLabel() {
+  const list = expChoices(), n = list[dbg.exp % list.length], on = runExperiment();
+  return `Experiment for this run  <span data-step="-1">◀</span> ${n ? `⚗ ${n}` : 'none (as it ships)'} <span data-step="1">▶</span>  <span class="muted">${on ? `now: ${on.name}` : 'now: none'} · Enter applies</span>`;
+}
+function applyRunExperiment() {
+  const n = expChoices()[dbg.exp % expChoices().length];
+  const e = n ? { name: n, ...getLib('experiments', n) } : null;
+  setRunExperiment(e); showRunExperiment();
+  toast(e ? `Experiment “${n}”: ${experimentSummary(e)}` : 'Back to the game as it ships', 'gold');
+}
 // music player: plays any track from the start; closing the menu brings back the scene's music
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 function songClock() {
@@ -939,6 +953,8 @@ const DBG_ROWS = [
   { label: () => 'Wound the Archon (to 1 life in this form)', run: () => { if (G.boss && !G.boss.dead) G.boss.hp = 1; } },
   { label: () => 'Monster showcase: every rigged enemy, standing still', run: () => { closeDebug(); window.__dbg.zoo(); } },
   { label: () => 'Balancing Lab (saves and leaves this run)', run: () => { closeDebug(); saveNow(); leaveSlot(); teardownRun(); openLab(); } },
+  { label: () => 'Experimental builds: edit and compare them in the Lab (saves and leaves this run)', run: () => { closeDebug(); saveNow(); leaveSlot(); teardownRun(); openLab({ experiments: true }); } },
+  { label: expLabel, run: applyRunExperiment, lr: 'exp' },
   { label: () => 'Close', run: () => closeDebug() },
 ];
 function renderDebug() {
@@ -962,6 +978,10 @@ function handleDebug(dt) {
   if (DBG_ROWS[dbg.i].lr === 'music') {
     if (In.nav.left) { stepSong(-1); sfx('menu'); renderDebug(); }
     if (In.nav.right) { stepSong(1); sfx('menu'); renderDebug(); }
+  } else if (DBG_ROWS[dbg.i].lr === 'exp') {
+    const n = expChoices().length;
+    if (In.nav.left) { dbg.exp = (dbg.exp + n - 1) % n; sfx('menu'); renderDebug(); }
+    if (In.nav.right) { dbg.exp = (dbg.exp + 1) % n; sfx('menu'); renderDebug(); }
   } else if (DBG_ROWS[dbg.i].lr === 'diff') {
     const n = DIFFICULTIES.length;
     if (In.nav.left) { dbg.diff = (dbg.diff + n - 1) % n; sfx('menu'); renderDebug(); }
@@ -976,6 +996,7 @@ addEventListener('click', (e) => {
   const o = e.target.closest('#debugList .opt'); if (!o || G.mode !== 'debug') return;
   const step = e.target.closest('[data-step]');
   if (step && DBG_ROWS[+o.dataset.i].lr === 'music') { dbg.i = +o.dataset.i; stepSong(+step.dataset.step); renderDebug(); return; }
+  if (step && DBG_ROWS[+o.dataset.i].lr === 'exp') { dbg.i = +o.dataset.i; const n = expChoices().length; dbg.exp = (dbg.exp + +step.dataset.step + n) % n; renderDebug(); return; }
   dbg.i = +o.dataset.i; DBG_ROWS[dbg.i].run(); if (G.mode === 'debug') renderDebug();
 });
 

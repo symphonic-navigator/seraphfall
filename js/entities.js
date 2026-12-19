@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { G } from './state.js';
 import {
   rand, randi, pick, clamp, ENEMIES, SKINS, SKIN_TUNE, rollEnemyType, enemyHpMul, enemyDmgMul, PLAYER, PATHS, GEMS,
-  makeWeapon, makeArmor, makeJewel, rollLoot, scaleFor, ITEM_COLOR, biomeFor, foeBiomeFor, MAX_LEVEL, RUN, lootLevel, gemPower, gemParts,
+  GEM_SPEC, makeWeapon, makeArmor, makeJewel, rollLoot, scaleFor, ITEM_COLOR, biomeFor, foeBiomeFor, MAX_LEVEL, RUN, lootLevel, gemPower, gemParts,
   WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, ARCHON_LAST_WORDS, relicLevel, DIFFICULTIES, bowSlot, isPassive, isRanged, threat, bagAdd, gearCount,
 } from './data.js';
 import { moveCircle, walkable, passable, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, W, H, T } from './dungeon.js';
@@ -62,16 +62,34 @@ export function createPlayer(path, hero = null) {
   return p;
 }
 
-// gems in body armor (and in the Blade's shield)
-function armorGems(s, gems) {
-  for (const gm of gems) for (const [c, t] of gm ? gemParts(gm) : []) {
-    if (c === 'ruby') s.maxHp += Math.round(15 * t);
-    if (c === 'sapphire') s.maxMana += Math.round(15 * t);
-    if (c === 'emerald') s.regen += 0.6 * t;
-    if (c === 'topaz') { s.dodgeCd *= 1 - 0.1 * t; s.speed *= 1 + 0.04 * t; }
-    if (c === 'amethyst') s.mul.magic += 0.1 * t;
+// Every gem number comes from GEM_SPEC (data.js): w = in a weapon or quiver, a = in armor or the shield,
+// b = in the spellbook. `ws` is the damage multiplier a weapon gem feeds.
+function gemStat(s, id, v, ws) {
+  switch (id) {
+    case 'wdmg': s.mul[ws] += v / 100; break;
+    case 'manaHit': s.manaOnHit[ws] += v; break;
+    case 'lsteal': s.lifesteal[ws] += v / 100; break;
+    case 'aspd': s.atkSpd[ws] += v / 100; break;
+    case 'mythic': s.mythic[ws] += v / 100; break;
+    case 'life': s.maxHp += Math.round(v); break;
+    case 'mana': s.maxMana += Math.round(v); break;
+    case 'regen': s.regen += v; break;
+    case 'dodgeCd': s.dodgeCd *= 1 - v / 100; break;
+    case 'move': s.speed *= 1 + v / 100; break;
+    case 'sdmg': s.mul.magic += v / 100; break;
+    case 'manaCost': s.costMul *= 1 - v / 100; break;
+    case 'slsteal': s.lifesteal.spell += v / 100; break;
+    case 'manaRegen': s.manaRegen += v; break;
+    case 'area': s.spellArea += v / 100; break;
   }
 }
+function socketGems(s, gems, k, ws) {
+  for (const gm of gems) for (const [c, t] of gm ? gemParts(gm) : []) for (const [id, per] of Object.entries(GEM_SPEC[c][k])) gemStat(s, id, per * t, ws);
+}
+// gems in body armor (and in the Blade's shield)
+const armorGems = (s, gems) => socketGems(s, gems, 'a');
+// the path's own tuning block in PLAYER (power, vigor ...)
+const pathTune = (path) => (path === 'sword' ? PLAYER.blade : path === 'bow' ? PLAYER.hunter : PLAYER.mystic);
 // school (path) of jewelry -> the damage multiplier it feeds
 const schoolMul = (school, path) => (school === 'bow' ? bowSlot(path) : school === 'sword' ? 'main' : 'magic');
 export function computeStats() {
@@ -84,9 +102,9 @@ export function computeStats() {
     resonance: 0, resonant: false, pierce: 0, spellCost: PLAYER.spellCost, healCost: PLAYER.healCost,
     spellArea: 1, costMul: 1,
   };
-  if (p.path === 'sword') { s.mul.main += 0.3; s.atkSpd.main += PLAYER.blade.atkSpd; s.maxHp += 30; }
+  if (p.path === 'sword') { const b = PLAYER.blade; s.mul.main += b.dmg; s.atkSpd.main += b.atkSpd; s.maxHp += b.life; }
   if (p.path === 'bow') { const h = PLAYER.hunter; s.mul.main += h.bowDmg; s.atkSpd.main += h.bowSpd; s.maxHp += h.life; s.pierce = 1; s.dodgeCd *= h.dodgeCd * (1 - h.roll) ** (pk.roll || 0); }
-  if (p.path === 'magic') { s.mul.magic += 0.3; s.maxMana += 40; s.manaRegen += 5; s.spellCost = 15; s.healCost = 22; }
+  if (p.path === 'magic') { const m = PLAYER.mystic; s.mul.magic += m.dmg; s.maxMana += m.mana; s.manaRegen += m.manaRegen; s.spellCost = m.spellCost; s.healCost = m.healCost; }
   // level-up choices
   s.maxHp += 25 * pk.life; s.armor += 12 * pk.armor; s.maxMana += 25 * pk.mana; s.manaRegen += 1.5 * pk.mana;
   s.mul[schoolMul(p.path, p.path)] += 0.15 * pk.might;
@@ -96,25 +114,13 @@ export function computeStats() {
     if (it.kind === 'shield') { s.armor += it.armor || 0; armorGems(s, it.gems); continue; }
     if (it.kind === 'tome') {
       s.mul.magic += it.power / 100;
-      for (const gm of it.gems) for (const [c, t] of gm ? gemParts(gm) : []) {
-        if (c === 'ruby') s.mul.magic += 0.1 * t;
-        if (c === 'sapphire') s.costMul *= 1 - 0.06 * t;
-        if (c === 'emerald') s.lifesteal.spell += 0.02 * t;
-        if (c === 'topaz') s.manaRegen += t;
-        if (c === 'amethyst') s.spellArea += 0.12 * t;
-      }
+      socketGems(s, it.gems, 'b');
       continue;
     }
     // the quiver feeds the bow: its power and its gems count for the bow hand
     if (it.kind === 'quiver') s.mul[bowSlot(p.path)] += it.power / 100;
     const ws = it.kind === 'quiver' ? bowSlot(p.path) : w;
-    for (const gm of it.gems) for (const [c, t] of gm ? gemParts(gm) : []) {
-      if (c === 'ruby') s.mul[ws] += 0.1 * t;
-      if (c === 'sapphire') s.manaOnHit[ws] += 2 * t;
-      if (c === 'emerald') s.lifesteal[ws] += 0.02 * t;
-      if (c === 'topaz') s.atkSpd[ws] += 0.08 * t;
-      if (c === 'amethyst') s.mythic[ws] += 0.15 * t;
-    }
+    socketGems(s, it.gems, 'w', ws);
   }
   armorGems(s, eq.armor.gems);
   let match = 0;
@@ -127,6 +133,7 @@ export function computeStats() {
   s.resonance = match;
   if (match === 3) { s.resonant = true; s.mul[schoolMul(p.path, p.path)] += 0.25; }
   modStats(s);
+  const vigor = pathTune(p.path).vigor; if (vigor !== 1) s.maxHp = Math.round(s.maxHp * vigor);
   s.spellCost = Math.round(s.spellCost * s.costMul);
   s.healCost = Math.round(s.healCost * s.costMul);
   s.novaCost = Math.round(PLAYER.novaCost * s.costMul);
@@ -375,7 +382,7 @@ export function updatePlayer(dt) {
     // ---- spells (only the Mystic casts the Burst; the Hunter sets traps, the Blade charges)
     if (In.pressed.spell && p.spellCd <= 0 && !archer && !blade) {
       if (p.mana >= s.spellCost) {
-        p.mana -= s.spellCost; p.spellCd = p.path === 'magic' ? 0.4 : PLAYER.spellCd; p.castShow = 0.3;
+        p.mana -= s.spellCost; p.spellCd = p.path === 'magic' ? PLAYER.mystic.spellCd : PLAYER.spellCd; p.castShow = 0.3;
         if (CL.on) logCast('burst', p);
         heroAct(p, 'throw');
         const a = aimAt(13, 0.8);
@@ -389,7 +396,7 @@ export function updatePlayer(dt) {
       if (p.mana >= s.healCost && p.hp < s.maxHp) {
         p.mana -= s.healCost; p.healCd = PLAYER.healCd[p.path]; p.castShow = 0.4;
         heroAct(p, 'heal');
-        const amt = Math.round(s.maxHp * PLAYER.healFrac * (p.path === 'magic' ? 1.3 : 1));
+        const amt = Math.round(s.maxHp * PLAYER.healFrac * (p.path === 'magic' ? PLAYER.mystic.heal : 1));
         p.hp = Math.min(s.maxHp, p.hp + amt);
         if (CL.on) logCast('heal', p, { amt });
         dmgNum(p.pos, `+${amt}`, '#6dff8a', true);
@@ -861,7 +868,7 @@ export function damageEnemy(e, amount, type, o = {}) {
   if (e.dead || e.invuln) return 0;
   let mult = type === 'phys' ? 1 - (e.def?.resPhys ?? 0) : (e.def?.myth ?? 1);
   if (e.isBoss && e.shield) mult *= 0.3;
-  if (!o.noMod) mult *= modDealt();
+  if (!o.noMod) mult *= modDealt() * (G.player ? pathTune(G.player.path).power : 1);
   const dmg = Math.max(1, Math.round(amount * mult * rand(0.92, 1.08)));
   const lethal = e.hp - dmg <= 0;
   noteHit(e);
