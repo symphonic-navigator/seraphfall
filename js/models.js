@@ -36,13 +36,23 @@ export function makeHero(path) {
   const wand = new THREE.Group(); sword.add(wand);
   const rod = part(GEO.cyl, toonC(0x5a3a6a), 0.03, 0.3, 0.03, 0, 0, 0.3); rod.rotation.x = Math.PI / 2; wand.add(rod);
   const tip = new THREE.Mesh(GEO.sphere, basicC(0xb88aff, 0.95, true)); tip.scale.setScalar(0.08); tip.position.z = 0.62; wand.add(tip);
+  // crossbow (the Hunter's alternative to the bow), held in the weapon hand
+  const xbow = new THREE.Group(); sword.add(xbow);
+  xbow.add(part(GEO.box, toonC(0x6a4426), 0.07, 0.07, 0.62, 0, 0, 0.3));
+  const limbs = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.025, 6, 12, Math.PI), toonC(0x9a9aa4, 0x303038, 0.3));
+  limbs.rotation.set(Math.PI / 2, 0, 0); limbs.position.set(0, 0, 0.5); xbow.add(limbs);
   // spellbook at the left hip
   const tome = new THREE.Group(); tome.position.set(-0.34, 0.62, 0.05); tome.rotation.set(0, 0.3, 0.15); body.add(tome);
   tome.add(part(GEO.box, toonC(0x7a3a2a), 0.08, 0.3, 0.24, 0, 0, 0));
   tome.add(part(GEO.box, toonC(0xf2c048, 0x704a00, 0.3), 0.09, 0.08, 0.08, 0, 0, 0, false));
+  // quiver on the back, fletchings over the right shoulder (the Hunter's passive off hand)
+  const quiver = new THREE.Group(); quiver.position.set(0.14, 0.9, -0.3); quiver.rotation.set(-0.15, 0, -0.45); body.add(quiver);
+  quiver.add(part(GEO.cyl, toonC(0x8a5a30), 0.09, 0.42, 0.09, 0, 0, 0));
+  quiver.add(part(GEO.cyl, toonC(0xf2c048, 0x704a00, 0.3), 0.095, 0.04, 0.095, 0, 0.12, 0, false));
+  for (let i = 0; i < 3; i++) quiver.add(part(GEO.cone, toonC(0xeae0cc), 0.04, 0.1, 0.02, -0.04 + i * 0.04, 0.27, 0, false));
   const setWeapons = (main, off) => {
-    blade.visible = main === 'sword'; axe.visible = main === 'axe'; wand.visible = main === 'wand';
-    tome.visible = off === 'tome';
+    blade.visible = main === 'sword'; axe.visible = main === 'axe'; wand.visible = main === 'wand'; xbow.visible = main === 'crossbow';
+    tome.visible = off === 'tome'; quiver.visible = off === 'quiver';
   };
   setWeapons('sword', 'bow');
   g.scale.setScalar(1.15);

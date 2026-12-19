@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { G } from './state.js';
 import { GEO, spawnParticles, flashRing } from './gfx.js';
 import { sfx } from './audio.js';
-import { WEAPONS, scaleFor, lootLevel } from './data.js';
+import { WEAPONS, scaleFor, lootLevel, slotOf, isPassive } from './data.js';
 import { upgradeLanded } from './upgrades.js';
 
 export const FEEL = {
@@ -153,7 +153,7 @@ export function dropGrade(item) {
 }
 function isTopRoll(it) {
   const w = WEAPONS[it.kind];
-  if (it.kind === 'tome') return it.power >= (8 + 3 * it.il) * 1.14;
+  if (isPassive(it.kind)) return it.power >= (8 + 3 * it.il) * 1.14;
   if (w) return it.dmg >= w.base * scaleFor(it.il) * 1.14;
   if (it.kind === 'armor') return it.armor >= 12 * scaleFor(it.il) * 1.14;
   return false;
@@ -162,11 +162,11 @@ function isUpgrade(it) {
   const p = G.player; if (!p) return false;
   const w = WEAPONS[it.kind];
   if (w) {
-    const cur = p.eq[w.slot];
+    const cur = p.eq[slotOf(it.kind, p.path)];
     if (!cur) return true;
-    if (it.kind === 'tome') return cur.kind === 'tome' && it.power > cur.power;
+    if (isPassive(it.kind)) return cur.kind === it.kind && it.power > cur.power;
     // only weapons this path can wield count
-    const pathOk = p.path === 'magic' ? (it.kind === 'wand') : (it.kind === 'sword' || it.kind === 'axe' || it.kind === 'bow');
+    const pathOk = p.path === 'magic' ? it.kind === 'wand' : p.path === 'bow' ? (it.kind === 'bow' || it.kind === 'crossbow') : (it.kind === 'sword' || it.kind === 'axe' || it.kind === 'bow');
     if (!pathOk) return false;
     const dps = (x) => (x.dmg ?? 0) * (WEAPONS[x.kind]?.spd ?? 1);
     return dps(it) > dps(cur) * 1.05;

@@ -4,10 +4,11 @@ import { G } from './state.js';
 import {
   rand, randi, pick, clamp, ENEMIES, SKINS, rollEnemyType, enemyHpMul, enemyDmgMul, PLAYER, PATHS, GEMS,
   makeWeapon, makeArmor, makeJewel, rollLoot, scaleFor, ITEM_COLOR, biomeFor, MAX_LEVEL, RUN, lootLevel, gemPower, gemParts,
-  WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, ARCHON_LAST_WORDS, relicLevel, DIFFICULTIES, threat,
+  WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, ARCHON_LAST_WORDS, relicLevel, DIFFICULTIES, bowSlot, isPassive, isRanged, threat,
 } from './data.js';
 import { moveCircle, walkable, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, W, H, T } from './dungeon.js';
 import { GEO, part, toonC, basicC, spawnParticles, addTelegraph, flashRing, slashArc } from './gfx.js';
+import { placeTrap } from './trap.js';
 import { makeHero, makeEnemyModel, makeKeyMesh, makeCrown, CROWN_AT } from './models.js';
 import { riggedFor, makeRiggedModel, updateRig, leaveCorpse, updateCorpses, crownRigged } from './rigged.js';
 import { In, stickToWorld } from './input.js';
@@ -35,8 +36,8 @@ export function createPlayer(path) {
   const p = {
     path, pos: new THREE.Vector3(), r: 0.38, face: 0, model,
     eq: {
-      main: path === 'magic' ? makeWeapon('wand', 1, { roll: 1, name: 'Apprentice Wand' }) : makeWeapon('sword', 1, { roll: 1, name: 'Rusty Iron Sword' }),
-      off: path === 'magic' ? makeWeapon('tome', 1, { roll: 1, name: 'Tattered Spellbook' }) : makeWeapon('bow', 1, { roll: 1, name: 'Worn Shortbow' }),
+      main: path === 'magic' ? makeWeapon('wand', 1, { roll: 1, name: 'Apprentice Wand' }) : path === 'bow' ? makeWeapon('bow', 1, { roll: 1, name: 'Worn Shortbow' }) : makeWeapon('sword', 1, { roll: 1, name: 'Rusty Iron Sword' }),
+      off: path === 'magic' ? makeWeapon('tome', 1, { roll: 1, name: 'Tattered Spellbook' }) : path === 'bow' ? makeWeapon('quiver', 1, { roll: 1, name: 'Frayed Quiver' }) : makeWeapon('bow', 1, { roll: 1, name: 'Worn Shortbow' }),
       armor: makeArmor(1, { roll: 1, name: 'Padded Jerkin' }),
       ring1: makeJewel('ring', 1, path), ring2: null, amulet: null,
     },
@@ -56,7 +57,7 @@ export function createPlayer(path) {
 }
 
 // school (path) of jewelry -> the damage multiplier it feeds
-const SCHOOL_MUL = { sword: 'main', bow: 'off', magic: 'magic' };
+const schoolMul = (school, path) => (school === 'bow' ? bowSlot(path) : school === 'sword' ? 'main' : 'magic');
 export function computeStats() {
   const p = G.player, eq = p.eq, pk = p.picks;
   const s = {
@@ -68,11 +69,11 @@ export function computeStats() {
     spellArea: 1, costMul: 1,
   };
   if (p.path === 'sword') { s.mul.main += 0.3; s.maxHp += 30; }
-  if (p.path === 'bow') { const h = PLAYER.hunter; s.mul.off += h.bowDmg; s.atkSpd.off += h.bowSpd; s.maxHp += h.life; s.pierce = 1; s.dodgeCd *= h.dodgeCd * (1 - h.roll) ** (pk.roll || 0); }
+  if (p.path === 'bow') { const h = PLAYER.hunter; s.mul.main += h.bowDmg; s.atkSpd.main += h.bowSpd; s.maxHp += h.life; s.pierce = 1; s.dodgeCd *= h.dodgeCd * (1 - h.roll) ** (pk.roll || 0); }
   if (p.path === 'magic') { s.mul.magic += 0.3; s.maxMana += 40; s.manaRegen += 5; s.spellCost = 15; s.healCost = 22; }
   // level-up choices
   s.maxHp += 25 * pk.life; s.armor += 12 * pk.armor; s.maxMana += 25 * pk.mana; s.manaRegen += 1.5 * pk.mana;
-  s.mul[{ sword: 'main', bow: 'off', magic: 'magic' }[p.path]] += 0.15 * pk.might;
+  s.mul[schoolMul(p.path, p.path)] += 0.15 * pk.might;
   for (const w of ['main', 'off']) {
     const it = eq[w]; if (!it) continue;
     if (it.kind === 'tome') {
@@ -86,12 +87,15 @@ export function computeStats() {
       }
       continue;
     }
+    // the quiver feeds the bow: its power and its gems count for the bow hand
+    if (it.kind === 'quiver') s.mul[bowSlot(p.path)] += it.power / 100;
+    const ws = it.kind === 'quiver' ? bowSlot(p.path) : w;
     for (const gm of it.gems) for (const [c, t] of gm ? gemParts(gm) : []) {
-      if (c === 'ruby') s.mul[w] += 0.1 * t;
-      if (c === 'sapphire') s.manaOnHit[w] += 2 * t;
-      if (c === 'emerald') s.lifesteal[w] += 0.02 * t;
-      if (c === 'topaz') s.atkSpd[w] += 0.08 * t;
-      if (c === 'amethyst') s.mythic[w] += 0.15 * t;
+      if (c === 'ruby') s.mul[ws] += 0.1 * t;
+      if (c === 'sapphire') s.manaOnHit[ws] += 2 * t;
+      if (c === 'emerald') s.lifesteal[ws] += 0.02 * t;
+      if (c === 'topaz') s.atkSpd[ws] += 0.08 * t;
+      if (c === 'amethyst') s.mythic[ws] += 0.15 * t;
     }
   }
   for (const gm of eq.armor.gems) for (const [c, t] of gm ? gemParts(gm) : []) {
@@ -106,10 +110,10 @@ export function computeStats() {
     const j = eq[k]; if (!j) continue;
     const f = j.school === p.path ? 1 : 0.5;
     if (j.school === p.path) match++;
-    s.mul[SCHOOL_MUL[j.school]] += (j.power / 100) * f;
+    s.mul[schoolMul(j.school, p.path)] += (j.power / 100) * f;
   }
   s.resonance = match;
-  if (match === 3) { s.resonant = true; s.mul[SCHOOL_MUL[p.path]] += 0.25; }
+  if (match === 3) { s.resonant = true; s.mul[schoolMul(p.path, p.path)] += 0.25; }
   modStats(s);
   s.spellCost = Math.round(s.spellCost * s.costMul);
   s.healCost = Math.round(s.healCost * s.costMul);
@@ -128,7 +132,7 @@ export const spellDamage = () => {
 // damage per hit of the main or off-hand weapon (wand bolts use the magic multiplier)
 export const weaponDamage = (slot) => {
   const p = G.player, it = p.eq[slot];
-  if (!it || it.kind === 'tome') return 0;
+  if (!it || isPassive(it.kind)) return 0;
   return it.dmg * (it.kind === 'wand' ? p.stats.mul.magic : p.stats.mul[slot]);
 };
 // attacks per second relative to a sword swing
@@ -198,7 +202,7 @@ export function updatePlayer(dt) {
     return;
   }
   // timers
-  p.atkT -= dt; p.comboT -= dt; p.bowCd -= dt; p.spellCd -= dt; p.healCd -= dt; p.novaCd = (p.novaCd || 0) - dt;
+  p.atkT -= dt; p.comboT -= dt; p.bowCd -= dt; p.multiCd = (p.multiCd || 0) - dt; p.spellCd -= dt; p.healCd -= dt; p.novaCd = (p.novaCd || 0) - dt;
   p.dodgeCd -= dt; p.iframes -= dt; p.hurtT -= dt; p.bowShow -= dt; p.castShow -= dt; p.rootT = (p.rootT || 0) - dt;
   p.hp = Math.min(s.maxHp, p.hp + s.regen * dt);
   p.mana = Math.min(s.maxMana, p.mana + s.manaRegen * dt);
@@ -240,6 +244,7 @@ export function updatePlayer(dt) {
   } else {
     m.body.rotation.x = 0;
     const wand = p.eq.main.kind === 'wand', tome = p.eq.off.kind === 'tome';
+    const archer = isRanged(p.eq.main.kind); // the Hunter: bow or crossbow in the weapon hand, no blade
     // ---- wand bolt (Mystic main hand): hold to keep casting
     if (wand && In.held.attack && p.bowCd <= 0 && p.atkT <= 0) {
       const a = aimAt(10, 0.8);
@@ -249,7 +254,7 @@ export function updatePlayer(dt) {
       sfx('spell');
     }
     // ---- sword / axe
-    if (!wand && In.pressed.attack && p.atkT <= 0) {
+    if (!wand && !archer && In.pressed.attack && p.atkT <= 0) {
       p.combo = p.comboT > 0 ? (p.combo + 1) % 3 : 0;
       p.atkDur = mainSwingTime() * (p.combo === 2 ? 1.25 : 1);
       p.atkT = p.atkDur; p.comboT = p.atkDur + 0.4; p.hitDone = false;
@@ -264,17 +269,31 @@ export function updatePlayer(dt) {
       if (p.mana >= s.novaCost) { p.mana -= s.novaCost; p.novaCd = PLAYER.novaCd; p.castShow = 0.4; arcaneNova(); }
       else { sfx('nomana'); toast('Not enough mana'); }
     }
-    // ---- bow
-    if (!tome && In.held.bow && p.bowCd <= 0 && p.atkT <= 0) {
+    // ---- bow: the Hunter shoots on A (held), everyone else's sidearm on X
+    const bs = archer ? 'main' : 'off';
+    if (!tome && (archer ? In.held.attack : In.held.bow) && p.bowCd <= 0 && p.atkT <= 0) {
       const a = aimAt(14, 0.75);
       p.face = a;
-      fireArrow(a);
-      if (s.resonant && p.path === 'bow') { fireArrow(a - 0.2); fireArrow(a + 0.2); }
-      p.bowCd = PLAYER.bowCd / s.atkSpd.off; p.bowShow = 0.35;
+      fireArrow(a, bs);
+      if (s.resonant && p.path === 'bow') { fireArrow(a - 0.2, bs); fireArrow(a + 0.2, bs); }
+      p.bowCd = PLAYER.bowCd / weaponSpeed(bs); p.bowShow = 0.35;
       sfx('bow');
     }
-    // ---- spells
-    if (In.pressed.spell && p.spellCd <= 0) {
+    // ---- Multishot (the Hunter's X): a fan of weaker arrows; Resonance adds two more
+    if (archer && In.pressed.bow && (p.multiCd || 0) <= 0 && p.atkT <= 0) {
+      const ms = PLAYER.multishot, a = aimAt(12, 1.0), n = ms.arrows + (s.resonant ? 2 : 0);
+      p.face = a;
+      for (let i = 0; i < n; i++) fireArrow(a + (i - (n - 1) / 2) * (ms.spread * 2 / (ms.arrows - 1)) * (n > ms.arrows ? 0.75 : 1), 'main', ms.dmg);
+      p.multiCd = ms.cd / s.atkSpd.main; p.bowShow = 0.35;
+      sfx('bow');
+    }
+    // ---- the Hunter's snare trap (in place of Burst)
+    if (archer && In.pressed.spell) {
+      const r = placeTrap();
+      if (r === 'mana') { sfx('nomana'); toast('Not enough mana'); }
+    }
+    // ---- spells (the Hunter has no Burst)
+    if (In.pressed.spell && p.spellCd <= 0 && !archer) {
       if (p.mana >= s.spellCost) {
         p.mana -= s.spellCost; p.spellCd = p.path === 'magic' ? 0.4 : PLAYER.spellCd; p.castShow = 0.3;
         const a = aimAt(13, 0.8);
@@ -314,8 +333,9 @@ export function updatePlayer(dt) {
     m.arm.rotation.set(0, dir * (1.4 - k * 2.8), 0);
     if (p.combo === 2) m.arm.rotation.x = -0.6 + k * 1.2;
   } else { m.arm.rotation.set(0.9, 0.3, 0); }
-  m.sword.visible = p.bowShow <= 0;
-  m.bow.visible = p.bowShow > 0 && p.eq.off.kind === 'bow';
+  // the Hunter always carries the bow (left hand, drawn with the right); the Blade only shows it while shooting
+  m.sword.visible = p.eq.main.kind === 'crossbow' || (p.bowShow <= 0 && p.eq.main.kind !== 'bow');
+  m.bow.visible = p.eq.main.kind === 'bow' || (p.bowShow > 0 && p.eq.off.kind === 'bow');
   m.orb.visible = p.castShow > 0;
   m.cape.rotation.x = 0.15 + Math.min(0.5, mvLen * 0.4);
   m.group.visible = !(p.hurtT <= 0 && p.iframes > 0 && p.dodgeT <= 0 && Math.floor(G.time * 20) % 2 === 0);
@@ -352,9 +372,9 @@ function swordHit() {
   }
 }
 
-function fireArrow(a) {
+function fireArrow(a, slot = 'off', mul = 1) {
   const p = G.player;
-  spawnProj({ kind: 'arrow', owner: 'p', x: p.pos.x + Math.sin(a) * 0.5, z: p.pos.z + Math.cos(a) * 0.5, a, speed: PLAYER.arrowSpeed, dmg: weaponDamage('off'), type: 'phys', life: 0.9, r: 0.22, pierce: p.stats.pierce, src: 'off' });
+  spawnProj({ kind: 'arrow', owner: 'p', x: p.pos.x + Math.sin(a) * 0.5, z: p.pos.z + Math.cos(a) * 0.5, a, speed: PLAYER.arrowSpeed, dmg: weaponDamage(slot) * mul, type: 'phys', life: 0.9, r: 0.22, pierce: p.stats.pierce, src: slot });
 }
 
 // Mystic spellbook: a ring of force around the player that hurls enemies back
@@ -699,7 +719,8 @@ export function updateEnemies(dt) {
     squashEnemy(e, dt);
     // knockback
     if (!e.glide && Math.abs(e.kbx) + Math.abs(e.kbz) > 0.05) { moveCircle(e, e.kbx * dt, e.kbz * dt); e.kbx *= 0.84; e.kbz *= 0.84; }
-    if (e.glide && !p.dead) updateGlide(e, dt);
+    if (e.snareT > 0) { e.snareT -= dt; e.face += Math.sin(G.time * 30) * 0.02; } // held by the Hunter's trap: no moving, no attacking
+    else if (e.glide && !p.dead) updateGlide(e, dt);
     else if (e.active && !p.dead) aiStep(e, dt);
     else if (!p.dead) idleStep(e, dt);
     m.group.position.set(e.pos.x, 0, e.pos.z);
@@ -1036,6 +1057,8 @@ export function spawnPickup(kind, x, z, item, quiet = false) {
       else if (it.kind === 'axe') { const h = part(GEO.cyl, toonC(0x6a4426), 0.035, 0.8, 0.035, 0, 0, 0); h.rotation.x = Math.PI / 2.4; g.add(h); g.add(part(GEO.box, toonC(0xd8dde4, 0x606878, 0.2), 0.05, 0.3, 0.26, 0, 0.3, 0.1, false)); }
       else if (it.kind === 'wand') { const w = part(GEO.cyl, toonC(0x5a3a6a), 0.03, 0.6, 0.03, 0, 0, 0); w.rotation.x = Math.PI / 2.4; g.add(w); const o = new THREE.Mesh(GEO.sphere, basicC(0xb88aff, 0.9, true)); o.scale.setScalar(0.1); o.position.set(0, 0.24, 0.12); g.add(o); }
       else if (it.kind === 'tome') { g.add(part(GEO.box, toonC(0x7a3a2a), 0.36, 0.46, 0.12, 0, 0, 0)); g.add(part(GEO.box, toonC(0xf2e6c8), 0.32, 0.42, 0.13, 0.02, 0, 0, false)); g.add(part(GEO.box, toonC(0xf2c048, 0x704a00, 0.3), 0.1, 0.1, 0.14, 0, 0, 0, false)); }
+      else if (it.kind === 'crossbow') { g.add(part(GEO.box, toonC(0x6a4426), 0.08, 0.06, 0.7, 0, 0, 0)); const lb = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.03, 6, 12, Math.PI), toonC(0x9a9aa4, 0x303038, 0.3)); lb.position.z = 0.22; g.add(lb); }
+      else if (it.kind === 'quiver') { const q = part(GEO.cyl, toonC(0x8a5a30), 0.13, 0.5, 0.13, 0, 0, 0); q.rotation.z = 0.5; g.add(q); for (let i = 0; i < 3; i++) g.add(part(GEO.cone, toonC(0xeae0cc), 0.06, 0.12, 0.03, -0.14 + i * 0.05, 0.28, (i - 1) * 0.05, false)); }
       else if (it.kind === 'armor') { g.add(part(GEO.box, toonC(0xa8b4c4), 0.45, 0.5, 0.25, 0, 0, 0)); }
       else { const r = new THREE.Mesh(GEO.torus, toonC(0xffd24a, 0x806000, 0.4)); r.scale.setScalar(it.kind === 'ring' ? 0.16 : 0.22); g.add(r); if (it.kind === 'amulet') { const s = new THREE.Mesh(gemGeo, toonC(0xff6ad8, 0xff6ad8, 0.4)); s.scale.setScalar(0.5); s.position.y = -0.22; g.add(s); } }
     }

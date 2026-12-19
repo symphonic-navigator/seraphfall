@@ -1,7 +1,7 @@
 // HUD, floating damage numbers, toasts, minimap, inventory and menu screens.
 import * as THREE from 'three';
 import { G } from './state.js';
-import { HEROES, HERO_ORDER, heroName, GEMS, PATHS, SCHOOL_NAME, PLAYER, GEM_TIERS, RUN, MAX_LEVEL, MAX_CHAR_LEVEL } from './data.js';
+import { HEROES, HERO_ORDER, heroName, GEMS, PATHS, SCHOOL_NAME, PLAYER, GEM_TIERS, RUN, MAX_LEVEL, MAX_CHAR_LEVEL, TRAP } from './data.js';
 import { computeStats, spellDamage, weaponDamage, xpProgress } from './entities.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
@@ -67,15 +67,18 @@ export function updateHud() {
   const cd = (id, v, max) => $(id).style.setProperty('--cd', Math.max(0, Math.min(1, v / max)).toFixed(3));
   cd('skDodge', p.dodgeCd, s.dodgeCd);
   $('skLock').classList.toggle('on', !!p.lock);
-  const tome = p.eq.off.kind === 'tome';
-  if (tome) cd('skBow', p.novaCd || 0, PLAYER.novaCd); else cd('skBow', p.bowCd, PLAYER.bowCd / s.atkSpd.off);
+  const tome = p.eq.off.kind === 'tome', hunter = p.eq.off.kind === 'quiver';
+  if (tome) cd('skBow', p.novaCd || 0, PLAYER.novaCd);
+  else if (hunter) cd('skBow', p.multiCd || 0, PLAYER.multishot.cd / s.atkSpd.main);
+  else cd('skBow', p.bowCd, PLAYER.bowCd / s.atkSpd.off);
   $('skBow').classList.toggle('nomana', tome && p.mana < s.novaCost);
-  const names = { sword: 'Sword', axe: 'Axe', wand: 'Wand', bow: 'Bow', tome: 'Nova' };
+  const names = { sword: 'Sword', axe: 'Axe', wand: 'Wand', bow: 'Bow', crossbow: 'Crossbow', tome: 'Nova', quiver: 'Multishot' };
   const lbl = `${p.eq.main.kind}|${p.eq.off.kind}|${p.lvl}`;
   if ($('skSword').dataset.k !== lbl) {
     $('skSword').dataset.k = lbl;
     $('skSword').querySelector('b').textContent = names[p.eq.main.kind];
     $('skBow').querySelector('b').textContent = names[p.eq.off.kind];
+    $('skSpell').querySelector('b').textContent = hunter ? 'Trap' : 'Burst';
     $('pathBadge').textContent = `${heroName(p)} · Lv ${p.lvl}`;
   }
   $('xpFill').style.width = `${(xpProgress() * 100).toFixed(1)}%`;
@@ -87,9 +90,9 @@ export function updateHud() {
   }
   $('xpBar').classList.toggle('held', p.lvl === MAX_CHAR_LEVEL - 1 && p.levelUps === 0 && xpProgress() >= 0.999);
   $('xpBar').classList.toggle('ready', p.levelUps > 0);
-  cd('skSpell', p.spellCd, 0.35);
+  if (hunter) cd('skSpell', p.trapCd || 0, TRAP.cd); else cd('skSpell', p.spellCd, 0.35);
   cd('skHeal', p.healCd, PLAYER.healCd[p.path]);
-  $('skSpell').classList.toggle('nomana', p.mana < s.spellCost);
+  $('skSpell').classList.toggle('nomana', p.mana < (hunter ? TRAP.cost : s.spellCost));
   $('skHeal').classList.toggle('nomana', p.mana < s.healCost);
   const b = G.boss;
   const showBoss = b && b.active && !b.dead;

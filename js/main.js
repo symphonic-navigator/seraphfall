@@ -8,6 +8,7 @@ import { generate, buildLevel, computeFlow, roomAt, W, H, makeCrate, makeBarrel 
 import { forgetSurface } from './textures.js';
 import { updateBranches } from './branches.js';
 import { updateBreakables, registerBreakable } from './breakables.js';
+import { updateTraps } from './trap.js';
 import { updateElites, makeElite } from './elites.js';
 import { loadAssets } from './assets.js';
 import { loadRigs, RIGGED_SKINS } from './rigged.js';
@@ -602,6 +603,7 @@ function updatePlay(dt) {
   updatePickups(gdt);
   updateChests(gdt);
   updateBreakables(gdt);
+  updateTraps(gdt);
   updateDoors(gdt);
   updateBranches(gdt);
   updateElites(gdt);
