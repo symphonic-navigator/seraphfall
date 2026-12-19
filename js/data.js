@@ -162,7 +162,8 @@ export const SKINS = {
 // Per-skin tuning on top of the role's numbers (Chris, 2026-12-19, ADR 0026): the Antlered Horror (forest
 // brute) took a level-1 Blade ~12 blows while each slam took a quarter of its life; it is the depth-1 outlier.
 export const SKIN_TUNE = {
-  forest: { brute: { hp: 0.7, dmg: 0.8 } },
+  // hp 0.5 (was 0.7, Chris' playtest the same evening): it still shrugged off Volatile Dead blasts that kill other foes
+  forest: { brute: { hp: 0.5, dmg: 0.8 } },
 };
 
 // ---------------------------------------------------------------- threat (difficulty per depth)
