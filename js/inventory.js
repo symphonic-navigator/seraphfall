@@ -457,7 +457,7 @@ function moveFocus(dx, dy) {
 }
 
 // ---------------------------------------------------------------- actions
-// Lock / unlock a bag item (ADR 0027): a locked item (a whole gem stack) is never sacrificed at the altar,
+// Lock / unlock a bag item (ADR 0028): a locked item (a whole gem stack) is never sacrificed at the altar,
 // not even by "mark everything", and can't be dropped. Socketing, fusing and refining still work.
 export function toggleLock(it) {
   if (!it) return;

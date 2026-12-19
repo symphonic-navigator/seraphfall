@@ -439,7 +439,7 @@ function sacrifice() {
   const p = G.player;
   if (!A.marked.size) { toast('Mark the items you want to give up first'); return; }
   let total = 0;
-  for (const it of [...A.marked]) if (it.locked) A.marked.delete(it); // never offer a locked item (ADR 0027)
+  for (const it of [...A.marked]) if (it.locked) A.marked.delete(it); // never offer a locked item (ADR 0028)
   if (!A.marked.size) { toast('Every marked item is locked'); return; }
   for (const it of A.marked) { total += dustValue(it); const i = p.bag.indexOf(it); if (i >= 0) p.bag.splice(i, 1); }
   const n = A.marked.size;
@@ -536,7 +536,7 @@ export function handleAltarInput() {
   if (tabId() === 'sacrifice' && In.pressed.discard) sacrifice();
   if (tabId() === 'sacrifice' && In.pressed.lockItem) lockRow();
 }
-// lock / unlock the selected bag item right at the altar (ADR 0027); a locked item leaves the offering
+// lock / unlock the selected bag item right at the altar (ADR 0028); a locked item leaves the offering
 function lockRow() {
   const it = rows()[A.i]; if (!it || it.all) return;
   toggleLock(it); A.marked.delete(it); renderAltar();

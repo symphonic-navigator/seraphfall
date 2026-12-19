@@ -1,4 +1,4 @@
-# 27. Locked items are kept out of every sacrifice
+# 28. Locked items are kept out of every sacrifice
 
 Date: 2026-12-19 · Status: accepted
 

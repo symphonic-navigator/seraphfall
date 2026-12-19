@@ -93,7 +93,7 @@ export function poll(dt) {
   P.confirm = padPressed.a || kp('Enter') || kp('Space') || kp('KeyJ');
   P.back = padPressed.b || kp('Escape') || kp('Backspace');
   P.discard = padPressed.x || kp('KeyX') || kp('Delete');
-  // lock / unlock a bag item (inventory, altar Sacrifice tab): locked items can't be sacrificed or dropped (ADR 0027)
+  // lock / unlock a bag item (inventory, altar Sacrifice tab): locked items can't be sacrificed or dropped (ADR 0028)
   P.lockItem = padPressed.y || kp('KeyR');
 
   // menu navigation with auto-repeat (dpad, stick, arrows, WASD)

@@ -378,7 +378,7 @@ export function bagAdd(bag, it, size) {
   if (it.kind === 'gem') {
     const k = gemStackKey(it);
     const st = bag.find((b) => b !== it && b.kind === 'gem' && gemStackKey(b) === k && stackCount(b) + stackCount(it) <= GEM_STACK_MAX);
-    // a locked gem keeps the stack it joins locked (ADR 0027): collecting for fusion stays safe from sacrifice
+    // a locked gem keeps the stack it joins locked (ADR 0028): collecting for fusion stays safe from sacrifice
     if (st) { st.n = stackCount(st) + stackCount(it); if (it.locked) st.locked = true; return true; }
   }
   if (bag.length >= size) return false;
