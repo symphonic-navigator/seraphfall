@@ -126,7 +126,9 @@ const CHAPTERS = [
       <table class="cx-t cx-gems"><tr><th></th><th>Weapon / quiver</th><th>Armor</th><th>Spellbook</th></tr>${fx}</table>
       <h4>Seraphic and legendary gems</h4>
       <p><b>Seraphic</b> (IV) gems come from the Altar of Chance in heaven. On Nightmare and Judgement they also drop deep in the dungeon and <b>awaken</b>: they count as ${DIFFICULTIES.slice(1).map((d) => `tier ${4 + d.awaken} on ${d.name}`).join(', ')}.</p>
-      <p><b>Legendary</b> gems (altar only) hold two colours, each at ${pct(LEGENDARY.split)} of a normal gem of that tier: stronger than one gem, weaker than two. They give ${LEGENDARY.dust}x dust when sacrificed.</p>`;
+      <p><b>Legendary</b> gems (altar only) hold two colours, each at ${pct(LEGENDARY.split)} of a normal gem of that tier: stronger than one gem, weaker than two. They give ${LEGENDARY.dust}x dust when sacrificed.</p>
+      <h4>Comparing gems</h4>
+      <p>Select a gem in the bag to see, for every socket you have, exactly what would change if it went there: gains in green, losses in red (a legendary gem lists both colours; a gem it would replace counts as lost). Sockets with the same outcome share a row, and the socket with the biggest gain in gem power is starred. While choosing a socket, the panel lists the changes for that socket line by line, plus the gem power before and after.</p>`;
   } },
 
   { id: 'loot', title: 'Loot & upgrade arrows', html() {
