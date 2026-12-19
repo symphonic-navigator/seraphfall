@@ -1,7 +1,7 @@
 // HUD, floating damage numbers, toasts, minimap, inventory and menu screens.
 import * as THREE from 'three';
 import { G } from './state.js';
-import { HEROES, HERO_ORDER, heroName, GEMS, PATHS, SCHOOL_NAME, PLAYER, GEM_TIERS, RUN, MAX_LEVEL, MAX_CHAR_LEVEL, TRAP } from './data.js';
+import { HEROES, HERO_ORDER, heroName, GEMS, PATHS, SCHOOL_NAME, PLAYER, GEM_TIERS, RUN, MAX_LEVEL, MAX_CHAR_LEVEL, TRAP, TOWN } from './data.js';
 import { computeStats, spellDamage, weaponDamage, xpProgress } from './entities.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
@@ -54,6 +54,35 @@ export function showBanner(title, sub) {
 }
 
 // ---------------------------------------------------------------- HUD
+// Skill-slot cooldowns, World of Warcraft style. The full length of a cooldown is learned when it starts
+// (the remaining time jumps up), so every path works without knowing its tuning: a dark sector sweeps away
+// clockwise, the remaining seconds sit on top (for cooldowns of 2 s and more), and the slot flashes when it
+// is ready again (1 s and more). Short swing timers only get the sweep, like WoW's global cooldown.
+const CD_NUM = 2, CD_FLASH = 1;
+const slots = {};
+export function cdSlot(id, rem, o = {}) {
+  const el = $(id); if (!el) return;
+  const st = slots[id] || (slots[id] = { v: 0, max: 0, txt: '', num: null });
+  const v = Math.max(0, rem || 0);
+  if (v > st.v + 1e-3) st.max = v;            // a new cooldown started
+  if (v <= 0 && st.v > 0 && st.max >= CD_FLASH) { el.classList.remove('ready'); void el.offsetWidth; el.classList.add('ready'); }
+  st.v = v;
+  const f = v > 0 && st.max > 0 ? Math.min(1, v / st.max) : 0;
+  el.style.setProperty('--cd', f.toFixed(3));
+  el.classList.toggle('cding', f > 0);
+  const txt = v > 0 && st.max >= CD_NUM ? (v >= 3 ? String(Math.ceil(v)) : v.toFixed(1)) : '';
+  if (txt !== st.txt) {
+    st.txt = txt;
+    if (!st.num) { st.num = document.createElement('i'); st.num.className = 'cdn'; el.appendChild(st.num); }
+    st.num.textContent = txt; st.num.classList.toggle('soon', v > 0 && v < 3);
+  }
+  el.classList.toggle('nomana', !!o.nomana);
+  el.classList.toggle('blocked', !!o.blocked);
+  const ch = o.chan ?? -1;
+  el.classList.toggle('chan', ch >= 0);
+  if (ch >= 0) el.style.setProperty('--ch', Math.min(1, ch).toFixed(3));
+}
+
 export function updateHud() {
   const p = G.player; if (!p) return;
   const s = p.stats;
@@ -64,14 +93,19 @@ export function updateHud() {
   $('keySlot').classList.toggle('have', G.keyHeld);
   const dust = G.run?.dust ?? 0;
   if ($('dust').dataset.v !== String(dust)) { $('dust').dataset.v = String(dust); $('dust').textContent = `✦ ${dust}`; }
-  const cd = (id, v, max) => $(id).style.setProperty('--cd', Math.max(0, Math.min(1, v / max)).toFixed(3));
-  cd('skDodge', p.dodgeCd, s.dodgeCd);
-  $('skLock').classList.toggle('on', !!p.lock);
   const tome = p.eq.off.kind === 'tome', hunter = p.eq.off.kind === 'quiver';
-  if (tome) cd('skBow', p.novaCd || 0, PLAYER.novaCd);
-  else if (hunter) cd('skBow', p.multiCd || 0, PLAYER.multishot.cd / s.atkSpd.main);
-  else cd('skBow', p.bowCd, PLAYER.bowCd / s.atkSpd.off);
-  $('skBow').classList.toggle('nomana', (tome && p.mana < s.novaCost) || (hunter && p.mana < Math.round(PLAYER.multishot.cost * s.costMul)));
+  const main = p.eq.main.kind, ranged = main === 'wand' || main === 'bow' || main === 'crossbow';
+  // every slot: cooldown sweep + seconds + ready flash, blue when mana is short, grey when unusable
+  cdSlot('skSword', ranged ? p.bowCd : p.atkT);
+  if (tome) cdSlot('skBow', p.novaCd, { nomana: p.mana < s.novaCost });
+  else if (hunter) cdSlot('skBow', p.multiCd, { nomana: p.mana < Math.round((PLAYER.multishot.cost ?? 0) * (s.costMul ?? 1)) });
+  else cdSlot('skBow', p.bowCd);
+  if (hunter) cdSlot('skSpell', p.trapCd, { nomana: p.mana < TRAP.cost });
+  else cdSlot('skSpell', p.spellCd, { nomana: p.mana < s.spellCost });
+  cdSlot('skHeal', p.healCd, { nomana: p.mana < s.healCost });
+  cdSlot('skDodge', p.dodgeCd);
+  cdSlot('skPortal', 0, { blocked: !G.channel && !!G.portalWhy, chan: G.channel ? G.channel.t / TOWN.portalChannel : -1 });
+  $('skLock').classList.toggle('on', !!p.lock);
   const names = { sword: 'Sword', axe: 'Axe', wand: 'Wand', bow: 'Bow', crossbow: 'Crossbow', tome: 'Nova', quiver: 'Multishot' };
   const lbl = `${p.eq.main.kind}|${p.eq.off.kind}|${p.lvl}`;
   if ($('skSword').dataset.k !== lbl) {
@@ -90,10 +124,6 @@ export function updateHud() {
   }
   $('xpBar').classList.toggle('held', p.lvl === MAX_CHAR_LEVEL - 1 && p.levelUps === 0 && xpProgress() >= 0.999);
   $('xpBar').classList.toggle('ready', p.levelUps > 0);
-  if (hunter) cd('skSpell', p.trapCd || 0, TRAP.cd); else cd('skSpell', p.spellCd, 0.35);
-  cd('skHeal', p.healCd, PLAYER.healCd[p.path]);
-  $('skSpell').classList.toggle('nomana', p.mana < (hunter ? TRAP.cost : s.spellCost));
-  $('skHeal').classList.toggle('nomana', p.mana < s.healCost);
   const b = G.boss;
   const showBoss = b && b.active && !b.dead;
   $('bossBar').classList.toggle('show', !!showBoss);
