@@ -78,8 +78,8 @@ function skinnedHull(mesh, push) {
   return hull;
 }
 
-function prep(name, gltf) {
-  const cfg = RIGS[name];
+// Toon materials, outline hulls and the scale to `height` for a loaded skinned GLB (also used by js/heroes.js).
+export function prepSkinned(gltf, height) {
   const scene = gltf.scene;
   const skinned = [];
   scene.traverse((o) => { if (o.isSkinnedMesh) skinned.push(o); });
@@ -87,7 +87,7 @@ function prep(name, gltf) {
   scene.updateMatrixWorld(true);
   const box = new THREE.Box3();
   for (const o of skinned) { o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); }
-  const k = cfg.height / (box.max.y - box.min.y);
+  const k = height / (box.max.y - box.min.y);
   for (const o of skinned) {
     const src = o.material;
     o.material = toon(0xffffff, { map: src.map || null });
@@ -96,8 +96,9 @@ function prep(name, gltf) {
   }
   const clips = {};
   for (const c of gltf.animations) clips[c.name] = c;
-  templates.set(name, { scene, k, clips });
+  return { scene, k, clips };
 }
+function prep(name, gltf) { templates.set(name, prepSkinned(gltf, RIGS[name].height)); }
 
 // `which` picks the rigs to load (the game waits only for the cellar's, the rest stream in behind).
 export function loadRigs(base = 'assets/models/', which = () => true) {

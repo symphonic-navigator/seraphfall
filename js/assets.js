@@ -7,10 +7,13 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { toon } from './gfx.js';
 
+export const GEAR_NAMES = ['sword', 'axe', 'bow', 'crossbow', 'quiver', 'wand', 'tome', 'shield_warrior', 'shield_valkyrie'].map((n) => `gear_${n}`);
 export const MODEL_NAMES = [
   'chest_cellar', 'chest_hell', 'chest_heaven',
   'torch_cellar', 'brazier_hell', 'brazier_heaven',
-  'sword', 'bow', 'armor', 'ring', 'amulet', 'gem', 'key', 'potion_hp', 'potion_mana',
+  'armor', 'ring', 'amulet', 'gem', 'key', 'potion_hp', 'potion_mana',
+  // the heroes' gear, authored in the gear frame (tools/models/fit_weapon.py + weapons.json): kept as is
+  ...GEAR_NAMES,
 ];
 const templates = new Map();
 const outlineMat = new THREE.MeshBasicMaterial({ color: 0x120a10, side: THREE.BackSide });
@@ -118,16 +121,19 @@ function hullGeometry(geo, push) {
 
 // Normalise a loaded scene: toon materials, outlines, centred on x/z, standing on y=0,
 // largest dimension 1. Also records the centre of its top slice (where flames go).
+// Gear models (gear_*) keep their authored frame and size: the grip sits on the origin.
 function prep(name, scene) {
   const root = new THREE.Group();
   root.add(scene);
   scene.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(scene);
   const size = box.getSize(new THREE.Vector3());
-  const k = 1 / Math.max(size.x, size.y, size.z);
-  scene.scale.multiplyScalar(k);
-  scene.position.multiplyScalar(k);
-  scene.position.sub(new THREE.Vector3((box.min.x + box.max.x) / 2 * k, box.min.y * k, (box.min.z + box.max.z) / 2 * k));
+  if (!name.startsWith('gear_')) {
+    const k = 1 / Math.max(size.x, size.y, size.z);
+    scene.scale.multiplyScalar(k);
+    scene.position.multiplyScalar(k);
+    scene.position.sub(new THREE.Vector3((box.min.x + box.max.x) / 2 * k, box.min.y * k, (box.min.z + box.max.z) / 2 * k));
+  }
   root.updateMatrixWorld(true);
   const meshes = [];
   scene.traverse((o) => { if (o.isMesh) meshes.push(o); });
@@ -150,7 +156,7 @@ function prep(name, scene) {
     if (name.startsWith('chest_')) o.receiveShadow = true; // the lid shades the cavity
     // ~1.2% of the model's size, expressed in this mesh's local units
     const s = new THREE.Vector3(); o.matrixWorld.decompose(new THREE.Vector3(), new THREE.Quaternion(), s);
-    const hull = new THREE.Mesh(hullGeometry(o.geometry, 0.012 / s.x), outlineMat);
+    const hull = new THREE.Mesh(hullGeometry(o.geometry, (name.startsWith('gear_') ? 0.007 : 0.012) / s.x), outlineMat);
     hull.castShadow = false; hull.userData.hull = true;
     o.add(hull);
   }
@@ -171,7 +177,7 @@ export function loadAssets(base = 'assets/models/') {
 
 export const hasModel = (name) => templates.has(name);
 
-// A clone (shared geometry/materials) scaled so its largest dimension is `size`.
+// A clone (shared geometry/materials) scaled so its largest dimension is `size` (gear: scaled by `size`).
 // Returns null when the model is not available. userData.top = flame anchor, userData.dims = size.
 export function getModel(name, size = 1) {
   const t = templates.get(name);
