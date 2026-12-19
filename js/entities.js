@@ -292,6 +292,7 @@ export function updatePlayer(dt) {
         p.mana -= s.cleaveCost; p.cleaveCd = c.cd; p.cleaving = true; p.combo = 0; p.comboT = 0;
         p.atkDur = c.time / s.atkSpd.main; p.atkT = p.atkDur; p.hitDone = false;
         p.face = aimAt(3.6, 1.6);
+        heroAct(p, 'slash3', p.atkDur);
         sfx('swing3');
       }
     }
@@ -302,7 +303,7 @@ export function updatePlayer(dt) {
       else {
         const a = aimAt(PLAYER.charge.dist + 1.5, 0.9);
         p.mana -= s.chargeCost; p.chargeCd = PLAYER.charge.cd;
-        p.face = a; p.chargeT = PLAYER.charge.time; p.chargeDir = { x: Math.sin(a), z: Math.cos(a) }; p.chargeHit = new Set();
+        p.face = a; p.chargeT = PLAYER.charge.time; p.chargeDir = { x: Math.sin(a), z: Math.cos(a) }; p.chargeHit = new Set(); heroAct(p, 'slash1', PLAYER.charge.time);
         p.atkT = 0; p.hitDone = true; p.iframes = Math.max(p.iframes, PLAYER.charge.time);
         sfx('dodge'); sfx('hitHeavy');
         FX.dust(p.pos.x, p.pos.z, 8, [0xb8a890, 0x8a7a68], 1.2);
