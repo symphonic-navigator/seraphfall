@@ -4,7 +4,7 @@
 // Navigation: up/down picks a chapter, LB/RB (Q/E, PgUp/PgDn) or the right stick scroll the page, B/Esc closes.
 import { G } from './state.js';
 import { In } from './input.js';
-import { glyph, show } from './ui.js';
+import { glyph, show, RING } from './ui.js';
 import { sfx } from './audio.js';
 import {
   PATHS, HEROES, PLAYER, TRAP, LEVEL_CHOICES, XP_TABLE, MAX_CHAR_LEVEL, THOROUGH, GEMS, GEM_TIERS, GEM_NUMERALS,
@@ -52,6 +52,7 @@ const CHAPTERS = [
         row(g('inv'), 'Inventory: gear, gems, jewelry, sockets.'),
         row(g('pause'), 'Pause menu, settings and this Compendium.'),
       ])}
+      <p><b>The hero ring</b> around your hero: <b style="color:var(--hp)">life</b> on the right and <b style="color:var(--mp)">mana</b> on the left (both fill from the bottom up), <b style="color:#ffd860">experience</b> below and the <b>bag</b> above (${PLAYER.bagSize} places). The bag arc turns <b style="color:#ffd24a">yellow</b> at ${RING.bagWarn} items and <b style="color:#ff3b30">red</b> when the bag is full; below ${pct(RING.lowHp)} life the life arc pulses red. Exact numbers stay in the top-left corner.</p>
       <p class="cx-note">Without the lock, attacks go where the right stick points, else a light aim assist picks the nearest enemy in the direction you move. Keyboard: , and . change music volume, M mutes it, F3 shows the frame rate.</p>`;
   } },
 
