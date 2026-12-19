@@ -92,6 +92,7 @@ function heavenBleed(map, group, decor, W, T) {
 export function addBleed(map, biome, group, decor, W, T) {
   if (biome.bleed === 'hell') hellBleed(map, group, decor, W, T);
   else if (biome.bleed === 'heaven') heavenBleed(map, group, decor, W, T);
+  // 'cellar' (depth 2): the masonry breaking through the roots is part of the forest dressing (forest.js)
 }
 
 /** Per-frame shimmer for the heavenly shafts (called from the decor loop). */
@@ -99,6 +100,6 @@ export function animateBleed(d, t) {
   const s = d.userData.shaft;
   if (!s) return;
   const k = 0.75 + Math.sin(t * 0.9 + d.position.x) * 0.25;
-  s.material.opacity = 0.13 * k;
+  s.material.opacity = (d.userData.shaftOpacity ?? 0.13) * k;
   d.userData.pool.scale.setScalar(1 + Math.sin(t * 1.3 + d.position.z) * 0.04);
 }

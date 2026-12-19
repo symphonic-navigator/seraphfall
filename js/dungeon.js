@@ -8,6 +8,7 @@ import { carveBranches, buildCracks } from './branches.js';
 import { getModel } from './assets.js';
 import { addBleed } from './bleed.js';
 import { registerBreakable } from './breakables.js';
+import { shapeOrganicRoom, wobbleOffsets, buildForestDecor, makeForestPillar } from './forest.js';
 
 // 128 x 128 tiles: four times the area of the original 64 x 64 depths.
 export const W = 128, H = 128;
@@ -44,7 +45,11 @@ function tryGenerate(L) {
   if (rooms.length < (isBoss ? 6 : Math.min(nRooms, 14))) return null;
   rooms.forEach((r, i) => { r.id = i; r.cx = r.x + r.w / 2; r.cy = r.y + r.h / 2; r.enemies = []; r.cleared = false; r.clean = 0; r.visited = false; });
 
-  for (const r of rooms) for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) { grid[y * W + x] = T.FLOOR; roomId[y * W + x] = r.id; }
+  const organic = !isBoss && !!biomeFor(L).organic; // forest depths: rounded rooms, meandering paths (forest.js)
+  for (const r of rooms) {
+    if (organic) shapeOrganicRoom(r, grid, roomId, W, T.FLOOR);
+    else for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) { grid[y * W + x] = T.FLOOR; roomId[y * W + x] = r.id; }
+  }
 
   // MST (Prim) over room centers
   const inTree = new Set([0]); const edges = [];
@@ -102,7 +107,8 @@ function tryGenerate(L) {
       pts = pathPts(ax, ay, bx, by, !hf);
       if (crossesStairs(pts)) continue; // connectivity check below rejects the map if this was needed
     }
-    for (const [x, y] of pts) for (const [ox, oy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+    const nearStairs = (x, y) => x >= sR.x - 3 && x < sR.x + sR.w + 3 && y >= sR.y - 3 && y < sR.y + sR.h + 3;
+    for (const [x, y] of pts) for (const [ox, oy] of [[0, 0], [1, 0], [0, 1], [1, 1], ...((organic && !nearStairs(x, y) && wobbleOffsets(x, y)) || [])]) {
       const X = x + ox, Y = y + oy;
       if (X < 1 || Y < 1 || X >= W - 1 || Y >= H - 1) continue;
       if (grid[Y * W + X] === T.VOID) grid[Y * W + X] = T.FLOOR;
@@ -159,6 +165,7 @@ function tryGenerate(L) {
       : Array.from({ length: n }, () => [randi(r.x + 2, r.x + r.w - 3), randi(r.y + 2, r.y + r.h - 3)]);
     for (const [x, y] of spots) {
       if (Math.abs(x - r.cx) < 2 && Math.abs(y - r.cy) < 2) continue;
+      if (grid[y * W + x] !== T.FLOOR) continue; // organic rooms: the spot may lie outside the rounded rim
       grid[y * W + x] = T.PILLAR;
     }
   }
@@ -395,6 +402,8 @@ export function buildLevel(map) {
     // the abyss below the level is drawn by backdrop.js
     // braziers
     for (const r of map.rooms) if (!r.start) { const b = makeBrazier(); b.position.set(r.x + 0.6, 0, r.y + 0.6); group.add(b); decor.push(b); }
+  } else if (biome.id === 'forest') {
+    buildForestDecor(map, biome, group, decor, walls, W, T);
   } else if (biome.id === 'town') {
     // town decor is added by town.js
   } else {
@@ -437,6 +446,7 @@ export function buildLevel(map) {
 }
 
 function makePillar(biome, x, y) {
+  if (biome.id === 'forest') return makeForestPillar(biome, x, y);
   const g = new THREE.Group();
   if (biome.id === 'heaven') {
     g.add(part(GEO.cyl, texMat('heaven', 'pillar', { color: 0xfaf6ee, uv: 'mesh', repeat: [2, 2] }), 0.34, 2.2, 0.34, 0, 1.1, 0));

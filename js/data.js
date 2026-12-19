@@ -47,6 +47,15 @@ export function unlockTier(t) {
 
 // ---------------------------------------------------------------- biomes
 export const BIOMES = {
+  // depths 1-2: a night forest above, then the root hollows beneath it (organic layout, see js/forest.js)
+  forest: {
+    id: 'forest', title: 'The Moonless Wood', organic: true,
+    floor: 0x5a6a44, wall: 0x3a3226, corridor: 0x4e5c3c, cap: 0x2e3a22,
+    bg: 0x05080a, hemiSky: 0x8aa8ff, hemiGround: 0x1a2414, hemiI: 0.42,
+    sun: 0xa8c0ff, sunI: 0.6, plight: 0xffb070, plightI: 20,
+    accent: 0x9affc8, bars: 0x4a3420, music: 'forest',
+    tex: { set: 'forest', floor: 'a', wall: 'b', tint: { floor: 0xd8e0d0, wall: 0xd0ccc4, corridor: 0xc4ccb8 } },
+  },
   cellar: {
     id: 'cellar', title: 'The Cellars',
     floor: 0xc2a27a, wall: 0x8a6c4c, corridor: 0xa88c68,
@@ -78,17 +87,35 @@ export const BIOMES = {
     },
   },
 };
-// Depth layout: 1-2 cellar, 3-6 hell, 7-8 heaven. The last depth before a new biome lets the
-// next one bleed through: fire breaks into depth 2, heavenly light falls into depth 6.
+// Depth layout (Chris, 2026-12-19, ADR 0011): 1-2 forest, 3-4 cellar, 5-6 hell, 7-8 heaven.
+// The second depth of every biome is a TRANSITION depth: it already leads into the next biome.
+//   2 The Root Hollows        under the forest; old masonry of the cellars breaks through the roots
+//   4 The Smouldering Cellars hellfire breaks through the flagstones
+//   6 The Threshold of Light  heavenly light falls into hell
+// On a transition depth some foes already come from the next biome (`TRANSITION.mix`).
+// `biomeTier` is the POWER band (gem drop tier, elite affixes via the threat) and deliberately keeps its old
+// thresholds, so loot and difficulty are unchanged by the new look.
 export const biomeTier = (L) => (L <= 2 ? 0 : L <= 6 ? 1 : 2);
-export const BLEED = { 2: 'hell', 6: 'heaven' };
+export const BLEED = { 2: 'cellar', 4: 'hell', 6: 'heaven' };
+export const TRANSITION = { mix: 0.3 };
 const BLEED_BIOMES = {
-  2: { ...BIOMES.cellar, title: 'The Smouldering Cellars', bleed: 'hell',
+  2: { ...BIOMES.forest, title: 'The Root Hollows', variant: 'roots', bleed: 'cellar',
+    floor: 0x6a5440, wall: 0x3a2a1e, corridor: 0x5a4636, cap: 0x2a2018,
+    bg: 0x050403, hemiSky: 0x7a9ab0, hemiGround: 0x2a1a0e, hemiI: 0.36, sun: 0x9ab0c8, sunI: 0.28,
+    accent: 0x6affd8,
+    tex: { set: 'roots', floor: 'a', wall: 'a', tint: { floor: 0xe0d8cc, wall: 0xd8ccc0, corridor: 0xccc0b0 } } },
+  4: { ...BIOMES.cellar, title: 'The Smouldering Cellars', bleed: 'hell',
     hemiGround: 0x4a2010, accent: 0xff7a30, bg: 0x160a06 },
   6: { ...BIOMES.hell, title: 'The Threshold of Light', bleed: 'heaven',
     hemiSky: 0xffc8a0, sun: 0xffe0b0, sunI: 0.55 },
 };
-export const biomeFor = (L) => BLEED_BIOMES[L] ?? [BIOMES.cellar, BIOMES.hell, BIOMES.heaven][biomeTier(L)];
+const BIOME_AT = [null, 'forest', 'forest', 'cellar', 'cellar', 'hell', 'hell', 'heaven', 'heaven'];
+export const biomeFor = (L) => BLEED_BIOMES[L] ?? BIOMES[BIOME_AT[Math.max(1, Math.min(MAX_LEVEL, L))]];
+// which biome's foes to spawn: on a transition depth some already come from the next biome
+export const foeBiomeFor = (L) => {
+  const b = biomeFor(L);
+  return b.bleed && b.bleed !== b.id && Math.random() < TRANSITION.mix ? b.bleed : b.id;
+};
 
 // ---------------------------------------------------------------- enemies
 // Five archetypes; each biome reskins them.
@@ -103,6 +130,10 @@ export const ENEMIES = {
 };
 
 export const SKINS = {
+  forest: {
+    swarmer: ['Needle Spider', 0x4a4436], warrior: ['Hollow Woodsman', 0x7a6648], caster: ['Sporecaller', 0x8aa86a],
+    brute: ['Antlered Horror', 0x5a4c3e], shade: ['Pale Dryad', 0xc8dcc0],
+  },
   cellar: {
     swarmer: ['Cellar Rat', 0x8c7a6a], warrior: ['Skeleton', 0xe6ddc6], caster: ['Bone Mage', 0xcfc8ff],
     brute: ['Ghoul Brute', 0x7d8c5a], shade: ['Wraith', 0x8fb4d8],

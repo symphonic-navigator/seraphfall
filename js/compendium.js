@@ -112,7 +112,7 @@ const CHAPTERS = [
   } },
 
   { id: 'gems', title: 'Gems', html() {
-    const tiers = GEM_TIERS.map((n, i) => row(`${GEM_NUMERALS[i]} ${n}`, i < 3 ? `drops from ${['the cellars', 'hell', 'heaven'][i]} on` : 'Altar of Chance (and harder tiers)'));
+    const tiers = GEM_TIERS.map((n, i) => row(`${GEM_NUMERALS[i]} ${n}`, i < 3 ? `drops from ${['the forest and the cellars', 'the cellars and hell', 'heaven'][i]} on` : 'Altar of Chance (and harder tiers)'));
     const fx = Object.values(GEMS).map((x) => `<tr><th style="color:${x.css}">${x.name}</th><td>${x.w(1)}</td><td>${x.a(1)}</td><td>${x.b(1)}</td></tr>`).join('');
     return `<p>Gems go into sockets. The same gem does something different in a weapon, in armor and in a spellbook. Effects scale with the tier (I-IV, shown on the gem): a tier II gem has twice the effect of tier I.</p>
       ${table(tiers)}
@@ -148,7 +148,7 @@ const CHAPTERS = [
 
   { id: 'dungeon', title: 'The dungeon', html() {
     const B = BRANCHES;
-    return `<p>${MAX_LEVEL} depths: ${BIOMES.cellar.title} (1-2), ${BIOMES.hell.title} (3-6), ${BIOMES.heaven.title} (7-8, the Archon waits at the bottom). Depth 2 already smoulders with hellfire, depth 6 glows with heaven's light.</p>
+    return `<p>${MAX_LEVEL} depths: ${BIOMES.forest.title} (1-2), ${BIOMES.cellar.title} (3-4), ${BIOMES.hell.title} (5-6), ${BIOMES.heaven.title} (7-8, the Archon waits at the bottom). The second depth of every biome is a transition into the next: the Root Hollows beneath the forest break into the old masonry of the cellars, depth 4 already smoulders with hellfire, depth 6 glows with heaven's light. There, some foes already come from the biome ahead.</p>
       ${table([
         row('Key and gate', 'A golden keybearer carries the key to the sealed gate. Slay it, take the key, open the gate.'),
         row('Exit room', 'The stairs only work once the crowned guardians of the exit room are dead.'),
@@ -158,7 +158,7 @@ const CHAPTERS = [
         row('Threat', `Foes fight as if the depth were ${THREAT_SHIFT} deeper than it looks: more life and damage, tougher mixes, packs that hunt you. Loot, gems and XP follow the real depth.`),
       ])}
       <h4>Foes per biome</h4>
-      <table class="cx-t"><tr><th></th><th>Cellars</th><th>Hell</th><th>Heaven</th></tr>${Object.keys(ENEMIES).map((t) => `<tr><th>${{ swarmer: 'Swarmer', warrior: 'Warrior', caster: 'Caster', brute: 'Brute', shade: 'Shade' }[t]}</th>${['cellar', 'hell', 'heaven'].map((b) => `<td>${SKINS[b][t][0]}</td>`).join('')}</tr>`).join('')}</table>
+      <table class="cx-t"><tr><th></th><th>Forest</th><th>Cellars</th><th>Hell</th><th>Heaven</th></tr>${Object.keys(ENEMIES).map((t) => `<tr><th>${{ swarmer: 'Swarmer', warrior: 'Warrior', caster: 'Caster', brute: 'Brute', shade: 'Shade' }[t]}</th>${['forest', 'cellar', 'hell', 'heaven'].map((b) => `<td>${SKINS[b][t][0]}</td>`).join('')}</tr>`).join('')}</table>
       <p class="cx-note">Shades resist physical damage (${pct(ENEMIES.shade.resPhys)}) and take more mythic damage: use spells or amethysts.</p>`;
   } },
 

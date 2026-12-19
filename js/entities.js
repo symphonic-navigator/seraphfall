@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { G } from './state.js';
 import {
   rand, randi, pick, clamp, ENEMIES, SKINS, rollEnemyType, enemyHpMul, enemyDmgMul, PLAYER, PATHS, GEMS,
-  makeWeapon, makeArmor, makeJewel, rollLoot, scaleFor, ITEM_COLOR, biomeFor, MAX_LEVEL, RUN, lootLevel, gemPower, gemParts,
+  makeWeapon, makeArmor, makeJewel, rollLoot, scaleFor, ITEM_COLOR, biomeFor, foeBiomeFor, MAX_LEVEL, RUN, lootLevel, gemPower, gemParts,
   WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, ARCHON_LAST_WORDS, relicLevel, DIFFICULTIES, bowSlot, isPassive, isRanged, threat,
 } from './data.js';
 import { moveCircle, walkable, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, W, H, T } from './dungeon.js';
@@ -431,7 +431,7 @@ export function spawnEnemiesForLevel() {
     for (let i = 0; i < n; i++) {
       const pos = randomRoomSpot(r, 1.5);
       if (!pos) continue;
-      const e = spawnEnemy(rollEnemyType(L), pos.x, pos.z, r, biome, L);
+      const e = spawnEnemy(rollEnemyType(L), pos.x, pos.z, r, foeBiomeFor(L), L);
       if (r.stairs) crownGuardian(e);
     }
     // the exit room only opens once its crowned guardians are dead
@@ -465,10 +465,11 @@ export function spawnPatrols() {
     const first = route[0];
     if (Math.hypot(first.cx - st.cx, first.cy - st.cy) < 12) continue;
     const size = randi(2, 3) + (T >= 5 ? 1 : 0);
+    const kin = foeBiomeFor(L); // a patrol keeps together: all from one biome
     let leader = null;
     for (let i = 0; i < size; i++) {
       const pos = randomRoomSpot(first, 1.5); if (!pos) continue;
-      const e = spawnEnemy(rollEnemyType(L), pos.x, pos.z, null, biome, L);
+      const e = spawnEnemy(rollEnemyType(L), pos.x, pos.z, null, kin, L);
       e.patrol = { route: route.map((r) => ({ x: Math.floor(r.cx), z: Math.floor(r.cy) })), wi: 1, path: null, pi: 0 };
       if (!leader) leader = e; else { e.leader = leader; e.followOff = { x: rand(-1.2, 1.2), z: rand(-1.2, 1.2) }; }
     }
@@ -497,7 +498,7 @@ export function updateHunters(dt) {
     if (freeAt(x, z, 0.45)) spot = { x, z };
   }
   if (!spot) return;
-  const biome = biomeFor(L).id;
+  const biome = foeBiomeFor(L);
   const size = randi(2, 3) + Math.floor(T / 3);
   for (let i = 0; i < size; i++) {
     const x = spot.x + rand(-0.8, 0.8), z = spot.z + rand(-0.8, 0.8);
@@ -895,7 +896,7 @@ function strike(e, d, toP) {
     const tx = p.pos.x + (In.move.x ? stickToWorld(In.move.x, In.move.y).x * p.stats.speed * lead : 0);
     const tz = p.pos.z + (In.move.y ? stickToWorld(In.move.x, In.move.y).z * p.stats.speed * lead : 0);
     const a = dirAngle(tx - e.pos.x, tz - e.pos.z);
-    const color = def.kind === 'shade' ? 0x8a4ad0 : G.biome.id === 'hell' ? 0xff7a20 : G.biome.id === 'heaven' ? 0xe27aff : 0x7ac8ff;
+    const color = def.kind === 'shade' ? 0x8a4ad0 : G.biome.id === 'hell' ? 0xff7a20 : G.biome.id === 'heaven' ? 0xe27aff : G.biome.id === 'forest' ? 0xa8ff5a : 0x7ac8ff;
     spawnProj({ kind: 'bolt', owner: 'e', x: e.pos.x + Math.sin(a) * 0.5, z: e.pos.z + Math.cos(a) * 0.5, a, speed: def.projSpeed, dmg: e.dmg, life: 3, r: 0.25, color, homing: def.kind === 'shade' ? 0.8 : 0 });
     sfx('enemyShoot');
   }

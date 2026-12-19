@@ -670,6 +670,7 @@ function updateVisuals(dt) {
     if (d.userData.glow) d.userData.glow.material.opacity = 0.5 + Math.sin(t * 3) * 0.3;
     if (d.userData.ring) d.userData.ring.rotation.z = t * 0.8;
     if (d.userData.shaft) animateBleed(d, t);
+    if (d.userData.anim) d.userData.anim(t);
   }
   if (G.map.isTown) animateTown(t);
 }
