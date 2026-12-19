@@ -179,14 +179,15 @@ export const enemyDmgMul = (L) => 1 + 0.24 * (threat(L) - 1);
 export const xpMul = (L) => 1 + 0.25 * (L - 1);
 
 // ---------------------------------------------------------------- character levels
-// Start at level 1. XP_TABLE[n] = total XP needed for level n + 1. Since the threat shift (more, tougher foes
-// that are worth the same XP each) the steps are wider: level 2 during depth 1 (the first breather), level 3
-// around depth 3, level 4 late in depth 5 (balance simulator, 2026-12-19).
-export const XP_TABLE = [0, 550, 3000, 9000];
-export const MAX_CHAR_LEVEL = 4;
+// Start at level 1. XP_TABLE[n] = total XP needed for level n + 1. Eight levels (Chris, 2026-12-19): a thorough
+// hero reaches level 8 around the middle of hell (late depth 5 / early depth 6), roughly one level per depth
+// before that: level 2 during depth 1, 3 at the end of depth 2, 4 in depth 3, 5 in depth 4, 6 and 7 in depth 5.
+// Yardstick: the kill XP per depth in the balance simulator (tools/balance, report section 4). ADR 0015.
+export const XP_TABLE = [0, 550, 1700, 3300, 5300, 7300, 9300, 11500];
+export const MAX_CHAR_LEVEL = 8;
 
-// ---------------------------------------------------------------- thoroughness (level 4 as a reward)
-// The Archon is tuned for a level-3 hero. Level 4 can only be reached while every named elite of the run
+// ---------------------------------------------------------------- thoroughness (the top level as a reward)
+// The Archon is tuned for a level-7 hero. The top level (MAX_CHAR_LEVEL) can only be reached while every named elite of the run
 // (side chambers and roaming ones) has been slain; until then XP stops just short of it.
 // A thorough hero (all elites slain) faces a stronger Archon, who drops one extra relic rolled like loot
 // from `relicDepth` of the next tier. On Judgement, a thorough win ends in the Apotheosis.

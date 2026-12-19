@@ -287,7 +287,7 @@ export function restoreDepth(s) {
 }
 
 // run counters after a restore. An exact depth keeps them as saved; a rebuilt depth swaps the saved
-// depth's named elites for the new depth's ones (the level-4 gate counts them).
+// depth's named elites for the new depth's ones (the top-level gate counts them).
 export function restoreRun(s, exact) {
   const run = { ...s.run };
   run.startTime = performance.now() - (run.elapsed || 0);

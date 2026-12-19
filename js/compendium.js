@@ -87,7 +87,7 @@ const CHAPTERS = [
       ${table(rows)}
       <p>Kills on deeper depths are worth more XP. Keybearers give 4x, crowned guardians 2x, named elites ${ELITES.xpMul}x.</p>
       <h4>Thoroughness</h4>
-      <p>The Archon is tuned for a level-3 hero. Level ${MAX_CHAR_LEVEL} only opens while <b>every named elite of the run</b> has been slain (the elite counter on the HUD); until then XP stops just short of it.
+      <p>The Archon is tuned for a level-${MAX_CHAR_LEVEL - 1} hero. Level ${MAX_CHAR_LEVEL} only opens while <b>every named elite of the run</b> has been slain (the elite counter on the HUD); until then XP stops just short of it.
       A thorough hero faces a stronger Archon (+${pct(THOROUGH.bossHp - 1)} life, +${pct(THOROUGH.bossDmg - 1)} damage), who leaves an extra relic as good as depth ${THOROUGH.relicDepth} of the next difficulty tier.</p>
       ${p ? `<p class="cx-now">This run: elites slain ${G.run?.elites || 0} of ${G.run?.eliteTotal || 0} so far.</p>` : ''}`;
   } },

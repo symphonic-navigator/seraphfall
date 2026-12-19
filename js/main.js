@@ -888,7 +888,7 @@ const DBG_ROWS = [
   { label: () => `Shadows: ${G.renderer.shadowMap.enabled ? 'ON' : 'off'}  (F4)`, run: () => toggleShadows() },
   { label: () => 'Reveal whole map', run: () => { G.revealed.fill(1); updateMinimap(0, true); } },
   { label: () => `Difficulty  ◀ ${DIFFICULTIES[dbg.diff].name} ▶  (reloads depth)`, run: () => { closeDebug(); setDifficulty(dbg.diff); unlockTier(dbg.diff); diffI = dbg.diff; loadLevel(G.level); }, lr: 'diff' },
-  { label: () => 'Slay all elites (thorough run, opens level 4)', run: () => { window.__dbg.thorough(); toast('Every named elite counts as slain', 'gold'); } },
+  { label: () => 'Slay all elites (thorough run, opens the top level)', run: () => { window.__dbg.thorough(); toast('Every named elite counts as slain', 'gold'); } },
   { label: () => 'Wound the Archon (to 1 life in this form)', run: () => { if (G.boss && !G.boss.dead) G.boss.hp = 1; } },
   { label: () => 'Monster showcase: every rigged enemy, standing still', run: () => { closeDebug(); window.__dbg.zoo(); } },
   { label: () => 'Close', run: () => closeDebug() },
@@ -961,7 +961,7 @@ window.__dbg = {
   diff: (i) => { setDifficulty(i); diffI = i; },
   arena: () => { loadLevel(MAX_LEVEL); G.mode = 'play'; const r = G.map.rooms[G.map.stairs]; G.player.pos.set(r.cx - 0.5, 0, r.cy + 2); },
   win: () => showWin(),
-  // mark every named elite of the run as slain (opens level 4, makes the Archon fight the thorough one)
+  // mark every named elite of the run as slain (opens the top level, makes the Archon fight the thorough one)
   thorough: () => { G.run.eliteTotal = Math.max(1, G.run.eliteTotal || 0); G.run.elites = G.run.eliteTotal; gainXp(0); },
   elite: () => makeElite(G.player.pos.x + 2, G.player.pos.z, null, G.level),
   // an awake enemy at an offset from the player (target lock tests)

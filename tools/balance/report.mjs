@@ -2,6 +2,7 @@
 //   node report.mjs [outDir]
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { MAX_CHAR_LEVEL, XP_TABLE } from '../../js/data.js';
 
 const dir = process.argv[2] || 'out';
 const batches = readdirSync(dir).filter((f) => f.endsWith('.json') && f !== 'summary.json')
@@ -106,7 +107,7 @@ P();
 // ---------------------------------------------------------------- 4. levels
 P('## 4. Character levels against the XP curve');
 P();
-P('Design intent (data.js, since the threat shift): level 2 during depth 1, level 3 around depth 3, level 4 late in depth 5 (and only once every named elite so far has fallen).');
+P(`Design intent (data.js, ADR 0015): one level per depth, level ${MAX_CHAR_LEVEL} around the middle of hell (late depth 5 / early depth 6), the top level only once every named elite so far has fallen.`);
 P();
 const lv = [];
 for (const path of PATHS) for (const route of ['thorough', 'rush']) {
@@ -114,16 +115,16 @@ for (const path of PATHS) for (const route of ['thorough', 'rush']) {
   if (!rs.length) continue;
   const at = (n) => rs.map((r) => r.levelAt.find((x) => x.lvl === n)).filter(Boolean);
   const row = [PNAME[path], route];
-  for (const n of [2, 3, 4]) {
+  for (let n = 2; n <= MAX_CHAR_LEVEL; n++) {
     const a = at(n);
     row.push(a.length ? `D${f1(med(a.map((x) => x.depth)))} · ${mmss(med(a.map((x) => x.t)))} · ${pc(a.length / rs.length)}` : 'never');
   }
   row.push(f0(med(rs.map((r) => r.final.xp))));
   lv.push(row);
 }
-P(table(['Path', 'Route', 'Level 2 (depth · time · share)', 'Level 3', 'Level 4', 'XP at the end'], lv));
+P(table(['Path', 'Route', 'Level 2 (depth · time · share)', ...Array.from({ length: MAX_CHAR_LEVEL - 2 }, (_, i) => `Level ${i + 3}`), 'XP at the end'], lv));
 P();
-P('XP at the end of each depth (mean, thorough; XP stops counting at level 4). The table asks for 550 / 1800 / 3900.');
+P(`XP at the end of each depth (mean, thorough; XP stops counting at level ${MAX_CHAR_LEVEL}). The table asks for ${XP_TABLE.slice(1).join(' / ')}.`);
 P();
 const xpRows = [];
 for (const path of PATHS) {
