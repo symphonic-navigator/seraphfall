@@ -59,7 +59,7 @@ export function surfaceTextures(set, kind, variant = 'a', repeat = null, glow = 
 // ---------------------------------------------------------------- burning glow (hell depths)
 // Lava seams pulse in slow waves that roll across the floor, with a faster flicker on top.
 // Brightness range and colour live here; which depths glow is `tex.glow` in js/data.js.
-export const GLOW = { color: 0xff5a18, min: 0.35, max: 1.35, speed: 1.0 };
+export const GLOW = { color: 0xff5a18, min: 0.7, max: 2.4, speed: 1.0 };
 const glowTime = { value: 0 };
 /** Advance the glow animation; call once per frame with the game time in seconds. */
 export function tickTextures(t) { glowTime.value = t * GLOW.speed; }

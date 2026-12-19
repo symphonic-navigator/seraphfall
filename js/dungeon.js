@@ -434,7 +434,7 @@ export function buildLevel(map) {
     for (const r of map.rooms) if (!r.start) { const b = makeBrazier(true); b.position.set(r.x + 0.6, 0, r.y + 0.6); group.add(b); decor.push(b); }
   }
 
-  if (biome.bleed && !map.isTown) addBleed(map, biome, group, decor, W, T);
+  if (biome.bleed && biome.bleedLook !== false && !map.isTown) addBleed(map, biome, group, decor, W, T);
 
   // stairs / portal / start marker
   const sR = map.rooms[map.stairs], st = map.rooms[map.start];
