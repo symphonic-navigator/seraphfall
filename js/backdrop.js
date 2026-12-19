@@ -8,7 +8,8 @@
 //   cellar (3-4) and town: a lively night sky (twinkling stars, Milky Way, shooting stars, wisps)
 //   hell (5-6):            an abyss of glowing ash, rising sparks, lava veins pulsing far below and,
 //                          now and then, the huge shadow of a chain or a fallen angel's wing
-//   heaven (7-8):          a radiant sky of gold stars around wheels of light (corruption-aware)
+//   heaven (7-8):          a sea of clouds far below the floating paths, torn by rifts of the void (corruption-aware);
+//                          the golden rings of the celestial machinery are real geometry (heaven.js)
 // Transition depths mix in the next biome: embers rise into depth 4, heavenly light falls into depth 6.
 import * as THREE from 'three';
 import { G } from './state.js';
@@ -175,46 +176,44 @@ vec3 hellAbyss(vec2 st, vec2 halfS) {
   return col;
 }
 
+// heaven: one deck of clouds far below the floating paths, lit from the radiance at the upper left
+vec3 cloudDeck(vec2 p, float scale, float cover, vec3 lit, vec3 shade, out float a) {
+  float n = fbm(p * scale);
+  float n2 = fbm(p * scale + vec2(.05, -.07));                 // a step toward the light
+  a = smoothstep(cover, cover + .2, n);
+  float rim = clamp((n - n2) * 7. + .45, 0., 1.);
+  return mix(shade, lit, rim) * (.85 + .3 * smoothstep(cover + .1, cover + .4, n));
+}
+
 vec3 heavenSky(vec2 st, vec2 halfS) {
   float cl = uClean;
+  // the deep below the clouds
+  vec3 col = mix(vec3(.025, .008, .045), vec3(.1, .16, .38), cl) * (.75 + .35 * vUv.y);
+  vec3 litC = mix(vec3(.42, .27, .55), vec3(.86, .88, .97), cl);
+  vec3 shC = mix(vec3(.08, .03, .13), vec3(.36, .44, .7), cl);
+  vec2 drift = vec2(uT * .09, uT * .025);
+  float a;
+  // three decks of cloud, the nearer ones bigger, brighter and drifting faster (parallax)
+  vec3 c1 = cloudDeck(st + uOff * .2 + drift, .11, .42, litC * .7, shC * .7, a);         col = mix(col, c1, a * .85);
+  vec3 c2 = cloudDeck(st + uOff * .38 + drift * 1.7 + 31., .075, .47, litC * .85, shC * .85, a); col = mix(col, c2, a * .9);
+  vec3 c3 = cloudDeck(st + uOff * .6 + drift * 2.6 + 77., .05, .53, litC, shC, a);       col = mix(col, c3, a * .92);
+  // the radiance and its slowly turning rays
+  vec2 c = st + uOff * .08 - vec2(-halfS.x * .7, halfS.y * .8);
+  float r = length(c), ang = atan(c.y, c.x);
   vec3 gold = mix(vec3(.72, .32, .9), vec3(1., .84, .5), cl);
-  vec3 col = mix(mix(vec3(.02, .008, .04), vec3(.035, .06, .2), cl), mix(vec3(.06, .02, .09), vec3(.1, .13, .34), cl), vUv.y);
-  // the radiance: a source of light far away, with rays turning slowly around it
-  vec2 c = st + uOff * .1 - vec2(halfS.x * .35, halfS.y * .4);
-  float r = length(c), a = atan(c.y, c.x);
-  col += gold * (exp(-r / 10.) * .55 + exp(-r / 2.2) * .6) * mix(.35, 1., cl);
-  col += vec3(1., .9, .7) * exp(-r / 22.) * .12 * cl;                              // heaven's light fills the whole sky
-  float ray = (.5 + .5 * sin(a * 13. + uT * .12)) * (.5 + .5 * sin(a * 7. - uT * .09 + 1.3));
-  col += gold * pow(ray, 3.) * exp(-r / 14.) * .35 * mix(.3, 1., cl);
-  // wheels within wheels: rings of light tilting in 3D, studded with lights (eyes, when corrupted)
-  for (int i = 0; i < 4; i++) {
-    float fi = float(i);
-    vec2 cc = rot(fi * .9 + uT * .02 * (mod(fi, 2.) * 2. - 1.)) * c;
-    float tilt = max(.18, abs(cos(uT * .06 + fi * 1.4)));
-    cc.y /= tilt;
-    float R = 3.2 + fi * 2.3, rr = length(cc);
-    float ring = exp(-abs(rr - R) / .045) * .5 + exp(-abs(rr - R) / .3) * .12;
-    float N = 10. + fi * 4.;
-    float ang = atan(cc.y, cc.x) + uT * .05 * (1. + fi * .3);
-    float seg = (fract(ang * N / TAU) - .5) * TAU * R / N;
-    float bead = exp(-length(vec2(seg, rr - R)) / .07);
-    float blink = mix(smoothstep(.2, .6, sin(uT * .8 + floor(ang * N / TAU) * 2.3 + fi)), 1., cl);
-    col += gold * ring * mix(.45, 1., cl);
-    col += mix(vec3(1., .2, .35), vec3(1., .96, .85), cl) * bead * blink * .9;
-  }
-  // gold and white stars, the brightest with a four-point glint
-  col += mix(vec3(.6, .4, .8), vec3(1., .92, .75), cl) * stars(st + uOff * .15 + vec2(uT * .03, 0.), 2.4, .035, .55, 2., 0.) * mix(.5, 1., cl);
-  col += mix(vec3(.8, .5, 1.), vec3(1., .97, .9), cl) * stars(st + uOff * .3, 1.1, .05, .5, 5., 1.) * mix(.6, 1.2, cl);
-  col += vec3(1., .95, .8) * stars(st + uOff * .45, .5, .07, .45, 17., 1.4) * mix(.4, 1.3, cl);
-  // lit cloud banks drifting by
-  vec2 cp = st + uOff * .5 + vec2(uT * .25, 0.);
-  float cloud = fbm(cp * vec2(.1, .16));
-  float bank = smoothstep(.5, .8, cloud);
-  col = mix(col, vec3(.1, .04, .14), bank * .5 * (1. - cl));                       // corrupted: bruised smoke
-  col += vec3(1., .78, .45) * bank * .28 * cl + vec3(.5, .6, 1.) * smoothstep(.4, .6, cloud) * .06 * cl; // cleansed: sunlit gold
-  // motes of light drifting upward, and now and then a falling star
-  col += gold * motes(st + uOff * .7, vec2(1.8, 2.), .35, .3, .06, 5.) * 1.2;
-  col += gold * (shoot(st, 6.3, .33, halfS.x, halfS.y) + shoot(st, 8.9, .71, halfS.x, halfS.y)) * .8;
+  col += gold * exp(-r / 11.) * mix(.18, .4, cl);
+  float ray = (.5 + .5 * sin(ang * 11. + uT * .1)) * (.5 + .5 * sin(ang * 5. - uT * .07 + 1.3));
+  col += gold * pow(ray, 3.) * exp(-r / 20.) * mix(.1, .22, cl);
+  // the void breaking through: black tears in the cloud sea rimmed with violet, narrowing as heaven is cleansed
+  vec2 tp = st + uOff * .3 + drift * 1.2;
+  float v = 1. - abs(fbm(tp * .06 + 5.) * 2. - 1.);
+  float open = 1. - cl * .8;
+  float tear = smoothstep(.95 - .03 * open, .99, v) * open;
+  col += vec3(.5, .12, .85) * smoothstep(.86, .97, v) * .55 * open * (.75 + .25 * sin(uT * 1.7));
+  col = mix(col, vec3(.008, 0., .016), tear);
+  // motes of light rising from below, and now and then a falling star
+  col += gold * motes(st + uOff * .75, vec2(1.8, 2.), .35, .3, .06, 5.) * .9;
+  col += gold * (shoot(st, 6.3, .33, halfS.x, halfS.y) + shoot(st, 8.9, .71, halfS.x, halfS.y)) * .6;
   return col * (1. - uDark * .92);
 }
 

@@ -35,9 +35,8 @@ export const FOREST = {
  * Carve a room as a noisy ellipse inside its rectangle instead of the full rectangle.
  * The centre cross (where corridors arrive) is always floor, so connectivity is unchanged.
  */
-export function shapeOrganicRoom(r, grid, roomId, W, FLOOR) {
+export function shapeOrganicRoom(r, grid, roomId, W, FLOOR, amp = FOREST.roomNoise) {
   const harm = [rand(0, 6.28), rand(0, 6.28), rand(0, 6.28)];
-  const amp = FOREST.roomNoise;
   const hx = r.w / 2, hy = r.h / 2, cx = r.x + hx, cy = r.y + hy;
   for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) {
     const dx = (x + 0.5 - cx) / hx, dy = (y + 0.5 - cy) / hy;

@@ -50,6 +50,7 @@ const U = {
   uVisSize: { value: new THREE.Vector2(W, H) },
   uVisOn: { value: 0 },
   uVisMem: { value: LIGHT.memory },
+  uVisNever: { value: 0 }, // heaven's open sky: tiles never seen show as a hazy memory instead of black
 };
 
 const SC = THREE.ShaderChunk;
@@ -70,11 +71,13 @@ SC.fog_pars_fragment += `
   uniform vec2 uVisSize;
   uniform float uVisOn;
   uniform float uVisMem;
+  uniform float uVisNever;
 #endif`;
 SC.fog_fragment += `
 #ifdef USE_FOG
   if (uVisOn > 0.5) {
     vec2 vis = texture2D(uVisMap, (vVisXZ + 0.5) / uVisSize).rg;
+    vis.g = max(vis.g, uVisNever);
     float lum = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));
     vec3 mem = mix(gl_FragColor.rgb, vec3(lum), 0.65) * vec3(0.6, 0.68, 0.95) * uVisMem;
     // never seen: a dark silhouette tinted like the sky around it (fogColor follows the backdrop)
@@ -194,6 +197,8 @@ export function updateLighting(dt) {
   const p = G.player.pos;
   const fow = fowActive();
   U.uVisOn.value = fow ? 1 : 0;
+  U.uVisNever.value = G.biome?.islands ? 0.8 : 0;
+  U.uVisMem.value = G.biome?.islands ? 0.6 : LIGHT.memory; // the open sky keeps far islands readable
 
   if (fow) {
     const tile = Math.floor(p.z + 0.5) * W + Math.floor(p.x + 0.5);
