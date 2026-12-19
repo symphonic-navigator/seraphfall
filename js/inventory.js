@@ -25,7 +25,7 @@ const GEM_NODES = { off: { x: 15, y: 62 }, main: { x: 85, y: 62 } };
 const SLOT_FILTER = { main: 2, off: 2, armor: 3, ring1: 4, ring2: 4, amulet: 4 };
 const FILTERS = [
   { label: 'All', test: () => true },
-  { label: 'Upgrades', test: (it) => isUpgrade(it) },
+  { label: 'Upgrades', test: (it) => isBagUpgrade(it) },
   { label: 'Weapons', test: (it) => isWeapon(it) },
   { label: 'Armor', test: (it) => it.kind === 'armor' },
   { label: 'Jewelry', test: (it) => it.kind === 'ring' || it.kind === 'amulet' },
@@ -86,6 +86,20 @@ export function compareItem(it) {
   return none;
 }
 export const upgradeGain = (it) => compareItem(it).gain;
+
+// In the bag only the single best upgrade per slot type counts (two armour upgrades 16 and 17: only 17 is marked).
+// Ties go to the item that came first. Ground labels and pickups still use isUpgrade.
+const upgradeGroup = (it) => (WEAPONS[it.kind] ? WEAPONS[it.kind].slot : it.kind);
+export function bagUpgrades() {
+  const best = new Map();
+  for (const it of G.player?.bag ?? []) {
+    const g = upgradeGain(it); if (!(g > 0)) continue;
+    const k = upgradeGroup(it), cur = best.get(k);
+    if (!cur || g > cur.g) best.set(k, { it, g });
+  }
+  return new Set([...best.values()].map((b) => b.it));
+}
+export const isBagUpgrade = (it) => bagUpgrades().has(it);
 
 // One short line comparing an item with what you wear, for ground labels and pickup toasts.
 // cls: 'up' (better), 'down' (worse), 'muted' (no comparison)
@@ -192,12 +206,12 @@ export function renderInventory() {
     `<div class="gnode" style="left:${n.x}%;top:${n.y}%">${e[k].gems.map((g, i) => gemDiamond(g, `sock:${k}:${i}`, isTarget('sock:') ? 'target' : '')).join('')}</div>`).join('');
 
   // bag grid (always 16 cells, every item in bag order; the filter greys out what doesn't fit)
-  const test = FILTERS[S.filter].test;
+  const test = FILTERS[S.filter].test, ups = bagUpgrades();
   let cells = '';
   for (let i = 0; i < PLAYER.bagSize; i++) {
     const it = p.bag[i];
     if (!it) { cells += `<div class="cell empty" data-key="empty:${i}"></div>`; continue; }
-    const up = isUpgrade(it);
+    const up = ups.has(it);
     // greyed items get a key navigable() ignores: no focus, no click, no actions
     if (!test(it)) { cells += `<div class="cell dim" data-key="dim:${it.id}">${icon(it, true)}<b class="stat">${mainStat(it)}</b></div>`; continue; }
     cells += `<div class="cell ${up ? 'up' : ''} ${offPath(it) ? 'off' : ''}" data-key="bag:${it.id}">${icon(it, true)}<b class="stat">${mainStat(it)}</b>${up ? '<i class="upb">▲</i>' : ''}</div>`;

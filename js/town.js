@@ -10,7 +10,7 @@ import { GEMS, GEM_TIERS, TOWN, PLAYER, dustValue, rollGambleTier, dropTierFor, 
 import { In } from './input.js';
 import { sfx } from './audio.js';
 import { toast, glyph } from './ui.js';
-import { icon, isUpgrade, onInventoryChanged } from './inventory.js';
+import { icon, bagUpgrades, onInventoryChanged } from './inventory.js';
 import { computeStats, dropItem } from './entities.js';
 
 const $ = (id) => document.getElementById(id);
@@ -209,9 +209,10 @@ export function renderAltar() {
   let body = '', hints = '';
   if (A.kind === 'sacrifice') {
     const total = [...A.marked].reduce((s, it) => s + dustValue(it), 0);
+    const ups = bagUpgrades();
     body = list.map((it, i) => {
       if (it.all) return `<div class="arow ${i === A.i ? 'sel' : ''}" data-i="${i}"><span class="ic"></span><span class="an">Mark everything except upgrades</span><span class="av"></span></div>`;
-      const up = isUpgrade(it);
+      const up = ups.has(it);
       return `<div class="arow ${i === A.i ? 'sel' : ''} ${A.marked.has(it) ? 'marked' : ''}" data-i="${i}">${icon(it)}<span class="an">${esc(it.name)}${up ? ' <em class="aup">▲ upgrade</em>' : ''}</span><span class="av">✦ ${dustValue(it)}</span></div>`;
     }).join('') + (list.length === 1 ? '<div class="muted" style="padding:10px">Your bag is empty. Bring back what the dungeon gives you.</div>' : '');
     hints = `<span>${glyph('confirm')} Mark</span><span>${glyph('discard')} Sacrifice ${A.marked.size ? `${A.marked.size} for ✦ ${total}` : ''}</span><span>${glyph('back')} Leave</span>`;
@@ -239,7 +240,8 @@ function toggleRow() {
   const list = rows(), it = list[A.i]; if (!it) return;
   if (it.all) {
     A.marked.clear();
-    for (const b of G.player.bag) if (!isUpgrade(b)) A.marked.add(b);
+    const ups = bagUpgrades();
+    for (const b of G.player.bag) if (!ups.has(b)) A.marked.add(b);
   } else if (A.marked.has(it)) A.marked.delete(it); else A.marked.add(it);
   sfx('menu'); renderAltar();
 }
