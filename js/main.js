@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { G } from './state.js';
 import { animateBleed } from './bleed.js';
 import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN, LEVEL_CHOICES, makeWeapon, makeArmor, makeJewel, makeGem, makeLegendaryGem, DIFFICULTIES, RUN, unlockedTier, unlockTier, lootLevel } from './data.js';
-import { generate, buildLevel, computeFlow, W, H } from './dungeon.js';
+import { generate, buildLevel, computeFlow, roomAt, W, H } from './dungeon.js';
 import { forgetSurface } from './textures.js';
 import { updateBranches } from './branches.js';
 import { updateElites, makeElite } from './elites.js';
@@ -12,7 +12,7 @@ import { initParticles, updateParticles, clearParticles, updateTelegraphs, clear
 import {
   createPlayer, updatePlayer, spawnEnemiesForLevel, updateEnemies, updateProjs, updatePickups, updateChests,
   updateDoors, spawnChest, spawnBoss, updateBoss, damageEnemy, spawnPickup, spawnPatrols, updateHunters,
-  gainXp, applyLevelChoice,
+  gainXp, applyLevelChoice, spawnEnemy,
 } from './entities.js';
 import { poll, In, CAM_YAW } from './input.js';
 import { generateTown, buildTown, townArrival, makeTownPortal, useFountain, fountainUsed, animateTown, openAltar, handleAltarInput } from './town.js';
@@ -679,6 +679,8 @@ window.__dbg = {
   arena: () => { loadLevel(MAX_LEVEL); G.mode = 'play'; const r = G.map.rooms[G.map.stairs]; G.player.pos.set(r.cx - 0.5, 0, r.cy + 2); },
   win: () => showWin(),
   elite: () => makeElite(G.player.pos.x + 2, G.player.pos.z, null, G.level),
+  // a wraith next to the player that glides right away (see glide.js)
+  wraith: () => { const p = G.player.pos; const room = G.map.rooms[roomAt(p.x, p.z)] || null; const e = spawnEnemy('shade', p.x + 3, p.z, room, G.biome.id, G.level); e.active = true; e.tpCd = 0.5; return e; },
   secrets: () => (G.map.cracks || []).map((c) => ({ x: c.tiles[0][0], z: c.tiles[0][1], broken: c.broken, room: c.room })),
   branches: () => G.map.rooms.filter((r) => r.branch).map((r) => ({ id: r.id, kind: r.branch, x: r.cx, z: r.cy })),
   // model showcase: a chest and one of every pickup around the player, none collected until you walk off

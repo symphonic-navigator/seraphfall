@@ -17,6 +17,7 @@ import { dmgNum, toast, onInventoryChanged, showBanner } from './ui.js';
 import { hitCracksArc, hitCracksAt } from './branches.js';
 import { spawnElites, onEliteDeath } from './elites.js';
 import { hitstop, shake, camKick, onEnemyHit, squashEnemy, killBurst, dropGrade, dropFx, updateDropFx, dropLanded, FEEL } from './juice.js';
+import { startGlide, updateGlide, updateAfterimages, GLIDE } from './glide.js';
 import { modEnemySpawn, modEnemyKill, modDrops, modDealt, modTaken, modStats } from './modifiers.js';
 import { rollDrop, updateUpgradeMark, pickupToast, tickLuck } from './upgrades.js';
 
@@ -646,6 +647,7 @@ export function updateEnemies(dt) {
   const pRoom = roomAt(p.pos.x, p.pos.z);
   if (pRoom >= 0) { const r = G.map.rooms[pRoom]; r.visited = true; if (!r.activated) { r.activated = true; activateRoom(pRoom); } }
   const cam = G.camera;
+  updateAfterimages(dt);
   for (let i = G.enemies.length - 1; i >= 0; i--) {
     const e = G.enemies[i];
     if (e.isBoss) continue;
@@ -662,8 +664,9 @@ export function updateEnemies(dt) {
     e.flash -= dt; e.cd -= dt; e.bob += dt;
     squashEnemy(e, dt);
     // knockback
-    if (Math.abs(e.kbx) + Math.abs(e.kbz) > 0.05) { moveCircle(e, e.kbx * dt, e.kbz * dt); e.kbx *= 0.84; e.kbz *= 0.84; }
-    if (e.active && !p.dead) aiStep(e, dt);
+    if (!e.glide && Math.abs(e.kbx) + Math.abs(e.kbz) > 0.05) { moveCircle(e, e.kbx * dt, e.kbz * dt); e.kbx *= 0.84; e.kbz *= 0.84; }
+    if (e.glide && !p.dead) updateGlide(e, dt);
+    else if (e.active && !p.dead) aiStep(e, dt);
     else if (!p.dead) idleStep(e, dt);
     m.group.position.set(e.pos.x, 0, e.pos.z);
     m.group.rotation.y = e.face;
@@ -691,9 +694,9 @@ export function updateEnemies(dt) {
   // separation
   const act = G.enemies;
   for (let i = 0; i < act.length; i++) {
-    const a = act[i]; if (a.dead) continue;
+    const a = act[i]; if (a.dead || a.glide?.phase === 'dash') continue;
     for (let j = i + 1; j < act.length; j++) {
-      const b = act[j]; if (b.dead) continue;
+      const b = act[j]; if (b.dead || b.glide?.phase === 'dash') continue;
       const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d = Math.hypot(dx, dz), min = a.r + b.r;
       if (d < min && d > 0.001) {
         const push = (min - d) * 0.5;
@@ -799,11 +802,10 @@ function aiStep(e, dt) {
         for (let t = 0; t < 12; t++) {
           const a = rand(0, Math.PI * 2), r = rand(3.5, 6);
           const nx = p.pos.x + Math.sin(a) * r, nz = p.pos.z + Math.cos(a) * r;
-          if (freeAt(nx, nz, 0.45) && roomAt(nx, nz) === e.room) {
-            spawnParticles(e.pos.x, 0.9, e.pos.z, 14, [0x302040, 0x9a6ad0], { speed: 2, up: 2, life: 0.5 });
-            e.pos.x = nx; e.pos.z = nz;
-            spawnParticles(nx, 0.9, nz, 14, [0x302040, 0x9a6ad0], { speed: 2, up: 2, life: 0.5 });
-            break;
+          if (Math.hypot(nx - e.pos.x, nz - e.pos.z) < 2) continue;
+          if (freeAt(nx, nz, 0.45) && roomAt(nx, nz) === e.room && lineClear(e.pos.x, e.pos.z, nx, nz)) {
+            startGlide(e, nx, nz);
+            return;
           }
         }
       }
