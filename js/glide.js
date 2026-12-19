@@ -2,6 +2,7 @@
 // then streak to their new spot as a translucent blur that leaves a veil of afterimages behind.
 // The flicker plus a faint ring on the floor at the destination keep it readable and fair.
 import * as THREE from 'three';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { G } from './state.js';
 import { addTelegraph, spawnParticles } from './gfx.js';
 import { sfx } from './audio.js';
@@ -111,7 +112,7 @@ function setGhost(e, on) {
 const afters = [];
 function afterimage(e, color) {
   const src = e.model.body;
-  const c = src.clone(true);
+  const c = e.model.rig ? SkeletonUtils.clone(src) : src.clone(true); // a rigged body freezes its current pose
   const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.38, depthWrite: false, blending: THREE.AdditiveBlending });
   c.traverse((o) => { if (o.isMesh) { if (o.material?.side === THREE.BackSide) o.visible = false; else { o.material = mat; o.castShadow = false; } } });
   c.position.set(e.pos.x, src.position.y, e.pos.z);

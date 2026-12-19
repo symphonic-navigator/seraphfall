@@ -19,15 +19,15 @@ export const ELITES = {
 };
 
 export const AFFIXES = {
-  swift: { label: 'Swift', color: 0x6af0ff, apply: (e) => { e.speed *= 1.45; e.def = { ...e.def, cd: e.def.cd * 0.75, windup: e.def.windup * 0.8 }; } },
-  mighty: { label: 'Mighty', color: 0xff5a3a, apply: (e) => { e.dmg *= 1.4; } },
-  stoneskin: { label: 'Stoneskin', color: 0xc8b48a, apply: (e) => { e.def = { ...e.def, resPhys: Math.min(0.75, (e.def.resPhys || 0) + 0.4) }; } },
-  warded: { label: 'Spellwarded', color: 0x8a6aff, apply: (e) => { e.def = { ...e.def, myth: (e.def.myth ?? 1) * 0.45 }; } },
-  regenerating: { label: 'Regenerating', color: 0x6dff8a },
-  searing: { label: 'Searing', color: 0xff9a20 },
-  blinking: { label: 'Blinking', color: 0xd070ff },
-  volatile: { label: 'Volatile', color: 0xffd24a },
-  packleader: { label: 'Packleader', color: 0xe0e0e0 },
+  swift: { label: 'Swift', color: 0x6af0ff, desc: 'Moves 45% faster, attacks 25% more often and winds up quicker.', apply: (e) => { e.speed *= 1.45; e.def = { ...e.def, cd: e.def.cd * 0.75, windup: e.def.windup * 0.8 }; } },
+  mighty: { label: 'Mighty', color: 0xff5a3a, desc: 'Hits 40% harder.', apply: (e) => { e.dmg *= 1.4; } },
+  stoneskin: { label: 'Stoneskin', color: 0xc8b48a, desc: '+40% physical resistance (up to 75%): blades and arrows bite less.', apply: (e) => { e.def = { ...e.def, resPhys: Math.min(0.75, (e.def.resPhys || 0) + 0.4) }; } },
+  warded: { label: 'Spellwarded', color: 0x8a6aff, desc: 'Takes less than half damage from mythic spells, wand bolts and mythic bonus damage.', apply: (e) => { e.def = { ...e.def, myth: (e.def.myth ?? 1) * 0.45 }; } },
+  regenerating: { label: 'Regenerating', color: 0x6dff8a, desc: 'Heals 3% of its life per second after 2.5 s without being hit. Keep up the pressure.' },
+  searing: { label: 'Searing', color: 0xff9a20, desc: 'A burning aura: standing within 2.4 m hurts every 0.8 s.' },
+  blinking: { label: 'Blinking', color: 0xd070ff, desc: 'Glides to a spot right beside you every few seconds.' },
+  volatile: { label: 'Volatile', color: 0xffd24a, desc: 'Bursts into a ring of bolts when it dies. Step back or roll.' },
+  packleader: { label: 'Packleader', color: 0xe0e0e0, desc: 'Arrives with three followers of its kind.' },
 };
 
 const NAMES = {

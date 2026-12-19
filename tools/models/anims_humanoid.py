@@ -86,7 +86,7 @@ def build(rig, cfg):
     hunch = cfg.get('hunch', 8)          # forward lean of the chest
     # base stance: arms out of the A-pose and slightly bent, chest hunched, head forward
     BASE = {
-        'upper_arm_fk': [('Y', 24), ('X', -6)],
+        'upper_arm_fk': [('Y', cfg.get('arm_in', 24)), ('X', -6)],  # arm_in: how far the A-pose arms come down (0 for arms that already hang)
         'forearm_fk': [('X', -14)],
         'chest': [('X', hunch)],
         'head': [('X', 4)],
@@ -133,6 +133,17 @@ def build(rig, cfg):
             'chest': [('Z', -7 * s), ('X', 4)],
             'head': [('Z', 4 * s), ('Y', 3 * c)],
         }
+    if cfg.get('style') == 'float':
+        # ---- floaters (ghosts without legs): no steps; the body leans into the glide, arms trail,
+        # the hem (leg bones) drifts behind and waves
+        def step(ph):
+            s = math.sin(ph); c = math.cos(ph)
+            return {
+                'thigh_fk': [('X', 14 + 6 * s)], 'shin_fk': [('X', 16 + 8 * c)], 'foot_fk': [('X', 10)],
+                'upper_arm_fk': [('X', 22 + 6 * s)], 'forearm_fk': [('X', -10 - 6 * c)],
+                'chest': [('X', 12), ('Z', 3 * s)], 'head': [('X', -4), ('Z', -3 * s)],
+                'torso': [('loc', (0, 0, 0.03 * s))],
+            }
     clip('walk', [(i * 3.75, step(i / 8 * 2 * math.pi)) for i in range(9)], loop=True)
 
     # ---- attack: overhead chop, blow on ATTACK_HIT
@@ -145,7 +156,16 @@ def build(rig, cfg):
            'upper_arm_fk.L': [('X', 20)], 'head': [('X', 10)],
            'thigh_fk.L': [('X', -30)], 'shin_fk.L': [('X', 28)], 'thigh_fk.R': [('X', 16)],
            'torso': [('loc', (0, -0.12, -0.08))]}
-    if cfg.get('attack', 'chop') == 'cast':
+    if cfg.get('attack', 'chop') == 'slam':
+        # ---- slam (brutes): both fists high over the head, then down into the floor with a crouch;
+        # impact on ATTACK_HIT (the game's ground ring)
+        wind = {'upper_arm_fk': [('X', -150), ('Y', 8)], 'forearm_fk': [('X', -45)], 'hand_fk': [('X', -20)],
+                'chest': [('X', -16)], 'head': [('X', -12)], 'hips': [('X', -4)],
+                'torso': [('loc', (0, 0.04, 0.03))], 'thigh_fk': [('X', -6)], 'shin_fk': [('X', 8)]}
+        hit = {'upper_arm_fk': [('X', -42), ('Y', 4)], 'forearm_fk': [('X', -8)], 'hand_fk': [('X', 15)],
+               'chest': [('X', 38)], 'head': [('X', 12)], 'hips': [('X', 10)],
+               'torso': [('loc', (0, -0.12, -0.2))], 'thigh_fk': [('X', -34)], 'shin_fk': [('X', 50)], 'foot_fk': [('X', -16)]}
+    elif cfg.get('attack', 'chop') == 'cast':
         # ---- cast: the left (free) hand draws back over the shoulder and thrusts the spell forward;
         # the projectile leaves on ATTACK_HIT. The right hand (staff, sceptre) lifts along.
         wind = {'upper_arm_fk.L': [('X', -105), ('Y', 18)], 'forearm_fk.L': [('X', -85)], 'hand_fk.L': [('X', -25)],

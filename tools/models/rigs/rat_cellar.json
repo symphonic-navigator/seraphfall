@@ -1,0 +1,36 @@
+{
+  "name": "rat_cellar",
+  "comment": "Cellar Rat (swarmer archetype), a giant rat. Quadruped rig (rig_q.sh). Landmarks in metres after normalisation: height 0.55, feet on z=0, facing -Y, the animal's left = +X. '.L' bones are mirrored to '.R' unless a '.R' entry is given. null head = joint with the parent.",
+  "source": {
+    "concept": "Higgsfield seedream_5_5 job cedc21f7-6eca-4ecb-93f7-e28d5417ece5 (rat_cellar_concept.jpg)",
+    "mesh": "Higgsfield tripo_h3_1_image_to_3d job e0d40f3e-5ef5-4fc7-b375-12f7944cd873, face_limit 20000, texture_quality detailed",
+    "cost_credits": 13.5
+  },
+  "import_rotate_z": -90,
+  "height": 0.55,
+  "bones": {
+    "spine":     [[0, 0.17, 0.34], [0, 0.02, 0.37]],
+    "spine.001": [null, [0, -0.13, 0.38]],
+    "spine.002": [null, [0, -0.27, 0.38]],
+    "neck":      [null, [0, -0.40, 0.40]],
+    "head":      [null, [0, -0.63, 0.35]],
+    "jaw":       [[0, -0.47, 0.33], [0, -0.60, 0.305]],
+    "head_top":  [[0, -0.47, 0.505], [0, -0.47, 0.585]],
+    "tail":      [[0, 0.20, 0.31], [0.01, 0.32, 0.22]],
+    "tail.001":  [null, [0.02, 0.42, 0.17]],
+    "tail.002":  [null, [0.03, 0.50, 0.14]],
+    "tail.003":  [null, [0.06, 0.57, 0.13]],
+    "tail.004":  [null, [0.10, 0.63, 0.12]],
+    "thigh.L":   [[0.10, 0.14, 0.30], [0.13, 0.04, 0.17]],
+    "shin.L":    [null, [0.14, 0.19, 0.06]],
+    "foot.L":    [null, [0.15, 0.07, 0.02]],
+    "toe.L":     [null, [0.16, 0.02, 0.01]],
+    "upper_arm.L": [[0.09, -0.25, 0.31], [0.12, -0.22, 0.17]],
+    "forearm.L": [null, [0.11, -0.31, 0.05]],
+    "hand.L":    [null, [0.12, -0.38, 0.02]],
+    "f_toe.L":   [null, [0.12, -0.43, 0.01]]
+  },
+  "rigid": [],
+  "voxel": 0.007,
+  "anim": {"stride": 0.30, "duty": 0.4, "lift": 0.06, "crouch": 1.0}
+}

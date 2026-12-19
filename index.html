@@ -331,6 +331,34 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 </style>
 <style>
 #altar{background:#05040ac8;z-index:22}
+#compendium{background:#05040ad0;z-index:22}
+#compendium .menu{width:min(1040px,100%);height:min(760px,calc(100vh - 48px));display:flex;flex-direction:column;text-align:left;padding:18px 22px}
+#compendium h2{margin-bottom:8px}
+.cx-head{display:flex;justify-content:space-between;align-items:center}
+#cxClose{cursor:pointer;font-size:22px;opacity:.7;padding:4px 8px}
+#cxClose:hover{opacity:1}
+.cx-body{display:flex;gap:16px;flex:1;min-height:0}
+#cxList{width:210px;flex:none;overflow:auto;display:flex;flex-direction:column;gap:2px}
+#cxList .opt{padding:7px 10px;font-size:15px}
+#cxPage{flex:1;overflow:auto;padding:0 8px 12px 4px;font-size:15px;line-height:1.45}
+#cxPage h3{font-family:Cinzel,serif;color:var(--gold2);font-size:22px;margin:2px 0 8px}
+#cxPage h4{font-family:Cinzel,serif;color:var(--gold2);margin:14px 0 4px;font-size:16px}
+#cxPage h4 small{color:#ccc;font-family:inherit;font-weight:400;font-size:13px;margin-left:6px}
+#cxPage p{margin:6px 0}
+#cxPage ul{margin:4px 0 4px 18px;padding:0}
+#cxPage li{margin:2px 0}
+.cx-card{border:1px solid #ffffff1c;border-radius:10px;padding:4px 12px 8px;margin:8px 0;background:#ffffff06}
+.cx-t{border-collapse:collapse;width:100%;margin:6px 0}
+.cx-t th,.cx-t td{border-bottom:1px solid #ffffff14;padding:5px 8px;vertical-align:top;text-align:left}
+.cx-t th{white-space:nowrap;font-weight:800}
+.cx-ctl td,.cx-gems td{font-size:14px}
+.cx-t tr.cx-on{background:#f2c04818}
+.cx-you{font-size:11px;background:var(--gold);color:#000;border-radius:6px;padding:1px 6px;margin-left:4px;vertical-align:middle;font-family:sans-serif}
+.cx-now{color:var(--gold2);font-weight:700}
+.cx-note{opacity:.8;font-size:14px}
+.cx-up{color:#6dff8a}
+#cxHint{margin-top:8px;font-size:14px;border-top:1px solid #ffffff18;padding-top:8px}
+@media (max-width:700px){.cx-body{flex-direction:column}#cxList{width:auto;flex-direction:row;flex-wrap:wrap;max-height:120px}}
 #altar .menu{width:min(620px,100%);max-height:calc(100vh - 48px);display:flex;flex-direction:column;text-align:left}
 #altar h2{margin-bottom:4px}
 #altarSub{opacity:.8;margin-bottom:8px}
@@ -369,19 +397,27 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
     <div class="opt" id="volMusic">Music</div>
     <div class="opt" id="volSfx">Effects</div>
     <div class="opt" id="optShake">Screen shake</div>
+    <div class="opt">Compendium (all rules)</div>
     <div class="opt">Debug menu (F2)</div>
     <div class="opt">Abandon run</div>
     <div class="muted" style="font-size:13px;margin-top:6px">Keyboard anytime: , and . change music volume · M toggles music</div>
     <div class="controls">
-      <span><span data-glyph="attack" class="glyph g-attack">A</span></span><span>Sword or axe (tap for 3-hit combo) · Mystic: wand bolts (hold)</span>
-      <span><span data-glyph="bow" class="glyph g-bow">X</span></span><span>Bow (hold to keep firing, right stick aims) · Mystic: Arcane Nova</span>
-      <span><span data-glyph="spell" class="glyph g-spell">Y</span></span><span>Mythic Burst — mythic damage area spell</span>
+      <span><span data-glyph="attack" class="glyph g-attack">A</span></span><span>Blade: sword or axe (3-hit combo) · Hunter: shoot (hold) · Mystic: wand bolts (hold)</span>
+      <span><span data-glyph="bow" class="glyph g-bow">X</span></span><span>Blade: bow sidearm (hold) · Hunter: Multishot · Mystic: Arcane Nova</span>
+      <span><span data-glyph="spell" class="glyph g-spell">Y</span></span><span>Mythic Burst (Blade, Mystic) · Hunter: snare trap</span>
       <span><span data-glyph="heal" class="glyph g-heal">LB</span></span><span>Heal (cooldown: Blade 12 s, Hunter 7 s, Mystic 3 s)</span>
       <span><span data-glyph="dodge" class="glyph g-dodge">B</span></span><span>Dodge roll (invulnerable)</span>
       <span><span data-glyph="lock" class="glyph g-heal">LT</span></span><span>Target lock (hold): face the enemy you hit last, move freely, every attack goes to it · right stick flick switches target</span>
       <span><span data-glyph="inv" class="glyph g-inv">View</span></span><span>Inventory, gems and jewelry</span>
       <span><span data-glyph="portal" class="glyph g-heal">RB</span></span><span>Town portal (stand still for 3 s, not while hunted)</span>
     </div>
+  </div>
+</div>
+<div id="compendium" class="screen">
+  <div class="menu">
+    <div class="cx-head"><h2>Compendium</h2><span id="cxClose" title="Close">✕</span></div>
+    <div class="cx-body"><div id="cxList"></div><div id="cxPage"></div></div>
+    <div id="cxHint" class="muted"></div>
   </div>
 </div>
 <div id="dead" class="screen"><h2>You have fallen</h2><div class="menu"><div class="runstats" id="deadStats"></div><div>Press <span data-glyph="confirm" class="glyph g-attack">A</span> to begin a new descent</div></div></div>
