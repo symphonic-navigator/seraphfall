@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { G } from './state.js';
 import { animateBleed } from './bleed.js';
-import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN, LEVEL_CHOICES, makeWeapon, makeArmor, makeJewel, makeGem, makeLegendaryGem, DIFFICULTIES, RUN, unlockedTier, unlockTier, lootLevel } from './data.js';
+import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN, LEVEL_CHOICES, makeWeapon, makeArmor, makeJewel, makeGem, makeLegendaryGem, DIFFICULTIES, RUN, unlockedTier, unlockTier, lootLevel, HERO_ORDER, heroName } from './data.js';
 import { generate, buildLevel, computeFlow, roomAt, W, H } from './dungeon.js';
 import { forgetSurface } from './textures.js';
 import { updateBranches } from './branches.js';
@@ -59,7 +59,7 @@ function init() {
   addEventListener('pointerdown', () => unlockAudio());
   addEventListener('keydown', () => unlockAudio());
   $('title').addEventListener('click', () => { if (G.mode === 'title') goClassSelect(); });
-  document.querySelectorAll('.cls').forEach((el, i) => el.addEventListener('click', () => { if (G.mode === 'class') { if (classSel.i === i) startRun(classSel.keys[i]); else { classSel.i = i; renderClassSel(); } } }));
+  document.querySelectorAll('.hero').forEach((el) => el.addEventListener('click', () => { if (G.mode !== 'class') return; const h = HERO_ORDER.indexOf(el.dataset.hero); if (classSel.h === h) startRun(classSel.path, classSel.hero); else { classSel.h = h; renderClassSel(); sfx('menu'); } }));
   $('dead').addEventListener('click', () => { if (G.mode === 'dead') goClassSelect(); });
   $('winChoices').addEventListener('click', (ev) => { const o = ev.target.closest('.opt'); if (G.mode === 'win' && o) { winSel.i = +o.dataset.i; winConfirm(); } });
   $('diffSel').addEventListener('click', () => { if (G.mode === 'class') cycleDiff(1); });
@@ -154,12 +154,13 @@ function ascend() {
   setTimeout(() => toast(`${RUN.diff.name}: ${RUN.diff.blurb}`, 'boss'), 2000);
 }
 
-function startRun(path) {
+function startRun(path, hero = null) {
   unlockAudio(); sfx('confirm');
   setDifficulty(Math.min(diffI, unlockedTier()));
   show('classSel', false);
   if (G.player) scene.remove(G.player.model.group);
   const p = createPlayer(path);
+  p.hero = hero; // look and feel only, same rules as the path
   scene.add(p.model.group);
   disposeZone(G.townStash); disposeZone(G.dungeonStash);
   if (G.zone === 'town') { disposeLevel(); G.levelGroup = null; G.built = null; }
@@ -168,7 +169,7 @@ function startRun(path) {
   G.deepest = 1; G.fountainUsed = new Set();
   G.plight.color.set(PATHS[path].color).lerp(new THREE.Color(0xffffff), 0.6);
   $('hud').classList.add('show');
-  $('pathBadge').textContent = PATHS[path].name; delete $('skSword').dataset.k;
+  $('pathBadge').textContent = heroName(p); delete $('skSword').dataset.k;
   $('pathBadge').style.background = PATHS[path].css;
   loadLevel(1);
   G.mode = 'play';
@@ -443,11 +444,11 @@ function loop(now) {
       if (In.pressed.confirm || In.pressed.pause) goClassSelect();
       break;
     case 'class':
-      if (In.nav.left) { classSel.i = (classSel.i + 2) % 3; renderClassSel(); sfx('menu'); }
-      if (In.nav.right) { classSel.i = (classSel.i + 1) % 3; renderClassSel(); sfx('menu'); }
+      if (In.nav.left) { classSel.h = (classSel.h + HERO_ORDER.length - 1) % HERO_ORDER.length; renderClassSel(); sfx('menu'); }
+      if (In.nav.right) { classSel.h = (classSel.h + 1) % HERO_ORDER.length; renderClassSel(); sfx('menu'); }
       if (In.nav.up) cycleDiff(-1);
       if (In.nav.down) cycleDiff(1);
-      if (In.pressed.confirm) startRun(classSel.keys[classSel.i]);
+      if (In.pressed.confirm) startRun(classSel.path, classSel.hero);
       break;
     case 'play': updatePlay(dt); break;
     case 'inv': handleInventoryInput(); break;

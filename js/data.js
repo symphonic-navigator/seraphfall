@@ -156,6 +156,17 @@ export const PATHS = {
   magic: { name: 'Mystic', title: 'The Mystic', color: 0x3a6ad8, css: '#5b8cff',
     perks: ['+30% mythic spell damage', '+40 max mana, faster mana regen', 'Resonance: bursts split into 3 more'] },
 };
+// Six heroes, a he and a she per path. Same path = same rules; the hero is look and feel only.
+export const HEROES = {
+  warrior:  { name: 'The Warrior',  path: 'sword', img: 'assets/heroes/warrior.jpg' },
+  valkyrie: { name: 'The Valkyrie', path: 'sword', img: 'assets/heroes/valkyrie.jpg' },
+  archer:   { name: 'The Archer',   path: 'bow',   img: 'assets/heroes/archer.jpg' },
+  ranger:   { name: 'The Ranger',   path: 'bow',   img: 'assets/heroes/ranger.jpg' },
+  mage:     { name: 'The Mage',     path: 'magic', img: 'assets/heroes/mage.jpg' },
+  witch:    { name: 'The Witch',    path: 'magic', img: 'assets/heroes/witch.jpg' },
+};
+export const HERO_ORDER = ['warrior', 'valkyrie', 'archer', 'ranger', 'mage', 'witch'];
+export const heroName = (p) => (p.hero && HEROES[p.hero] ? HEROES[p.hero].name.replace(/^The /, '') : PATHS[p.path].name);
 export const SCHOOL_NAME = { sword: 'the Blade', bow: 'the Hunt', magic: 'Arcana' };
 
 // ---------------------------------------------------------------- gems

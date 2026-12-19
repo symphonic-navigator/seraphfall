@@ -1,7 +1,7 @@
 // HUD, floating damage numbers, toasts, minimap, inventory and menu screens.
 import * as THREE from 'three';
 import { G } from './state.js';
-import { GEMS, PATHS, SCHOOL_NAME, PLAYER, GEM_TIERS, RUN, MAX_LEVEL } from './data.js';
+import { HEROES, HERO_ORDER, heroName, GEMS, PATHS, SCHOOL_NAME, PLAYER, GEM_TIERS, RUN, MAX_LEVEL } from './data.js';
 import { computeStats, spellDamage, weaponDamage, xpProgress } from './entities.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
@@ -75,7 +75,7 @@ export function updateHud() {
     $('skSword').dataset.k = lbl;
     $('skSword').querySelector('b').textContent = names[p.eq.main.kind];
     $('skBow').querySelector('b').textContent = names[p.eq.off.kind];
-    $('pathBadge').textContent = `${PATHS[p.path].name} · Lv ${p.lvl}`;
+    $('pathBadge').textContent = `${heroName(p)} · Lv ${p.lvl}`;
   }
   $('xpFill').style.width = `${(xpProgress() * 100).toFixed(1)}%`;
   $('xpBar').classList.toggle('ready', p.levelUps > 0);
@@ -165,9 +165,12 @@ export { openInventory, closeInventory, handleInventoryInput, onInventoryChanged
 
 // ---------------------------------------------------------------- menus
 export function show(id, on = true) { $(id).classList.toggle('show', on); }
-export const classSel = { i: 0, keys: ['sword', 'bow', 'magic'] };
+// h walks the six heroes; the path card of the chosen hero lights up with it
+export const classSel = { h: 0, keys: ['sword', 'bow', 'magic'], get i() { return this.keys.indexOf(this.path); },
+  get hero() { return HERO_ORDER[this.h]; }, get path() { return HEROES[HERO_ORDER[this.h]].path; } };
 export function renderClassSel() {
-  document.querySelectorAll('.cls').forEach((el, i) => el.classList.toggle('sel', i === classSel.i));
+  document.querySelectorAll('.cls').forEach((el) => el.classList.toggle('sel', el.dataset.path === classSel.path));
+  document.querySelectorAll('.hero').forEach((el) => el.classList.toggle('sel', el.dataset.hero === classSel.hero));
 }
 export const pauseSel = { i: 0 };
 export function renderPause() { document.querySelectorAll('#pause .opt').forEach((el, i) => el.classList.toggle('sel', i === pauseSel.i)); }
@@ -175,7 +178,7 @@ export function renderPause() { document.querySelectorAll('#pause .opt').forEach
 export function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 export function renderRunStats(id) {
   const r = G.run, p = G.player;
-  $(id).innerHTML = `<div><span>Depth reached</span><b>${G.level} / ${MAX_LEVEL}</b></div><div><span>Difficulty</span><b style="color:${RUN.diff.css}">${RUN.diff.name}</b></div><div><span>Path</span><b>${esc(PATHS[p.path].name)} · level ${p.lvl}</b></div>
+  $(id).innerHTML = `<div><span>Depth reached</span><b>${G.level} / ${MAX_LEVEL}</b></div><div><span>Difficulty</span><b style="color:${RUN.diff.css}">${RUN.diff.name}</b></div><div><span>Path</span><b>${esc(heroName(p))} (${esc(PATHS[p.path].name)}) · level ${p.lvl}</b></div>
     <div><span>Enemies slain</span><b>${r.kills}</b></div><div><span>Time</span><b>${fmtTime((performance.now() - r.startTime) / 1000)}</b></div>
     <div><span>Magic dust</span><b>✦ ${r.dust ?? 0}</b></div><div><span>Named elites slain</span><b>${r.elites || 0}</b></div><div><span>Secret chambers found</span><b>${r.secrets || 0}</b></div>`;
 }
