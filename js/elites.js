@@ -2,7 +2,7 @@
 // is guarded by one, and a few roam the main halls from depth 2 on. They drop better loot.
 import * as THREE from 'three';
 import { G } from './state.js';
-import { rand, randi, pick, rollEnemyType, rollLoot, biomeFor, biomeTier, lootLevel, MAX_CHAR_LEVEL } from './data.js';
+import { rand, randi, pick, rollEnemyType, rollLoot, biomeFor, biomeTier, lootLevel, MAX_CHAR_LEVEL, threat } from './data.js';
 import { freeAt, lineClear } from './dungeon.js';
 import { GEO, basicC, spawnParticles, flashRing } from './gfx.js';
 import { sfx } from './audio.js';
@@ -13,8 +13,8 @@ import { spawnEnemy, spawnPickup, spawnProj, damagePlayer, randomRoomSpot, isTho
 // ---------------------------------------------------------------- tuning
 export const ELITES = {
   hpMul: 3.2, dmgMul: 1.2, scale: 1.35, xpMul: 6,
-  affixes: (L) => biomeTier(L) + 1,
-  roaming: (L) => (L < 2 ? 0 : L < 5 ? 1 : 2), // elites in the main halls besides the side chambers
+  affixes: (L) => biomeTier(threat(L)) + 1, // follows the threat, not the look (see THREAT_SHIFT)
+  roaming: (L) => { const T = threat(L); return T < 2 ? 0 : T < 5 ? 1 : 2; }, // elites in the main halls besides the side chambers
   loot: [1, 2], // items, rolled one depth deeper than the current one
 };
 

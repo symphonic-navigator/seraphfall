@@ -117,22 +117,35 @@ export const SKINS = {
   },
 };
 
+// ---------------------------------------------------------------- threat (difficulty per depth)
+// How hard a depth fights, apart from how it looks. Recalibrated 2026-12-19 (Chris): depth 1 now fights like
+// the old depth 3 and every depth after it climbs from there. The biome split (cellar 1-2, hell 3-6,
+// heaven 7-8), loot levels and gem tiers still follow the depth itself; only the foes read the threat:
+// their life and damage, the roster mix, how many there are and how often packs hunt you.
+export const THREAT_SHIFT = 2;
+export const threat = (L) => L + THREAT_SHIFT;
+
+// `L` is the depth; the mix follows its threat
 export function rollEnemyType(L) {
-  const w = [['swarmer', 3], ['warrior', 2.4], ['shade', L >= 2 ? 0.9 : 0.5], ['caster', L >= 2 ? 1.6 : 0.9]];
-  if (L >= 2) w.push(['brute', L === 2 ? 0.45 : 0.9 + L * 0.08]);
+  const T = threat(L);
+  const w = [['swarmer', 3], ['warrior', 2.4], ['shade', T >= 2 ? 0.9 : 0.5], ['caster', T >= 2 ? 1.6 : 0.9]];
+  if (T >= 2) w.push(['brute', T === 2 ? 0.45 : 0.9 + T * 0.08]);
   const total = w.reduce((s, x) => s + x[1], 0);
   let r = Math.random() * total;
   for (const [k, v] of w) { if ((r -= v) <= 0) return k; }
   return 'swarmer';
 }
 
-export const enemyHpMul = (L) => 1 + 0.38 * (L - 1);
-export const enemyDmgMul = (L) => 1 + 0.24 * (L - 1);
+// enemy life and damage on depth L (read through its threat)
+export const enemyHpMul = (L) => 1 + 0.38 * (threat(L) - 1);
+export const enemyDmgMul = (L) => 1 + 0.24 * (threat(L) - 1);
 export const xpMul = (L) => 1 + 0.25 * (L - 1);
 
 // ---------------------------------------------------------------- character levels
-// Start at level 1, reach level 4 by about depth 6. XP_TABLE[n] = total XP needed for level n + 1.
-export const XP_TABLE = [0, 550, 1800, 3900];
+// Start at level 1. XP_TABLE[n] = total XP needed for level n + 1. Since the threat shift (more, tougher foes
+// that are worth the same XP each) the steps are wider: level 2 during depth 1 (the first breather), level 3
+// around depth 3, level 4 late in depth 5 (balance simulator, 2026-12-19).
+export const XP_TABLE = [0, 550, 3000, 9000];
 export const MAX_CHAR_LEVEL = 4;
 
 // ---------------------------------------------------------------- thoroughness (level 4 as a reward)
@@ -168,7 +181,7 @@ export const PATHS = {
   sword: { name: 'Blade', title: 'The Blade', color: 0xc8323c, css: '#e2475a',
     perks: ['+30% sword damage', '+30 max life', 'Resonance: 3rd combo hit unleashes a shockwave'] },
   bow: { name: 'Hunter', title: 'The Hunter', color: 0x2f8a4a, css: '#46c06a',
-    perks: ['+30% bow damage', '+25% bow attack speed, arrows pierce', 'Resonance: triple shot'] },
+    perks: ['+100% bow damage', '+25% bow attack speed, arrows pierce, +20 max life, 50% longer dodge roll', 'Resonance: triple shot'] },
   magic: { name: 'Mystic', title: 'The Mystic', color: 0x3a6ad8, css: '#5b8cff',
     perks: ['+30% mythic spell damage', '+40 max mana, faster mana regen', 'Resonance: bursts split into 3 more'] },
 };
@@ -307,6 +320,11 @@ export const PLAYER = {
   healCost: 28, healFrac: 0.35,
   // heal cooldown per path: long for the Blade, medium for the Hunter, short for the Mystic
   healCd: { sword: 12, bow: 7, magic: 3 },
+  // the Hunter's path bonus (Hunter buff 2026-12-19: was +30% damage and no life, the weakest path by far
+  // in the balance simulator and the one the threat shift hit hardest).
+  // dodge: the Hunter's roll is this much faster, so it covers 150% of the distance in the same time (Chris'
+  // idea: the roll becomes the Hunter's own way to open distance and keep shooting)
+  hunter: { bowDmg: 1.0, bowSpd: 0.25, life: 20, dodge: 1.5 },
   bagSize: 16,
 };
 
