@@ -12,6 +12,7 @@
 //   modStats(s)             entities.js computeStats: player stat changes
 // All effects are off in town. Multipliers stack on top of the base tuning in data.js.
 import { G } from './state.js';
+import { foeSrc } from './recap.js';
 import { rand, randi, pick, enemyDmgMul } from './data.js';
 import { addTelegraph, spawnParticles, flashRing } from './gfx.js';
 import { spawnEnemy, randomRoomSpot, damagePlayer, damageEnemy, alertEnemy, computeStats } from './entities.js';
@@ -153,17 +154,17 @@ function volatileBurst(e) {
   const dmg = 13 * enemyDmgMul(G.level) * (e.type === 'brute' ? 1.4 : 1);
   addTelegraph({
     shape: 'circle', x, z, r, dur: 0.75, color: 0xff7a1a,
-    onFire: () => blast(x, z, r, dmg, [0xff9a30, 0xffe070, 0xff3a10], 0xffa040),
+    onFire: () => blast(x, z, r, dmg, [0xff9a30, 0xffe070, 0xff3a10], 0xffa040, foeSrc(e, 'Death burst (Volatile omen)')),
   });
 }
 
-function blast(x, z, r, dmg, colors, ring) {
+function blast(x, z, r, dmg, colors, ring, src) {
   if (G.zone === 'town') return;
   spawnParticles(x, 0.5, z, 36, colors, { speed: 7, up: 4, life: 0.6 });
   flashRing(x, z, r, ring, 0.4);
   G.shake = Math.max(G.shake, 0.3); sfx('slam');
   const p = G.player;
-  if (!p.dead && Math.hypot(p.pos.x - x, p.pos.z - z) <= r + p.r * 0.5) damagePlayer(dmg, x, z);
+  if (!p.dead && Math.hypot(p.pos.x - x, p.pos.z - z) <= r + p.r * 0.5) damagePlayer(dmg, x, z, src);
   for (const o of [...G.enemies]) {
     if (o.dead || o.isBoss) continue;
     if (Math.hypot(o.pos.x - x, o.pos.z - z) <= r + o.r) damageEnemy(o, dmg * 1.6, 'myth', { kb: 5, fromX: x, fromZ: z, noMod: true });
@@ -208,7 +209,7 @@ export function updateModifiers(dt) {
       const lead = i === 0 ? 0.6 : 0;
       const x = p.pos.x + Math.sin(p.face) * lead + (i ? rand(-3, 3) : rand(-0.6, 0.6));
       const z = p.pos.z + Math.cos(p.face) * lead + (i ? rand(-3, 3) : rand(-0.6, 0.6));
-      addTelegraph({ shape: 'circle', x, z, r: 1.6, dur: 1.15, color: look.color, onFire: () => blast(x, z, 1.6, dmg, look.parts, look.ring) });
+      addTelegraph({ shape: 'circle', x, z, r: 1.6, dur: 1.15, color: look.color, onFire: () => blast(x, z, 1.6, dmg, look.parts, look.ring, { who: 'Falling debris', what: 'Debris omen' }) });
     }
   }
 }
