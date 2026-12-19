@@ -1,13 +1,14 @@
 // Seraphfall — the town: a safe hub reached by town portal.
 // Holds the Fountain of Renewal (refills life and mana once per depth), the Altar of Sacrifice
-// (unwanted items -> magic dust) and the Altar of Chance (dust -> a random gem).
+// (unwanted items -> magic dust) and the Altar of Chance (dust -> a random gem, or three identical gems fused
+// into one of the next tier).
 import * as THREE from 'three';
 import { makeFire } from './fire.js';
 import { G } from './state.js';
 import { W, H, T, buildLevel, makeTorch } from './dungeon.js';
 import { toonC, basicC, GEO, part, spawnParticles } from './gfx.js';
 import { texMat } from './textures.js';
-import { GEMS, GEM_TIERS, TOWN, PLAYER, dustValue, rollGambleTier, dropTierFor, MAX_GEM_TIER, makeGem, makeLegendaryGem, rand } from './data.js';
+import { GEMS, GEM_TIERS, TOWN, PLAYER, dustValue, rollGambleTier, dropTierFor, MAX_GEM_TIER, makeGem, makeLegendaryGem, rand, bagAdd, stackCount, canFuse, fusedGem, altarGemCap } from './data.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
 import { toast, glyph } from './ui.js';
@@ -187,7 +188,7 @@ export function closeAltar() {
 }
 
 function rows() {
-  if (A.kind === 'chance') return TOWN.stakes;
+  if (A.kind === 'chance') return [...TOWN.stakes, ...G.player.bag.filter((it) => canFuse(it, G.deepest)).map((it) => ({ fuse: it }))];
   return [{ all: true }, ...G.player.bag];
 }
 
@@ -213,23 +214,28 @@ export function renderAltar() {
     body = list.map((it, i) => {
       if (it.all) return `<div class="arow ${i === A.i ? 'sel' : ''}" data-i="${i}"><span class="ic"></span><span class="an">Mark everything except upgrades</span><span class="av"></span></div>`;
       const up = ups.has(it);
-      return `<div class="arow ${i === A.i ? 'sel' : ''} ${A.marked.has(it) ? 'marked' : ''}" data-i="${i}">${icon(it)}<span class="an">${esc(it.name)}${up ? ' <em class="aup">▲ upgrade</em>' : ''}</span><span class="av">✦ ${dustValue(it)}</span></div>`;
+      return `<div class="arow ${i === A.i ? 'sel' : ''} ${A.marked.has(it) ? 'marked' : ''}" data-i="${i}">${icon(it)}<span class="an">${esc(it.name)}${stackCount(it) > 1 ? ` ×${stackCount(it)}` : ''}${up ? ' <em class="aup">▲ upgrade</em>' : ''}</span><span class="av">✦ ${dustValue(it)}</span></div>`;
     }).join('') + (list.length === 1 ? '<div class="muted" style="padding:10px">Your bag is empty. Bring back what the dungeon gives you.</div>' : '');
     hints = `<span>${glyph('confirm')} Mark</span><span>${glyph('discard')} Sacrifice ${A.marked.size ? `${A.marked.size} for ✦ ${total}` : ''}</span><span>${glyph('back')} Leave</span>`;
   } else {
     const deep = G.deepest;
     body = list.map((s, i) => {
+      if (s.fuse) {
+        const st = s.fuse, cost = TOWN.fuse[st.t], to = fusedGem(st);
+        return `<div class="arow fuse ${i === A.i ? 'sel' : ''} ${dust < cost ? 'poor' : ''}" data-i="${i}">${icon(st)}<span class="an">Fuse ${TOWN.fuseCount} ${esc(st.name)} → ${esc(to.name)}<small>you hold ${stackCount(st)}</small></span><span class="av">✦ ${cost}</span></div>`;
+      }
       const odds = stakeOdds(s, deep).map(([t, c]) => `<span class="odd t${t}">${GEM_TIERS[t - 1]} ${pct(c)}</span>`).join(' ')
         + (s.legendary ? ` <span class="odd leg">Legendary ${pct(s.legendary)}</span>` : '');
       return `<div class="arow ${i === A.i ? 'sel' : ''} ${dust < s.cost ? 'poor' : ''}" data-i="${i}"><span class="an">${s.name}<small>${odds}</small></span><span class="av">✦ ${s.cost}</span></div>`;
     }).join('');
-    const top = dropTierFor(deep), cap = Math.min(MAX_GEM_TIER, top + 1);
+    const cap = altarGemCap(deep);
     body += `<div class="muted anote">The altar knows how deep you have gone (depth ${deep}). It never grants more than one tier beyond what the dungeon gives you there: ${GEM_TIERS[cap - 1]}. Sometimes it fuses two colours into one legendary gem: both bonuses, each a little weaker.</div>`;
+    if (!list.some((r) => r.fuse)) body += `<div class="muted anote">Bring ${TOWN.fuseCount} identical gems and the altar fuses them into one of the next tier, up to ${GEM_TIERS[cap - 1]}.</div>`;
     if (A.last) body += `<div class="alast t${A.last.t}">${icon(A.last, true)} ${esc(A.last.name)}</div>`;
-    hints = `<span>${glyph('confirm')} Make offering</span><span>${glyph('back')} Leave</span>`;
+    hints = `<span>${glyph('confirm')} ${list[A.i]?.fuse ? 'Fuse' : 'Make offering'}</span><span>${glyph('back')} Leave</span>`;
   }
   $('altarTitle').textContent = A.kind === 'sacrifice' ? 'Altar of Sacrifice' : 'Altar of Chance';
-  $('altarSub').textContent = A.kind === 'sacrifice' ? 'Give up what you no longer need. The altar returns it as magic dust.' : 'Offer magic dust and receive a gem. The greater the offering, the kinder the odds.';
+  $('altarSub').textContent = A.kind === 'sacrifice' ? 'Give up what you no longer need. The altar returns it as magic dust.' : 'Offer magic dust and receive a gem, or fuse three identical gems into a stronger one. The greater the offering, the kinder the odds.';
   $('altarDust').textContent = `✦ ${dust} magic dust`;
   $('altarList').innerHTML = body;
   $('altarHints').innerHTML = hints;
@@ -259,7 +265,27 @@ function sacrifice() {
   onInventoryChanged(); computeStats();
   renderAltar();
 }
+// three identical gems of a bag stack -> one gem of the next tier, for a fixed price in dust
+function fuse(st) {
+  const p = G.player, cost = TOWN.fuse[st.t];
+  if (!canFuse(st, G.deepest) || !p.bag.includes(st)) return;
+  if (G.run.dust < cost) { toast(`You need ✦ ${cost} magic dust for that`); sfx('menu'); return; }
+  G.run.dust -= cost;
+  const n = stackCount(st) - TOWN.fuseCount;
+  if (n > 0) st.n = n; else p.bag.splice(p.bag.indexOf(st), 1);
+  const gem = fusedGem(st);
+  if (!bagAdd(p.bag, gem, PLAYER.bagSize)) { dropItem(gem); toast('Your bag is full: the gem lies at your feet'); }
+  A.last = gem;
+  onInventoryChanged(); computeStats();
+  toast(`The altar fuses three into one: ${gem.name}`, 'gem');
+  sfx('loot');
+  const [x, z] = SPOTS.chance;
+  spawnParticles(x, 1.3, z, 45, [GEMS[gem.gem].hex, 0xffffff, GEMS[gem.gem2 ?? gem.gem].hex], { speed: 3.5, up: 5, life: 1.0 });
+  // keep the cursor on the next fusion row (or the last row) when this stack can't fuse again
+  renderAltar();
+}
 function gamble() {
+  const row = rows()[A.i]; if (row?.fuse) { fuse(row.fuse); return; }
   const s = TOWN.stakes[A.i]; if (!s) return;
   if (G.run.dust < s.cost) { toast(`You need ✦ ${s.cost} magic dust for that`); sfx('menu'); return; }
   G.run.dust -= s.cost;
@@ -267,7 +293,7 @@ function gamble() {
   const gem = Math.random() < (s.legendary || 0) ? makeLegendaryGem(G.deepest, t) : makeGem(G.deepest, t);
   A.last = gem;
   const p = G.player;
-  if (p.bag.length < PLAYER.bagSize) { p.bag.push(gem); onInventoryChanged(); }
+  if (bagAdd(p.bag, gem, PLAYER.bagSize)) onInventoryChanged();
   else { dropItem(gem); toast('Your bag is full: the gem lies at your feet'); }
   const top = dropTierFor(G.deepest);
   const lucky = t > top || !!gem.gem2;

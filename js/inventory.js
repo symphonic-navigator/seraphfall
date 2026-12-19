@@ -2,7 +2,7 @@
 // items outside the chosen category, spatial d-pad navigation
 // and context-sensitive button hints.
 import { G } from './state.js';
-import { GEMS, PATHS, PLAYER, GEM_NUMERALS, GEM_TIERS, WEAPONS, isWeapon, canEquip, gemPower, gemScore, gemEffect, gemName, LEGENDARY, RUN, XP_TABLE, slotOf, isPassive, isRanged } from './data.js';
+import { GEMS, PATHS, PLAYER, GEM_NUMERALS, GEM_TIERS, WEAPONS, isWeapon, canEquip, gemPower, gemScore, gemEffect, gemName, LEGENDARY, RUN, XP_TABLE, slotOf, isPassive, isRanged, gemValue, gemUseful, gemParts, stackCount, takeOneGem, TOWN } from './data.js';
 import { computeStats, spellDamage, weaponDamage, weaponSpeed, dropItem } from './entities.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
@@ -43,7 +43,10 @@ function sockets() {
 }
 // what a gem does in a given slot: weapon, armor or spellbook
 // quiver gems work like bow gems, shield gems like armor gems
-const gemText = (g, slot) => gemEffect(g, slot === 'armor' || G.player.eq[slot]?.kind === 'shield' ? 'a' : G.player.eq[slot]?.kind === 'tome' ? 'b' : 'w');
+const sockKind = (slot) => (slot === 'armor' || G.player.eq[slot]?.kind === 'shield' ? 'a' : G.player.eq[slot]?.kind === 'tome' ? 'b' : 'w');
+const gemText = (g, slot) => gemEffect(g, sockKind(slot));
+// does any colour of this gem do something for the hero's path in this socket kind?
+const gemUsefulIn = (g, k) => gemParts(g).some(([c]) => gemUseful(G.player.path, c, k));
 // css colours of a gem: legendary gems carry a second colour
 const gemStyle = (g) => `--c:${GEMS[g.gem].css};--c2:${GEMS[g.gem2 ?? g.gem].css}`;
 const dps = (it) => it.dmg * (WEAPONS[it.kind]?.spd ?? 1);
@@ -80,9 +83,15 @@ export function compareItem(it) {
       return { gain: Math.max(0, rel(it.power, worth(ref))), ref: ref && ref.school === p.path ? ref : null };
     }
     case 'gem': {
-      let ref = null, low = Infinity;
-      for (const s of sockets()) { const g = e[s.k].gems[s.i]; const sc = gemScore(g); if (sc < low) { low = sc; ref = g; } }
-      return { gain: Math.max(0, rel(gemScore(it), low)), ref };
+      // the best socket for it, counting only what the path can use there (gemValue): a mana gem never
+      // upgrades a Hunter, a weapon-damage gem never the Mystic's wand, and a dead gem in a socket counts as empty
+      let best = none;
+      for (const s of sockets()) {
+        const k = sockKind(s.k), g = e[s.k].gems[s.i];
+        const gain = Math.max(0, rel(gemValue(it, p.path, k), gemValue(g, p.path, k)));
+        if (gain > best.gain) best = { gain, ref: g && gemValue(g, p.path, k) > 0 ? g : null };
+      }
+      return best;
     }
   }
   return none;
@@ -91,7 +100,9 @@ export const upgradeGain = (it) => compareItem(it).gain;
 
 // In the bag only the single best gear upgrade per slot type counts (two armour upgrades 16 and 17: only 17 is
 // marked). Ties go to the item that came first. Gems are the exception: every gem stays marked as long as some
-// socket is empty or holds a weaker gem, only sockets full of stronger (or equal) gems end it.
+// socket is empty or holds a weaker gem, only sockets full of stronger (or equal) gems end it. Only what the
+// path can use counts (gemValue): a Hunter's sapphire is never an upgrade, a sapphire in a Hunter's socket is
+// as good as an empty socket.
 // Ground labels and pickups still use isUpgrade.
 const upgradeGroup = (it) => (WEAPONS[it.kind] ? WEAPONS[it.kind].slot : it.kind);
 export function bagUpgrades() {
@@ -135,7 +146,8 @@ export function deltaLine(it) {
   }
   if (it.kind === 'gem') {
     const { gain, ref } = compareItem(it);
-    if (gain === Infinity) return { text: 'fills an empty socket', cls: 'up' };
+    if (!sockets().some((s) => gemUsefulIn(it, sockKind(s.k)))) return { text: `no use to a ${PATHS[p.path].name}`, cls: 'down' };
+    if (gain === Infinity) return { text: sockets().some((x) => !e[x.k].gems[x.i]) ? 'fills an empty socket' : 'replaces a gem you have no use for', cls: 'up' };
     if (gain > 0) return { text: `stronger than your ${ref.name}`, cls: 'up' };
     return { text: 'no stronger than your socketed gems', cls: 'muted' };
   }
@@ -221,7 +233,8 @@ export function renderInventory() {
     const up = ups.has(it);
     // greyed items get a key navigable() ignores: no focus, no click, no actions
     if (!test(it)) { cells += `<div class="cell dim" data-key="dim:${it.id}">${icon(it, true)}<b class="stat">${mainStat(it)}</b></div>`; continue; }
-    cells += `<div class="cell ${up ? 'up' : ''} ${offPath(it) ? 'off' : ''}" data-key="bag:${it.id}">${icon(it, true)}<b class="stat">${mainStat(it)}</b>${up ? '<i class="upb">▲</i>' : ''}</div>`;
+    const cnt = stackCount(it) > 1 ? `<i class="cnt">×${stackCount(it)}</i>` : '';
+    cells += `<div class="cell ${up ? 'up' : ''} ${offPath(it) ? 'off' : ''}" data-key="bag:${it.id}">${icon(it, true)}<b class="stat">${mainStat(it)}</b>${cnt}${up ? '<i class="upb">▲</i>' : ''}</div>`;
   }
   $('bagGrid').innerHTML = cells;
   $('bagCount2').textContent = `${p.bag.length}/${PLAYER.bagSize}`;
@@ -304,9 +317,12 @@ function describe(it, equipped) {
   } else if (it.kind === 'gem') {
     L.push(`Tier <b>${GEM_NUMERALS[it.t - 1]}</b> · ${GEM_TIERS[it.t - 1]}${it.gem2 ? ' · <span class="leg">Legendary</span>' : ''}`);
     if (it.gem2) L.push(`<span class="muted">Two colours in one stone: ${gemName(it)}, each at ${Math.round(LEGENDARY.split * 100)}% strength</span>`);
-    L.push(`In a weapon: <b>${gemEffect(it, 'w')}</b>`);
-    L.push(`In armor${p.path === 'sword' ? ' or a shield' : ''}: <b>${gemEffect(it, 'a')}</b>`);
-    if (p.path === 'magic') L.push(`In a spellbook: <b>${gemEffect(it, 'b')}</b>`);
+    if (stackCount(it) > 1) L.push(`<span class="muted">A stack of ${stackCount(it)}: socketing takes one${stackCount(it) >= TOWN.fuseCount ? ` · the Altar of Chance fuses ${TOWN.fuseCount} into one of the next tier` : ''}</span>`);
+    // effects the path never uses are greyed out (they still work, they just aren't worth a socket)
+    const eff = (k) => (gemUsefulIn(it, k) ? `<b>${gemEffect(it, k)}</b>` : `<span class="muted">${gemEffect(it, k)} (no use to you)</span>`);
+    L.push(`In a ${p.path === 'magic' ? 'wand' : p.path === 'bow' ? 'bow or quiver' : 'weapon'}: ${eff('w')}`);
+    L.push(`In armor${p.path === 'sword' ? ' or a shield' : ''}: ${eff('a')}`);
+    if (p.path === 'magic') L.push(`In a spellbook: ${eff('b')}`);
     if (!equipped) { const dl = deltaLine(it); if (dl.text) L.push(`<span class="${dl.cls}">${esc(dl.text)}</span>`); }
     if (it.t >= 4) L.push(RUN.diff.awaken ? `<span class="up">Awakened by ${RUN.diff.name}: ${RUN.diff.awaken === 1 ? 'one tier' : `${RUN.diff.awaken} tiers`} stronger</span>` : '<span class="muted">Dormant: awakens on Nightmare and Judgement</span>');
   }
@@ -415,9 +431,14 @@ function useBagItem(it) {
     sfx('menu'); renderInventory();
   } else if (it.kind === 'gem') {
     S.mode = 'socket'; S.pending = it;
-    // suggest: first empty socket, else the weakest gem
-    let best = null, bs = 1e9;
-    for (const s of sockets()) { const g = e[s.k].gems[s.i]; const sc = g ? gemScore(g) : -1; if (sc < bs) { bs = sc; best = s; } }
+    // suggest the socket where it adds the most of what the path can use (an empty socket beats a dead gem);
+    // if it helps nowhere, the weakest socket
+    let best = null, bs = -1e9;
+    for (const s of sockets()) {
+      const k = sockKind(s.k), g = e[s.k].gems[s.i];
+      const sc = gemValue(it, p.path, k) - gemValue(g, p.path, k) + (g ? 0 : 0.01);
+      if (sc > bs) { bs = sc; best = s; }
+    }
     S.focus = `sock:${best.k}:${best.i}`;
     sfx('menu'); renderInventory();
   }
@@ -427,9 +448,10 @@ function confirmAction() {
   const p = G.player, e = p.eq, f = focusedThing();
   if (S.mode === 'socket') {
     if (f.kind !== 'sock') return;
-    const g = S.pending;
-    e[f.slot].gems[f.i] = g; p.bag.splice(p.bag.indexOf(g), 1);
+    const st = S.pending, g = takeOneGem(p.bag, st);
+    e[f.slot].gems[f.i] = g;
     S.mode = 'browse'; S.pending = null;
+    if (p.bag.includes(st)) S.focus = `bag:${st.id}`;
     finish(`Socketed ${g.name}`, 'gem');
     return;
   }
