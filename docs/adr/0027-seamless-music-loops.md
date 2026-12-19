@@ -1,4 +1,4 @@
-# 0026: Seamless music loops via two-voice crossfade
+# 0027: Seamless music loops via two-voice crossfade
 
 - Status: accepted
 - Date: 2026-12-19
