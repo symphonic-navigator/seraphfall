@@ -12,7 +12,10 @@ export function setVol(k, v) {
   if (sfxBus) sfxBus.gain.value = 0.8 * VOL.sfx;
   return VOL[k];
 }
+// one switch that silences music and effects alike, remembered in this browser
 export const AudioState = { unlocked: false, muted: false };
+try { AudioState.muted = localStorage.getItem('seraphfall.muted') === '1'; } catch (e) { /* storage unavailable */ }
+const masterGain = () => (AudioState.muted ? 0 : 0.7);
 
 export function initAudio() {
   for (const name of ['forest', 'cellar', 'hell', 'heaven', 'town', 'boss', 'bossdark']) {
@@ -26,7 +29,7 @@ export function unlockAudio() {
   try {
     if (!ctx) {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
-      master = ctx.createGain(); master.gain.value = 0.7; master.connect(ctx.destination);
+      master = ctx.createGain(); master.gain.value = masterGain(); master.connect(ctx.destination);
       sfxBus = ctx.createGain(); sfxBus.gain.value = 0.8 * VOL.sfx; sfxBus.connect(master);
     }
     loadSamples();
@@ -45,7 +48,13 @@ export function setTrack(name) {
   }
 }
 
-export function toggleMute() { AudioState.muted = !AudioState.muted; if (master) master.gain.value = AudioState.muted ? 0 : 0.7; }
+export function setMuted(on) {
+  AudioState.muted = !!on;
+  try { localStorage.setItem('seraphfall.muted', on ? '1' : '0'); } catch (e) { /* ignore */ }
+  if (master) master.gain.value = masterGain();
+  return AudioState.muted;
+}
+export function toggleMute() { return setMuted(!AudioState.muted); }
 
 // silence the music for a moment (the Archon's tell before its worst attacks)
 let duckT = 0, duckK = 1;

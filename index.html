@@ -28,11 +28,15 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
 #title .sub{max-width:620px;margin:18px auto 34px;font-size:clamp(16px,2.2vw,20px);opacity:.9}
 #title .press{font-family:Cinzel,serif;font-size:22px;color:var(--gold);animation:pulse 1.6s ease-in-out infinite}
 #title .credits{position:absolute;bottom:18px;left:0;right:0;font-size:13px;opacity:.6}
+#muteBtn{position:absolute;top:16px;right:18px;width:48px;height:48px;border-radius:50%;border:2px solid #f2c04888;background:#1a0a12aa;font-size:22px;line-height:1;cursor:pointer;color:var(--gold2);display:flex;align-items:center;justify-content:center;transition:border-color .15s,box-shadow .15s}
+#muteBtn:hover{border-color:var(--gold2);box-shadow:0 0 14px #f2c04866}
+#muteBtn.off{border-color:#ff7a7a99;opacity:.85}
 #title .wing{width:min(420px,70vw);height:auto;margin-bottom:-18px;opacity:.9}
 @keyframes pulse{50%{opacity:.45}}
 </style>
 <div id="loading">Loading Seraphfall…</div>
 <div id="title" class="screen">
+  <button id="muteBtn" type="button" aria-label="Mute all sound">🔊</button>
   <svg class="wing" viewBox="0 0 400 90" aria-hidden="true"><g fill="none" stroke="#f2c048" stroke-width="3" stroke-linecap="round"><circle cx="200" cy="40" r="22" stroke-width="4"/><path d="M175 50 C130 20 70 20 10 60 M178 58 C130 40 80 45 40 75 M180 66 C140 58 110 66 80 85"/><path d="M225 50 C270 20 330 20 390 60 M222 58 C270 40 320 45 360 75 M220 66 C260 58 290 66 320 85"/></g></svg>
   <h1>Seraphfall</h1>
   <p class="sub">Descend eight depths — from a moonless wood and the roots beneath it, through forgotten cellars and the burning deep, into a heaven that hell has corrupted. Cleanse it. Face the Fallen Archon.</p>
@@ -422,7 +426,7 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
     <div class="opt">Compendium (all rules)</div>
     <div class="opt">Debug menu (F2)</div>
     <div class="opt">Abandon run</div>
-    <div class="muted" style="font-size:13px;margin-top:6px">Keyboard anytime: , and . change music volume · M toggles music</div>
+    <div class="muted" style="font-size:13px;margin-top:6px">Keyboard anytime: , and . change music volume · M mutes all sound</div>
     <div class="controls">
       <span><span data-glyph="attack" class="glyph g-attack">A</span></span><span>Blade: sword or axe (3-hit combo) · Hunter: shoot (hold) · Mystic: wand bolts (hold)</span>
       <span><span data-glyph="bow" class="glyph g-bow">X</span></span><span>Blade: bow sidearm (hold) · Hunter: Multishot · Mystic: Arcane Nova</span>

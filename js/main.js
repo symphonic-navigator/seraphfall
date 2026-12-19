@@ -83,6 +83,8 @@ function init() {
     else pauseConfirm();
   }));
   $('soundHint').addEventListener('click', () => unlockAudio());
+  $('muteBtn').addEventListener('click', (ev) => { ev.stopPropagation(); toggleMute(); renderMute(); });
+  renderMute();
 
   setInventoryRenderer(renderInventory);
   initCompendium();
@@ -521,8 +523,8 @@ function loop(now) {
   updateGlyphs();
   updateAudio(dt);
   if (In.pressed.volUp || In.pressed.volDown) { const v = setVol('music', VOL.music + (In.pressed.volUp ? 0.1 : -0.1)); toast(`Music ${Math.round(v * 100)}%`); renderVolumes(); }
-  if (In.pressed.mute) { const v = setVol('music', VOL.music > 0 ? 0 : 0.35); toast(v ? `Music ${Math.round(v * 100)}%` : 'Music off'); renderVolumes(); }
-  $('soundHint').classList.toggle('show', !AudioState.unlocked && G.mode !== 'loading');
+  if (In.pressed.mute) { toast(toggleMute() ? 'Sound off' : 'Sound on'); renderMute(); }
+  $('soundHint').classList.toggle('show', !AudioState.unlocked && !AudioState.muted && G.mode !== 'loading');
 
   switch (G.mode) {
     case 'title':
@@ -571,6 +573,14 @@ function loop(now) {
   updatePerf(rawDt);
 }
 
+// the speaker button on the title screen; M toggles the same switch anywhere
+function renderMute() {
+  const b = $('muteBtn'), m = AudioState.muted;
+  b.classList.toggle('off', m);
+  b.textContent = m ? '🔇' : '🔊';
+  b.title = m ? 'Sound is off (M)' : 'Mute all sound (M)';
+  b.setAttribute('aria-pressed', String(m));
+}
 function renderVolumes() {
   const bar = (v) => `<span class="vol"><i style="width:${v * 100}%"></i></span> ${Math.round(v * 100)}%`;
   $('volMusic').innerHTML = `Music ◀ ${bar(VOL.music)} ▶`;

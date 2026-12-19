@@ -84,7 +84,8 @@ Any static file server works. Click once (or press a key) to enable sound; brows
 | Debug menu | via Pause | F2 |
 | FPS counter (frame times, draw calls, shadow lights) | via debug menu | F3 (or `?fps`) |
 | Shadows on/off (for comparing performance) | via debug menu | F4 |
-| Music volume | via Pause | `,` `.` and `M` |
+| Music volume | via Pause | `,` `.` |
+| Mute all sound (remembered in this browser) | speaker button on the title screen | `M` |
 
 The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means along the corridor.
 
