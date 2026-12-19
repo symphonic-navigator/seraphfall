@@ -6,6 +6,8 @@ Hand-painted, stylized PBR tiles for the three biomes (target look: Immortals Fe
 |---|---|---|---|---|---|
 | `cellar` | sandstone slabs | slabs with corner stones | stone blocks | rubble + red brick | floor A, wall A |
 | `hell` | basalt, bright lava seams | red tiles, ember cracks | dark volcanic blocks | basalt, molten joints | floor A, wall A |
+| `forest` | moss, leaves, roots | – | bark of giant trees (trunks) | undergrowth (hedge walls; also `cap_a`) | floor A, wall B |
+| `roots` | earth, pebbles, bones | – | earth woven with roots (also `cap_a`) | – | floor A, wall A |
 | `heaven` | white marble, gold inlay | ivory flagstones | white ashlar, gold trim | weathered limestone | floor A, wall B |
 
 Each surface has `<kind>_<variant>.jpg` (colour, sRGB, 1024²) and `<kind>_<variant>_n.jpg` (tangent-space normal map derived from luminance).
@@ -37,3 +39,5 @@ Props use `texMat(set, kind, opts)` from `js/textures.js`: a cached textured too
 
 1. Generated with Higgsfield, model `nano_banana_3` (`auto`), 2048², 0.75 credits each, 12 images = **9 credits** (2026-12-18). Prompt pattern: *"Seamless tileable game texture, perfectly flat top-down orthographic view (floors) / flat frontal elevation (walls), even diffuse lighting, … hand-painted stylized PBR texture, painterly, … fills the whole frame edge to edge, no border, no text."*
 2. `uv run tools/textures/process.py <raw_dir> assets/textures` blends the wrap seams, downsizes to 1024² and writes the normal maps. Raw files are named `<biome>_<floor|wall>_<variant>.png`.
+
+Forest and root-hollow tiles: 5 more Higgsfield `nano_banana_3` 2K renders (2026-12-19, 3.75 credits); `forest/wall_b` and `roots/cap_a` are copies (undergrowth, root wall).
