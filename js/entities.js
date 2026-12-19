@@ -42,7 +42,7 @@ export function createPlayer(path) {
     },
     bag: [],
     hp: 100, mana: 60, stats: null,
-    lvl: 1, xp: 0, levelUps: 0, picks: { life: 0, might: 0, armor: 0, mana: 0 },
+    lvl: 1, xp: 0, levelUps: 0, picks: { life: 0, might: 0, armor: 0, mana: 0, roll: 0 },
     atkT: 0, atkDur: 0, combo: 0, comboT: 0, hitDone: true,
     bowCd: 0, bowShow: 0, spellCd: 0, healCd: 0, castShow: 0,
     dodgeT: 0, dodgeCd: 0, dodgeDir: { x: 0, z: 1 }, iframes: 0,
@@ -68,7 +68,7 @@ export function computeStats() {
     spellArea: 1, costMul: 1,
   };
   if (p.path === 'sword') { s.mul.main += 0.3; s.maxHp += 30; }
-  if (p.path === 'bow') { const h = PLAYER.hunter; s.mul.off += h.bowDmg; s.atkSpd.off += h.bowSpd; s.maxHp += h.life; s.pierce = 1; }
+  if (p.path === 'bow') { const h = PLAYER.hunter; s.mul.off += h.bowDmg; s.atkSpd.off += h.bowSpd; s.maxHp += h.life; s.pierce = 1; s.dodgeCd *= h.dodgeCd * (1 - h.roll) ** (pk.roll || 0); }
   if (p.path === 'magic') { s.mul.magic += 0.3; s.maxMana += 40; s.manaRegen += 5; s.spellCost = 15; s.healCost = 22; }
   // level-up choices
   s.maxHp += 25 * pk.life; s.armor += 12 * pk.armor; s.maxMana += 25 * pk.mana; s.manaRegen += 1.5 * pk.mana;

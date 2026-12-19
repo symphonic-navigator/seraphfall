@@ -40,3 +40,7 @@ Loot is unchanged: the loot flood the simulator found is still there and is a se
   numbers only a little (novice 9 → 13 %, average 79 %), so the damage buff stays. Its real worth is in hand feel.
 - Later depths are harder but stay beatable: once the first levels are in, deaths spread thinly over depths 2–8.
 - Shifting further (or back) is one constant.
+- Chris (same day): the Hunter's capacity level-up no longer gives mana. *Fleetfoot* cuts the dodge roll cooldown
+  by 15 % per pick (multiplying), and in exchange the Hunter's base roll cooldown is 15 % longer
+  (0.8 s → 0.92 s; with 1–3 picks 0.78 / 0.66 / 0.56 s). The simulator lets the roll frequency feed the kiting
+  model too; average Hunter now reaches the Archon in 88 % (Blade 73 %, Mystic 86 %).

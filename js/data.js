@@ -167,7 +167,7 @@ export const LEVEL_CHOICES = {
   bow: [
     { id: 'life', name: 'Vitality', text: '+25 max life' },
     { id: 'might', name: 'Deadeye', text: '+15% bow damage' },
-    { id: 'mana', name: 'Focus', text: '+25 max mana, +1.5 mana per second' },
+    { id: 'roll', name: 'Fleetfoot', text: '-15% dodge roll cooldown' },
   ],
   magic: [
     { id: 'life', name: 'Vitality', text: '+25 max life' },
@@ -324,7 +324,9 @@ export const PLAYER = {
   // in the balance simulator and the one the threat shift hit hardest)
   // dodge: the Hunter's roll is this much faster, so it covers 150% of the distance in the same time (Chris'
   // idea: the roll becomes the Hunter's own way to open distance and keep shooting)
-  hunter: { bowDmg: 1.0, bowSpd: 0.25, life: 20, dodge: 1.5 },
+  // dodgeCd: the Hunter's base roll cooldown is longer (Chris, in exchange for Fleetfoot); roll: cooldown cut per
+  // Fleetfoot level-up (multiplies), so 0.92 s -> 0.78 / 0.66 / 0.56 s
+  hunter: { bowDmg: 1.0, bowSpd: 0.25, life: 20, dodge: 1.5, dodgeCd: 1.15, roll: 0.15 },
   bagSize: 16,
 };
 
