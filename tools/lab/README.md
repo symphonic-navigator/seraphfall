@@ -2,7 +2,7 @@
 
 Plays saved Balancing Lab fights headless in Chromium through the game's own `window.__lab` API and writes the
 full combat log of every fight to `out/`. See the *Balancing Lab* section of the main README and
-`docs/adr/0033-balancing-lab.md`.
+`docs/adr/0035-balancing-lab.md`.
 
 ```sh
 pnpm install                                   # Playwright (a global install works too)

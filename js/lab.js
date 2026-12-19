@@ -1,4 +1,4 @@
-// The Balancing Lab (ADR 0033): set up one fight exactly, play it or let the bot play it, and get a combat log.
+// The Balancing Lab (ADR 0035): set up one fight exactly, play it or let the bot play it, and get a combat log.
 //
 //   Character  a hero: path, look, level, level-up picks, every piece of gear with its gems, life and mana
 //   Situation  an arena (size, biome, pillars), the depth and difficulty the foes fight at, omens, and every

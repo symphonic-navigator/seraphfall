@@ -155,7 +155,7 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `tools/textures/process.py` | Makes raw texture renders seamless and derives normal maps (`uv run`) |
 | `tools/icons/make_icons.py` | Cuts painted item renders (object on black) into 128 px inventory icons with alpha (`uv run`) |
 | `tools/balance/` | Headless balance simulator: plays thousands of runs with the real game code and writes a report (`pnpm all`), see its README and `docs/adr/0005` |
-| `js/lab.js`, `js/labui.js`, `js/combatlog.js` | The Balancing Lab: one exact, seeded fight (hero, arena, foes, elites, omens), the bot that plays it, the combat log, the editor and `window.__lab`; see `docs/adr/0033` |
+| `js/lab.js`, `js/labui.js`, `js/combatlog.js` | The Balancing Lab: one exact, seeded fight (hero, arena, foes, elites, omens), the bot that plays it, the combat log, the editor and `window.__lab`; see `docs/adr/0035` |
 | `tools/lab/` | Headless Lab runner: replays saved scenarios in Chromium and diffs them against baselines (`node run.mjs`), see its README |
 
 ## Balance simulation

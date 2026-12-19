@@ -1,4 +1,4 @@
-# ADR 0033: The Balancing Lab replays exact fights from a seed
+# ADR 0035: The Balancing Lab replays exact fights from a seed
 
 - Status: accepted
 - Date: 2026-12-19
