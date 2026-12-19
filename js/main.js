@@ -35,7 +35,7 @@ import { applyCameraFeel, updateSplats, PREFS, cycleShakePref } from './juice.js
 import { luckState } from './upgrades.js';
 import { newSeed, seedRandom, unseedRandom, tagLevel, saveNow, tickSave, clearSave, suspendSave, loadSave, restorePlayer, restoreDepth, restoreRun, depthRecord, useSlot, liveSlot, leaveSlot } from './save.js';
 import { initSlots, openTitle, handleTitleInput, handleSlotsInput } from './slots.js';
-import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioState, VOL, setVol, MUSIC_TRACKS, currentTrack, trackPos } from './audio.js';
+import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioState, VOL, setVol, MUSIC_TRACKS, currentTrack, trackPos, nearSeam } from './audio.js';
 import {
   updateHud, updateNums, clearNums, toast, showBanner, setLevelLabel, updateGlyphs, updateMinimap,
   openInventory, handleInventoryInput, show, classSel, renderClassSel, pauseSel, renderPause, renderRunStats,
@@ -1040,6 +1040,8 @@ window.__dbg = {
   },
   mods: (...ids) => { setModifiers(ids); applyLighting(G.biome); return G.mods; },
   // upgrade signals: bad-luck state ({ dry seconds, forged count, chance }), set the dry timer, legendary gems
+  // jump the music to a few seconds before its loop seam, to hear the crossfade
+  seam: (sec = 6) => nearSeam(sec),
   luck: (dry) => { if (dry !== undefined) { G.run.luck ??= { dry: 0, forged: 0 }; G.run.luck.dry = dry; } return luckState(); },
   legendary: (t = 2) => { const it = makeLegendaryGem(G.deepest || 1, t); bagAdd(G.player.bag, it, 999); renderInventory(); return it; },
   renderInventory,
