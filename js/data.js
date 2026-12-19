@@ -598,6 +598,15 @@ export const TRAP = {
   hold: 2.8,       // seconds an ordinary foe is held
   eliteHold: 1.1,  // named elites, keybearers, crowned guardians
   life: 40,        // seconds an unsprung trap lies around
+  // the snap is a small vortex (ADR 0036): ordinary small foes around it are dragged into the jaws and held,
+  // so a Multishot fan catches the whole knot. Named elites, keybearers, crowned guardians, big foes
+  // (brutes, r > maxR) and the Archon are not pulled.
+  pull: { radius: 4.5, time: 0.4, hold: 2.0, maxR: 0.6 },
+  // emergency switch: set the trap while a foe within snapReach winds up a red attack (or tells a pounce,
+  // rush or leap) and it is flung under that foe and bites at once, breaking the attack. A tough foe caught
+  // like this is held breakHold instead of eliteHold.
+  snapReach: 3.5,
+  breakHold: 2.2,
 };
 
 // ---------------------------------------------------------------- town
