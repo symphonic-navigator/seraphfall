@@ -38,3 +38,10 @@ now also models the Blade's block and parry from ADR 0020 (`SKILLS.block`, `SKIL
 - New moves reuse the existing rigs: the attack clip is stretched over wind-up and flight (`e.windupLen`), and
   the body is lifted through `e.lift`. No new models.
 - Sim numbers (before and after) are in `tools/balance/reports/2026-12-19-no-safe-distance.md`.
+
+## Amendment (2026-12-19): steeper enemy damage
+
+The simulator showed that with eight character levels (ADR 0024) and the Blade's block (ADR 0020) every path
+reached the Archon in 92-99 % of average runs and 100 % of expert runs. Chris wants the game relatively hard,
+with the player engaged. He picked the moderate step: `enemyDmgMul` rises 0.30 per threat step instead of 0.24
+(the Archon's damage is separate and unchanged). Sim, average skill: Blade 98 %, Hunter 82 %, Mystic 78 %.
