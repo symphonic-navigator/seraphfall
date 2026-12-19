@@ -1,4 +1,5 @@
-// Gamepad-first inventory: a paper doll with sockets, a filterable bag grid, spatial d-pad navigation
+// Gamepad-first inventory: a paper doll with sockets, a bag grid whose filter greys out (rather than hides)
+// items outside the chosen category, spatial d-pad navigation
 // and context-sensitive button hints.
 import { G } from './state.js';
 import { GEMS, PATHS, PLAYER, GEM_NUMERALS, GEM_TIERS, WEAPONS, isWeapon, canEquip, gemPower, gemScore, gemEffect, gemName, LEGENDARY, RUN } from './data.js';
@@ -127,13 +128,22 @@ export function updateBagBadge() { const p = G.player; $('bagCount').textContent
 
 export function openInventory() {
   G.mode = 'inv'; S.mode = 'browse'; S.pending = null;
-  const first = visibleBag()[0];
+  const first = matchingBag()[0];
   S.focus = first ? `bag:${first.id}` : 'slot:armor';
   $('inv').classList.add('show'); renderInventory(); sfx('menu');
 }
 export function closeInventory() { G.mode = 'play'; $('inv').classList.remove('show'); sfx('menu'); }
 
-const visibleBag = () => G.player.bag.filter(FILTERS[S.filter].test);
+// The whole bag is always shown; the filter only greys out (and locks) items outside its category.
+const matchingBag = () => G.player.bag.filter(FILTERS[S.filter].test);
+// after a filter change: keep the focused item if it still matches, else jump to the first match
+function refocusBag() {
+  if (!S.focus.startsWith('bag:') && !S.focus.startsWith('empty:')) return;
+  const cur = S.focus.startsWith('bag:') ? G.player.bag.find((x) => x.id === +S.focus.slice(4)) : null;
+  if (cur && FILTERS[S.filter].test(cur)) return;
+  const first = matchingBag()[0];
+  S.focus = first ? `bag:${first.id}` : `empty:${G.player.bag.length < PLAYER.bagSize ? G.player.bag.length : 0}`;
+}
 
 // ---------------------------------------------------------------- rendering
 export function icon(it, big) {
@@ -181,13 +191,15 @@ export function renderInventory() {
   }).join('') + Object.entries(GEM_NODES).map(([k, n]) =>
     `<div class="gnode" style="left:${n.x}%;top:${n.y}%">${e[k].gems.map((g, i) => gemDiamond(g, `sock:${k}:${i}`, isTarget('sock:') ? 'target' : '')).join('')}</div>`).join('');
 
-  // bag grid (always 16 cells)
-  const items = visibleBag();
+  // bag grid (always 16 cells, every item in bag order; the filter greys out what doesn't fit)
+  const test = FILTERS[S.filter].test;
   let cells = '';
   for (let i = 0; i < PLAYER.bagSize; i++) {
-    const it = items[i];
+    const it = p.bag[i];
     if (!it) { cells += `<div class="cell empty" data-key="empty:${i}"></div>`; continue; }
     const up = isUpgrade(it);
+    // greyed items get a key navigable() ignores: no focus, no click, no actions
+    if (!test(it)) { cells += `<div class="cell dim" data-key="dim:${it.id}">${icon(it, true)}<b class="stat">${mainStat(it)}</b></div>`; continue; }
     cells += `<div class="cell ${up ? 'up' : ''} ${offPath(it) ? 'off' : ''}" data-key="bag:${it.id}">${icon(it, true)}<b class="stat">${mainStat(it)}</b>${up ? '<i class="upb">▲</i>' : ''}</div>`;
   }
   $('bagGrid').innerHTML = cells;
@@ -214,10 +226,10 @@ export function renderInventory() {
 function ensureFocus() {
   const els = navigable();
   if (els.some((el) => el.dataset.key === S.focus)) return;
-  // keep position in the bag if the focused item went away
-  const bagCells = els.filter((el) => el.closest('#bagGrid'));
-  const idx = S._lastBagIndex ?? 0;
-  const pickEl = bagCells.find((el, i) => i >= idx && el.dataset.key.startsWith('bag:')) || bagCells.find((el) => el.dataset.key.startsWith('bag:')) || els[0];
+  // keep position in the bag if the focused item went away (greyed cells are skipped)
+  const all = [...document.querySelectorAll('#bagGrid .cell')], idx = S._lastBagIndex ?? 0;
+  const live = (el) => el.dataset.key.startsWith('bag:');
+  const pickEl = all.find((el, i) => i >= idx && live(el)) || all.find(live) || els[0];
   if (pickEl) S.focus = pickEl.dataset.key;
 }
 
@@ -399,7 +411,7 @@ function confirmAction() {
   if (f.kind === 'bag' && f.item) useBagItem(f.item);
   else if (f.kind === 'slot') {
     S.filter = SLOT_FILTER[f.slot];
-    const first = visibleBag()[0];
+    const first = matchingBag()[0];
     if (first) S.focus = `bag:${first.id}`; else toast('Nothing in your bag for this slot yet');
     sfx('menu'); renderInventory();
   }
@@ -432,8 +444,7 @@ export function handleInventoryInput() {
   if (In.pressed.inv || In.pressed.back || In.pressed.pause) { closeInventory(); return; }
   if (In.pressed.tabL || In.pressed.tabR) {
     S.filter = (S.filter + (In.pressed.tabR ? 1 : FILTERS.length - 1)) % FILTERS.length;
-    sfx('menu'); renderInventory();
-    if (S.focus.startsWith('bag:') || S.focus.startsWith('empty:')) { const first = visibleBag()[0]; S.focus = first ? `bag:${first.id}` : 'empty:0'; renderInventory(); }
+    refocusBag(); sfx('menu'); renderInventory();
   }
   if (In.pressed.confirm) confirmAction();
   else if (In.pressed.discard) discardAction();
@@ -443,7 +454,7 @@ export function handleInventoryInput() {
 addEventListener('click', (ev) => {
   if (G.mode !== 'inv') return;
   const flt = ev.target.closest('.flt');
-  if (flt) { S.filter = +flt.dataset.f; sfx('menu'); renderInventory(); return; }
+  if (flt) { S.filter = +flt.dataset.f; refocusBag(); sfx('menu'); renderInventory(); return; }
   const el = ev.target.closest('#inv [data-key]');
   if (!el || !navigable().includes(el)) return;
   if (el.dataset.key === S.focus) confirmAction();
@@ -452,5 +463,5 @@ addEventListener('click', (ev) => {
 addEventListener('contextmenu', (ev) => {
   if (G.mode !== 'inv') return;
   const el = ev.target.closest('#inv [data-key]'); if (!el) return;
-  ev.preventDefault(); S.focus = el.dataset.key; discardAction();
+  ev.preventDefault(); if (!navigable().includes(el)) return; S.focus = el.dataset.key; discardAction();
 });
