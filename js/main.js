@@ -13,7 +13,9 @@ import { updateTraps } from './trap.js';
 import { updateElites, makeElite } from './elites.js';
 import { loadAssets } from './assets.js';
 import { loadRigs, RIGGED_SKINS } from './rigged.js';
-import { initLighting, updateLighting, lightingInfo, LIGHT } from './lighting.js';
+import { updateFire } from './fire.js';
+import { initLighting, updateLighting, lightingInfo, LIGHT, sightAt } from './lighting.js';
+const _fp = new THREE.Vector3();
 import { initWisp, updateWisp, callWisp, wispInfo } from './wisp.js';
 import { initPerf, updatePerf, setPerfOverlay, perfOverlayOn, toggleShadows } from './perf.js';
 import { initParticles, updateParticles, clearParticles, updateTelegraphs, clearTelegraphs, updateFlashes, clearFlashes, spawnParticles, FX } from './gfx.js';
@@ -676,9 +678,17 @@ function updateVisuals(dt) {
   updateLighting(dt);
   // decor animation
   const t = performance.now() / 1000;
+  updateFire(t);
+  const emberP = Math.min(1, dt * 1.6);
   for (const d of G.built.decor) {
     const f = d.userData.flame;
-    if (f) { const s = 1 + Math.sin(t * 13 + d.position.x * 3) * 0.12 + Math.sin(t * 7.3 + d.position.z) * 0.08; f.scale.y = (f.userData.sy ??= f.scale.y) * s; }
+    // embers drift up from fires near the hero (the flames themselves animate in their shader)
+    if (f?.userData.shaderFire && Math.random() < emberP) {
+      f.getWorldPosition(_fp);
+      if (Math.abs(_fp.x - p.pos.x) < 13 && Math.abs(_fp.z - p.pos.z) < 13 && sightAt(_fp.x, _fp.z))
+        spawnParticles(_fp.x, _fp.y, _fp.z, 1, f.userData.embers, { tex: 'ember', speed: 0.25, up: 1.6, grav: -0.6, life: 1.1, size: 0.05, spread: 0.15 });
+    }
+    if (f && !f.userData.shaderFire) { const s = 1 + Math.sin(t * 13 + d.position.x * 3) * 0.12 + Math.sin(t * 7.3 + d.position.z) * 0.08; f.scale.y = (f.userData.sy ??= f.scale.y) * s; }
     if (d.userData.glow) d.userData.glow.material.opacity = 0.5 + Math.sin(t * 3) * 0.3;
     if (d.userData.ring) d.userData.ring.rotation.z = t * 0.8;
     if (d.userData.shaft) animateBleed(d, t);
