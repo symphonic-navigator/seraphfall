@@ -570,7 +570,7 @@ function updateVisuals(dt) {
   if (roll) camera.rotateZ(roll);
   G.sun.position.set(camTarget.x + 7, 16, camTarget.z + 3);
   G.sun.target.position.copy(camTarget);
-  G.plight.position.set(p.pos.x, 2.2, p.pos.z);
+  G.plight.position.set(p.pos.x, 3.4, p.pos.z); // high above the hero: a wide pool that doesn't wash out the torch shadows at their feet
   updateLighting(dt);
   // decor animation
   const t = performance.now() / 1000;

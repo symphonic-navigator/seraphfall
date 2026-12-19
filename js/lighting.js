@@ -25,10 +25,10 @@ export const LIGHT = {
   memory: 0.3,         // brightness of remembered tiles (0 = black, 1 = as if lit)
   fadeIn: 7, fadeOut: 2.6,
   kinds: {
-    torch:       { color: 0xff8a3a, intensity: 11, distance: 8.5, decay: 1.5 },
-    brazier:     { color: 0xff5a1c, intensity: 18, distance: 11, decay: 1.5 },
-    brazierGold: { color: 0xffe0a0, intensity: 13, distance: 11, decay: 1.5 },
-    lantern:     { color: 0xffa050, intensity: 14, distance: 9, decay: 1.5 },
+    torch:       { color: 0xff8a3a, intensity: 26, distance: 9.5, decay: 1.5 },
+    brazier:     { color: 0xff5a1c, intensity: 28, distance: 11, decay: 1.5 },
+    brazierGold: { color: 0xffe0a0, intensity: 20, distance: 11, decay: 1.5 },
+    lantern:     { color: 0xffa050, intensity: 18, distance: 9, decay: 1.5 },
   },
 };
 
@@ -86,6 +86,9 @@ THREE.Material.prototype.onBeforeCompile = function (shader) { patchVisUniforms(
 
 // ---------------------------------------------------------------- light pool
 const pool = [];
+// The hero's own light casts no shadow: it sits right above the hero, whose body would black out the
+// floor around them (three r160 can't leave one object out of one light's shadow). Torches do throw
+// the hero's shadow, and the hero's light is kept low so it doesn't wash those shadows out.
 export function initLighting(scene) {
   for (let i = 0; i < LIGHT.pool; i++) {
     const l = new THREE.PointLight(0xff8a3a, 0, 10, 1.5);
