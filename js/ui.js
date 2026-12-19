@@ -87,7 +87,7 @@ export function updateHud() {
   $('xpBar').classList.toggle('held', p.lvl === MAX_CHAR_LEVEL - 1 && p.levelUps === 0 && xpProgress() >= 0.999);
   $('xpBar').classList.toggle('ready', p.levelUps > 0);
   cd('skSpell', p.spellCd, 0.35);
-  cd('skHeal', p.healCd, 1);
+  cd('skHeal', p.healCd, PLAYER.healCd[p.path]);
   $('skSpell').classList.toggle('nomana', p.mana < s.spellCost);
   $('skHeal').classList.toggle('nomana', p.mana < s.healCost);
   const b = G.boss;

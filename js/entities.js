@@ -269,9 +269,10 @@ export function updatePlayer(dt) {
         sfx('spell');
       } else { sfx('nomana'); toast('Not enough mana'); }
     }
+    if (In.pressed.heal && p.healCd > 0) { sfx('nomana'); toast(`Heal ready in ${Math.ceil(p.healCd)} s`); }
     if (In.pressed.heal && p.healCd <= 0) {
       if (p.mana >= s.healCost && p.hp < s.maxHp) {
-        p.mana -= s.healCost; p.healCd = 1.0; p.castShow = 0.4;
+        p.mana -= s.healCost; p.healCd = PLAYER.healCd[p.path]; p.castShow = 0.4;
         const amt = Math.round(s.maxHp * PLAYER.healFrac * (p.path === 'magic' ? 1.3 : 1));
         p.hp = Math.min(s.maxHp, p.hp + amt);
         dmgNum(p.pos, `+${amt}`, '#6dff8a', true);

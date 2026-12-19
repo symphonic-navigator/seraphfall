@@ -303,6 +303,8 @@ export const PLAYER = {
   novaCost: 18, novaCd: 1.4, novaRadius: 3.2, novaMul: 0.7,
   spellCost: 22, spellBase: 22, spellRadius: 2.3, spellSpeed: 13, spellCd: 0.55, offPathSpell: 0.55,
   healCost: 28, healFrac: 0.35,
+  // heal cooldown per path: long for the Blade, medium for the Hunter, short for the Mystic
+  healCd: { sword: 12, bow: 7, magic: 3 },
   bagSize: 16,
 };
 
