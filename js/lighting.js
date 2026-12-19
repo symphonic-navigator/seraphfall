@@ -222,7 +222,8 @@ export function updateLighting(dt) {
 
   // flames: nearest visible ones borrow lights from the pool
   const t = G.time ?? performance.now() / 1000;
-  const dimK = (1 - 0.85 * (G.skyDim || 0)) * (1 - 0.95 * (G._bossDark || 0));
+  // G.flameK: the town's lanterns fade by day (weather.js, ADR 0038); 1 everywhere else
+  const dimK = (1 - 0.85 * (G.skyDim || 0)) * (1 - 0.95 * (G._bossDark || 0)) * (G.flameK ?? 1);
   const cand = [];
   if (!LIGHTS_OFF) for (const s of sources) {
     const vis = fow ? lit[s.tile] : 1;

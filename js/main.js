@@ -19,6 +19,7 @@ import { loadHero } from './heroes.js';
 import { updateFire } from './fire.js';
 import { initLighting, updateLighting, lightingInfo, LIGHT, sightAt } from './lighting.js';
 const _fp = new THREE.Vector3();
+import { initWeather, updateWeather, skyInfo, setTimeOfDay, setWeather, forceStrike, weatherKinds, timeLabel, currentWeather } from './weather.js';
 import { initWisp, updateWisp, callWisp, wispInfo } from './wisp.js';
 import { initPerf, updatePerf, setPerfOverlay, perfOverlayOn, toggleShadows } from './perf.js';
 import { initParticles, updateParticles, clearParticles, updateTelegraphs, clearTelegraphs, updateFlashes, clearFlashes, spawnParticles, FX } from './gfx.js';
@@ -73,6 +74,7 @@ function init() {
   scene.add(sun, sun.target); G.sun = sun;
   G.plight = new THREE.PointLight(0xffaa55, 30, 12, 1.5); scene.add(G.plight); // the hero's own warm light
   initLighting(scene); // flickering torches with shadows, line-of-sight darkness (lighting.js)
+  initWeather(scene); // the town's day-night cycle and weather (weather.js)
   initWisp(scene); // the guiding wisp that shows the way to the current objective (wisp.js)
   initPerf(); // F3: FPS overlay, F4: shadows on/off (perf.js)
 
@@ -732,6 +734,7 @@ function loop(now) {
     updateVisuals(dt);
     updateHud();
   }
+  updateWeather(dt, G.mode === 'play' && !G.lab && !!G.map); // after updateVisuals: it steers the town's sun
   updateNums(G.mode === 'play' || G.mode === 'transition' ? dt : 0);
   tickSave();
   updateBackdrop(renderer, camera, camTarget, dt);
@@ -947,6 +950,8 @@ const DBG_ROWS = [
   { label: () => 'Reroll level omens', run: () => { rollModifiers(G.level, G.map.isBoss); applyLighting(G.biome); toast(modSummary() || 'No omens', 'gold'); } },
   { label: () => `FPS counter: ${perfOverlayOn() ? 'ON' : 'off'}  (F3)`, run: () => setPerfOverlay(!perfOverlayOn()) },
   { label: () => `Shadows: ${G.renderer.shadowMap.enabled ? 'ON' : 'off'}  (F4)`, run: () => toggleShadows() },
+  { label: () => `Town time  ◀ ${timeLabel()} ▶  (3 h steps)`, run: () => setTimeOfDay(skyInfo().tod + 0.125), lr: 'tod' },
+  { label: () => `Town weather  ◀ ${currentWeather()} ▶  (Enter: lightning)`, run: () => forceStrike(), lr: 'weather' },
   { label: () => 'Reveal whole map', run: () => { G.revealed.fill(1); updateMinimap(0, true); } },
   { label: () => `Difficulty  ◀ ${DIFFICULTIES[dbg.diff].name} ▶  (reloads depth)`, run: () => { closeDebug(); setDifficulty(dbg.diff); unlockTier(dbg.diff); diffI = dbg.diff; loadLevel(G.level); }, lr: 'diff' },
   { label: () => 'Slay all elites (thorough run, opens the top level)', run: () => { window.__dbg.thorough(); toast('Every named elite counts as slain', 'gold'); } },
@@ -982,6 +987,11 @@ function handleDebug(dt) {
     const n = expChoices().length;
     if (In.nav.left) { dbg.exp = (dbg.exp + n - 1) % n; sfx('menu'); renderDebug(); }
     if (In.nav.right) { dbg.exp = (dbg.exp + 1) % n; sfx('menu'); renderDebug(); }
+  } else if (DBG_ROWS[dbg.i].lr === 'tod') {
+    if (In.nav.left || In.nav.right) { setTimeOfDay(skyInfo().tod + (In.nav.right ? 0.125 : -0.125)); sfx('menu'); renderDebug(); }
+  } else if (DBG_ROWS[dbg.i].lr === 'weather') {
+    const n = weatherKinds.length, i = weatherKinds.indexOf(currentWeather());
+    if (In.nav.left || In.nav.right) { setWeather(weatherKinds[(i + (In.nav.right ? 1 : n - 1)) % n], true); sfx('menu'); renderDebug(); }
   } else if (DBG_ROWS[dbg.i].lr === 'diff') {
     const n = DIFFICULTIES.length;
     if (In.nav.left) { dbg.diff = (dbg.diff + n - 1) % n; sfx('menu'); renderDebug(); }
@@ -1037,6 +1047,9 @@ window.__dbg = {
   foe: (type = 'brute', dx = 4, dz = 0) => { const p = G.player.pos; const room = G.map.rooms[roomAt(p.x, p.z)] || null; const e = spawnEnemy(type, p.x + dx, p.z + dz, room, G.biome.id, G.level); e.active = true; return e; },
   // a wraith next to the player that glides right away (see glide.js)
   wraith: () => { const p = G.player.pos; const room = G.map.rooms[roomAt(p.x, p.z)] || null; const e = spawnEnemy('shade', p.x + 3, p.z, room, G.biome.id, G.level); e.active = true; e.tpCd = 0.5; return e; },
+  // the town sky (weather.js): __dbg.weather() reads it, __dbg.weather(0.5, 'storm') sets noon and a storm, __dbg.bolt() strikes
+  weather: (tod, kind) => { if (tod != null) setTimeOfDay(tod); if (kind) setWeather(kind, true); return skyInfo(); },
+  bolt: () => forceStrike(),
   light: () => lightingInfo(), // torches, shadow casters and tiles in sight (lighting.js)
   LIGHT,
   sky: (kind = 'wing') => forceShadow(kind), // hell: summon a giant shadow ('chain' | 'wing')

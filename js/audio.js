@@ -285,3 +285,48 @@ export function sfx(name) {
     case 'victory': [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => tone('triangle', f, f, 0.6, 0.12, i * 0.12)); break;
   }
 }
+
+// ------------------------------------------------------------- town weather (weather.js, ADR 0039)
+// rain: a looping noise bed shaped into hiss and patter; its level follows the rain (0..1)
+let rain = null, brownBuf = null;
+export function setRainLevel(k) {
+  if (!ctx || !sfxBus) return;
+  if (!rain) {
+    if (k <= 0) return;
+    const len = ctx.sampleRate * 2, b = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1; }
+    const src = ctx.createBufferSource(); src.buffer = b; src.loop = true;
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 500;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 5200;
+    const g = ctx.createGain(); g.gain.value = 0;
+    src.connect(hp); hp.connect(lp); lp.connect(g); g.connect(sfxBus); src.start();
+    rain = { g, lp, k: 0 };
+  }
+  if (Math.abs(k - rain.k) < 0.01) return;
+  rain.k = k;
+  rain.g.gain.setTargetAtTime(k * k * 0.16, ctx.currentTime, 0.5);
+  rain.lp.frequency.setTargetAtTime(3200 + k * 3000, ctx.currentTime, 0.5);
+}
+// thunder: a crack (close strikes only) and a long rolling rumble; dist 0 = overhead, 1 = far off
+export function thunder(dist = 0.5) {
+  if (!ctx || !sfxBus) return;
+  if (!brownBuf) {
+    const len = ctx.sampleRate * 6; brownBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = brownBuf.getChannelData(0); let v = 0;
+    for (let i = 0; i < len; i++) { v = (v + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = v * 3.5; }
+  }
+  const t = ctx.currentTime, near = 1 - dist;
+  if (near > 0.45) hiss(2400, 0.7, 0.35, 0.5 * near, 'bandpass', 0, 600);
+  const dur = 3 + dist * 3;
+  const src = ctx.createBufferSource(); src.buffer = brownBuf; src.playbackRate.value = 0.8 + Math.random() * 0.4;
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(260 + near * 500, t); lp.frequency.exponentialRampToValueAtTime(70, t + dur);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.5 + near * 0.7, t + 0.08 + dist * 0.5);
+  // the roll: a second swell as the echo comes back off the hills
+  g.gain.exponentialRampToValueAtTime(0.2 + near * 0.2, t + dur * 0.35);
+  g.gain.exponentialRampToValueAtTime(0.35 + near * 0.3, t + dur * 0.5);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(lp); lp.connect(g); g.connect(sfxBus); src.start(t); src.stop(t + dur + 0.1);
+}
