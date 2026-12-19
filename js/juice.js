@@ -8,6 +8,7 @@ import { G } from './state.js';
 import { GEO, spawnParticles, flashRing } from './gfx.js';
 import { sfx } from './audio.js';
 import { WEAPONS, scaleFor, lootLevel } from './data.js';
+import { upgradeLanded } from './upgrades.js';
 
 export const FEEL = {
   // hit-stop (seconds of near-frozen game time)
@@ -142,10 +143,10 @@ export function clearSplats() { for (const s of splats) { s.m.parent?.remove(s.m
 // 0 = plain, 1 = notable, 2 = glorious. Presentation only: decides beam, sound and sparkle of a drop.
 //   notable:  an upgrade over what you wear in that slot, a top roll (best ~15% of its item level),
 //             or an item level above the depth's normal drops (elite, chest and secret-room bonus loot)
-//   glorious: a Seraphic gem, or a notable drop that is both an upgrade and a top roll
+//   glorious: a Seraphic or legendary gem, or a notable drop that is both an upgrade and a top roll
 export function dropGrade(item) {
   if (!item) return 0;
-  if (item.kind === 'gem') return item.t >= 4 ? 2 : 0;
+  if (item.kind === 'gem') return item.t >= 4 || item.gem2 ? 2 : 0;
   const up = isUpgrade(item), top = isTopRoll(item), deep = G.level && item.il > lootLevel(G.level);
   if (up && top) return 2;
   return up || top || deep ? 1 : 0;
@@ -220,6 +221,7 @@ export function updateDropFx(pk, dt) {
 export function dropLanded(pk) {
   const m = pk.mesh.position, gr = pk.fx?.grade ?? 0;
   sfx('itemLand');
+  upgradeLanded(pk);
   if (gr === 1) { sfx('lootRare'); spawnParticles(m.x, 0.3, m.z, 10, [pk.fx.color, 0xffffff], { speed: 2, up: 3, life: 0.5, size: 0.08, glow: true }); }
   if (gr === 2) {
     sfx('lootEpic');

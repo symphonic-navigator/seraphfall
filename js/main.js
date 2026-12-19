@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { G } from './state.js';
 import { animateBleed } from './bleed.js';
-import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN, LEVEL_CHOICES, makeWeapon, makeArmor, makeJewel, makeGem, DIFFICULTIES, RUN, unlockedTier, unlockTier, lootLevel } from './data.js';
+import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN, LEVEL_CHOICES, makeWeapon, makeArmor, makeJewel, makeGem, makeLegendaryGem, DIFFICULTIES, RUN, unlockedTier, unlockTier, lootLevel } from './data.js';
 import { generate, buildLevel, computeFlow, W, H } from './dungeon.js';
 import { forgetSurface } from './textures.js';
 import { updateBranches } from './branches.js';
@@ -18,6 +18,7 @@ import { poll, In, CAM_YAW } from './input.js';
 import { generateTown, buildTown, townArrival, makeTownPortal, useFountain, fountainUsed, animateTown, openAltar, handleAltarInput } from './town.js';
 import { rollModifiers, populateModifiers, applyModifierEnv, updateModifiers, modSummary, modDescriptions, setModifiers } from './modifiers.js';
 import { applyCameraFeel, updateSplats, PREFS, cycleShakePref } from './juice.js';
+import { luckState } from './upgrades.js';
 import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioState, VOL, setVol } from './audio.js';
 import {
   updateHud, updateNums, clearNums, toast, showBanner, setLevelLabel, updateGlyphs, updateMinimap,
@@ -615,6 +616,8 @@ const DBG_ROWS = [
   { label: () => 'Gain 500 XP', run: () => { gainXp(500); } },
   { label: () => 'Give gate key', run: () => { G.keyHeld = true; toast('Key added', 'gold'); } },
   { label: () => 'Spawn 6 random items', run: () => window.__dbg.loot(6) },
+  { label: () => 'Give a legendary gem', run: () => window.__dbg.legendary(Math.min(3, Math.max(1, Math.ceil((G.deepest || 1) / 3)))) },
+  { label: () => `Bad-luck protection: ${Math.round(window.__dbg.luck().dry)} s dry — fast-forward`, run: () => window.__dbg.luck(200) },
   { label: () => 'Drop showcase: plain, notable and glorious loot', run: () => { closeDebug(); window.__dbg.drops(); } },
   { label: () => 'Kill all enemies on this depth', run: () => window.__dbg.killRoom() },
   { label: () => 'Give 500 magic dust', run: () => { G.run.dust += 500; toast('+500 magic dust', 'gold'); } },
@@ -688,6 +691,9 @@ window.__dbg = {
     kinds.forEach(([k, it], i) => { const a = -0.6 + i * 0.42; const pk = spawnPickup(k, p.x + Math.cos(a) * 2.3 - 0.4, p.z + Math.sin(a) * 2.3 + 0.6, it); pk.armed = false; pk.x = pk.mesh.position.x; pk.z = pk.mesh.position.z; });
   },
   mods: (...ids) => { setModifiers(ids); applyLighting(G.biome); return G.mods; },
+  // upgrade signals: bad-luck state ({ dry seconds, forged count, chance }), set the dry timer, legendary gems
+  luck: (dry) => { if (dry !== undefined) { G.run.luck ??= { dry: 0, forged: 0 }; G.run.luck.dry = dry; } return luckState(); },
+  legendary: (t = 2) => { const it = makeLegendaryGem(G.deepest || 1, t); G.player.bag.push(it); renderInventory(); return it; },
   renderInventory,
 };
 

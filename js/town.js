@@ -6,7 +6,7 @@ import { G } from './state.js';
 import { W, H, T, buildLevel, makeTorch } from './dungeon.js';
 import { toonC, basicC, GEO, part, spawnParticles } from './gfx.js';
 import { texMat } from './textures.js';
-import { GEMS, GEM_TIERS, TOWN, PLAYER, dustValue, rollGambleTier, dropTierFor, MAX_GEM_TIER, makeGem, rand } from './data.js';
+import { GEMS, GEM_TIERS, TOWN, PLAYER, dustValue, rollGambleTier, dropTierFor, MAX_GEM_TIER, makeGem, makeLegendaryGem, rand } from './data.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
 import { toast, glyph } from './ui.js';
@@ -218,11 +218,12 @@ export function renderAltar() {
   } else {
     const deep = G.deepest;
     body = list.map((s, i) => {
-      const odds = stakeOdds(s, deep).map(([t, c]) => `<span class="odd t${t}">${GEM_TIERS[t - 1]} ${pct(c)}</span>`).join(' ');
+      const odds = stakeOdds(s, deep).map(([t, c]) => `<span class="odd t${t}">${GEM_TIERS[t - 1]} ${pct(c)}</span>`).join(' ')
+        + (s.legendary ? ` <span class="odd leg">Legendary ${pct(s.legendary)}</span>` : '');
       return `<div class="arow ${i === A.i ? 'sel' : ''} ${dust < s.cost ? 'poor' : ''}" data-i="${i}"><span class="an">${s.name}<small>${odds}</small></span><span class="av">✦ ${s.cost}</span></div>`;
     }).join('');
     const top = dropTierFor(deep), cap = Math.min(MAX_GEM_TIER, top + 1);
-    body += `<div class="muted anote">The altar knows how deep you have gone (depth ${deep}). It never grants more than one tier beyond what the dungeon gives you there: ${GEM_TIERS[cap - 1]}.</div>`;
+    body += `<div class="muted anote">The altar knows how deep you have gone (depth ${deep}). It never grants more than one tier beyond what the dungeon gives you there: ${GEM_TIERS[cap - 1]}. Sometimes it fuses two colours into one legendary gem: both bonuses, each a little weaker.</div>`;
     if (A.last) body += `<div class="alast t${A.last.t}">${icon(A.last, true)} ${esc(A.last.name)}</div>`;
     hints = `<span>${glyph('confirm')} Make offering</span><span>${glyph('back')} Leave</span>`;
   }
@@ -261,17 +262,17 @@ function gamble() {
   if (G.run.dust < s.cost) { toast(`You need ✦ ${s.cost} magic dust for that`); sfx('menu'); return; }
   G.run.dust -= s.cost;
   const t = rollGambleTier(s, G.deepest);
-  const gem = makeGem(G.deepest, t);
+  const gem = Math.random() < (s.legendary || 0) ? makeLegendaryGem(G.deepest, t) : makeGem(G.deepest, t);
   A.last = gem;
   const p = G.player;
   if (p.bag.length < PLAYER.bagSize) { p.bag.push(gem); onInventoryChanged(); }
   else { dropItem(gem); toast('Your bag is full: the gem lies at your feet'); }
   const top = dropTierFor(G.deepest);
-  const lucky = t > top;
+  const lucky = t > top || !!gem.gem2;
   toast(`The altar grants: ${gem.name}${lucky ? '!' : ''}`, lucky ? 'gold' : 'gem');
   sfx(lucky ? 'victory' : 'loot');
   const [x, z] = SPOTS.chance;
-  spawnParticles(x, 1.3, z, lucky ? 90 : 30, [GEMS[gem.gem].hex, 0xffffff, lucky ? 0xffd860 : GEMS[gem.gem].hex], { speed: lucky ? 5 : 3, up: 5, life: lucky ? 1.4 : 0.9 });
+  spawnParticles(x, 1.3, z, lucky ? 90 : 30, [GEMS[gem.gem].hex, 0xffffff, gem.gem2 ? GEMS[gem.gem2].hex : lucky ? 0xffd860 : GEMS[gem.gem].hex], { speed: lucky ? 5 : 3, up: 5, life: lucky ? 1.4 : 0.9 });
   if (lucky) G.shake = Math.max(G.shake, 0.3);
   renderAltar();
 }

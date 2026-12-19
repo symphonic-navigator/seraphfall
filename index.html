@@ -134,6 +134,12 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
 .toast.warn{border-color:#ff6a4a;color:#ffc0b0}
 .toast.gold{border-color:var(--gold);color:var(--gold2)}.toast.gem{border-color:#c35cff;color:#f0c8ff}.toast.boss{border-color:#d040ff;color:#f0b0ff;font-family:Cinzel,serif;font-size:18px}
 .toast.out{opacity:0;transform:translateY(-10px)}
+.toast.up{border-color:#46c06a;color:#b8ffc8}
+#lootLabels{position:fixed;inset:0;pointer-events:none;z-index:6}
+.llab{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;gap:1px;padding:3px 9px 4px;border-radius:8px;background:#0b0805cc;border:1px solid #ffffff1c;white-space:nowrap;font-size:12px;line-height:1.25;will-change:transform}
+.llab b{font-weight:700;font-size:12.5px}.llab b i{font-style:normal;color:#6dff8a}
+.llab span{font-weight:700;font-size:12px}
+.llab.isup{border-color:#46c06aaa;box-shadow:0 0 10px #46c06a55}
 @keyframes tin{from{opacity:0;transform:translateY(10px)}}
 #nums{position:fixed;inset:0;pointer-events:none;z-index:9;overflow:hidden}
 .num{position:absolute;left:0;top:0;font:800 18px 'Alegreya Sans',sans-serif;text-shadow:0 2px 0 #000,0 0 6px #000;white-space:nowrap}
@@ -177,6 +183,7 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 </div>
 <div id="toasts"></div>
 <div id="nums"></div>
+<div id="lootLabels"></div>
 <div id="banner"><h2></h2><p></p></div>
 
 <style>
@@ -221,6 +228,10 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 .cell.empty{background:#0004;border-style:dashed;border-color:#ffffff14}
 .cell.up{border-color:#46c06a99}
 .upb{position:absolute;left:5px;top:3px;color:#6dff8a;font-style:normal;font-size:12px;text-shadow:0 1px 2px #000}
+.ic.gem.leg,.sock.full.leg{background:linear-gradient(135deg,var(--c) 0 48%,#fff 48% 52%,var(--c2) 52%)}
+.ic.gem.leg{box-shadow:0 0 10px var(--c),0 0 16px var(--c2);outline:2px solid #ffd86a}
+.sock.full.leg{border-color:#ffd86a}
+.leg{color:#ffd86a}.odd.leg{color:#ffd86a}
 .ic{width:24px;height:24px;flex:none;border-radius:5px;background:#ffffff22;position:relative}
 .ic.big{width:34px;height:34px}
 .ic.gem{background:var(--c);transform:rotate(45deg) scale(.75);border-radius:4px;box-shadow:0 0 10px var(--c)}

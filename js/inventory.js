@@ -1,7 +1,7 @@
 // Gamepad-first inventory: a paper doll with sockets, a filterable bag grid, spatial d-pad navigation
 // and context-sensitive button hints.
 import { G } from './state.js';
-import { GEMS, PATHS, PLAYER, GEM_NUMERALS, GEM_TIERS, WEAPONS, isWeapon, canEquip, gemPower, RUN } from './data.js';
+import { GEMS, PATHS, PLAYER, GEM_NUMERALS, GEM_TIERS, WEAPONS, isWeapon, canEquip, gemPower, gemScore, gemEffect, gemName, LEGENDARY, RUN } from './data.js';
 import { computeStats, spellDamage, weaponDamage, weaponSpeed, dropItem } from './entities.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
@@ -41,7 +41,9 @@ function sockets() {
   return out;
 }
 // what a gem does in a given slot: weapon, armor or spellbook
-const gemText = (g, slot) => (slot === 'armor' ? GEMS[g.gem].a(gemPower(g)) : G.player.eq[slot]?.kind === 'tome' ? GEMS[g.gem].b(gemPower(g)) : GEMS[g.gem].w(gemPower(g)));
+const gemText = (g, slot) => gemEffect(g, slot === 'armor' ? 'a' : G.player.eq[slot]?.kind === 'tome' ? 'b' : 'w');
+// css colours of a gem: legendary gems carry a second colour
+const gemStyle = (g) => `--c:${GEMS[g.gem].css};--c2:${GEMS[g.gem2 ?? g.gem].css}`;
 const dps = (it) => it.dmg * (WEAPONS[it.kind]?.spd ?? 1);
 const XP_NEXT = (p) => [0, 550, 1800, 3900][p.lvl];
 const S = { filter: 0, focus: 'slot:armor', mode: 'browse', pending: null };
@@ -49,23 +51,74 @@ const S = { filter: 0, focus: 'slot:armor', mode: 'browse', pending: null };
 const eq = () => G.player.eq;
 const offPath = (it) => ((it.kind === 'ring' || it.kind === 'amulet') && it.school !== G.player.path) || !canEquip(it, G.player.path);
 
-export function isUpgrade(it) {
-  const p = G.player, e = p.eq;
+export const isUpgrade = (it) => upgradeGain(it) > 0;
+
+// How much better an item is than what it would replace, relative (0.1 = 10% better; Infinity = fills an empty
+// slot or socket; 0 = no upgrade). Also returns what it is compared against, for deltas in labels and toasts.
+export function compareItem(it) {
+  const p = G.player, e = p?.eq;
+  const none = { gain: 0, ref: null };
+  if (!p || !it) return none;
+  const rel = (v, ref) => (ref > 0 ? v / ref - 1 : v > 0 ? Infinity : 0);
   switch (it.kind) {
-    case 'sword': case 'axe': case 'wand': case 'bow':
-      if (!canEquip(it, p.path)) return false;
-      return dps(it) > dps(e[WEAPONS[it.kind].slot]);
-    case 'tome': return canEquip(it, p.path) && it.power > (e.off.power ?? 0);
-    case 'armor': return it.armor > e.armor.armor;
-    case 'ring': {
-      if (it.school !== p.path) return false;
-      const rs = [e.ring1, e.ring2];
-      return rs.some((r) => !r || r.school !== p.path || r.power < it.power);
+    case 'sword': case 'axe': case 'wand': case 'bow': {
+      if (!canEquip(it, p.path)) return none;
+      const cur = e[WEAPONS[it.kind].slot];
+      return { gain: Math.max(0, rel(dps(it), dps(cur))), ref: cur };
     }
-    case 'amulet': return it.school === p.path && (!e.amulet || e.amulet.school !== p.path || e.amulet.power < it.power);
-    case 'gem': return sockets().some((s) => { const g = e[s.k].gems[s.i]; return !g || g.t < it.t; });
+    case 'tome': return canEquip(it, p.path) ? { gain: Math.max(0, rel(it.power, e.off.power ?? 0)), ref: e.off.kind === 'tome' ? e.off : null } : none;
+    case 'armor': return { gain: Math.max(0, rel(it.armor, e.armor.armor)), ref: e.armor };
+    case 'ring': case 'amulet': {
+      if (it.school !== p.path) return none;
+      const slots = it.kind === 'ring' ? [e.ring1, e.ring2] : [e.amulet];
+      // compare with the weakest piece: an empty slot or off-path jewel counts as nothing
+      const worth = (j) => (j && j.school === p.path ? j.power : 0);
+      const ref = slots.reduce((a, b) => (worth(b) < worth(a) ? b : a));
+      return { gain: Math.max(0, rel(it.power, worth(ref))), ref: ref && ref.school === p.path ? ref : null };
+    }
+    case 'gem': {
+      let ref = null, low = Infinity;
+      for (const s of sockets()) { const g = e[s.k].gems[s.i]; const sc = gemScore(g); if (sc < low) { low = sc; ref = g; } }
+      return { gain: Math.max(0, rel(gemScore(it), low)), ref };
+    }
   }
-  return false;
+  return none;
+}
+export const upgradeGain = (it) => compareItem(it).gain;
+
+// One short line comparing an item with what you wear, for ground labels and pickup toasts.
+// cls: 'up' (better), 'down' (worse), 'muted' (no comparison)
+const r1 = (v) => Math.round(v * 10) / 10;
+const sgn = (d, unit = '') => `${d > 0 ? '+' : ''}${d}${unit}`;
+export function deltaLine(it) {
+  const p = G.player; if (!p || !it) return { text: '', cls: 'muted' };
+  const e = p.eq;
+  if (!canEquip(it, p.path)) return { text: `${PATHS[p.path].name}s can't use this`, cls: 'down' };
+  const pack = (d, unit, what) => ({ text: `${sgn(d, unit)} ${what}`, cls: d > 0 ? 'up' : d < 0 ? 'down' : 'muted' });
+  if (it.kind === 'tome') return e.off.kind === 'tome' ? pack(it.power - e.off.power, '%', 'spell damage') : { text: '', cls: 'muted' };
+  if (it.kind === 'bow') return pack(it.dmg - e.off.dmg, '', 'damage');
+  if (isWeapon(it)) {
+    const d = r1(dps(it) - dps(e[WEAPONS[it.kind].slot]));
+    return pack(d, '', 'damage per second');
+  }
+  if (it.kind === 'armor') return pack(it.armor - e.armor.armor, '', 'armor');
+  if (it.kind === 'ring' || it.kind === 'amulet') {
+    if (it.school !== p.path) return { text: `${PATHS[it.school].name} path: half effect`, cls: 'down' };
+    const { gain, ref } = compareItem(it);
+    if (gain === Infinity) {
+      const empty = it.kind === 'ring' ? !e.ring1 || !e.ring2 : !e.amulet;
+      return { text: `+${it.power}% · ${empty ? `empty ${it.kind} slot` : `replaces an off-path ${it.kind}`}`, cls: 'up' };
+    }
+    if (!ref) return { text: '', cls: 'muted' };
+    return pack(it.power - ref.power, '%', it.school === 'magic' ? 'spell damage' : 'damage');
+  }
+  if (it.kind === 'gem') {
+    const { gain, ref } = compareItem(it);
+    if (gain === Infinity) return { text: 'fills an empty socket', cls: 'up' };
+    if (gain > 0) return { text: `stronger than your ${ref.name}`, cls: 'up' };
+    return { text: 'no stronger than your socketed gems', cls: 'muted' };
+  }
+  return { text: '', cls: 'muted' };
 }
 
 // ---------------------------------------------------------------- open / close
@@ -85,7 +138,7 @@ const visibleBag = () => G.player.bag.filter(FILTERS[S.filter].test);
 // ---------------------------------------------------------------- rendering
 export function icon(it, big) {
   if (!it) return '';
-  if (it.kind === 'gem') return `<span class="ic gem t${it.t}${big ? ' big' : ''}" style="--c:${GEMS[it.gem].css}"></span>`;
+  if (it.kind === 'gem') return `<span class="ic gem t${it.t}${it.gem2 ? ' leg' : ''}${big ? ' big' : ''}" style="${gemStyle(it)}"></span>`;
   return `<span class="ic ${it.kind}${big ? ' big' : ''}"></span>`;
 }
 function mainStat(it) {
@@ -99,7 +152,7 @@ function mainStat(it) {
 }
 // socketed gems show their tier (I-IV) right on the diamond
 function gemDiamond(g, key, cls = '') {
-  return `<span class="sock ${g ? `full t${g.t}` : ''} ${cls}" data-key="${key}" ${g ? `style="--c:${GEMS[g.gem].css}" title="${GEM_TIERS[g.t - 1]} ${GEMS[g.gem].name}"` : ''}>${g ? `<i>${GEM_NUMERALS[g.t - 1]}</i>` : ''}</span>`;
+  return `<span class="sock ${g ? `full t${g.t}${g.gem2 ? ' leg' : ''}` : ''} ${cls}" data-key="${key}" ${g ? `style="${gemStyle(g)}" title="${esc(g.name)}"` : ''}>${g ? `<i>${GEM_NUMERALS[g.t - 1]}</i>` : ''}</span>`;
 }
 const isTarget = (key) => S.mode === 'socket' && key.startsWith('sock:');
 
@@ -204,16 +257,17 @@ function describe(it, equipped) {
     L.push(`<b>+${it.power}%</b> ${it.school === 'magic' ? 'spell' : it.school} damage`);
     L.push(it.school === p.path ? '<span class="up">Your path — full effect, counts toward Resonance</span>' : `<span class="down">${esc(PATHS[it.school].name)} path — only half effect for you</span>`);
   } else if (it.kind === 'gem') {
-    const g = GEMS[it.gem];
-    L.push(`Tier <b>${GEM_NUMERALS[it.t - 1]}</b> · ${GEM_TIERS[it.t - 1]}`);
-    L.push(`In a weapon: <b>${g.w(gemPower(it))}</b>`);
-    L.push(`In armor: <b>${g.a(gemPower(it))}</b>`);
-    if (p.path === 'magic') L.push(`In a spellbook: <b>${g.b(gemPower(it))}</b>`);
+    L.push(`Tier <b>${GEM_NUMERALS[it.t - 1]}</b> · ${GEM_TIERS[it.t - 1]}${it.gem2 ? ' · <span class="leg">Legendary</span>' : ''}`);
+    if (it.gem2) L.push(`<span class="muted">Two colours in one stone: ${gemName(it)}, each at ${Math.round(LEGENDARY.split * 100)}% strength</span>`);
+    L.push(`In a weapon: <b>${gemEffect(it, 'w')}</b>`);
+    L.push(`In armor: <b>${gemEffect(it, 'a')}</b>`);
+    if (p.path === 'magic') L.push(`In a spellbook: <b>${gemEffect(it, 'b')}</b>`);
+    if (!equipped) { const dl = deltaLine(it); if (dl.text) L.push(`<span class="${dl.cls}">${esc(dl.text)}</span>`); }
     if (it.t >= 4) L.push(RUN.diff.awaken ? `<span class="up">Awakened by ${RUN.diff.name}: ${RUN.diff.awaken === 1 ? 'one tier' : `${RUN.diff.awaken} tiers`} stronger</span>` : '<span class="muted">Dormant: awakens on Nightmare and Judgement</span>');
   }
   if (equipped && it.gems && it.gems.some(Boolean)) {
     const slot = isWeapon(it) ? WEAPONS[it.kind].slot : 'armor';
-    for (const g of it.gems) if (g) L.push(`<span class="sockline" style="--c:${GEMS[g.gem].css}"><i>${GEM_NUMERALS[g.t - 1]}</i> ${esc(g.name)}: <b>${gemText(g, slot)}</b></span>`);
+    for (const g of it.gems) if (g) L.push(`<span class="sockline" style="${gemStyle(g)}"><i>${GEM_NUMERALS[g.t - 1]}</i> ${esc(g.name)}: <b>${gemText(g, slot)}</b></span>`);
   }
   if (!usable) L.push(`<span class="down">${esc(PATHS[p.path].name)}s can't use this. Sacrifice it at the altar for magic dust.</span>`);
   return `<h4>${esc(it.name)} <small>${tag}${it.il ? ` · level ${it.il}` : ''}</small></h4>` + L.map((l) => `<div>${l}</div>`).join('');
@@ -223,11 +277,11 @@ function renderDetail() {
   const f = focusedThing(), p = G.player;
   let html = '';
   if (S.mode === 'socket') {
-    const g = S.pending, def = GEMS[g.gem];
+    const g = S.pending;
     if (f.kind === 'sock') {
       const where = sockets().find((s) => s.k === f.slot && s.i === f.i).label;
       html = `<h4>Socket ${esc(g.name)} (${GEM_NUMERALS[g.t - 1]}) into ${where}</h4><div><b>${gemText(g, f.slot)}</b></div>` +
-        (f.gem ? `<div class="${f.gem.t >= g.t ? 'down' : 'muted'}">Replaces and destroys ${esc(f.gem.name)} (tier ${GEM_NUMERALS[f.gem.t - 1]}: ${gemText(f.gem, f.slot)})${f.gem.t > g.t ? ' — a higher tier!' : f.gem.t === g.t ? ' — same tier' : ''}</div>` : '<div class="muted">Empty socket</div>');
+        (f.gem ? `<div class="${gemScore(f.gem) >= gemScore(g) ? 'down' : 'muted'}">Replaces and destroys ${esc(f.gem.name)} (tier ${GEM_NUMERALS[f.gem.t - 1]}: ${gemText(f.gem, f.slot)})${gemScore(f.gem) > gemScore(g) ? ' — a stronger gem!' : gemScore(f.gem) === gemScore(g) ? ' — just as strong' : ''}</div>` : '<div class="muted">Empty socket</div>');
     }
   } else if (S.mode === 'ring') {
     const it = S.pending;
@@ -318,7 +372,7 @@ function useBagItem(it) {
     S.mode = 'socket'; S.pending = it;
     // suggest: first empty socket, else the weakest gem
     let best = null, bs = 1e9;
-    for (const s of sockets()) { const g = e[s.k].gems[s.i]; const sc = g ? g.t * 10 : -1; if (sc < bs) { bs = sc; best = s; } }
+    for (const s of sockets()) { const g = e[s.k].gems[s.i]; const sc = g ? gemScore(g) : -1; if (sc < bs) { bs = sc; best = s; } }
     S.focus = `sock:${best.k}:${best.i}`;
     sfx('menu'); renderInventory();
   }
