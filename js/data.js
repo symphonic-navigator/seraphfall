@@ -18,13 +18,22 @@ export const MAX_LEVEL = 8;
 //             1 per tier, so depth 1 of a tier drops better than the last depth of the one before
 //   seraphic: Seraphic gems drop in the dungeon with this chance (instead of a Perfect gem) and
 //             gain `awaken` extra tiers of power: they only really shine on the harder tiers
+// Gem tiers above Seraphic (ADR 0021, Chris 2026-12-19): each harder tier unlocks one more gem tier.
+//   high:     [tier, chance] pairs: a dungeon gem drop is that tier with chance base + perDepth * (depth - 1),
+//             from depth 1 on (rare at first, likelier the deeper you go); checked highest tier first
+//   legendaryMin: legendary gems from the Altar of Chance come at least at this tier (Judgement: Seraphic)
+//   refineTo: [up to depth, tier] pairs: the highest tier a legendary gem can be refined to, by deepest depth
+//             of the run; Halcyonic from Nightmare depth 3, Empyrean from Judgement depth 3
 export const DIFFICULTIES = [
   { id: 'normal', name: 'Normal', css: '#e8dcc0', hp: 1, dmg: 1, speed: 1, count: 1, bossHp: 1, il: 0, seraphic: 0, awaken: 0,
+    high: [], legendaryMin: 1, refineTo: [[Infinity, 4]],
     blurb: 'The first descent.' },
   { id: 'nightmare', name: 'Nightmare', css: '#c35cff', hp: 2.3, dmg: 1.6, speed: 1.08, count: 1.2, bossHp: 2.4, il: 1, seraphic: 0.12, awaken: 1,
-    blurb: 'Stronger, faster, more numerous foes. Better loot. Seraphic gems drop in heaven and awaken.' },
+    high: [[5, { base: 0.01, perDepth: 0.005 }]], legendaryMin: 3, refineTo: [[2, 4], [Infinity, 5]],
+    blurb: 'Stronger, faster, more numerous foes. Better loot. Seraphic gems drop in heaven and awaken; the first Halcyonic gems appear.' },
   { id: 'judgement', name: 'Judgement', css: '#ff5a3a', hp: 4.2, dmg: 2.3, speed: 1.15, count: 1.4, bossHp: 4.5, il: 2, seraphic: 0.25, awaken: 2,
-    blurb: 'The last trial. Everything hits like the Archon. Seraphic gems blaze at full power.' },
+    high: [[6, { base: 0.01, perDepth: 0.005 }], [5, { base: 0.03, perDepth: 0.01 }]], legendaryMin: 4, refineTo: [[2, 5], [Infinity, 6]],
+    blurb: 'The last trial. Everything hits like the Archon. Seraphic gems blaze at full power; Empyrean gems wait in the deep.' },
 ];
 // the tier of the current run (set by main.js when a run starts or ascends)
 export const RUN = { diff: DIFFICULTIES[0], tier: 0 };
@@ -33,7 +42,7 @@ export const lootLevel = (L) => L + ilShift();
 const ilShift = (d = RUN.diff) => Math.round(d.il * MAX_LEVEL);
 // item level of a thorough hero's relic: what depth `relicDepth` of the next tier would drop
 export const relicLevel = () => THOROUGH.relicDepth + Math.round((DIFFICULTIES[RUN.tier + 1]?.il ?? RUN.diff.il + 1) * MAX_LEVEL);
-// power tier of a socketed gem: Seraphic gems (tier 4) awaken on the harder tiers
+// power tier of a socketed gem: Seraphic gems and above (tier 4+) awaken on the harder tiers
 export const gemPower = (gm) => (gm.t >= 4 ? gm.t + RUN.diff.awaken : gm.t);
 const UNLOCK_KEY = 'seraphfall.unlocked';
 export function unlockedTier() {
@@ -236,9 +245,13 @@ export const heroName = (p) => (p.hero && HEROES[p.hero] ? HEROES[p.hero].name.r
 export const SCHOOL_NAME = { sword: 'the Blade', bow: 'the Hunt', magic: 'Arcana' };
 
 // ---------------------------------------------------------------- gems
-export const GEM_TIERS = ['Chipped', 'Flawless', 'Perfect', 'Seraphic'];
-export const GEM_NUMERALS = ['I', 'II', 'III', 'IV'];
-export const MAX_GEM_TIER = 4; // tier 4 (Seraphic) only comes from the Altar of Chance
+export const GEM_TIERS = ['Chipped', 'Flawless', 'Perfect', 'Seraphic', 'Halcyonic', 'Empyrean'];
+export const GEM_NUMERALS = ['I', 'II', 'III', 'IV', 'V', 'VI'];
+// tier 4 (Seraphic): Altar of Chance, deep drops on harder tiers, or refining a legendary gem.
+// Tier 5 (Halcyonic) from Nightmare on, tier 6 (Empyrean) on Judgement: rare drops or refining (DIFFICULTIES.high)
+export const MAX_GEM_TIER = 6;
+// highest tier the Altar of Chance can ever grant (the higher tiers only drop or are refined)
+export const MAX_ALTAR_TIER = 4;
 // best gem tier the dungeon itself can drop at a depth
 export const dropTierFor = (L) => biomeTier(L) + 1;
 // What a gem colour gives per slot kind ('w' weapon, 'a' armor, 'b' spellbook), as structured stats so the
@@ -293,7 +306,38 @@ export const GEMS = Object.fromEntries(Object.entries(GEM_SPEC).map(([c, g]) => 
 
 // Legendary gems (Altar of Chance only): two colours in one stone. Each colour works at 1/sqrt(2) (~71%) of a
 // normal gem of the same tier, so the pair is worth ~1.41 gems: stronger than any single gem, but no two full gems.
-export const LEGENDARY = { split: Math.SQRT1_2, dust: 1.5 };
+// ADR 0021 (Chris, 2026-12-19): a legendary gem comes at a tier set by the deepest depth reached (`tierAt`:
+// up to depth 4 Chipped, up to 6 Flawless, beyond Perfect) and is then *refined* one tier at a time at the
+// Altar of Sacrifice for dust, up to Seraphic. `refine[t]` = dust to go from tier t to t+1: a rising curve,
+// ~3700 dust from Chipped to Seraphic, so a legendary is an investment you save up for.
+// Past Seraphic the curve keeps doubling (Halcyonic, Empyrean); how far a gem may go depends on the difficulty
+// tier and depth (`DIFFICULTIES[].refineTo`), and harder tiers grant legendaries higher (`legendaryMin`).
+export const LEGENDARY = {
+  split: Math.SQRT1_2, dust: 1.5,
+  tierAt: [[4, 1], [6, 2], [Infinity, 3]],
+  refine: [0, 500, 1050, 2150, 4400, 9000],
+};
+// tier of a legendary gem the altar grants at a depth (of the current difficulty tier)
+export const legendaryTierFor = (L, d = RUN.diff) => Math.max(d.legendaryMin || 1, LEGENDARY.tierAt.find(([x]) => L <= x)[1]);
+// highest tier a legendary gem can be refined to right now: by difficulty tier and deepest depth of the run
+export const refineCap = (deepest, d = RUN.diff) => (d.refineTo || [[Infinity, 4]]).find(([x]) => deepest <= x)[1];
+// dust to refine a legendary gem one tier up; 0 = not a legendary, or at the cap (see refineCap)
+export const refineCost = (gm, deepest = Infinity) => (gm && gm.gem2 && gm.t < refineCap(deepest) ? LEGENDARY.refine[gm.t] : 0);
+// total dust still needed to bring a legendary gem to the cap
+export const refineTotal = (gm, deepest = Infinity) => (gm && gm.gem2 ? LEGENDARY.refine.slice(gm.t, refineCap(deepest)).reduce((a, b) => a + b, 0) : 0);
+// where refining past tier `t` unlocks: { diff, depth } (the first difficulty tier, from the current one on, and
+// the depth of it where the cap rises above t), or null when nothing ever goes past t
+export function refineUnlock(t, from = RUN.diff) {
+  for (const d of DIFFICULTIES.slice(DIFFICULTIES.indexOf(from))) {
+    let prev = 0;
+    for (const [x, cap] of d.refineTo || []) { if (cap > t) return { diff: d, depth: prev + 1 }; prev = x; }
+  }
+  return null;
+}
+// the name a legendary gem carries at a tier
+export const legendaryName = (gm, t = gm.t) => `Legendary ${GEM_TIERS[t - 1]} ${GEMS[gm.gem].name}-${GEMS[gm.gem2].name}`;
+// a preview copy of a legendary gem one tier higher (the altar refines the real gem in place)
+export const refinedGem = (gm) => ({ ...gm, t: gm.t + 1, name: legendaryName(gm, gm.t + 1) });
 // [colour, power] pairs a gem contributes; power already includes Seraphic awakening
 export const gemParts = (gm) => (gm.gem2
   ? [[gm.gem, gemPower(gm) * LEGENDARY.split], [gm.gem2, gemPower(gm) * LEGENDARY.split]]
@@ -432,6 +476,9 @@ export function makeGem(il, forceTier) {
   if (t > 1 && Math.random() < 0.3) t--;
   // harder tiers: a Perfect drop deep enough can be a Seraphic gem instead
   if (t === 3 && il - ilShift() >= 5 && Math.random() < RUN.diff.seraphic) t = 4;
+  // tiers above Seraphic (Nightmare: Halcyonic, Judgement: Empyrean too): rare from depth 1, likelier deeper
+  const L = Math.max(1, il - ilShift());
+  for (const [ht, c] of RUN.diff.high || []) if (Math.random() < c.base + c.perDepth * (L - 1)) { t = Math.max(t, ht); break; }
   if (LOOT_CAP.il) t = Math.max(1, dropTierFor(il) - 1); // reset depth: never its best gems
   if (forceTier) t = forceTier;
   const gem = pick(Object.keys(GEMS));
@@ -440,8 +487,9 @@ export function makeGem(il, forceTier) {
 export function makeLegendaryGem(il, t) {
   const keys = Object.keys(GEMS);
   const gem = pick(keys), gem2 = pick(keys.filter((k) => k !== gem));
-  return { id: nextId(), kind: 'gem', gem, gem2, legendary: true, t, il,
-    name: `Legendary ${GEM_TIERS[t - 1]} ${GEMS[gem].name}-${GEMS[gem2].name}` };
+  const gm = { id: nextId(), kind: 'gem', gem, gem2, legendary: true, t, il };
+  gm.name = legendaryName(gm);
+  return gm;
 }
 export function rollLoot(il, path) {
   if (LOOT_CAP.il) il = Math.min(il, LOOT_CAP.il);
@@ -484,6 +532,14 @@ export const PLAYER = {
   // Y = Shield Charge, a short dash shield-first that bowls foes over and stuns them
   cleave: { arc: 4.4, range: 2.7, dmg: 1.1, kb: 7.5, time: 0.38, cd: 2.5, cost: 12 },
   charge: { dist: 4.6, time: 0.26, width: 1.05, dmg: 0.9, kb: 11, stun: 1.2, eliteStun: 0.5, cd: 6, cost: 16 },
+  // the Blade's shield (ADR 0020): Y raises a block at once; let go within `tap` s and it was a Shield Charge.
+  // Holding blocks hits from the front (within `arc` rad of where the hero faces): `reduce` of the damage is
+  // stopped for `mana` per blocked hit (no mana: the guard breaks for `breakT` s). A hit inside the first
+  // `perfect` s of a fresh raise is a perfect block: nothing gets through, and the next blow that lands
+  // within `parryWin` s after the shield comes down deals `parryMul` x damage. While blocking the hero moves at
+  // `move` x speed and turns at `turn` rad/s. `ranged`: the shield always stops that share of ranged damage
+  // from the front, raised or not.
+  block: { tap: 0.2, perfect: 0.15, arc: 1.22, reduce: 0.7, mana: 4, breakT: 0.8, move: 0.45, turn: 7, parryMul: 1.5, parryWin: 1.0, ranged: 0.3 },
   bagSize: 16,
 };
 
@@ -507,13 +563,14 @@ export const TOWN = {
   // dust per sacrificed item: base + perLevel * item level; gems by tier
   dust: {
     sword: [4, 2], axe: [4, 2], wand: [4, 2], tome: [5, 2.2], quiver: [5, 2.2], shield: [5, 2.2], bow: [4, 2], crossbow: [4, 2], armor: [5, 2.4], ring: [5, 2.5], amulet: [7, 3],
-    gem: [0, 12, 30, 70, 160],
+    gem: [0, 12, 30, 70, 160, 360, 800],
   },
   // Altar of Chance stakes. Odds are relative to the best tier the dungeon drops at your deepest depth:
   //   capChance: one tier above that (the cap; Seraphic in heaven)
   //   topChance: the best dungeon tier; the rest is one tier lower
-  //   legendary: chance that the gem (whatever its tier) is a two-colour legendary gem (see LEGENDARY)
-  // Gem fusion at the Altar of Chance (Chris, 2026-12-19): three identical gems of tier t become one of tier t+1,
+  //   legendary: chance that the gem is a two-colour legendary gem instead; its tier follows the depth
+  //              (`legendaryTierFor`), not the roll, see LEGENDARY
+  // Gem fusion at the Altar of Sacrifice, Fuse tab (Chris, 2026-12-19): three identical gems of tier t become one of tier t+1,
   // for fuse[t] dust. Deterministic, so a fusion into the top tier costs more than the Grand offering's gamble.
   // Capped like the altar's gifts: never above one tier beyond the best gem of your deepest depth.
   fuse: [0, 30, 130, 340],
@@ -529,8 +586,8 @@ export function dustValue(it) {
   const d = TOWN.dust[it.kind]; if (!d) return 0;
   return Math.round(d[0] + d[1] * (it.il || 1));
 }
-// highest tier the Altar of Chance grants or fuses, given the deepest depth reached this run
-export const altarGemCap = (deepest) => Math.min(MAX_GEM_TIER, dropTierFor(deepest) + 1);
+// highest tier the Altar of Chance grants or the Altar of Sacrifice fuses, given the deepest depth reached this run
+export const altarGemCap = (deepest) => Math.min(MAX_ALTAR_TIER, dropTierFor(deepest) + 1);
 // can this bag stack be fused right now? (enough gems, below the cap)
 export const canFuse = (it, deepest) => it.kind === 'gem' && stackCount(it) >= TOWN.fuseCount && it.t < altarGemCap(deepest);
 // the gem three of `st` fuse into: same colour(s), one tier higher

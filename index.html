@@ -98,7 +98,7 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
   <div class="hint">Rings and amulets of your path count toward Resonance — wear three to unlock its power.</div>
   <div id="diffSel"></div>
   <div class="clsrow">
-    <div class="cls" data-path="sword" style="--c:#e2475a"><div class="heroes"><figure class="hero" data-hero="warrior"><img src="assets/heroes/warrior.jpg" alt="The Warrior"><figcaption>The Warrior</figcaption></figure><figure class="hero" data-hero="valkyrie"><img src="assets/heroes/valkyrie.jpg" alt="The Valkyrie"><figcaption>The Valkyrie</figcaption></figure></div><div class="emb"></div><h3>The Blade</h3><div class="role">Sword or axe and shield · close combat</div><ul><li>+30% melee damage, +30 max life</li><li>Cleave: a wide sweep that hits every foe around you</li><li>Shield Charge: rush in, bowl foes over and stun them</li><li>Resonance: third combo hit unleashes a shockwave</li></ul></div>
+    <div class="cls" data-path="sword" style="--c:#e2475a"><div class="heroes"><figure class="hero" data-hero="warrior"><img src="assets/heroes/warrior.jpg" alt="The Warrior"><figcaption>The Warrior</figcaption></figure><figure class="hero" data-hero="valkyrie"><img src="assets/heroes/valkyrie.jpg" alt="The Valkyrie"><figcaption>The Valkyrie</figcaption></figure></div><div class="emb"></div><h3>The Blade</h3><div class="role">Sword or axe and shield · close combat</div><ul><li>+30% melee damage, +30 max life</li><li>Cleave: a wide sweep that hits every foe around you</li><li>Shield: hold to block, a perfect block makes your next blow hit 50% harder</li><li>Shield Charge (tap): rush in, bowl foes over and stun them</li><li>Resonance: third combo hit unleashes a shockwave</li></ul></div>
     <div class="cls" data-path="bow" style="--c:#46c06a"><div class="heroes"><figure class="hero" data-hero="archer"><img src="assets/heroes/archer.jpg" alt="The Archer"><figcaption>The Archer</figcaption></figure><figure class="hero" data-hero="ranger"><img src="assets/heroes/ranger.jpg" alt="The Ranger"><figcaption>The Ranger</figcaption></figure></div><div class="emb"></div><h3>The Hunter</h3><div class="role">Bow or crossbow and quiver · ranged combat</div><ul><li>+30% bow damage</li><li>+25% bow speed, arrows pierce</li><li>Multishot and a snare trap</li><li>Resonance: triple shot</li></ul></div>
     <div class="cls" data-path="magic" style="--c:#5b8cff"><div class="heroes"><figure class="hero" data-hero="mage"><img src="assets/heroes/mage.jpg" alt="The Mage"><figcaption>The Mage</figcaption></figure><figure class="hero" data-hero="witch"><img src="assets/heroes/witch.jpg" alt="The Witch"><figcaption>The Witch</figcaption></figure></div><div class="emb"></div><h3>The Mystic</h3><div class="role">Wand and spellbook · mythic damage</div><ul><li>Spell power grows with your wand</li><li>Spellbook: Arcane Nova, 2 gem sockets</li><li>+30% mythic spell damage</li><li>+40 mana, much faster mana regen, cheaper spells</li><li>Resonance: bursts split into three more</li></ul></div>
   </div>
@@ -291,7 +291,7 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 .sock.full{background:var(--c);border-color:#fff8;box-shadow:0 0 10px var(--c)}
 .sock{display:grid;place-items:center}
 .sock i{transform:rotate(-45deg);font:800 10px/1 Cinzel,serif;font-style:normal;color:#fff;text-shadow:0 0 3px #000,0 1px 2px #000}
-.sock.full.t3{box-shadow:0 0 14px var(--c)}.sock.full.t4{border-color:#fff;box-shadow:0 0 8px #fff,0 0 18px var(--c)}
+.sock.full.t3{box-shadow:0 0 14px var(--c)}.sock.full.t4{border-color:#fff;box-shadow:0 0 8px #fff,0 0 18px var(--c)}.sock.full.t5{border-color:#bff4ff;box-shadow:0 0 10px #9ae8ff,0 0 22px var(--c)}.sock.full.t6{border-color:#ffe9a8;box-shadow:0 0 12px #ffd860,0 0 26px var(--c),0 0 40px #ffd86066}
 .gnode{display:flex;gap:12px}
 .sockline{display:inline-flex;align-items:center;gap:6px}.sockline i{font:800 11px Cinzel,serif;font-style:normal;color:#fff;background:var(--c);border-radius:4px;padding:1px 5px;box-shadow:0 0 6px var(--c)}
 #stats .lvlrow{color:var(--gold2)}
@@ -316,7 +316,7 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 .ic{width:24px;height:24px;flex:none;border-radius:5px;background:#ffffff22;position:relative}
 .ic.big{width:34px;height:34px}
 .ic.gem{background:var(--c);transform:rotate(45deg) scale(.75);border-radius:4px;box-shadow:0 0 10px var(--c)}
-.ic.gem.t2{transform:rotate(45deg) scale(.88)}.ic.gem.t3{transform:rotate(45deg) scale(1);box-shadow:0 0 16px var(--c)}.ic.gem.t4{transform:rotate(45deg) scale(1.08);box-shadow:0 0 10px #fff,0 0 22px var(--c);outline:2px solid #fff8}
+.ic.gem.t2{transform:rotate(45deg) scale(.88)}.ic.gem.t3{transform:rotate(45deg) scale(1);box-shadow:0 0 16px var(--c)}.ic.gem.t4{transform:rotate(45deg) scale(1.08);box-shadow:0 0 10px #fff,0 0 22px var(--c);outline:2px solid #fff8}.ic.gem.t5{transform:rotate(45deg) scale(1.12);box-shadow:0 0 12px #9ae8ff,0 0 24px var(--c);outline:2px solid #bff4ffcc}.ic.gem.t6{transform:rotate(45deg) scale(1.16);box-shadow:0 0 14px #ffd860,0 0 28px var(--c);outline:2px solid #ffe9a8}
 .ic.sword{background:linear-gradient(135deg,transparent 42%,#dfe6ee 43% 57%,transparent 58%)}
 .ic.bow{border:4px solid #c89a5a;border-left-color:transparent;border-radius:50%;background:none}
 .ic.axe{background:linear-gradient(135deg,transparent 46%,#8a5a34 47% 55%,transparent 56%),radial-gradient(circle at 70% 30%,#d8dde4 0 32%,transparent 33%)}
@@ -447,14 +447,21 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 .arow.marked.sel{border-color:var(--gold)}
 .arow.poor .av{color:#ff7a7a}
 .arow .aup{font-style:normal;font-size:12px;color:#6dff8a;margin-left:6px}
-.odd{margin-right:8px}.odd.t3{color:#ffe9a8}.odd.t4{color:#fff;text-shadow:0 0 8px #c35cff}
+.odd{margin-right:8px}.odd.t3{color:#ffe9a8}.odd.t4{color:#fff;text-shadow:0 0 8px #c35cff}.odd.t5{color:#bff4ff;text-shadow:0 0 8px #9ae8ff}.odd.t6{color:#ffe9a8;text-shadow:0 0 8px #ffd860}
 .anote{font-size:13px;margin-top:8px}
 .alast{display:flex;align-items:center;gap:10px;margin-top:10px;padding:8px 12px;border-radius:10px;background:#0007;font-weight:800}
-.alast.t4{border:1px solid #fff8;box-shadow:0 0 18px #c35cff88}
+.alast.t4,.alast.t5,.alast.t6{border:1px solid #fff8;box-shadow:0 0 18px #c35cff88}
 #altarHints{margin-top:12px;display:flex;gap:18px;flex-wrap:wrap;font-weight:700;border-top:1px solid #ffffff18;padding-top:10px}
 #altarHints span{cursor:pointer}
+#altarTabs{display:flex;align-items:center;gap:6px;margin:2px 0 10px;flex-wrap:wrap}
+#altarTabs .atab{padding:5px 12px;border-radius:9px;border:1px solid #ffffff22;cursor:pointer;font-weight:700;opacity:.7}
+#altarTabs .atab.on{opacity:1;border-color:var(--gold);background:#f2c04822;color:var(--gold2)}
+#altarDetail{margin-top:10px;max-height:34vh;overflow:auto;background:#0007;border:1px solid #ffffff14;border-radius:12px;padding:8px 12px;font-size:14px}
+#altarDetail h4{font-size:15px;color:var(--gold2);margin-bottom:4px}#altarDetail h4 small{font:400 13px 'Alegreya Sans',sans-serif;opacity:.6;margin-left:6px}
+#altarDetail .gcmphead{display:block;margin-top:4px}#altarDetail .gcmp{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}#altarDetail .gcmp b{min-width:96px}#altarDetail .gcmp.best b{color:var(--gold2)}
+.arow.done .av{color:var(--gold2)}
 </style>
-<div id="altar" class="screen"><div class="menu"><h2 id="altarTitle">Altar</h2><div id="altarSub"></div><div id="altarDust"></div><div id="altarList"></div><div id="altarHints"></div></div></div>
+<div id="altar" class="screen"><div class="menu"><h2 id="altarTitle">Altar</h2><div id="altarSub"></div><div id="altarTabs"></div><div id="altarDust"></div><div id="altarList"></div><div id="altarDetail"></div><div id="altarHints"></div></div></div>
 <style>
 #levelup{background:radial-gradient(ellipse at center,#3a2a0899,#000c);z-index:23}
 #levelup h2{color:var(--gold2);font-size:clamp(34px,6vw,58px);text-shadow:0 0 24px #f2c04888}
