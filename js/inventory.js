@@ -224,8 +224,19 @@ function refocusBag() {
 export function icon(it, big) {
   if (!it) return '';
   if (it.kind === 'gem') return `<span class="ic gem t${it.t}${it.gem2 ? ' leg' : ''}${big ? ' big' : ''}" style="${gemStyle(it)}"></span>`;
+  const src = ICON_ART[it.kind]?.(it);
+  if (src) return `<span class="ic pic ${it.kind}${big ? ' big' : ''}" style="background-image:url(assets/icons/${src}.webp)"></span>`;
   return `<span class="ic ${it.kind}${big ? ' big' : ''}"></span>`;
 }
+// Painted item icons (assets/icons, made by tools/icons/make_icons.py, ADR 0029).
+// Jewelry has one picture per school so a ring of the Blade reads differently from one of the Mystic.
+const one = (name) => () => name;
+const ICON_ART = {
+  sword: one('sword'), axe: one('axe'), wand: one('wand'), bow: one('bow'), crossbow: one('crossbow'),
+  tome: one('tome'), quiver: one('quiver'), shield: one('shield'), armor: one('armor'),
+  ring: (it) => `ring_${it.school in PATHS ? it.school : 'sword'}`,
+  amulet: (it) => `amulet_${it.school in PATHS ? it.school : 'sword'}`,
+};
 function mainStat(it) {
   if (!it) return '';
   if (it.kind === 'shield') return `${it.armor}`;
@@ -457,7 +468,7 @@ function moveFocus(dx, dy) {
 }
 
 // ---------------------------------------------------------------- actions
-// Lock / unlock a bag item (ADR 0028): a locked item (a whole gem stack) is never sacrificed at the altar,
+// Lock / unlock a bag item (ADR 0029): a locked item (a whole gem stack) is never sacrificed at the altar,
 // not even by "mark everything", and can't be dropped. Socketing, fusing and refining still work.
 export function toggleLock(it) {
   if (!it) return;
