@@ -8,10 +8,12 @@ import { GEO, part, spawnParticles } from './gfx.js';
 import { sfx } from './audio.js';
 import { hitstop, shake } from './juice.js';
 import { dmgNum } from './ui.js';
+import { shotHits } from './screenhit.js';
 
 export const BREAK = {
   hp: { crate: 2, barrel: 2 },   // a normal hit deals 1, finishers / axe / spells 2: "one or two hits"
   radius: { crate: 0.45, barrel: 0.36 },
+  height: { crate: 0.7, barrel: 0.8 },
   hitImmune: 0.15,               // seconds a prop ignores further hits (piercing waves, multi-hits)
   shards: { crate: [5, 7], barrel: [6, 8] },
   shardLife: [1.3, 1.9],         // seconds a piece lies around before it is gone
@@ -22,7 +24,7 @@ export const BREAK = {
 
 // Called by dungeon.js: remember a crate / barrel mesh as breakable. (x, z) is its centre.
 export function registerBreakable(list, kind, mesh, x, z) {
-  list.push({ kind, mesh, x, z, r: BREAK.radius[kind], hp: BREAK.hp[kind], broken: false, iT: 0, wob: 0, base: mesh.scale.clone(), rotY: mesh.rotation.y });
+  list.push({ kind, mesh, x, z, r: BREAK.radius[kind], h: BREAK.height[kind], hp: BREAK.hp[kind], broken: false, iT: 0, wob: 0, base: mesh.scale.clone(), rotY: mesh.rotation.y });
 }
 
 const live = () => G.built?.breakables || [];
@@ -48,6 +50,16 @@ export function hitBreakablesAt(x, z, r, power, fromX = x, fromZ = z) {
     if (b.broken) continue;
     if (Math.hypot(b.x - x, b.z - z) > b.r + r) continue;
     if (damageBreakable(b, power, fromX, fromZ)) n++;
+  }
+  return n;
+}
+
+// A player shot that moved from (x0, z0) to (x1, z1) at height y: hits what it overlaps on screen (screenhit.js).
+export function hitBreakablesShot(x0, z0, x1, z1, y, r, power) {
+  let n = 0;
+  for (const b of live()) {
+    if (b.broken || !shotHits(x0, z0, x1, z1, y, r, b.x, b.z, b.r, b.h)) continue;
+    if (damageBreakable(b, power, x0, z0)) n++;
   }
   return n;
 }
