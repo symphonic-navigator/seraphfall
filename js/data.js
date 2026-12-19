@@ -184,7 +184,9 @@ export function rollEnemyType(L) {
 
 // enemy life and damage on depth L (read through its threat)
 export const enemyHpMul = (L) => 1 + 0.38 * (threat(L) - 1);
-export const enemyDmgMul = (L) => 1 + 0.24 * (threat(L) - 1);
+// damage slope 0.30 (was 0.24; Chris, 2026-12-19, ADR 0022): with eight levels and the Blade's block the game had
+// become too easy; the game should be relatively hard and keep the player engaged. The Archon is not affected.
+export const enemyDmgMul = (L) => 1 + 0.30 * (threat(L) - 1);
 export const xpMul = (L) => 1 + 0.25 * (L - 1);
 
 // ---------------------------------------------------------------- character levels
