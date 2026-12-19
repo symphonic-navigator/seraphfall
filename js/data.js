@@ -156,7 +156,7 @@ export const SKINS = {
 // heaven 7-8), loot levels and gem tiers still follow the depth itself; only the foes read the threat:
 // their life and damage, the roster mix, how many there are and how often packs hunt you.
 export const THREAT_SHIFT = 2;
-// Depth 1 eases in (Chris, 2026-12-19, ADR 0013): with the full shift a fresh hero with starter gear died more
+// Depth 1 eases in (Chris, 2026-12-19, ADR 0014): with the full shift a fresh hero with starter gear died more
 // often on depth 1 than on any later depth. Depth 1 now fights at threat 2.25 (between the old depths 2 and 3);
 // from depth 2 on the full shift applies. Fractional threats are fine: every reader scales or floors it.
 export const THREAT_RAMP = { 1: 2.25 };
