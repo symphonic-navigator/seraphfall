@@ -1,7 +1,7 @@
 // Gamepad-first inventory: a paper doll with sockets, a filterable bag grid, spatial d-pad navigation
 // and context-sensitive button hints.
 import { G } from './state.js';
-import { GEMS, PATHS, PLAYER } from './data.js';
+import { GEMS, PATHS, PLAYER, GEM_NUMERALS } from './data.js';
 import { computeStats, spellDamage, weaponDamage, dropItem } from './entities.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
@@ -69,7 +69,7 @@ export function closeInventory() { G.mode = 'play'; $('inv').classList.remove('s
 const visibleBag = () => G.player.bag.filter(FILTERS[S.filter].test);
 
 // ---------------------------------------------------------------- rendering
-function icon(it, big) {
+export function icon(it, big) {
   if (!it) return '';
   if (it.kind === 'gem') return `<span class="ic gem t${it.t}${big ? ' big' : ''}" style="--c:${GEMS[it.gem].css}"></span>`;
   return `<span class="ic ${it.kind}${big ? ' big' : ''}"></span>`;
@@ -79,7 +79,7 @@ function mainStat(it) {
   if (it.kind === 'sword' || it.kind === 'bow') return `${it.dmg}`;
   if (it.kind === 'armor') return `${it.armor}`;
   if (it.kind === 'ring' || it.kind === 'amulet') return `+${it.power}%`;
-  if (it.kind === 'gem') return ['I', 'II', 'III'][it.t - 1];
+  if (it.kind === 'gem') return GEM_NUMERALS[it.t - 1];
   return '';
 }
 function gemDiamond(g, key, cls = '') {

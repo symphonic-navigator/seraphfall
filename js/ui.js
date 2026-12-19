@@ -62,6 +62,8 @@ export function updateHud() {
   $('mpFill').style.width = `${Math.max(0, p.mana / s.maxMana * 100)}%`;
   $('mpText').textContent = `${Math.floor(p.mana)} / ${s.maxMana}`;
   $('keySlot').classList.toggle('have', G.keyHeld);
+  const dust = G.run?.dust ?? 0;
+  if ($('dust').dataset.v !== String(dust)) { $('dust').dataset.v = String(dust); $('dust').textContent = `✦ ${dust}`; }
   const cd = (id, v, max) => $(id).style.setProperty('--cd', Math.max(0, Math.min(1, v / max)).toFixed(3));
   cd('skDodge', p.dodgeCd, s.dodgeCd);
   cd('skBow', p.bowCd, PLAYER.bowCd / s.atkSpd.bow);
@@ -78,11 +80,11 @@ export function updateHud() {
 export function setLevelLabel(text) { $('lvl').textContent = text; }
 
 const GLYPHS = {
-  pad: { attack: 'A', bow: 'X', spell: 'Y', heal: 'LB', dodge: 'B', inv: 'View', pause: 'Menu', confirm: 'A', discard: 'X', back: 'B', tabL: 'LB', tabR: 'RB', nav: '✚' },
-  kb: { attack: 'J', bow: 'K', spell: 'L', heal: 'H', dodge: 'Space', inv: 'I', pause: 'Esc', confirm: 'Enter', discard: 'X', back: 'Esc', tabL: 'Q', tabR: 'E', nav: 'Arrows' },
+  pad: { attack: 'A', bow: 'X', spell: 'Y', heal: 'LB', portal: 'RB', dodge: 'B', inv: 'View', pause: 'Menu', confirm: 'A', discard: 'X', back: 'B', tabL: 'LB', tabR: 'RB', nav: '✚' },
+  kb: { attack: 'J', bow: 'K', spell: 'L', heal: 'H', portal: 'T', dodge: 'Space', inv: 'I', pause: 'Esc', confirm: 'Enter', discard: 'X', back: 'Esc', tabL: 'Q', tabR: 'E', nav: 'Arrows' },
 };
 let lastDev = null;
-const GMAP = { confirm: 'attack', discard: 'bow', back: 'dodge', tabL: 'heal', tabR: 'heal', nav: 'heal' };
+const GMAP = { confirm: 'attack', discard: 'bow', back: 'dodge', tabL: 'heal', tabR: 'heal', nav: 'heal', portal: 'heal' };
 export function glyph(name) {
   const dev = In.lastDevice === 'pad' ? 'pad' : 'kb';
   return `<span data-glyph="${name}" class="glyph g-${dev === 'pad' ? (GMAP[name] || name) : 'kb'}">${GLYPHS[dev][name]}</span>`;
@@ -122,10 +124,12 @@ export function updateMinimap(dt, force) {
     c.fillRect(x * S, y * S, S + 0.2, S + 0.2);
   }
   const sp = map.rooms[map.stairs];
-  if (rev[Math.floor(sp.cy) * W + Math.floor(sp.cx)]) { c.fillStyle = map.isBoss ? '#d040ff' : '#6af0ff'; c.beginPath(); c.arc(sp.cx * S, sp.cy * S, 3.5, 0, 7); c.fill(); }
+  if (!map.isTown && rev[Math.floor(sp.cy) * W + Math.floor(sp.cx)]) { c.fillStyle = map.isBoss ? '#d040ff' : '#6af0ff'; c.beginPath(); c.arc(sp.cx * S, sp.cy * S, 3.5, 0, 7); c.fill(); }
+  if (map.isTown && G.built?.town) { const tw = G.built.town; c.fillStyle = '#6ab8ff'; c.beginPath(); c.arc(tw.spots.portal[0] * S, tw.spots.portal[1] * S, 3.5, 0, 7); c.fill(); for (const o of tw.interact) { c.fillStyle = o.id === 'fountain' ? '#4aa8ff' : o.id === 'sacrifice' ? '#ff5a3a' : '#c35cff'; c.fillRect(o.x * S - 2.5, o.z * S - 2.5, 5, 5); } }
+  else if (G.portal && G.portal.level === G.level) { c.fillStyle = '#6ab8ff'; c.beginPath(); c.arc(G.portal.x * S, G.portal.z * S, 3, 0, 7); c.fill(); }
   for (const ch of G.chests) if (!ch.open) { c.fillStyle = '#ffb040'; c.fillRect(ch.x * S - 2, ch.z * S - 2, 4, 4); }
   for (const pk of G.pickups) if (pk.kind === 'key' || pk.kind === 'item') { c.fillStyle = pk.kind === 'key' ? '#ffd24a' : '#ffffff'; c.fillRect(pk.x * S - 1.5, pk.z * S - 1.5, 3, 3); }
-  for (const e of G.enemies) if (!e.dead && rev[Math.floor(e.pos.z + 0.5) * W + Math.floor(e.pos.x + 0.5)]) { c.fillStyle = e.keybearer ? '#ffd24a' : '#ff4a4a'; c.fillRect(e.pos.x * S - 1.5, e.pos.z * S - 1.5, 3, 3); }
+  for (const e of G.enemies) if (!e.dead && rev[Math.floor(e.pos.z + 0.5) * W + Math.floor(e.pos.x + 0.5)]) { c.fillStyle = e.keybearer ? '#ffd24a' : e.guardian ? '#ff9a2a' : '#ff4a4a'; c.fillRect(e.pos.x * S - 1.5, e.pos.z * S - 1.5, 3, 3); }
   c.fillStyle = '#ffffff'; c.strokeStyle = '#000'; c.lineWidth = 1.5;
   c.beginPath(); c.arc(p.pos.x * S, p.pos.z * S, 3.5, 0, 7); c.fill(); c.stroke();
 }

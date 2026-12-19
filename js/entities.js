@@ -7,7 +7,7 @@ import {
 } from './data.js';
 import { moveCircle, walkable, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, W, H, T } from './dungeon.js';
 import { GEO, part, toonC, basicC, spawnParticles, addTelegraph, flashRing, slashArc } from './gfx.js';
-import { makeHero, makeEnemyModel, makeKeyMesh, makeBossModel } from './models.js';
+import { makeHero, makeEnemyModel, makeKeyMesh, makeBossModel, makeCrown, CROWN_AT } from './models.js';
 import { In, stickToWorld } from './input.js';
 import { sfx } from './audio.js';
 import { dmgNum, toast, onInventoryChanged } from './ui.js';
@@ -264,14 +264,23 @@ export function spawnEnemiesForLevel() {
     for (let i = 0; i < n; i++) {
       const pos = randomRoomSpot(r, 1.5);
       if (!pos) continue;
-      spawnEnemy(rollEnemyType(L), pos.x, pos.z, r, biome, L);
+      const e = spawnEnemy(rollEnemyType(L), pos.x, pos.z, r, biome, L);
+      if (r.stairs) crownGuardian(e);
     }
+    // the exit room only opens once its crowned guardians are dead
+    if (r.stairs && !r.enemies.length) r.cleared = true;
     if (r.id === map.keyRoom) {
       const pos = randomRoomSpot(r, 2) || { x: r.cx, z: r.cy };
       const e = spawnEnemy(Math.random() < 0.5 ? 'warrior' : (L >= 3 ? 'brute' : 'warrior'), pos.x, pos.z, r, biome, L, true);
       e.keybearer = true;
     }
   }
+}
+function crownGuardian(e) {
+  e.guardian = true; e.name = `Crowned ${e.name}`;
+  const [y, z, s] = CROWN_AT[e.type] || [1.5, 0, 1];
+  const c = makeCrown(); c.position.set(0, y, z); c.scale.setScalar(s);
+  e.model.body.add(c); e.crown = c;
 }
 // ---------------------------------------------------------------- patrols & hunters (pressure)
 export function spawnPatrols() {
@@ -491,6 +500,11 @@ function roomCleared(room) {
     room.cleanseT = 0; sfx('cleanse'); toast('Room cleansed — the light returns', 'gold');
     for (let i = 0; i < 6; i++) setTimeout(() => spawnParticles(room.cx + rand(-room.w / 3, room.w / 3), 0.3, room.cy + rand(-room.h / 3, room.h / 3), 24, [0xfff2a0, 0xffffff, 0xffd860], { speed: 2, up: 5, grav: -1, life: 1.4, size: 0.12 }), i * 120);
   } else { sfx('clear'); toast('Room cleared'); }
+  if (room.stairs && !room.boss) {
+    sfx('door');
+    setTimeout(() => toast(`The crowned guardians have fallen — the way ${G.map.L === 6 || G.biome.id === 'heaven' ? 'onward' : 'down'} is open`, 'gold'), 400);
+    spawnParticles(Math.floor(room.cx), 0.5, Math.floor(room.cy), 50, [G.biome.accent, 0xffffff, 0xffd860], { speed: 3, up: 5, life: 1.2 });
+  }
   if (!room.stairs && !room.boss) spawnChest(room);
 }
 

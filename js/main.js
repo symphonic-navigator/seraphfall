@@ -1,19 +1,21 @@
 // Seraphfall — main loop, level flow, camera, lighting and screen state machine.
 import * as THREE from 'three';
 import { G } from './state.js';
-import { biomeFor, MAX_LEVEL, PATHS, rollLoot } from './data.js';
+import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN } from './data.js';
 import { generate, buildLevel, computeFlow, W, H } from './dungeon.js';
+import { forgetSurface } from './textures.js';
 import { initParticles, updateParticles, clearParticles, updateTelegraphs, clearTelegraphs, updateFlashes, clearFlashes, spawnParticles } from './gfx.js';
 import {
   createPlayer, updatePlayer, spawnEnemiesForLevel, updateEnemies, updateProjs, updatePickups, updateChests,
   updateDoors, spawnBoss, updateBoss, damageEnemy, spawnPickup, spawnPatrols, updateHunters,
 } from './entities.js';
 import { poll, In, CAM_YAW } from './input.js';
+import { generateTown, buildTown, townArrival, makeTownPortal, useFountain, fountainUsed, animateTown, openAltar, handleAltarInput } from './town.js';
 import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioState, VOL, setVol } from './audio.js';
 import {
   updateHud, updateNums, clearNums, toast, showBanner, setLevelLabel, updateGlyphs, updateMinimap,
   openInventory, handleInventoryInput, show, classSel, renderClassSel, pauseSel, renderPause, renderRunStats,
-  renderInventory, setInventoryRenderer,
+  renderInventory, setInventoryRenderer, glyph,
 } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
@@ -91,7 +93,11 @@ function startRun(path) {
   if (G.player) scene.remove(G.player.model.group);
   const p = createPlayer(path);
   scene.add(p.model.group);
-  G.run = { kills: 0, startTime: performance.now() };
+  disposeZone(G.townStash); disposeZone(G.dungeonStash);
+  if (G.zone === 'town') { disposeLevel(); G.levelGroup = null; G.built = null; }
+  G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
+  G.run = { kills: 0, startTime: performance.now(), dust: 0 };
+  G.deepest = 1; G.fountainUsed = new Set();
   G.plight.color.set(PATHS[path].color).lerp(new THREE.Color(0xffffff), 0.6);
   $('hud').classList.add('show');
   $('pathBadge').textContent = PATHS[path].name;
@@ -100,18 +106,157 @@ function startRun(path) {
   G.mode = 'play';
 }
 
+function disposeGroup(group, built) {
+  if (!group) return;
+  scene.remove(group);
+  if (built) for (const m of built.mats) { for (const k of ['floor', 'wall', 'cap']) { forgetSurface(m[k]); m[k].dispose(); } }
+  group.traverse((o) => { if (o.isInstancedMesh) o.dispose(); });
+}
 function disposeLevel() {
-  if (G.levelGroup) {
-    scene.remove(G.levelGroup);
-    if (G.built) for (const m of G.built.mats) { m.floor.dispose(); m.wall.dispose(); m.cap.dispose(); }
-    G.levelGroup.traverse((o) => { if (o.isInstancedMesh) o.dispose(); });
-  }
+  disposeGroup(G.levelGroup, G.built);
   G.enemies = []; G.projs = []; G.pickups = []; G.chests = []; G.doors = [];
   clearTelegraphs(); clearParticles(); clearFlashes(); clearNums();
 }
 
+// ---------------------------------------------------------------- zones (dungeon <-> town)
+// The current zone lives in G. Switching parks it in a stash so the dungeon depth stays exactly
+// as the player left it (enemies, loot, cleared rooms, the open town portal).
+const ZONE_KEYS = ['map', 'built', 'levelGroup', 'doors', 'enemies', 'projs', 'pickups', 'chests', 'boss', 'bossActive', '_corrK', '_bossCleansed', 'revealed', 'hunt', 'biome', 'flow'];
+function stashZone() {
+  const z = {}; for (const k of ZONE_KEYS) z[k] = G[k];
+  z.pos = G.player.pos.clone();
+  scene.remove(G.levelGroup);
+  clearTelegraphs(); clearParticles(); clearFlashes(); clearNums();
+  G.flow = null;
+  return z;
+}
+function restoreZone(z) {
+  for (const k of ZONE_KEYS) G[k] = z[k];
+  scene.add(G.levelGroup);
+}
+function disposeZone(z) { if (z) disposeGroup(z.levelGroup, z.built); }
+function applyLighting(b) {
+  G.hemi.color.set(b.hemiSky); G.hemi.groundColor.set(b.hemiGround); G.hemi.intensity = b.hemiI;
+  G.sun.color.set(b.sun); G.sun.intensity = b.sunI;
+  G.plight.intensity = b.plightI;
+  applyAtmosphere(b.id === 'heaven' ? (G._corrK ?? 0) : 1);
+}
+function placePlayer(x, z) {
+  const p = G.player;
+  p.pos.set(x, 0, z); p.dodgeT = 0; p.atkT = 0; p.kbx = p.kbz = 0; p.iframes = 1.0;
+  camTarget.copy(p.pos);
+  computeFlow(p.pos.x, p.pos.z);
+}
+
+function enterTown() {
+  G.dungeonStash = stashZone();
+  if (G.townStash) restoreZone(G.townStash);
+  else {
+    const map = generateTown();
+    G.map = map; G.biome = map.biome; G.built = buildTown(map); G.levelGroup = G.built.group; G.doors = [];
+    G.enemies = []; G.projs = []; G.pickups = []; G.chests = []; G.boss = null; G.bossActive = false; G.hunt = null;
+    G.revealed = new Uint8Array(W * H).fill(1);
+    scene.add(G.levelGroup);
+  }
+  G.townStash = null; G.zone = 'town';
+  applyLighting(G.biome);
+  const a = townArrival(); placePlayer(a.x, a.z);
+  G.portalArmed = false;
+  setTrack('town');
+  setLevelLabel(`Emberhold · portal to depth ${G.level}`);
+  showBanner('Emberhold', 'A moment of rest');
+  if (!G._townHinted) { G._townHinted = true; setTimeout(() => toast('Rest here, then step back through the portal to return to the depth you left.', 'gold'), 1600); }
+  updateMinimap(0, true);
+}
+function leaveTown() {
+  G.townStash = stashZone();
+  restoreZone(G.dungeonStash); G.dungeonStash = null; G.zone = 'dungeon';
+  applyLighting(G.biome);
+  placePlayer(G.portal.x, G.portal.z);
+  G.portalArmed = false;
+  setTrack(G.biome.music);
+  setLevelLabel(levelLabel());
+  updateMinimap(0, true);
+}
+function zoneTravel(fn) {
+  if (G.mode !== 'play') return;
+  G.mode = 'transition'; sfx('stairs'); G.channel = null;
+  $('fade').classList.add('on');
+  setTimeout(() => { fn(); $('fade').classList.remove('on'); G.mode = 'play'; }, 650);
+}
+function openPortalHere() {
+  const p = G.player;
+  if (G.portal) G.levelGroup.remove(G.portal.mesh);
+  const m = makeTownPortal(); m.position.set(p.pos.x, 0, p.pos.z);
+  G.levelGroup.add(m); G.built.decor.push(m);
+  G.portal = { x: p.pos.x, z: p.pos.z, mesh: m, level: G.level };
+  spawnParticles(p.pos.x, 1.2, p.pos.z, 40, [0x6ab8ff, 0xffffff], { speed: 3, up: 3, life: 0.8 });
+}
+function portalBlocked() {
+  const p = G.player;
+  if (G.map.isTown) return 'You are already in town';
+  if (G.bossActive) return 'The Archon’s power seals this place';
+  if (G.enemies.some((e) => e.active && !e.dead && Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < TOWN.portalAlertRange)) return 'Too dangerous: enemies are hunting you';
+  return null;
+}
+function updatePortal(dt) {
+  const p = G.player;
+  // channel a new portal
+  if (In.pressed.portal && !p.dead && !G.channel) {
+    const why = portalBlocked();
+    if (why) { toast(why, 'warn'); sfx('menu'); }
+    else { G.channel = { t: 0, hp: p.hp }; sfx('spell'); }
+  }
+  if (G.channel) {
+    const c = G.channel;
+    const moved = Math.hypot(In.move.x, In.move.y) > 0.25 || In.pressed.attack || In.pressed.dodge || In.pressed.spell || In.held.bow;
+    if (moved || p.hp < c.hp || p.dead || portalBlocked()) { G.channel = null; toast('Portal interrupted'); }
+    else {
+      c.t += dt;
+      if (Math.random() < 0.6) spawnParticles(p.pos.x + (Math.random() - 0.5) * 1.6, 0.1, p.pos.z + (Math.random() - 0.5) * 1.6, 1, [0x6ab8ff, 0xffffff], { speed: 0.3, up: 3, grav: -1, life: 0.7 });
+      if (c.t >= TOWN.portalChannel) { openPortalHere(); zoneTravel(enterTown); }
+    }
+  }
+  $('channel').classList.toggle('show', !!G.channel);
+  if (G.channel) $('channelFill').style.width = `${Math.min(100, G.channel.t / TOWN.portalChannel * 100)}%`;
+  // walk into a portal
+  const target = G.map.isTown ? G.built.town.spots.portal : G.portal && G.portal.level === G.level ? [G.portal.x, G.portal.z] : null;
+  if (target && !G.channel) {
+    const d = Math.hypot(p.pos.x - target[0], p.pos.z - target[1]);
+    if (!G.portalArmed) { if (d > 1.6) G.portalArmed = true; }
+    else if (d < 0.75 && !p.dead) zoneTravel(G.map.isTown ? leaveTown : enterTown);
+  }
+}
+const NEAR = 1.75;
+function townInteract() {
+  // returns true when the press was used for an interaction (so the sword doesn't swing)
+  const p = G.player, tw = G.built.town;
+  let near = null, nd = NEAR;
+  for (const o of tw.interact) { const d = Math.hypot(p.pos.x - o.x, p.pos.z - o.z); if (d < nd) { nd = d; near = o; } }
+  const pr = $('prompt');
+  if (near) {
+    const label = near.id === 'fountain' && fountainUsed() ? 'The fountain lies still' : near.label;
+    const html = `${glyph('confirm')} ${label}`;
+    if (pr.dataset.k !== html) { pr.innerHTML = html; pr.dataset.k = html; }
+    pr.classList.add('show');
+  } else pr.classList.remove('show');
+  if (!near || !In.pressed.attack) return false;
+  if (near.id === 'fountain') useFountain();
+  else { pr.classList.remove('show'); openAltar(near.id); }
+  return true;
+}
+const levelLabel = () => `Depth ${G.level} · ${G.map.isBoss ? 'The Archon’s Sanctum' : G.biome.title}`;
+
 function loadLevel(L) {
+  if (G.zone === 'town') {
+    // leaving the town for a different depth: drop the town (it is rebuilt on the next visit)
+    disposeLevel(); G.levelGroup = null; G.built = null;
+    G.zone = 'dungeon';
+  }
+  disposeZone(G.dungeonStash); G.dungeonStash = null; G.townStash = null;
+  G.portal = null; G.channel = null;
   disposeLevel();
+  G.deepest = Math.max(G.deepest || 1, L);
   const map = generate(L);
   map.doorsOpen = false;
   G.map = map; G.level = L; G.biome = biomeFor(L);
@@ -121,10 +266,8 @@ function loadLevel(L) {
   G.built = built; G.levelGroup = built.group; G.doors = built.doors;
   scene.add(built.group);
   const b = G.biome;
-  G.hemi.color.set(b.hemiSky); G.hemi.groundColor.set(b.hemiGround); G.hemi.intensity = b.hemiI;
-  G.sun.color.set(b.sun); G.sun.intensity = b.sunI;
-  G.plight.intensity = b.plightI;
-  applyAtmosphere(b.id === 'heaven' ? 0 : 1);
+  G._corrK = 0;
+  applyLighting(b);
   // player
   const st = map.rooms[map.start];
   const p = G.player;
@@ -242,6 +385,7 @@ function loop(now) {
       else if (In.pressed.pause || In.pressed.back) { G.mode = 'play'; show('pause', false); }
       break;
     case 'debug': handleDebug(); break;
+    case 'altar': handleAltarInput(); break;
     case 'dead': case 'win':
       if (In.pressed.confirm) goClassSelect();
       break;
@@ -275,11 +419,16 @@ function updatePlay(dt) {
   let gdt = dt;
   if (G.hitstop > 0) { G.hitstop -= dt; gdt = dt * 0.15; }
   G.time += gdt;
+  const inTown = G.map.isTown;
+  if (inTown && townInteract()) In.pressed.attack = false;
+  if (!inTown) $('prompt').classList.remove('show');
+  updatePortal(gdt);
+  if (G.mode !== 'play') return;
   updatePlayer(gdt);
   flowT -= gdt;
   if (flowT <= 0) { flowT = 0.25; computeFlow(p.pos.x, p.pos.z); }
   updateEnemies(gdt);
-  updateHunters(gdt);
+  if (!inTown) updateHunters(gdt);
   updateBoss(gdt);
   updateProjs(gdt);
   updatePickups(gdt);
@@ -290,9 +439,14 @@ function updatePlay(dt) {
   updateMinimap(dt);
   // stairs
   const map = G.map;
-  if (!map.isBoss && !p.dead) {
+  if (!map.isBoss && !map.isTown && !p.dead) {
     const sp = G.built.stairsPos;
-    if (Math.hypot(p.pos.x - sp.x, p.pos.z - sp.z) < 0.9) nextLevel();
+    const d = Math.hypot(p.pos.x - sp.x, p.pos.z - sp.z);
+    const sealed = !map.rooms[map.stairs].cleared;
+    if (sealed && d < 1.6) {
+      if (!G._sealWarned) { G._sealWarned = true; toast('The way is sealed. Defeat the crowned guardians of this hall.', 'warn'); sfx('menu'); }
+    } else if (d > 2.5) G._sealWarned = false;
+    if (!sealed && d < 0.9) nextLevel();
   }
   // death / victory
   if (p.dead && p.deadT > 1.6) {
@@ -332,6 +486,7 @@ function updateVisuals(dt) {
     if (d.userData.glow) d.userData.glow.material.opacity = 0.5 + Math.sin(t * 3) * 0.3;
     if (d.userData.ring) d.userData.ring.rotation.z = t * 0.8;
   }
+  if (G.map.isTown) animateTown(t);
 }
 
 // ---------------------------------------------------------------- debug menu (F2)
@@ -343,6 +498,8 @@ const DBG_ROWS = [
   { label: () => 'Give gate key', run: () => { G.keyHeld = true; toast('Key added', 'gold'); } },
   { label: () => 'Spawn 6 random items', run: () => window.__dbg.loot(6) },
   { label: () => 'Kill all enemies on this depth', run: () => window.__dbg.killRoom() },
+  { label: () => 'Give 500 magic dust', run: () => { G.run.dust += 500; toast('+500 magic dust', 'gold'); } },
+  { label: () => 'Open a town portal here', run: () => { closeDebug(); if (!G.map.isTown) { openPortalHere(); zoneTravel(enterTown); } } },
   { label: () => 'Reveal whole map', run: () => { G.revealed.fill(1); updateMinimap(0, true); } },
   { label: () => 'Close', run: () => closeDebug() },
 ];
@@ -377,6 +534,8 @@ window.__dbg = {
   killRoom: () => { for (const e of [...G.enemies]) if (!e.dead && !e.isBoss) damageEnemy(e, 99999, 'myth'); },
   loot: (n = 6) => { for (let i = 0; i < n; i++) spawnPickup('item', G.player.pos.x + 1, G.player.pos.z, rollLoot(G.level, G.player.path)); },
   goto: (L) => { loadLevel(L); G.mode = 'play'; },
+  town: () => { if (!G.map.isTown) { openPortalHere(); zoneTravel(enterTown); } },
+  dust: (n = 500) => { G.run.dust += n; },
   start: (path = 'sword') => startRun(path),
   tp: (x, z) => { G.player.pos.set(x, 0, z); },
   renderInventory,

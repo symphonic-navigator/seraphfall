@@ -84,6 +84,7 @@ export function poll(dt) {
   P.mute = kp('KeyM');
   P.tabL = padPressed.lb || kp('KeyQ') || kp('PageUp');
   P.tabR = padPressed.rb || kp('KeyE') || kp('PageDown');
+  P.portal = padPressed.rb || kp('KeyT');
   P.pause = padPressed.start || kp('Escape') || kp('KeyP');
   // menus
   P.confirm = padPressed.a || kp('Enter') || kp('Space') || kp('KeyJ');

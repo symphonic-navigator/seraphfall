@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { G } from './state.js';
 import { rand, randi, pick, biomeFor, MAX_LEVEL } from './data.js';
 import { toon, toonC, basicC, GEO, part } from './gfx.js';
+import { texturesEnabled, surfaceTextures, applySurface, texMat } from './textures.js';
 
 export const W = 64, H = 64;
 export const T = { VOID: 0, FLOOR: 1, WALL: 2, PILLAR: 3 };
@@ -271,16 +272,29 @@ const lowWallGeo = new THREE.BoxGeometry(1, 0.45, 1).translate(0, 0.225, 0);
 const capGeo = new THREE.BoxGeometry(1.04, 0.12, 1.04);
 
 export function buildLevel(map) {
-  const biome = biomeFor(map.L);
+  const biome = map.biome || biomeFor(map.L);
   const group = new THREE.Group();
   const mats = []; // per region: { floor, wall, cap }
   const corrupted = biome.id === 'heaven';
   const pal = corrupted ? biome.corrupt : biome;
-  const regionMats = (isCorr) => ({
-    floor: toon(isCorr ? pal.corridor : pal.floor),
-    wall: toon(pal.wall),
-    cap: toon(biome.id === 'heaven' ? 0x6a2a6a : biome.id === 'hell' ? 0x5a2418 : 0xa88a64),
-  });
+  const textured = texturesEnabled && !!biome.tex;
+  const tint = textured && biome.tex.tint; // undefined for heaven: the palette itself tints the marble
+  const capFlat = biome.cap ?? (biome.id === 'heaven' ? 0x6a2a6a : biome.id === 'hell' ? 0x5a2418 : 0xa88a64);
+  const regionMats = (isCorr) => {
+    const fFlat = isCorr ? pal.corridor : pal.floor;
+    const m = {
+      floor: toon(tint ? (isCorr ? tint.corridor : tint.floor) : fFlat),
+      wall: toon(tint ? tint.wall : pal.wall),
+      cap: toon(tint ? 0xffffff : capFlat),
+    };
+    if (textured) {
+      // heaven's cap texture is grey engraved metal: the palette (violet -> gold) tints it as before
+      applySurface(m.cap, surfaceTextures(biome.tex.set ?? biome.id, 'cap', 'a'), capFlat, 0.5);
+      applySurface(m.floor, surfaceTextures(biome.tex.set ?? biome.id, 'floor', biome.tex.floor), fFlat);
+      applySurface(m.wall, surfaceTextures(biome.tex.set ?? biome.id, 'wall', biome.tex.wall), pal.wall);
+    }
+    return m;
+  };
   const nReg = map.rooms.length + 1; // last = corridors
   for (let i = 0; i < nReg; i++) mats.push(regionMats(i === nReg - 1));
 
@@ -313,7 +327,9 @@ export function buildLevel(map) {
     const im = new THREE.InstancedMesh(geo, mat, list.length);
     list.forEach(([x, y], i) => {
       m4.makeTranslation(x, 0, y); im.setMatrixAt(i, m4);
-      const v = colorVar ? (((x + y) & 1) ? 0.94 : 1.0) * (0.92 + Math.random() * 0.1) : 0.9 + Math.random() * 0.12;
+      const v = textured
+        ? (colorVar ? 0.95 + Math.random() * 0.07 : 0.93 + Math.random() * 0.08)
+        : colorVar ? (((x + y) & 1) ? 0.94 : 1.0) * (0.92 + Math.random() * 0.1) : 0.9 + Math.random() * 0.12;
       im.setColorAt(i, c.setRGB(v, v, v));
     });
     im.receiveShadow = receive; im.castShadow = !colorVar;
@@ -331,7 +347,7 @@ export function buildLevel(map) {
 
   // pillars
   const decor = [];
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (g[y * W + x] === T.PILLAR) group.add(makePillar(biome, x, y));
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (g[y * W + x] === T.PILLAR && !map.isTown) group.add(makePillar(biome, x, y));
 
   // biome decor
   let cloudMat = null;
@@ -366,6 +382,8 @@ export function buildLevel(map) {
     lava.position.set(W / 2, -2.5, H / 2); group.add(lava);
     // braziers
     for (const r of map.rooms) if (!r.start) { const b = makeBrazier(); b.position.set(r.x + 0.6, 0, r.y + 0.6); group.add(b); decor.push(b); }
+  } else if (biome.id === 'town') {
+    // town decor is added by town.js
   } else {
     // clouds far below
     cloudMat = new THREE.MeshLambertMaterial({ color: 0x3a2048, transparent: true, opacity: 0.55, depthWrite: false });
@@ -382,11 +400,11 @@ export function buildLevel(map) {
   // stairs / portal / start marker
   const sR = map.rooms[map.stairs], st = map.rooms[map.start];
   const stairsPos = { x: Math.floor(sR.cx), z: Math.floor(sR.cy) };
-  if (!map.isBoss) {
+  if (!map.isBoss && !map.isTown) {
     const s = map.L === 6 || biome.id === 'heaven' ? makePortal(biome) : makeStairs(biome);
     s.position.set(stairsPos.x, 0, stairsPos.z); group.add(s); decor.push(s);
   }
-  const up = makeStartMark(biome); up.position.set(Math.floor(st.cx), 0, Math.floor(st.cy)); group.add(up);
+  if (!map.isTown) { const up = makeStartMark(biome); up.position.set(Math.floor(st.cx), 0, Math.floor(st.cy)); group.add(up); }
 
   // doors (gates)
   const doors = [];
@@ -413,34 +431,36 @@ export function buildLevel(map) {
 function makePillar(biome, x, y) {
   const g = new THREE.Group();
   if (biome.id === 'heaven') {
-    g.add(part(GEO.cyl, toonC(0xfaf6ee), 0.34, 2.2, 0.34, 0, 1.1, 0));
-    g.add(part(GEO.box, toonC(0xf0c850, 0x705010, 0.3), 0.9, 0.2, 0.9, 0, 2.25, 0));
-    g.add(part(GEO.box, toonC(0xf0c850, 0x705010, 0.3), 0.85, 0.15, 0.85, 0, 0.08, 0));
+    g.add(part(GEO.cyl, texMat('heaven', 'pillar', { color: 0xfaf6ee, uv: 'mesh', repeat: [2, 2] }), 0.34, 2.2, 0.34, 0, 1.1, 0));
+    const gold = texMat('heaven', 'cap', { color: 0xf0c850, emissive: 0x705010, ei: 0.3, scale: 1 });
+    g.add(part(GEO.box, gold, 0.9, 0.2, 0.9, 0, 2.25, 0));
+    g.add(part(GEO.box, gold, 0.85, 0.15, 0.85, 0, 0.08, 0));
   } else if (biome.id === 'hell') {
-    g.add(part(GEO.cyl, toonC(0x3a1410), 0.4, 1.9, 0.4, 0, 0.95, 0));
-    g.add(part(GEO.cone, toonC(0x5a1c12), 0.18, 0.6, 0.18, 0.2, 2.1, 0));
-    g.add(part(GEO.cone, toonC(0x5a1c12), 0.15, 0.5, 0.15, -0.2, 2.0, 0.1));
+    g.add(part(GEO.cyl, texMat('hell', 'pillar', { color: 0xe0b8b0, flat: 0x3a1410, uv: 'mesh', repeat: [2, 2] }), 0.4, 1.9, 0.4, 0, 0.95, 0));
+    const spike = texMat('hell', 'pillar', { color: 0xd8b0a8, flat: 0x5a1c12, uv: 'mesh', repeat: [1, 1] });
+    g.add(part(GEO.cone, spike, 0.18, 0.6, 0.18, 0.2, 2.1, 0));
+    g.add(part(GEO.cone, spike, 0.15, 0.5, 0.15, -0.2, 2.0, 0.1));
   } else {
-    g.add(part(GEO.box, toonC(0x9a7e5c), 0.75, 1.8, 0.75, 0, 0.9, 0));
-    g.add(part(GEO.box, toonC(0xb89a74), 0.9, 0.18, 0.9, 0, 1.85, 0));
+    g.add(part(GEO.box, texMat('cellar', 'pillar', { flat: 0x9a7e5c }), 0.75, 1.8, 0.75, 0, 0.9, 0));
+    g.add(part(GEO.box, texMat('cellar', 'cap', { flat: 0xb89a74 }), 0.9, 0.18, 0.9, 0, 1.85, 0));
   }
   g.position.set(x, 0, y);
   return g;
 }
-function makeTorch() {
+export function makeTorch() {
   const g = new THREE.Group();
-  g.add(part(GEO.cyl, toonC(0x4a3020), 0.05, 0.4, 0.05, 0, 0, 0, false));
+  g.add(part(GEO.cyl, texMat('town', 'bark', { color: 0x9a8070, flat: 0x4a3020, uv: 'mesh', repeat: [0.5, 0.5] }), 0.05, 0.4, 0.05, 0, 0, 0, false));
   const f = new THREE.Mesh(GEO.cone, basicC(0xffa030)); f.scale.set(0.12, 0.3, 0.12); f.position.y = 0.32; g.add(f);
   const f2 = new THREE.Mesh(GEO.cone, basicC(0xfff0a0)); f2.scale.set(0.06, 0.18, 0.06); f2.position.y = 0.3; g.add(f2);
   g.userData.flame = f;
   return g;
 }
 function makeCrate(x, y) {
-  const g = part(GEO.box, toonC(0x8a5a30), 0.7, 0.7, 0.7, x + 0.35, 0.35, y + 0.35);
+  const g = part(GEO.box, texMat('props', 'crate', { flat: 0x8a5a30, uv: 'mesh' }), 0.7, 0.7, 0.7, x + 0.35, 0.35, y + 0.35);
   g.rotation.y = rand(-0.3, 0.3); return g;
 }
-function makeBarrel(x, y) { return part(GEO.cyl, toonC(0x7a4a26), 0.32, 0.8, 0.32, x + 0.4, 0.4, y + 0.4); }
-function makeBrazier(gold) {
+function makeBarrel(x, y) { return part(GEO.cyl, texMat('props', 'barrel', { flat: 0x7a4a26, uv: 'mesh', repeat: [2, 1] }), 0.32, 0.8, 0.32, x + 0.4, 0.4, y + 0.4); }
+export function makeBrazier(gold) {
   const g = new THREE.Group();
   g.add(part(GEO.cyl, toonC(gold ? 0xe8c050 : 0x2a2020), 0.3, 0.7, 0.3, 0, 0.35, 0));
   const f = new THREE.Mesh(GEO.cone, basicC(gold ? 0xfff0b0 : 0xff5a10)); f.scale.set(0.25, 0.55, 0.25); f.position.y = 0.95; g.add(f);
@@ -450,15 +470,19 @@ function makeBrazier(gold) {
 function makeStairs(biome) {
   const g = new THREE.Group();
   const hole = new THREE.Mesh(GEO.plane, basicC(0x000000)); hole.scale.set(2.2, 1, 2.2); hole.position.y = 0.015; g.add(hole);
+  const flat = biome.id === 'hell' ? 0x4a1c14 : 0x8a7050;
+  const step = biome.id === 'heaven'
+    ? texMat('heaven', 'floor', { color: 0xd8d0c0, flat, scale: 0.5 })
+    : texMat(biome.tex?.set ?? biome.id, 'cap', { color: 0xc8c0b8, flat, scale: 0.6 });
   for (let i = 0; i < 4; i++) {
-    const s = part(GEO.box, toonC(biome.id === 'hell' ? 0x4a1c14 : 0x8a7050), 2.0, 0.12, 0.45, 0, -0.06 - i * 0.18, -0.8 + i * 0.45, false);
+    const s = part(GEO.box, step, 2.0, 0.12, 0.45, 0, -0.06 - i * 0.18, -0.8 + i * 0.45, false);
     g.add(s);
   }
   const glow = new THREE.Mesh(GEO.ring, basicC(biome.accent, 0.8, true)); glow.scale.setScalar(1.5); glow.position.y = 0.03; g.add(glow);
   g.userData.glow = glow;
   return g;
 }
-function makePortal(biome) {
+export function makePortal(biome) {
   const g = new THREE.Group();
   const col = biome.id === 'heaven' ? 0xffe27a : 0xff8a3a;
   const ring = new THREE.Mesh(GEO.torus, basicC(col)); ring.scale.setScalar(1.0); ring.position.y = 1.2; g.add(ring);
