@@ -157,16 +157,16 @@ export function setHeroWeapons() {
 }
 
 // ---------------------------------------------------------------- experience
-// every named elite of the run so far is slain (the level-4 gate and the Archon's reward)
+// every named elite of the run so far is slain (the top-level gate and the Archon's reward)
 export const isThorough = () => (G.run?.eliteTotal || 0) > 0 && (G.run.elites || 0) >= G.run.eliteTotal;
 export function gainXp(n) {
   const p = G.player;
   if (!p || p.dead || p.lvl >= MAX_CHAR_LEVEL) return;
   p.xp += Math.round(n);
-  // level 4 is held back until every named elite has fallen (the XP is kept and comes through then)
+  // the top level is held back until every named elite has fallen (the XP is kept and comes through then)
   const top = MAX_CHAR_LEVEL - (isThorough() ? 0 : 1);
   if (top < MAX_CHAR_LEVEL && p.lvl + p.levelUps >= top && p.xp >= XP_TABLE[top] && !G.run.gateToast) {
-    G.run.gateToast = true; toast('Your power stalls. Slay every named elite to reach level 4.', 'boss');
+    G.run.gateToast = true; toast(`Your power stalls. Slay every named elite to reach level ${MAX_CHAR_LEVEL}.`, 'boss');
   }
   while (p.lvl + p.levelUps < top && p.xp >= XP_TABLE[p.lvl + p.levelUps]) {
     p.levelUps++;
@@ -1468,7 +1468,7 @@ export function updateDoors(dt) {
 //   sanctum gone dark but for a few pools of light, lunges, vanishes into the dark, and the halo's fingers
 //   lie on the floor as grasping hands. In death the mask reforms and it says: "Thank you."
 export const BOSS = {
-  hp: 3900,            // form 1 life on Normal (times the tier's bossHp); was 2600 before the threat shift
+  hp: 4300,            // form 1 life on Normal (times the tier's bossHp); 2600 before the threat shift, 3900 before eight levels
   dmg: 1.18,           // all Archon damage; follows depth 8's foes (enemyDmgMul at threat 10 vs 8)
   unboundHp: 0.6,      // form 2 life as a fraction of form 1
   transform: 4.2,      // seconds of the Seraphfall

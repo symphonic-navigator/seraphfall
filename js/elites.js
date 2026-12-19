@@ -54,7 +54,7 @@ const NAMES = {
 // Called once per depth after the regular enemies are placed.
 export function spawnElites(map) {
   const used = new Set();
-  const count = () => { G.run.eliteTotal = (G.run.eliteTotal || 0) + 1; }; // run-wide, for the level-4 gate
+  const count = () => { G.run.eliteTotal = (G.run.eliteTotal || 0) + 1; }; // run-wide, for the top-level gate
   for (const r of map.rooms) if (r.side) {
     const pos = randomRoomSpot(r, 1.5) || { x: r.cx - 0.5, z: r.cy - 0.5 };
     makeElite(pos.x, pos.z, r, map.L, used); count();
@@ -203,7 +203,7 @@ export function onEliteDeath(e) {
   dmgNum({ x: e.pos.x, z: e.pos.z }, 'Slain!', '#d8a0ff', true);
   toast(`${e.name} has fallen`, 'gold');
   if (isThorough()) {
-    setTimeout(() => toast(p.lvl + p.levelUps < MAX_CHAR_LEVEL ? 'Every elite so far has fallen. Level 4 is within reach.' : 'Every elite so far has fallen.', 'gold'), 1200);
-    gainXp(0); // a held-back level 4 comes through now
+    setTimeout(() => toast(p.lvl + p.levelUps < MAX_CHAR_LEVEL ? `Every elite so far has fallen. Level ${MAX_CHAR_LEVEL} is within reach.` : 'Every elite so far has fallen.', 'gold'), 1200);
+    gainXp(0); // a held-back top level comes through now
   }
 }
