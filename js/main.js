@@ -10,7 +10,7 @@ import { updateBranches } from './branches.js';
 import { updateBreakables, registerBreakable } from './breakables.js';
 import { updateElites, makeElite } from './elites.js';
 import { loadAssets } from './assets.js';
-import { loadRigs } from './rigged.js';
+import { loadRigs, RIGGED_SKINS } from './rigged.js';
 import { initLighting, updateLighting, lightingInfo, LIGHT } from './lighting.js';
 import { initWisp, updateWisp, callWisp, wispInfo } from './wisp.js';
 import { initPerf, updatePerf, setPerfOverlay, perfOverlayOn, toggleShadows } from './perf.js';
@@ -648,6 +648,7 @@ const DBG_ROWS = [
   { label: () => `Difficulty  ◀ ${DIFFICULTIES[dbg.diff].name} ▶  (reloads depth)`, run: () => { closeDebug(); setDifficulty(dbg.diff); unlockTier(dbg.diff); diffI = dbg.diff; loadLevel(G.level); }, lr: 'diff' },
   { label: () => 'Slay all elites (thorough run, opens level 4)', run: () => { window.__dbg.thorough(); toast('Every named elite counts as slain', 'gold'); } },
   { label: () => 'Wound the Archon (to 1 life in this form)', run: () => { if (G.boss && !G.boss.dead) G.boss.hp = 1; } },
+  { label: () => 'Monster showcase: every rigged enemy, standing still', run: () => { closeDebug(); window.__dbg.zoo(); } },
   { label: () => 'Close', run: () => closeDebug() },
 ];
 function renderDebug() {
@@ -712,6 +713,10 @@ window.__dbg = {
   LIGHT,
   sky: (kind = 'wing') => forceShadow(kind), // hell: summon a giant shadow ('chain' | 'wing')
   // a rigged skeleton (rigged.js) next to the player; passive = it stands still for a look
+  // any rigged monster next to the player: __dbg.monster('hell', 'warrior'); passive = it stands still
+  monster: (biome = G.biome.id, type = 'warrior', passive = false, dx = 2.5, dz = 0) => { const p = G.player.pos; const room = G.map.rooms[roomAt(p.x, p.z)] || null; const e = spawnEnemy(type, p.x + dx, p.z + dz, room, biome, G.level); e.active = !passive; if (passive) e.leash = 0.01; return e; },
+  // every rigged monster in a half circle around the player, standing still
+  zoo: () => Object.entries(RIGGED_SKINS).flatMap(([b, m]) => Object.keys(m).map((t) => [b, t])).map(([b, t], i, all) => { const a = Math.PI * (0.15 + 0.7 * i / Math.max(1, all.length - 1)); return window.__dbg.monster(b, t, true, Math.cos(a) * 3.2, -Math.sin(a) * 3.2); }),
   skeleton: (passive = false) => { const p = G.player.pos; const room = G.map.rooms[roomAt(p.x, p.z)] || null; const e = spawnEnemy('warrior', p.x + 2.5, p.z, room, 'cellar', G.level); e.active = !passive; if (passive) e.leash = 0.01; return e; },
   // a ring of crates and barrels around the player to smash (breakables.js)
   crates: (n = 6) => {
@@ -741,4 +746,6 @@ window.__dbg = {
 };
 
 // props are optional: start after they load, or after 12 s with procedural fallbacks
-Promise.race([Promise.all([loadAssets(), loadRigs()]), new Promise((r) => setTimeout(r, 12000))]).then(init);
+const firstRigs = (n) => n.endsWith('_cellar');
+Promise.race([Promise.all([loadAssets(), loadRigs(undefined, firstRigs)]), new Promise((r) => setTimeout(r, 12000))]).then(init);
+loadRigs(undefined, (n) => !firstRigs(n)); // hell and heaven monsters load in the background

@@ -15,10 +15,19 @@ import { parseGlb } from './assets.js';
 // walk clip's ground speed at timeScale 1 (units/s), where a guardian's crown sits on the head bone.
 export const RIGS = {
   skeleton_cellar: { height: 2.0, hitAt: 14 / 30, walkSpeed: 2.6, headBone: /spine\.?006$/, crown: [0, 0.27, 0.01, 1.5] },
+  bone_mage_cellar: { height: 2.0, hitAt: 14 / 30, walkSpeed: 2.5, headBone: /spine\.?006$/, crown: [0, 0.31, 0, 1.5] },
+  demon_hell: { height: 2.3, hitAt: 14 / 30, walkSpeed: 2.6, headBone: /spine\.?006$/, crown: [0, 0.34, 0, 1.8] },
+  seraph_heaven: { height: 2.3, hitAt: 14 / 30, walkSpeed: 2.8, headBone: /spine\.?006$/, crown: [0, 0.42, 0.01, 1.5] },
+  // Tripo dropped the orb that floats over the oracle's left palm in the concept: a glowing sphere on the hand bone
+  oracle_heaven: { height: 2.3, hitAt: 14 / 30, walkSpeed: 2.4, headBone: /spine\.?006$/, crown: [0, 0.5, 0, 1.5],
+    orb: { bone: /hand\.L$/, at: [0, 0.16, -0.06], r: 0.075, color: 0xe27aff } },
+  imp_hell: { height: 1.4, hitAt: 14 / 30, walkSpeed: 1.4, headBone: /spine\.?006$/, crown: [0, 0.33, 0, 1.3] },
 };
 // biome -> archetype -> rig
 export const RIGGED_SKINS = {
-  cellar: { warrior: 'skeleton_cellar' },
+  cellar: { warrior: 'skeleton_cellar', caster: 'bone_mage_cellar' },
+  hell: { warrior: 'demon_hell', caster: 'imp_hell' },
+  heaven: { warrior: 'seraph_heaven', caster: 'oracle_heaven' },
 };
 export const riggedFor = (biome, type) => {
   const n = RIGGED_SKINS[biome]?.[type];
@@ -71,15 +80,25 @@ function prep(name, gltf) {
   templates.set(name, { scene, k, clips });
 }
 
-export function loadRigs(base = 'assets/models/') {
+// `which` picks the rigs to load (the game waits only for the cellar's, the rest stream in behind).
+export function loadRigs(base = 'assets/models/', which = () => true) {
   const loader = new GLTFLoader();
-  return Promise.all(Object.keys(RIGS).map((n) => fetch(`${base}${n}.json`)
+  return Promise.all(Object.keys(RIGS).filter(which).map((n) => fetch(`${base}${n}.json`)
     .then((r) => r.json())
     .then((j) => parseGlb(loader, Uint8Array.from(atob(j.data), (c) => c.charCodeAt(0)).buffer, true))
     .then((g) => prep(n, g))
     .catch((e) => console.warn(`rig ${n} not loaded:`, e))));
 }
 
+const orbGeo = new THREE.SphereGeometry(1, 16, 12);
+const orbMats = new Map();
+const orbMat = (c, halo = false) => {
+  const k = `${c}|${halo}`;
+  if (!orbMats.has(k)) orbMats.set(k, new THREE.MeshBasicMaterial(halo
+    ? { color: c, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false }
+    : { color: new THREE.Color(c).lerp(new THREE.Color(0xffffff), 0.45) }));
+  return orbMats.get(k);
+};
 const tintCache = new Map();
 // Same shape as makeEnemyModel()'s result, plus `rig`. `tint` (e.g. the keybearer's gold) recolours.
 export function makeRiggedModel(name, tint = null) {
@@ -89,9 +108,10 @@ export function makeRiggedModel(name, tint = null) {
   const inst = SkeletonUtils.clone(t.scene);
   inst.scale.setScalar(t.k);
   body.add(inst);
-  let head = null;
+  let head = null, orbBone = null;
   inst.traverse((o) => {
     if (o.isBone && cfg.headBone.test(o.name)) head = o;
+    if (o.isBone && cfg.orb?.bone.test(o.name)) orbBone = o;
     if (tint != null && o.isSkinnedMesh && !o.userData.hull) {
       const key = `${o.material.uuid}|${tint}`;
       if (!tintCache.has(key)) {
@@ -103,6 +123,12 @@ export function makeRiggedModel(name, tint = null) {
       o.material = tintCache.get(key);
     }
   });
+  if (orbBone) { // in bone space (metres of the rig; the instance scale applies on top)
+    const o = cfg.orb, orb = new THREE.Mesh(orbGeo, orbMat(o.color));
+    orb.position.set(...o.at); orb.scale.setScalar(o.r);
+    const glow = new THREE.Mesh(orbGeo, orbMat(o.color, true)); glow.scale.setScalar(1.8); orb.add(glow);
+    orbBone.add(orb);
+  }
   const mixer = new THREE.AnimationMixer(inst);
   const actions = {};
   for (const [n, clip] of Object.entries(t.clips)) {

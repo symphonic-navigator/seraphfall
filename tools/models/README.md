@@ -38,6 +38,31 @@ Decided in `docs/adr/0006-rigged-monsters.md`. The Skeleton (`rigs/skeleton_cell
 7. **In the game**: add the rig to `RIGS` in `js/rigged.js` (height, blow time, walk speed, crown on the head bone) and
    map it in `RIGGED_SKINS` (biome, archetype). Check it with `__dbg.skeleton(true)`-style spawns.
 
+### Lessons from the second batch (Bone Mage, Demon, Imp, Seraph, Oracle)
+
+Five monsters were rigged in parallel, one agent each. What came up:
+
+- **Asymmetric meshes:** the left-side landmarks are mirrored, but a `.R` entry listed after its `.L` entry overrides
+  the mirror. Give every `.R` bone explicitly when the body stands off-centre (a staff or an orb skews the bounding
+  box) or one foot is ahead of the other. The spine then runs at the body's real x.
+- **Voxel size is fragile:** heat weighting fails outright ("0 of N verts weighted") at some voxel sizes and works at
+  neighbouring ones (Bone Mage: fails at 0.010/0.012/0.013/0.015/0.016, works at 0.011/0.014/0.018). If the proxy line
+  says 0 weighted, try the next size. Over 60k proxy polygons the mesh is decimated, which can also break it.
+- **Cloth needs pinning:** heat weights inside capes, robes and wide sleeves go chaotic (cloth follows the nearest
+  hand). Pin cloth with many small rigid capsules on `DEF-spine` / the chest bones that stay ~0.1 m clear of limb
+  bones; leave cloth between the legs to the heat weights, or the knees punch through it. Sleeve tips go rigid on the
+  upper arm's second segment (`DEF-upper_arm.L.001`).
+- **Wings, halos, mitres, ears:** rigid on the chest (`DEF-spine.003`) or head (`DEF-spine.006`); wings took 24
+  capsules, one per side every 15 cm.
+- **Tripo sometimes detaches what is held:** the Demon's cleaver blade came out as a loose island behind the hip, so
+  `rigs/demon_hell_fix_blade.py` moves it into the fist before rigging (run it on the raw GLB, then `rig.sh` on its
+  output with `import_rotate_z: 0`). The Oracle's floating orb was dropped entirely; the game adds a glowing sphere on
+  the hand bone instead (`orb` in `RIGS`).
+- **`anim.attack`:** `"chop"` (default, overhead blow with the right hand) or `"cast"` (the left hand draws back over
+  the shoulder and throws; the right hand with a staff lifts along). The release frame is the same frame 14.
+- **Check with numbers, not only the sheet:** an edge-stretch script on the `.blend` (longest edge per clip frame
+  against the rest pose) finds spikes the 7-frame sheet hides.
+
 ### How the rigging works (and why)
 
 - **Rigify basic human**, generated as usual, then the DEF bones' B-Bone segments are set to 1 (glTF has no bendy
@@ -57,4 +82,5 @@ Decided in `docs/adr/0006-rigged-monsters.md`. The Skeleton (`rigs/skeleton_cell
 
 ### Cost of one monster
 
-About 13.5 Higgsfield credits (two concepts 1.5, one Tripo mesh 12). The Skeleton cost exactly that.
+About 13.5 Higgsfield credits (two concepts 1.5, one Tripo mesh 12). The Skeleton cost exactly that, and so did each of
+the five monsters of the second batch (67.5 credits in all).

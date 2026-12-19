@@ -1,0 +1,1122 @@
+{
+  "name": "seraph_heaven",
+  "comment": "Corrupted Seraph (heaven biome, warrior archetype): fallen angel in tarnished gold and violet plate, cracked porcelain mask, broken floating halo, two large dark wings, long gold sword in the right hand. Landmarks in metres after normalisation: height 2.1 including the halo (body 1.97), feet on z=0, facing -Y, character's left = +X. Only the left side is given; the right side is mirrored. The right foot stands about 0.1 m further back than the left; the foot landmarks split the difference.",
+  "source": {
+    "concept": "Higgsfield seedream_5_5 job 4bb34eca-7a64-424c-a1a1-86dc13f0cb0a (seraph_heaven_concept.jpg)",
+    "mesh": "Higgsfield tripo_h3_1_image_to_3d job 464198f4-1f76-42a0-bc70-52def13ec41b, face_limit 20000, texture_quality detailed",
+    "cost_credits": 13.5
+  },
+  "import_rotate_z": -90,
+  "height": 2.1,
+  "bones": {
+    "spine": [
+      [
+        0,
+        -0.02,
+        1.05
+      ],
+      [
+        0,
+        -0.02,
+        1.17
+      ]
+    ],
+    "spine.001": [
+      null,
+      [
+        0,
+        -0.02,
+        1.31
+      ]
+    ],
+    "spine.002": [
+      null,
+      [
+        0,
+        -0.03,
+        1.45
+      ]
+    ],
+    "spine.003": [
+      null,
+      [
+        0,
+        -0.03,
+        1.59
+      ]
+    ],
+    "spine.004": [
+      null,
+      [
+        0,
+        -0.03,
+        1.65
+      ]
+    ],
+    "spine.005": [
+      null,
+      [
+        0,
+        -0.03,
+        1.71
+      ]
+    ],
+    "spine.006": [
+      null,
+      [
+        0,
+        -0.02,
+        1.97
+      ]
+    ],
+    "shoulder.L": [
+      [
+        0.04,
+        -0.03,
+        1.57
+      ],
+      [
+        0.23,
+        -0.01,
+        1.56
+      ]
+    ],
+    "upper_arm.L": [
+      [
+        0.28,
+        0.01,
+        1.52
+      ],
+      [
+        0.42,
+        -0.02,
+        1.21
+      ]
+    ],
+    "forearm.L": [
+      null,
+      [
+        0.5,
+        -0.05,
+        1.1
+      ]
+    ],
+    "hand.L": [
+      null,
+      [
+        0.565,
+        -0.08,
+        0.96
+      ]
+    ],
+    "breast.L": [
+      [
+        0.11,
+        -0.05,
+        1.38
+      ],
+      [
+        0.11,
+        -0.18,
+        1.38
+      ]
+    ],
+    "pelvis.L": [
+      [
+        0,
+        -0.02,
+        1.05
+      ],
+      [
+        0.12,
+        -0.1,
+        1.12
+      ]
+    ],
+    "thigh.L": [
+      [
+        0.13,
+        -0.01,
+        1.0
+      ],
+      [
+        0.15,
+        -0.03,
+        0.58
+      ]
+    ],
+    "shin.L": [
+      null,
+      [
+        0.18,
+        0.02,
+        0.12
+      ]
+    ],
+    "foot.L": [
+      null,
+      [
+        0.2,
+        -0.08,
+        0.03
+      ]
+    ],
+    "toe.L": [
+      null,
+      [
+        0.21,
+        -0.17,
+        0.02
+      ]
+    ],
+    "heel.02.L": [
+      [
+        0.13,
+        0.08,
+        0.0
+      ],
+      [
+        0.27,
+        0.08,
+        0.0
+      ]
+    ]
+  },
+  "rigid": [
+    {
+      "comment": "wings: a curved feathered plate behind the body, covered by horizontal capsules every 0.15 m (one per side and band, fitted to the feather vertices); all bound to the upper chest so arms and legs never drag feathers. This one: left wing z 0.35",
+      "bone": "DEF-spine.003",
+      "a": [
+        0.62,
+        0.499,
+        0.355
+      ],
+      "b": [
+        0.663,
+        0.491,
+        0.355
+      ],
+      "radius": 0.09
+    },
+    {
+      "comment": "right wing z 0.35",
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.666,
+        0.49,
+        0.355
+      ],
+      "b": [
+        -0.622,
+        0.497,
+        0.355
+      ],
+      "radius": 0.09
+    },
+    {
+      "comment": "left wing z 0.51",
+      "bone": "DEF-spine.003",
+      "a": [
+        0.557,
+        0.495,
+        0.505
+      ],
+      "b": [
+        0.693,
+        0.479,
+        0.505
+      ],
+      "radius": 0.09
+    },
+    {
+      "comment": "right wing z 0.51",
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.696,
+        0.481,
+        0.505
+      ],
+      "b": [
+        -0.566,
+        0.494,
+        0.505
+      ],
+      "radius": 0.09
+    },
+    {
+      "comment": "left wing z 0.66",
+      "bone": "DEF-spine.003",
+      "a": [
+        0.527,
+        0.485,
+        0.655
+      ],
+      "b": [
+        0.727,
+        0.466,
+        0.655
+      ],
+      "radius": 0.09
+    },
+    {
+      "comment": "right wing z 0.66",
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.729,
+        0.468,
+        0.655
+      ],
+      "b": [
+        -0.53,
+        0.485,
+        0.655
+      ],
+      "radius": 0.09
+    },
+    {
+      "comment": "left wing z 0.81",
+      "bone": "DEF-spine.003",
+      "a": [
+        0.46,
+        0.476,
+        0.805
+      ],
+      "b": [
+        0.734,
+        0.448,
+        0.805
+      ],
+      "radius": 0.095
+    },
+    {
+      "comment": "right wing z 0.81",
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.733,
+        0.45,
+        0.805
+      ],
+      "b": [
+        -0.465,
+        0.476,
+        0.805
+      ],
+      "radius": 0.09
+    },
+    {
+      "comment": "left wing z 0.95",
+      "bone": "DEF-spine.003",
+      "a": [
+        0.395,
+        0.459,
+        0.955
+      ],
+      "b": [
+        0.785,
+        0.435,
+        0.955
+      ],
+      "radius": 0.09
+    },
+    {
+      "comment": "right wing z 0.95",
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.783,
+        0.435,
+        0.955
+      ],
+      "b": [
+        -0.402,
+        0.457,
+        0.955
+      ],
+      "radius": 0.09
+    },
+    {
+      "comment": "left wing z 1.10",
+      "bone": "DEF-spine.003",
+      "a": [
+        0.363,
+        0.435,
+        1.105
+      ],
+      "b": [
+        0.754,
+        0.425,
+        1.105
+      ],
+      "radius": 0.09
+    },
+    {
+      "comment": "right wing z 1.10",
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.761,
+        0.423,
+        1.105
+      ],
+      "b": [
+        -0.341,
+        0.432,
+        1.105
+      ],
+      "radius": 0.092
+    },
+    {
+      "comment": "left wing z 1.25",
+      "bone": "DEF-spine.003",
+      "a": [
+        0.239,
+        0.394,
+        1.255
+      ],
+      "b": [
+        0.764,
+        0.402,
+        1.255
+      ],
+      "radius": 0.09
+    },
+    {
+      "comment": "right wing z 1.25",
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.771,
+        0.404,
+        1.255
+      ],
+      "b": [
+        -0.247,
+        0.396,
+        1.255
+      ],
+      "radius": 0.094
+    },
+    {
+      "comment": "left wing z 1.41",
+      "bone": "DEF-spine.003",
+      "a": [
+        0.097,
+        0.259,
+        1.405
+      ],
+      "b": [
+        0.713,
+        0.411,
+        1.405
+      ],
+      "radius": 0.15
+    },
+    {
+      "comment": "right wing z 1.41",
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.713,
+        0.418,
+        1.405
+      ],
+      "b": [
+        -0.075,
+        0.226,
+        1.405
+      ],
+      "radius": 0.15
+    },
+    {
+      "comment": "left wing z 1.55",
+      "bone": "DEF-spine.003",
+      "a": [
+        0.024,
+        0.205,
+        1.555
+      ],
+      "b": [
+        0.693,
+        0.358,
+        1.555
+      ],
+      "radius": 0.136
+    },
+    {
+      "comment": "right wing z 1.55",
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.693,
+        0.354,
+        1.555
+      ],
+      "b": [
+        -0.036,
+        0.199,
+        1.555
+      ],
+      "radius": 0.138
+    },
+    {
+      "comment": "left wing z 1.71",
+      "bone": "DEF-spine.003",
+      "a": [
+        0.2,
+        0.212,
+        1.705
+      ],
+      "b": [
+        0.629,
+        0.288,
+        1.705
+      ],
+      "radius": 0.136
+    },
+    {
+      "comment": "right wing z 1.71",
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.634,
+        0.29,
+        1.705
+      ],
+      "b": [
+        -0.192,
+        0.213,
+        1.705
+      ],
+      "radius": 0.141
+    },
+    {
+      "comment": "left wing z 1.85",
+      "bone": "DEF-spine.003",
+      "a": [
+        0.265,
+        0.201,
+        1.855
+      ],
+      "b": [
+        0.563,
+        0.243,
+        1.855
+      ],
+      "radius": 0.12
+    },
+    {
+      "comment": "right wing z 1.85",
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.572,
+        0.245,
+        1.855
+      ],
+      "b": [
+        -0.265,
+        0.201,
+        1.855
+      ],
+      "radius": 0.122
+    },
+    {
+      "comment": "left wing z 2.00",
+      "bone": "DEF-spine.003",
+      "a": [
+        0.268,
+        0.173,
+        2.005
+      ],
+      "b": [
+        0.449,
+        0.197,
+        2.005
+      ],
+      "radius": 0.096
+    },
+    {
+      "comment": "right wing z 2.00",
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.462,
+        0.198,
+        2.005
+      ],
+      "b": [
+        -0.275,
+        0.171,
+        2.005
+      ],
+      "radius": 0.091
+    },
+    {
+      "comment": "robe and back cape (the cloth tube around the legs, not the legs themselves): bone heat gave much of it to the hands and arms, which hang right beside it, so a raised arm dragged sheets of cloth and left spikes; bound to the hips instead. Capsules picked greedily (scratch script against the raw heat weights) to cover the cloth and every non-arm vertex the heat solve gave to an arm, staying >=0.095 m from the leg and arm bones. The front panel between the legs is left to the heat weights (pelvis and thighs), so the knees do not punch through it; the last small ones each catch a stray vertex. This one z 0.45-0.85",
+      "bone": "DEF-spine",
+      "a": [
+        -0.1,
+        0.2,
+        0.45
+      ],
+      "b": [
+        -0.1,
+        0.2,
+        0.85
+      ],
+      "radius": 0.12
+    },
+    {
+      "comment": "robe z 0.30-0.30",
+      "bone": "DEF-spine",
+      "a": [
+        -0.343,
+        0.2,
+        0.3
+      ],
+      "b": [
+        0.318,
+        0.2,
+        0.3
+      ],
+      "radius": 0.106
+    },
+    {
+      "comment": "robe z 0.25-0.65",
+      "bone": "DEF-spine",
+      "a": [
+        0.4,
+        0.05,
+        0.25
+      ],
+      "b": [
+        0.4,
+        0.05,
+        0.65
+      ],
+      "radius": 0.12
+    },
+    {
+      "comment": "robe z 0.75-1.15",
+      "bone": "DEF-spine",
+      "a": [
+        0.0,
+        0.15,
+        0.75
+      ],
+      "b": [
+        0.0,
+        0.15,
+        1.15
+      ],
+      "radius": 0.11
+    },
+    {
+      "comment": "robe z 0.60-1.00",
+      "bone": "DEF-spine",
+      "a": [
+        0.3,
+        0.15,
+        0.6
+      ],
+      "b": [
+        0.3,
+        0.15,
+        1.0
+      ],
+      "radius": 0.12
+    },
+    {
+      "comment": "robe z 0.45-0.85",
+      "bone": "DEF-spine",
+      "a": [
+        -0.25,
+        0.3,
+        0.45
+      ],
+      "b": [
+        -0.25,
+        0.3,
+        0.85
+      ],
+      "radius": 0.12
+    },
+    {
+      "comment": "robe z 0.45-0.45",
+      "bone": "DEF-spine",
+      "a": [
+        0.151,
+        0.3,
+        0.45
+      ],
+      "b": [
+        0.496,
+        0.3,
+        0.45
+      ],
+      "radius": 0.12
+    },
+    {
+      "comment": "robe z 0.35-0.75",
+      "bone": "DEF-spine",
+      "a": [
+        -0.3,
+        0.15,
+        0.35
+      ],
+      "b": [
+        -0.3,
+        0.15,
+        0.75
+      ],
+      "radius": 0.12
+    },
+    {
+      "comment": "robe z 0.30-0.70",
+      "bone": "DEF-spine",
+      "a": [
+        0.35,
+        -0.1,
+        0.3
+      ],
+      "b": [
+        0.35,
+        -0.1,
+        0.7
+      ],
+      "radius": 0.114
+    },
+    {
+      "comment": "robe z 0.50-0.90",
+      "bone": "DEF-spine",
+      "a": [
+        0.1,
+        0.2,
+        0.5
+      ],
+      "b": [
+        0.1,
+        0.2,
+        0.9
+      ],
+      "radius": 0.12
+    },
+    {
+      "comment": "robe z 0.25-0.65",
+      "bone": "DEF-spine",
+      "a": [
+        0.45,
+        0.15,
+        0.25
+      ],
+      "b": [
+        0.45,
+        0.15,
+        0.65
+      ],
+      "radius": 0.12
+    },
+    {
+      "comment": "robe z 0.65-1.05",
+      "bone": "DEF-spine",
+      "a": [
+        0.3,
+        -0.15,
+        0.65
+      ],
+      "b": [
+        0.3,
+        -0.15,
+        1.05
+      ],
+      "radius": 0.1
+    },
+    {
+      "comment": "robe z 0.65-1.05",
+      "bone": "DEF-spine",
+      "a": [
+        -0.15,
+        0.2,
+        0.65
+      ],
+      "b": [
+        -0.15,
+        0.2,
+        1.05
+      ],
+      "radius": 0.11
+    },
+    {
+      "comment": "robe z 1.20-1.20",
+      "bone": "DEF-spine",
+      "a": [
+        0.114,
+        0.1,
+        1.2
+      ],
+      "b": [
+        0.173,
+        0.1,
+        1.2
+      ],
+      "radius": 0.12
+    },
+    {
+      "comment": "robe z 0.20-0.60",
+      "bone": "DEF-spine",
+      "a": [
+        0.0,
+        0.15,
+        0.2
+      ],
+      "b": [
+        0.0,
+        0.15,
+        0.6
+      ],
+      "radius": 0.12
+    },
+    {
+      "comment": "robe z 0.15-0.40",
+      "bone": "DEF-spine",
+      "a": [
+        -0.15,
+        0.3,
+        0.15
+      ],
+      "b": [
+        -0.15,
+        0.3,
+        0.4
+      ],
+      "radius": 0.12
+    },
+    {
+      "comment": "robe z 0.25-0.65",
+      "bone": "DEF-spine",
+      "a": [
+        0.3,
+        0.2,
+        0.25
+      ],
+      "b": [
+        0.3,
+        0.2,
+        0.65
+      ],
+      "radius": 0.12
+    },
+    {
+      "comment": "robe z 0.30-0.70",
+      "bone": "DEF-spine",
+      "a": [
+        -0.35,
+        0.05,
+        0.3
+      ],
+      "b": [
+        -0.35,
+        0.05,
+        0.7
+      ],
+      "radius": 0.114
+    },
+    {
+      "comment": "robe z 0.55-0.95",
+      "bone": "DEF-spine",
+      "a": [
+        -0.3,
+        0.25,
+        0.55
+      ],
+      "b": [
+        -0.3,
+        0.25,
+        0.95
+      ],
+      "radius": 0.12
+    },
+    {
+      "comment": "robe z 0.80-1.20",
+      "bone": "DEF-spine",
+      "a": [
+        -0.1,
+        0.2,
+        0.8
+      ],
+      "b": [
+        -0.1,
+        0.2,
+        1.2
+      ],
+      "radius": 0.112
+    },
+    {
+      "comment": "robe z 0.60-1.00",
+      "bone": "DEF-spine",
+      "a": [
+        0.3,
+        -0.05,
+        0.6
+      ],
+      "b": [
+        0.3,
+        -0.05,
+        1.0
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "robe z 0.80-1.20",
+      "bone": "DEF-spine",
+      "a": [
+        0.2,
+        0.2,
+        0.8
+      ],
+      "b": [
+        0.2,
+        0.2,
+        1.2
+      ],
+      "radius": 0.12
+    },
+    {
+      "comment": "robe z 0.55-0.95",
+      "bone": "DEF-spine",
+      "a": [
+        -0.25,
+        0.15,
+        0.55
+      ],
+      "b": [
+        -0.25,
+        0.15,
+        0.95
+      ],
+      "radius": 0.098
+    },
+    {
+      "comment": "robe z 0.90-1.30",
+      "bone": "DEF-spine",
+      "a": [
+        0.0,
+        -0.05,
+        0.9
+      ],
+      "b": [
+        0.0,
+        -0.05,
+        1.3
+      ],
+      "radius": 0.059
+    },
+    {
+      "comment": "stray cloth vertex at z 0.15",
+      "bone": "DEF-spine",
+      "a": [
+        0.424,
+        -0.041,
+        0.154
+      ],
+      "b": [
+        0.424,
+        -0.041,
+        0.158
+      ],
+      "radius": 0.06
+    },
+    {
+      "comment": "stray cloth vertex at z 0.31",
+      "bone": "DEF-spine",
+      "a": [
+        0.213,
+        0.325,
+        0.314
+      ],
+      "b": [
+        0.213,
+        0.325,
+        0.318
+      ],
+      "radius": 0.06
+    },
+    {
+      "comment": "stray cloth vertex at z 1.14",
+      "bone": "DEF-spine",
+      "a": [
+        -0.212,
+        0.228,
+        1.142
+      ],
+      "b": [
+        -0.212,
+        0.228,
+        1.146
+      ],
+      "radius": 0.043
+    },
+    {
+      "comment": "stray cloth vertex at z 1.26",
+      "bone": "DEF-spine",
+      "a": [
+        0.057,
+        0.198,
+        1.257
+      ],
+      "b": [
+        0.057,
+        0.198,
+        1.261
+      ],
+      "radius": 0.06
+    },
+    {
+      "comment": "stray cloth vertex at z 0.67",
+      "bone": "DEF-spine",
+      "a": [
+        0.264,
+        0.017,
+        0.673
+      ],
+      "b": [
+        0.264,
+        0.017,
+        0.677
+      ],
+      "radius": 0.06
+    },
+    {
+      "comment": "stray cloth vertex at z 1.08",
+      "bone": "DEF-spine",
+      "a": [
+        -0.263,
+        0.2,
+        1.081
+      ],
+      "b": [
+        -0.263,
+        0.2,
+        1.085
+      ],
+      "radius": 0.045
+    },
+    {
+      "comment": "stray cloth vertex at z 1.25",
+      "bone": "DEF-spine",
+      "a": [
+        -0.203,
+        0.213,
+        1.255
+      ],
+      "b": [
+        -0.203,
+        0.213,
+        1.259
+      ],
+      "radius": 0.06
+    },
+    {
+      "comment": "stray cloth vertex at z 0.72",
+      "bone": "DEF-spine",
+      "a": [
+        0.207,
+        0.069,
+        0.723
+      ],
+      "b": [
+        0.207,
+        0.069,
+        0.727
+      ],
+      "radius": 0.042
+    },
+    {
+      "comment": "stray cloth vertex at z 1.30",
+      "bone": "DEF-spine",
+      "a": [
+        -0.352,
+        0.133,
+        1.3
+      ],
+      "b": [
+        -0.352,
+        0.133,
+        1.304
+      ],
+      "radius": 0.041
+    },
+    {
+      "comment": "stray cloth vertex at z 0.73",
+      "bone": "DEF-spine",
+      "a": [
+        0.18,
+        0.101,
+        0.735
+      ],
+      "b": [
+        0.18,
+        0.101,
+        0.739
+      ],
+      "radius": 0.051
+    },
+    {
+      "comment": "stray cloth vertex at z 0.34",
+      "bone": "DEF-spine",
+      "a": [
+        0.292,
+        0.346,
+        0.336
+      ],
+      "b": [
+        0.292,
+        0.346,
+        0.34
+      ],
+      "radius": 0.06
+    },
+    {
+      "comment": "the gold sword (pommel beside the right hip to the tip, which points down, out and forward) follows the right hand rigidly",
+      "bone": "DEF-hand.R",
+      "a": [
+        -0.735,
+        -0.514,
+        0.368
+      ],
+      "b": [
+        -0.275,
+        0.098,
+        1.173
+      ],
+      "radius": 0.075
+    },
+    {
+      "comment": "the sword's cross-guard",
+      "bone": "DEF-hand.R",
+      "a": [
+        -0.465,
+        -0.075,
+        1.035
+      ],
+      "b": [
+        -0.32,
+        -0.03,
+        0.905
+      ],
+      "radius": 0.045
+    },
+    {
+      "comment": "the broken halo floating above the head (two pieces) follows the head; also takes the top of the mask, which is head anyway",
+      "bone": "DEF-spine.006",
+      "a": [
+        0.0,
+        -0.12,
+        2.03
+      ],
+      "b": [
+        0.0,
+        0.1,
+        2.03
+      ],
+      "radius": 0.2
+    }
+  ],
+  "voxel": 0.012,
+  "anim": {
+    "hunch": 8,
+    "attack": "chop"
+  }
+}

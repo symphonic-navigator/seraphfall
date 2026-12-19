@@ -1,0 +1,253 @@
+{
+  "name": "demon_hell",
+  "comment": "Hell Demon (warrior archetype). Landmarks in metres after normalisation: height 2.0, feet on z=0, facing -Y, character's left = +X. Only the left side is given; the right side is mirrored. The raw Tripo mesh had the cleaver blade as a loose island behind the right hip, not in the hand: rig from the fixed mesh (demon_hell_fix_blade.py output, already normalised and turned, so import_rotate_z 0), whose blade hangs from the right fist's grip forward-down. The body sits about 3 cm toward +X: spine x 0.02, limbs averaged over both sides.",
+  "source": {
+    "concept": "Higgsfield seedream_5_5 job 196c5f69-67e7-4494-84da-f9ca298546a4 (demon_hell_concept.jpg)",
+    "mesh": "Higgsfield tripo_h3_1_image_to_3d job 23b37f21-d6bc-448b-ac5b-5aa16a87e8b3, face_limit 20000, texture_quality detailed; blade island moved into the right hand and scaled 0.68 before rigging",
+    "cost_credits": 13.5
+  },
+  "import_rotate_z": 0,
+  "recentre_y": 0.3,
+  "height": 2.0,
+  "bones": {
+    "spine": [
+      [
+        0.02,
+        0.0,
+        0.98
+      ],
+      [
+        0.02,
+        0.0,
+        1.1
+      ]
+    ],
+    "spine.001": [
+      null,
+      [
+        0.02,
+        0.0,
+        1.23
+      ]
+    ],
+    "spine.002": [
+      null,
+      [
+        0.02,
+        0.0,
+        1.37
+      ]
+    ],
+    "spine.003": [
+      null,
+      [
+        0.02,
+        0.0,
+        1.5
+      ]
+    ],
+    "spine.004": [
+      null,
+      [
+        0.02,
+        -0.01,
+        1.57
+      ]
+    ],
+    "spine.005": [
+      null,
+      [
+        0.02,
+        -0.03,
+        1.63
+      ]
+    ],
+    "spine.006": [
+      null,
+      [
+        0.02,
+        -0.04,
+        1.93
+      ]
+    ],
+    "shoulder.L": [
+      [
+        0.06,
+        0.0,
+        1.52
+      ],
+      [
+        0.3,
+        0.05,
+        1.52
+      ]
+    ],
+    "upper_arm.L": [
+      [
+        0.36,
+        0.06,
+        1.47
+      ],
+      [
+        0.52,
+        0.08,
+        1.21
+      ]
+    ],
+    "forearm.L": [
+      null,
+      [
+        0.63,
+        0.03,
+        0.98
+      ]
+    ],
+    "hand.L": [
+      null,
+      [
+        0.72,
+        -0.04,
+        0.77
+      ]
+    ],
+    "breast.L": [
+      [
+        0.15,
+        -0.02,
+        1.38
+      ],
+      [
+        0.15,
+        -0.17,
+        1.38
+      ]
+    ],
+    "pelvis.L": [
+      [
+        0.02,
+        0.0,
+        0.98
+      ],
+      [
+        0.16,
+        -0.08,
+        1.05
+      ]
+    ],
+    "thigh.L": [
+      [
+        0.17,
+        -0.02,
+        0.92
+      ],
+      [
+        0.18,
+        -0.05,
+        0.48
+      ]
+    ],
+    "shin.L": [
+      null,
+      [
+        0.25,
+        0.15,
+        0.2
+      ]
+    ],
+    "foot.L": [
+      null,
+      [
+        0.28,
+        0.0,
+        0.04
+      ]
+    ],
+    "toe.L": [
+      null,
+      [
+        0.29,
+        -0.06,
+        0.03
+      ]
+    ],
+    "heel.02.L": [
+      [
+        0.2,
+        0.16,
+        0.0
+      ],
+      [
+        0.36,
+        0.16,
+        0.0
+      ]
+    ]
+  },
+  "rigid": [
+    {
+      "comment": "the cleaver blade (hilt at the grip stub to the tip) follows the right hand rigidly",
+      "bone": "DEF-hand.R",
+      "a": [
+        -0.737,
+        -0.323,
+        0.74
+      ],
+      "b": [
+        -0.784,
+        -0.978,
+        0.075
+      ],
+      "radius": 0.12
+    },
+    {
+      "comment": "the grip stub from the fist to the blade's hilt",
+      "bone": "DEF-hand.R",
+      "a": [
+        -0.67,
+        -0.07,
+        0.84
+      ],
+      "b": [
+        -0.737,
+        -0.323,
+        0.74
+      ],
+      "radius": 0.07
+    },
+    {
+      "comment": "a few skirt/thigh vertices the weight transfer gave to the left hand (they stretched into a spike from hip to hand): bind them to the left thigh",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.35,
+        -0.03,
+        0.6
+      ],
+      "b": [
+        0.35,
+        -0.03,
+        0.64
+      ],
+      "radius": 0.04
+    },
+    {
+      "comment": "the front loincloth and skull-belt tassets hang between the legs: bind them to the hips so the leg swing does not tear them",
+      "bone": "DEF-spine",
+      "a": [
+        0.02,
+        -0.21,
+        0.98
+      ],
+      "b": [
+        0.02,
+        -0.2,
+        0.45
+      ],
+      "radius": 0.08
+    }
+  ],
+  "voxel": 0.016,
+  "anim": {
+    "hunch": 11,
+    "attack": "chop"
+  }
+}
