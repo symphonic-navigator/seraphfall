@@ -872,6 +872,8 @@ export function damageEnemy(e, amount, type, o = {}) {
   else dmgNum(e.pos, `${dmg}`, '#d88aff', false);
   sfx(type === 'myth' ? 'hitMyth' : 'hit');
   onEnemyHit(e, o);
+  // a landed hit can break a red-telegraphed wind-up (ADR 0034); the myth share rides along silently, so it doesn't roll twice
+  if (!o.silent && e.state === 'windup' && e.telegraph && !lethal && rollInterrupt(e)) interruptAttack(e);
   // sparks fly away from the attacker; big hits get a shock ring and a deeper squash (juice.js)
   if (!o.silent) e.lastHeavy = impactFx(e, dmg, type, o.big);
   if (!o.noKb && o.kb && !e.isBoss && e.type !== 'brute') {
@@ -1120,6 +1122,13 @@ function aiStep(e, dt) {
 // A stun or snare during a wind-up breaks the attack (ADR 0027): the red telegraph goes, nothing lands later,
 // and the foe has to wind up again after half its cooldown. Before this the attack only paused and struck,
 // unannounced, the moment the hold ended.
+// chance that one landed hit breaks a red wind-up (PLAYER.interrupt); the Archon never
+export function rollInterrupt(e) {
+  if (e.isBoss) return false;
+  const c = PLAYER.interrupt, tough = e.named || e.elite || e.keybearer || e.guardian;
+  return Math.random() < (tough ? c.tough : c.chance);
+}
+
 function interruptAttack(e) {
   if (e.telegraph) { e.telegraph.dead = true; e.telegraph = null; }
   e.state = 'chase'; e.t = 0; e.slamAt = null;

@@ -570,6 +570,9 @@ export const PLAYER = {
   // within `parryWin` s after the shield comes down deals `parryMul` x damage. While blocking the hero moves at
   // `move` x speed and turns at `turn` rad/s. `ranged`: the shield always stops that share of ranged damage
   // from the front, raised or not.
+  // a normal hit on a foe winding up a red-telegraphed attack breaks it with this chance (ADR 0034);
+  // named elites, keybearers and crowned guardians use `tough`; the Archon can't be interrupted
+  interrupt: { chance: 0.2, tough: 0.08 },
   block: { tap: 0.2, perfect: 0.15, arc: 1.22, reduce: 0.7, mana: 4, breakT: 0.8, move: 0.45, turn: 7, parryMul: 1.5, parryWin: 1.0, ranged: 0.3 },
   bagSize: 16,
 };
