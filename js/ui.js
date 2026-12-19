@@ -136,6 +136,30 @@ export function updateRing() {
   if (cls !== ringSt.cls) { ringSt.cls = cls; el.setAttribute('class', cls); }
   const bt = `${n}/${max}`;
   if ($('ringBagN').textContent !== bt) $('ringBagN').textContent = bt;
+  updateBuffBars(p);
+}
+
+// Timed buffs as bars under the ring that shrink as they run out (ADR 0038), no numbers. Riposte (perfect
+// block) stays full while the shield is still up: its second only starts when the shield comes down.
+export const BUFF_LOOK = { riposte: ['Riposte', '#ffd860'], momentum: ['Momentum', '#ffb347'], fury: ['Fury', '#ff4a2a'] };
+function activeBuffs(p) {
+  const L = [];
+  if (p.parry) L.push(['riposte', p.blocking ? 1 : p.parryT / PLAYER.block.parryWin]);
+  if (p.momentumT > 0) L.push(['momentum', p.momentumT / PLAYER.chargeX.after.t]);
+  if (p.furyT > 0) L.push(['fury', p.furyT / PLAYER.fury.t]);
+  return L;
+}
+function updateBuffBars(p) {
+  const L = activeBuffs(p);
+  for (let i = 0; i < 2; i++) {
+    const g = $('buff' + i); if (!g) continue;
+    const b = L[i], st = ringSt['b' + i] || (ringSt['b' + i] = {});
+    const on = !!b && !p.dead;
+    if (on !== st.on) { st.on = on; g.classList.toggle('on', on); }
+    if (!on) continue;
+    if (st.k !== b[0]) { st.k = b[0]; const [name, col] = BUFF_LOOK[b[0]]; g.style.setProperty('--bc', col); g.querySelector('text').textContent = name; }
+    g.querySelector('.bf').setAttribute('width', (60 * Math.max(0, Math.min(1, b[1]))).toFixed(2));
+  }
 }
 
 export function updateHud() {

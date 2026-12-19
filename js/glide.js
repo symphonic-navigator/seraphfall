@@ -42,7 +42,7 @@ export function startGlide(e, tx, tz, o = {}) {
   const color = o.color ?? 0x9a6ad0;
   e.glide = { phase: 'flicker', t: 0, flicker, dash, fx: e.pos.x, fz: e.pos.z, tx, tz, color, afterT: 0, outlined: true };
   // the tell on the floor: a faint ring where it will land
-  e.glide.ring = addTelegraph({ shape: 'circle', x: tx, z: tz, r: 0.55, dur: flicker + dash, color });
+  e.glide.ring = addTelegraph({ shape: 'circle', x: tx, z: tz, r: 0.55, dur: flicker + dash, color, safe: true }); // a landing mark, not an attack
   sfx('ghostFlicker');
 }
 

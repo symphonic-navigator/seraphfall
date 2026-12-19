@@ -7,7 +7,7 @@ import {
   WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, ARCHON_LAST_WORDS, relicLevel, DIFFICULTIES, bowSlot, isPassive, isRanged, threat, bagAdd, gearCount,
 } from './data.js';
 import { moveCircle, walkable, passable, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, W, H, T } from './dungeon.js';
-import { GEO, part, toonC, basicC, spawnParticles, addTelegraph, flashRing, slashArc, FX } from './gfx.js';
+import { GEO, part, toonC, basicC, spawnParticles, addTelegraph, flashRing, slashArc, FX, telegraphsAt, telegraphCovers } from './gfx.js';
 import { placeTrap } from './trap.js';
 import { makeRiggedHero, heroReady, heroAct, updateHeroRig, ensureHeroModel } from './heroes.js';
 import { makeHero, makeEnemyModel, makeKeyMesh, makeCrown, CROWN_AT } from './models.js';
@@ -221,6 +221,7 @@ export function updatePlayer(dt) {
   // timers
   p.atkT -= dt; p.comboT -= dt; p.bowCd -= dt; p.multiCd = (p.multiCd || 0) - dt; p.spellCd -= dt; p.healCd -= dt; p.novaCd = (p.novaCd || 0) - dt;
   p.cleaveCd = (p.cleaveCd || 0) - dt; p.chargeCd = (p.chargeCd || 0) - dt; p.guardBreakT = (p.guardBreakT || 0) - dt;
+  p.momentumT = (p.momentumT || 0) - dt; p.furyT = (p.furyT || 0) - dt; // timed buffs (ADR 0038), shown as shrinking bars on the hero ring
   // a perfect block's riposte waits while the shield is up and for parryWin s after it comes down
   if (p.parry && !p.blocking) { p.parryT -= dt; if (p.parryT <= 0) p.parry = false; }
   p.dodgeCd -= dt; p.iframes -= dt; p.hurtT -= dt; p.bowShow -= dt; p.castShow -= dt; p.rootT = (p.rootT || 0) - dt;
@@ -256,11 +257,14 @@ export function updatePlayer(dt) {
     p.rootT = 0; // a dodge roll breaks a grasping hand's hold
     p.guardHeld = false; p.blocking = false; // and lowers the shield (no charge)
     p.dodgeDir = d; p.dodgeT = PLAYER.dodgeTime; p.iframes = PLAYER.iframes; p.dodgeCd = s.dodgeCd;
+    // the Hunter's Fury (ADR 0038): remember which red warnings the roll starts in
+    if (p.path === 'bow') { p.rollFrom = telegraphsAt(p.pos.x, p.pos.z, p.r * 0.5); p.rollFromT = PLAYER.dodgeTime + 0.15; }
     p.atkT = 0; p.face = dirAngle(d.x, d.z);
     if (CL.on) logCast('dodge', p);
     sfx('dodge');
     spawnParticles(p.pos.x, 0.2, p.pos.z, 8, 0xd8ccb8, { speed: 2, up: 1, life: 0.4 });
   }
+  if (p.rollFrom?.length) checkFury(dt);
   if (p.dodgeT > 0) {
     p.dodgeT -= dt;
     const k = PLAYER.dodgeSpeed * (p.path === 'bow' ? PLAYER.hunter.dodge : 1) * (0.5 + p.dodgeT / PLAYER.dodgeTime * 0.8);
@@ -331,7 +335,7 @@ export function updatePlayer(dt) {
         const a = aimAt(PLAYER.charge.dist + 1.5, 0.9);
         p.mana -= s.chargeCost; p.chargeCd = PLAYER.charge.cd;
         if (CL.on) logCast('charge', p);
-        p.face = a; p.chargeT = PLAYER.charge.time; p.chargeDir = { x: Math.sin(a), z: Math.cos(a) }; p.chargeHit = new Set(); heroAct(p, 'slash1', PLAYER.charge.time);
+        p.face = a; p.chargeT = PLAYER.charge.time; p.chargeDir = { x: Math.sin(a), z: Math.cos(a) }; p.chargeHit = new Set(); p.chargeHits = 0; heroAct(p, 'slash1', PLAYER.charge.time);
         p.chargeMul = parryMul(); p.blocking = false;
         p.atkT = 0; p.hitDone = true; p.iframes = Math.max(p.iframes, PLAYER.charge.time);
         sfx('dodge'); sfx('hitHeavy');
@@ -515,16 +519,19 @@ function updateCharge(dt) {
     const dx = e.pos.x - p.pos.x, dz = e.pos.z - p.pos.z;
     const along = dx * p.chargeDir.x + dz * p.chargeDir.z, side = Math.abs(dx * p.chargeDir.z - dz * p.chargeDir.x);
     if (along < -0.4 || along > c.width + e.r || side > c.width * 0.75 + e.r) continue;
-    p.chargeHit.add(e);
+    p.chargeHit.add(e); p.chargeHits++;
     if (p.chargeMul > 1 && p.parry) riposte();
-    // fling them off to the side of the charge line, a little forward
+    const red = redWindup(e);
+    // fling them off to the side of the charge line, a little forward; small foes fly (hurl, see updateKnock)
     const sgn = (dx * p.chargeDir.z - dz * p.chargeDir.x) >= 0 ? 1 : -1;
     const fx = p.pos.x - p.chargeDir.z * sgn * 0.8 - p.chargeDir.x * 0.6, fz = p.pos.z + p.chargeDir.x * sgn * 0.8 - p.chargeDir.z * 0.6;
     hitEnemy(e, base, 'main', { kb: c.kb, fromX: fx, fromZ: fz, skill: 'charge' });
-    if (!e.dead && !e.isBoss) {
-      const tough = e.named || e.elite || e.keybearer || e.guardian;
-      e.snareT = Math.max(e.snareT || 0, tough ? c.eliteStun : c.stun); e.snareMax = e.snareT; e.active = true;
+    if (e.dead) chargeRefund('kill', e);
+    else if (!e.isBoss) {
+      e.snareT = Math.max(e.snareT || 0, toughFoe(e) ? c.eliteStun : c.stun); e.snareMax = e.snareT; e.active = true;
       dmgNum(e.pos, 'Stunned', '#ffd860', false);
+      if (red) breakRed(e);
+      hurl(e);
     }
     hitstop(FEEL.stopHit); shake(0.18); sfx('hitHeavy');
     spawnParticles(e.pos.x, 0.9, e.pos.z, 8, [0xffe08a, 0xffffff], { tex: 'spark', speed: 6, up: 1.5, life: 0.3, size: 0.08 });
@@ -537,7 +544,127 @@ function updateCharge(dt) {
     flashRing(p.pos.x, p.pos.z, 1.4, 0xffd860, 0.3);
     FX.dust(p.pos.x, p.pos.z, 6, [0xb8a890, 0x8a7a68], 1);
     makeNoise(p.pos.x, p.pos.z, 7);
+    chargeSlam();
+    p.momentumT = PLAYER.chargeX.after.t; // Momentum: stay in the pack
   }
+}
+
+// ---- Shield Charge as the Blade's centrepiece (ADR 0038)
+// a wind-up with a red warning on the ground (a slam circle or a pounce, rush or leap mark)
+const redWindup = (e) => e.state === 'windup' && !!(e.telegraph || e.gap?.mark);
+const toughFoe = (e) => e.named || e.elite || e.keybearer || e.guardian;
+// The slam where the rush ends: everything around takes a blow, small foes are hurled away from the hero
+function chargeSlam() {
+  const p = G.player, X = PLAYER.chargeX, S = X.slam;
+  const base = weaponDamage('main') * S.dmg;
+  flashRing(p.pos.x, p.pos.z, S.r, 0xffc86a, 0.35);
+  spawnParticles(p.pos.x, 0.2, p.pos.z, 18, [0xd8ccb8, 0xffe08a, 0x8a7a68], { speed: 6, up: 1.2, life: 0.4, size: 0.08 });
+  let hits = 0;
+  for (const e of G.enemies) {
+    if (e.dead || e.gap?.phase === 'air' || e.glide) continue;
+    const d = Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z);
+    if (d > S.r + e.r) continue;
+    hits++;
+    const red = redWindup(e);
+    const tough = toughFoe(e);
+    hitEnemy(e, base, 'main', { kb: tough ? S.toughKb : S.kb, fromX: p.pos.x, fromZ: p.pos.z, skill: 'slam' });
+    if (e.dead) { chargeRefund('kill', e); continue; }
+    if (red && !e.isBoss) breakRed(e);
+    hurl(e);
+  }
+  if (hits) { hitstop(FEEL.stopFinisher); shake(0.25 + Math.min(0.2, hits * 0.04)); sfx('hitHeavy'); }
+}
+// a foe the charge sends flying: walls and other foes hurt (updateKnock); the Archon and brutes stand firm
+function hurl(e) {
+  if (e.dead || e.isBoss || e.type === 'brute') return;
+  e.hurl = { t: PLAYER.chargeX.hurl.t, base: weaponDamage('main'), bonked: new Set([e]) };
+}
+// kills and broken red wind-ups take time off the Shield Charge cooldown
+function chargeRefund(why, e) {
+  const p = G.player, k = PLAYER.chargeX.refund[why];
+  if (!k || p.path !== 'sword') return;
+  const before = Math.max(0, p.chargeCd);
+  p.chargeCd = Math.max(0, p.chargeCd - k);
+  if (before > 0) dmgNum(p.pos, `-${k}s`, '#8ad8ff', false);
+  if (CL.on) logEvent({ k: 'refund', why, id: e ? foeId(e) : null, cut: k });
+}
+// Knockback for one foe. A hurled foe flies on time-based drag; slamming into a wall or another foe hurts.
+function updateKnock(e, dt) {
+  if (e.glide) return;
+  const h = e.hurl;
+  if (!h) {
+    if (Math.abs(e.kbx) + Math.abs(e.kbz) > 0.05) { moveCircle(e, e.kbx * dt, e.kbz * dt); e.kbx *= 0.84; e.kbz *= 0.84; }
+    return;
+  }
+  const H = PLAYER.chargeX.hurl, v = Math.hypot(e.kbx, e.kbz);
+  h.t -= dt;
+  if (h.t <= 0 || v < 2.5 || e.dead) { e.hurl = null; return; }
+  const x0 = e.pos.x, z0 = e.pos.z, step = v * dt;
+  moveCircle(e, e.kbx * dt, e.kbz * dt);
+  const moved = Math.hypot(e.pos.x - x0, e.pos.z - z0);
+  const drag = Math.exp(-6 * dt); e.kbx *= drag; e.kbz *= drag;
+  if (v > 4 && moved < step * 0.4) { // into a wall
+    impactFoe(e, h.base * H.wall, e.pos.x - e.kbx, e.pos.z - e.kbz);
+    e.kbx = 0; e.kbz = 0; e.hurl = null;
+    if (!e.dead) { e.snareT = Math.max(e.snareT || 0, H.stun); e.snareMax = e.snareT; }
+    return;
+  }
+  for (const o of G.enemies) {
+    if (o.dead || h.bonked.has(o) || o.isBoss || o.glide || o.gap?.phase === 'air') continue;
+    if (Math.hypot(o.pos.x - e.pos.x, o.pos.z - e.pos.z) > e.r + o.r) continue;
+    h.bonked.add(o);
+    impactFoe(o, h.base * H.foe, e.pos.x, e.pos.z);
+    impactFoe(e, h.base * H.foe, o.pos.x, o.pos.z);
+    // bowling: the foe it hits flies on with part of the speed
+    if (!o.dead && o.type !== 'brute') {
+      o.kbx += e.kbx * H.pass; o.kbz += e.kbz * H.pass;
+      if (!o.hurl) o.hurl = { t: H.t * 0.7, base: h.base, bonked: new Set([o, e]) };
+    }
+    e.kbx *= 1 - H.pass; e.kbz *= 1 - H.pass;
+    break;
+  }
+}
+function impactFoe(e, dmg, fx, fz) {
+  if (e.dead) return;
+  const red = redWindup(e);
+  damageEnemy(e, dmg, 'phys', { skill: 'impact', noKb: true, big: true });
+  spawnParticles(e.pos.x, 0.6, e.pos.z, 10, [0xd8ccb8, 0x8a7a68, 0xffe08a], { speed: 4, up: 2, life: 0.35, size: 0.08 });
+  shake(0.15); sfx('hitHeavy');
+  if (e.dead) chargeRefund('kill', e);
+  else if (red && !e.isBoss) breakRed(e);
+}
+// the charge broke a red wind-up: a short stun ends a pounce, rush or leap too (the hit may already have
+// interrupted it by chance, ADR 0034; it still counts for the cooldown)
+function breakRed(e) {
+  e.snareT = Math.max(e.snareT || 0, 0.3); e.snareMax = Math.max(e.snareMax || 0, e.snareT);
+  if (e.state === 'windup') interruptAttack(e);
+  chargeRefund('interrupt', e);
+}
+
+// ---- the Hunter's Fury (ADR 0038): a roll that starts inside a red warning and leaves it before it fires
+function checkFury(dt) {
+  const p = G.player;
+  p.rollFromT -= dt;
+  for (const t of p.rollFrom) {
+    if (t.dead) continue; // the foe died or was interrupted: nothing to escape
+    if (!telegraphCovers(t, p.pos.x, p.pos.z, p.r * 0.5)) {
+      const F = PLAYER.fury;
+      p.furyT = F.t; p.rollFrom = null;
+      dmgNum(p.pos, 'Fury!', '#ff5a3a', true);
+      flashRing(p.pos.x, p.pos.z, 1.3, 0xff4a2a, 0.3);
+      spawnParticles(p.pos.x, 1, p.pos.z, 14, [0xff4a2a, 0xffb070, 0xffffff], { tex: 'spark', speed: 5, up: 2, life: 0.35, size: 0.08 });
+      sfx('hitHeavy');
+      if (CL.on) logEvent({ k: 'fury' });
+      return;
+    }
+  }
+  p.rollFrom = p.rollFrom.filter((t) => !t.dead && t.t < t.dur);
+  if (p.rollFromT <= 0) p.rollFrom = null;
+}
+// weapon damage bonus from timed buffs: Momentum (Blade, after a charge) and Fury (Hunter)
+function buffMul() {
+  const p = G.player;
+  return 1 + (p.momentumT > 0 ? PLAYER.chargeX.after.dmg : 0) + (p.furyT > 0 ? PLAYER.fury.dmg : 0);
 }
 
 // The rigged hero has no loose shield arm: while blocking it holds the bow-raise frame of its shoot clip,
@@ -622,6 +749,7 @@ function arcaneNova() {
 // Weapon hit: physical damage + optional mythic portion + on-hit gem effects
 function hitEnemy(e, base, src, o = {}) {
   const p = G.player, s = p.stats;
+  base *= buffMul();
   let dealt = damageEnemy(e, base, o.type || 'phys', o);
   const myth = base * s.mythic[src];
   if (myth > 0) dealt += damageEnemy(e, myth, 'myth', { silent: true, noKb: true, skill: `${o.skill || src}+mythic` });
@@ -641,7 +769,7 @@ export function damagePlayer(amount, fromX, fromZ, src, opts = {}) {
   const guard = shieldGuard(opts.at ? opts.at.x : fromX, opts.at ? opts.at.z : fromZ, !!opts.ranged);
   if (guard === 0) { p.iframes = 0.25; if (CL.on) logHurt(src, amount, 0, { parry: true }, p); return true; }
   const blocked = guard < 1 && p.blocking;
-  amount *= modTaken() * guard;
+  amount *= modTaken() * guard * (p.momentumT > 0 ? 1 - PLAYER.chargeX.after.guard : 1);
   const dr = p.stats.armor / (p.stats.armor + 60);
   const dmg = Math.max(1, Math.round(amount * (1 - dr)));
   p.hp -= dmg; p.hurtT = 0.2; p.iframes = 0.45;
@@ -961,7 +1089,7 @@ export function updateEnemies(dt) {
     e.flash -= dt; e.cd -= dt; e.bob += dt;
     squashEnemy(e, dt);
     // knockback
-    if (!e.glide && Math.abs(e.kbx) + Math.abs(e.kbz) > 0.05) { moveCircle(e, e.kbx * dt, e.kbz * dt); e.kbx *= 0.84; e.kbz *= 0.84; }
+    updateKnock(e, dt);
     if (e.gap && !p.dead && (e.gap.phase === 'air' || !(e.snareT > 0))) updatePressure(e, dt, damagePlayer); // pounce, rush, leap (pressure.js)
     else if (e.snareT > 0) { // stunned by the Shield Charge or held by the Hunter's trap: no moving, no attacking
       e.snareT -= dt; e.face += Math.sin(G.time * 30) * 0.02; if (e.gap) endPressure(e, false);

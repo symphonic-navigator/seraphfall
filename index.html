@@ -236,6 +236,12 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 @keyframes ringHeal{0%,100%{stroke:#000a}50%{stroke:#46e07acc;filter:drop-shadow(0 0 3px #46e07a)}}
 @keyframes ringHealUrgent{0%,100%{stroke:#000a}50%{stroke:#9dffb8;filter:drop-shadow(0 0 6px #5dff8a)}}
 @keyframes ringBlink{0%{opacity:1}50%{opacity:.45}}
+/* timed buffs (ADR 0038): Riposte after a perfect block, Momentum after a Shield Charge, the Hunter's Fury;
+   each a bar under the hero ring that shrinks as the buff runs out */
+#ring .buff{display:none}#ring .buff.on{display:inline}
+#ring .buff .bt{fill:#000a}
+#ring .buff .bf{fill:var(--bc,#ffd860);filter:drop-shadow(0 0 2px var(--bc,#ffd860))}
+#ring .buff text{opacity:1;font-size:7px;text-anchor:end;fill:var(--bc,#ffd860)}
 #soundHint{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:40;background:#f2c048;color:#1a1008;font-weight:800;padding:6px 14px;border-radius:16px;display:none;cursor:pointer;pointer-events:auto;font-size:14px}
 #soundHint.show{display:block}
 @media(max-width:700px){.sk{width:52px;height:52px}#skills{gap:6px}#invHint{display:none}#lvl{top:auto;bottom:84px;font-size:13px}#mods{top:auto;bottom:108px}}
@@ -245,6 +251,8 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
     <path class="tr" id="trBag"/><path class="tr trHp" id="trHp"/><path class="tr" id="trXp"/><path class="tr" id="trMp"/>
     <path class="fl" id="ringBag" pathLength="1"/><path class="fl" id="ringHp" pathLength="1"/><path class="fl" id="ringXp" pathLength="1"/><path class="fl" id="ringMp" pathLength="1"/>
     <text id="ringBagN" x="60" y="2"></text>
+    <g class="buff" id="buff0"><rect class="bt" x="30" y="116" width="60" height="5" rx="2"/><rect class="bf" x="30" y="116" width="60" height="5" rx="2"/><text x="28" y="121"></text></g>
+    <g class="buff" id="buff1"><rect class="bt" x="30" y="124" width="60" height="5" rx="2"/><rect class="bf" x="30" y="124" width="60" height="5" rx="2"/><text x="28" y="129"></text></g>
   </svg>
   <div id="bars">
     <div class="pathrow"><span id="pathBadge">Blade</span><span id="diffBadge"></span><span id="keySlot" title="Gate key"></span><span id="dust" title="Magic dust">✦ 0</span><span id="eliteCount" title="Named elites slain this run. Slay them all to reach the top level (8)."></span></div>

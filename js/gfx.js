@@ -81,6 +81,28 @@ export function addTelegraph(o) {
   G.telegraphs.push(t);
   return t;
 }
+// Is (x, z) inside telegraph t (pad widens it, e.g. by the hero's radius)? Lines run from (x, z) along `angle`
+// (world direction sin/cos), cones open around `angle` by `half`. Telegraphs marked `safe` (a ghost's landing
+// spot) and finished ones never count.
+export function inTelegraph(t, x, z, pad = 0) {
+  return !t.dead && !t.safe && t.t < t.dur && telegraphCovers(t, x, z, pad);
+}
+// the shape test alone, whether or not the warning is still live
+export function telegraphCovers(t, x, z, pad = 0) {
+  const dx = x - t.x, dz = z - t.z;
+  if (t.shape === 'line') {
+    const along = dx * Math.sin(t.angle) + dz * Math.cos(t.angle), side = Math.abs(dx * Math.cos(t.angle) - dz * Math.sin(t.angle));
+    return along > -pad && along < t.len + pad && side < t.width / 2 + pad;
+  }
+  const d = Math.hypot(dx, dz);
+  if (d > t.r + pad) return false;
+  if (t.shape !== 'cone' || d < 0.3) return true;
+  let a = Math.atan2(dx, dz) - t.angle;
+  a = Math.atan2(Math.sin(a), Math.cos(a));
+  return Math.abs(a) <= t.half;
+}
+// every live red warning that covers (x, z)
+export function telegraphsAt(x, z, pad = 0) { return G.telegraphs.filter((t) => inTelegraph(t, x, z, pad)); }
 export function updateTelegraphs(dt) {
   for (let i = G.telegraphs.length - 1; i >= 0; i--) {
     const t = G.telegraphs[i];

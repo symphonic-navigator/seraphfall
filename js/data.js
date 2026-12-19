@@ -564,7 +564,24 @@ export const PLAYER = {
   // the Blade's path bonus on top of +30 % damage (Chris, 2026-12-19, ADR 0026): +20 % attack speed for
   // sword and axe (combo, Cleave), about +20 % damage per second; it played "like wading through tar"
   blade: { atkSpd: 0.2 },
-  charge: { dist: 4.6, time: 0.26, width: 1.05, dmg: 0.9, kb: 11, stun: 1.2, eliteStun: 0.5, cd: 6, cost: 16 },
+  charge: { dist: 4.6, time: 0.26, width: 1.05, dmg: 0.9, kb: 14, stun: 1.2, eliteStun: 0.5, cd: 6, cost: 16 },
+  // the Shield Charge as the Blade's centrepiece (Chris, 2026-12-19, ADR 0038):
+  // slam: where the rush ends, the shield slams the ground; every foe within `r` takes `dmg` weapon damage and
+  //   small foes are hurled away at `kb` (tough ones at `toughKb`, brutes and the Archon stand firm)
+  // hurl: a foe the charge flings or the slam hurls flies for up to `t` s; hitting a wall deals `wall` weapon
+  //   damage and stuns for `stun` s, hitting another foe deals `foe` to both and passes `pass` of the speed on
+  // refund: each kill by the charge (rush, slam or a hurled impact) and each red wind-up it breaks takes this
+  //   much off the cooldown, so a good charge chains into the next one
+  // after: Momentum, right after the rush: `t` s of `dmg` more weapon damage and `guard` less damage taken
+  chargeX: {
+    slam: { r: 2.4, dmg: 0.5, kb: 22, toughKb: 9 },
+    hurl: { t: 0.5, wall: 0.7, foe: 0.45, stun: 0.7, pass: 0.6 },
+    refund: { kill: 1.5, interrupt: 2 },
+    after: { t: 2.5, dmg: 0.25, guard: 0.25 },
+  },
+  // the Hunter's Fury (Chris, 2026-12-19, ADR 0038): standing inside a red warning and rolling out of it before it
+  // fires makes the Hunter furious for `t` s: `dmg` more weapon damage
+  fury: { t: 1.2, dmg: 0.4 },
   // the Blade's shield (ADR 0020): Y raises a block at once; let go within `tap` s and it was a Shield Charge.
   // Holding blocks hits from the front (within `arc` rad of where the hero faces): `reduce` of the damage is
   // stopped for `mana` per blocked hit (no mana: the guard breaks for `breakT` s). A hit inside the first
