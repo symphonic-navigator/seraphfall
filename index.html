@@ -112,6 +112,12 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
 #bossBar .bn{font-family:Cinzel,serif;font-weight:800;color:#e8a0ff;text-shadow:0 2px 4px #000;margin-bottom:4px}
 #bossBar .bb{height:14px;border-radius:7px;background:#000a;border:2px solid #d040ff88;overflow:hidden}
 #bossFill{height:100%;background:linear-gradient(90deg,#7a10b0,#d040ff,#ff9aff);transition:width .2s}
+#gazeBar{position:relative;width:46%;height:8px;margin:6px auto 0;border-radius:4px;background:#000a;border:1px solid #fff2c055;overflow:hidden;opacity:0;transition:opacity .3s}
+#gazeBar.show{opacity:1}
+#gazeBar i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#fff2c0,#ffffff);box-shadow:0 0 10px #fff}
+#gazeBar span{position:absolute;inset:-3px 0 0;font:700 9px Cinzel,serif;color:#000;letter-spacing:2px;line-height:14px;mix-blend-mode:difference;color:#fff}
+#gazeBar.seen{border-color:#fff}
+#vignette{position:fixed;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 35%,#000000 100%);z-index:3}
 #bossBar.unbound .bn{color:#ff6a6a;letter-spacing:1px}
 #bossBar.unbound .bb{border-color:#ff2a3a99;box-shadow:0 0 18px #ff2a3a55}
 #bossBar.unbound #bossFill{background:linear-gradient(90deg,#14000a,#8a0018,#ff2a3a)}
@@ -155,7 +161,7 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
   </div>
   <div id="lvl"></div>
   <div id="mods"></div>
-  <div id="bossBar"><div class="bn" id="bossName">The Fallen Archon</div><div class="bb"><div id="bossFill"></div></div></div>
+  <div id="bossBar"><div class="bn" id="bossName">The Fallen Archon</div><div class="bb"><div id="bossFill"></div></div><div id="gazeBar"><i id="gazeFill"></i><span>Judgement</span></div></div>
   <canvas id="mini" width="192" height="192"></canvas>
   <div id="skills">
     <div class="sk" id="skSword"><span data-glyph="attack" class="glyph g-attack">A</span><b>Sword</b></div>
@@ -338,6 +344,7 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 <div id="dead" class="screen"><h2>You have fallen</h2><div class="menu"><div class="runstats" id="deadStats"></div><div>Press <span data-glyph="confirm" class="glyph g-attack">A</span> to begin a new descent</div></div></div>
 <div id="win" class="screen"><h2>Heaven is cleansed</h2><p style="font-family:Cinzel,serif;font-size:18px;text-shadow:0 2px 6px #0008" id="winText">The Fallen Archon is no more. Light returns to the halls above.</p><div class="menu"><div class="runstats" id="winStats"></div><div class="choices" id="winChoices"></div></div></div>
 <div id="debug" class="screen" style="background:#000a"><div class="menu"><h2>Debug</h2><div id="debugList"></div><div class="muted" style="margin-top:12px;font-size:14px">F2 / B closes · ◀ ▶ picks the depth</div></div></div>
+<div id="vignette"></div>
 <div id="fade"></div>
 <div id="soundHint">Click or press a key to enable sound</div>
 

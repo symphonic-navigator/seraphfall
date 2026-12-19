@@ -91,6 +91,10 @@ export function updateHud() {
     const name = b.transT !== undefined ? '…' : b.name;
     if ($('bossName').textContent !== name) $('bossName').textContent = name;
     $('bossBar').classList.toggle('unbound', b.form === 2);
+    const gz = $('gazeBar'), gv = G.gaze || 0;
+    gz.classList.toggle('show', b.form === 1 && b.ai.phase >= 2 && b.transT === undefined);
+    gz.classList.toggle('seen', !!b.seen);
+    $('gazeFill').style.width = `${gv * 100}%`;
   }
   $('hud').classList.toggle('lowhp', p.hp / s.maxHp < 0.3);
 }

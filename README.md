@@ -30,7 +30,7 @@ Any static file server works. Click once (or press a key) to enable sound; brows
 - **Named elites:** tougher, larger enemies with a name and epithet per biome ("Grimwald the Unbowed", "Azkhar the Flayer", "Seraphiel of the Hollow Choir") and 1–3 affixes: Swift, Mighty, Stoneskin, Spellwarded, Regenerating, Searing (burning aura), Blinking (teleports next to you), Volatile (bursts into a ring of bolts on death) and Packleader (brings a pack). Their name plate shows the affixes; they drop 1–2 items rolled one depth deeper. A few also roam the main halls from depth 2 on (purple on the minimap).
 - **Secret rooms:** now and then a wall is crumbling: look for cracks and trickling dust. Break it with the sword (3 hits, the combo finisher counts double), arrows or one Mythic Burst to find a hidden chamber with a chest, an extra item and magic dust. In heaven, a secret chamber is a sanctuary the corruption never reached.
 - **Living enemies:** 5 archetypes reskinned per biome, tuned tougher, harder-hitting and faster than in early builds. They wander, see and hear you and alert their friends. Patrols move between rooms, and hunting packs come for you if you linger.
-- **End boss: The Fallen Archon**, with its own battle theme. Form one has 3 phases of bullet rings, spirals, ground strikes, charges and summons, and from phase 2 on fans of light lances and a cross of judgement centred on you. When the Archon falls, the corruption tears free: **the Archon Unbound** rises with fresh life, faster patterns, double crosses and the **eclipse** (rings of void orbs with one gap to slip through), while the void closes in from the walls of the sanctum and burns anyone it touches.
+- **End boss: The Fallen Archon**, a horror finale with its own theme. It floats in a serene porcelain mask, ash-grey wings full of eyes that follow you, and a halo of fingers. Form one has 3 phases: rings of black tears, feather rain, glides, spirals, offerings that summon thralls, fans of light lances, a cross of judgement and the **Hymn** (a cone you must leave). At 65 % **the Choir Within** wakes: the music drops out, the mask cracks, the rib doors in its chest open on a cavity of faces and a heartbeat takes over. From then on **the Gaze** builds while you stand in its line of sight; break it behind a pillar or it strikes. When the Archon falls it does not die: in **the Seraphfall** it tears off its own wings, drops to the floor and crawls on too many limbs. The sanctum goes dark except for pools of light, it vanishes in the dark, lunges in chains, and hands reach out of the floor and hold you in place. Kill it and the mask closes again, and it thanks you.
 - **Difficulty tiers:** beating the Archon unlocks **Nightmare**, beating it on Nightmare unlocks **Judgement** (kept in this browser). On the win screen your hero can **ascend** into the next tier with all gear, levels and dust and starts again at depth 1, or you begin anew and pick the tier on the path screen (d-pad up/down). Harder tiers bring tougher, faster and more numerous enemies, a stronger Archon and loot rolled at a higher item level. Seraphic gems drop in the dungeon there (Nightmare 12 %, Judgement 25 % of deep Perfect drops) and **awaken**: one tier stronger on Nightmare, two on Judgement. On Normal they lie dormant. Tuning lives in `DIFFICULTIES` and `BOSS`.
 - **Town (Emberhold):** open a town portal anywhere it is safe. Stand still for 3 seconds; taking damage, moving or attacking breaks it, and it won't open while enemies are hunting you nearby. The depth stays exactly as you left it, and the portal stays open until you go deeper.
   - **Fountain of Renewal:** refills life and mana, once per depth.
@@ -78,6 +78,7 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `js/branches.js` | Side chambers and secret rooms (post-pass on the generated map), crumbling walls |
 | `js/elites.js` | Named elites: names, affixes, name plates, behaviour, loot |
 | `js/entities.js` | Player, enemy AI, patrols, hunters, projectiles, loot, chests, boss |
+| `js/archon.js` | The Fallen Archon's model (mask, wings of eyes, finger halo, rib doors, crawl limbs) and its animation |
 | `js/inventory.js` | Paper-doll inventory with sockets and filters |
 | `js/modifiers.js` | Omens: the random per-depth modifiers, their hooks and HUD chips |
 | `js/town.js` | Town hub: layout and props, fountain, Altar of Sacrifice and Altar of Chance |
@@ -100,7 +101,7 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 
 - Design and direction: Chris Tidesson (Tidesson Communications)
 - Code: written with Claude (Anthropic)
-- Music and sound effects: generated with [ElevenLabs](https://elevenlabs.io) (town and boss themes: ElevenLabs Music v2.5)
+- Music and sound effects: generated with [ElevenLabs](https://elevenlabs.io) (town, boss and Seraphfall themes: ElevenLabs Music v2.5; the Archon's voice line: ElevenLabs v4 TTS)
 - Textures and 3D props: generated with [Higgsfield](https://higgsfield.ai) (props: Nano Banana concept art, then Tripo image-to-3D)
 - Engine: [three.js](https://threejs.org) (MIT)
 

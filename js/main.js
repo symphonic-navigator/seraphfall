@@ -327,7 +327,7 @@ function loadLevel(L) {
   const map = generate(L);
   map.doorsOpen = false;
   G.map = map; G.level = L; G.biome = biomeFor(L);
-  G.keyHeld = false; G.boss = null; G.bossActive = false; G._corrK = 0; G._bossCleansed = false;
+  G._bossDark = 0; G.gaze = 0; G.keyHeld = false; G.boss = null; G.bossActive = false; G._corrK = 0; G._bossCleansed = false;
   G.revealed = new Uint8Array(W * H);
   rollModifiers(L, map.isBoss);
   const built = buildLevel(map);
@@ -382,6 +382,7 @@ function applyAtmosphere(clean) {
   }
   const c = b.corrupt;
   scene.background.copy(cA.set(c.bg).lerp(cB.set(b.bg), clean));
+  if (G._bossDark) scene.background.lerp(cB.set(0x050208), G._bossDark);
   scene.fog.color.copy(scene.background);
   G.hemi.color.copy(cA.set(c.hemiSky).lerp(cB.set(b.hemiSky), clean));
   G.hemi.groundColor.copy(cA.set(c.hemiGround).lerp(cB.set(b.hemiGround), clean));
@@ -660,7 +661,7 @@ window.__dbg = {
   start: (path = 'sword') => startRun(path),
   tp: (x, z) => { G.player.pos.set(x, 0, z); },
   diff: (i) => { setDifficulty(i); diffI = i; },
-  arena: () => { loadLevel(MAX_LEVEL); G.mode = 'play'; const r = G.map.rooms[G.map.stairs]; G.player.pos.set(r.cx - 0.5, 0, r.cy + 3.5); },
+  arena: () => { loadLevel(MAX_LEVEL); G.mode = 'play'; const r = G.map.rooms[G.map.stairs]; G.player.pos.set(r.cx - 0.5, 0, r.cy + 2); },
   win: () => showWin(),
   elite: () => makeElite(G.player.pos.x + 2, G.player.pos.z, null, G.level),
   secrets: () => (G.map.cracks || []).map((c) => ({ x: c.tiles[0][0], z: c.tiles[0][1], broken: c.broken, room: c.room })),
