@@ -99,8 +99,23 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
 #mini{position:absolute;right:16px;top:14px;width:min(176px,26vw);height:auto;aspect-ratio:1;background:#0007;border:2px solid var(--line);border-radius:10px}
 #skills{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:10px}
 .sk{position:relative;width:64px;height:64px;border-radius:14px;background:var(--panel);border:2px solid #ffffff30;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;--cd:0}
-.sk::after{content:'';position:absolute;left:0;right:0;bottom:0;height:calc(var(--cd)*100%);background:#000a}
-.sk.nomana{border-color:#3a8cff88}.sk.on{border-color:#ff3b30;box-shadow:0 0 12px #ff3b3088}.sk.nomana b{opacity:.45}
+/* cooldown overlay (WoW-style): a dark sector that sweeps away clockwise from 12 o'clock, with a bright leading edge */
+.sk::after{content:'';position:absolute;inset:0;z-index:2;pointer-events:none;--a:calc((1 - var(--cd)) * 360deg);background:conic-gradient(transparent 0 var(--a),#000c var(--a))}
+.sk.cding::after{background:conic-gradient(transparent 0 calc(var(--a) - 4deg),#fff6 calc(var(--a) - 1deg),#000c var(--a))}
+/* town portal channel: a blue sector fills clockwise */
+.sk.chan::after{background:conic-gradient(#6ab8ff77 0 calc(var(--ch,0) * 360deg),transparent 0)}
+.sk.chan{border-color:#6ab8ff;box-shadow:0 0 12px #6ab8ff88}
+/* remaining seconds, on top of the sweep */
+.sk .cdn{position:absolute;inset:0;z-index:3;display:grid;place-items:center;padding-bottom:12px;font:800 22px 'Alegreya Sans',sans-serif;color:#fff;text-shadow:0 0 3px #000,0 0 3px #000,0 2px 2px #000;pointer-events:none}
+.sk .cdn.soon{color:#ffd24a}
+/* not enough mana: blue tint; unusable right now: grey */
+.sk::before{content:'';position:absolute;inset:0;z-index:2;pointer-events:none;background:transparent;transition:background .15s}
+.sk.nomana{border-color:#3a8cff88}.sk.nomana::before{background:#1c4cff55}.sk.nomana .glyph,.sk.nomana b{filter:grayscale(1) brightness(.8)}
+.sk.blocked .glyph,.sk.blocked b{filter:grayscale(1) brightness(.6)}.sk.blocked{border-color:#ffffff18}
+.sk.on{border-color:#ff3b30;box-shadow:0 0 12px #ff3b3088}
+/* ready flash when a cooldown finishes */
+.sk.ready{animation:skReady .45s ease-out}
+@keyframes skReady{0%{filter:brightness(2.2);box-shadow:0 0 0 2px #fff,0 0 22px 6px #fffc}100%{filter:brightness(1);box-shadow:0 0 0 0 #fff0,0 0 0 0 #fff0}}
 .sk b{font-family:Cinzel,serif;font-size:11px;margin-top:4px;position:relative;z-index:1}
 .sk .glyph{position:relative;z-index:1}
 .glyph{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 6px;border-radius:13px;font:800 13px 'Alegreya Sans',sans-serif;color:#fff;background:#555;box-shadow:inset 0 -2px 0 #0005;vertical-align:middle}
