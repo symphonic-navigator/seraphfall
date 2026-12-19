@@ -1,7 +1,7 @@
 // HUD, floating damage numbers, toasts, minimap, inventory and menu screens.
 import * as THREE from 'three';
 import { G } from './state.js';
-import { HEROES, HERO_ORDER, heroName, GEMS, PATHS, SCHOOL_NAME, PLAYER, GEM_TIERS, RUN, MAX_LEVEL, MAX_CHAR_LEVEL, TRAP, TOWN } from './data.js';
+import { HEROES, HERO_ORDER, heroName, GEMS, PATHS, SCHOOL_NAME, PLAYER, GEM_TIERS, RUN, MAX_LEVEL, MAX_CHAR_LEVEL, TRAP, TOWN, gearCount } from './data.js';
 import { computeStats, spellDamage, weaponDamage, xpProgress } from './entities.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
@@ -128,7 +128,7 @@ export function updateRing() {
   const sc = px / RING.r;
   el.style.transform = `translate(${(cx - 60 * sc).toFixed(1)}px,${(cy - 60 * sc).toFixed(1)}px) scale(${sc.toFixed(3)})`;
   el.style.transformOrigin = '0 0';
-  const s = p.stats, hpF = p.hp / s.maxHp, n = p.bag.length, max = PLAYER.bagSize;
+  const s = p.stats, hpF = p.hp / s.maxHp, n = gearCount(p.bag), max = PLAYER.bagSize;
   ringFill('Hp', hpF); ringFill('Mp', p.mana / s.maxMana); ringFill('Xp', xpProgress()); ringFill('Bag', n / max);
   const held = p.lvl === MAX_CHAR_LEVEL - 1 && p.levelUps === 0 && xpProgress() >= 0.999;
   const cls = [hpF < RING.lowHp && p.hp > 0 ? 'lowhp' : '', n >= max ? 'bagfull' : n >= RING.bagWarn ? 'bagwarn' : '',

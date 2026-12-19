@@ -1,4 +1,4 @@
-# 0031: Heal call flash on the life bar and life arc
+# 0032: Heal call flash on the life bar and life arc
 
 Date: 2026-12-19 · Status: accepted
 

@@ -353,6 +353,24 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 #stats div{display:flex;justify-content:space-between;border-bottom:1px solid #ffffff12;padding:3px 0}
 #stats .wide{grid-column:1/-1}
 #stats .res.on{color:var(--gold2);text-shadow:0 0 8px #f2c04888}
+/* gem pouch (ADR 0030): rows = gem kinds, columns = tiers */
+#gemGrid{display:grid;grid-template-columns:minmax(84px,max-content) repeat(var(--tiers,4),50px);gap:5px;justify-content:start;align-items:center;max-height:min(46vh,420px);overflow:auto;padding:4px}
+#gemGrid[hidden],#bagGrid[hidden]{display:none}
+#gemGrid .ph{font:800 12px Cinzel,serif;color:var(--gold);text-align:center;position:sticky;top:0;background:var(--panel);z-index:1;padding:2px 0}
+#gemGrid .prow{display:flex;align-items:center;gap:7px;font-weight:800;font-size:13px;padding:4px 8px;border-radius:10px;border:2px solid transparent;cursor:pointer;white-space:nowrap}
+#gemGrid .prow.leg span:nth-child(2){color:#ffd86a}
+#gemGrid .prow i{font-style:normal;font-size:12px}
+#gemGrid .prow.locked{background:#9ab8ff14;border-color:#9ab8ff44}
+#gemGrid .prow.focus{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold),0 0 18px #f2c04866;background:#f2c04818}
+#gemGrid .cell{width:50px;height:50px;border-radius:11px}
+#gemGrid .cell .ic.big,#gemGrid .cell .ic{width:24px;height:24px}
+#gemGrid .cell.none{background:#0004;border-style:dashed;border-color:#ffffff14}
+#gemGrid .cell.none .ic{opacity:.14;filter:grayscale(.6);box-shadow:none;outline:none}
+#gemGrid .cell.none.locked{border-color:#9ab8ff55}
+#gemGrid .cell.fuse{border-color:#ffd24a;box-shadow:0 0 0 1px #ffd24a,0 0 14px #ffd24a88,inset 0 0 10px #ffd24a33}
+#gemGrid .cell.fuse.focus{box-shadow:0 0 0 3px var(--gold),0 0 22px #ffd24acc}
+#gemGrid .cell .cnt{font-size:11px;right:4px;top:2px}
+#gemGrid .cell .upb{left:4px;top:2px;font-size:11px}
 #invHints{margin-top:14px;display:flex;gap:18px;flex-wrap:wrap;font-size:15px;font-weight:700;border-top:1px solid #ffffff18;padding-top:10px}
 #invHints .glyph{margin-right:2px}
 @media(max-width:820px){.invg{grid-template-columns:minmax(0,1fr)}#bagGrid{grid-template-columns:repeat(4,minmax(0,64px))}}
@@ -377,8 +395,9 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
         <div id="stats"></div>
       </div>
       <div class="bagcol">
-        <h3><span>Bag</span><span id="bagCount2"></span></h3>
+        <h3><span id="bagTitle">Bag</span><span id="bagCount2"></span></h3>
         <div id="bagGrid"></div>
+        <div id="gemGrid" hidden></div>
         <div id="detail"></div>
         <div id="invHints"></div>
       </div>

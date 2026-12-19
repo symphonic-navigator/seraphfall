@@ -308,6 +308,8 @@ const GEM_SPEC = {
     w: { mythic: 15 }, a: { sdmg: 10 }, b: { area: 12 } },
 };
 // GEMS[c].stats[k](t) -> { statId: value }; GEMS[c][k](t) -> effect text
+// gem colours in pouch order (the fixed rows of the gem pouch)
+export const GEM_COLOURS = Object.keys(GEM_SPEC);
 export const GEMS = Object.fromEntries(Object.entries(GEM_SPEC).map(([c, g]) => {
   const stats = Object.fromEntries(['w', 'a', 'b'].map((k) => [k, (t) => Object.fromEntries(Object.entries(g[k]).map(([id, per]) => [id, per * t]))]));
   const text = Object.fromEntries(['w', 'a', 'b'].map((k) => [k, (t) => Object.entries(stats[k](t)).map(([id, v]) => statText(id, v)).join(', ')]));
@@ -370,20 +372,35 @@ export const gemUseful = (path, colour, k) => !DEAD_GEMS[path]?.[k]?.includes(co
 export const deadStat = (path, k, id) => Object.entries(GEM_SPEC).every(([c, g]) => !(id in g[k]) || !gemUseful(path, c, k));
 export const gemValue = (gm, path, k) => (gm ? gemParts(gm).reduce((s, [c, t]) => s + (gemUseful(path, c, k) ? t : 0), 0) : 0);
 
-// Identical gems stack in the bag (Chris, 2026-12-19): same colour(s) and tier share one bag place, `n` counts them.
-export const GEM_STACK_MAX = 99;
-export const gemStackKey = (gm) => `${[gm.gem, gm.gem2].filter(Boolean).sort().join('+')}:${gm.t}`;
+// Identical gems stack in the bag (Chris, 2026-12-19): same colour(s) and tier share one stack, `n` counts them.
+// Gems live in their own pouch (ADR 0031): they share `p.bag` with the gear but never count against the bag's
+// places and stacks have no cap, so one colour and tier is always exactly one stack.
+export const gemStackKey = (gm) => `${gemKind(gm)}:${gm.t}`;
+// the colour(s) of a gem without its tier: 'ruby', or 'ruby+topaz' for a legendary (colours sorted)
+export const gemKind = (gm) => [gm.gem, gm.gem2].filter(Boolean).sort().join('+');
 export const stackCount = (it) => it?.n || 1;
-// Put an item into a bag: a gem joins a stack of its kind first. Returns false if there is no room.
+// gear in a bag: the places that count against PLAYER.bagSize (gems don't)
+export const gearCount = (bag) => bag.reduce((n, it) => n + (it.kind === 'gem' ? 0 : 1), 0);
+// Put an item into a bag: a gem joins its stack (or starts one) and always fits. Returns false if there is no room.
 export function bagAdd(bag, it, size) {
   if (it.kind === 'gem') {
     const k = gemStackKey(it);
-    const st = bag.find((b) => b !== it && b.kind === 'gem' && gemStackKey(b) === k && stackCount(b) + stackCount(it) <= GEM_STACK_MAX);
+    const st = bag.find((b) => b !== it && b.kind === 'gem' && gemStackKey(b) === k);
     // a locked gem keeps the stack it joins locked (ADR 0028): collecting for fusion stays safe from sacrifice
     if (st) { st.n = stackCount(st) + stackCount(it); if (it.locked) st.locked = true; return true; }
+    bag.push(it); return true;
   }
-  if (bag.length >= size) return false;
+  if (gearCount(bag) >= size) return false;
   bag.push(it); return true;
+}
+// Saves from before the pouch could hold two stacks of one kind (the old cap of 99): merge them into one
+export function mergeGemStacks(bag) {
+  for (let i = bag.length - 1; i >= 0; i--) {
+    const it = bag[i]; if (it.kind !== 'gem') continue;
+    const st = bag.find((b, j) => j < i && b.kind === 'gem' && gemStackKey(b) === gemStackKey(it));
+    if (st) { st.n = stackCount(st) + stackCount(it); if (it.locked) st.locked = true; bag.splice(i, 1); }
+  }
+  return bag;
 }
 // take one gem off a bag stack: the stack itself if it was the last one, else a fresh single copy
 export function takeOneGem(bag, st) {
