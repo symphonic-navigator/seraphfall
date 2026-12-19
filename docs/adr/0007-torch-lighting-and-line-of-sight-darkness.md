@@ -31,6 +31,11 @@ see into should be lit, everything else should lie more or less in darkness, for
 6. **Escape hatches:** `?fow=off` (no darkness), `?torches=off` (no torch lights), `__dbg.light()` for counts,
    tuning in `LIGHT`.
 
+7. **The hero's own light casts no shadow.** It hangs above the hero, so the hero's body would black out the floor
+   around them, and three r160 can't leave one object out of one light's shadow (the shadow pass tests layers against
+   the main camera). Instead it hangs high (3.4) and stays weaker than the torches, so the torches' shadows of the hero,
+   enemies and props read clearly instead of being washed out.
+
 ## Consequences
 
 - Sight fades in fast and out slowly, so turning a corner reveals a room and leaving it lets it sink into memory.
