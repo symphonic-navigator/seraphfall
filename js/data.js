@@ -378,7 +378,8 @@ export function bagAdd(bag, it, size) {
   if (it.kind === 'gem') {
     const k = gemStackKey(it);
     const st = bag.find((b) => b !== it && b.kind === 'gem' && gemStackKey(b) === k && stackCount(b) + stackCount(it) <= GEM_STACK_MAX);
-    if (st) { st.n = stackCount(st) + stackCount(it); return true; }
+    // a locked gem keeps the stack it joins locked (ADR 0027): collecting for fusion stays safe from sacrifice
+    if (st) { st.n = stackCount(st) + stackCount(it); if (it.locked) st.locked = true; return true; }
   }
   if (bag.length >= size) return false;
   bag.push(it); return true;
@@ -606,7 +607,7 @@ export const canFuse = (it, deepest) => it.kind === 'gem' && stackCount(it) >= T
 export function fusedGem(st) {
   const t = st.t + 1;
   const name = st.gem2 ? `Legendary ${GEM_TIERS[t - 1]} ${GEMS[st.gem].name}-${GEMS[st.gem2].name}` : `${GEM_TIERS[t - 1]} ${GEMS[st.gem].name}`;
-  return { id: nextId(), kind: 'gem', gem: st.gem, ...(st.gem2 ? { gem2: st.gem2, legendary: true } : {}), t, il: st.il, name };
+  return { id: nextId(), kind: 'gem', gem: st.gem, ...(st.gem2 ? { gem2: st.gem2, legendary: true } : {}), t, il: st.il, name, ...(st.locked ? { locked: true } : {}) };
 }
 // Roll a gem tier for a stake. `deepest` = deepest depth reached this run.
 export function rollGambleTier(stake, deepest) {
