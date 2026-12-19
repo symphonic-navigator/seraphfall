@@ -81,6 +81,9 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
 .bar span{position:absolute;inset:0;font-size:13px;font-weight:800;display:grid;place-items:center;text-shadow:0 1px 2px #000}
 .bar.mp span{font-size:11px}
 #lvl{position:absolute;top:16px;left:50%;transform:translateX(-50%);font-family:Cinzel,serif;font-weight:800;font-size:15px;color:var(--gold2);text-shadow:0 2px 4px #000;white-space:nowrap}
+#mods{position:absolute;top:40px;left:50%;transform:translateX(-50%);display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:min(560px,60vw);pointer-events:auto}
+.mod{font:800 12px 'Alegreya Sans',sans-serif;padding:2px 9px;border-radius:12px;background:#000a;border:1px solid #ff6a4a99;color:#ffc0b0;text-shadow:0 1px 2px #000;white-space:nowrap;cursor:help}
+.mod.boon{border-color:#f2c04899;color:var(--gold2)}.mod.mixed{border-color:#c35cff99;color:#f0c8ff}
 #mini{position:absolute;right:16px;top:14px;width:min(176px,26vw);height:auto;aspect-ratio:1;background:#0007;border:2px solid var(--line);border-radius:10px}
 #skills{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:10px}
 .sk{position:relative;width:64px;height:64px;border-radius:14px;background:var(--panel);border:2px solid #ffffff30;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;--cd:0}
@@ -126,7 +129,7 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 #fade.on{opacity:1}
 #soundHint{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:40;background:#f2c048;color:#1a1008;font-weight:800;padding:6px 14px;border-radius:16px;display:none;cursor:pointer;pointer-events:auto;font-size:14px}
 #soundHint.show{display:block}
-@media(max-width:700px){.sk{width:52px;height:52px}#skills{gap:6px}#invHint{display:none}#lvl{top:auto;bottom:84px;font-size:13px}}
+@media(max-width:700px){.sk{width:52px;height:52px}#skills{gap:6px}#invHint{display:none}#lvl{top:auto;bottom:84px;font-size:13px}#mods{top:auto;bottom:108px}}
 </style>
 <div id="hud">
   <div id="bars">
@@ -135,6 +138,7 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
     <div class="bar mp"><div id="mpFill"></div><span id="mpText"></span></div>
   </div>
   <div id="lvl"></div>
+  <div id="mods"></div>
   <div id="bossBar"><div class="bn">The Fallen Archon</div><div class="bb"><div id="bossFill"></div></div></div>
   <canvas id="mini" width="192" height="192"></canvas>
   <div id="skills">
