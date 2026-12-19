@@ -8,7 +8,7 @@ import { glyph, show, RING } from './ui.js';
 import { sfx } from './audio.js';
 import {
   PATHS, HEROES, PLAYER, TRAP, LEVEL_CHOICES, XP_TABLE, MAX_CHAR_LEVEL, THOROUGH, GEMS, GEM_TIERS, GEM_NUMERALS,
-  LEGENDARY, WEAPONS, SLOT_KINDS, TOWN, DIFFICULTIES, LUCK, BIOMES, SKINS, ENEMIES, THREAT_SHIFT, MAX_LEVEL, dropTierFor,
+  LEGENDARY, WEAPONS, SLOT_KINDS, TOWN, DIFFICULTIES, LUCK, BIOMES, SKINS, SKIN_TUNE, ENEMIES, THREAT_SHIFT, MAX_LEVEL, dropTierFor,
   dustValue, unlockedTier, RUN,
 } from './data.js';
 import { MODIFIERS, modName } from './modifiers.js';
@@ -174,6 +174,7 @@ const CHAPTERS = [
       ])}
       <h4>Foes per biome</h4>
       <table class="cx-t"><tr><th></th><th>Forest</th><th>Cellars</th><th>Hell</th><th>Heaven</th></tr>${Object.keys(ENEMIES).map((t) => `<tr><th>${{ swarmer: 'Swarmer', warrior: 'Warrior', caster: 'Caster', brute: 'Brute', shade: 'Shade' }[t]}</th>${['forest', 'cellar', 'hell', 'heaven'].map((b) => `<td>${SKINS[b][t][0]}</td>`).join('')}</tr>`).join('')}</table>
+      ${Object.entries(SKIN_TUNE).flatMap(([b, m]) => Object.entries(m).map(([t, v]) => `<p class="cx-note">The ${SKINS[b][t][0]} is lighter than other ${t}s: ${pct(v.hp ?? 1)} of the life and ${pct(v.dmg ?? 1)} of the damage.</p>`)).join('')}
       <h4>No safe distance</h4>
       <p>A foe that chases you for ${PATIENCE} s without reaching you closes the gap. A red ring marks where a pounce or leap lands: roll out of it.</p>
       ${table([
