@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import { G } from './state.js';
 import { W, H } from './dungeon.js';
+import { skyState } from './weather.js';
 
 // ---------------------------------------------------------------- tuning
 export const BACKDROP = {
@@ -33,6 +34,7 @@ const FRAG = /* glsl */`
 precision highp float;
 varying vec2 vUv;
 uniform float uT, uViewH, uAspect, uMode, uBleed, uClean, uDark, uDim, uCalm, uShA;
+uniform float uDay, uDusk, uCover, uFlash; // the town's day-night cycle and weather (weather.js)
 uniform vec2 uOff;
 uniform vec4 uSh;
 
@@ -264,6 +266,16 @@ void main() {
       col += vec3(.3, .06, .02) * low * (.6 + .4 * fbm(st * .25 - vec2(0., uT * .3))) * uBleed;
       col += vec3(1., .5, .12) * motes(st + uOff * .75, vec2(1.4, 1.6), .9, .22, .05, 7.) * (.4 + low) * uBleed;
     }
+    if (uCalm > .5) {                            // town: the stars give way to day, dusk and clouds
+      vec3 dayC = mix(vec3(.32, .5, .78), vec3(.55, .72, .95), vUv.y);
+      float lowH = 1. - vUv.y;
+      col = mix(col, dayC, uDay);
+      col += vec3(1., .42, .18) * uDusk * lowH * lowH * .7;
+      float cl = fbm(st * .12 + uOff * .3 + vec2(uT * .05, uT * .015));
+      vec3 cloudC = mix(vec3(.05, .055, .07), vec3(.55, .58, .64), uDay);
+      col = mix(col, cloudC * (.75 + .5 * cl), uCover * (.55 + .45 * smoothstep(.3, .6, cl)));
+      col += vec3(.75, .82, 1.) * uFlash * (.6 + .4 * cl);
+    }
   } else if (uMode < 1.5) {
     col = hellAbyss(st, halfS);
     if (uBleed > 0.) {                           // depth 6: heavenly light falls from above
@@ -298,6 +310,7 @@ export function initBackdrop(renderer, scene) {
     uniforms: {
       uT: { value: 0 }, uViewH: { value: 16 }, uAspect: { value: 16 / 9 }, uMode: { value: 0 },
       uBleed: { value: 0 }, uClean: { value: 1 }, uDark: { value: 0 }, uDim: { value: 0 }, uCalm: { value: 0 },
+      uDay: { value: 0 }, uDusk: { value: 0 }, uCover: { value: 0 }, uFlash: { value: 0 },
       uOff: { value: new THREE.Vector2() }, uSh: { value: new THREE.Vector4() }, uShA: { value: 0 },
     },
   });
@@ -331,6 +344,9 @@ export function updateBackdrop(renderer, camera, camTarget, dt) {
   u.uClean.value = clean;
   u.uDark.value = mode === 2 ? (G._bossDark || 0) : 0;
   u.uDim.value = G.skyDim || 0;
+  const town = skyState.active;
+  u.uDay.value = town ? skyState.day : 0; u.uDusk.value = town ? skyState.dusk : 0;
+  u.uCover.value = town ? skyState.cover : 0; u.uFlash.value = town ? skyState.flash : 0;
   const vh = camera.top - camera.bottom;
   u.uViewH.value = vh; u.uAspect.value = (camera.right - camera.left) / vh;
   // camera offset from the map centre, in screen-plane world units, for parallax
@@ -346,6 +362,7 @@ export function updateBackdrop(renderer, camera, camTarget, dt) {
   // fog follows the sky so far geometry fades into it
   const F = BACKDROP.fog;
   if (mode === 2) fogA.set(F.heavenCorrupt).lerp(fogB.set(F.heaven), clean).multiplyScalar(1 - u.uDark.value * 0.9);
+  else if (town) fogA.copy(skyState.fog);
   else fogA.set(F[b?.variant] ?? F[b?.id] ?? F.cellar);
   fogA.multiplyScalar(1 - u.uDim.value * 0.85);
   if (G.scene?.fog) G.scene.fog.color.copy(fogA);
