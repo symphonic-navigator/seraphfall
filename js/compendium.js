@@ -160,7 +160,7 @@ const CHAPTERS = [
         row('Side chambers', 'Optional rooms off the main path, each guarded by a named elite.'),
         row('Secret rooms', `Hidden behind cracked, crumbling walls. A wall breaks after ${B.crackHp} hits: a sword or arrow hit counts 1, a combo finisher or Cleave 2, a Mythic Burst ${B.crackHp}. Each secret room holds ${B.secretDust[0]}-${B.secretDust[1]} magic dust.`),
         row('Chests', 'Every cleared hall (except the exit) leaves a chest.'),
-        row('Threat', `Foes fight as if the depth were ${THREAT_SHIFT} deeper than it looks: more life and damage, tougher mixes, packs that hunt you. Loot, gems and XP follow the real depth.`),
+        row('Threat', `Foes fight as if the depth were ${THREAT_SHIFT} deeper than it looks (depth 1 a little less, to ease a fresh hero in): more life and damage, tougher mixes, packs that hunt you. Loot, gems and XP follow the real depth.`),
       ])}
       <h4>Foes per biome</h4>
       <table class="cx-t"><tr><th></th><th>Forest</th><th>Cellars</th><th>Hell</th><th>Heaven</th></tr>${Object.keys(ENEMIES).map((t) => `<tr><th>${{ swarmer: 'Swarmer', warrior: 'Warrior', caster: 'Caster', brute: 'Brute', shade: 'Shade' }[t]}</th>${['forest', 'cellar', 'hell', 'heaven'].map((b) => `<td>${SKINS[b][t][0]}</td>`).join('')}</tr>`).join('')}</table>

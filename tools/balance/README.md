@@ -22,7 +22,7 @@ node report.mjs out          # rebuild out/report.md and out/summary.json from t
 
 `sim.mjs` options: `--path sword|bow|magic`, `--skill novice|average|expert`, `--runs`, `--seed` (runs are
 reproducible), `--route thorough|rush` (rush skips side chambers and a third of the halls), `--loot all|upgrades`,
-`--levels balanced|offense|defense`, `--ascend` (Normal, then Nightmare, then Judgement with the same hero),
+`--levels balanced|offense|defense`, `--start 3` (a fresh hero begins on that depth, like the debug jump), `--ascend` (Normal, then Nightmare, then Judgement with the same hero),
 `--no-mods` (no omens).
 
 A full matrix (about 4,000 runs) takes a few minutes on four cores. Snapshots of reports worth keeping go to

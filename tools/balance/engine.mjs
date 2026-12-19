@@ -574,7 +574,7 @@ export function simulateRun(opts) {
     healed: 0, heals: 0, leech: 0, orbHeal: 0, dealt: 0, casts: 0, fountains: 0, town: {}, gambles: [], dustIn: 0,
     secrets: 0, chests: 0, hunts: 0, stalls: 0, fightMin: 1,
   };
-  for (let L = 1; L <= MAX_LEVEL && !G.player.dead; L++) playDepth(L, stats, opts);
+  for (let L = opts.start || 1; L <= MAX_LEVEL && !G.player.dead; L++) playDepth(L, stats, opts);
   const p = G.player;
   stats.win = !p.dead;
   stats.final = {

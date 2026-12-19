@@ -597,13 +597,14 @@ export function spawnPatrols() {
 }
 
 export function updateHunters(dt) {
-  const map = G.map, p = G.player, L = map.L, T = threat(L);
-  if (!G.hunt) G.hunt = { t: Math.max(22, 48 - T * 2.5) };
+  // the threat is `th`: `T` is the tile enum, and a shadowing `T` made `T.FLOOR` undefined so no pack ever spawned
+  const map = G.map, p = G.player, L = map.L, th = threat(L);
+  if (!G.hunt) G.hunt = { t: Math.max(22, 48 - th * 2.5) };
   if (p.dead || G.bossActive) return;
   const busy = G.enemies.some((e) => e.active && !e.dead && !e.isBoss && Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < 12);
   G.hunt.t -= busy ? dt * 0.25 : dt;
   if (G.hunt.t > 0) return;
-  G.hunt.t = Math.max(18, rand(38, 58) - T * 2.5);
+  G.hunt.t = Math.max(18, rand(38, 58) - th * 2.5);
   const alive = G.enemies.filter((e) => e.hunter && !e.dead).length;
   if (alive >= 6) return;
   // a spot the player can't see, 16-35 steps away along the floor
@@ -619,7 +620,7 @@ export function updateHunters(dt) {
   }
   if (!spot) return;
   const biome = foeBiomeFor(L);
-  const size = randi(2, 3) + Math.floor(T / 3);
+  const size = randi(2, 3) + Math.floor(th / 3);
   for (let i = 0; i < size; i++) {
     const x = spot.x + rand(-0.8, 0.8), z = spot.z + rand(-0.8, 0.8);
     if (!freeAt(x, z, 0.4)) continue;
