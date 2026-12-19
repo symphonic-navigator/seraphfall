@@ -31,6 +31,10 @@ export const AFFIXES = {
 };
 
 const NAMES = {
+  forest: {
+    first: ['Hollin', 'Mossgrave', 'Ysra', 'Thornwick', 'Elder Bran', 'Wenna', 'Gallow', 'Ruskin', 'Brakka', 'Sedge', 'Nettlemoth', 'Old Ashe'],
+    epithet: ['the Rootbound', 'of the Black Glade', 'Mothmother', 'the Hollowed', 'Barkskin', 'the Lantern-Eater', 'of the Hanged Oak', 'Whisperbough'],
+  },
   cellar: {
     first: ['Grimwald', 'Morrok', 'Ysolde', 'Brannoc', 'Hesk', 'Varga', 'Tollan', 'Agna', 'Corvin', 'Mabeth', 'Osric', 'Dunmoor'],
     epithet: ['the Unbowed', 'Bonegnawer', 'the Twice-Buried', 'of the Damp Crypt', 'the Mouldering', 'Ratking', 'the Forgotten', 'Gravewarden'],

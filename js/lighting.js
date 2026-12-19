@@ -29,6 +29,9 @@ export const LIGHT = {
     brazier:     { color: 0xff5a1c, intensity: 28, distance: 11, decay: 1.5 },
     brazierGold: { color: 0xffe0a0, intensity: 20, distance: 11, decay: 1.5 },
     lantern:     { color: 0xffa050, intensity: 18, distance: 9, decay: 1.5 },
+    // forest (ADR 0011): cold, steady light that breathes instead of flickering
+    mushroom:    { color: 0x4affd8, intensity: 12, distance: 7.5, decay: 1.5, steady: true },
+    moon:        { color: 0xa8c4ff, intensity: 30, distance: 9, decay: 1.4, steady: true },
   },
 };
 
@@ -122,7 +125,7 @@ const fowActive = () => !FOW_OFF && G.map && !isTown();
 function collectSources() {
   sources = [];
   const v = new THREE.Vector3();
-  const kindOf = (d) => d.userData.lightKind || (G.biome?.id === 'hell' ? 'brazier' : G.biome?.id === 'heaven' ? 'brazierGold' : 'lantern');
+  const kindOf = (d) => d.userData.lightKind || (G.biome?.id === 'hell' ? 'brazier' : G.biome?.id === 'heaven' ? 'brazierGold' : G.biome?.id === 'forest' ? 'mushroom' : 'lantern');
   for (const d of G.built?.decor || []) {
     const f = d.userData.flame; if (!f) continue;
     d.updateWorldMatrix(true, true);
@@ -182,6 +185,7 @@ export function sightAt(x, z) {
 }
 
 // ---------------------------------------------------------------- per frame
+const breathe = (s, t) => 0.88 + Math.sin(t * 1.1 + s.phase) * 0.1;
 const flick = (s, t) => 0.82 + Math.sin(t * 9.1 + s.phase) * 0.07 + Math.sin(t * 23.7 + s.phase * 1.7) * 0.05 + Math.sin(t * 3.3 + s.phase * 0.3) * 0.06;
 
 export function updateLighting(dt) {
@@ -242,7 +246,7 @@ export function updateLighting(dt) {
     l.color.setHex(k.color); l.distance = k.distance; l.decay = k.decay;
     l.shadow.camera.far = k.distance;
     l.position.set(src.x + Math.sin(t * 5.3 + src.phase) * 0.03, src.y, src.z + Math.cos(t * 4.7 + src.phase) * 0.03);
-    l.intensity = k.intensity * flick(src, t) * src._vis * dimK;
+    l.intensity = k.intensity * (k.steady ? breathe(src, t) : flick(src, t)) * src._vis * dimK;
   }
 }
 

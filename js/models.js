@@ -64,7 +64,8 @@ export function makeEnemyModel(type, biome, color) {
   const g = new THREE.Group();
   const body = new THREE.Group(); g.add(body);
   const dark = new THREE.Color(color).multiplyScalar(0.6).getHex();
-  const eye = biome === 'heaven' ? 0xff5aff : biome === 'hell' ? 0xffe040 : 0xff3a2a;
+  const eye = biome === 'heaven' ? 0xff5aff : biome === 'hell' ? 0xffe040 : biome === 'forest' ? 0xd8ff9a : 0xff3a2a;
+  const bark = toonC(0x3a2c1e);
   const eyes = (y, z, s = 0.05, dx = 0.09) => {
     const e1 = new THREE.Mesh(GEO.sphereLo, basicC(eye)); e1.scale.setScalar(s); e1.position.set(-dx, y, z);
     const e2 = e1.clone(); e2.position.x = dx; body.add(e1, e2);
@@ -82,6 +83,12 @@ export function makeEnemyModel(type, biome, color) {
     eyes(0.42, 0.5, 0.045, 0.08);
     if (biome === 'hell') { body.add(part(GEO.cone, toonC(0x2a0a0a), 0.05, 0.18, 0.05, -0.08, 0.55, 0.32)); body.add(part(GEO.cone, toonC(0x2a0a0a), 0.05, 0.18, 0.05, 0.08, 0.55, 0.32)); }
     if (biome === 'heaven') wings(0.45, 0.6);
+    if (biome === 'forest') { // eight thin, jointed legs
+      for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
+        const leg = part(GEO.cyl, toonC(0x1e1a14), 0.025, 0.55, 0.025, side * 0.3, 0.32, -0.2 + i * 0.15, false);
+        leg.rotation.z = side * 1.0; leg.rotation.y = (i - 1.5) * 0.35 * side; body.add(leg);
+      }
+    }
     if (biome === 'cellar') { const tail = part(GEO.cyl, toonC(0xd09a8a), 0.03, 0.5, 0.03, 0, 0.25, -0.55, false); tail.rotation.x = 1.3; body.add(tail); }
   } else if (type === 'warrior' || type === 'caster') {
     const slim = type === 'caster';
@@ -90,6 +97,14 @@ export function makeEnemyModel(type, biome, color) {
     body.add(part(GEO.sphere, toonC(color), 0.2, 0.22, 0.2, 0, 1.28, 0));
     eyes(1.3, 0.17);
     if (biome === 'hell') { body.add(part(GEO.cone, toonC(0x2a0a0a), 0.06, 0.25, 0.06, -0.12, 1.5, 0)); body.add(part(GEO.cone, toonC(0x2a0a0a), 0.06, 0.25, 0.06, 0.12, 1.5, 0)); }
+    if (biome === 'forest') {
+      if (slim) { // a mushroom cap grows out of its skull
+        const cap = part(GEO.sphere, toonC(0xb04a3a, 0x401008, 0.3), 0.36, 0.16, 0.36, 0, 1.46, 0); body.add(cap);
+      } else { // bark grown over the shoulders, a branch through the chest
+        body.add(part(GEO.box, bark, 0.62, 0.14, 0.3, 0, 1.02, 0));
+        const br = part(GEO.cyl, bark, 0.04, 0.7, 0.04, 0.12, 0.8, 0.05); br.rotation.z = 0.9; body.add(br);
+      }
+    }
     if (biome === 'heaven') {
       wings(0.95, 1.1);
       const halo = new THREE.Mesh(GEO.torus, basicC(0x9a30d0)); halo.scale.setScalar(0.18); halo.rotation.x = Math.PI / 2; halo.position.y = 1.58; body.add(halo);
@@ -97,9 +112,10 @@ export function makeEnemyModel(type, biome, color) {
     weapon = new THREE.Group(); weapon.position.set(0.3, 0.85, 0.1); body.add(weapon);
     if (slim) {
       weapon.add(part(GEO.cyl, toonC(0x5a3a20), 0.035, 1.3, 0.035, 0, 0.1, 0, false));
-      const orb = new THREE.Mesh(GEO.sphere, basicC(biome === 'heaven' ? 0xe27aff : biome === 'hell' ? 0xff8a20 : 0x9ad0ff)); orb.scale.setScalar(0.13); orb.position.y = 0.8; weapon.add(orb);
+      const orb = new THREE.Mesh(GEO.sphere, basicC(biome === 'heaven' ? 0xe27aff : biome === 'hell' ? 0xff8a20 : biome === 'forest' ? 0xa8ff5a : 0x9ad0ff)); orb.scale.setScalar(0.13); orb.position.y = 0.8; weapon.add(orb);
     } else {
       weapon.add(part(GEO.box, toonC(biome === 'cellar' ? 0x9a9488 : 0x3a2a2a), 0.06, 0.04, 0.75, 0, 0, 0.4));
+      if (biome === 'forest') weapon.add(part(GEO.box, toonC(0x8a8478), 0.05, 0.22, 0.2, 0, 0.08, 0.7)); // a woodsman's hatchet head
     }
   } else if (type === 'brute') {
     body.add(part(GEO.sphere, toonC(color), 0.62, 0.58, 0.5, 0, 0.95, 0));
@@ -111,6 +127,13 @@ export function makeEnemyModel(type, biome, color) {
     body.add(part(GEO.sphere, toonC(dark), 0.22, 0.2, 0.22, -0.72, 0.4, 0.15));
     body.add(part(GEO.sphere, toonC(dark), 0.22, 0.2, 0.22, 0.72, 0.4, 0.15));
     if (biome === 'heaven') wings(1.2, 1.5);
+    if (biome === 'forest') { // a crown of antlers
+      for (const side of [-1, 1]) {
+        const a = part(GEO.cyl, toonC(0xd8ccb0), 0.04, 0.7, 0.04, side * 0.22, 1.95, 0.1); a.rotation.z = -side * 0.6; body.add(a);
+        const t1 = part(GEO.cyl, toonC(0xd8ccb0), 0.03, 0.35, 0.03, side * 0.38, 2.1, 0.2); t1.rotation.z = -side * 0.1; t1.rotation.x = 0.5; body.add(t1);
+        const t2 = part(GEO.cyl, toonC(0xd8ccb0), 0.03, 0.3, 0.03, side * 0.5, 2.18, 0.0); t2.rotation.z = -side * 1.1; body.add(t2);
+      }
+    }
     if (biome === 'hell') { body.add(part(GEO.cone, toonC(0x1a0606), 0.1, 0.4, 0.1, -0.2, 1.85, 0.1)); body.add(part(GEO.cone, toonC(0x1a0606), 0.1, 0.4, 0.1, 0.2, 1.85, 0.1)); }
   } else if (type === 'shade') {
     const mat = new THREE.MeshToonMaterial({ color, transparent: true, opacity: 0.78, emissive: color, emissiveIntensity: 0.35 });
@@ -118,6 +141,9 @@ export function makeEnemyModel(type, biome, color) {
     const h = new THREE.Mesh(GEO.sphere, mat); h.scale.setScalar(0.26); h.position.y = 1.5; body.add(h);
     eyes(1.52, 0.22, 0.055, 0.1);
     if (biome === 'heaven') wings(1.1, 1.1);
+    if (biome === 'forest') { // long hair of hanging moss and twigs
+      const hair = new THREE.Mesh(GEO.cone, mat); hair.scale.set(0.3, 0.9, 0.22); hair.rotation.x = Math.PI; hair.position.set(0, 1.25, -0.12); body.add(hair);
+    }
   }
   return { group: g, body, weapon };
 }

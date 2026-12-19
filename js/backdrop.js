@@ -3,11 +3,13 @@
 // used as scene.background. Layers drift with the camera at different speeds (parallax), so the
 // void reads as depth rather than a painted wall. See docs/adr/0004-procedural-biome-backdrops.md.
 //
-//   cellar (1-2) and town: a lively night sky (twinkling stars, Milky Way, shooting stars, wisps)
-//   hell (3-6):            an abyss of glowing ash, rising sparks, lava veins pulsing far below and,
+//   forest (1-2):          looking down into the black wood: canopy clumps rimmed by moonlight, mist drifting
+//                          between them, fireflies; under the roots (depth 2): earth, root tangles, rising spores
+//   cellar (3-4) and town: a lively night sky (twinkling stars, Milky Way, shooting stars, wisps)
+//   hell (5-6):            an abyss of glowing ash, rising sparks, lava veins pulsing far below and,
 //                          now and then, the huge shadow of a chain or a fallen angel's wing
 //   heaven (7-8):          a radiant sky of gold stars around wheels of light (corruption-aware)
-// Bleed depths mix in the next biome: embers rise into depth 2, heavenly light falls into depth 6.
+// Transition depths mix in the next biome: embers rise into depth 4, heavenly light falls into depth 6.
 import * as THREE from 'three';
 import { G } from './state.js';
 import { W, H } from './dungeon.js';
@@ -19,7 +21,7 @@ export const BACKDROP = {
   shadowDur: [17, 24],           // hell: seconds a shadow takes to drift through
   shadowParallax: 0.55,
   // fog colour per biome, matched to the backdrop so far geometry fades into the sky
-  fog: { cellar: 0x0b0e20, town: 0x0b0e20, hell: 0x170504, heaven: 0x16245a, heavenCorrupt: 0x12081e },
+  fog: { forest: 0x070d10, roots: 0x0a0705, cellar: 0x0b0e20, town: 0x0b0e20, hell: 0x170504, heaven: 0x16245a, heavenCorrupt: 0x12081e },
 };
 
 const VERT = /* glsl */`
@@ -216,6 +218,42 @@ vec3 heavenSky(vec2 st, vec2 halfS) {
   return col * (1. - uDark * .92);
 }
 
+vec3 forestDeep(vec2 st, vec2 halfS) {
+  if (uBleed > 0.) {                             // depth 2: under the roots, earth and spores
+    vec3 col = vec3(.022, .015, .01);
+    vec2 p = st + uOff * .3;
+    float n = fbm(p * .18);
+    float vein = 1. - abs(fbm(p * .09 + vec2(3.1, 0.)) * 2. - 1.);           // great roots far away
+    col = mix(col, vec3(.05, .035, .022), smoothstep(.75, .95, vein));
+    col *= .75 + .5 * n;
+    vec2 q = st + uOff * .55;
+    float near = 1. - abs(fbm(q * .16 + 9.) * 2. - 1.);
+    col = mix(col, vec3(.012, .008, .005), smoothstep(.82, .97, near) * .9); // nearer root tangles, black
+    col += vec3(.1, .9, .7) * motes(st + uOff * .7, vec2(1.8, 2.), .18, .22, .05, 4.) * .55;  // spores rising
+    col += vec3(.5, 1., .7) * motes(st + uOff * .85, vec2(2.4, 2.6), .3, .15, .045, 9.) * .4;
+    return col;
+  }
+  vec3 col = vec3(.008, .016, .014);
+  // canopy far below: clumps of leaves, their crowns rimmed by moonlight
+  vec2 p = st + uOff * .25;
+  float c = fbm(p * .14 + vec2(uT * .004, 0.));
+  float crowns = smoothstep(.45, .7, c);
+  col = mix(col, vec3(.02, .05, .04), crowns);
+  col += vec3(.06, .11, .16) * smoothstep(.62, .72, c) * (1. - smoothstep(.72, .85, c)) * (.7 + .3 * sin(uT * .3 + c * 9.));
+  // nearer crowns, darker and bigger, swaying a little
+  vec2 q = st + uOff * .5 + vec2(sin(uT * .25) * .3, 0.);
+  float c2 = fbm(q * .09 + 17.);
+  col = mix(col, vec3(.004, .01, .008), smoothstep(.55, .7, c2) * .85);
+  col += vec3(.05, .09, .14) * smoothstep(.66, .7, c2) * (1. - smoothstep(.7, .76, c2)) * .8;
+  // mist rolling between the trees
+  vec2 m = st + uOff * .4 + vec2(uT * .25, uT * .05);
+  col += vec3(.06, .08, .1) * smoothstep(.5, .85, fbm(m * vec2(.08, .16))) * .7;
+  // fireflies, slow and blinking
+  col += vec3(.75, 1., .3) * motes(st + uOff * .65, vec2(2.2, 2.2), .08, .2, .05, 2.) * .9;
+  col += vec3(.85, 1., .45) * motes(st + uOff * .8, vec2(3., 3.), .12, .14, .055, 6.) * .8;
+  return col;
+}
+
 void main() {
   vec2 halfS = vec2(uViewH * uAspect, uViewH) * .5;
   vec2 st = (vUv - .5) * vec2(uViewH * uAspect, uViewH);
@@ -236,7 +274,8 @@ void main() {
       col += vec3(1., .92, .7) * stars(st + uOff * .3, 1.1, .05, .5, 5., 1.) * high * uBleed;
     }
   } else {
-    col = heavenSky(st, halfS);
+    if (uMode > 2.5) col = forestDeep(st, halfS);
+    else col = heavenSky(st, halfS);
   }
   col *= 1. - uDim * .88;                          // the Darkness omen swallows the sky
   vec2 v = vUv - .5;
@@ -278,7 +317,7 @@ export function resizeBackdrop(renderer) {
   renderer.setRenderTarget(null);
 }
 
-function modeOf(b) { return b.id === 'hell' ? 1 : b.id === 'heaven' ? 2 : 0; }
+function modeOf(b) { return b.id === 'hell' ? 1 : b.id === 'heaven' ? 2 : b.id === 'forest' ? 3 : 0; }
 
 // main.js calls this once per frame, before rendering the scene
 export function updateBackdrop(renderer, camera, camTarget, dt) {
@@ -308,7 +347,7 @@ export function updateBackdrop(renderer, camera, camTarget, dt) {
   // fog follows the sky so far geometry fades into it
   const F = BACKDROP.fog;
   if (mode === 2) fogA.set(F.heavenCorrupt).lerp(fogB.set(F.heaven), clean).multiplyScalar(1 - u.uDark.value * 0.9);
-  else fogA.set(F[b?.id] ?? F.cellar);
+  else fogA.set(F[b?.variant] ?? F[b?.id] ?? F.cellar);
   fogA.multiplyScalar(1 - u.uDim.value * 0.85);
   if (G.scene?.fog) G.scene.fog.color.copy(fogA);
   renderer.setRenderTarget(rt);
