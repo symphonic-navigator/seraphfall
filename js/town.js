@@ -1,7 +1,8 @@
 // Seraphfall — the town: a safe hub reached by town portal.
-// Holds the Fountain of Renewal (refills life and mana once per depth), the Altar of Sacrifice
-// (tabs: unwanted items -> magic dust, three identical gems fused into one of the next tier, legendary gems refined
-// one tier up) and the Altar of Chance (dust -> a random gem).
+// Holds the Fountain of Renewal (refills life and mana once per depth) and three townsfolk who share the gem trade
+// through one altar window (ADR 0025): Father Aldric at the Altar of Sacrifice (items -> magic dust), Mother Wenna
+// (three identical gems fused into one of the next tier, legendary gems refined one tier up) and Corvin Saltgrave
+// with his parrot (dust -> a random gem; the window kind is still called 'chance').
 import * as THREE from 'three';
 import { makeFire } from './fire.js';
 import { G } from './state.js';
@@ -213,7 +214,7 @@ export function buildTown(map) {
   return built;
 }
 
-// talk to a townsperson: their window of the altar (ADR 0021/0023)
+// talk to a townsperson: their window of the altar (ADR 0021/0025)
 export function openNpc(n) { openAltar(n.kind, 0, { tabs: n.tabs, who: n.name, title: n.title, sub: n.sub, at: n.at }); }
 
 // spawn spot in town (next to the return portal)
@@ -264,7 +265,7 @@ export function animateTown(t) {
 // The Altar of Chance (dust -> random gem) has no tabs.
 const TABS = [
   { id: 'sacrifice', name: 'Sacrifice', sub: 'Give up what you no longer need. The altar returns it as magic dust.' },
-  { id: 'fuse', name: 'Fuse', sub: `Bring ${TOWN.fuseCount} identical gems and the altar fuses them into one of the next tier.` },
+  { id: 'fuse', name: 'Fuse', sub: `Bring ${TOWN.fuseCount} identical gems and Mother Wenna fuses them into one of the next tier.` },
   { id: 'refine', name: 'Refine legendary', sub: 'Feed a legendary gem magic dust and it grows one tier: up to Seraphic, beyond that on the harder tiers. It may stay in its socket.' },
 ];
 // A.tabs: the tabs this altar window shows (indices into TABS); A.tab indexes A.tabs
@@ -342,7 +343,7 @@ function renderFuse(list, dust) {
     return `<div class="arow fuse ${sel(i)} ${dust < cost ? 'poor' : ''}" data-i="${i}">${icon(st)}<span class="an">${TOWN.fuseCount} × ${esc(st.name)} → <b>${esc(to.name)}</b><small>you hold ${stackCount(st)}</small></span><span class="av">✦ ${cost}</span></div>`;
   }).join('');
   if (!list.length) body = `<div class="muted" style="padding:10px">No gem you carry comes in a stack of ${TOWN.fuseCount}. Identical gems (same colour and tier) stack in your bag.</div>`;
-  body += `<div class="muted anote">Costs: ${[1, 2, 3].map((t) => `${GEM_TIERS[t - 1]} → ${GEM_TIERS[t]} ✦ ${TOWN.fuse[t]}`).join(' · ')}. The altar fuses up to ${GEM_TIERS[cap - 1]} at your depth (${G.deepest}).</div>`;
+  body += `<div class="muted anote">Costs: ${[1, 2, 3].map((t) => `${GEM_TIERS[t - 1]} → ${GEM_TIERS[t]} ✦ ${TOWN.fuse[t]}`).join(' · ')}. She fuses up to ${GEM_TIERS[cap - 1]} at your depth (${G.deepest}).</div>`;
   const r = list[A.i];
   let detail = '';
   if (r) {
@@ -369,10 +370,10 @@ function renderRefine(list, dust) {
     const next = cost ? `→ ${GEM_TIERS[gm.t]}${gm.t + 1 < cap ? ` · ✦ ${refineTotal(gm, deep)} to ${GEM_TIERS[cap - 1]}` : ''}` : refineUnlock(gm.t) ? 'locked for now' : 'fully refined';
     return `<div class="arow ${sel(i)} ${cost && dust < cost ? 'poor' : ''} ${cost ? '' : 'done'}" data-i="${i}">${icon(gm)}<span class="an">${esc(gm.name)}<small>${where} · ${next}</small></span><span class="av">${cost ? `✦ ${cost}` : refineUnlock(gm.t) ? '🔒' : '★'}</span></div>`;
   }).join('');
-  if (!list.length) body = '<div class="muted" style="padding:10px">You carry no legendary gem. The Altar of Chance sometimes grants one.</div>';
+  if (!list.length) body = '<div class="muted" style="padding:10px">You carry no legendary gem. Corvin sometimes deals one.</div>';
   const steps = [];
   for (let t = 1; t < GEM_TIERS.length; t++) steps.push(`${GEM_TIERS[t - 1]} → ${GEM_TIERS[t]} ✦ ${LEGENDARY.refine[t]}${t + 1 > cap ? ' 🔒' : ''}`);
-  body += `<div class="muted anote">Costs: ${steps.join(' · ')}. On ${RUN.diff.name} at depth ${deep} you can refine up to ${GEM_TIERS[cap - 1]}${cap < GEM_TIERS.length ? ` (${refineLock({ t: cap })})` : ''}. The Altar of Chance grants legendary gems as ${GEM_TIERS[legendaryTierFor(deep) - 1]} here.</div>`;
+  body += `<div class="muted anote">Costs: ${steps.join(' · ')}. On ${RUN.diff.name} at depth ${deep} you can refine up to ${GEM_TIERS[cap - 1]}${cap < GEM_TIERS.length ? ` (${refineLock({ t: cap })})` : ''}. Corvin deals legendary gems as ${GEM_TIERS[legendaryTierFor(deep) - 1]} here.</div>`;
   const r = list[A.i];
   let detail = '';
   if (r) {
@@ -399,7 +400,7 @@ function renderChance(list, dust) {
     return `<div class="arow ${sel(i)} ${dust < s.cost ? 'poor' : ''}" data-i="${i}"><span class="an">${s.name}<small>${odds}</small></span><span class="av">✦ ${s.cost}</span></div>`;
   }).join('');
   const cap = altarGemCap(deep);
-  body += `<div class="muted anote">The altar knows how deep you have gone (depth ${deep}). It never grants more than one tier beyond what the dungeon gives you there: ${GEM_TIERS[cap - 1]}. Sometimes it fuses two colours into one legendary gem (${GEM_TIERS[lt - 1]} at your depth on ${RUN.diff.name}): both bonuses, each a little weaker. Refine it at the Altar of Sacrifice.</div>`;
+  body += `<div class="muted anote">Ha'penny knows how deep you have gone (depth ${deep}). Corvin never deals more than one tier beyond what the dungeon gives you there: ${GEM_TIERS[cap - 1]}. Sometimes he draws two colours fused into one legendary gem (${GEM_TIERS[lt - 1]} at your depth on ${RUN.diff.name}): both bonuses, each a little weaker. Mother Wenna refines it.</div>`;
   const detail = A.last ? `<div class="alast t${A.last.t}">${icon(A.last, true)} ${esc(A.last.name)}</div>` : '';
   return { body, detail, hints: `<span>${glyph('confirm')} Make offering</span>` };
 }
