@@ -77,6 +77,7 @@ Any static file server works. Click once (or press a key) to enable sound; brows
 | Town portal | RB | T |
 | Inventory | View | I / Tab |
 | Pause | Menu | Esc |
+| Compendium (every rule of the game) | via Pause | via Pause |
 | Debug menu | via Pause | F2 |
 | FPS counter (frame times, draw calls, shadow lights) | via debug menu | F3 (or `?fps`) |
 | Shadows on/off (for comparing performance) | via debug menu | F4 |
@@ -87,6 +88,8 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 **Target lock (kiting):** hold LT to lock onto an enemy. The lock takes the enemy you hit last (within 8 s), else the nearest one in front of you; a red bracket ring and a chevron mark it. While you hold it, the hero keeps facing that enemy, the left stick moves freely (also backwards) and every attack and skill goes to it, so you can run from an elite and still shoot back. Flick the right stick left or right to switch to the next enemy on that side. If the target dies, the lock jumps to the next one. Without the lock, a light aim assist picks the nearest enemy roughly in your movement direction. Tuning lives in `LOCK` (`js/lock.js`), see `docs/adr/0007`.
 
 **Town:** walk up to the fountain or an altar and press A (keyboard J). At the Altar of Sacrifice, A marks items, X sacrifices everything marked and the first row marks everything that isn't an upgrade (only the best upgrade per slot type counts, so a weaker second upgrade gets marked too).
+
+**Compendium:** *Pause → Compendium* opens a rule book with short chapters: controls per path, paths and heroes, levels and thoroughness, Resonance, gear and sockets, gems, loot and upgrade arrows, omens, elites and affixes, the dungeon, town and difficulty tiers. Up/down picks a chapter, LB/RB (Q/E) or the right stick scroll, B closes. The entries are written from the tuning tables (`PLAYER`, `TRAP`, `GEMS`, `MODIFIERS`, `AFFIXES`, `TOWN`, `DIFFICULTIES`, ...) each time the book opens, so numbers stay current; entries mark your own path, your Resonance and this depth's omens (`js/compendium.js`).
 
 **Inventory:** the d-pad moves between the paper doll and the bag grid, A equips or sockets, X drops the item on the floor, LB/RB switch filters (All, Upgrades, Weapons, Armor, Jewelry, Gems) and B closes. The whole bag always stays visible: a filter only greys out the items outside its category, and greyed items cannot be selected. In the bag only the single best upgrade per slot type (main hand, off hand, armor, ring, amulet, gem) carries the green upgrade arrow and shows under Upgrades: with two better armors at 16 and 17, only the 17 is marked.
 
@@ -104,6 +107,7 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `js/elites.js` | Named elites: names, affixes, name plates, behaviour, loot |
 | `js/entities.js` | Player, enemy AI, patrols, hunters, projectiles, loot, chests, boss |
 | `js/archon.js` | The Fallen Archon's model (mask, wings of eyes, finger halo, rib doors, crawl limbs) and its animation |
+| `js/compendium.js` | The in-game rule book (pause menu): chapters built from the tuning tables |
 | `js/inventory.js` | Paper-doll inventory with sockets and filters |
 | `js/modifiers.js` | Omens: the random per-depth modifiers, their hooks and HUD chips |
 | `js/town.js` | Town hub: layout and props, fountain, Altar of Sacrifice and Altar of Chance |

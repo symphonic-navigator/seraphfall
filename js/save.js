@@ -92,7 +92,7 @@ const r2 = (v) => Math.round(v * 100) / 100;
 
 // ---------------------------------------------------------------- snapshot
 // Only between depths (transition), during play and in the menus that pause it.
-const SAVE_MODES = new Set(['play', 'inv', 'pause', 'levelup', 'altar', 'debug']);
+const SAVE_MODES = new Set(['play', 'inv', 'pause', 'levelup', 'altar', 'debug', 'codex']);
 function snapshot() {
   const p = G.player;
   if (!p || p.dead || !G.map || !G.levelSig) return null;
