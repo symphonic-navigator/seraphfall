@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { G } from './state.js';
 import { animateBleed } from './bleed.js';
+import { initBackdrop, resizeBackdrop, updateBackdrop, forceShadow } from './backdrop.js';
 import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN, LEVEL_CHOICES, makeWeapon, makeArmor, makeJewel, makeGem, makeLegendaryGem, DIFFICULTIES, RUN, unlockedTier, unlockTier, lootLevel, HERO_ORDER, heroName } from './data.js';
 import { generate, buildLevel, computeFlow, roomAt, W, H } from './dungeon.js';
 import { forgetSurface } from './textures.js';
@@ -39,10 +40,10 @@ function init() {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x120d09);
   scene.fog = new THREE.Fog(0x120d09, 26, 48);
   camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
   G.scene = scene; G.camera = camera; G.renderer = renderer;
+  initBackdrop(renderer, scene); // animated sky in the void (scene.background)
 
   G.hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1.2); scene.add(G.hemi);
   const sun = new THREE.DirectionalLight(0xffffff, 1.5);
@@ -86,6 +87,7 @@ function resize() {
   camera.left = -viewH * aspect / 2; camera.right = viewH * aspect / 2;
   camera.top = viewH / 2; camera.bottom = -viewH / 2;
   camera.updateProjectionMatrix();
+  resizeBackdrop(renderer);
 }
 
 // ---------------------------------------------------------------- run / level flow
@@ -210,6 +212,7 @@ function applyLighting(b) {
   G.hemi.color.set(b.hemiSky); G.hemi.groundColor.set(b.hemiGround); G.hemi.intensity = b.hemiI;
   G.sun.color.set(b.sun); G.sun.intensity = b.sunI;
   G.plight.intensity = b.plightI;
+  G.skyDim = 0;
   applyAtmosphere(b.id === 'heaven' ? (G._corrK ?? 0) : 1);
   applyModifierEnv();
 }
@@ -381,15 +384,10 @@ function nextLevel() {
 // ---------------------------------------------------------------- atmosphere / corruption
 const cA = new THREE.Color(), cB = new THREE.Color();
 function applyAtmosphere(clean) {
+  // the sky itself (and the fog colour) is drawn by backdrop.js from G.biome / G._corrK / G._bossDark
   const b = G.biome;
-  if (b.id !== 'heaven') {
-    scene.background.set(b.bg); scene.fog.color.set(b.bg);
-    return;
-  }
+  if (b.id !== 'heaven') return;
   const c = b.corrupt;
-  scene.background.copy(cA.set(c.bg).lerp(cB.set(b.bg), clean));
-  if (G._bossDark) scene.background.lerp(cB.set(0x050208), G._bossDark);
-  scene.fog.color.copy(scene.background);
   G.hemi.color.copy(cA.set(c.hemiSky).lerp(cB.set(b.hemiSky), clean));
   G.hemi.groundColor.copy(cA.set(c.hemiGround).lerp(cB.set(b.hemiGround), clean));
 }
@@ -481,6 +479,7 @@ function loop(now) {
     updateHud();
   }
   updateNums(G.mode === 'play' || G.mode === 'transition' ? dt : 0);
+  updateBackdrop(renderer, camera, camTarget, dt);
   renderer.render(scene, camera);
 }
 
@@ -687,6 +686,7 @@ window.__dbg = {
   elite: () => makeElite(G.player.pos.x + 2, G.player.pos.z, null, G.level),
   // a wraith next to the player that glides right away (see glide.js)
   wraith: () => { const p = G.player.pos; const room = G.map.rooms[roomAt(p.x, p.z)] || null; const e = spawnEnemy('shade', p.x + 3, p.z, room, G.biome.id, G.level); e.active = true; e.tpCd = 0.5; return e; },
+  sky: (kind = 'wing') => forceShadow(kind), // hell: summon a giant shadow ('chain' | 'wing')
   secrets: () => (G.map.cracks || []).map((c) => ({ x: c.tiles[0][0], z: c.tiles[0][1], broken: c.broken, room: c.room })),
   branches: () => G.map.rooms.filter((r) => r.branch).map((r) => ({ id: r.id, kind: r.branch, x: r.cx, z: r.cy })),
   // model showcase: a chest and one of every pickup around the player, none collected until you walk off

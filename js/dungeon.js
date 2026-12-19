@@ -390,22 +390,13 @@ export function buildLevel(map) {
       m.position.set(x + rand(-0.3, 0.3), 0.012, y + rand(-0.3, 0.3));
       group.add(m);
     }
-    // lava moat below the level
-    const lava = new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x6a1200 }));
-    lava.position.set(W / 2, -2.5, H / 2); group.add(lava);
+    // the abyss below the level is drawn by backdrop.js
     // braziers
     for (const r of map.rooms) if (!r.start) { const b = makeBrazier(); b.position.set(r.x + 0.6, 0, r.y + 0.6); group.add(b); decor.push(b); }
   } else if (biome.id === 'town') {
     // town decor is added by town.js
   } else {
-    // clouds far below
-    cloudMat = new THREE.MeshLambertMaterial({ color: 0x3a2048, transparent: true, opacity: 0.55, depthWrite: false });
-    for (let i = 0; i < 60; i++) {
-      const m = new THREE.Mesh(GEO.sphereLo, cloudMat);
-      m.scale.set(rand(2.5, 5), rand(0.8, 1.6), rand(2.5, 5));
-      m.position.set(rand(-20, W + 20), rand(-16, -11), rand(-20, H + 20));
-      group.add(m);
-    }
+    // the sky below the level is drawn by backdrop.js
     // golden braziers
     for (const r of map.rooms) if (!r.start) { const b = makeBrazier(true); b.position.set(r.x + 0.6, 0, r.y + 0.6); group.add(b); decor.push(b); }
   }

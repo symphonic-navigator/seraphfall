@@ -101,7 +101,7 @@ export function applyModifierEnv() {
   if (G.player) computeStats();
   renderModChips();
 }
-function darkSky() { G.scene.background.setRGB(0.012, 0.01, 0.014); G.scene.fog.color.copy(G.scene.background); }
+function darkSky() { G.skyDim = 1; } // backdrop.js dims the sky and the fog
 
 export function modStats(s) {
   if (hasMod('arcane')) { s.manaRegen *= 3; s.spellCost = Math.round(s.spellCost * 0.6); s.healCost = Math.round(s.healCost * 0.6); }
