@@ -236,8 +236,14 @@ export function updateMinimap(dt, force) {
     else continue;
     c.fillRect(x * S, y * S, S + 0.2, S + 0.2);
   }
-  const sp = map.rooms[map.stairs];
-  if (!map.isTown && rev[Math.floor(sp.cy) * W + Math.floor(sp.cx)]) { c.fillStyle = map.isBoss ? '#d040ff' : '#6af0ff'; c.beginPath(); c.arc(sp.cx * S, sp.cy * S, 3.5, 0, 7); c.fill(); }
+  const sp = map.rooms[map.stairs], sd = map.stairsDown;
+  if (!map.isTown && rev[Math.floor(sp.cy) * W + Math.floor(sp.cx)]) {
+    const mx = sd ? sd.x : sp.cx, mz = sd ? sd.z - 1 : sp.cy;
+    c.fillStyle = map.isBoss ? '#d040ff' : '#6af0ff'; c.beginPath(); c.arc(mx * S, mz * S, 3.5, 0, 7); c.fill();
+  }
+  // the stairs up: a pale triangle pointing up
+  const su = map.stairsUp;
+  if (su && !map.isTown) { const x = su.x * S, z = (su.z - 1) * S; c.fillStyle = '#f0e6c8'; c.beginPath(); c.moveTo(x, z - 4); c.lineTo(x + 3.5, z + 2.5); c.lineTo(x - 3.5, z + 2.5); c.closePath(); c.fill(); }
   if (map.isTown && G.built?.town) { const tw = G.built.town; c.fillStyle = '#6ab8ff'; c.beginPath(); c.arc(tw.spots.portal[0] * S, tw.spots.portal[1] * S, 3.5, 0, 7); c.fill(); for (const o of tw.interact) { c.fillStyle = o.id === 'fountain' ? '#4aa8ff' : o.id === 'sacrifice' ? '#ff5a3a' : '#c35cff'; c.fillRect(o.x * S - 2.5, o.z * S - 2.5, 5, 5); } }
   else if (G.portal && G.portal.level === G.level) { c.fillStyle = '#6ab8ff'; c.beginPath(); c.arc(G.portal.x * S, G.portal.z * S, 3, 0, 7); c.fill(); }
   for (const ch of G.chests) if (!ch.open) { c.fillStyle = '#ffb040'; c.fillRect(ch.x * S - 2, ch.z * S - 2, 4, 4); }

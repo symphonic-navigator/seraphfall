@@ -7,6 +7,8 @@
 //     changes are replayed on top: explored map, cleared and visited rooms, slain enemies (and the life
 //     and spot of the living), chests, loot on the floor, the gate, broken crates and secret walls
 //   - the town portal, and whether the hero stood in town
+//   - the other depths the hero has walked (stairs up and down, ADR 0012): the same kind of record per depth
+//     (seed, signature, changes), so walking back up finds a depth the way it was left
 // If a newer build generates a different depth from the same seed (the dungeon code changed), the layout
 // signature no longer matches: the hero keeps everything they carry and starts that depth afresh.
 // The Archon fight itself is not saved: on the boss depth the Archon starts over.
@@ -102,29 +104,46 @@ function snapshot() {
   const map = Z.map, pos = inTown ? Z.pos : p.pos;
   const { startTime, ...run } = G.run;
   run.elapsed = performance.now() - (startTime || performance.now());
-  const alive = Z.enemies.filter((e) => e.sid !== undefined && !e.dead);
+  const depths = {};
+  for (const [L, rec] of Object.entries(G.depths || {})) if (+L !== G.level) depths[L] = rec;
   return {
     v: SAVE.version, t: Date.now(),
     tier: RUN.tier, level: G.level, seed: G.levelSeed, sig: G.levelSig,
     deepest: G.deepest, fountain: [...(G.fountainUsed || [])], keyHeld: !!G.keyHeld, mods: G.mods || [],
     inTown, portal: G.portal && G.portal.level === G.level ? { x: r2(G.portal.x), z: r2(G.portal.z) } : null,
+    reset: !!G.depthReset, depths,
     run,
     player: {
       path: p.path, hero: p.hero ?? null, hp: p.hp, mana: p.mana, lvl: p.lvl, xp: p.xp, levelUps: p.levelUps,
       picks: p.picks, eq: p.eq, bag: p.bag, face: p.face, x: r2(pos.x), z: r2(pos.z),
     },
-    depth: {
-      revealed: Z.revealed ? toB64(Z.revealed) : null,
-      // bit 1 cleared, 2 visited, 4 cleansing (heaven), 8 woken
-      rooms: map.rooms.map((r) => (r.cleared ? 1 : 0) | (r.visited ? 2 : 0) | (r.cleanseT !== undefined ? 4 : 0) | (r.activated ? 8 : 0)),
-      doorsOpen: !!map.doorsOpen,
-      foes: alive.map((e) => [e.sid, r2(e.pos.x), r2(e.pos.z), Math.round(e.hp), e.active ? 1 : 0]),
-      named: alive.filter((e) => e.named).length,
-      chests: Z.chests.map((c) => [c.room, r2(c.x), r2(c.z), c.open ? 1 : 0]),
-      drops: Z.pickups.map((pk) => [pk.kind, r2(pk.x), r2(pk.z), pk.item ?? null]),
-      crates: (Z.built?.breakables || []).map((b) => (b.broken ? 1 : 0)).join(''),
-      cracks: (map.cracks || []).map((c) => (c.broken ? 1 : 0)).join(''),
-    },
+    depth: depthChanges(Z, map),
+  };
+}
+// what changed on a depth since it was built from its seed (Z = G, or the dungeon parked while in town)
+function depthChanges(Z, map) {
+  const alive = Z.enemies.filter((e) => e.sid !== undefined && !e.dead);
+  return {
+    revealed: Z.revealed ? toB64(Z.revealed) : null,
+    // bit 1 cleared, 2 visited, 4 cleansing (heaven), 8 woken
+    rooms: map.rooms.map((r) => (r.cleared ? 1 : 0) | (r.visited ? 2 : 0) | (r.cleanseT !== undefined ? 4 : 0) | (r.activated ? 8 : 0)),
+    doorsOpen: !!map.doorsOpen,
+    foes: alive.map((e) => [e.sid, r2(e.pos.x), r2(e.pos.z), Math.round(e.hp), e.active ? 1 : 0]),
+    named: alive.filter((e) => e.named).length,
+    chests: Z.chests.map((c) => [c.room, r2(c.x), r2(c.z), c.open ? 1 : 0]),
+    drops: Z.pickups.map((pk) => [pk.kind, r2(pk.x), r2(pk.z), pk.item ?? null]),
+    crates: (Z.built?.breakables || []).map((b) => (b.broken ? 1 : 0)).join(''),
+    cracks: (map.cracks || []).map((c) => (c.broken ? 1 : 0)).join(''),
+  };
+}
+// The record of the current depth, kept in G.depths when the hero takes the stairs (main.js). restoreDepth
+// takes it like a save.
+export function depthRecord() {
+  if (!G.map || G.map.isTown || !G.levelSig) return null;
+  return {
+    seed: G.levelSeed, sig: G.levelSig, keyHeld: !!G.keyHeld, mods: G.mods || [], reset: !!G.depthReset,
+    portal: G.portal && G.portal.level === G.level ? { x: r2(G.portal.x), z: r2(G.portal.z) } : null,
+    depth: depthChanges(G, G.map),
   };
 }
 
