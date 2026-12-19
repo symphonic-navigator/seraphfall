@@ -1,0 +1,197 @@
+// Rigged, animated enemy models: generated mesh (Tripo) -> Rigify rig + keyframed clips in Blender
+// (tools/models/rig_humanoid.py) -> skinned GLB packed as base64 JSON like every other model.
+// See docs/adr/0004-rigged-monsters.md and tools/models/README.md.
+//
+// A rigged model stands in for an archetype's procedural one in one biome (RIGGED_SKINS). The AI
+// does not change: updateRig() reads the enemy's state and plays the matching clip. Until (or
+// unless) the GLB loads, the procedural model is used as before.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { toon } from './gfx.js';
+import { parseGlb } from './assets.js';
+
+// Per rig: game height, the moment the attack clip lands its blow (seconds, clip time), the
+// walk clip's ground speed at timeScale 1 (units/s), where a guardian's crown sits on the head bone.
+export const RIGS = {
+  skeleton_cellar: { height: 2.0, hitAt: 14 / 30, walkSpeed: 2.6, headBone: /spine\.?006$/, crown: [0, 0.27, 0.01, 1.5] },
+};
+// biome -> archetype -> rig
+export const RIGGED_SKINS = {
+  cellar: { warrior: 'skeleton_cellar' },
+};
+export const riggedFor = (biome, type) => {
+  const n = RIGGED_SKINS[biome]?.[type];
+  return n && templates.has(n) ? n : null;
+};
+
+const templates = new Map();
+const outlineMat = new THREE.MeshBasicMaterial({ color: 0x120a10, side: THREE.BackSide });
+const FADE = 0.15;
+
+// Inverted-hull outline for a skinned mesh: pushed copy of the geometry, same skin attributes,
+// bound to the same skeleton, so the outline follows the animation.
+function skinnedHull(mesh, push) {
+  const src = mesh.geometry, g = new THREE.BufferGeometry();
+  const pos = src.attributes.position, nrm = src.attributes.normal;
+  const out = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    out[i * 3] = pos.getX(i) + nrm.getX(i) * push;
+    out[i * 3 + 1] = pos.getY(i) + nrm.getY(i) * push;
+    out[i * 3 + 2] = pos.getZ(i) + nrm.getZ(i) * push;
+  }
+  g.setAttribute('position', new THREE.BufferAttribute(out, 3));
+  g.setAttribute('skinIndex', src.attributes.skinIndex);
+  g.setAttribute('skinWeight', src.attributes.skinWeight);
+  if (src.index) g.setIndex(src.index);
+  const hull = new THREE.SkinnedMesh(g, outlineMat);
+  hull.bind(mesh.skeleton, mesh.bindMatrix);
+  hull.userData.hull = true; hull.frustumCulled = false;
+  return hull;
+}
+
+function prep(name, gltf) {
+  const cfg = RIGS[name];
+  const scene = gltf.scene;
+  const skinned = [];
+  scene.traverse((o) => { if (o.isSkinnedMesh) skinned.push(o); });
+  // height from the bind-pose geometry (Box3.setFromObject would skin it with unposed bones)
+  scene.updateMatrixWorld(true);
+  const box = new THREE.Box3();
+  for (const o of skinned) { o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); }
+  const k = cfg.height / (box.max.y - box.min.y);
+  for (const o of skinned) {
+    const src = o.material;
+    o.material = toon(0xffffff, { map: src.map || null });
+    o.castShadow = true; o.frustumCulled = false; // skinned bounds are the bind pose; never cull
+    o.parent.add(skinnedHull(o, 0.012 / k));
+  }
+  const clips = {};
+  for (const c of gltf.animations) clips[c.name] = c;
+  templates.set(name, { scene, k, clips });
+}
+
+export function loadRigs(base = 'assets/models/') {
+  const loader = new GLTFLoader();
+  return Promise.all(Object.keys(RIGS).map((n) => fetch(`${base}${n}.json`)
+    .then((r) => r.json())
+    .then((j) => parseGlb(loader, Uint8Array.from(atob(j.data), (c) => c.charCodeAt(0)).buffer, true))
+    .then((g) => prep(n, g))
+    .catch((e) => console.warn(`rig ${n} not loaded:`, e))));
+}
+
+const tintCache = new Map();
+// Same shape as makeEnemyModel()'s result, plus `rig`. `tint` (e.g. the keybearer's gold) recolours.
+export function makeRiggedModel(name, tint = null) {
+  const t = templates.get(name), cfg = RIGS[name];
+  const g = new THREE.Group();
+  const body = new THREE.Group(); g.add(body);
+  const inst = SkeletonUtils.clone(t.scene);
+  inst.scale.setScalar(t.k);
+  body.add(inst);
+  let head = null;
+  inst.traverse((o) => {
+    if (o.isBone && cfg.headBone.test(o.name)) head = o;
+    if (tint != null && o.isSkinnedMesh && !o.userData.hull) {
+      const key = `${o.material.uuid}|${tint}`;
+      if (!tintCache.has(key)) {
+        const m = o.material.clone();
+        m.color = new THREE.Color(tint).lerp(new THREE.Color(0xffffff), 0.35);
+        m.emissive = new THREE.Color(tint); m.emissiveIntensity = 0.12;
+        tintCache.set(key, m);
+      }
+      o.material = tintCache.get(key);
+    }
+  });
+  const mixer = new THREE.AnimationMixer(inst);
+  const actions = {};
+  for (const [n, clip] of Object.entries(t.clips)) {
+    const a = mixer.clipAction(clip);
+    if (n !== 'idle' && n !== 'walk') { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
+    actions[n] = a;
+  }
+  const rig = { name, cfg, mixer, actions, cur: null, head, lastX: null, lastZ: null, spd: 0, hitT: 0, flash: 0, atk: null };
+  play(rig, 'idle', 0);
+  actions.idle.time = Math.random() * actions.idle.getClip().duration; // don't breathe in lockstep
+  return { group: g, body, weapon: null, rig };
+}
+
+function play(rig, name, fade = FADE, timeScale = 1) {
+  const a = rig.actions[name];
+  if (!a) return null;
+  a.timeScale = timeScale;
+  if (rig.cur === name) return a;
+  const prev = rig.actions[rig.cur];
+  a.reset().play();
+  if (prev && fade > 0) a.crossFadeFrom(prev, fade, false);
+  else if (prev) prev.stop();
+  rig.cur = name;
+  return a;
+}
+
+// Guardian crown on the head bone (so it rides the animation). Returns false without a head bone.
+export function crownRigged(model, crown) {
+  const r = model.rig;
+  if (!r?.head) return false;
+  const [x, y, z, s] = r.cfg.crown;
+  crown.position.set(x, y, z); crown.scale.setScalar(s); // bone space already carries the model scale
+  r.head.add(crown);
+  return true;
+}
+
+// Per frame, after the AI moved the enemy. Picks the clip from the enemy's state.
+export function updateRig(e, dt) {
+  const m = e.model, r = m.rig;
+  // the procedural models lean and hop via `body`; the clips do that here
+  m.body.rotation.set(0, 0, 0);
+  if (!(e.alertT > 0)) m.body.position.y = 0;
+  const moved = r.lastX == null ? 0 : Math.hypot(e.pos.x - r.lastX, e.pos.z - r.lastZ);
+  r.lastX = e.pos.x; r.lastZ = e.pos.z;
+  r.spd += ((dt > 0 ? moved / dt : 0) - r.spd) * Math.min(1, dt * 10);
+  // a fresh hit: flinch (unless mid-swing, the blow comes anyway)
+  if (e.flash > r.flash + 0.01 && e.state !== 'windup' && e.state !== 'recover') r.hitT = r.actions.hit.getClip().duration;
+  r.flash = e.flash;
+  if (e.state === 'windup' && e.active) {
+    if (r.atk !== 'windup') { r.atk = 'windup'; const a = play(r, 'attack', 0.08, r.cfg.hitAt / Math.max(0.1, e.def.windup)); a.reset(); }
+  } else if (e.state === 'recover' && e.active) {
+    if (r.atk !== 'recover') {
+      r.atk = 'recover';
+      const a = r.actions.attack, rest = a.getClip().duration - r.cfg.hitAt;
+      if (r.cur === 'attack') a.timeScale = rest / 0.35; // aiStep: recover lasts 0.35 s else play(r, 'attack', 0, 1);
+    }
+  } else {
+    r.atk = null;
+    if (r.hitT > 0) { r.hitT -= dt; play(r, 'hit', 0.05); }
+    else if (r.spd > 0.25) play(r, 'walk', FADE, THREE.MathUtils.clamp(r.spd / r.cfg.walkSpeed, 0.45, 1.7));
+    else play(r, 'idle', 0.25);
+  }
+  r.mixer.update(dt);
+}
+
+// ---------------------------------------------------------------- corpses
+// A rigged enemy does not pop on death: its body plays the death clip, lies a while and sinks
+// into the floor. The game entity is gone at once as before (loot, room clear, XP unchanged).
+const corpses = [];
+export const CORPSE = { lie: 3.5, sink: 1.6 };
+export function leaveCorpse(e) {
+  const m = e.model, r = m.rig;
+  m.group.scale.setScalar(e._bs ?? e.scale ?? 1);
+  m.body.rotation.set(0, 0, 0); m.body.position.y = 0;
+  m.group.traverse((o) => { if (o.isMesh && o.userData.mat) o.material = o.userData.mat; }); // un-flash
+  if (e.crown) e.crown.visible = false;
+  if (e.keyMesh) e.keyMesh.visible = false;
+  if (e.eliteRing) e.eliteRing.visible = false;
+  if (e.aura) e.aura.visible = false;
+  play(r, 'death', 0.06);
+  corpses.push({ g: m.group, r, t: 0 });
+}
+export function updateCorpses(dt) {
+  for (let i = corpses.length - 1; i >= 0; i--) {
+    const c = corpses[i];
+    c.t += dt;
+    if (!c.g.parent) { corpses.splice(i, 1); continue; } // level was torn down
+    c.r.mixer.update(dt);
+    if (c.t > CORPSE.lie) c.g.position.y = -Math.min(1, (c.t - CORPSE.lie) / CORPSE.sink) * 0.7;
+    if (c.t > CORPSE.lie + CORPSE.sink) { c.g.parent.remove(c.g); corpses.splice(i, 1); }
+  }
+}

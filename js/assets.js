@@ -16,7 +16,7 @@ const templates = new Map();
 const outlineMat = new THREE.MeshBasicMaterial({ color: 0x120a10, side: THREE.BackSide });
 export const ASSETS = { ready: false, promise: null };
 
-function parseGlb(loader, bin) {
+export function parseGlb(loader, bin) {
   return new Promise((res, rej) => {
     // GLTFParser picks ImageBitmapLoader when createImageBitmap exists; that path fetch()es a
     // blob: URL, which the sandbox refuses. Hide it for the synchronous part of parse().

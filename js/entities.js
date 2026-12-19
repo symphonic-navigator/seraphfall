@@ -9,6 +9,7 @@ import {
 import { moveCircle, walkable, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, W, H, T } from './dungeon.js';
 import { GEO, part, toonC, basicC, spawnParticles, addTelegraph, flashRing, slashArc } from './gfx.js';
 import { makeHero, makeEnemyModel, makeKeyMesh, makeCrown, CROWN_AT } from './models.js';
+import { riggedFor, makeRiggedModel, updateRig, leaveCorpse, updateCorpses, crownRigged } from './rigged.js';
 import { In, stickToWorld } from './input.js';
 import { sfx, setTrack, duckMusic } from './audio.js';
 import { makeArchonModel, animateArchon, fallArchon, mendArchon } from './archon.js';
@@ -410,7 +411,8 @@ function crownGuardian(e) {
   e.guardian = true; e.name = `Crowned ${e.name}`;
   const [y, z, s] = CROWN_AT[e.type] || [1.5, 0, 1];
   const c = makeCrown(); c.position.set(0, y, z); c.scale.setScalar(s);
-  e.model.body.add(c); e.crown = c;
+  if (!crownRigged(e.model, c)) e.model.body.add(c);
+  e.crown = c;
 }
 // ---------------------------------------------------------------- patrols & hunters (pressure)
 export function spawnPatrols() {
@@ -547,7 +549,8 @@ export function randomRoomSpot(r, margin) {
 export function spawnEnemy(type, x, z, room, biome, L, elite = false) {
   const def = ENEMIES[type];
   const [name, color] = SKINS[biome][type];
-  const model = makeEnemyModel(type, biome, elite ? 0xffd24a : color);
+  const rigName = riggedFor(biome, type);
+  const model = rigName ? makeRiggedModel(rigName, elite ? 0xffd24a : null) : makeEnemyModel(type, biome, elite ? 0xffd24a : color);
   const sc = elite ? 1.3 : 1;
   model.group.scale.setScalar(sc);
   const e = {
@@ -656,10 +659,17 @@ export function updateEnemies(dt) {
   if (pRoom >= 0) { const r = G.map.rooms[pRoom]; r.visited = true; if (!r.activated) { r.activated = true; activateRoom(pRoom); } }
   const cam = G.camera;
   updateAfterimages(dt);
+  updateCorpses(dt);
   for (let i = G.enemies.length - 1; i >= 0; i--) {
     const e = G.enemies[i];
     if (e.isBoss) continue;
     const m = e.model;
+    if (e.dead && m.rig) { // rigged: the body plays its death clip and lingers as a corpse (rigged.js)
+      leaveCorpse(e);
+      if (e.bar) G.levelGroup.remove(e.bar);
+      G.enemies.splice(i, 1);
+      continue;
+    }
     if (e.dead) {
       e.deathT += dt;
       // pop: swell for a blink, then collapse fast; the gibs and splat sell the rest
@@ -678,6 +688,7 @@ export function updateEnemies(dt) {
     else if (!p.dead) idleStep(e, dt);
     m.group.position.set(e.pos.x, 0, e.pos.z);
     m.group.rotation.y = e.face;
+    if (m.rig) updateRig(e, dt);
     // flash
     const fl = e.flash > 0;
     if (fl !== e._fl) {
