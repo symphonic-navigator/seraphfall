@@ -186,11 +186,19 @@ const TABS = [
   { id: 'fuse', name: 'Fuse', sub: `Bring ${TOWN.fuseCount} identical gems and the altar fuses them into one of the next tier.` },
   { id: 'refine', name: 'Refine legendary', sub: 'Feed a legendary gem magic dust and it grows one tier: up to Seraphic, beyond that on the harder tiers. It may stay in its socket.' },
 ];
-const A = { kind: null, tab: 0, i: 0, marked: new Set(), last: null };
-const tabId = () => (A.kind === 'sacrifice' ? TABS[A.tab].id : 'chance');
+// A.tabs: the tabs this altar window shows (indices into TABS); A.tab indexes A.tabs
+const A = { kind: null, tabs: [0, 1, 2], tab: 0, i: 0, marked: new Set(), last: null };
+const tabId = () => (A.kind === 'sacrifice' ? TABS[A.tabs[A.tab]].id : 'chance');
 
-export function openAltar(kind, tab = 0) {
-  A.kind = kind; A.tab = tab; A.i = 0; A.marked.clear(); A.last = null;
+// openAltar('sacrifice', 'refine') opens on a tab; opts.tabs (e.g. ['fuse', 'refine']) shows only those tabs,
+// so another host (an NPC) can offer a subset. The Altar of Chance ('chance') has no tabs.
+export function openAltar(kind, tab = 0, opts = {}) {
+  A.kind = kind;
+  A.tabs = (opts.tabs || TABS.map((t) => t.id)).map((id) => TABS.findIndex((t) => t.id === id)).filter((i) => i >= 0);
+  if (!A.tabs.length) A.tabs = [0];
+  const want = typeof tab === 'string' ? TABS.findIndex((t) => t.id === tab) : A.tabs[tab] ?? A.tabs[0];
+  A.tab = Math.max(0, A.tabs.indexOf(want));
+  A.i = 0; A.marked.clear(); A.last = null;
   G.mode = 'altar';
   $('altar').classList.add('show'); sfx('menu');
   renderAltar();
@@ -199,7 +207,8 @@ export function closeAltar() {
   G.mode = 'play'; $('altar').classList.remove('show'); sfx('menu');
 }
 function switchTab(d) {
-  A.tab = (A.tab + d + TABS.length) % TABS.length; A.i = 0; A.marked.clear(); A.last = null;
+  const n = A.tabs.length; if (n < 2) return;
+  A.tab = (A.tab + d + n) % n; A.i = 0; A.marked.clear(); A.last = null;
   sfx('menu'); renderAltar();
 }
 
@@ -317,11 +326,11 @@ export function renderAltar() {
   if (A.i >= list.length) A.i = Math.max(0, list.length - 1);
   const dust = G.run.dust, id = tabId();
   const { body, detail, hints } = id === 'sacrifice' ? renderSacrifice(list) : id === 'fuse' ? renderFuse(list, dust) : id === 'refine' ? renderRefine(list, dust) : renderChance(list, dust);
-  const tabs = A.kind === 'sacrifice';
-  $('altarTabs').innerHTML = tabs ? glyph('tabL') + TABS.map((t, i) => `<span class="atab ${i === A.tab ? 'on' : ''}" data-tab="${i}">${t.name}</span>`).join('') + glyph('tabR') : '';
+  const tabs = A.kind === 'sacrifice' && A.tabs.length > 1, cur = TABS[A.tabs[A.tab]];
+  $('altarTabs').innerHTML = tabs ? glyph('tabL') + A.tabs.map((ti, i) => `<span class="atab ${i === A.tab ? 'on' : ''}" data-tab="${i}">${TABS[ti].name}</span>`).join('') + glyph('tabR') : '';
   $('altarTabs').style.display = tabs ? '' : 'none';
-  $('altarTitle').textContent = tabs ? 'Altar of Sacrifice' : 'Altar of Chance';
-  $('altarSub').textContent = tabs ? TABS[A.tab].sub : 'Offer magic dust and receive a gem. The greater the offering, the kinder the odds.';
+  $('altarTitle').textContent = A.kind === 'sacrifice' ? 'Altar of Sacrifice' : 'Altar of Chance';
+  $('altarSub').textContent = A.kind === 'sacrifice' ? cur.sub : 'Offer magic dust and receive a gem. The greater the offering, the kinder the odds.';
   $('altarDust').textContent = `✦ ${dust} magic dust`;
   $('altarList').innerHTML = body;
   $('altarDetail').innerHTML = detail;
