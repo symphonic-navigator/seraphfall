@@ -1,4 +1,4 @@
-# 13. Depth 1 eases in, and the forest stops hiding the fight
+# 14. Depth 1 eases in, and the forest stops hiding the fight
 
 Date: 2026-12-19 · Status: accepted · Amends ADR 0009 (threat shift) and ADR 0011 (forest)
 

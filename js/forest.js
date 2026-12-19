@@ -59,7 +59,7 @@ export function wobbleOffsets(x, y) {
 // (screen-door dither, then fully open), so the hero and the fight around it never vanish behind a tree.
 // Shadows still fall.
 // How far around the hero canopies open up (m). It was 3.2 (just the hero), which hid casters and dryads that
-// keep 5-8 m away under the crowns, and their shots with them: depth 1 played blind (ADR 0013).
+// keep 5-8 m away under the crowns, and their shots with them: depth 1 played blind (ADR 0014).
 const FOREST_CUT_R = 9;
 const CUT = { uCutP: { value: new THREE.Vector3() }, uCutC: { value: new THREE.Vector3(1, 1, 1).normalize() }, uCutR: { value: FOREST_CUT_R } };
 const cutCache = new Map();
