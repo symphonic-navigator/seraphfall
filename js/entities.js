@@ -4,7 +4,7 @@ import { G } from './state.js';
 import {
   rand, randi, pick, clamp, ENEMIES, SKINS, rollEnemyType, enemyHpMul, enemyDmgMul, PLAYER, PATHS, GEMS,
   makeWeapon, makeArmor, makeJewel, rollLoot, scaleFor, ITEM_COLOR, biomeFor, foeBiomeFor, MAX_LEVEL, RUN, lootLevel, gemPower, gemParts,
-  WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, ARCHON_LAST_WORDS, relicLevel, DIFFICULTIES, bowSlot, isPassive, isRanged, threat,
+  WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, ARCHON_LAST_WORDS, relicLevel, DIFFICULTIES, bowSlot, isPassive, isRanged, threat, bagAdd, gemStackKey,
 } from './data.js';
 import { moveCircle, walkable, passable, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, W, H, T } from './dungeon.js';
 import { GEO, part, toonC, basicC, spawnParticles, addTelegraph, flashRing, slashArc, FX } from './gfx.js';
@@ -218,7 +218,9 @@ export function updatePlayer(dt) {
   }
   // timers
   p.atkT -= dt; p.comboT -= dt; p.bowCd -= dt; p.multiCd = (p.multiCd || 0) - dt; p.spellCd -= dt; p.healCd -= dt; p.novaCd = (p.novaCd || 0) - dt;
-  p.cleaveCd = (p.cleaveCd || 0) - dt; p.chargeCd = (p.chargeCd || 0) - dt;
+  p.cleaveCd = (p.cleaveCd || 0) - dt; p.chargeCd = (p.chargeCd || 0) - dt; p.guardBreakT = (p.guardBreakT || 0) - dt;
+  // a perfect block's riposte waits while the shield is up and for parryWin s after it comes down
+  if (p.parry && !p.blocking) { p.parryT -= dt; if (p.parryT <= 0) p.parry = false; }
   p.dodgeCd -= dt; p.iframes -= dt; p.hurtT -= dt; p.bowShow -= dt; p.castShow -= dt; p.rootT = (p.rootT || 0) - dt;
   p.hp = Math.min(s.maxHp, p.hp + s.regen * dt);
   p.mana = Math.min(s.maxMana, p.mana + s.manaRegen * dt);
@@ -232,7 +234,11 @@ export function updatePlayer(dt) {
   const aim = In.aimActive && !In.held.lock ? stickToWorld(In.aim.x, In.aim.y) : null;
   if (lockA !== null) p.face = lockA;
   else if (aim) p.face = dirAngle(aim.x, aim.z);
-  else if (mvLen > 0.2 && p.atkT <= 0) p.face = dirAngle(mv.x, mv.z);
+  else if (mvLen > 0.2 && p.atkT <= 0 && p.blocking) {
+    // behind the shield the hero turns slowly, so you can back off without showing your back at once
+    const d = angDiff(dirAngle(mv.x, mv.z), p.face), k = PLAYER.block.turn * dt;
+    p.face += Math.max(-k, Math.min(k, d));
+  } else if (mvLen > 0.2 && p.atkT <= 0) p.face = dirAngle(mv.x, mv.z);
   // where an attack goes: the locked enemy, else the right stick, else light aim assist
   // (nearest enemy roughly in movement direction), else straight ahead
   const aimAt = (maxD, cone) => {
@@ -246,6 +252,7 @@ export function updatePlayer(dt) {
   if (In.pressed.dodge && p.dodgeCd <= 0 && p.dodgeT <= 0 && !(p.chargeT > 0)) {
     const d = mvLen > 0.2 ? { x: mv.x / mvLen, z: mv.z / mvLen } : { x: Math.sin(p.face), z: Math.cos(p.face) };
     p.rootT = 0; // a dodge roll breaks a grasping hand's hold
+    p.guardHeld = false; p.blocking = false; // and lowers the shield (no charge)
     p.dodgeDir = d; p.dodgeT = PLAYER.dodgeTime; p.iframes = PLAYER.iframes; p.dodgeCd = s.dodgeCd;
     p.atkT = 0; p.face = dirAngle(d.x, d.z);
     sfx('dodge');
@@ -275,7 +282,7 @@ export function updatePlayer(dt) {
     }
     // ---- sword / axe
     if (!wand && !archer && In.pressed.attack && p.atkT <= 0) {
-      p.combo = p.comboT > 0 ? (p.combo + 1) % 3 : 0; p.cleaving = false;
+      p.combo = p.comboT > 0 ? (p.combo + 1) % 3 : 0; p.cleaving = false; p.guardFresh = false;
       p.atkDur = mainSwingTime() * (p.combo === 2 ? 1.25 : 1);
       p.atkT = p.atkDur; p.comboT = p.atkDur + 0.4; p.hitDone = false;
       p.face = aimAt(3.6, 1.3);
@@ -289,7 +296,7 @@ export function updatePlayer(dt) {
       if (p.mana < s.cleaveCost) { sfx('nomana'); toast('Not enough mana'); }
       else {
         const c = PLAYER.cleave;
-        p.mana -= s.cleaveCost; p.cleaveCd = c.cd; p.cleaving = true; p.combo = 0; p.comboT = 0;
+        p.mana -= s.cleaveCost; p.cleaveCd = c.cd; p.cleaving = true; p.combo = 0; p.comboT = 0; p.guardFresh = false;
         p.atkDur = c.time / s.atkSpd.main; p.atkT = p.atkDur; p.hitDone = false;
         p.face = aimAt(3.6, 1.6);
         heroAct(p, 'slash3', p.atkDur);
@@ -297,18 +304,35 @@ export function updatePlayer(dt) {
       }
     }
     if (!p.hitDone && p.atkT <= p.atkDur * 0.55) { p.hitDone = true; if (p.cleaving) cleaveHit(); else swordHit(); }
-    // ---- Shield Charge (the Blade's Y): a short dash shield-first; foes in the way are bowled over and stunned
-    if (blade && In.pressed.spell && p.chargeCd <= 0) {
+    // ---- the Blade's shield (Y, ADR 0020): a press raises the block at once; held, it stays up
+    //      (Dark Souls style); let go within PLAYER.block.tap s and the press was a Shield Charge instead
+    let tapped = false;
+    if (blade) {
+      if (In.pressed.spell) {
+        p.guardHeld = true; p.guardT = 0; p.guardFresh = true; p.guardHits = 0;
+        if (p.atkT <= 0 && lockA === null && !aim) p.face = aimAt(7, 1.2);
+      } else if (p.guardHeld) {
+        p.guardT += dt;
+        if (!In.held.spell) { p.guardHeld = false; tapped = p.guardT <= PLAYER.block.tap; }
+      } else if (In.held.spell) {
+        // still holding Y after a roll: the shield comes back up, without a parry window and without a charge
+        p.guardHeld = true; p.guardT = PLAYER.block.tap + 1; p.guardFresh = false; p.guardHits = 0;
+      }
+    }
+    p.blocking = blade && p.guardHeld && p.atkT <= 0 && p.guardBreakT <= 0;
+    // ---- Shield Charge (the Blade's Y, tapped): a short dash shield-first; foes in the way are bowled over and stunned
+    if (blade && tapped && p.chargeCd <= 0) {
       if (p.mana < s.chargeCost) { sfx('nomana'); toast('Not enough mana'); }
       else {
         const a = aimAt(PLAYER.charge.dist + 1.5, 0.9);
         p.mana -= s.chargeCost; p.chargeCd = PLAYER.charge.cd;
         p.face = a; p.chargeT = PLAYER.charge.time; p.chargeDir = { x: Math.sin(a), z: Math.cos(a) }; p.chargeHit = new Set(); heroAct(p, 'slash1', PLAYER.charge.time);
+        p.chargeMul = parryMul(); p.blocking = false;
         p.atkT = 0; p.hitDone = true; p.iframes = Math.max(p.iframes, PLAYER.charge.time);
         sfx('dodge'); sfx('hitHeavy');
         FX.dust(p.pos.x, p.pos.z, 8, [0xb8a890, 0x8a7a68], 1.2);
       }
-    } else if (blade && In.pressed.spell && p.chargeCd > 0) { sfx('nomana'); toast(`Shield Charge ready in ${Math.ceil(p.chargeCd)} s`); }
+    } else if (blade && tapped && p.chargeCd > 0 && !p.guardHits) { sfx('nomana'); toast(`Shield Charge ready in ${Math.ceil(p.chargeCd)} s`); }
     // ---- spellbook: Arcane Nova (Mystic off hand)
     if (tome && In.pressed.bow && p.novaCd <= 0) {
       if (p.mana >= s.novaCost) { p.mana -= s.novaCost; p.novaCd = PLAYER.novaCd; p.castShow = 0.4; heroAct(p, 'nova'); arcaneNova(); }
@@ -369,6 +393,7 @@ export function updatePlayer(dt) {
     }
     // ---- move
     let sp = s.speed * (p.atkT > 0 ? 0.35 : 1) * (p.bowShow > 0 ? 0.6 : 1);
+    if (p.blocking) sp *= PLAYER.block.move;
     if (p.rootT > 0) sp = 0;
     if (mvLen > 0.05) { moveCircle(p, mv.x * sp * dt, mv.z * sp * dt); p.walkT += dt * mvLen * 11; }
     m.body.position.y = mvLen > 0.05 && !m.rig ? Math.abs(Math.sin(p.walkT)) * 0.08 : 0; // the rig's run clip bobs on its own
@@ -391,8 +416,9 @@ export function updatePlayer(dt) {
     if (p.combo === 2) m.arm.rotation.x = -0.6 + k * 1.2;
   } else { m.arm.rotation.set(0.9, 0.3, 0); }
   if (p._twist && !(p.atkT > 0 && p.cleaving)) { m.body.rotation.y = 0; p._twist = false; }
-  // the shield comes forward for the charge
-  if (m.shield && m.shieldRest) { const ch = p.chargeT > 0; m.shield.rotation.y = ch ? 1.35 : m.shieldRest.y; m.shield.position.z = ch ? 0.3 : m.shieldRest.z; }
+  guardPose(p);
+  // the shield comes forward for the charge and while blocking
+  if (m.shield && m.shieldRest) { const ch = p.chargeT > 0 || p.blocking; m.shield.rotation.y = ch ? 1.35 : m.shieldRest.y; m.shield.position.z = ch ? 0.3 : m.shieldRest.z; }
   // the Hunter always carries the bow (left hand, drawn with the right); nobody else has one
   m.sword.visible = p.eq.main.kind !== 'bow';
   m.bow.visible = p.eq.main.kind === 'bow';
@@ -406,7 +432,8 @@ function swordHit() {
   const p = G.player, s = p.stats;
   const axe = p.eq.main.kind === 'axe';
   const mult = p.combo === 2 ? 1.8 : 1;
-  const base = weaponDamage('main') * mult;
+  const pm = parryMul();
+  const base = weaponDamage('main') * mult * pm;
   const range = PLAYER.swordRange * (p.combo === 2 ? 1.2 : 1);
   slashArc(p.pos.x, p.pos.z, p.face, range, PLAYER.swordArc, p.combo === 2 ? 0xffe08a : 0xffffff);
   makeNoise(p.pos.x, p.pos.z, 6);
@@ -421,6 +448,7 @@ function swordHit() {
   }
   hitCracksArc(p.pos.x, p.pos.z, p.face, range, PLAYER.swordArc, p.combo === 2 ? 2 : 1);
   hitBreakablesArc(p.pos.x, p.pos.z, p.face, range, PLAYER.swordArc, p.combo === 2 || axe ? 2 : 1);
+  if (hits && pm > 1) riposte();
   if (hits) {
     const fin = p.combo === 2;
     hitstop((fin ? FEEL.stopFinisher : FEEL.stopHit) * (axe ? FEEL.stopAxe : 1));
@@ -436,7 +464,8 @@ function swordHit() {
 // Cleave: the swing machinery of the combo, but one wide arc at longer reach and more damage
 function cleaveHit() {
   const p = G.player, c = PLAYER.cleave, axe = p.eq.main.kind === 'axe';
-  const base = weaponDamage('main') * c.dmg;
+  const pm = parryMul();
+  const base = weaponDamage('main') * c.dmg * pm;
   slashArc(p.pos.x, p.pos.z, p.face, c.range, c.arc, 0xffc86a);
   slashArc(p.pos.x, p.pos.z, p.face, c.range * 0.7, c.arc, 0xffffff);
   makeNoise(p.pos.x, p.pos.z, 7);
@@ -451,6 +480,7 @@ function cleaveHit() {
   }
   hitCracksArc(p.pos.x, p.pos.z, p.face, c.range, c.arc, 2);
   hitBreakablesArc(p.pos.x, p.pos.z, p.face, c.range, c.arc, 2);
+  if (hits && pm > 1) riposte();
   if (hits) {
     hitstop(FEEL.stopFinisher * (hits > 1 ? 1.2 : 1));
     shake(0.2 + Math.min(0.2, hits * 0.05));
@@ -470,13 +500,14 @@ function updateCharge(dt) {
   const moved = Math.hypot(p.pos.x - x0, p.pos.z - z0);
   m.body.rotation.x = -0.25; m.body.position.y = 0;
   if (Math.random() < 0.6) spawnParticles(p.pos.x, 0.15, p.pos.z, 2, 0xd8ccb8, { speed: 1.5, up: 0.8, life: 0.35 });
-  const base = weaponDamage('main') * c.dmg;
+  const base = weaponDamage('main') * c.dmg * (p.chargeMul || 1);
   for (const e of G.enemies) {
     if (e.dead || p.chargeHit.has(e)) continue;
     const dx = e.pos.x - p.pos.x, dz = e.pos.z - p.pos.z;
     const along = dx * p.chargeDir.x + dz * p.chargeDir.z, side = Math.abs(dx * p.chargeDir.z - dz * p.chargeDir.x);
     if (along < -0.4 || along > c.width + e.r || side > c.width * 0.75 + e.r) continue;
     p.chargeHit.add(e);
+    if (p.chargeMul > 1 && p.parry) riposte();
     // fling them off to the side of the charge line, a little forward
     const sgn = (dx * p.chargeDir.z - dz * p.chargeDir.x) >= 0 ? 1 : -1;
     const fx = p.pos.x - p.chargeDir.z * sgn * 0.8 - p.chargeDir.x * 0.6, fz = p.pos.z + p.chargeDir.x * sgn * 0.8 - p.chargeDir.z * 0.6;
@@ -498,6 +529,60 @@ function updateCharge(dt) {
     FX.dust(p.pos.x, p.pos.z, 6, [0xb8a890, 0x8a7a68], 1);
     makeNoise(p.pos.x, p.pos.z, 7);
   }
+}
+
+// The rigged hero has no loose shield arm: while blocking it holds the bow-raise frame of its shoot clip,
+// which brings the left fist (and the shield on it) up in front. No rig (procedural hero): nothing to do.
+const GUARD_FRAME = 4.2 / 30;
+function guardPose(p) {
+  const r = p.model.rig, A = r?.actions;
+  if (!A?.shoot) return;
+  if (p.blocking && !p.dead) {
+    if (!r._guard || r.act !== 'shoot') {
+      for (const n of ['shoot', 'shoot_up']) if (A[n]) { A[n].reset(); A[n].play(); A[n].time = GUARD_FRAME; A[n].timeScale = 0; }
+      r.act = 'shoot'; r._guard = true;
+    }
+    r.actEnd = 0.25;
+  } else if (r._guard) { r._guard = false; if (r.act === 'shoot') r.actEnd = 0; }
+}
+
+// Parry (ADR 0020): after a perfect block the next blow that lands deals PLAYER.block.parryMul x damage
+function parryMul() { const p = G.player; return p.parry ? PLAYER.block.parryMul : 1; }
+function riposte() {
+  const p = G.player;
+  p.parry = false;
+  dmgNum(p.pos, 'Riposte!', '#ffd860', true);
+  flashRing(p.pos.x, p.pos.z, 1.6, 0xffd860, 0.35);
+}
+
+// The Blade's shield against a hit from (fx, fz): returns the damage factor (0 = perfect block).
+// Raised: blocks `reduce` of a hit from the front for `mana`, a fresh raise parries. Always: stops `ranged`
+// of ranged damage from the front.
+function shieldGuard(fx, fz, ranged) {
+  const p = G.player, B = PLAYER.block;
+  if (p.path !== 'sword' || p.eq.off?.kind !== 'shield' || fx === undefined) return 1;
+  if (Math.abs(angDiff(dirAngle(fx - p.pos.x, fz - p.pos.z), p.face)) > B.arc) return 1;
+  let k = ranged ? 1 - B.ranged : 1;
+  if (!p.blocking) return k;
+  p.guardHits = (p.guardHits || 0) + 1;
+  const sx = p.pos.x + Math.sin(p.face) * 0.6, sz = p.pos.z + Math.cos(p.face) * 0.6;
+  if (p.guardFresh && p.guardT <= B.perfect) {
+    p.parry = true; p.parryT = B.parryWin;
+    dmgNum(p.pos, 'Parry!', '#ffd860', true);
+    spawnParticles(sx, 1, sz, 14, [0xffe08a, 0xffffff], { tex: 'spark', speed: 7, up: 2, life: 0.35, size: 0.09 });
+    flashRing(sx, sz, 1.1, 0xffe08a, 0.3);
+    hitstop(FEEL.stopFinisher); sfx('hitHeavy'); sfx('hit');
+    return 0;
+  }
+  if (p.mana < B.mana) {
+    p.guardBreakT = B.breakT; p.blocking = false;
+    dmgNum(p.pos, 'Guard broken', '#ff8a5a', true); sfx('nomana');
+    return k;
+  }
+  p.mana -= B.mana;
+  spawnParticles(sx, 1, sz, 6, [0xd8ccb8, 0xffffff], { tex: 'spark', speed: 4, up: 1.2, life: 0.25, size: 0.06 });
+  sfx('hit');
+  return k * (1 - B.reduce);
 }
 
 function fireArrow(a, slot = 'off', mul = 1) {
@@ -536,18 +621,23 @@ function hitEnemy(e, base, src, o = {}) {
 }
 
 // `src` names who hurt the player and with what, for the death recap (recap.js foeSrc)
-export function damagePlayer(amount, fromX, fromZ, src) {
+// opts.ranged: a shot, beam or wave (the Blade's shield stops part of it from the front, ADR 0020);
+// opts.at: where it came from for the shield, if not (fromX, fromZ)
+export function damagePlayer(amount, fromX, fromZ, src, opts = {}) {
   const p = G.player;
   if (p.dead || p.iframes > 0 || G.mode !== 'play' || G.god) return false;
-  amount *= modTaken();
+  const guard = shieldGuard(opts.at ? opts.at.x : fromX, opts.at ? opts.at.z : fromZ, !!opts.ranged);
+  if (guard === 0) { p.iframes = 0.25; return true; }
+  const blocked = guard < 1 && p.blocking;
+  amount *= modTaken() * guard;
   const dr = p.stats.armor / (p.stats.armor + 60);
   const dmg = Math.max(1, Math.round(amount * (1 - dr)));
   p.hp -= dmg; p.hurtT = 0.2; p.iframes = 0.45;
   dmgNum(p.pos, `-${dmg}`, '#ff5a5a', dmg > 20);
-  if (fromX !== undefined) { const dx = p.pos.x - fromX, dz = p.pos.z - fromZ, l = Math.hypot(dx, dz) || 1; p.kbx = dx / l * 6; p.kbz = dz / l * 6; }
+  if (fromX !== undefined) { const dx = p.pos.x - fromX, dz = p.pos.z - fromZ, l = Math.hypot(dx, dz) || 1, kb = blocked ? 2.5 : 6; p.kbx = dx / l * kb; p.kbz = dz / l * kb; }
   spawnParticles(p.pos.x, 0.9, p.pos.z, 12, [0xff3a3a, 0xaa0000, 0x7a0000], { tex: 'drop', speed: 3, life: 0.6, size: 0.07 });
   onPlayerHurt(dmg, p.stats.maxHp, fromX !== undefined ? p.pos.x - fromX : undefined, fromX !== undefined ? p.pos.z - fromZ : undefined);
-  noteHurt(dmg, p.hp, p.stats.maxHp, src);
+  noteHurt(dmg, p.hp, p.stats.maxHp, blocked && src ? { ...src, what: `${src.what} (blocked)` } : src);
   sfx('hurt');
   document.body.classList.remove('hurt'); void document.body.offsetWidth; document.body.classList.add('hurt');
   if (p.hp <= 0) { p.hp = 0; p.dead = true; sfx('die'); }
@@ -1132,7 +1222,7 @@ export function updateProjs(dt) {
           }
         }
       } else if (!p.dead && Math.hypot(p.pos.x - nx, p.pos.z - nz) <= p.r + pr.r) {
-        if (p.iframes <= 0) { damagePlayer(pr.dmg, nx - pr.vx, nz - pr.vz, pr.by); dead = true; }
+        if (p.iframes <= 0) { damagePlayer(pr.dmg, nx - pr.vx, nz - pr.vz, pr.by, { ranged: true }); dead = true; }
       }
     }
     if (dead) {
@@ -1274,8 +1364,10 @@ export function updatePickups(dt) {
     else if (pk.kind === 'mana') { const a = Math.round(p.stats.maxMana * 0.25); p.mana = Math.min(p.stats.maxMana, p.mana + a); dmgNum(p.pos, `+${a}`, '#6ab0ff'); sfx('pickup'); }
     else if (pk.kind === 'key') { G.keyHeld = true; toast('You found the key! Find the sealed gate.', 'gold'); sfx('key'); }
     else {
-      if (p.bag.length >= PLAYER.bagSize) { taken = false; if (!pk.warned) { toast('Bag is full — open the inventory to discard'); pk.warned = true; } }
-      else { pickupToast(pk.item); p.bag.push(pk.item); sfx('pickup'); onInventoryChanged(); }
+      // pickupToast first: it compares against the bag as it was (a gem joining a stack is still news)
+      if (p.bag.length >= PLAYER.bagSize && !(pk.item.kind === 'gem' && p.bag.some((b) => b.kind === 'gem' && gemStackKey(b) === gemStackKey(pk.item)))) {
+        taken = false; if (!pk.warned) { toast('Bag is full — open the inventory to discard'); pk.warned = true; }
+      } else { pickupToast(pk.item); bagAdd(p.bag, pk.item, PLAYER.bagSize); sfx('pickup'); onInventoryChanged(); }
     }
     if (taken) {
       spawnParticles(m.position.x, m.position.y, m.position.z, 8, 0xffffff, { speed: 2, life: 0.3 });
@@ -1445,7 +1537,7 @@ function lineStrike(b, x, z, angle, len, width, dur, dmg) {
         spawnParticles(x + Math.sin(angle) * k, 0.3, z + Math.cos(angle) * k, 3, [color, 0xffffff], { speed: 2, up: 5, life: 0.5 });
       }
       sfx('slam'); G.shake = Math.max(G.shake, 0.2);
-      if (along > -0.4 && along < len + 0.4 && side < width / 2 + p.r * 0.5) damagePlayer(bd(dmg), p.pos.x - Math.cos(angle), p.pos.z + Math.sin(angle), foeSrc(b, 'Lance of light'));
+      if (along > -0.4 && along < len + 0.4 && side < width / 2 + p.r * 0.5) damagePlayer(bd(dmg), p.pos.x - Math.cos(angle), p.pos.z + Math.sin(angle), foeSrc(b, 'Lance of light'), { ranged: true, at: { x, z } });
     },
   });
 }
@@ -1868,7 +1960,7 @@ export function updateBoss(dt) {
               spawnParticles(t.x + Math.sin(a) * r, 1, t.z + Math.cos(a) * r, 2, [0xffffff, 0xd8d0c4, 0xd040ff], { speed: 3, up: 2, life: 0.5 });
             }
             const pp = G.player.pos, ddx = pp.x - t.x, ddz = pp.z - t.z;
-            if (Math.hypot(ddx, ddz) < t.r && Math.abs(angDiff(dirAngle(ddx, ddz), t.angle)) < t.half + 0.05) damagePlayer(bd(36), t.x, t.z, foeSrc(G.boss, 'The Hymn'));
+            if (Math.hypot(ddx, ddz) < t.r && Math.abs(angDiff(dirAngle(ddx, ddz), t.angle)) < t.half + 0.05) damagePlayer(bd(36), t.x, t.z, foeSrc(G.boss, 'The Hymn'), { ranged: true });
           },
         });
       }

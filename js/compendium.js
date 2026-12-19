@@ -34,7 +34,7 @@ const table = (rows) => `<table class="cx-t">${rows.join('')}</table>`;
 const CHAPTERS = [
   { id: 'controls', title: 'Controls', html() {
     const p = run();
-    const ms = PLAYER.multishot, cl = PLAYER.cleave, ch = PLAYER.charge;
+    const ms = PLAYER.multishot, cl = PLAYER.cleave, ch = PLAYER.charge, bl = PLAYER.block;
     const cols = ['sword', 'bow', 'magic'];
     const head = `<tr><th></th>${cols.map((c) => `<th class="cx-p" style="color:${PATHS[c].css}">${PATHS[c].name}${youTag(p?.path === c)}</th>`).join('')}</tr>`;
     const line = (gl, a, b, c) => `<tr><th>${g(gl)}</th><td>${a}</td><td>${b}</td><td>${c}</td></tr>`;
@@ -42,7 +42,7 @@ const CHAPTERS = [
       <table class="cx-t cx-ctl">${head}
       ${line('attack', 'Sword or axe: tap for a 3-hit combo', 'Shoot (hold to keep firing)', 'Wand bolts (hold)')}
       ${line('bow', `Cleave: ${pct(cl.dmg)} damage in a wide arc, ${cl.cost} mana, ${sec(cl.cd)} cooldown`, `Multishot: ${ms.arrows} arrows at ${pct(ms.dmg)} damage${ms.cost ? `, ${ms.cost} mana` : ''}, ${sec(ms.cd)} cooldown`, `Arcane Nova: ${PLAYER.novaCost} mana, ${sec(PLAYER.novaCd)} cooldown`)}
-      ${line('spell', `Shield Charge: ${ch.cost} mana, ${sec(ch.cd)} cooldown`, `Snare trap: ${TRAP.cost} mana, ${sec(TRAP.cd)} cooldown`, `Mythic Burst: ${PLAYER.spellCost} mana, fast recast`)}
+      ${line('spell', `Hold: block. Tap (let go within ${sec(bl.tap)}): Shield Charge, ${ch.cost} mana, ${sec(ch.cd)} cooldown`, `Snare trap: ${TRAP.cost} mana, ${sec(TRAP.cd)} cooldown`, `Mythic Burst: ${PLAYER.spellCost} mana, fast recast`)}
       ${line('heal', `Heal, ${PLAYER.healCd.sword} s cooldown`, `Heal, ${PLAYER.healCd.bow} s cooldown`, `Heal, ${PLAYER.healCd.magic} s cooldown`)}
       </table>
       ${table([
@@ -58,11 +58,14 @@ const CHAPTERS = [
 
   { id: 'paths', title: 'Paths & heroes', html() {
     const p = run();
-    const ms = PLAYER.multishot, h = PLAYER.hunter, cl = PLAYER.cleave, ch = PLAYER.charge;
+    const ms = PLAYER.multishot, h = PLAYER.hunter, cl = PLAYER.cleave, ch = PLAYER.charge, bl = PLAYER.block;
     const extra = {
       sword: `<li>Main hand: ${kinds(SLOT_KINDS.main.sword)}. Off hand: ${kinds(SLOT_KINDS.off.sword)}, passive: adds armor and has two sockets whose gems work like gems in body armor.</li>
         <li>Cleave on ${g('bow')}: one heavy sweep at ${pct(cl.dmg)} weapon damage that hits every foe in a ${Math.round(cl.arc * 180 / Math.PI)}° arc up to ${cl.range} m away and throws them back. ${cl.cost} mana, ${sec(cl.cd)} cooldown.</li>
-        <li>Shield Charge on ${g('spell')}: rush ${ch.dist} m shield-first. Every foe in the way takes ${pct(ch.dmg)} weapon damage, is flung aside and stunned for ${sec(ch.stun)} (named elites, keybearers and crowned guardians ${sec(ch.eliteStun)}; the Archon is never stunned). You can't be hurt during the rush; a wall stops it. ${ch.cost} mana, ${sec(ch.cd)} cooldown.</li>
+        <li>Block: press and hold ${g('spell')} and the shield comes up at once. It stops ${pct(bl.reduce)} of every hit from the front (${Math.round(bl.arc * 2 * 180 / Math.PI)}° around where you face) for ${bl.mana} mana a hit; out of mana, the guard breaks for ${sec(bl.breakT)}. Behind the shield you move at ${pct(bl.move)} speed and turn slowly. Attacking lowers it; it comes back up while you hold.</li>
+        <li>Perfect block: a hit in the first ${sec(bl.perfect)} after you raise the shield is stopped completely, and your next blow that lands (combo, Cleave or Charge) deals ${pct(bl.parryMul - 1)} more damage, as long as it lands within ${sec(bl.parryWin)} after the shield comes down.</li>
+        <li>Even lowered, the shield stops ${pct(bl.ranged)} of ranged damage (shots, beams, the Archon's Hymn) from the front.</li>
+        <li>Shield Charge: tap ${g('spell')} (let go within ${sec(bl.tap)}) to rush ${ch.dist} m shield-first. Every foe in the way takes ${pct(ch.dmg)} weapon damage, is flung aside and stunned for ${sec(ch.stun)} (named elites, keybearers and crowned guardians ${sec(ch.eliteStun)}; the Archon is never stunned). You can't be hurt during the rush; a wall stops it. ${ch.cost} mana, ${sec(ch.cd)} cooldown.</li>
         <li>No bow and no Mythic Burst.</li>`,
       bow: `<li>Main hand: ${kinds(SLOT_KINDS.main.bow)}. Off hand: ${kinds(SLOT_KINDS.off.bow)}, passive: +% bow damage and two sockets whose gems work like gems in the bow.</li>
         <li>Multishot on ${g('bow')}: a fan of ${ms.arrows} arrows at ${pct(ms.dmg)} damage each${ms.cost ? `, costs ${ms.cost} mana` : ''}, ${sec(ms.cd)} cooldown. Resonance adds two more arrows.</li>
@@ -111,11 +114,11 @@ const CHAPTERS = [
         row('Spellbook, quiver, shield', 'Passive off-hand items: no attack of their own. The spellbook and quiver add power to your spells or bow, the shield adds armor; gems in a shield work like gems in body armor.'),
         row('Off-path loot', 'Items of other paths still drop; sacrifice them at the altar for dust.'),
       ])}
-      <p>The inventory filter greys out what you cannot use. Only the best gear upgrade per slot type is marked; every gem counts as an upgrade until all your sockets hold stronger gems.</p>`;
+      <p>The inventory filter greys out what you cannot use. Only the best gear upgrade per slot type is marked; every gem counts as an upgrade until all your sockets hold stronger gems. Gem effects your path never uses don't count (see Gems).</p>`;
   } },
 
   { id: 'gems', title: 'Gems', html() {
-    const tiers = GEM_TIERS.map((n, i) => row(`${GEM_NUMERALS[i]} ${n}`, i < 3 ? `drops from ${['the forest and the cellars', 'the cellars and hell', 'heaven'][i]} on` : 'Altar of Chance (and harder tiers)'));
+    const tiers = GEM_TIERS.map((n, i) => row(`${GEM_NUMERALS[i]} ${n}`, i < 3 ? `drops from ${['the forest and the cellars', 'the cellars and hell', 'heaven'][i]} on` : ['Altar of Chance, refining a legendary gem, and deep drops on harder tiers', 'Nightmare and Judgement only: rare drops from depth 1 on (likelier the deeper you go), or refining a legendary gem from Nightmare depth 3', 'Judgement only: rare drops from depth 1 on, or refining a legendary gem from Judgement depth 3'][i - 3]));
     const fx = Object.values(GEMS).map((x) => `<tr><th style="color:${x.css}">${x.name}</th><td>${x.w(1)}</td><td>${x.a(1)}</td><td>${x.b(1)}</td></tr>`).join('');
     return `<p>Gems go into sockets. The same gem does something different in a weapon, in armor and in a spellbook. Effects scale with the tier (I-IV, shown on the gem): a tier II gem has twice the effect of tier I.</p>
       ${table(tiers)}
@@ -123,9 +126,13 @@ const CHAPTERS = [
       <table class="cx-t cx-gems"><tr><th></th><th>Weapon / quiver</th><th>Armor</th><th>Spellbook</th></tr>${fx}</table>
       <h4>Seraphic and legendary gems</h4>
       <p><b>Seraphic</b> (IV) gems come from the Altar of Chance in heaven. On Nightmare and Judgement they also drop deep in the dungeon and <b>awaken</b>: they count as ${DIFFICULTIES.slice(1).map((d) => `tier ${4 + d.awaken} on ${d.name}`).join(', ')}.</p>
-      <p><b>Legendary</b> gems (altar only) hold two colours, each at ${pct(LEGENDARY.split)} of a normal gem of that tier: stronger than one gem, weaker than two. They give ${LEGENDARY.dust}x dust when sacrificed.</p>
+      <p><b>Legendary</b> gems (altar only) hold two colours, each at ${pct(LEGENDARY.split)} of a normal gem of that tier: stronger than one gem, weaker than two. They come at a tier set by your depth and grow by <b>refining</b> them for dust at the Altar of Sacrifice, up to Seraphic (see Town). They give ${LEGENDARY.dust}x dust when sacrificed.</p>
+      <h4>Stacks and fusion</h4>
+      <p>Identical gems (same colour or colours, same tier) <b>stack</b> in one bag place; the count shows on the gem. Socketing takes one, sacrificing gives dust for the whole stack. At the <b>Altar of Sacrifice</b> (Fuse tab) ${TOWN.fuseCount} identical gems <b>fuse</b> into one of the next tier for a fixed price: ${TOWN.fuse.slice(1).map((c, i) => `${GEM_NUMERALS[i]}→${GEM_NUMERALS[i + 1]} ${c} dust`).join(', ')}. Fusion is certain, so the step into the top tier costs more than the Grand offering's gamble; it reaches no higher than the Altar of Chance's gifts (one tier above the best gem of your deepest depth). Legendary gems fuse too and keep both colours.</p>
+      <h4>What your path can use</h4>
+      <p>Some effects do nothing for a path: the Blade and the Hunter have no use for <b style="color:${GEMS.sapphire.css}">Sapphire</b> (mana) or for spell damage in armor and shield (<b style="color:${GEMS.amethyst.css}">Amethyst</b>), and the Mystic's wand bolts ignore weapon damage (<b style="color:${GEMS.ruby.css}">Ruby</b> in the wand). Such gems still work, but they never count as upgrades, a socket holding one counts as empty, and the comparison greys those stats out.</p>
       <h4>Comparing gems</h4>
-      <p>Select a gem in the bag to see, for every socket you have, exactly what would change if it went there: gains in green, losses in red (a legendary gem lists both colours; a gem it would replace counts as lost). Sockets with the same outcome share a row, and the socket with the biggest gain in gem power is starred. While choosing a socket, the panel lists the changes for that socket line by line, plus the gem power before and after.</p>`;
+      <p>Select a gem in the bag to see, for every socket you have, exactly what would change if it went there: gains in green, losses in red (a legendary gem lists both colours; a gem it would replace counts as lost). Sockets with the same outcome share a row, and the socket with the biggest gain in usable gem power is starred. While choosing a socket, the panel lists the changes for that socket line by line, plus the gem power before and after.</p>`;
   } },
 
   { id: 'loot', title: 'Loot & upgrade arrows', html() {
@@ -174,10 +181,13 @@ const CHAPTERS = [
     return `<p>Open a town portal with ${g('portal')} (stand still ${TOWN.portalChannel} s, not while hunted). You return to the same spot; the depth stays as you left it.</p>
       ${table([
         row('Fountain of Renewal', 'Refills life and mana, once per depth.'),
-        row('Altar of Sacrifice', `Turns items into magic dust. Higher item levels give more; gems by tier (${TOWN.dust.gem.slice(1).join(' / ')} dust).`),
+        row('Altar of Sacrifice', `Three tabs (${g('tabL')}${g('tabR')}). <b>Sacrifice</b>: items into magic dust, higher item levels give more, gems by tier (${TOWN.dust.gem.slice(1).join(' / ')} dust). <b>Fuse</b>: ${TOWN.fuseCount} identical gems into one of the next tier (${TOWN.fuse.slice(1).join(' / ')} dust), up to the Altar of Chance's cap. <b>Refine legendary</b>: a legendary gem one tier up, even in its socket. Fuse and refine show the cost and what changes in every socket.`),
         row('Altar of Chance', 'Turns dust into a random gem. Tiers depend on the deepest depth you reached: mostly the best tier the dungeon drops there, sometimes one lower, rarely one higher (Seraphic once you reach heaven).'),
       ])}
-      <h4>Stakes</h4>${table(st)}`;
+      <h4>Stakes</h4>${table(st)}
+      <h4>Refining legendary gems</h4>
+      <p>The Altar of Chance grants legendary gems at a tier set by your deepest depth: ${LEGENDARY.tierAt.map(([d, t], i, a) => `${GEM_TIERS[t - 1]} ${i === 0 ? `up to depth ${d}` : d === Infinity ? `beyond depth ${a[i - 1][0]}` : `up to depth ${d}`}`).join(', ')}; on ${DIFFICULTIES.filter((d) => d.legendaryMin > 1).map((d) => `${d.name} at least ${GEM_TIERS[d.legendaryMin - 1]}`).join(', on ')}. Refining at the Altar of Sacrifice is the only way up from there, an investment you save for. Seraphic is the top on Normal; ${GEM_TIERS[4]} unlocks from depth 3 of Nightmare, ${GEM_TIERS[5]} from depth 3 of Judgement.</p>
+      ${table(GEM_TIERS.slice(1).map((n, i) => row(`${GEM_TIERS[i]} → ${n}`, `${LEGENDARY.refine[i + 1]} dust`)).concat([row(`Chipped → Seraphic`, `${LEGENDARY.refine.slice(0, 4).reduce((a, b) => a + b, 0)} dust in all`)]))}`;
   } },
 
   { id: 'tiers', title: 'Difficulty tiers', html() {

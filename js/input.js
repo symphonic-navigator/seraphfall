@@ -77,6 +77,7 @@ export function poll(dt) {
   P.dodge = padPressed.b || kp('Space') || kp('ShiftLeft');
   // target lock (hold): left trigger, so the right thumb stays on the face buttons
   H.lock = padHeld.lt || k('KeyF');
+  H.spell = padHeld.y || k('KeyL');
   P.spell = padPressed.y || kp('KeyL');
   P.heal = padPressed.lb || kp('KeyH') || kp('KeyQ');
   P.inv = padPressed.back || kp('KeyI') || kp('Tab');

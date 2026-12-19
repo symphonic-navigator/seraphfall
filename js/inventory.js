@@ -2,7 +2,7 @@
 // items outside the chosen category, spatial d-pad navigation
 // and context-sensitive button hints.
 import { G } from './state.js';
-import { GEMS, PATHS, PLAYER, GEM_NUMERALS, GEM_TIERS, WEAPONS, isWeapon, canEquip, gemPower, gemScore, gemEffect, gemName, gemSwapDelta, LEGENDARY, RUN, XP_TABLE, slotOf, isPassive, isRanged } from './data.js';
+import { GEMS, PATHS, PLAYER, GEM_NUMERALS, GEM_TIERS, WEAPONS, isWeapon, canEquip, gemPower, gemScore, gemEffect, gemName, gemSwapDelta, LEGENDARY, RUN, XP_TABLE, slotOf, isPassive, isRanged, gemValue, gemUseful, gemParts, deadStat, stackCount, takeOneGem, TOWN, refineCost } from './data.js';
 import { computeStats, spellDamage, weaponDamage, weaponSpeed, dropItem } from './entities.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
@@ -45,14 +45,50 @@ function sockets() {
 // quiver gems work like bow gems, shield gems like armor gems
 const sockKind = (slot) => (slot === 'armor' || G.player.eq[slot]?.kind === 'shield' ? 'a' : G.player.eq[slot]?.kind === 'tome' ? 'b' : 'w');
 const gemText = (g, slot) => gemEffect(g, sockKind(slot));
+// does any colour of this gem do something for the hero's path in this socket kind?
+const gemUsefulIn = (g, k) => gemParts(g).some(([c]) => gemUseful(G.player.path, c, k));
 // Diablo-style comparison: what changes, stat by stat, when gem `g` goes into socket `s` ({ k, i }).
 // Gains first (green), losses after (red); a legendary gem lists both of its colours.
-const swapLines = (g, s) => gemSwapDelta(G.player.eq[s.k].gems[s.i], g, sockKind(s.k));
-const deltaChips = (ds) => (ds.length ? ds.map((x) => `<span class="${x.sign > 0 ? 'up' : 'down'}">${esc(x.text)}</span>`).join('<span class="muted"> · </span>') : '<span class="muted">no change</span>');
+// stats the hero's path never uses there (data.js deadStat) are greyed out: `dead: true`
+const swapLines = (g, s) => { const k = sockKind(s.k); return gemSwapDelta(G.player.eq[s.k].gems[s.i], g, k).map((x) => ({ ...x, dead: deadStat(G.player.path, k, x.id) })); };
+const deltaCls = (x) => (x.dead ? 'muted' : x.sign > 0 ? 'up' : 'down');
+const deltaChips = (ds) => (ds.length ? ds.map((x) => `<span class="${deltaCls(x)}">${esc(x.text)}${x.dead ? ' (no use)' : ''}</span>`).join('<span class="muted"> · </span>') : '<span class="muted">no change</span>');
 // net gem power (tier, awakening and the legendary split in one number) before -> after
 function powerLine(cur, g) {
   const a = Math.round(gemScore(cur) * 100) / 100, b = Math.round(gemScore(g) * 100) / 100, d = Math.round((b - a) * 100) / 100;
   return `<span class="muted">Gem power ${a} → ${b}</span> <span class="${d > 0 ? 'up' : d < 0 ? 'down' : 'muted'}">(${d > 0 ? '+' : ''}${d})</span>`;
+}
+// Per-socket comparison lines for gem `it` (not socketed): one row per socket; sockets of the same item with the
+// same outcome (e.g. two empty ones) share a row. The socket with the biggest gain in usable gem power
+// (gemValue: stats the path never uses don't count) is starred.
+// Also used by the altar (js/town.js) to show what a fused or refined gem would do.
+export function socketCompareLines(it, head = 'If socketed, per socket:') {
+  const e = G.player.eq, rows = [], L = [];
+  let bestGain = 0, best = null;
+  for (const s of sockets()) {
+    const cur = e[s.k].gems[s.i], chips = deltaChips(swapLines(it, s)), k = sockKind(s.k), gain = gemValue(it, G.player.path, k) - gemValue(cur, G.player.path, k);
+    const row = rows.find((r) => r.k === s.k && r.chips === chips);
+    if (row) row.labels.push(s.label); else rows.push({ k: s.k, chips, cur, gain, labels: [s.label] });
+  }
+  for (const r of rows) if (r.gain > bestGain + 1e-9) { bestGain = r.gain; best = r; }
+  L.push(`<span class="muted gcmphead">${head}</span>`);
+  for (const r of rows) {
+    const label = r.labels.length > 1 ? `${r.labels[0]}, ${r.labels.slice(1).map((l) => l.split(' ').pop()).join(', ')}` : r.labels[0];
+    L.push(`<span class="gcmp${r === best ? ' best' : ''}"><span class="sock mini ${r.cur ? `full t${r.cur.t}${r.cur.gem2 ? ' leg' : ''}` : ''}" ${r.cur ? `style="${gemStyle(r.cur)}"` : ''}></span><b>${esc(label)}${r === best ? ' ★' : ''}</b> ${r.chips}</span>`);
+  }
+  return L;
+}
+// where a gem sits on the hero: { k, i, label } or null when it is not socketed
+export function socketOf(gm) {
+  return sockets().find((s) => G.player.eq[s.k].gems[s.i] === gm) || null;
+}
+// what changes in one socket when gem `cur` there becomes `next`: one line per stat, plus gem power
+export function socketSwapLines(s, cur, next) {
+  const k = sockKind(s.k), ds = gemSwapDelta(cur, next, k).map((x) => ({ ...x, dead: deadStat(G.player.path, k, x.id) }));
+  return [
+    ...(ds.length ? ds.map((x) => `<span class="${deltaCls(x)}">${x.sign > 0 ? '▲' : '▼'} ${esc(x.text)}${x.dead ? ' (no use)' : ''}</span>`) : ['<span class="muted">No change</span>']),
+    powerLine(cur, next),
+  ];
 }
 // css colours of a gem: legendary gems carry a second colour
 const gemStyle = (g) => `--c:${GEMS[g.gem].css};--c2:${GEMS[g.gem2 ?? g.gem].css}`;
@@ -90,9 +126,15 @@ export function compareItem(it) {
       return { gain: Math.max(0, rel(it.power, worth(ref))), ref: ref && ref.school === p.path ? ref : null };
     }
     case 'gem': {
-      let ref = null, low = Infinity;
-      for (const s of sockets()) { const g = e[s.k].gems[s.i]; const sc = gemScore(g); if (sc < low) { low = sc; ref = g; } }
-      return { gain: Math.max(0, rel(gemScore(it), low)), ref };
+      // the best socket for it, counting only what the path can use there (gemValue): a mana gem never
+      // upgrades a Hunter, a weapon-damage gem never the Mystic's wand, and a dead gem in a socket counts as empty
+      let best = none;
+      for (const s of sockets()) {
+        const k = sockKind(s.k), g = e[s.k].gems[s.i];
+        const gain = Math.max(0, rel(gemValue(it, p.path, k), gemValue(g, p.path, k)));
+        if (gain > best.gain) best = { gain, ref: g && gemValue(g, p.path, k) > 0 ? g : null };
+      }
+      return best;
     }
   }
   return none;
@@ -101,7 +143,9 @@ export const upgradeGain = (it) => compareItem(it).gain;
 
 // In the bag only the single best gear upgrade per slot type counts (two armour upgrades 16 and 17: only 17 is
 // marked). Ties go to the item that came first. Gems are the exception: every gem stays marked as long as some
-// socket is empty or holds a weaker gem, only sockets full of stronger (or equal) gems end it.
+// socket is empty or holds a weaker gem, only sockets full of stronger (or equal) gems end it. Only what the
+// path can use counts (gemValue): a Hunter's sapphire is never an upgrade, a sapphire in a Hunter's socket is
+// as good as an empty socket.
 // Ground labels and pickups still use isUpgrade.
 const upgradeGroup = (it) => (WEAPONS[it.kind] ? WEAPONS[it.kind].slot : it.kind);
 export function bagUpgrades() {
@@ -145,7 +189,8 @@ export function deltaLine(it) {
   }
   if (it.kind === 'gem') {
     const { gain, ref } = compareItem(it);
-    if (gain === Infinity) return { text: 'fills an empty socket', cls: 'up' };
+    if (!sockets().some((s) => gemUsefulIn(it, sockKind(s.k)))) return { text: `no use to a ${PATHS[p.path].name}`, cls: 'down' };
+    if (gain === Infinity) return { text: sockets().some((x) => !e[x.k].gems[x.i]) ? 'fills an empty socket' : 'replaces a gem you have no use for', cls: 'up' };
     if (gain > 0) return { text: `stronger than your ${ref.name}`, cls: 'up' };
     return { text: 'no stronger than your socketed gems', cls: 'muted' };
   }
@@ -231,7 +276,8 @@ export function renderInventory() {
     const up = ups.has(it);
     // greyed items get a key navigable() ignores: no focus, no click, no actions
     if (!test(it)) { cells += `<div class="cell dim" data-key="dim:${it.id}">${icon(it, true)}<b class="stat">${mainStat(it)}</b></div>`; continue; }
-    cells += `<div class="cell ${up ? 'up' : ''} ${offPath(it) ? 'off' : ''}" data-key="bag:${it.id}">${icon(it, true)}<b class="stat">${mainStat(it)}</b>${up ? '<i class="upb">▲</i>' : ''}</div>`;
+    const cnt = stackCount(it) > 1 ? `<i class="cnt">×${stackCount(it)}</i>` : '';
+    cells += `<div class="cell ${up ? 'up' : ''} ${offPath(it) ? 'off' : ''}" data-key="bag:${it.id}">${icon(it, true)}<b class="stat">${mainStat(it)}</b>${cnt}${up ? '<i class="upb">▲</i>' : ''}</div>`;
   }
   $('bagGrid').innerHTML = cells;
   $('bagCount2').textContent = `${p.bag.length}/${PLAYER.bagSize}`;
@@ -289,7 +335,7 @@ function describe(it, equipped) {
   } else if (it.kind === 'shield') {
     const cur = e.off;
     L.push(`Armor <b>${it.armor}</b> ${equipped || cur.kind !== 'shield' ? '' : delta(it.armor, cur.armor) + ' <span class="muted">vs equipped</span>'}`);
-    L.push('<span class="muted">Off hand · Y / L charges shield-first, X / K cleaves · 2 sockets, gems here work like gems in your armor</span>');
+    L.push(`<span class="muted">Off hand · hold Y / L to block, tap to charge shield-first, X / K cleaves · stops ${Math.round(PLAYER.block.ranged * 100)}% of ranged damage from the front · 2 sockets, gems here work like gems in your armor</span>`);
   } else if (it.kind === 'quiver') {
     const cur = e.off;
     L.push(`<b>+${it.power}%</b> bow damage ${equipped || cur.kind !== 'quiver' ? '' : delta(it.power, cur.power, '%') + ' <span class="muted">vs equipped</span>'}`);
@@ -314,27 +360,15 @@ function describe(it, equipped) {
   } else if (it.kind === 'gem') {
     L.push(`Tier <b>${GEM_NUMERALS[it.t - 1]}</b> · ${GEM_TIERS[it.t - 1]}${it.gem2 ? ' · <span class="leg">Legendary</span>' : ''}`);
     if (it.gem2) L.push(`<span class="muted">Two colours in one stone: ${gemName(it)}, each at ${Math.round(LEGENDARY.split * 100)}% strength</span>`);
-    L.push(`In a weapon: <b>${gemEffect(it, 'w')}</b>`);
-    L.push(`In armor${p.path === 'sword' ? ' or a shield' : ''}: <b>${gemEffect(it, 'a')}</b>`);
-    if (p.path === 'magic') L.push(`In a spellbook: <b>${gemEffect(it, 'b')}</b>`);
+    if (stackCount(it) > 1) L.push(`<span class="muted">A stack of ${stackCount(it)}: socketing takes one${stackCount(it) >= TOWN.fuseCount ? ` · the Altar of Sacrifice (Fuse tab) fuses ${TOWN.fuseCount} into one of the next tier` : ''}</span>`);
+    // effects the path never uses are greyed out (they still work, they just aren't worth a socket)
+    const eff = (k) => (gemUsefulIn(it, k) ? `<b>${gemEffect(it, k)}</b>` : `<span class="muted">${gemEffect(it, k)} (no use to you)</span>`);
+    L.push(`In a ${p.path === 'magic' ? 'wand' : p.path === 'bow' ? 'bow or quiver' : 'weapon'}: ${eff('w')}`);
+    L.push(`In armor${p.path === 'sword' ? ' or a shield' : ''}: ${eff('a')}`);
+    if (p.path === 'magic') L.push(`In a spellbook: ${eff('b')}`);
     if (!equipped) { const dl = deltaLine(it); if (dl.text) L.push(`<span class="${dl.cls}">${esc(dl.text)}</span>`); }
-    if (!equipped) {
-      // one row per socket; sockets of the same item with the same outcome (e.g. two empty ones) share a row.
-      // The socket with the biggest gain in gem power is starred.
-      const rows = [];
-      let bestGain = 0, best = null;
-      for (const s of sockets()) {
-        const cur = e[s.k].gems[s.i], chips = deltaChips(swapLines(it, s)), gain = gemScore(it) - gemScore(cur);
-        const row = rows.find((r) => r.k === s.k && r.chips === chips);
-        if (row) row.labels.push(s.label); else rows.push({ k: s.k, chips, cur, gain, labels: [s.label] });
-      }
-      for (const r of rows) if (r.gain > bestGain + 1e-9) { bestGain = r.gain; best = r; }
-      L.push('<span class="muted gcmphead">If socketed, per socket:</span>');
-      for (const r of rows) {
-        const label = r.labels.length > 1 ? `${r.labels[0]}, ${r.labels.slice(1).map((l) => l.split(' ').pop()).join(', ')}` : r.labels[0];
-        L.push(`<span class="gcmp${r === best ? ' best' : ''}"><span class="sock mini ${r.cur ? `full t${r.cur.t}${r.cur.gem2 ? ' leg' : ''}` : ''}" ${r.cur ? `style="${gemStyle(r.cur)}"` : ''}></span><b>${esc(label)}${r === best ? ' ★' : ''}</b> ${r.chips}</span>`);
-      }
-    }
+    if (!equipped) L.push(...socketCompareLines(it));
+    if (it.gem2 && refineCost(it, G.deepest)) L.push(`<span class="muted">Refine it at the Altar of Sacrifice: ✦ ${LEGENDARY.refine[it.t]} to ${GEM_TIERS[it.t]}</span>`);
     if (it.t >= 4) L.push(RUN.diff.awaken ? `<span class="up">Awakened by ${RUN.diff.name}: ${RUN.diff.awaken === 1 ? 'one tier' : `${RUN.diff.awaken} tiers`} stronger</span>` : '<span class="muted">Dormant: awakens on Nightmare and Judgement</span>');
   }
   if (equipped && it.gems && it.gems.some(Boolean)) {
@@ -355,7 +389,7 @@ function renderDetail() {
       const ds = swapLines(g, { k: f.slot, i: f.i });
       html = `<h4>Socket ${esc(g.name)} (${GEM_NUMERALS[g.t - 1]}) into ${where}</h4>` +
         (f.gem ? `<div class="${gemScore(f.gem) >= gemScore(g) ? 'down' : 'muted'}">Replaces and destroys ${esc(f.gem.name)} (tier ${GEM_NUMERALS[f.gem.t - 1]}: ${gemText(f.gem, f.slot)})${gemScore(f.gem) > gemScore(g) ? ' — a stronger gem!' : gemScore(f.gem) === gemScore(g) ? ' — just as strong' : ''}</div>` : '<div class="muted">Empty socket</div>') +
-        `<div class="gdelta">${ds.length ? ds.map((x) => `<div class="${x.sign > 0 ? 'up' : 'down'}">${x.sign > 0 ? '▲' : '▼'} ${esc(x.text)}</div>`).join('') : '<div class="muted">No change</div>'}</div>` +
+        `<div class="gdelta">${ds.length ? ds.map((x) => `<div class="${deltaCls(x)}">${x.sign > 0 ? '▲' : '▼'} ${esc(x.text)}${x.dead ? ' (no use to you)' : ''}</div>`).join('') : '<div class="muted">No change</div>'}</div>` +
         `<div>${powerLine(f.gem, g)}</div>`;
     }
   } else if (S.mode === 'ring') {
@@ -445,9 +479,14 @@ function useBagItem(it) {
     sfx('menu'); renderInventory();
   } else if (it.kind === 'gem') {
     S.mode = 'socket'; S.pending = it;
-    // suggest: first empty socket, else the weakest gem
-    let best = null, bs = 1e9;
-    for (const s of sockets()) { const g = e[s.k].gems[s.i]; const sc = g ? gemScore(g) : -1; if (sc < bs) { bs = sc; best = s; } }
+    // suggest the socket where it adds the most of what the path can use (an empty socket beats a dead gem);
+    // if it helps nowhere, the weakest socket
+    let best = null, bs = -1e9;
+    for (const s of sockets()) {
+      const k = sockKind(s.k), g = e[s.k].gems[s.i];
+      const sc = gemValue(it, p.path, k) - gemValue(g, p.path, k) + (g ? 0 : 0.01);
+      if (sc > bs) { bs = sc; best = s; }
+    }
     S.focus = `sock:${best.k}:${best.i}`;
     sfx('menu'); renderInventory();
   }
@@ -457,9 +496,10 @@ function confirmAction() {
   const p = G.player, e = p.eq, f = focusedThing();
   if (S.mode === 'socket') {
     if (f.kind !== 'sock') return;
-    const g = S.pending;
-    e[f.slot].gems[f.i] = g; p.bag.splice(p.bag.indexOf(g), 1);
+    const st = S.pending, g = takeOneGem(p.bag, st);
+    e[f.slot].gems[f.i] = g;
     S.mode = 'browse'; S.pending = null;
+    if (p.bag.includes(st)) S.focus = `bag:${st.id}`;
     finish(`Socketed ${g.name}`, 'gem');
     return;
   }
