@@ -131,7 +131,7 @@ export const ENEMIES = {
 
 export const SKINS = {
   forest: {
-    swarmer: ['Needle Spider', 0x4a4436], warrior: ['Hollow Woodsman', 0x7a6648], caster: ['Sporecaller', 0x8aa86a],
+    swarmer: ['Briar Wolf', 0x4a4436], warrior: ['Hollow Woodsman', 0x7a6648], caster: ['Sporecaller', 0x8aa86a],
     brute: ['Antlered Horror', 0x5a4c3e], shade: ['Pale Dryad', 0xc8dcc0],
   },
   cellar: {

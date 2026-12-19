@@ -115,14 +115,39 @@ bpy.data.objects.remove(proxy)
 def seg_dist(p, a, b):
     ab = b - a; t = max(0, min(1, (p - a).dot(ab) / ab.length_squared))
     return (p - (a + ab * t)).length
-for r in cfg.get('rigid', []):
+def bind_rigid(r):
     a, b = Vector(r['a']), Vector(r['b'])
     vg = body.vertex_groups.get(r['bone']) or body.vertex_groups.new(name=r['bone'])
     hit = [v.index for v in body.data.vertices if seg_dist(v.co, a, b) < r['radius']]
     for g in body.vertex_groups:
         if g.name != r['bone']: g.remove(hit)
     vg.add(hit, 1.0, 'REPLACE')
-    print('rigid', r['bone'], len(hit), 'verts')
+    return hit
+for r in cfg.get('rigid', []):
+    print('rigid', r['bone'], len(bind_rigid(r)), 'verts')
+# optional smoothing along mesh edges: softens the seams where a rigid capsule meets heat weights
+# (hair or tatters welded to a moving arm tear apart otherwise); "smooth": {"repeat": 4, "factor": 0.5}
+if cfg.get('smooth'):
+    import numpy as np
+    sm = cfg['smooth']; f = sm.get('factor', 0.5)
+    me = body.data; nv = len(me.vertices); ng = len(body.vertex_groups)
+    W = np.zeros((nv, ng))
+    for v in me.vertices:
+        for g in v.groups: W[v.index, g.group] = g.weight
+    E = np.array([e.vertices[:] for e in me.edges])
+    deg = np.bincount(E.ravel(), minlength=nv).astype(float)[:, None]
+    for _ in range(sm.get('repeat', 4)):
+        acc = np.zeros_like(W); np.add.at(acc, E[:, 0], W[E[:, 1]]); np.add.at(acc, E[:, 1], W[E[:, 0]])
+        has = deg[:, 0] > 0
+        W[has] = (1 - f) * W[has] + f * acc[has] / deg[has]
+    for gi, g in enumerate(body.vertex_groups):
+        col = W[:, gi]; nz = np.nonzero(col > 1e-4)[0]
+        g.remove(list(range(nv)))
+        for vi in nz: g.add([int(vi)], float(col[vi]), 'REPLACE')
+    print('weights smoothed', sm)
+    # "hard" capsules (a held weapon) are bound again after smoothing so they stay perfectly rigid
+    for r in cfg.get('rigid', []):
+        if r.get('hard'): bind_rigid(r)
 bpy.ops.object.vertex_group_limit_total(group_select_mode='ALL', limit=4)
 bpy.ops.object.vertex_group_normalize_all(group_select_mode='ALL', lock_active=False)
 # vertices the transfer missed (tiny loose bits) copy the weights of their nearest weighted neighbour;

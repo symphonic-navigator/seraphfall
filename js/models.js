@@ -83,11 +83,9 @@ export function makeEnemyModel(type, biome, color) {
     eyes(0.42, 0.5, 0.045, 0.08);
     if (biome === 'hell') { body.add(part(GEO.cone, toonC(0x2a0a0a), 0.05, 0.18, 0.05, -0.08, 0.55, 0.32)); body.add(part(GEO.cone, toonC(0x2a0a0a), 0.05, 0.18, 0.05, 0.08, 0.55, 0.32)); }
     if (biome === 'heaven') wings(0.45, 0.6);
-    if (biome === 'forest') { // eight thin, jointed legs
-      for (const side of [-1, 1]) for (let i = 0; i < 4; i++) {
-        const leg = part(GEO.cyl, toonC(0x1e1a14), 0.025, 0.55, 0.025, side * 0.3, 0.32, -0.2 + i * 0.15, false);
-        leg.rotation.z = side * 1.0; leg.rotation.y = (i - 1.5) * 0.35 * side; body.add(leg);
-      }
+    if (biome === 'forest') { // thorns through the ribs, a twiggy tail (fallback while the rig loads)
+      for (let i = 0; i < 3; i++) { const t = part(GEO.cone, toonC(0x3a2c1e), 0.03, 0.22, 0.03, -0.1 + i * 0.1, 0.5, -0.1 + i * 0.08, false); t.rotation.x = -0.4; body.add(t); }
+      const tail = part(GEO.cone, toonC(0x4a4436), 0.08, 0.45, 0.08, 0, 0.35, -0.5, false); tail.rotation.x = -1.9; body.add(tail);
     }
     if (biome === 'cellar') { const tail = part(GEO.cyl, toonC(0xd09a8a), 0.03, 0.5, 0.03, 0, 0.25, -0.55, false); tail.rotation.x = 1.3; body.add(tail); }
   } else if (type === 'warrior' || type === 'caster') {

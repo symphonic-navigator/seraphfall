@@ -34,9 +34,16 @@ export const RIGS = {
   void_angel_heaven: { height: 2.2, hitAt: 14 / 30, walkSpeed: 2.8, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.6], float: true,
     halo: { at: [0, 0.4, 0], r: 0.17, color: 0xb070ff } },
   imp_hell: { height: 1.4, hitAt: 14 / 30, walkSpeed: 1.4, headBone: /spine\.?006$/, crown: [0, 0.33, 0, 1.3] },
+  // forest (depths 1-2)
+  woodsman_forest: { height: 2.1, hitAt: 14 / 30, walkSpeed: 2.6, headBone: /spine\.?006$/, crown: [0, 0.27, 0, 1.5] },
+  sporecaller_forest: { height: 1.9, hitAt: 14 / 30, walkSpeed: 2.3, headBone: /spine\.?006$/, crown: [0, 0.46, 0, 1.7] },
+  antlered_forest: { height: 2.7, hitAt: 14 / 30, walkSpeed: 2.2, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.8] },
+  dryad_forest: { height: 2.2, hitAt: 14 / 30, walkSpeed: 2.4, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5], float: true },
+  briar_wolf_forest: { height: 1.3, hitAt: 14 / 30, walkSpeed: 1.79, headBone: /head_top$/, crown: [0, 0.005, 0, 1.6], maxRate: 3 },
 };
 // biome -> archetype -> rig
 export const RIGGED_SKINS = {
+  forest: { warrior: 'woodsman_forest', caster: 'sporecaller_forest', brute: 'antlered_forest', shade: 'dryad_forest', swarmer: 'briar_wolf_forest' },
   cellar: { warrior: 'skeleton_cellar', caster: 'bone_mage_cellar', brute: 'ghoul_brute_cellar', shade: 'wraith_cellar', swarmer: 'rat_cellar' },
   hell: { warrior: 'demon_hell', caster: 'imp_hell', shade: 'shadow_hell', brute: 'pit_fiend_hell', swarmer: 'hound_hell' },
   heaven: { warrior: 'seraph_heaven', caster: 'oracle_heaven', brute: 'colossus_heaven', swarmer: 'cherub_heaven', shade: 'void_angel_heaven' },

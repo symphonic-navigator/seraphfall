@@ -1,0 +1,356 @@
+{
+  "name": "sporecaller_forest",
+  "comment": "Forest Sporecaller (caster archetype). Landmarks in metres after normalisation: height 1.8 incl. the mushroom cap, feet on z=0, facing -Y, character's left = +X. Hunched hooded fungus hermit with a cape, the left hand reaching forward, a crooked walking stick in the right hand (rigid on the hand). Staggered stance: right foot ~0.3 m behind the left, so every .R bone is given explicitly.",
+  "source": {
+    "mesh": "Higgsfield tripo_h3_1_image_to_3d job e5b984a4-2c1e-43d9-b360-ce6b559b5a6f, face_limit 20000, texture_quality detailed",
+    "concept": "Higgsfield seedream_5_5 (sporecaller_forest_concept.jpg)",
+    "cost_credits": 12.75
+  },
+  "import_rotate_z": -90,
+  "height": 1.8,
+  "voxel": 0.014,
+  "anim": {
+    "attack": "cast",
+    "hunch": 10
+  },
+  "smooth": {
+    "repeat": 3,
+    "factor": 0.5
+  },
+  "bones": {
+    "spine": [
+      [
+        0,
+        0.06,
+        0.8
+      ],
+      [
+        0,
+        0.06,
+        0.92
+      ]
+    ],
+    "spine.001": [
+      null,
+      [
+        0,
+        0.05,
+        1.03
+      ]
+    ],
+    "spine.002": [
+      null,
+      [
+        0,
+        0.03,
+        1.13
+      ]
+    ],
+    "spine.003": [
+      null,
+      [
+        0,
+        0.01,
+        1.22
+      ]
+    ],
+    "spine.004": [
+      null,
+      [
+        0,
+        -0.03,
+        1.29
+      ]
+    ],
+    "spine.005": [
+      null,
+      [
+        0,
+        -0.06,
+        1.34
+      ]
+    ],
+    "spine.006": [
+      null,
+      [
+        0,
+        -0.06,
+        1.7
+      ]
+    ],
+    "shoulder.L": [
+      [
+        0.04,
+        0.04,
+        1.24
+      ],
+      [
+        0.16,
+        0.04,
+        1.25
+      ]
+    ],
+    "upper_arm.L": [
+      [
+        0.2,
+        0.04,
+        1.22
+      ],
+      [
+        0.36,
+        -0.03,
+        1.0
+      ]
+    ],
+    "forearm.L": [
+      null,
+      [
+        0.5,
+        -0.2,
+        0.86
+      ]
+    ],
+    "hand.L": [
+      null,
+      [
+        0.57,
+        -0.33,
+        0.78
+      ]
+    ],
+    "breast.L": [
+      [
+        0.09,
+        -0.05,
+        1.13
+      ],
+      [
+        0.09,
+        -0.15,
+        1.13
+      ]
+    ],
+    "pelvis.L": [
+      [
+        0,
+        0.06,
+        0.8
+      ],
+      [
+        0.12,
+        -0.02,
+        0.86
+      ]
+    ],
+    "thigh.L": [
+      [
+        0.12,
+        0.04,
+        0.78
+      ],
+      [
+        0.22,
+        0.0,
+        0.42
+      ]
+    ],
+    "shin.L": [
+      null,
+      [
+        0.25,
+        0.02,
+        0.1
+      ]
+    ],
+    "foot.L": [
+      null,
+      [
+        0.25,
+        -0.1,
+        0.04
+      ]
+    ],
+    "toe.L": [
+      null,
+      [
+        0.25,
+        -0.2,
+        0.02
+      ]
+    ],
+    "heel.02.L": [
+      [
+        0.2,
+        0.06,
+        0.0
+      ],
+      [
+        0.3,
+        0.06,
+        0.0
+      ]
+    ],
+    "shoulder.R": [
+      [
+        -0.04,
+        0.04,
+        1.24
+      ],
+      [
+        -0.16,
+        0.04,
+        1.25
+      ]
+    ],
+    "upper_arm.R": [
+      [
+        -0.2,
+        0.04,
+        1.22
+      ],
+      [
+        -0.38,
+        0.01,
+        1.0
+      ]
+    ],
+    "forearm.R": [
+      null,
+      [
+        -0.5,
+        -0.07,
+        0.85
+      ]
+    ],
+    "hand.R": [
+      null,
+      [
+        -0.56,
+        -0.13,
+        0.74
+      ]
+    ],
+    "breast.R": [
+      [
+        -0.09,
+        -0.05,
+        1.13
+      ],
+      [
+        -0.09,
+        -0.15,
+        1.13
+      ]
+    ],
+    "pelvis.R": [
+      [
+        0,
+        0.06,
+        0.8
+      ],
+      [
+        -0.12,
+        -0.02,
+        0.86
+      ]
+    ],
+    "thigh.R": [
+      [
+        -0.12,
+        0.08,
+        0.78
+      ],
+      [
+        -0.19,
+        0.16,
+        0.42
+      ]
+    ],
+    "shin.R": [
+      null,
+      [
+        -0.22,
+        0.3,
+        0.1
+      ]
+    ],
+    "foot.R": [
+      null,
+      [
+        -0.22,
+        0.2,
+        0.04
+      ]
+    ],
+    "toe.R": [
+      null,
+      [
+        -0.22,
+        0.12,
+        0.02
+      ]
+    ],
+    "heel.02.R": [
+      [
+        -0.27,
+        0.34,
+        0.0
+      ],
+      [
+        -0.17,
+        0.34,
+        0.0
+      ]
+    ]
+  },
+  "rigid": [
+    {
+      "comment": "walking stick in the right hand, lower half (it curves)",
+      "bone": "DEF-hand.R",
+      "a": [
+        -0.39,
+        -0.01,
+        -0.02
+      ],
+      "b": [
+        -0.5,
+        -0.14,
+        0.46
+      ],
+      "radius": 0.065,
+      "hard": true
+    },
+    {
+      "comment": "walking stick, upper half up to the grip",
+      "bone": "DEF-hand.R",
+      "a": [
+        -0.5,
+        -0.14,
+        0.46
+      ],
+      "b": [
+        -0.55,
+        -0.15,
+        0.7
+      ],
+      "radius": 0.07,
+      "hard": true
+    },
+    {
+      "comment": "mushroom cap on the head",
+      "bone": "DEF-spine.006",
+      "a": [
+        -0.05,
+        -0.04,
+        1.6
+      ],
+      "b": [
+        0.05,
+        -0.04,
+        1.6
+      ],
+      "radius": 0.42,
+      "hard": true
+    }
+  ]
+}
