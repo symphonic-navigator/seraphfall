@@ -75,7 +75,7 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 
 **Town:** walk up to the fountain or an altar and press A (keyboard J). At the Altar of Sacrifice, A marks items, X sacrifices everything marked and the first row marks everything that isn't an upgrade.
 
-**Inventory:** the d-pad moves between the paper doll and the bag grid, A equips or sockets, X drops the item on the floor, LB/RB switch filters (All, Upgrades, Weapons, Armor, Jewelry, Gems) and B closes.
+**Inventory:** the d-pad moves between the paper doll and the bag grid, A equips or sockets, X drops the item on the floor, LB/RB switch filters (All, Upgrades, Weapons, Armor, Jewelry, Gems) and B closes. The whole bag always stays visible: a filter only greys out the items outside its category, and greyed items cannot be selected.
 
 ## Project structure
 
