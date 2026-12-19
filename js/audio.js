@@ -17,10 +17,25 @@ export const AudioState = { unlocked: false, muted: false };
 try { AudioState.muted = localStorage.getItem('seraphfall.muted') === '1'; } catch (e) { /* storage unavailable */ }
 const masterGain = () => (AudioState.muted ? 0 : 0.7);
 
-// every music track, in the order the debug music player lists them
-export const TRACKS = ['forest', 'cellar', 'hell', 'heaven', 'town', 'boss', 'bossdark'];
+// every music track, in the order the debug menu's music player lists them
+export const MUSIC_TRACKS = [
+  { id: 'town', name: 'Town', use: 'the hub town' },
+  { id: 'forest', name: 'Forest', use: 'depths 1-2' },
+  { id: 'cellar', name: 'Cellar', use: 'depths 3-4' },
+  { id: 'hell', name: 'Hell', use: 'depths 5-6' },
+  { id: 'heaven', name: 'Heaven', use: 'depths 7-8, victory' },
+  { id: 'boss', name: 'Boss', use: 'the Fallen Archon' },
+  { id: 'bossdark', name: 'Boss (dark)', use: "the Archon's true form" },
+];
+export const currentTrack = () => current;
+// playback position of a track in seconds ({ t, dur }), for the music player
+export function trackPos(name) {
+  const t = tracks[name]; if (!t) return { t: 0, dur: 0 };
+  return { t: t.el.currentTime || 0, dur: Number.isFinite(t.el.duration) ? t.el.duration : 0 };
+}
+
 export function initAudio() {
-  for (const name of TRACKS) {
+  for (const { id: name } of MUSIC_TRACKS) {
     const a = new Audio(`music/${name}.mp3`);
     a.loop = true; a.preload = 'auto'; a.volume = 0;
     tracks[name] = { el: a, vol: 0, target: 0 };
@@ -41,25 +56,15 @@ export function unlockAudio() {
   } catch (e) { /* audio unavailable */ }
 }
 
-export function setTrack(name) {
+// name null fades every track out; fromStart rewinds the new track (music player)
+export function setTrack(name, fromStart = false) {
+  if (fromStart && tracks[name]) tracks[name].el.currentTime = 0;
   if (current === name) return;
   current = name;
   for (const [k, t] of Object.entries(tracks)) {
     t.target = k === name ? 1 : 0;
     if (k === name) t.el.play().catch(() => {});
   }
-}
-
-// debug music player: switch to a track and play it from the start
-export function playTrack(name) {
-  const t = tracks[name]; if (!t) return;
-  t.el.currentTime = 0;
-  current = null; setTrack(name);
-}
-/** { name, pos, dur } of the track that is playing now (seconds), for the debug music player. */
-export function trackInfo() {
-  const t = current && tracks[current];
-  return t ? { name: current, pos: t.el.currentTime || 0, dur: t.el.duration || 0 } : null;
 }
 
 export function setMuted(on) {
