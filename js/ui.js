@@ -83,6 +83,52 @@ export function cdSlot(id, rem, o = {}) {
   if (ch >= 0) el.style.setProperty('--ch', Math.min(1, ch).toFixed(3));
 }
 
+// ---------------------------------------------------------------- hero ring
+// Four arcs around the hero, drawn in the direction they fill: bag (top, left to right), life (right, bottom up),
+// XP (bottom, left to right), mana (left, bottom up). The ring follows the hero on screen and scales with the zoom.
+// Warnings: the bag arc turns yellow at RING.bagWarn items and red when the bag is full; the life arc pulses red
+// below RING.lowHp of maximum life (the screen-edge vignette uses the same threshold).
+export const RING = { bagWarn: 14, lowHp: 1 / 3, span: 70, r: 50, worldR: 1.45, minPx: 46, maxPx: 150 };
+const RING_ARCS = { Bag: [-90 - RING.span / 2, -90 + RING.span / 2], Hp: [RING.span / 2, -RING.span / 2],
+  Xp: [90 + RING.span / 2, 90 - RING.span / 2], Mp: [180 - RING.span / 2, 180 + RING.span / 2] };
+function arcPath([a0, a1]) {
+  const r = RING.r, pt = (a) => `${(60 + r * Math.cos(a * Math.PI / 180)).toFixed(2)} ${(60 + r * Math.sin(a * Math.PI / 180)).toFixed(2)}`;
+  return `M${pt(a0)} A${r} ${r} 0 0 ${a1 > a0 ? 1 : 0} ${pt(a1)}`;
+}
+const ringSt = { init: false, f: {}, cls: '' };
+const RV = new THREE.Vector3(), RR = new THREE.Vector3();
+function ringFill(k, f) {
+  f = Math.max(0, Math.min(1, f));
+  if (Math.abs((ringSt.f[k] ?? -1) - f) < 0.002) return;
+  ringSt.f[k] = f;
+  $('ring' + k).style.strokeDasharray = `${f.toFixed(4)} 1`;
+  $('ring' + k).style.opacity = f > 0 ? 1 : 0;
+}
+export function updateRing() {
+  const p = G.player, el = $('ring'); if (!p || !el || !G.camera) return;
+  if (!ringSt.init) {
+    ringSt.init = true;
+    for (const [k, a] of Object.entries(RING_ARCS)) { const d = arcPath(a); $('tr' + k).setAttribute('d', d); $('ring' + k).setAttribute('d', d); }
+  }
+  // place: project the hero's middle, and a point RING.worldR to the camera's right for the radius
+  RV.set(p.pos.x, 0.9, p.pos.z);
+  RR.setFromMatrixColumn(G.camera.matrixWorld, 0).normalize().multiplyScalar(RING.worldR).add(RV);
+  RV.project(G.camera); RR.project(G.camera);
+  const w = innerWidth, h = innerHeight, cx = (RV.x * 0.5 + 0.5) * w, cy = (-RV.y * 0.5 + 0.5) * h;
+  const px = Math.max(RING.minPx, Math.min(RING.maxPx, Math.abs(RR.x - RV.x) * 0.5 * w));
+  const sc = px / RING.r;
+  el.style.transform = `translate(${(cx - 60 * sc).toFixed(1)}px,${(cy - 60 * sc).toFixed(1)}px) scale(${sc.toFixed(3)})`;
+  el.style.transformOrigin = '0 0';
+  const s = p.stats, hpF = p.hp / s.maxHp, n = p.bag.length, max = PLAYER.bagSize;
+  ringFill('Hp', hpF); ringFill('Mp', p.mana / s.maxMana); ringFill('Xp', xpProgress()); ringFill('Bag', n / max);
+  const held = p.lvl === MAX_CHAR_LEVEL - 1 && p.levelUps === 0 && xpProgress() >= 0.999;
+  const cls = [hpF < RING.lowHp && p.hp > 0 ? 'lowhp' : '', n >= max ? 'bagfull' : n >= RING.bagWarn ? 'bagwarn' : '',
+    held ? 'held' : '', p.levelUps > 0 ? 'ready' : ''].filter(Boolean).join(' ');
+  if (cls !== ringSt.cls) { ringSt.cls = cls; el.setAttribute('class', cls); }
+  const bt = `${n}/${max}`;
+  if ($('ringBagN').textContent !== bt) $('ringBagN').textContent = bt;
+}
+
 export function updateHud() {
   const p = G.player; if (!p) return;
   const s = p.stats;
@@ -137,7 +183,8 @@ export function updateHud() {
     gz.classList.toggle('seen', !!b.seen);
     $('gazeFill').style.width = `${gv * 100}%`;
   }
-  $('hud').classList.toggle('lowhp', p.hp / s.maxHp < 0.3);
+  $('hud').classList.toggle('lowhp', p.hp / s.maxHp < RING.lowHp);
+  updateRing();
 }
 export function setLevelLabel(text) { $('lvl').textContent = text; }
 

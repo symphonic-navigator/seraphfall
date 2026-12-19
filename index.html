@@ -180,11 +180,33 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 @keyframes banner{0%{opacity:0;transform:scale(1.1)}12%{opacity:1;transform:scale(1)}75%{opacity:1}100%{opacity:0}}
 #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:25;transition:opacity .55s}
 #fade.on{opacity:1}
+/* hero ring: four arcs around the hero (bag top, life right, XP bottom, mana left); follows the hero on screen */
+#ring{position:absolute;left:0;top:0;width:120px;height:120px;overflow:visible;pointer-events:none;will-change:transform;opacity:.9}
+#ring path{fill:none;stroke-linecap:round}
+#ring .tr{stroke:#000a;stroke-width:7}
+#ring .fl{stroke-width:4.5;transition:stroke-dasharray .15s}
+#ringHp{stroke:var(--hp)}#ringMp{stroke:var(--mp)}#ringXp{stroke:#ffd860}#ringBag{stroke:#e8dcc0}
+#ring.held #ringXp{stroke:#b89aff}
+#ring.ready #ringXp{filter:drop-shadow(0 0 3px #ffd860)}
+#ring.bagwarn #ringBag{stroke:#ffd24a;filter:drop-shadow(0 0 2px #ffd24a)}
+#ring.bagfull #ringBag{stroke:#ff3b30;filter:drop-shadow(0 0 3px #ff3b30);animation:ringBlink 1s steps(2,jump-none) infinite}
+#ring.lowhp #ringHp{stroke:#ff2a2a;animation:ringPulse .7s ease-in-out infinite}
+#ring.lowhp .trHp{stroke:#5a0008cc;animation:ringPulse .7s ease-in-out infinite}
+#ring text{font:800 9px 'Alegreya Sans',sans-serif;fill:#fff;paint-order:stroke;stroke:#000;stroke-width:2.5px;text-anchor:middle;opacity:0;transition:opacity .2s}
+#ring.bagwarn #ringBagN,#ring.bagfull #ringBagN{opacity:1}
+#ring.bagwarn #ringBagN{fill:#ffd24a}#ring.bagfull #ringBagN{fill:#ff6a5a}
+@keyframes ringPulse{0%,100%{opacity:1;filter:drop-shadow(0 0 1px #ff2a2a)}50%{opacity:.35;filter:drop-shadow(0 0 6px #ff2a2a)}}
+@keyframes ringBlink{0%{opacity:1}50%{opacity:.45}}
 #soundHint{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:40;background:#f2c048;color:#1a1008;font-weight:800;padding:6px 14px;border-radius:16px;display:none;cursor:pointer;pointer-events:auto;font-size:14px}
 #soundHint.show{display:block}
 @media(max-width:700px){.sk{width:52px;height:52px}#skills{gap:6px}#invHint{display:none}#lvl{top:auto;bottom:84px;font-size:13px}#mods{top:auto;bottom:108px}}
 </style>
 <div id="hud">
+  <svg id="ring" viewBox="0 0 120 120" aria-hidden="true">
+    <path class="tr" id="trBag"/><path class="tr trHp" id="trHp"/><path class="tr" id="trXp"/><path class="tr" id="trMp"/>
+    <path class="fl" id="ringBag" pathLength="1"/><path class="fl" id="ringHp" pathLength="1"/><path class="fl" id="ringXp" pathLength="1"/><path class="fl" id="ringMp" pathLength="1"/>
+    <text id="ringBagN" x="60" y="2"></text>
+  </svg>
   <div id="bars">
     <div class="pathrow"><span id="pathBadge">Blade</span><span id="diffBadge"></span><span id="keySlot" title="Gate key"></span><span id="dust" title="Magic dust">✦ 0</span><span id="eliteCount" title="Named elites slain this run. Slay them all to reach level 4."></span></div>
     <div class="bar hp"><div id="hpFill"></div><span id="hpText"></span></div>
