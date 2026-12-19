@@ -12,7 +12,7 @@
 // `islands: true`; `buildHeavenDecor` dresses the sky. Build-time randomness uses Math.random, which
 // loadLevel seeds (autosave rebuilds depths from a seed, ADR 0008).
 import * as THREE from 'three';
-import { rand, randi } from './data.js';
+import { rand, randi, BIOMES } from './data.js';
 import { toon, basicC, GEO } from './gfx.js';
 import { texMat } from './textures.js';
 import { G } from './state.js';
@@ -302,7 +302,7 @@ export function buildHeavenDecor(map, group, decor, mats, floors, W, T, parts) {
   }
 
   // --- floating debris: rocks drifting in the sky, some carrying a broken column
-  const rockMat = texMat('heaven', 'wall', { color: 0xe8e0d0, flat: 0xd8d0c0, scale: 0.5, shared: false }); rockMat.fog = false;
+  const rockMat = texMat('heaven', 'wall', { color: 0xe8e0d0, flat: 0xd8d0c0, scale: 0.5, shared: false, variant: BIOMES.heaven.tex.wall }); rockMat.fog = false;
   const colMat = texMat('heaven', 'pillar', { color: 0xfaf6ee, uv: 'mesh', repeat: [2, 2], shared: false }); colMat.fog = false;
   const debris = [];
   const rg = rockGeo();

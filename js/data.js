@@ -80,7 +80,8 @@ export const BIOMES = {
     bg: 0x1c0503, hemiSky: 0xff9a70, hemiGround: 0x2a0402, hemiI: 0.22,
     sun: 0xffa070, sunI: 0.28, plight: 0xff6a30, plightI: 22,
     accent: 0xff4a10, bars: 0x2b1b1b, music: 'hell',
-    tex: { floor: 'a', wall: 'a', tint: { floor: 0xffffff, wall: 0xffffff, corridor: 0xd0c0b8 } },
+    // glow: lava seams pulse (js/textures.js GLOW); variants per depth picked by Chris 2026-12-19
+    tex: { floor: 'a', wall: 'a', glow: true, tint: { floor: 0xffffff, wall: 0xffffff, corridor: 0xd0c0b8 } },
   },
   heaven: {
     id: 'heaven', title: 'The Shattered Heavens',
@@ -91,7 +92,7 @@ export const BIOMES = {
     // floating marble islands joined by bridges of light over a sea of clouds (heaven.js, ADR 0012)
     islands: true,
     // heaven keeps its palette as tint: corruption (violet) and cleansing (gold-white) recolour the marble
-    tex: { floor: 'a', wall: 'b' },
+    tex: { floor: 'b', wall: 'b' },
     corrupt: {
       floor: 0x4c2a56, wall: 0x2e1838, corridor: 0x3c2046,
       bg: 0x170a20, hemiSky: 0xc070ff, hemiGround: 0x1c0420,
@@ -116,9 +117,11 @@ const BLEED_BIOMES = {
     accent: 0x6affd8,
     tex: { set: 'roots', floor: 'a', wall: 'a', tint: { floor: 0xe0d8cc, wall: 0xd8ccc0, corridor: 0xccc0b0 } } },
   4: { ...BIOMES.cellar, title: 'The Smouldering Cellars', bleed: 'hell',
-    hemiGround: 0x4a2010, accent: 0xff7a30, bg: 0x160a06 },
+    hemiGround: 0x4a2010, accent: 0xff7a30, bg: 0x160a06,
+    tex: { ...BIOMES.cellar.tex, floor: 'b' } },
   6: { ...BIOMES.hell, title: 'The Threshold of Light', bleed: 'heaven',
-    hemiSky: 0xffc8a0, sun: 0xffe0b0, sunI: 0.55 },
+    hemiSky: 0xffc8a0, sun: 0xffe0b0, sunI: 0.55,
+    tex: { ...BIOMES.hell.tex, floor: 'b', wall: 'b' } },
 };
 const BIOME_AT = [null, 'forest', 'forest', 'cellar', 'cellar', 'hell', 'hell', 'heaven', 'heaven'];
 export const biomeFor = (L) => BLEED_BIOMES[L] ?? BIOMES[BIOME_AT[Math.max(1, Math.min(MAX_LEVEL, L))]];
