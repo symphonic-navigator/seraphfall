@@ -1134,7 +1134,8 @@ function interruptAttack(e) {
   e.state = 'chase'; e.t = 0; e.slamAt = null;
   e.cd = Math.max(e.cd, (e.snareT || 0) + (e.def?.cd ?? 1) * 0.5); // half a cooldown after the stun ends
   if (e.model?.body) e.model.body.rotation.x = 0;
-  dmgNum(e.pos, 'Interrupted', '#ffd860', true);
+  if (e.brokeShown) e.brokeShown = false; // the trap already showed its own bigger "broken" burst
+  else dmgNum(e.pos, 'Interrupted', '#ffd860', true);
 }
 
 function strike(e, d, toP) {

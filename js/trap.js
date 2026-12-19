@@ -1,15 +1,24 @@
 // The Hunter's snare trap (Y / L): set at your feet, it arms after a moment and snaps shut on the first
 // enemy that steps in, holding it in place (no moving, no attacking) for a while. Named elites, keybearers
 // and crowned guardians break free sooner so they stay dangerous (Chris, 2026-12-19); the Archon ignores it.
+// ADR 0036: the snap drags ordinary small foes around it into the jaws (a small vortex, so Multishot mows the
+// knot), and set next to a foe that winds up a red attack the trap is flung under it and bites at once,
+// breaking the attack; a tough foe caught that way is held much longer.
 import * as THREE from 'three';
 import { G } from './state.js';
 import { TRAP } from './data.js';
 import { GEO, part, toonC, basicC, spawnParticles, flashRing } from './gfx.js';
 import { sfx } from './audio.js';
+import { moveCircle } from './dungeon.js';
 import { dmgNum } from './ui.js';
+import { shake } from './juice.js';
 
 
 const tough = (e) => !!(e.named || e.elite || e.keybearer || e.guardian);
+const airborne = (e) => e.glide?.phase === 'dash' || e.gap?.phase === 'air';
+// winding up a red attack, or telling / running a pounce, rush or leap
+const threatening = (e) => e.state === 'windup' || e.gap?.phase === 'tell' || e.gap?.phase === 'run';
+const pullable = (e) => !e.dead && !e.isBoss && !tough(e) && !airborne(e) && (e.r || 0.5) <= TRAP.pull.maxR;
 
 function makeTrapMesh() {
   const g = new THREE.Group();
@@ -38,12 +47,27 @@ export function placeTrap() {
   p.mana -= TRAP.cost; p.trapCd = TRAP.cd; p.castShow = 0.2;
   G.traps = (G.traps || []).filter((t) => t.group === G.levelGroup && !t.gone);
   while (G.traps.length >= TRAP.max) removeTrap(G.traps.shift());
+  // emergency switch: the nearest foe in reach that is about to strike gets the trap thrown under it
+  let target = null, best = TRAP.snapReach;
+  for (const e of G.enemies) {
+    if (e.dead || e.isBoss || airborne(e) || (e.snareT || 0) > 0 || !threatening(e)) continue;
+    const d = Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) - (e.r || 0.5);
+    if (d <= best) { best = d; target = e; }
+  }
+  const x = target ? target.pos.x : p.pos.x, z = target ? target.pos.z : p.pos.z;
   const m = makeTrapMesh();
-  m.g.position.set(p.pos.x, 0, p.pos.z);
+  m.g.position.set(x, 0, z);
   G.levelGroup.add(m.g);
-  G.traps.push({ x: p.pos.x, z: p.pos.z, t: 0, mesh: m, group: G.levelGroup, sprung: null, gone: false });
+  const t = { x, z, t: 0, mesh: m, group: G.levelGroup, sprung: null, gone: false };
+  G.traps.push(t);
   sfx('trapSet');
   spawnParticles(p.pos.x, 0.15, p.pos.z, 6, 0xb8a890, { speed: 1.5, up: 0.6, life: 0.35 });
+  if (target) {
+    t.t = TRAP.arm;
+    // a streak of sparks from the hero to the foe sells the throw
+    for (let i = 1; i <= 5; i++) { const k = i / 6; spawnParticles(p.pos.x + (x - p.pos.x) * k, 0.4, p.pos.z + (z - p.pos.z) * k, 2, 0x7dff9a, { speed: 0.6, up: 0.4, life: 0.25 }); }
+    spring(t, target);
+  }
   return true;
 }
 function removeTrap(t) { t.gone = true; t.group?.remove(t.mesh.g); }
@@ -57,10 +81,11 @@ export function updateTraps(dt) {
     if (t.group !== G.levelGroup) { t.gone = true; continue; }
     t.t += dt;
     const { jaws, glow } = t.mesh;
+    if (t.pullT > 0) pullStep(t, dt);
     if (t.sprung) {
       // jaws closed; the trap lingers while it holds its prey, then crumbles
       const e = t.sprung;
-      if (e.dead || (e.snareT || 0) <= 0) { t.fade = (t.fade || 0) + dt; t.mesh.g.scale.setScalar(Math.max(0.01, 1 - t.fade * 3)); if (t.fade > 0.35) removeTrap(t); }
+      if (e.dead || (e.snareT || 0) <= 0) { t.fade = (t.fade || 0) + dt; t.mesh.g.scale.setScalar(Math.max(0.01, 1 - t.fade * 3)); if (t.fade > 0.35 && !(t.pullT > 0)) removeTrap(t); }
       else t.mesh.g.position.set(e.pos.x, 0, e.pos.z);
       continue;
     }
@@ -69,7 +94,7 @@ export function updateTraps(dt) {
     glow.material.opacity = armed ? 0.25 + 0.15 * Math.sin(t.t * 4) : 0.08;
     if (!armed) continue;
     for (const e of G.enemies) {
-      if (e.dead || e.isBoss || e.glide?.phase === 'dash' || e.gap?.phase === 'air' || (e.snareT || 0) > 0) continue;
+      if (e.dead || e.isBoss || airborne(e) || (e.snareT || 0) > 0) continue;
       if (Math.hypot(e.pos.x - t.x, e.pos.z - t.z) > TRAP.radius + e.r * 0.5) continue;
       spring(t, e);
       break;
@@ -79,7 +104,8 @@ export function updateTraps(dt) {
 }
 
 function spring(t, e) {
-  const hold = tough(e) ? TRAP.eliteHold : TRAP.hold;
+  const broke = threatening(e);
+  const hold = tough(e) ? (broke ? TRAP.breakHold : TRAP.eliteHold) : TRAP.hold;
   t.sprung = e; e.snareT = hold; e.snareMax = hold; e.active = true;
   e.kbx = 0; e.kbz = 0;
   for (const [i, jaw] of t.mesh.jaws.entries()) jaw.rotation.x = (i ? -1 : 1) * 1.25;
@@ -88,7 +114,53 @@ function spring(t, e) {
   sfx('trapSnap');
   flashRing(e.pos.x, e.pos.z, 1.1, 0x7dff9a, 0.35);
   spawnParticles(e.pos.x, 0.3, e.pos.z, 10, [0xc8ccd4, 0x7dff9a], { speed: 3, up: 1.5, life: 0.4 });
-  dmgNum(e.pos, tough(e) ? 'Snared!' : 'Snared', '#7dff9a', false);
+  if (broke) {
+    // the interrupt has to read at a glance: gold burst, a jolt and a big label (entities.js stays quiet)
+    e.brokeShown = true;
+    flashRing(e.pos.x, e.pos.z, 2.2, 0xffd860, 0.45);
+    spawnParticles(e.pos.x, 0.9, e.pos.z, 16, [0xffd860, 0xfff2b0], { speed: 4.5, up: 2, life: 0.5 });
+    shake(0.35);
+    dmgNum(e.pos, tough(e) ? 'Attack broken!' : 'Broken!', '#ffd860', true);
+  } else dmgNum(e.pos, tough(e) ? 'Snared!' : 'Snared', '#7dff9a', false);
+  startPull(t, e);
+}
+
+// the vortex: every small ordinary foe within reach is held at once and dragged to the jaws over pull.time
+function startPull(t, src) {
+  const P = TRAP.pull, cx = t.mesh.g.position.x, cz = t.mesh.g.position.z;
+  t.cx = cx; t.cz = cz; t.pulled = [];
+  for (const e of G.enemies) {
+    if (e === src || !pullable(e)) continue;
+    const d = Math.hypot(e.pos.x - cx, e.pos.z - cz);
+    if (d > P.radius) continue;
+    const hold = P.time + P.hold;
+    e.snareT = Math.max(e.snareT || 0, hold); e.snareMax = e.snareT; e.active = true;
+    e.kbx = 0; e.kbz = 0;
+    t.pulled.push({ e, rest: 0.45 + (src.r || 0.5) + (e.r || 0.4), v: Math.max(0, d - 0.9) / P.time });
+  }
+  t.pullT = t.pulled.length ? P.time : 0;
+  if (!t.pulled.length) return;
+  flashRing(cx, cz, P.radius, 0x7dff9a, P.time + 0.1);
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2, r = P.radius * 0.8;
+    spawnParticles(cx + Math.sin(a) * r, 0.3, cz + Math.cos(a) * r, 1, [0x7dff9a, 0xc8ffd4], { speed: 0.8, up: 0.5, life: 0.4 });
+  }
+  dmgNum({ x: cx, z: cz }, `Pulled ×${t.pulled.length}`, '#7dff9a', false);
+}
+
+function pullStep(t, dt) {
+  t.pullT -= dt;
+  for (const { e, rest, v } of t.pulled) {
+    if (e.dead) continue;
+    const dx = t.cx - e.pos.x, dz = t.cz - e.pos.z, d = Math.hypot(dx, dz);
+    if (d <= rest) continue;
+    const step = Math.min(d - rest, v * dt);
+    // a slight swirl so it reads as a vortex, not a straight tug
+    moveCircle(e, (dx / d) * step + (-dz / d) * step * 0.35, (dz / d) * step + (dx / d) * step * 0.35);
+    e.face += dt * 9;
+    if (Math.random() < dt * 20) spawnParticles(e.pos.x, 0.2, e.pos.z, 1, 0x7dff9a, { speed: 0.6, up: 0.4, life: 0.25 });
+  }
+  if (t.pullT <= 0) t.pulled = [];
 }
 
 // for the HUD
