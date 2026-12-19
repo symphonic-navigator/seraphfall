@@ -28,7 +28,7 @@ export const PORTAL_THEMES = {
     particles: [0x6ab8ff, 0xffffff, 0xb8e0ff] },
   hell:   { deep: 0x2a0200, mid: 0xff3a08, bright: 0xffd880, halo: 0xff4a10, spin: 1.6, arms: 5, twist: 7.5,
     particles: [0xff5a10, 0xffa030, 0xffe08a] },
-  heaven: { deep: 0x6a4a10, mid: 0xffd060, bright: 0xffffff, halo: 0xffe08a, spin: 0.7, arms: 3, twist: 4.0,
+  heaven: { deep: 0xc89a48, mid: 0xffe6a0, bright: 0xffffff, halo: 0xffe08a, spin: 0.7, arms: 3, twist: 4.0,
     particles: [0xffffff, 0xffe8a0, 0xffd060] },
 };
 
@@ -179,7 +179,7 @@ function bladeShape(w, l, tip = 0.55) {
   return new THREE.ShapeGeometry(s, 4);
 }
 const LEAF = bladeShape(0.11, 0.32);
-const FEATHER = bladeShape(0.17, 1, 0.7);
+const FEATHER = bladeShape(0.24, 1, 0.6);
 const STONE = new THREE.DodecahedronGeometry(1, 0);
 const BLOCK = new THREE.BoxGeometry(1, 1, 1);
 const SPIKE = new THREE.ConeGeometry(1, 1, 5);
@@ -325,13 +325,13 @@ function heavenFrame(g, wings) {
     // the wing pivots at its shoulder on the ring; feathers fan outwards and up in three rows
     const w = new THREE.Group();
     w.position.set(side * PORTAL.rx * 0.9, PORTAL.cy + 0.35, -0.08);
-    const rows = [[1.5, 9, white, 0.0], [1.0, 8, cream, 0.05], [0.6, 7, gold, 0.1]];
+    const rows = [[1.45, 11, white, 0.0], [1.0, 9, cream, 0.05], [0.6, 7, gold, 0.1]];
     for (const [len, n, mat, z] of rows) {
       for (let i = 0; i < n; i++) {
         const t = i / (n - 1);
         const f = mesh(FEATHER, mat, false);
         // from pointing up-and-out (top) to sweeping down (bottom); primaries longest at the middle
-        f.rotation.z = side * -(0.25 + t * 1.75);
+        f.rotation.z = side * -(0.2 + t * 1.25);
         f.scale.set(1, len * (0.75 + 0.35 * Math.sin(t * Math.PI)), 1);
         f.position.set(side * t * 0.12, -t * 0.25, z);
         w.add(f);
