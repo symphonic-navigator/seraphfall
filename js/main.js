@@ -84,9 +84,11 @@ function init() {
 
   setInventoryRenderer(renderInventory);
   renderVolumes();
-  $('loading').remove();
-  // a reload mid-run (e.g. a new build was published) drops the hero back where they were (save.js)
-  if (!resumeRun()) { G.mode = 'title'; show('title'); }
+  // a reload mid-run (e.g. a new build was published) drops the hero back where they were (save.js).
+  // The depth is rebuilt from its seed, so every monster model must be there first, as it was then.
+  const resume = () => { $('loading').remove(); if (!resumeRun()) { G.mode = 'title'; show('title'); } };
+  if (loadSave()) Promise.race([laterRigs, new Promise((r) => setTimeout(r, 20000))]).then(resume);
+  else resume();
   addEventListener('pagehide', () => saveNow());
   addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
   requestAnimationFrame(loop);
@@ -817,4 +819,4 @@ window.__dbg = {
 // props are optional: start after they load, or after 12 s with procedural fallbacks
 const firstRigs = (n) => n.endsWith('_cellar');
 Promise.race([Promise.all([loadAssets(), loadRigs(undefined, firstRigs)]), new Promise((r) => setTimeout(r, 12000))]).then(init);
-loadRigs(undefined, (n) => !firstRigs(n)); // hell and heaven monsters load in the background
+const laterRigs = loadRigs(undefined, (n) => !firstRigs(n)); // hell and heaven monsters load in the background

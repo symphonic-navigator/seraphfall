@@ -21,7 +21,7 @@ export const TOWN_BIOME = {
   floor: 0xb9a07a, wall: 0x6f5a44, corridor: 0xb9a07a, cap: 0x8a7458,
   tex: { set: 'cellar', floor: 'b', wall: 'a', tint: { floor: 0xf0e4d0, wall: 0xe0d0b8, corridor: 0xf0e4d0 } },
   bg: 0x161a2c, hemiSky: 0xd8c8ff, hemiGround: 0x2a2030, hemiI: 0.6,
-  sun: 0xb8c4ff, sunI: 0.55, plight: 0xffb070, plightI: 14,
+  sun: 0xb8c4ff, sunI: 0.55, plight: 0xffb070, plightI: 22,
   accent: 0x6ab8ff, bars: 0x55555f, music: 'town',
 };
 
