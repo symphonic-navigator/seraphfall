@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { G } from './state.js';
 import { GEMS, PATHS, SCHOOL_NAME, PLAYER, GEM_TIERS } from './data.js';
-import { computeStats, spellDamage, weaponDamage } from './entities.js';
+import { computeStats, spellDamage, weaponDamage, xpProgress } from './entities.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
 import { W, H, T } from './dungeon.js';
@@ -66,9 +66,21 @@ export function updateHud() {
   if ($('dust').dataset.v !== String(dust)) { $('dust').dataset.v = String(dust); $('dust').textContent = `✦ ${dust}`; }
   const cd = (id, v, max) => $(id).style.setProperty('--cd', Math.max(0, Math.min(1, v / max)).toFixed(3));
   cd('skDodge', p.dodgeCd, s.dodgeCd);
-  cd('skBow', p.bowCd, PLAYER.bowCd / s.atkSpd.bow);
+  const tome = p.eq.off.kind === 'tome';
+  if (tome) cd('skBow', p.novaCd || 0, PLAYER.novaCd); else cd('skBow', p.bowCd, PLAYER.bowCd / s.atkSpd.off);
+  $('skBow').classList.toggle('nomana', tome && p.mana < s.novaCost);
+  const names = { sword: 'Sword', axe: 'Axe', wand: 'Wand', bow: 'Bow', tome: 'Nova' };
+  const lbl = `${p.eq.main.kind}|${p.eq.off.kind}|${p.lvl}`;
+  if ($('skSword').dataset.k !== lbl) {
+    $('skSword').dataset.k = lbl;
+    $('skSword').querySelector('b').textContent = names[p.eq.main.kind];
+    $('skBow').querySelector('b').textContent = names[p.eq.off.kind];
+    $('pathBadge').textContent = `${PATHS[p.path].name} · Lv ${p.lvl}`;
+  }
+  $('xpFill').style.width = `${(xpProgress() * 100).toFixed(1)}%`;
+  $('xpBar').classList.toggle('ready', p.levelUps > 0);
   cd('skSpell', p.spellCd, 0.35);
-  cd('skHeal', p.healCd, 1);
+  cd('skHeal', p.healCd, PLAYER.healCd[p.path]);
   $('skSpell').classList.toggle('nomana', p.mana < s.spellCost);
   $('skHeal').classList.toggle('nomana', p.mana < s.healCost);
   const b = G.boss;
@@ -111,9 +123,13 @@ export function updateMinimap(dt, force) {
   const pr = map.roomId[pz * W + px];
   if (pr >= 0) { const r = map.rooms[pr]; for (let y = r.y - 1; y <= r.y + r.h; y++) for (let x = r.x - 1; x <= r.x + r.w; x++) rev[y * W + x] = 1; }
   const cv = $('mini'), c = cv.getContext('2d');
-  const S = cv.width / W;
+  // the depths are 128 x 128 now: show a window of VIEW tiles around the player
+  const VIEW = Math.min(W, 72);
+  const S = cv.width / VIEW;
+  const ox = Math.max(0, Math.min(W - VIEW, px - VIEW / 2)), oz = Math.max(0, Math.min(H - VIEW, pz - VIEW / 2));
   c.clearRect(0, 0, cv.width, cv.height);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  c.save(); c.translate(-ox * S, -oz * S);
+  for (let y = oz; y < oz + VIEW; y++) for (let x = ox; x < ox + VIEW; x++) {
     const i = y * W + x; if (!rev[i]) continue;
     const t = map.grid[i];
     if (t === T.FLOOR || t === T.PILLAR) {
@@ -132,6 +148,7 @@ export function updateMinimap(dt, force) {
   for (const e of G.enemies) if (!e.dead && rev[Math.floor(e.pos.z + 0.5) * W + Math.floor(e.pos.x + 0.5)]) { c.fillStyle = e.keybearer ? '#ffd24a' : e.named ? '#d080ff' : e.guardian ? '#ff9a2a' : '#ff4a4a'; c.fillRect(e.pos.x * S - 1.5, e.pos.z * S - 1.5, 3, 3); }
   c.fillStyle = '#ffffff'; c.strokeStyle = '#000'; c.lineWidth = 1.5;
   c.beginPath(); c.arc(p.pos.x * S, p.pos.z * S, 3.5, 0, 7); c.fill(); c.stroke();
+  c.restore();
 }
 
 // ---------------------------------------------------------------- inventory (see inventory.js)
@@ -149,7 +166,7 @@ export function renderPause() { document.querySelectorAll('#pause .opt').forEach
 export function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 export function renderRunStats(id) {
   const r = G.run, p = G.player;
-  $(id).innerHTML = `<div><span>Depth reached</span><b>${G.level} / 8</b></div><div><span>Path</span><b>${esc(PATHS[p.path].name)}</b></div>
+  $(id).innerHTML = `<div><span>Depth reached</span><b>${G.level} / 8</b></div><div><span>Path</span><b>${esc(PATHS[p.path].name)} · level ${p.lvl}</b></div>
     <div><span>Enemies slain</span><b>${r.kills}</b></div><div><span>Time</span><b>${fmtTime((performance.now() - r.startTime) / 1000)}</b></div>
     <div><span>Named elites slain</span><b>${r.elites || 0}</b></div><div><span>Secret chambers found</span><b>${r.secrets || 0}</b></div>`;
 }

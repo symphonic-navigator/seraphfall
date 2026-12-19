@@ -47,12 +47,14 @@ export const biomeFor = (L) => (L <= 3 ? BIOMES.cellar : L <= 6 ? BIOMES.hell : 
 
 // ---------------------------------------------------------------- enemies
 // Five archetypes; each biome reskins them.
+// Tougher since the progression update: ~30% more life, ~25% more damage, ~12% faster.
+// xp: experience for a kill at depth 1 (scaled by xpMul(L)).
 export const ENEMIES = {
-  swarmer: { hp: 14, speed: 4.4, dmg: 6, range: 1.05, windup: 0.32, cd: 1.0, r: 0.35, kind: 'melee', resPhys: 0, myth: 1 },
-  warrior: { hp: 36, speed: 2.7, dmg: 11, range: 1.5, windup: 0.5, cd: 1.35, r: 0.45, kind: 'melee', resPhys: 0, myth: 1 },
-  caster:  { hp: 24, speed: 2.3, dmg: 10, range: 8.5, keep: 5.5, windup: 0.7, cd: 2.3, r: 0.4, kind: 'ranged', projSpeed: 7.5, resPhys: 0, myth: 1 },
-  brute:   { hp: 95, speed: 1.8, dmg: 24, range: 2.3, aoe: 2.4, windup: 1.0, cd: 2.8, r: 0.75, kind: 'slam', resPhys: 0.15, myth: 1 },
-  shade:   { hp: 32, speed: 2.2, dmg: 9, range: 7.5, windup: 0.6, cd: 2.6, r: 0.4, kind: 'shade', projSpeed: 5.2, resPhys: 0.6, myth: 1.5 },
+  swarmer: { hp: 18, speed: 4.9, dmg: 7.5, range: 1.05, windup: 0.3, cd: 0.95, r: 0.35, kind: 'melee', resPhys: 0, myth: 1, xp: 3 },
+  warrior: { hp: 47, speed: 3.0, dmg: 14, range: 1.5, windup: 0.46, cd: 1.25, r: 0.45, kind: 'melee', resPhys: 0, myth: 1, xp: 5 },
+  caster:  { hp: 31, speed: 2.6, dmg: 12.5, range: 8.5, keep: 5.5, windup: 0.65, cd: 2.1, r: 0.4, kind: 'ranged', projSpeed: 8.4, resPhys: 0, myth: 1, xp: 5 },
+  brute:   { hp: 124, speed: 2.0, dmg: 30, range: 2.3, aoe: 2.4, windup: 0.95, cd: 2.6, r: 0.75, kind: 'slam', resPhys: 0.15, myth: 1, xp: 12 },
+  shade:   { hp: 42, speed: 2.5, dmg: 11, range: 7.5, windup: 0.55, cd: 2.4, r: 0.4, kind: 'shade', projSpeed: 5.8, resPhys: 0.6, myth: 1.5, xp: 7 },
 };
 
 export const SKINS = {
@@ -81,6 +83,30 @@ export function rollEnemyType(L) {
 
 export const enemyHpMul = (L) => 1 + 0.38 * (L - 1);
 export const enemyDmgMul = (L) => 1 + 0.24 * (L - 1);
+export const xpMul = (L) => 1 + 0.25 * (L - 1);
+
+// ---------------------------------------------------------------- character levels
+// Start at level 1, reach level 4 by about depth 6. XP_TABLE[n] = total XP needed for level n + 1.
+export const XP_TABLE = [0, 550, 1800, 3900];
+export const MAX_CHAR_LEVEL = 4;
+// One small choice per level-up. Blade gets armor where the others get mana.
+export const LEVEL_CHOICES = {
+  sword: [
+    { id: 'life', name: 'Vitality', text: '+25 max life' },
+    { id: 'might', name: 'Might', text: '+15% melee damage' },
+    { id: 'armor', name: 'Bulwark', text: '+12 armor' },
+  ],
+  bow: [
+    { id: 'life', name: 'Vitality', text: '+25 max life' },
+    { id: 'might', name: 'Deadeye', text: '+15% bow damage' },
+    { id: 'mana', name: 'Focus', text: '+25 max mana, +1.5 mana per second' },
+  ],
+  magic: [
+    { id: 'life', name: 'Vitality', text: '+25 max life' },
+    { id: 'might', name: 'Arcane Might', text: '+15% spell and wand damage' },
+    { id: 'mana', name: 'Wellspring', text: '+25 max mana, +1.5 mana per second' },
+  ],
+};
 
 // ---------------------------------------------------------------- paths
 export const PATHS = {
@@ -101,15 +127,15 @@ export const MAX_GEM_TIER = 4; // tier 4 (Seraphic) only comes from the Altar of
 export const dropTierFor = (L) => (L <= 3 ? 1 : L <= 6 ? 2 : 3);
 export const GEMS = {
   ruby:     { name: 'Ruby', css: '#ff3a52', hex: 0xff3a52,
-    w: (t) => `+${10 * t}% weapon damage`, a: (t) => `+${15 * t} max life` },
+    w: (t) => `+${10 * t}% weapon damage`, a: (t) => `+${15 * t} max life`, b: (t) => `+${10 * t}% spell damage` },
   sapphire: { name: 'Sapphire', css: '#3a8cff', hex: 0x3a8cff,
-    w: (t) => `+${2 * t} mana on hit`, a: (t) => `+${15 * t} max mana` },
+    w: (t) => `+${2 * t} mana on hit`, a: (t) => `+${15 * t} max mana`, b: (t) => `-${6 * t}% spell mana cost` },
   emerald:  { name: 'Emerald', css: '#2fd67a', hex: 0x2fd67a,
-    w: (t) => `${2 * t}% life steal`, a: (t) => `+${(0.6 * t).toFixed(1)} life per second` },
+    w: (t) => `${2 * t}% life steal`, a: (t) => `+${(0.6 * t).toFixed(1)} life per second`, b: (t) => `${2 * t}% spell life steal` },
   topaz:    { name: 'Topaz', css: '#ffc23a', hex: 0xffc23a,
-    w: (t) => `+${8 * t}% attack speed`, a: (t) => `-${10 * t}% dodge cooldown, +${4 * t}% move speed` },
+    w: (t) => `+${8 * t}% attack speed`, a: (t) => `-${10 * t}% dodge cooldown, +${4 * t}% move speed`, b: (t) => `+${t} mana per second` },
   amethyst: { name: 'Amethyst', css: '#c35cff', hex: 0xc35cff,
-    w: (t) => `+${15 * t}% of hits as bonus mythic damage`, a: (t) => `+${10 * t}% spell damage` },
+    w: (t) => `+${15 * t}% of hits as bonus mythic damage`, a: (t) => `+${10 * t}% spell damage`, b: (t) => `+${12 * t}% spell area` },
 };
 
 // ---------------------------------------------------------------- items
@@ -117,12 +143,33 @@ export const scaleFor = (il) => 1 + 0.32 * (il - 1);
 const MAT = (il) => (il <= 3 ? 'Iron' : il <= 6 ? 'Infernal' : 'Seraphic');
 const ADJ = ['Keen', 'Grim', 'Sturdy', 'Gilded', 'Ancient', 'Brutal', 'Swift', 'Hallowed', 'Notched', 'Runed'];
 
+// Weapons. Main hand: sword or axe (Blade, Hunter) or wand (Mystic). Off hand: bow (Blade, Hunter)
+// or spellbook (Mystic). spd = attacks per second relative to the sword.
+// Axe vs sword: the axe hits ~30% harder per blow (alpha strike), the sword keeps ~7% more damage per second.
+export const WEAPONS = {
+  sword: { slot: 'main', base: 14, spd: 1, sockets: 1, nouns: ['Sword', 'Blade', 'Falchion', 'Longsword'] },
+  axe:   { slot: 'main', base: 18.2, spd: 0.72, sockets: 1, nouns: ['Axe', 'Hatchet', 'Cleaver', 'Bearded Axe'] },
+  wand:  { slot: 'main', base: 9, spd: 1, sockets: 1, nouns: ['Wand', 'Rod', 'Scepter', 'Focus'] },
+  bow:   { slot: 'off', base: 10, spd: 1, sockets: 1, nouns: ['Bow', 'Longbow', 'Recurve', 'Warbow'] },
+  tome:  { slot: 'off', sockets: 2, nouns: ['Spellbook', 'Grimoire', 'Codex', 'Tome'] },
+};
+export const SLOT_KINDS = {
+  main: { sword: ['sword', 'axe'], bow: ['sword', 'axe'], magic: ['wand'] },
+  off: { sword: ['bow'], bow: ['bow'], magic: ['tome'] },
+};
+export const isWeapon = (it) => !!(it && WEAPONS[it.kind]);
+export const canEquip = (it, path) => {
+  const w = WEAPONS[it.kind];
+  return !w || SLOT_KINDS[w.slot][path].includes(it.kind);
+};
 export function makeWeapon(kind, il, opts = {}) {
-  const base = kind === 'sword' ? 14 : 10;
+  const w = WEAPONS[kind];
   const roll = opts.roll ?? rand(0.9, 1.18);
-  const dmg = Math.max(1, Math.round(base * scaleFor(il) * roll));
-  const noun = kind === 'sword' ? pick(['Sword', 'Blade', 'Falchion', 'Longsword']) : pick(['Bow', 'Longbow', 'Recurve', 'Warbow']);
-  return { id: nextId(), kind, il, dmg, gems: [null], name: opts.name || `${pick(ADJ)} ${MAT(il)} ${noun}` };
+  const name = opts.name || `${pick(ADJ)} ${MAT(il)} ${pick(w.nouns)}`;
+  const it = { id: nextId(), kind, il, gems: Array(w.sockets).fill(null), name };
+  if (kind === 'tome') it.power = Math.max(1, Math.round((8 + 3 * il) * roll));
+  else it.dmg = Math.max(1, Math.round(w.base * scaleFor(il) * roll));
+  return it;
 }
 export function makeArmor(il, opts = {}) {
   const roll = opts.roll ?? rand(0.9, 1.18);
@@ -146,16 +193,16 @@ export function makeGem(il, forceTier) {
 export function rollLoot(il, path) {
   const r = Math.random();
   const school = () => (Math.random() < 0.55 ? path : pick(['sword', 'bow', 'magic']));
-  if (r < 0.42) return makeGem(il);
-  if (r < 0.58) return makeWeapon('sword', il);
-  if (r < 0.70) return makeWeapon('bow', il);
+  const yours = [...SLOT_KINDS.main[path], ...SLOT_KINDS.off[path]];
+  if (r < 0.40) return makeGem(il);
+  if (r < 0.70) return makeWeapon(Math.random() < 0.7 ? pick(yours) : pick(Object.keys(WEAPONS)), il);
   if (r < 0.83) return makeArmor(il);
   if (r < 0.94) return makeJewel('ring', il, school());
   return makeJewel('amulet', il, school());
 }
 
 export const ITEM_COLOR = {
-  sword: 0xdfe6ee, bow: 0xc89a5a, armor: 0x9aa8b8, ring: 0xffd65a, amulet: 0xff9ad8, key: 0xffd24a,
+  sword: 0xdfe6ee, axe: 0xc8ccd4, wand: 0xb88aff, tome: 0x8a5a3a, bow: 0xc89a5a, armor: 0x9aa8b8, ring: 0xffd65a, amulet: 0xff9ad8, key: 0xffd24a,
 };
 
 // ---------------------------------------------------------------- player tuning
@@ -164,8 +211,12 @@ export const PLAYER = {
   dodgeTime: 0.32, dodgeSpeed: 13.5, dodgeCd: 0.8, iframes: 0.3,
   swordTime: 0.30, swordRange: 1.9, swordArc: 2.2,
   bowCd: 0.5, arrowSpeed: 21,
+  axeTime: 0.30 / 0.72, boltCd: 0.38, boltSpeed: 17, wandSpell: 2.0,
+  novaCost: 18, novaCd: 1.4, novaRadius: 3.2, novaMul: 0.7,
   spellCost: 22, spellBase: 22, spellRadius: 2.3, spellSpeed: 13, spellCd: 0.55, offPathSpell: 0.55,
   healCost: 28, healFrac: 0.35,
+  // heal cooldown per path: long for the Blade, medium for the Hunter, short for the Mystic
+  healCd: { sword: 12, bow: 7, magic: 3 },
   bagSize: 16,
 };
 
@@ -176,7 +227,7 @@ export const TOWN = {
   portalAlertRange: 16,    // no portal while an alerted enemy is this close
   // dust per sacrificed item: base + perLevel * item level; gems by tier
   dust: {
-    sword: [4, 2], bow: [4, 2], armor: [5, 2.4], ring: [5, 2.5], amulet: [7, 3],
+    sword: [4, 2], axe: [4, 2], wand: [4, 2], tome: [5, 2.2], bow: [4, 2], armor: [5, 2.4], ring: [5, 2.5], amulet: [7, 3],
     gem: [0, 12, 30, 70, 160],
   },
   // Altar of Chance stakes. Odds are relative to the best tier the dungeon drops at your deepest depth:
