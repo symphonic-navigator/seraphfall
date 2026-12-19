@@ -25,19 +25,21 @@ function tryGenerate(L) {
   const roomId = new Int16Array(W * H).fill(-1);
   const rooms = [];
   const isBoss = L === MAX_LEVEL;
-  const nRooms = Math.min(26, 18 + L);
+  // the boss depth stays compact: the old 64 x 64 footprint and 10 rooms
+  const nRooms = isBoss ? 10 : Math.min(26, 18 + L);
+  const SW = isBoss ? 64 : W, SH = isBoss ? 64 : H;
   const overlaps = (a, b, m) => a.x - m < b.x + b.w && a.x + a.w + m > b.x && a.y - m < b.y + b.h && a.y + a.h + m > b.y;
 
   if (isBoss) {
     const w = 17, h = 15;
-    rooms.push({ x: randi(3, W - w - 3), y: randi(3, H - h - 3), w, h, boss: true });
+    rooms.push({ x: randi(3, SW - w - 3), y: randi(3, SH - h - 3), w, h, boss: true });
   }
   for (let tries = 0; tries < 2500 && rooms.length < nRooms; tries++) {
     const w = randi(7, 13), h = randi(7, 12);
-    const r = { x: randi(2, W - w - 2), y: randi(2, H - h - 2), w, h };
+    const r = { x: randi(2, SW - w - 2), y: randi(2, SH - h - 2), w, h };
     if (rooms.every((o) => !overlaps(r, o, 3))) rooms.push(r);
   }
-  if (rooms.length < Math.min(nRooms, 14)) return null;
+  if (rooms.length < (isBoss ? 6 : Math.min(nRooms, 14))) return null;
   rooms.forEach((r, i) => { r.id = i; r.cx = r.x + r.w / 2; r.cy = r.y + r.h / 2; r.enemies = []; r.cleared = false; r.clean = 0; r.visited = false; });
 
   for (const r of rooms) for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) { grid[y * W + x] = T.FLOOR; roomId[y * W + x] = r.id; }
