@@ -16,6 +16,8 @@ import { makeArchonModel, animateArchon, fallArchon, mendArchon } from './archon
 import { getModel, getTinted } from './assets.js';
 import { dmgNum, toast, onInventoryChanged, showBanner } from './ui.js';
 import { hitCracksArc, hitCracksAt } from './branches.js';
+import { hitBreakablesArc, hitBreakablesAt, hitBreakablesShot } from './breakables.js';
+import { shotHits } from './screenhit.js';
 import { spawnElites, onEliteDeath } from './elites.js';
 import { hitstop, shake, camKick, onEnemyHit, squashEnemy, killBurst, dropGrade, dropFx, updateDropFx, dropLanded, FEEL } from './juice.js';
 import { startGlide, updateGlide, updateAfterimages, GLIDE } from './glide.js';
@@ -326,6 +328,7 @@ function swordHit() {
     hitEnemy(e, base, 'main', { kb: (p.combo === 2 ? 9 : 4.5) * (axe ? 1.4 : 1), fromX: p.pos.x, fromZ: p.pos.z });
   }
   hitCracksArc(p.pos.x, p.pos.z, p.face, range, PLAYER.swordArc, p.combo === 2 ? 2 : 1);
+  hitBreakablesArc(p.pos.x, p.pos.z, p.face, range, PLAYER.swordArc, p.combo === 2 || axe ? 2 : 1);
   if (hits) {
     const fin = p.combo === 2;
     hitstop((fin ? FEEL.stopFinisher : FEEL.stopHit) * (axe ? FEEL.stopAxe : 1));
@@ -356,6 +359,7 @@ function arcaneNova() {
     if (e.dead) continue;
     if (Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) <= R + e.r) dealt += damageEnemy(e, dmg, 'myth', { kb: 9, fromX: p.pos.x, fromZ: p.pos.z });
   }
+  hitBreakablesAt(p.pos.x, p.pos.z, R, 2);
   if (s.lifesteal.spell > 0 && dealt > 0) p.hp = Math.min(s.maxHp, p.hp + dealt * s.lifesteal.spell);
 }
 
@@ -883,6 +887,8 @@ export function spawnProj(o) {
   mesh.rotation.y = o.kind === 'wave' ? o.a - Math.PI / 2 : o.a;
   G.levelGroup.add(mesh);
   const pr = { ...o, vx: Math.sin(o.a) * o.speed, vz: Math.cos(o.a) * o.speed, mesh, hit: new Set(), pierce: o.pierce ?? 0 };
+  // shots from the player's hand are swept from the player on their first frame (see updateProjs)
+  if (o.owner === 'p' && !o.mini && G.player && Math.hypot(o.x - G.player.pos.x, o.z - G.player.pos.z) < 1) { pr.lx = G.player.pos.x; pr.lz = G.player.pos.z; }
   G.projs.push(pr);
   return pr;
 }
@@ -894,6 +900,7 @@ function explodeBurst(pr) {
   sfx('burst'); G.shake = Math.max(G.shake, 0.2);
   makeNoise(pr.mesh.position.x, pr.mesh.position.z, 8);
   if (!pr.mini) hitCracksAt(pr.mesh.position.x, pr.mesh.position.z, 0.6, 3);
+  hitBreakablesAt(pr.mesh.position.x, pr.mesh.position.z, R, pr.mini ? 1 : 2);
   let dealt = 0;
   for (const e of G.enemies) {
     if (e.dead) continue;
@@ -932,11 +939,21 @@ export function updateProjs(dt) {
     if (pr.kind === 'burst' && Math.random() < 0.6) spawnParticles(nx, 0.85, nz, 1, [0xc35cff, 0xff9aff], { speed: 0.5, up: 0.5, grav: 0, life: 0.3, size: 0.1 });
     if (pr.kind === 'bolt' || pr.kind === 'orb' || pr.kind === 'wandbolt') pr.mesh.rotation.y += dt * 8;
     if (pr.kind === 'wandbolt' && Math.random() < 0.5) spawnParticles(nx, 0.85, nz, 1, [0xb88aff, 0xffffff], { speed: 0.4, up: 0.3, grav: 0, life: 0.25, size: 0.08 });
+    // player shots splinter crates and barrels; arrows and bolts stop in the wood, waves cut through
+    // the player's shots hit what they overlap on screen, whatever the height (screenhit.js), swept from
+    // where they were last frame (the first frame from the hand, so point-blank targets count too)
+    const ox = pr.lx ?? pr.mesh.position.x - pr.vx * dt, oz = pr.lz ?? pr.mesh.position.z - pr.vz * dt, py = pr.mesh.position.y;
+    pr.lx = nx; pr.lz = nz;
+    if (!dead && pr.owner === 'p' && pr.kind !== 'wave' && hitBreakablesShot(ox, oz, nx, nz, py, pr.r, 1)) {
+      dead = true; if (pr.kind === 'arrow') sfx('arrowHit');
+    }
     if (!dead) {
       if (pr.owner === 'p') {
         for (const e of G.enemies) {
           if (e.dead || pr.hit.has(e)) continue;
-          if (Math.hypot(e.pos.x - nx, e.pos.z - nz) <= e.r + pr.r) {
+          const hit = pr.kind === 'wave' ? Math.hypot(e.pos.x - nx, e.pos.z - nz) <= e.r + pr.r
+            : shotHits(ox, oz, nx, nz, py, pr.r, e.pos.x, e.pos.z, e.r, 1.6 * (e.scale || 1));
+          if (hit) {
             if (pr.kind === 'burst') { dead = true; break; }
             pr.hit.add(e);
             if (pr.src) hitEnemy(e, pr.dmg, pr.src, { kb: 2.5, fromX: nx - pr.vx, fromZ: nz - pr.vz, type: pr.type });

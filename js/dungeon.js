@@ -7,6 +7,7 @@ import { texturesEnabled, surfaceTextures, applySurface, texMat } from './textur
 import { carveBranches, buildCracks } from './branches.js';
 import { getModel } from './assets.js';
 import { addBleed } from './bleed.js';
+import { registerBreakable } from './breakables.js';
 
 // 128 x 128 tiles: four times the area of the original 64 x 64 depths.
 export const W = 128, H = 128;
@@ -359,6 +360,7 @@ export function buildLevel(map) {
 
   // pillars
   const decor = [];
+  const breakables = []; // crates / barrels the player can smash (breakables.js)
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (g[y * W + x] === T.PILLAR && !map.isTown) group.add(makePillar(biome, x, y));
 
   // biome decor
@@ -375,8 +377,8 @@ export function buildLevel(map) {
     });
     // barrels / crates in room corners
     for (const r of map.rooms) {
-      if (Math.random() < 0.6) group.add(makeCrate(r.x + 0.1, r.y + 0.1));
-      if (Math.random() < 0.5) group.add(makeBarrel(r.x + r.w - 1.1, r.y + 0.2));
+      if (Math.random() < 0.6) { const c = makeCrate(r.x + 0.1, r.y + 0.1); group.add(c); registerBreakable(breakables, 'crate', c, c.position.x, c.position.z); }
+      if (Math.random() < 0.5) { const b = makeBarrel(r.x + r.w - 1.1, r.y + 0.2); group.add(b); registerBreakable(breakables, 'barrel', b, b.position.x, b.position.z); }
     }
   } else if (biome.id === 'hell') {
     // glowing lava cracks
@@ -431,7 +433,7 @@ export function buildLevel(map) {
     doors.push({ x, z: y, group: gate, open: 0 });
   }
 
-  return { group, mats, nReg, decor, doors, stairsPos, biome, cloudMat };
+  return { group, mats, nReg, decor, doors, stairsPos, biome, cloudMat, breakables };
 }
 
 function makePillar(biome, x, y) {
@@ -461,11 +463,11 @@ export function makeTorch() {
   g.userData.flame = f; g.userData.lightKind = 'lantern';
   return g;
 }
-function makeCrate(x, y) {
+export function makeCrate(x, y) {
   const g = part(GEO.box, texMat('props', 'crate', { flat: 0x8a5a30, uv: 'mesh' }), 0.7, 0.7, 0.7, x + 0.35, 0.35, y + 0.35);
   g.rotation.y = rand(-0.3, 0.3); return g;
 }
-function makeBarrel(x, y) { return part(GEO.cyl, texMat('props', 'barrel', { flat: 0x7a4a26, uv: 'mesh', repeat: [2, 1] }), 0.32, 0.8, 0.32, x + 0.4, 0.4, y + 0.4); }
+export function makeBarrel(x, y) { return part(GEO.cyl, texMat('props', 'barrel', { flat: 0x7a4a26, uv: 'mesh', repeat: [2, 1] }), 0.32, 0.8, 0.32, x + 0.4, 0.4, y + 0.4); }
 // Wall torch for the cellar. (dx, dz) points from the wall tile to the floor it lights;
 // the group's origin is the wall tile's centre, so callers only add the tile position.
 export function makeWallTorch(dx, dz) {
