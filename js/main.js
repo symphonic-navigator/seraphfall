@@ -1,6 +1,7 @@
 // Seraphfall — main loop, level flow, camera, lighting and screen state machine.
 import * as THREE from 'three';
 import { G } from './state.js';
+import { openCompendium, handleCompendiumInput, initCompendium } from './compendium.js';
 import { animateBleed } from './bleed.js';
 import { initBackdrop, resizeBackdrop, updateBackdrop, forceShadow } from './backdrop.js';
 import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN, LEVEL_CHOICES, makeWeapon, makeArmor, makeJewel, makeGem, makeLegendaryGem, DIFFICULTIES, RUN, unlockedTier, unlockTier, lootLevel, HERO_ORDER, heroName } from './data.js';
@@ -84,6 +85,7 @@ function init() {
   $('soundHint').addEventListener('click', () => unlockAudio());
 
   setInventoryRenderer(renderInventory);
+  initCompendium();
   renderVolumes();
   // a reload mid-run (e.g. a new build was published) drops the hero back where they were (save.js).
   // The depth is rebuilt from its seed, so every monster model must be there first, as it was then.
@@ -535,8 +537,8 @@ function loop(now) {
     case 'inv': handleInventoryInput(); break;
     case 'levelup': handleLevelUp(); break;
     case 'pause':
-      if (In.nav.up) { pauseSel.i = (pauseSel.i + 5) % 6; renderPause(); sfx('menu'); }
-      if (In.nav.down) { pauseSel.i = (pauseSel.i + 1) % 6; renderPause(); sfx('menu'); }
+      if (In.nav.up) { pauseSel.i = (pauseSel.i + 6) % 7; renderPause(); sfx('menu'); }
+      if (In.nav.down) { pauseSel.i = (pauseSel.i + 1) % 7; renderPause(); sfx('menu'); }
       if ((In.nav.left || In.nav.right) && pauseSel.i === 3) { cycleShakePref(); renderVolumes(); sfx('menu'); }
       if ((In.nav.left || In.nav.right) && (pauseSel.i === 1 || pauseSel.i === 2)) {
         const k = pauseSel.i === 1 ? 'music' : 'sfx';
@@ -546,6 +548,7 @@ function loop(now) {
       else if (In.pressed.pause || In.pressed.back) { G.mode = 'play'; show('pause', false); }
       break;
     case 'debug': handleDebug(); break;
+    case 'codex': handleCompendiumInput(dt); break;
     case 'altar': handleAltarInput(); break;
     case 'dead':
       if (In.pressed.confirm) goClassSelect();
@@ -575,8 +578,9 @@ function renderVolumes() {
 function pauseConfirm() {
   if (pauseSel.i === 0) { G.mode = 'play'; show('pause', false); }
   else if (pauseSel.i === 3) { cycleShakePref(); renderVolumes(); }
-  else if (pauseSel.i === 4) { show('pause', false); openDebug(); return; }
-  else if (pauseSel.i === 5) { show('pause', false); goClassSelect(); }
+  else if (pauseSel.i === 4) { show('pause', false); openCompendium('pause'); return; }
+  else if (pauseSel.i === 5) { show('pause', false); openDebug(); return; }
+  else if (pauseSel.i === 6) { show('pause', false); goClassSelect(); }
   else return;
   sfx('confirm');
 }

@@ -1,0 +1,236 @@
+// The Compendium: every rule of the game in short entries, reachable from the pause menu (and the title screen).
+// Entries are built from the tuning tables (data.js, elites.js, modifiers.js, branches.js, ...) each time the
+// book opens, so the numbers stay current when the tuning changes. Only the prose around them is written here.
+// Navigation: up/down picks a chapter, LB/RB (Q/E, PgUp/PgDn) or the right stick scroll the page, B/Esc closes.
+import { G } from './state.js';
+import { In } from './input.js';
+import { glyph, show } from './ui.js';
+import { sfx } from './audio.js';
+import {
+  PATHS, HEROES, PLAYER, TRAP, LEVEL_CHOICES, XP_TABLE, MAX_CHAR_LEVEL, THOROUGH, GEMS, GEM_TIERS, GEM_NUMERALS,
+  LEGENDARY, WEAPONS, SLOT_KINDS, TOWN, DIFFICULTIES, LUCK, BIOMES, SKINS, ENEMIES, THREAT_SHIFT, MAX_LEVEL, dropTierFor,
+  dustValue, unlockedTier, RUN,
+} from './data.js';
+import { MODIFIERS, modName } from './modifiers.js';
+import { AFFIXES, ELITES } from './elites.js';
+import { BRANCHES } from './branches.js';
+import { BREAK } from './breakables.js';
+import { LOCK } from './lock.js';
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pct = (v) => `${Math.round(v * 100)}%`;
+const sec = (v) => `${Math.round(v * 100) / 100} s`;
+const g = glyph;
+const KIND_NAME = { sword: 'sword', axe: 'axe', wand: 'wand', bow: 'bow', crossbow: 'crossbow', tome: 'spellbook', quiver: 'quiver' };
+const kinds = (list) => list.map((k) => KIND_NAME[k] || k).join(' or ');
+const run = () => (G.player && G.mode !== 'title' ? G.player : null);
+const youTag = (on, label = 'you') => (on ? ` <span class="cx-you">${label}</span>` : '');
+const row = (k, v) => `<tr><th>${k}</th><td>${v}</td></tr>`;
+const table = (rows) => `<table class="cx-t">${rows.join('')}</table>`;
+
+// ---------------------------------------------------------------- chapters
+// Each chapter: id, title, html() -> string. Built fresh on every open.
+const CHAPTERS = [
+  { id: 'controls', title: 'Controls', html() {
+    const p = run();
+    const ms = PLAYER.multishot;
+    const cols = ['sword', 'bow', 'magic'];
+    const head = `<tr><th></th>${cols.map((c) => `<th class="cx-p" style="color:${PATHS[c].css}">${PATHS[c].name}${youTag(p?.path === c)}</th>`).join('')}</tr>`;
+    const line = (gl, a, b, c) => `<tr><th>${g(gl)}</th><td>${a}</td><td>${b}</td><td>${c}</td></tr>`;
+    return `<p>The same buttons do different things on each path.</p>
+      <table class="cx-t cx-ctl">${head}
+      ${line('attack', 'Sword or axe: tap for a 3-hit combo', 'Shoot (hold to keep firing)', 'Wand bolts (hold)')}
+      ${line('bow', 'Bow sidearm (hold)', `Multishot: ${ms.arrows} arrows at ${pct(ms.dmg)} damage${ms.cost ? `, ${ms.cost} mana` : ''}, ${sec(ms.cd)} cooldown`, `Arcane Nova: ${PLAYER.novaCost} mana, ${sec(PLAYER.novaCd)} cooldown`)}
+      ${line('spell', `Mythic Burst: ${PLAYER.spellCost} mana`, `Snare trap: ${TRAP.cost} mana, ${sec(TRAP.cd)} cooldown`, `Mythic Burst: ${PLAYER.spellCost} mana, fast recast`)}
+      ${line('heal', `Heal, ${PLAYER.healCd.sword} s cooldown`, `Heal, ${PLAYER.healCd.bow} s cooldown`, `Heal, ${PLAYER.healCd.magic} s cooldown`)}
+      </table>
+      ${table([
+        row(g('dodge'), `Dodge roll: invulnerable for ${sec(PLAYER.iframes)}, ${sec(PLAYER.dodgeCd)} cooldown (the Hunter rolls farther, see Paths).`),
+        row(g('lock'), `Target lock (hold): face the enemy you hit last (else the nearest one in front, up to ${LOCK.range} m), move freely, every attack goes to it. Flick the right stick to switch target. Breaks beyond ${LOCK.keep} m.`),
+        row(g('portal'), `Town portal: stand still for ${TOWN.portalChannel} s. Not while an alerted enemy is within ${TOWN.portalAlertRange} m; a hit cancels it.`),
+        row(g('inv'), 'Inventory: gear, gems, jewelry, sockets.'),
+        row(g('pause'), 'Pause menu, settings and this Compendium.'),
+      ])}
+      <p class="cx-note">Without the lock, attacks go where the right stick points, else a light aim assist picks the nearest enemy in the direction you move. Keyboard: , and . change music volume, M mutes it, F3 shows the frame rate.</p>`;
+  } },
+
+  { id: 'paths', title: 'Paths & heroes', html() {
+    const p = run();
+    const ms = PLAYER.multishot, h = PLAYER.hunter;
+    const extra = {
+      sword: `<li>Main hand: ${kinds(SLOT_KINDS.main.sword)}. Off hand: ${kinds(SLOT_KINDS.off.sword)} (sidearm on ${g('bow')}).</li>
+        <li>Mythic Burst on ${g('spell')}: a flying mythic blast that explodes in an area.</li>`,
+      bow: `<li>Main hand: ${kinds(SLOT_KINDS.main.bow)}. Off hand: ${kinds(SLOT_KINDS.off.bow)}, passive: +% bow damage and two sockets whose gems work like gems in the bow.</li>
+        <li>Multishot on ${g('bow')}: a fan of ${ms.arrows} arrows at ${pct(ms.dmg)} damage each${ms.cost ? `, costs ${ms.cost} mana` : ''}, ${sec(ms.cd)} cooldown. Resonance adds two more arrows.</li>
+        <li>Snare trap on ${g('spell')}: ${TRAP.cost} mana, ${sec(TRAP.cd)} cooldown. Arms after ${sec(TRAP.arm)}, holds a foe for ${sec(TRAP.hold)} (named elites, keybearers and crowned guardians ${sec(TRAP.eliteHold)}; the Archon is immune). At most ${TRAP.max} traps at once: setting another removes the oldest. Unsprung traps vanish after ${TRAP.life} s.</li>
+        <li>Dodge roll covers ${pct(h.dodge)} of the normal distance, but the base cooldown is ${pct(h.dodgeCd - 1)} longer. No Mythic Burst.</li>`,
+      magic: `<li>Main hand: ${kinds(SLOT_KINDS.main.magic)} (bolts, sets your spell power). Off hand: ${kinds(SLOT_KINDS.off.magic)}, passive, with two sockets for spell gems.</li>
+        <li>Arcane Nova on ${g('bow')}: a ring of force around you (${PLAYER.novaCost} mana). Mythic Burst on ${g('spell')} recasts quickly.</li>
+        <li>Heals 30% more than the other paths, and heals most often.</li>`,
+    };
+    const heroes = (k) => Object.values(HEROES).filter((x) => x.path === k).map((x) => x.name.replace(/^The /, '')).join(' and ');
+    return `<p>Three paths, two heroes each. The hero is look and feel only; the path sets the rules.</p>` +
+      Object.entries(PATHS).map(([k, P]) => `<div class="cx-card"><h4 style="color:${P.css}">${P.title}${youTag(p?.path === k)} <small>${heroes(k)}</small></h4>
+        <ul>${P.perks.map((x) => `<li>${esc(x)}</li>`).join('')}${extra[k]}
+        <li>Heal: ${PLAYER.healCost} mana, restores ${pct(PLAYER.healFrac)} of max life, ${PLAYER.healCd[k]} s cooldown.</li>
+        <li>Level-up choices: ${LEVEL_CHOICES[k].map((c) => `<b>${c.name}</b> (${c.text})`).join(', ')}.</li></ul></div>`).join('');
+  } },
+
+  { id: 'levels', title: 'Levels & thoroughness', html() {
+    const p = run();
+    const rows = XP_TABLE.slice(1).map((xp, i) => row(`Level ${i + 2}`, `${xp.toLocaleString('en')} XP${i + 2 === MAX_CHAR_LEVEL ? ' (needs thoroughness)' : ''}`));
+    return `<p>Every hero starts at level 1 and can reach level ${MAX_CHAR_LEVEL}. Each level-up pauses the game for one choice: more life, more path damage, or your path's capacity (Blade: armor, Hunter: Fleetfoot, Mystic: mana). See Paths for the exact numbers.</p>
+      ${table(rows)}
+      <p>Kills on deeper depths are worth more XP. Keybearers give 4x, crowned guardians 2x, named elites ${ELITES.xpMul}x.</p>
+      <h4>Thoroughness</h4>
+      <p>The Archon is tuned for a level-3 hero. Level ${MAX_CHAR_LEVEL} only opens while <b>every named elite of the run</b> has been slain (the elite counter on the HUD); until then XP stops just short of it.
+      A thorough hero faces a stronger Archon (+${pct(THOROUGH.bossHp - 1)} life, +${pct(THOROUGH.bossDmg - 1)} damage), who leaves an extra relic as good as depth ${THOROUGH.relicDepth} of the next difficulty tier.</p>
+      ${p ? `<p class="cx-now">This run: elites slain ${G.run?.elites || 0} of ${G.run?.eliteTotal || 0} so far.</p>` : ''}`;
+  } },
+
+  { id: 'resonance', title: 'Resonance', html() {
+    const p = run(), s = p?.stats;
+    return `<p>Rings and amulets belong to a school: <b>the Blade</b>, <b>the Hunt</b> or <b>Arcana</b>. Jewelry of your own path works at full strength; jewelry of another path only at half.</p>
+      <p>Wear <b>three pieces of your own path</b> (two rings and the amulet) and you are <b>resonant</b>: +25% path damage and a path effect:</p>
+      ${table(Object.entries(PATHS).map(([k, P]) => row(`<span style="color:${P.css}">${P.name}</span>${youTag(p?.path === k)}`, esc(P.perks.find((x) => x.startsWith('Resonance'))?.replace(/^Resonance:\s*/, '') || ''))))}
+      <p>For the Hunter that means: <b>every normal shot becomes a triple shot</b>, and Multishot fires two extra arrows.</p>
+      ${s ? `<p class="cx-now">You: Resonance ${s.resonance}/3${s.resonant ? ' — active' : ''}.</p>` : ''}`;
+  } },
+
+  { id: 'gear', title: 'Gear & sockets', html() {
+    const w = WEAPONS;
+    return `<p>Slots: main hand, off hand, armor, two rings and an amulet. Items roll damage (or power, armor) from their item level; deeper depths and harder tiers drop higher levels. Names show the material: Iron, Infernal, Seraphic.</p>
+      ${table([
+        row('Sword / axe', `The axe hits ~30% harder per blow (alpha strike), the sword keeps ~7% more damage per second.`),
+        row('Bow / crossbow', 'The same trade for the Hunter: the crossbow is the axe.'),
+        row('Sockets', `Weapons ${w.sword.sockets}, armor 3, spellbook and quiver ${w.tome.sockets}. Jewelry has none.`),
+        row('Spellbook, quiver', 'Passive off-hand items: no attack of their own, they add power to your spells or bow.'),
+        row('Off-path loot', 'Items of other paths still drop; sacrifice them at the altar for dust.'),
+      ])}
+      <p>The inventory filter greys out what you cannot use. Only the best upgrade per slot type is marked.</p>`;
+  } },
+
+  { id: 'gems', title: 'Gems', html() {
+    const tiers = GEM_TIERS.map((n, i) => row(`${GEM_NUMERALS[i]} ${n}`, i < 3 ? `drops from ${['the cellars', 'hell', 'heaven'][i]} on` : 'Altar of Chance (and harder tiers)'));
+    const fx = Object.values(GEMS).map((x) => `<tr><th style="color:${x.css}">${x.name}</th><td>${x.w(1)}</td><td>${x.a(1)}</td><td>${x.b(1)}</td></tr>`).join('');
+    return `<p>Gems go into sockets. The same gem does something different in a weapon, in armor and in a spellbook. Effects scale with the tier (I-IV, shown on the gem): a tier II gem has twice the effect of tier I.</p>
+      ${table(tiers)}
+      <p>Effects at tier I:</p>
+      <table class="cx-t cx-gems"><tr><th></th><th>Weapon / quiver</th><th>Armor</th><th>Spellbook</th></tr>${fx}</table>
+      <h4>Seraphic and legendary gems</h4>
+      <p><b>Seraphic</b> (IV) gems come from the Altar of Chance in heaven. On Nightmare and Judgement they also drop deep in the dungeon and <b>awaken</b>: they count as ${DIFFICULTIES.slice(1).map((d) => `tier ${4 + d.awaken} on ${d.name}`).join(', ')}.</p>
+      <p><b>Legendary</b> gems (altar only) hold two colours, each at ${pct(LEGENDARY.split)} of a normal gem of that tier: stronger than one gem, weaker than two. They give ${LEGENDARY.dust}x dust when sacrificed.</p>`;
+  } },
+
+  { id: 'loot', title: 'Loot & upgrade arrows', html() {
+    return `<p>Enemies drop life and mana orbs and sometimes items; chests open on touch; named elites drop 1-2 items rolled one depth deeper.</p>
+      ${table([
+        row('<span class="cx-up">▼</span> Green arrow', 'Hops above a drop that would be an upgrade for you right now. Re-checked live, so it disappears once you wear something better.'),
+        row('Ground labels', `Items within ${LUCK.labelRange} m show their name and a green/red difference to your gear (at most ${LUCK.labelMax} at once).`),
+        row('Bad-luck protection', `If no real upgrade for your path (gear, not gems, at least ${pct(LUCK.minGain)} better) has dropped for ${LUCK.softAfter} s, the odds rise; after ${LUCK.hardAfter} s the next item drop is guaranteed to be one. Only time in the dungeon counts.`),
+        row('Crates and barrels', `Break in one hit; ${pct(BREAK.dustChance)} hold a pinch of magic dust.`),
+      ])}`;
+  } },
+
+  { id: 'omens', title: 'Omens', html() {
+    const now = G.mods || [];
+    const kindName = { curse: 'Curse', mixed: 'Mixed', boon: 'Blessing' };
+    const rows = Object.entries(MODIFIERS).map(([k, m]) => `<tr class="${now.includes(k) && run() ? 'cx-on' : ''}"><th>${m.icon} ${esc(m.name)}${now.includes(k) && run() ? youTag(true, 'now') : ''}</th><td><i>${kindName[m.kind]}</i>${m.minL > 1 ? ` · from depth ${m.minL}` : ''}<br>${esc(m.desc)}</td></tr>`);
+    return `<p>Every depth rolls its omens: one curse on depth 1, one or two on depths 2-4, two from depth 5 on, often with a blessing on top. They are shown when you arrive. No omens in town or on the Archon's depth.</p>
+      ${table(rows)}`;
+  } },
+
+  { id: 'elites', title: 'Elites & affixes', html() {
+    return `<p>Named elites guard every side chamber; a few more roam the main halls (two on the deepest depths). They have ${ELITES.hpMul}x life, +${pct(ELITES.dmgMul - 1)} damage, a name plate and one to three affixes (more the deeper you go). They drop 1-2 items rolled one depth deeper and count toward thoroughness.</p>
+      ${table(Object.values(AFFIXES).map((a) => row(`<span style="color:#${a.color.toString(16).padStart(6, '0')}">${a.label}</span>`, esc(a.desc || ''))))}`;
+  } },
+
+  { id: 'dungeon', title: 'The dungeon', html() {
+    const B = BRANCHES;
+    return `<p>${MAX_LEVEL} depths: ${BIOMES.cellar.title} (1-2), ${BIOMES.hell.title} (3-6), ${BIOMES.heaven.title} (7-8, the Archon waits at the bottom). Depth 2 already smoulders with hellfire, depth 6 glows with heaven's light.</p>
+      ${table([
+        row('Key and gate', 'A golden keybearer carries the key to the sealed gate. Slay it, take the key, open the gate.'),
+        row('Exit room', 'The stairs only work once the crowned guardians of the exit room are dead.'),
+        row('Side chambers', 'Optional rooms off the main path, each guarded by a named elite.'),
+        row('Secret rooms', `Hidden behind cracked, crumbling walls. A wall breaks after ${B.crackHp} hits: a sword or arrow hit counts 1, a combo finisher 2, a Mythic Burst ${B.crackHp}. Each secret room holds ${B.secretDust[0]}-${B.secretDust[1]} magic dust.`),
+        row('Chests', 'Every cleared hall (except the exit) leaves a chest.'),
+        row('Threat', `Foes fight as if the depth were ${THREAT_SHIFT} deeper than it looks: more life and damage, tougher mixes, packs that hunt you. Loot, gems and XP follow the real depth.`),
+      ])}
+      <h4>Foes per biome</h4>
+      <table class="cx-t"><tr><th></th><th>Cellars</th><th>Hell</th><th>Heaven</th></tr>${Object.keys(ENEMIES).map((t) => `<tr><th>${{ swarmer: 'Swarmer', warrior: 'Warrior', caster: 'Caster', brute: 'Brute', shade: 'Shade' }[t]}</th>${['cellar', 'hell', 'heaven'].map((b) => `<td>${SKINS[b][t][0]}</td>`).join('')}</tr>`).join('')}</table>
+      <p class="cx-note">Shades resist physical damage (${pct(ENEMIES.shade.resPhys)}) and take more mythic damage: use spells or amethysts.</p>`;
+  } },
+
+  { id: 'town', title: 'Town', html() {
+    const st = TOWN.stakes.map((s) => row(s.name, `${s.cost} dust · best tier ${pct(s.topChance)}${s.capChance ? ` · one tier higher ${pct(s.capChance)}` : ''} · legendary ${pct(s.legendary)}`));
+    return `<p>Open a town portal with ${g('portal')} (stand still ${TOWN.portalChannel} s, not while hunted). You return to the same spot; the depth stays as you left it.</p>
+      ${table([
+        row('Fountain of Renewal', 'Refills life and mana, once per depth.'),
+        row('Altar of Sacrifice', `Turns items into magic dust. Higher item levels give more; gems by tier (${TOWN.dust.gem.slice(1).join(' / ')} dust).`),
+        row('Altar of Chance', 'Turns dust into a random gem. Tiers depend on the deepest depth you reached: mostly the best tier the dungeon drops there, sometimes one lower, rarely one higher (Seraphic once you reach heaven).'),
+      ])}
+      <h4>Stakes</h4>${table(st)}`;
+  } },
+
+  { id: 'tiers', title: 'Difficulty tiers', html() {
+    const un = unlockedTier();
+    return `<p>Slaying the Archon unlocks the next tier; you can ascend with the same hero from the victory screen. Pick the tier on the hero screen.</p>
+      ${table(DIFFICULTIES.map((d, i) => row(`<span style="color:${d.css}">${d.name}</span>${i > un ? ' <small>(locked)</small>' : ''}${run() && RUN.tier === i ? youTag(true, 'now') : ''}`,
+        `${esc(d.blurb)}<br><small>Foes ${d.hp}x life, ${d.dmg}x damage, ${d.speed}x speed, ${d.count}x numbers · Archon ${d.bossHp}x life${d.il ? ` · items +${Math.round(d.il * MAX_LEVEL)} levels` : ''}${d.seraphic ? ` · Seraphic drops ${pct(d.seraphic)}` : ''}</small>`)))}
+      <p>A thorough win on ${DIFFICULTIES[DIFFICULTIES.length - 1].name} ends in the Apotheosis.</p>`;
+  } },
+];
+
+// ---------------------------------------------------------------- open / close / input
+const state = { i: 0, back: 'pause' };
+
+function renderList() {
+  $('cxList').innerHTML = CHAPTERS.map((c, i) => `<div class="opt${i === state.i ? ' sel' : ''}" data-i="${i}">${c.title}</div>`).join('');
+}
+function renderPage() {
+  const c = CHAPTERS[state.i];
+  let html;
+  try { html = c.html(); } catch (e) { console.error(e); html = '<p>This entry could not be written.</p>'; }
+  $('cxPage').innerHTML = `<h3>${c.title}</h3>${html}`;
+  $('cxPage').scrollTop = 0;
+}
+
+// `back`: the mode to return to on close ('pause' or 'title')
+export function openCompendium(back = 'pause') {
+  state.back = back;
+  G.mode = 'codex';
+  renderList(); renderPage();
+  $('cxHint').innerHTML = `${g('nav')} chapter · ${g('tabL')} ${g('tabR')} or right stick scroll · ${g('back')} back`;
+  show('compendium');
+  sfx('menu');
+}
+function close() {
+  show('compendium', false);
+  G.mode = state.back;
+  if (state.back === 'pause') show('pause');
+  sfx('menu');
+}
+function pick(i) {
+  if (i === state.i) return;
+  state.i = (i + CHAPTERS.length) % CHAPTERS.length;
+  renderList(); renderPage(); sfx('menu');
+}
+
+export function handleCompendiumInput(dt) {
+  if (In.pressed.back || In.pressed.pause) { close(); return; }
+  if (In.nav.up) pick(state.i - 1);
+  if (In.nav.down) pick(state.i + 1);
+  const pg = $('cxPage');
+  if (In.pressed.tabL) pg.scrollBy({ top: -pg.clientHeight * 0.8, behavior: 'smooth' });
+  if (In.pressed.tabR) pg.scrollBy({ top: pg.clientHeight * 0.8, behavior: 'smooth' });
+  if (In.lastDevice === 'pad' && Math.abs(In.aim.y) > 0.25) pg.scrollTop += In.aim.y * 900 * dt;
+}
+
+export function initCompendium() {
+  $('cxList').addEventListener('click', (ev) => { const o = ev.target.closest('.opt'); if (o && G.mode === 'codex') pick(+o.dataset.i); });
+  $('cxClose').addEventListener('click', () => { if (G.mode === 'codex') close(); });
+}
+
+// for tests: every chapter renders without throwing
+export const _chapters = () => CHAPTERS.map((c) => ({ id: c.id, html: c.html() }));
