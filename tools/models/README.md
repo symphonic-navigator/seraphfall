@@ -185,3 +185,32 @@ Decided in `docs/adr/0017-generated-hero-gear.md`.
    (`js/entities.js`).
 5. **Check** on the heroes: `node tools/models/hero_poses.cjs <hero> <dir> <main kind> <off kind>`; `SHOTS='[["shoot",0.14,0]]'`
    renders only the poses you name.
+
+## The Fallen Archon (the boss)
+
+Decided in `docs/adr/0023-rigged-fallen-archon.md`. Four generated meshes (two concepts each, then Tripo; 49.5 credits):
+
+| Mesh | Rig file / script | What |
+|---|---|---|
+| robed body | `rigs/archon.json`, `anims_archon.py` | forms 1-2; float style, cast attack, plus `hymn` (arms wide, loop) and `ascend` (the death, held) |
+| Seraphfall | `rigs/seraphfall.json`, `anims_seraphfall.py` | form 3: the body under the robe, rigged upright and tipped into a four-limbed crawl; same five clips, all crawling |
+| wings | `archon_parts.py wings` | cut at x=0 into `wing.L` / `wing.R` with pivots on the root, plus `eye.*` empties on the front-facing feathers |
+| mask | `archon_parts.py mask` | cut at x=0 into `mask.L` / `mask.R` (it cracks down the middle) |
+
+```sh
+tools/models/rig.sh <body.glb> tools/models/rigs/archon.json 1024
+tools/models/rig.sh <crawler.glb> tools/models/rigs/seraphfall.json 1024
+blender -b -P tools/models/archon_parts.py -- wings <wings.glb> /tmp/wings.glb && tools/models/pack.sh /tmp/wings.glb archon_wings 1024
+blender -b -P tools/models/archon_parts.py -- mask <mask.glb> /tmp/mask.glb && tools/models/pack.sh /tmp/mask.glb archon_mask 512
+```
+
+- Parts are written in the rig's metre frame (height 2.0, facing -Y), so the game hangs them on a bone where they sit
+  in the rest pose (`Object3D.attach`). Change a rig's landmarks or height and check the parts' anchors in
+  `archon_parts.py` (`WINGS.root`, `MASK.centre`) and `makeRiggedArchon()` (halo, chest doors, maw).
+- **`strip_far`** (new in `rig_humanoid.py`, any rig file): bones matching a pattern lose their weight on vertices farther
+  than `radius` from the bone. The robe hem had picked up hand weights through the smoothing and stretched 0.7 m spikes
+  in the cast; `{"bones": "DEF-(upper_arm|forearm|hand|f_)", "radius": 0.17}` took the worst stretch to 0.23 m (armpit cloth).
+- **Crawl poses** (`anims_seraphfall.py`): written for the upright body, then everything is tipped forward by `torso` X 68
+  and dropped 0.64 m. Thigh `Y -70` puts the legs straight out to the sides, shin `X -100` brings the feet down (a plus
+  bends them up into the air), thigh `Z` swings a leg fore and aft (left forward is -Z), upper arm `X` reaches.
+- Voxel for the crawler: 0.016 or 0.018 (0.012, 0.014 and 0.02 weight nothing).
