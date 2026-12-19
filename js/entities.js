@@ -7,7 +7,7 @@ import {
   WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, ARCHON_LAST_WORDS, relicLevel, DIFFICULTIES, bowSlot, isPassive, isRanged, threat,
 } from './data.js';
 import { moveCircle, walkable, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, W, H, T } from './dungeon.js';
-import { GEO, part, toonC, basicC, spawnParticles, addTelegraph, flashRing, slashArc } from './gfx.js';
+import { GEO, part, toonC, basicC, spawnParticles, addTelegraph, flashRing, slashArc, FX } from './gfx.js';
 import { placeTrap } from './trap.js';
 import { makeHero, makeEnemyModel, makeKeyMesh, makeCrown, CROWN_AT } from './models.js';
 import { riggedFor, makeRiggedModel, updateRig, leaveCorpse, updateCorpses, crownRigged } from './rigged.js';
@@ -159,7 +159,9 @@ export function gainXp(n) {
   while (p.lvl + p.levelUps < top && p.xp >= XP_TABLE[p.lvl + p.levelUps]) {
     p.levelUps++;
     sfx('cleanse'); toast(`Level up! You reached level ${p.lvl + p.levelUps}`, 'gold');
-    spawnParticles(p.pos.x, 1, p.pos.z, 40, [0xffd860, 0xffffff, 0xfff2a0], { speed: 3, up: 6, grav: -1, life: 1.2, size: 0.12 });
+    FX.rise(p.pos.x, p.pos.z, [0xffd860, 0xffffff, 0xfff2a0], 36, 1.2);
+    spawnParticles(p.pos.x, 1.1, p.pos.z, 1, 0xfff2a0, { tex: 'flare', speed: 0, up: 0, life: 0.6, size: 1.1, spread: 0 });
+    spawnParticles(p.pos.x, 0.06, p.pos.z, 1, 0xffd860, { tex: 'rune', speed: 0, up: 0, life: 1.2, size: 1.5, spread: 0 });
     flashRing(p.pos.x, p.pos.z, 2.4, 0xffd860, 0.6);
   }
 }
@@ -311,7 +313,8 @@ export function updatePlayer(dt) {
         const amt = Math.round(s.maxHp * PLAYER.healFrac * (p.path === 'magic' ? 1.3 : 1));
         p.hp = Math.min(s.maxHp, p.hp + amt);
         dmgNum(p.pos, `+${amt}`, '#6dff8a', true);
-        spawnParticles(p.pos.x, 0.8, p.pos.z, 26, [0x7dffa0, 0xffffff, 0xd0ffb0], { speed: 2, up: 4, grav: -2, life: 0.9 });
+        FX.rise(p.pos.x, p.pos.z, [0x7dffa0, 0xffffff, 0xd0ffb0], 26, 0.9);
+        spawnParticles(p.pos.x, 0.06, p.pos.z, 1, 0x7dffa0, { tex: 'rune', speed: 0, up: 0, life: 0.9, size: 1.1, spread: 0 });
         flashRing(p.pos.x, p.pos.z, 1.8, 0x7dffa0, 0.5);
         sfx('heal');
       } else if (p.hp >= s.maxHp) toast('Already at full life');
@@ -384,7 +387,10 @@ function arcaneNova() {
   const p = G.player, s = p.stats;
   const R = PLAYER.novaRadius * s.spellArea, dmg = spellDamage() * PLAYER.novaMul;
   flashRing(p.pos.x, p.pos.z, R, 0x9a7aff, 0.5);
-  spawnParticles(p.pos.x, 0.6, p.pos.z, 40, [0x9a7aff, 0xffffff, 0xd8c8ff], { speed: 8, up: 2, life: 0.5 });
+  spawnParticles(p.pos.x, 0.6, p.pos.z, 40, [0x9a7aff, 0xffffff, 0xd8c8ff], { tex: 'spark', speed: 11, up: 1.2, grav: 2, life: 0.45, size: 0.1 });
+  spawnParticles(p.pos.x, 0.5, p.pos.z, 18, [0x9a7aff, 0xd8c8ff], { tex: 'ember', speed: 6 * s.spellArea, up: 0.6, grav: -0.5, drag: 2.5, life: 0.8, size: 0.08 });
+  spawnParticles(p.pos.x, 0.06, p.pos.z, 1, 0x9a7aff, { tex: 'rune', speed: 0, up: 0, life: 0.5, size: R * 0.9, spread: 0, grow: 1.3 });
+  FX.dust(p.pos.x, p.pos.z, 10, [0x8a7a98, 0x5a5068], 1.6);
   sfx('burst'); G.shake = Math.max(G.shake, 0.25);
   makeNoise(p.pos.x, p.pos.z, 8);
   let dealt = 0;
@@ -415,7 +421,7 @@ export function damagePlayer(amount, fromX, fromZ) {
   p.hp -= dmg; p.hurtT = 0.2; p.iframes = 0.45;
   dmgNum(p.pos, `-${dmg}`, '#ff5a5a', dmg > 20);
   if (fromX !== undefined) { const dx = p.pos.x - fromX, dz = p.pos.z - fromZ, l = Math.hypot(dx, dz) || 1; p.kbx = dx / l * 6; p.kbz = dz / l * 6; }
-  spawnParticles(p.pos.x, 0.9, p.pos.z, 10, [0xff3a3a, 0xaa0000], { speed: 3 });
+  spawnParticles(p.pos.x, 0.9, p.pos.z, 12, [0xff3a3a, 0xaa0000, 0x7a0000], { tex: 'drop', speed: 3, life: 0.6, size: 0.07 });
   G.shake = Math.max(G.shake, 0.35); sfx('hurt');
   document.body.classList.remove('hurt'); void document.body.offsetWidth; document.body.classList.add('hurt');
   if (p.hp <= 0) { p.hp = 0; p.dead = true; sfx('die'); }
@@ -636,7 +642,7 @@ export function damageEnemy(e, amount, type, o = {}) {
   // sparks fly away from the attacker
   const hd = Math.atan2(e.hitDz ?? 0, e.hitDx ?? 1);
   spawnParticles(e.pos.x, 0.8, e.pos.z, 6, type === 'myth' ? [0xd88aff, 0xffffff] : [0xffe0a0, 0xffffff], { speed: 4.5, life: 0.3, dir: hd, cone: 0.7, glow: true, size: 0.08, grav: 5 });
-  spawnParticles(e.pos.x, 0.8, e.pos.z, 3, [0xffffff], { speed: 3, life: 0.35 });
+  spawnParticles(e.pos.x, 0.8, e.pos.z, 1, type === 'myth' ? 0xd88aff : 0xfff2c0, { tex: 'flare', speed: 0, up: 0, life: 0.14, size: 0.3, spread: 0.2 });
   if (!o.noKb && o.kb && !e.isBoss && e.type !== 'brute') {
     const dx = e.pos.x - o.fromX, dz = e.pos.z - o.fromZ, l = Math.hypot(dx, dz) || 1;
     e.kbx += dx / l * o.kb; e.kbz += dz / l * o.kb;
@@ -931,7 +937,7 @@ export function spawnProj(o) {
 function explodeBurst(pr) {
   const R = PLAYER.spellRadius * G.player.stats.spellArea;
   flashRing(pr.mesh.position.x, pr.mesh.position.z, R, 0xc35cff, 0.4);
-  spawnParticles(pr.mesh.position.x, 0.6, pr.mesh.position.z, 30, [0xc35cff, 0xffffff, 0xff9aff], { speed: 6, up: 3, life: 0.6 });
+  FX.blast(pr.mesh.position.x, 0.7, pr.mesh.position.z, [0xc35cff, 0xff9aff], pr.mini ? 0.6 : 1.2);
   sfx('burst'); G.shake = Math.max(G.shake, 0.2);
   makeNoise(pr.mesh.position.x, pr.mesh.position.z, 8);
   if (!pr.mini) hitCracksAt(pr.mesh.position.x, pr.mesh.position.z, 0.6, 3);
@@ -967,13 +973,15 @@ export function updateProjs(dt) {
       dead = true;
       if (pr.kind === 'arrow') sfx('arrowHit');
       if (pr.owner === 'p' && pr.kind !== 'burst') hitCracksAt(nx, nz, 0.1, 1);
-      spawnParticles(nx, 0.8, nz, 6, pr.kind === 'arrow' ? 0xd8c8a0 : (pr.color ?? 0xc35cff), { speed: 2, life: 0.3 });
+      if (pr.kind === 'arrow') { spawnParticles(nx, 0.8, nz, 6, [0xd8c8a0, 0x8a7a68], { speed: 2, life: 0.3 }); spawnParticles(nx, 0.8, nz, 4, 0xfff2c0, { tex: 'spark', speed: 4, up: 1, life: 0.2, size: 0.06 }); }
+      else if (pr.kind !== 'burst') FX.blast(nx, 0.8, nz, [pr.color ?? 0xc35cff], 0.4);
     }
     pr.mesh.position.x = nx; pr.mesh.position.z = nz;
     if (pr.kind === 'wave') { pr.mesh.material.opacity = Math.max(0, pr.life * 1.6); }
-    if (pr.kind === 'burst' && Math.random() < 0.6) spawnParticles(nx, 0.85, nz, 1, [0xc35cff, 0xff9aff], { speed: 0.5, up: 0.5, grav: 0, life: 0.3, size: 0.1 });
+    if (pr.kind === 'burst') FX.trail(nx, 0.85, nz, Math.random() < 0.5 ? 0xc35cff : 0xff9aff, pr.mini ? 0.2 : 0.32);
     if (pr.kind === 'bolt' || pr.kind === 'orb' || pr.kind === 'wandbolt') pr.mesh.rotation.y += dt * 8;
-    if (pr.kind === 'wandbolt' && Math.random() < 0.5) spawnParticles(nx, 0.85, nz, 1, [0xb88aff, 0xffffff], { speed: 0.4, up: 0.3, grav: 0, life: 0.25, size: 0.08 });
+    if (pr.kind === 'wandbolt') FX.trail(nx, 0.85, nz, 0xb88aff, 0.2);
+    else if (pr.owner === 'e' && pr.kind === 'bolt' && Math.random() < 0.7) FX.trail(nx, 0.85, nz, pr.color ?? 0xff40ff, 0.3);
     // player shots splinter crates and barrels; arrows and bolts stop in the wood, waves cut through
     // the player's shots hit what they overlap on screen, whatever the height (screenhit.js), swept from
     // where they were last frame (the first frame from the hand, so point-blank targets count too)
@@ -1002,7 +1010,7 @@ export function updateProjs(dt) {
     }
     if (dead) {
       if (pr.kind === 'burst') explodeBurst(pr);
-      else if (pr.owner === 'e') spawnParticles(nx, 0.8, nz, 8, pr.color ?? 0xff40ff, { speed: 2.5, life: 0.35 });
+      else if (pr.owner === 'e') FX.blast(nx, 0.8, nz, [pr.color ?? 0xff40ff], 0.45);
       G.levelGroup.remove(pr.mesh);
       if (pr.mesh.userData.ownGeo) { pr.mesh.geometry.dispose(); pr.mesh.material.dispose(); }
       G.projs.splice(i, 1);

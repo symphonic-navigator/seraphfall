@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const STUBS = new Set(['audio.js', 'input.js', 'ui.js', 'juice.js', 'models.js', 'assets.js', 'archon.js', 'textures.js', 'bleed.js', 'town.js', 'gfx.js']);
+const STUBS = new Set(['audio.js', 'input.js', 'ui.js', 'juice.js', 'models.js', 'assets.js', 'archon.js', 'textures.js', 'bleed.js', 'town.js', 'gfx.js', 'particles.js']);
 // values some game code reads from stubbed modules at load or spawn time
 const KEEP = {
   'models.js': 'export const CROWN_AT = {};',

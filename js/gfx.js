@@ -1,4 +1,4 @@
-// Shared rendering helpers: toon materials, outlines, particles, telegraph decals, primitive cache.
+// Shared rendering helpers: toon materials, outlines, particles (re-exported from particles.js), telegraph decals, primitive cache.
 import * as THREE from 'three';
 import { G } from './state.js';
 
@@ -51,64 +51,8 @@ export function part(geo, mat, sx, sy, sz, x = 0, y = 0, z = 0, outline = true) 
   return m;
 }
 
-// ------------------------------------------------------------- particles
-const MAXP = 900;
-let pMesh = null, gMesh = null; // gMesh: additive 'glow' particles (sparks)
-const P = [];
-const dummy = new THREE.Object3D();
-const col = new THREE.Color();
-export function initParticles(scene) {
-  pMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), MAXP);
-  pMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  pMesh.frustumCulled = false;
-  pMesh.count = 0;
-  pMesh.setColorAt(0, col.set(0xffffff));
-  scene.add(pMesh);
-  gMesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), MAXP);
-  gMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-  gMesh.frustumCulled = false;
-  gMesh.count = 0;
-  gMesh.setColorAt(0, col.set(0xffffff));
-  scene.add(gMesh);
-}
-export function spawnParticles(x, y, z, n, color, o = {}) {
-  for (let i = 0; i < n && P.length < MAXP; i++) {
-    // o.dir + o.cone: throw the particles mostly one way (angle a maps to (cos a, sin a) on x/z)
-    const a = o.dir !== undefined ? o.dir + (Math.random() - 0.5) * 2 * (o.cone ?? 0.6) : Math.random() * Math.PI * 2, sp = (o.speed ?? 4) * (0.4 + Math.random() * 0.8);
-    P.push({
-      x: x + (Math.random() - 0.5) * (o.spread ?? 0.3), y: y + (Math.random() - 0.5) * (o.spread ?? 0.3), z: z + (Math.random() - 0.5) * (o.spread ?? 0.3),
-      vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, vy: (o.up ?? 3) * (0.5 + Math.random()),
-      life: (o.life ?? 0.6) * (0.6 + Math.random() * 0.6), max: 0, size: (o.size ?? 0.14) * (0.6 + Math.random() * 0.8),
-      grav: o.grav ?? 9, glow: !!o.glow, color: Array.isArray(color) ? color[Math.floor(Math.random() * color.length)] : color,
-    });
-    P[P.length - 1].max = P[P.length - 1].life;
-  }
-}
-export function updateParticles(dt) {
-  if (!pMesh) return;
-  let n = 0, gn = 0;
-  for (let i = P.length - 1; i >= 0; i--) {
-    const p = P[i];
-    p.life -= dt;
-    if (p.life <= 0) { P[i] = P[P.length - 1]; P.pop(); continue; }
-    p.vy -= p.grav * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
-    if (p.y < 0.05) { p.y = 0.05; p.vy *= -0.3; p.vx *= 0.7; p.vz *= 0.7; }
-  }
-  for (const p of P) {
-    const s = p.size * Math.min(1, (p.life / p.max) * 2);
-    dummy.position.set(p.x, p.y, p.z); dummy.scale.setScalar(s); dummy.rotation.set(p.life * 7, p.life * 5, 0);
-    dummy.updateMatrix();
-    const mesh = p.glow ? gMesh : pMesh, j = p.glow ? gn++ : n++;
-    mesh.setMatrixAt(j, dummy.matrix);
-    mesh.setColorAt(j, col.set(p.color));
-  }
-  for (const [mesh, c] of [[pMesh, n], [gMesh, gn]]) {
-    mesh.count = c;
-    mesh.instanceMatrix.needsUpdate = true;
-    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-  }
-}
-export function clearParticles() { P.length = 0; }
+// ------------------------------------------------------------- particles (textured, see particles.js)
+export { initParticles, spawnParticles, updateParticles, clearParticles, particleCount, FX } from './particles.js';
 
 // ------------------------------------------------------------- telegraphs (ground warnings)
 // shape: 'circle' {x,z,r} or 'line' {x,z,len,width,angle}
