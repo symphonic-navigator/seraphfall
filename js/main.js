@@ -100,7 +100,7 @@ function init() {
   // slot this tab was playing resumes straight away. A fresh visit shows the title with Continue.
   const live = liveSlot();
   const resume = () => { $('loading').remove(); if (!(live && resumeRun(live))) openTitle(); };
-  if (live) rigsReady().then(resume);
+  if (live) rigsReady().catch(() => {}).then(resume);
   else resume();
   addEventListener('pagehide', () => saveNow());
   addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
@@ -125,7 +125,9 @@ const rigsReady = () => Promise.race([laterRigs, new Promise((r) => setTimeout(r
 function continueSlot(n) {
   unlockAudio();
   G.mode = 'loading';
-  rigsReady().then(() => { if (!resumeRun(n)) openTitle(); });
+  show('title', false); show('slots', false);
+  // a monster that fails to load must not leave the player stuck: resume anyway
+  rigsReady().catch(() => {}).then(() => { if (!resumeRun(n)) openTitle(); });
 }
 // pause -> Save and quit to title: the run stays in its slot
 function quitToTitle() {
@@ -243,6 +245,7 @@ function resumeRun(slot) {
   const s = loadSave();
   if (!s) return false;
   if (G.player) teardownRun();
+  for (const id of ['title', 'slots', 'classSel', 'dead', 'win']) show(id, false);
   suspendSave(true);
   try {
     diffI = Math.min(s.tier || 0, DIFFICULTIES.length - 1); setDifficulty(diffI);
