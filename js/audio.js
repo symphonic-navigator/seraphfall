@@ -1,4 +1,4 @@
-// Music (ElevenLabs tracks, crossfaded per biome) and synthesized SFX via WebAudio.
+// Music (ElevenLabs tracks, crossfaded per biome and at every loop seam) and synthesized SFX via WebAudio.
 
 let ctx = null, master = null, sfxBus = null;
 const tracks = {};
@@ -28,17 +28,58 @@ export const MUSIC_TRACKS = [
   { id: 'bossdark', name: 'Boss (dark)', use: "the Archon's true form" },
 ];
 export const currentTrack = () => current;
+// Seamless loops: each track has two <audio> voices. Shortly before the playing voice ends, the other
+// one starts from the top and the two crossfade (equal power), so the seam never cuts or pops.
+export const LOOP = {
+  xfade: 4,     // seconds of overlap at the loop seam
+  tail: 0.7,    // the files end in ~0.6 s of silence; start the fade before it
+  switch: 2.5,  // seconds for a crossfade between two tracks (biome change, boss)
+};
+const eqPow = (k) => Math.sin(Math.max(0, Math.min(1, k)) * Math.PI / 2);
+const voice = (t) => t.els[t.cur];
 // playback position of a track in seconds ({ t, dur }), for the music player
 export function trackPos(name) {
   const t = tracks[name]; if (!t) return { t: 0, dur: 0 };
-  return { t: t.el.currentTime || 0, dur: Number.isFinite(t.el.duration) ? t.el.duration : 0 };
+  const el = voice(t);
+  return { t: el.currentTime || 0, dur: Number.isFinite(el.duration) ? el.duration : 0 };
+}
+// jump the playing track to `sec` seconds before its loop seam (debug: hear the crossfade)
+export function nearSeam(sec = 6) {
+  const t = tracks[current]; if (!t) return false;
+  const el = voice(t); if (!Number.isFinite(el.duration)) return false;
+  endLoop(t, true);
+  el.currentTime = Math.max(0, el.duration - LOOP.tail - LOOP.xfade - sec);
+  return true;
+}
+
+function startLoop(t) {
+  const next = t.els[1 - t.cur];
+  next.currentTime = 0; next.play().catch(() => {});
+  t.xf = 0;
+}
+// finish a running seam crossfade: the new voice takes over (or, with `abort`, the old one stays)
+function endLoop(t, abort = false) {
+  if (t.xf === null) return;
+  const from = t.els[t.cur], to = t.els[1 - t.cur];
+  const stop = abort ? to : from;
+  stop.pause(); stop.currentTime = 0;
+  if (!abort) t.cur = 1 - t.cur;
+  t.xf = null;
 }
 
 export function initAudio() {
   for (const { id: name } of MUSIC_TRACKS) {
-    const a = new Audio(`music/${name}.mp3`);
-    a.loop = true; a.preload = 'auto'; a.volume = 0;
-    tracks[name] = { el: a, vol: 0, target: 0 };
+    const mk = () => { const a = new Audio(`music/${name}.mp3`); a.loop = false; a.preload = 'auto'; a.volume = 0; return a; };
+    const t = { els: [mk(), mk()], cur: 0, xf: null, vol: 0, target: 0 };
+    t.els[1].preload = 'none';
+    // safety net: frames stop in a background tab, so a voice can run out before the crossfade starts
+    t.els.forEach((a, i) => a.addEventListener('ended', () => {
+      if (i !== t.cur || t.target === 0) return;
+      if (t.xf === null) startLoop(t);
+      endLoop(t);
+      if (document.hidden) voice(t).volume = t.els[1 - t.cur].volume;
+    }));
+    tracks[name] = t;
   }
 }
 
@@ -52,18 +93,18 @@ export function unlockAudio() {
     loadSamples();
     if (ctx.state === 'suspended') ctx.resume();
     AudioState.unlocked = ctx.state !== 'suspended';
-    if (current) { const t = tracks[current]; t.el.play().catch(() => {}); }
+    if (current) voice(tracks[current]).play().catch(() => {});
   } catch (e) { /* audio unavailable */ }
 }
 
 // name null fades every track out; fromStart rewinds the new track (music player)
 export function setTrack(name, fromStart = false) {
-  if (fromStart && tracks[name]) tracks[name].el.currentTime = 0;
+  if (fromStart && tracks[name]) { endLoop(tracks[name], true); voice(tracks[name]).currentTime = 0; }
   if (current === name) return;
   current = name;
   for (const [k, t] of Object.entries(tracks)) {
     t.target = k === name ? 1 : 0;
-    if (k === name) t.el.play().catch(() => {});
+    if (k === name) { voice(t).play().catch(() => {}); t.els[1 - t.cur].preload = 'auto'; }
   }
 }
 
@@ -78,13 +119,37 @@ export function toggleMute() { return setMuted(!AudioState.muted); }
 // silence the music for a moment (the Archon's tell before its worst attacks)
 let duckT = 0, duckK = 1;
 export function duckMusic(sec) { duckT = Math.max(duckT, sec); }
+let lastAudioT = 0;
 export function updateAudio(dt) {
+  // music fades run on wall-clock time like the music itself (game dt is clamped on slow frames)
+  const now = performance.now(), fadeDt = lastAudioT ? Math.min(0.25, (now - lastAudioT) / 1000) : dt;
+  lastAudioT = now;
   duckT -= dt;
   duckK += ((duckT > 0 ? 0 : 1) - duckK) * Math.min(1, dt * (duckT > 0 ? 14 : 1.5));
+  const out = VOL.music * duckK * (AudioState.muted ? 0 : 1);
   for (const t of Object.values(tracks)) {
-    t.vol += Math.sign(t.target - t.vol) * Math.min(Math.abs(t.target - t.vol), dt * 0.6);
-    t.el.volume = Math.max(0, Math.min(1, t.vol * VOL.music * duckK * (AudioState.muted ? 0 : 1)));
-    if (t.vol <= 0.001 && t.target === 0 && !t.el.paused) t.el.pause();
+    t.vol += Math.sign(t.target - t.vol) * Math.min(Math.abs(t.target - t.vol), fadeDt / LOOP.switch);
+    const a = voice(t), b = t.els[1 - t.cur];
+    if (t.vol <= 0.001 && t.target === 0) {
+      endLoop(t); // finish a seam that was still fading, then rest
+      for (const el of t.els) { el.volume = 0; if (!el.paused) el.pause(); }
+      continue;
+    }
+    // loop seam: start the other voice before this one runs out, then crossfade
+    const dur = a.duration;
+    if (t.xf === null && !a.paused && Number.isFinite(dur) && dur > 3 * LOOP.xfade
+      && a.currentTime >= dur - LOOP.tail - LOOP.xfade) startLoop(t);
+    let ga = 1, gb = 0;
+    if (t.xf !== null) {
+      // follow the new voice's own clock, so the fade stays in step even when frames are slow
+      t.xf = Math.max(t.xf, b.currentTime / LOOP.xfade);
+      ga = eqPow(1 - t.xf); gb = eqPow(t.xf);
+      if (t.xf >= 1 || a.ended) { endLoop(t); ga = 0; gb = 1; }
+    }
+    const g = eqPow(t.vol) * out;
+    // endLoop may have swapped the voices: write gains by element, not by slot
+    a.volume = Math.max(0, Math.min(1, ga * g));
+    b.volume = Math.max(0, Math.min(1, gb * g));
   }
   if (ctx) AudioState.unlocked = ctx.state === 'running';
 }
