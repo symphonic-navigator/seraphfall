@@ -31,15 +31,19 @@ see into should be lit, everything else should lie more or less in darkness, for
 6. **Escape hatches:** `?fow=off` (no darkness), `?torches=off` (no torch lights), `__dbg.light()` for counts,
    tuning in `LIGHT`.
 
-7. **The hero's own light casts no shadow.** It hangs above the hero, so the hero's body would black out the floor
-   around them, and three r160 can't leave one object out of one light's shadow (the shadow pass tests layers against
-   the main camera). Instead it hangs high (3.4) and stays weaker than the torches, so the torches' shadows of the hero,
-   enemies and props read clearly instead of being washed out.
+7. **The hero's light casts shadows too, from behind the hero.** A light straight above the hero would black out
+   the floor around them with their own body (three r160 can't leave one object out of one light's shadow: the
+   shadow pass tests layers against the main camera). So the light hangs high (3.4) and 1.1 units towards the camera,
+   like a lantern over the shoulder: the hero's own shadow falls away from the camera, mostly hidden behind them, and
+   chests, pillars and enemies get dark sides. That makes three shadow-casting point lights in total.
+8. **Chest cavities get ambient occlusion in the shader** (`cavityShade`, `js/assets.js`): a hole that small is below
+   what a 512² cube shadow resolves, so the plank wood darkens with depth (base: towards the floor, lid: up into the vault),
+   measured in the rest pose so the opening lid keeps it.
 
 ## Consequences
 
 - Sight fades in fast and out slowly, so turning a corner reveals a room and leaving it lets it sink into memory.
 - Any new material that sets `onBeforeCompile` must call `THREE.Material.prototype.onBeforeCompile(shader)` first,
   otherwise its program declares the visibility sampler without a value.
-- Two cube shadow maps cost twelve extra depth renders per frame; `LIGHT.shadowSlots` is the knob if a device struggles.
+- Three cube shadow maps cost eighteen extra depth renders per frame; `LIGHT.shadowSlots` is the knob if a device struggles.
 - The town has no darkness (all of it is in sight), but its lanterns use the same light pool.

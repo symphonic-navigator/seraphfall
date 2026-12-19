@@ -72,10 +72,33 @@ const CHEST_LOOK = {
   chest_hell: { wood: 0x8a5a48, metal: 0x2c2422, glow: 0x5a0e00 },
   chest_heaven: { wood: 0xfff0dc, metal: 0xd8a848, glow: 0x3a2800 },
 };
-function chestMaterial(model, srcName) {
+function chestMaterial(model, srcName, mesh) {
   const look = CHEST_LOOK[model] || CHEST_LOOK.chest_cellar;
-  if (srcName === 'chest_wood') return toon(look.wood, { map: chestPlanks() });
+  if (srcName === 'chest_wood') return cavityShade(toon(look.wood, { map: chestPlanks() }), mesh);
   return toon(look.metal, look.glow ? { emissive: look.glow, emissiveIntensity: 0.5 } : {});
+}
+
+// Ambient occlusion for the cavity: point lights can't shade a hole this small (and the hero's own
+// light has no shadow), so the wood darkens with depth. Base: darker towards the floor of the box.
+// Lid: darker up into the vault. Measured in the chest's rest pose, so the opening lid keeps it.
+function cavityShade(mat, mesh) {
+  let lid = false; for (let o = mesh; o; o = o.parent) if (o.name === 'lid') lid = true;
+  const box = new THREE.Box3().setFromObject(mesh);
+  const u = { uToRoot: { value: mesh.matrixWorld.clone() }, uAoY: { value: new THREE.Vector2(box.min.y, box.max.y) } };
+  mat.onBeforeCompile = (sh) => {
+    THREE.Material.prototype.onBeforeCompile(sh); // visibility uniforms (lighting.js)
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform mat4 uToRoot; uniform vec2 uAoY; varying float vAo;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        { float h = clamp(((uToRoot * vec4(position, 1.0)).y - uAoY.x) / max(1e-4, uAoY.y - uAoY.x), 0.0, 1.0);
+          vAo = ${lid ? 'mix(1.0, 0.35, smoothstep(0.0, 1.0, h))' : 'mix(0.18, 1.0, smoothstep(0.05, 1.0, h))'}; }`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vAo;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= vAo;');
+  };
+  mat.customProgramCacheKey = () => `chestAo${lid ? 'L' : 'B'}`;
+  return mat;
 }
 
 // Inverted-hull outline from the mesh pushed out along its normals (works for any pivot).
@@ -121,7 +144,7 @@ function prep(name, scene) {
   if (n) top.divideScalar(n);
   for (const o of meshes) {
     const src = o.material;
-    if (src.name === 'chest_wood' || src.name === 'chest_metal') o.material = chestMaterial(name, src.name);
+    if (src.name === 'chest_wood' || src.name === 'chest_metal') o.material = chestMaterial(name, src.name, o);
     else o.material = src.map ? toon(0xffffff, { map: src.map }) : toon(src.name === 'chest_inner' ? 0x2a170c : (src.color?.getHex() ?? 0xffffff));
     o.castShadow = true;
     if (name.startsWith('chest_')) o.receiveShadow = true; // the lid shades the cavity

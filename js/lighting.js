@@ -86,17 +86,22 @@ THREE.Material.prototype.onBeforeCompile = function (shader) { patchVisUniforms(
 
 // ---------------------------------------------------------------- light pool
 const pool = [];
-// The hero's own light casts no shadow: it sits right above the hero, whose body would black out the
-// floor around them (three r160 can't leave one object out of one light's shadow). Torches do throw
-// the hero's shadow, and the hero's light is kept low so it doesn't wash those shadows out.
 export function initLighting(scene) {
+  // the hero's light casts shadows too; it hangs behind the hero (main.js), so the hero's own
+  // shadow from it falls away from the camera while chests, pillars and enemies get dark sides
+  if (G.plight) {
+    G.plight.castShadow = true;
+    G.plight.shadow.mapSize.set(LIGHT.shadowMap, LIGHT.shadowMap);
+    G.plight.shadow.camera.near = 0.15; G.plight.shadow.camera.far = 16;
+    G.plight.shadow.bias = -0.003; G.plight.shadow.normalBias = 0.03;
+  }
   for (let i = 0; i < LIGHT.pool; i++) {
     const l = new THREE.PointLight(0xff8a3a, 0, 10, 1.5);
     if (i < LIGHT.shadowSlots) {
       l.castShadow = true;
       l.shadow.mapSize.set(LIGHT.shadowMap, LIGHT.shadowMap);
       l.shadow.camera.near = 0.15;
-      l.shadow.bias = -0.004; l.shadow.normalBias = 0.04;
+      l.shadow.bias = -0.003; l.shadow.normalBias = 0.03;
     }
     l.position.set(0, -50, 0);
     scene.add(l);

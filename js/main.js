@@ -35,6 +35,7 @@ const camTarget = new THREE.Vector3();
 const CAM_DIST_H = 17, CAM_H = 13.5;
 const CAM_OFF = new THREE.Vector3(Math.sin(CAM_YAW) * CAM_DIST_H, CAM_H, Math.cos(CAM_YAW) * CAM_DIST_H);
 let viewH = 15;
+const HERO_LIGHT_OFF = new THREE.Vector3(CAM_OFF.x, 0, CAM_OFF.z).normalize().multiplyScalar(1.1);
 
 function init() {
   renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' });
@@ -570,7 +571,9 @@ function updateVisuals(dt) {
   if (roll) camera.rotateZ(roll);
   G.sun.position.set(camTarget.x + 7, 16, camTarget.z + 3);
   G.sun.target.position.copy(camTarget);
-  G.plight.position.set(p.pos.x, 3.4, p.pos.z); // high above the hero: a wide pool that doesn't wash out the torch shadows at their feet
+  // high above and a little behind the hero (towards the camera), like a lantern held over the shoulder:
+  // the hero's own shadow from it falls away from the camera, mostly hidden behind them
+  G.plight.position.set(p.pos.x + HERO_LIGHT_OFF.x, 3.4, p.pos.z + HERO_LIGHT_OFF.z);
   updateLighting(dt);
   // decor animation
   const t = performance.now() / 1000;
