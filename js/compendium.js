@@ -109,7 +109,7 @@ const CHAPTERS = [
         row('Spellbook, quiver', 'Passive off-hand items: no attack of their own, they add power to your spells or bow.'),
         row('Off-path loot', 'Items of other paths still drop; sacrifice them at the altar for dust.'),
       ])}
-      <p>The inventory filter greys out what you cannot use. Only the best upgrade per slot type is marked.</p>`;
+      <p>The inventory filter greys out what you cannot use. Only the best gear upgrade per slot type is marked; every gem counts as an upgrade until all your sockets hold stronger gems.</p>`;
   } },
 
   { id: 'gems', title: 'Gems', html() {

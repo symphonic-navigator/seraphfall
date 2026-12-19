@@ -87,17 +87,20 @@ export function compareItem(it) {
 }
 export const upgradeGain = (it) => compareItem(it).gain;
 
-// In the bag only the single best upgrade per slot type counts (two armour upgrades 16 and 17: only 17 is marked).
-// Ties go to the item that came first. Ground labels and pickups still use isUpgrade.
+// In the bag only the single best gear upgrade per slot type counts (two armour upgrades 16 and 17: only 17 is
+// marked). Ties go to the item that came first. Gems are the exception: every gem stays marked as long as some
+// socket is empty or holds a weaker gem, only sockets full of stronger (or equal) gems end it.
+// Ground labels and pickups still use isUpgrade.
 const upgradeGroup = (it) => (WEAPONS[it.kind] ? WEAPONS[it.kind].slot : it.kind);
 export function bagUpgrades() {
-  const best = new Map();
+  const best = new Map(), gems = [];
   for (const it of G.player?.bag ?? []) {
     const g = upgradeGain(it); if (!(g > 0)) continue;
+    if (it.kind === 'gem') { gems.push(it); continue; }
     const k = upgradeGroup(it), cur = best.get(k);
     if (!cur || g > cur.g) best.set(k, { it, g });
   }
-  return new Set([...best.values()].map((b) => b.it));
+  return new Set([...best.values()].map((b) => b.it).concat(gems));
 }
 export const isBagUpgrade = (it) => bagUpgrades().has(it);
 
