@@ -22,7 +22,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const pct = (v) => `${Math.round(v * 100)}%`;
 const sec = (v) => `${Math.round(v * 100) / 100} s`;
 const g = glyph;
-const KIND_NAME = { sword: 'sword', axe: 'axe', wand: 'wand', bow: 'bow', crossbow: 'crossbow', tome: 'spellbook', quiver: 'quiver' };
+const KIND_NAME = { sword: 'sword', axe: 'axe', wand: 'wand', bow: 'bow', crossbow: 'crossbow', tome: 'spellbook', quiver: 'quiver', shield: 'shield' };
 const kinds = (list) => list.map((k) => KIND_NAME[k] || k).join(' or ');
 const run = () => (G.player && G.mode !== 'title' ? G.player : null);
 const youTag = (on, label = 'you') => (on ? ` <span class="cx-you">${label}</span>` : '');
@@ -34,15 +34,15 @@ const table = (rows) => `<table class="cx-t">${rows.join('')}</table>`;
 const CHAPTERS = [
   { id: 'controls', title: 'Controls', html() {
     const p = run();
-    const ms = PLAYER.multishot;
+    const ms = PLAYER.multishot, cl = PLAYER.cleave, ch = PLAYER.charge;
     const cols = ['sword', 'bow', 'magic'];
     const head = `<tr><th></th>${cols.map((c) => `<th class="cx-p" style="color:${PATHS[c].css}">${PATHS[c].name}${youTag(p?.path === c)}</th>`).join('')}</tr>`;
     const line = (gl, a, b, c) => `<tr><th>${g(gl)}</th><td>${a}</td><td>${b}</td><td>${c}</td></tr>`;
     return `<p>The same buttons do different things on each path.</p>
       <table class="cx-t cx-ctl">${head}
       ${line('attack', 'Sword or axe: tap for a 3-hit combo', 'Shoot (hold to keep firing)', 'Wand bolts (hold)')}
-      ${line('bow', 'Bow sidearm (hold)', `Multishot: ${ms.arrows} arrows at ${pct(ms.dmg)} damage${ms.cost ? `, ${ms.cost} mana` : ''}, ${sec(ms.cd)} cooldown`, `Arcane Nova: ${PLAYER.novaCost} mana, ${sec(PLAYER.novaCd)} cooldown`)}
-      ${line('spell', `Mythic Burst: ${PLAYER.spellCost} mana`, `Snare trap: ${TRAP.cost} mana, ${sec(TRAP.cd)} cooldown`, `Mythic Burst: ${PLAYER.spellCost} mana, fast recast`)}
+      ${line('bow', `Cleave: ${pct(cl.dmg)} damage in a wide arc, ${cl.cost} mana, ${sec(cl.cd)} cooldown`, `Multishot: ${ms.arrows} arrows at ${pct(ms.dmg)} damage${ms.cost ? `, ${ms.cost} mana` : ''}, ${sec(ms.cd)} cooldown`, `Arcane Nova: ${PLAYER.novaCost} mana, ${sec(PLAYER.novaCd)} cooldown`)}
+      ${line('spell', `Shield Charge: ${ch.cost} mana, ${sec(ch.cd)} cooldown`, `Snare trap: ${TRAP.cost} mana, ${sec(TRAP.cd)} cooldown`, `Mythic Burst: ${PLAYER.spellCost} mana, fast recast`)}
       ${line('heal', `Heal, ${PLAYER.healCd.sword} s cooldown`, `Heal, ${PLAYER.healCd.bow} s cooldown`, `Heal, ${PLAYER.healCd.magic} s cooldown`)}
       </table>
       ${table([
@@ -58,10 +58,12 @@ const CHAPTERS = [
 
   { id: 'paths', title: 'Paths & heroes', html() {
     const p = run();
-    const ms = PLAYER.multishot, h = PLAYER.hunter;
+    const ms = PLAYER.multishot, h = PLAYER.hunter, cl = PLAYER.cleave, ch = PLAYER.charge;
     const extra = {
-      sword: `<li>Main hand: ${kinds(SLOT_KINDS.main.sword)}. Off hand: ${kinds(SLOT_KINDS.off.sword)} (sidearm on ${g('bow')}).</li>
-        <li>Mythic Burst on ${g('spell')}: a flying mythic blast that explodes in an area.</li>`,
+      sword: `<li>Main hand: ${kinds(SLOT_KINDS.main.sword)}. Off hand: ${kinds(SLOT_KINDS.off.sword)}, passive: adds armor and has two sockets whose gems work like gems in body armor.</li>
+        <li>Cleave on ${g('bow')}: one heavy sweep at ${pct(cl.dmg)} weapon damage that hits every foe in a ${Math.round(cl.arc * 180 / Math.PI)}° arc up to ${cl.range} m away and throws them back. ${cl.cost} mana, ${sec(cl.cd)} cooldown.</li>
+        <li>Shield Charge on ${g('spell')}: rush ${ch.dist} m shield-first. Every foe in the way takes ${pct(ch.dmg)} weapon damage, is flung aside and stunned for ${sec(ch.stun)} (named elites, keybearers and crowned guardians ${sec(ch.eliteStun)}; the Archon is never stunned). You can't be hurt during the rush; a wall stops it. ${ch.cost} mana, ${sec(ch.cd)} cooldown.</li>
+        <li>No bow and no Mythic Burst.</li>`,
       bow: `<li>Main hand: ${kinds(SLOT_KINDS.main.bow)}. Off hand: ${kinds(SLOT_KINDS.off.bow)}, passive: +% bow damage and two sockets whose gems work like gems in the bow.</li>
         <li>Multishot on ${g('bow')}: a fan of ${ms.arrows} arrows at ${pct(ms.dmg)} damage each${ms.cost ? `, costs ${ms.cost} mana` : ''}, ${sec(ms.cd)} cooldown. Resonance adds two more arrows.</li>
         <li>Snare trap on ${g('spell')}: ${TRAP.cost} mana, ${sec(TRAP.cd)} cooldown. Arms after ${sec(TRAP.arm)}, holds a foe for ${sec(TRAP.hold)} (named elites, keybearers and crowned guardians ${sec(TRAP.eliteHold)}; the Archon is immune). At most ${TRAP.max} traps at once: setting another removes the oldest. Unsprung traps vanish after ${TRAP.life} s.</li>
@@ -106,7 +108,7 @@ const CHAPTERS = [
         row('Sword / axe', `The axe hits ~30% harder per blow (alpha strike), the sword keeps ~7% more damage per second.`),
         row('Bow / crossbow', 'The same trade for the Hunter: the crossbow is the axe.'),
         row('Sockets', `Weapons ${w.sword.sockets}, armor 3, spellbook and quiver ${w.tome.sockets}. Jewelry has none.`),
-        row('Spellbook, quiver', 'Passive off-hand items: no attack of their own, they add power to your spells or bow.'),
+        row('Spellbook, quiver, shield', 'Passive off-hand items: no attack of their own. The spellbook and quiver add power to your spells or bow, the shield adds armor; gems in a shield work like gems in body armor.'),
         row('Off-path loot', 'Items of other paths still drop; sacrifice them at the altar for dust.'),
       ])}
       <p>The inventory filter greys out what you cannot use. Only the best gear upgrade per slot type is marked; every gem counts as an upgrade until all your sockets hold stronger gems.</p>`;
@@ -156,7 +158,7 @@ const CHAPTERS = [
         row('Stairs up', 'From depth 2 on, the stairs you came down by stand in the start room. Walk up them to return to the depth above: it is as you left it, and you arrive at its stairs down.'),
         row('Forgotten depths', 'Go two depths further down and a depth is forgotten: walk back up and it has been rebuilt, with fresh foes and the usual amount of loot, but none of its best (no items above the depth\'s own level, no top rolls, no top-tier gems).'),
         row('Side chambers', 'Optional rooms off the main path, each guarded by a named elite.'),
-        row('Secret rooms', `Hidden behind cracked, crumbling walls. A wall breaks after ${B.crackHp} hits: a sword or arrow hit counts 1, a combo finisher 2, a Mythic Burst ${B.crackHp}. Each secret room holds ${B.secretDust[0]}-${B.secretDust[1]} magic dust.`),
+        row('Secret rooms', `Hidden behind cracked, crumbling walls. A wall breaks after ${B.crackHp} hits: a sword or arrow hit counts 1, a combo finisher or Cleave 2, a Mythic Burst ${B.crackHp}. Each secret room holds ${B.secretDust[0]}-${B.secretDust[1]} magic dust.`),
         row('Chests', 'Every cleared hall (except the exit) leaves a chest.'),
         row('Threat', `Foes fight as if the depth were ${THREAT_SHIFT} deeper than it looks: more life and damage, tougher mixes, packs that hunt you. Loot, gems and XP follow the real depth.`),
       ])}

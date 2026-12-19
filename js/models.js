@@ -50,13 +50,20 @@ export function makeHero(path) {
   quiver.add(part(GEO.cyl, toonC(0x8a5a30), 0.09, 0.42, 0.09, 0, 0, 0));
   quiver.add(part(GEO.cyl, toonC(0xf2c048, 0x704a00, 0.3), 0.095, 0.04, 0.095, 0, 0.12, 0, false));
   for (let i = 0; i < 3; i++) quiver.add(part(GEO.cone, toonC(0xeae0cc), 0.04, 0.1, 0.02, -0.04 + i * 0.04, 0.27, 0, false));
+  // shield on the left forearm (the Blade's off hand, ADR 0013): a painted round shield with an iron rim and
+  // boss; the face looks out to the left and a little forward, and swings to the front for the Shield Charge
+  const shield = new THREE.Group(); shield.position.set(-0.42, 0.74, 0.08); shield.rotation.y = 0.45; body.add(shield);
+  const face = part(GEO.cyl, toonC(0xb02a30), 0.3, 0.05, 0.3, 0, 0, 0); face.rotation.z = Math.PI / 2; shield.add(face);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.025, 6, 20), toonC(0xc8ccd4, 0x505860, 0.3)); rim.rotation.y = Math.PI / 2; rim.position.x = -0.02; shield.add(rim);
+  const boss = part(GEO.sphere, toonC(0xf2c048, 0x704a00, 0.3), 0.04, 0.09, 0.09, -0.04, 0, 0, false); shield.add(boss);
+  const band = part(GEO.box, toonC(0xf2c048, 0x704a00, 0.25), 0.02, 0.5, 0.06, -0.03, 0, 0, false); shield.add(band);
   const setWeapons = (main, off) => {
     blade.visible = main === 'sword'; axe.visible = main === 'axe'; wand.visible = main === 'wand'; xbow.visible = main === 'crossbow';
-    tome.visible = off === 'tome'; quiver.visible = off === 'quiver';
+    tome.visible = off === 'tome'; quiver.visible = off === 'quiver'; shield.visible = off === 'shield';
   };
-  setWeapons('sword', 'bow');
+  setWeapons('sword', 'shield');
   g.scale.setScalar(1.15);
-  return { group: g, body, arm, sword, bow, orb, cape, setWeapons };
+  return { group: g, body, arm, sword, bow, orb, cape, shield, shieldRest: { y: 0.45, z: 0.08 }, setWeapons };
 }
 
 // archetype: swarmer | warrior | caster | brute | shade
