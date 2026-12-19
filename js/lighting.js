@@ -32,6 +32,12 @@ export const LIGHT = {
     // forest (ADR 0011): cold, steady light that breathes instead of flickering
     mushroom:    { color: 0x4affd8, intensity: 12, distance: 7.5, decay: 1.5, steady: true },
     moon:        { color: 0xa8c4ff, intensity: 30, distance: 9, decay: 1.4, steady: true },
+    // biome portals (portal.js, ADR 0020): steady, coloured like their vortex
+    portal_forest: { color: 0x4aff7a, intensity: 16, distance: 8, decay: 1.5, steady: true },
+    portal_roots:  { color: 0xffa050, intensity: 16, distance: 8, decay: 1.5, steady: true },
+    portal_cellar: { color: 0x5a9aff, intensity: 18, distance: 8, decay: 1.5, steady: true },
+    portal_hell:   { color: 0xff4a10, intensity: 22, distance: 9, decay: 1.5 },
+    portal_heaven: { color: 0xffe8b0, intensity: 18, distance: 9, decay: 1.5, steady: true },
   },
 };
 

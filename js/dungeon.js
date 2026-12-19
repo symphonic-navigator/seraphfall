@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { makeFire } from './fire.js';
 import { G } from './state.js';
-import { rand, randi, pick, biomeFor, MAX_LEVEL } from './data.js';
+import { rand, randi, pick, biomeFor, MAX_LEVEL, BIOMES } from './data.js';
+import { makeBiomePortal } from './portal.js';
 import { toon, toonC, basicC, GEO, part } from './gfx.js';
 import { texturesEnabled, surfaceTextures, applySurface, texMat } from './textures.js';
 import { carveBranches, buildCracks } from './branches.js';
@@ -541,15 +542,9 @@ export function makeBrazier(gold) {
   g.userData.flame = f; g.userData.lightKind = gold ? 'brazierGold' : 'brazier';
   return g;
 }
+// the way into heaven (depth 6) and on through it: a grand portal in the theme of where it leads (portal.js)
 export function makePortal(biome) {
-  const g = new THREE.Group();
-  const col = biome.id === 'heaven' ? 0xffe27a : 0xff8a3a;
-  const ring = new THREE.Mesh(GEO.torus, basicC(col)); ring.scale.setScalar(1.0); ring.position.y = 1.2; g.add(ring);
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.95, 32), basicC(biome.id === 'heaven' ? 0xfffbe8 : 0xffd0a0, 0.6, true)); disc.position.y = 1.2; g.add(disc);
-  const base = new THREE.Mesh(GEO.ring, basicC(col, 0.8, true)); base.scale.setScalar(1.4); base.position.y = 0.03; g.add(base);
-  g.rotation.y = Math.PI / 4;
-  g.userData.glow = base; g.userData.ring = ring;
-  return g;
+  return makeBiomePortal(biome.bleed === 'heaven' ? BIOMES.heaven : biome, { scale: 1.2 });
 }
 function makeStartMark(biome) {
   const m = new THREE.Mesh(GEO.ring, basicC(biome.accent, 0.35, true)); m.scale.setScalar(1.2); m.position.y = 0.02; return m;
