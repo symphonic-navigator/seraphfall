@@ -7,6 +7,8 @@ export const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 let uid = 1;
 export const nextId = () => uid++;
+// after loading a saved run: new items continue after the highest saved id
+export const bumpId = (top) => { uid = Math.max(uid, top + 1); };
 
 export const MAX_LEVEL = 8;
 
