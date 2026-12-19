@@ -1,0 +1,590 @@
+{
+  "name": "bone_mage_cellar",
+  "comment": "Cellar Bone Mage (caster archetype): skeleton sorcerer in a ragged purple hooded cloak with a bone crown, staff with skull and violet crystal in the right hand. Landmarks in metres after normalisation: height 1.8, feet on z=0, facing -Y, character's left = +X. The body stands about 5 cm off x=0 (the bounding box is set by the staff and the left hand) and the left foot is a step ahead of the right, so the right-side bones (.R) are given explicitly after the left ones and override the mirror.",
+  "source": {
+    "concept": "Higgsfield seedream_5_5 job 7e61bcc7-b70b-4023-94bc-272cdf406e42 (bone_mage_cellar_concept.jpg)",
+    "mesh": "Higgsfield tripo_h3_1_image_to_3d job 9318ec15-75d1-49de-b1e7-95a05bd36b9f, face_limit 20000, texture_quality detailed",
+    "cost_credits": 13.5
+  },
+  "import_rotate_z": -90,
+  "recentre_y": 0.07,
+  "height": 1.8,
+  "bones": {
+    "spine": [
+      [
+        0.05,
+        0.01,
+        0.95
+      ],
+      [
+        0.05,
+        0.03,
+        1.06
+      ]
+    ],
+    "spine.001": [
+      null,
+      [
+        0.05,
+        0.04,
+        1.18
+      ]
+    ],
+    "spine.002": [
+      null,
+      [
+        0.05,
+        0.04,
+        1.3
+      ]
+    ],
+    "spine.003": [
+      null,
+      [
+        0.05,
+        0.03,
+        1.41
+      ]
+    ],
+    "spine.004": [
+      null,
+      [
+        0.05,
+        0.01,
+        1.47
+      ]
+    ],
+    "spine.005": [
+      null,
+      [
+        0.05,
+        -0.01,
+        1.52
+      ]
+    ],
+    "spine.006": [
+      null,
+      [
+        0.05,
+        -0.03,
+        1.8
+      ]
+    ],
+    "shoulder.L": [
+      [
+        0.08,
+        0.01,
+        1.41
+      ],
+      [
+        0.2,
+        0.02,
+        1.42
+      ]
+    ],
+    "upper_arm.L": [
+      [
+        0.22,
+        0.02,
+        1.4
+      ],
+      [
+        0.355,
+        -0.02,
+        1.18
+      ]
+    ],
+    "forearm.L": [
+      null,
+      [
+        0.49,
+        -0.15,
+        1.01
+      ]
+    ],
+    "hand.L": [
+      null,
+      [
+        0.57,
+        -0.215,
+        0.84
+      ]
+    ],
+    "breast.L": [
+      [
+        0.15,
+        0.01,
+        1.3
+      ],
+      [
+        0.15,
+        -0.11,
+        1.3
+      ]
+    ],
+    "pelvis.L": [
+      [
+        0.05,
+        0.01,
+        0.95
+      ],
+      [
+        0.16,
+        -0.07,
+        1.03
+      ]
+    ],
+    "thigh.L": [
+      [
+        0.15,
+        -0.01,
+        0.93
+      ],
+      [
+        0.19,
+        -0.07,
+        0.52
+      ]
+    ],
+    "shin.L": [
+      null,
+      [
+        0.225,
+        -0.01,
+        0.13
+      ]
+    ],
+    "foot.L": [
+      null,
+      [
+        0.235,
+        -0.14,
+        0.04
+      ]
+    ],
+    "toe.L": [
+      null,
+      [
+        0.24,
+        -0.24,
+        0.03
+      ]
+    ],
+    "heel.02.L": [
+      [
+        0.18,
+        0.05,
+        0.0
+      ],
+      [
+        0.29,
+        0.05,
+        0.0
+      ]
+    ],
+    "shoulder.R": [
+      [
+        0.02,
+        0.01,
+        1.41
+      ],
+      [
+        -0.1,
+        0.02,
+        1.42
+      ]
+    ],
+    "upper_arm.R": [
+      [
+        -0.12,
+        0.02,
+        1.4
+      ],
+      [
+        -0.27,
+        -0.01,
+        1.19
+      ]
+    ],
+    "forearm.R": [
+      null,
+      [
+        -0.355,
+        -0.18,
+        1.12
+      ]
+    ],
+    "hand.R": [
+      null,
+      [
+        -0.42,
+        -0.27,
+        1.06
+      ]
+    ],
+    "breast.R": [
+      [
+        -0.05,
+        0.01,
+        1.3
+      ],
+      [
+        -0.05,
+        -0.11,
+        1.3
+      ]
+    ],
+    "pelvis.R": [
+      [
+        0.05,
+        0.01,
+        0.95
+      ],
+      [
+        -0.06,
+        -0.07,
+        1.03
+      ]
+    ],
+    "thigh.R": [
+      [
+        -0.05,
+        0.03,
+        0.93
+      ],
+      [
+        -0.08,
+        0.05,
+        0.52
+      ]
+    ],
+    "shin.R": [
+      null,
+      [
+        -0.105,
+        0.12,
+        0.13
+      ]
+    ],
+    "foot.R": [
+      null,
+      [
+        -0.12,
+        0.0,
+        0.04
+      ]
+    ],
+    "toe.R": [
+      null,
+      [
+        -0.13,
+        -0.08,
+        0.03
+      ]
+    ],
+    "heel.02.R": [
+      [
+        -0.08,
+        0.19,
+        0.0
+      ],
+      [
+        -0.17,
+        0.19,
+        0.0
+      ]
+    ]
+  },
+  "rigid": [
+    {
+      "comment": "cloak, left side panel (hangs beside the left arm): follows the hips, not the arm",
+      "bone": "DEF-spine",
+      "a": [
+        0.4,
+        0.07,
+        0.42
+      ],
+      "b": [
+        0.37,
+        0.06,
+        0.98
+      ],
+      "radius": 0.14
+    },
+    {
+      "comment": "cloak, left side panel hem (kept clear of the left boot)",
+      "bone": "DEF-spine",
+      "a": [
+        0.42,
+        0.08,
+        0.33
+      ],
+      "b": [
+        0.4,
+        0.08,
+        0.42
+      ],
+      "radius": 0.08
+    },
+    {
+      "comment": "cloak, left side panel hem, front corner",
+      "bone": "DEF-spine",
+      "a": [
+        0.36,
+        0.0,
+        0.27
+      ],
+      "b": [
+        0.42,
+        0.08,
+        0.4
+      ],
+      "radius": 0.06
+    },
+    {
+      "comment": "cloak, right side panel beside the right leg: follows the hips",
+      "bone": "DEF-spine",
+      "a": [
+        -0.25,
+        0.05,
+        0.5
+      ],
+      "b": [
+        -0.25,
+        0.05,
+        0.98
+      ],
+      "radius": 0.09
+    },
+    {
+      "comment": "front tabard between the legs: follows the hips, not one thigh",
+      "bone": "DEF-spine",
+      "a": [
+        0.05,
+        -0.1,
+        0.45
+      ],
+      "b": [
+        0.05,
+        -0.08,
+        0.88
+      ],
+      "radius": 0.06
+    },
+    {
+      "comment": "pelvis bone and belt: follows the hips",
+      "bone": "DEF-spine",
+      "a": [
+        0.0,
+        0.0,
+        0.95
+      ],
+      "b": [
+        0.1,
+        0.0,
+        0.95
+      ],
+      "radius": 0.06
+    },
+    {
+      "comment": "cloak, left shoulder drape behind the upper arm",
+      "bone": "DEF-spine.003",
+      "a": [
+        0.24,
+        0.12,
+        1.36
+      ],
+      "b": [
+        0.36,
+        0.1,
+        1.06
+      ],
+      "radius": 0.07
+    },
+    {
+      "comment": "cloak, back panel band at z 0.36: follows the hips, not legs or arms",
+      "bone": "DEF-spine",
+      "a": [
+        -0.3,
+        0.24,
+        0.36
+      ],
+      "b": [
+        0.4,
+        0.24,
+        0.36
+      ],
+      "radius": 0.07
+    },
+    {
+      "comment": "cloak, back panel band at z 0.47: follows the hips, not legs or arms",
+      "bone": "DEF-spine",
+      "a": [
+        -0.3,
+        0.23,
+        0.47
+      ],
+      "b": [
+        0.4,
+        0.23,
+        0.47
+      ],
+      "radius": 0.08
+    },
+    {
+      "comment": "cloak, back panel band at z 0.60: follows the hips, not legs or arms",
+      "bone": "DEF-spine",
+      "a": [
+        -0.3,
+        0.22,
+        0.6
+      ],
+      "b": [
+        0.4,
+        0.22,
+        0.6
+      ],
+      "radius": 0.09
+    },
+    {
+      "comment": "cloak, back panel band at z 0.75: follows the hips, not legs or arms",
+      "bone": "DEF-spine",
+      "a": [
+        -0.3,
+        0.21,
+        0.75
+      ],
+      "b": [
+        0.4,
+        0.21,
+        0.75
+      ],
+      "radius": 0.09
+    },
+    {
+      "comment": "cloak, back panel band at z 0.90: follows the hips, not legs or arms",
+      "bone": "DEF-spine",
+      "a": [
+        -0.3,
+        0.2,
+        0.9
+      ],
+      "b": [
+        0.4,
+        0.2,
+        0.9
+      ],
+      "radius": 0.09
+    },
+    {
+      "comment": "cloak, back panel band at z 1.05: follows the torso, not legs or arms",
+      "bone": "DEF-spine.002",
+      "a": [
+        -0.3,
+        0.18,
+        1.05
+      ],
+      "b": [
+        0.4,
+        0.18,
+        1.05
+      ],
+      "radius": 0.09
+    },
+    {
+      "comment": "torso sides and cloak under the armpits: follow the torso, not the arms",
+      "bone": "DEF-spine.002",
+      "a": [
+        -0.18,
+        0.1,
+        1.12
+      ],
+      "b": [
+        0.26,
+        0.1,
+        1.12
+      ],
+      "radius": 0.07
+    },
+    {
+      "comment": "cloak, upper back over the shoulder blades: follows the chest",
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.15,
+        0.13,
+        1.25
+      ],
+      "b": [
+        0.22,
+        0.13,
+        1.25
+      ],
+      "radius": 0.1
+    },
+    {
+      "comment": "staff foot (gnarled shaft bottom) follows the right hand rigidly; centre and radius chosen so the right toe stays out",
+      "bone": "DEF-hand.R",
+      "a": [
+        -0.295,
+        0.0,
+        0.0
+      ],
+      "b": [
+        -0.34,
+        -0.13,
+        0.45
+      ],
+      "radius": 0.05
+    },
+    {
+      "comment": "staff foot, knot facing the right toe",
+      "bone": "DEF-hand.R",
+      "a": [
+        -0.26,
+        -0.045,
+        0.09
+      ],
+      "b": [
+        -0.28,
+        -0.06,
+        0.16
+      ],
+      "radius": 0.03
+    },
+    {
+      "comment": "staff shaft up to the grip, with the gripping fingers",
+      "bone": "DEF-hand.R",
+      "a": [
+        -0.34,
+        -0.13,
+        0.45
+      ],
+      "b": [
+        -0.42,
+        -0.29,
+        1.2
+      ],
+      "radius": 0.09
+    },
+    {
+      "comment": "staff head: horned skull and violet crystal",
+      "bone": "DEF-hand.R",
+      "a": [
+        -0.45,
+        -0.33,
+        1.2
+      ],
+      "b": [
+        -0.46,
+        -0.35,
+        1.62
+      ],
+      "radius": 0.15
+    }
+  ],
+  "voxel": 0.011,
+  "anim": {
+    "hunch": 8,
+    "attack": "cast"
+  }
+}
