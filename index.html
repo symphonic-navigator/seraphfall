@@ -40,11 +40,27 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
   <svg class="wing" viewBox="0 0 400 90" aria-hidden="true"><g fill="none" stroke="#f2c048" stroke-width="3" stroke-linecap="round"><circle cx="200" cy="40" r="22" stroke-width="4"/><path d="M175 50 C130 20 70 20 10 60 M178 58 C130 40 80 45 40 75 M180 66 C140 58 110 66 80 85"/><path d="M225 50 C270 20 330 20 390 60 M222 58 C270 40 320 45 360 75 M220 66 C260 58 290 66 320 85"/></g></svg>
   <h1>Seraphfall</h1>
   <p class="sub">Descend eight depths — from a moonless wood and the roots beneath it, through forgotten cellars and the burning deep, into a heaven that hell has corrupted. Cleanse it. Face the Fallen Archon.</p>
-  <div class="press">Press <span data-glyph="confirm" class="glyph g-attack">A</span> to begin</div>
+  <div id="titleMenu" class="titleMenu"></div>
   <div class="credits">A Tidesson Communications prototype · Music generated with ElevenLabs · Best with a gamepad</div>
 </div>
 
 <style>
+.titleMenu{display:flex;flex-direction:column;gap:6px;width:min(420px,90vw)}
+.titleMenu .opt{font-size:22px;color:var(--gold);background:#00000055}
+.titleMenu .opt small,.sslot small{display:block;font-family:inherit;font-weight:400;font-size:14px;opacity:.8;margin-top:2px}
+#slots{background:linear-gradient(180deg,#120c24ee,#1a0a12ee)}
+#slots .menu{width:min(640px,100%)}
+#slots h2{color:var(--gold2);margin-bottom:4px}
+#slotList{display:flex;flex-direction:column;gap:8px;margin:14px 0}
+.sslot{display:flex;align-items:center;gap:14px;text-align:left;border:1px solid #ffffff22;border-left:4px solid var(--c,#ffffff33)}
+.sslot .n{font-size:24px;color:var(--gold);width:28px;text-align:center}
+.sslot>div{flex:1}
+.sslot.empty{opacity:.65}.sslot.empty.sel{opacity:1}
+.sslot .del{opacity:.45;font-size:18px;padding:4px 8px;border-radius:6px}.sslot .del:hover{opacity:1;background:#ff5a3a44}
+.sslot.armed{border-color:#ff5a3a;background:#ff5a3a1a}.sslot .warn{color:#ff9a7a}
+#slotNote{color:#ffb070;margin-top:6px}
+#slots .hint{font-size:14px;opacity:.75}
+#slotsBack{cursor:pointer;text-decoration:underline}
 #classSel{background:linear-gradient(180deg,#120c24ee,#1a0a12ee)}
 #classSel h2{font-size:clamp(28px,4vw,44px);color:var(--gold2);margin-bottom:6px}
 #classSel .hint{opacity:.75;margin-bottom:26px}
@@ -67,6 +83,16 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
 #classSel{overflow-y:auto}
 @media(max-width:760px){.clsrow{grid-template-columns:minmax(0,1fr)}.cls.sel{transform:none}}
 </style>
+<div id="slots" class="screen">
+  <div class="menu">
+    <h2>Save slots</h2>
+    <div class="muted">Each slot holds one run, saved as you play. Death or victory ends it.</div>
+    <div id="slotNote"></div>
+    <div id="slotList"></div>
+    <div class="hint"><span data-glyph="confirm" class="glyph g-attack">A</span> play · <span data-glyph="discard" class="glyph g-bow">X</span> abandon run · <span id="slotsBack"><span data-glyph="back" class="glyph g-dodge">B</span> back</span></div>
+  </div>
+</div>
+
 <div id="classSel" class="screen">
   <h2>Choose your hero</h2>
   <div class="hint">Rings and amulets of your path count toward Resonance — wear three to unlock its power.</div>
@@ -76,7 +102,7 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
     <div class="cls" data-path="bow" style="--c:#46c06a"><div class="heroes"><figure class="hero" data-hero="archer"><img src="assets/heroes/archer.jpg" alt="The Archer"><figcaption>The Archer</figcaption></figure><figure class="hero" data-hero="ranger"><img src="assets/heroes/ranger.jpg" alt="The Ranger"><figcaption>The Ranger</figcaption></figure></div><div class="emb"></div><h3>The Hunter</h3><div class="role">Bow or crossbow and quiver · ranged combat</div><ul><li>+30% bow damage</li><li>+25% bow speed, arrows pierce</li><li>Multishot and a snare trap</li><li>Resonance: triple shot</li></ul></div>
     <div class="cls" data-path="magic" style="--c:#5b8cff"><div class="heroes"><figure class="hero" data-hero="mage"><img src="assets/heroes/mage.jpg" alt="The Mage"><figcaption>The Mage</figcaption></figure><figure class="hero" data-hero="witch"><img src="assets/heroes/witch.jpg" alt="The Witch"><figcaption>The Witch</figcaption></figure></div><div class="emb"></div><h3>The Mystic</h3><div class="role">Wand and spellbook · mythic damage</div><ul><li>Spell power grows with your wand</li><li>Spellbook: Arcane Nova, 2 gem sockets</li><li>+30% mythic spell damage</li><li>+40 mana, much faster mana regen, cheaper spells</li><li>Resonance: bursts split into three more</li></ul></div>
   </div>
-  <div class="hint" style="margin-top:26px">◀ ▶ to choose · both heroes of a path play alike · <span data-glyph="confirm" class="glyph g-attack">A</span> to descend</div>
+  <div class="hint" style="margin-top:26px">◀ ▶ to choose · both heroes of a path play alike · <span data-glyph="confirm" class="glyph g-attack">A</span> to descend · <span data-glyph="back" class="glyph g-dodge">B</span> back</div>
 </div>
 
 <style>
@@ -282,6 +308,7 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 .cell.up{border-color:#46c06a99}
 .cell.dim{cursor:default;opacity:.32;filter:grayscale(1) brightness(.75);border-color:#ffffff10}
 .upb{position:absolute;left:5px;top:3px;color:#6dff8a;font-style:normal;font-size:12px;text-shadow:0 1px 2px #000}
+.cell .cnt{position:absolute;right:5px;top:3px;font-style:normal;font-size:12px;font-weight:800;color:#fff;text-shadow:0 1px 2px #000,0 0 4px #000}
 .ic.gem.leg,.sock.full.leg{background:linear-gradient(135deg,var(--c) 0 48%,#fff 48% 52%,var(--c2) 52%)}
 .ic.gem.leg{box-shadow:0 0 10px var(--c),0 0 16px var(--c2);outline:2px solid #ffd86a}
 .sock.full.leg{border-color:#ffd86a}
@@ -447,6 +474,7 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
     <div class="opt" id="optShake">Screen shake</div>
     <div class="opt">Compendium (all rules)</div>
     <div class="opt">Debug menu (F2)</div>
+    <div class="opt">Save and quit to title</div>
     <div class="opt">Abandon run</div>
     <div class="muted" style="font-size:13px;margin-top:6px">Keyboard anytime: , and . change music volume · M mutes all sound</div>
     <div class="controls">
@@ -468,7 +496,7 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
     <div id="cxHint" class="muted"></div>
   </div>
 </div>
-<div id="dead" class="screen"><h2>You have fallen</h2><div class="menu"><div class="recap" id="deadRecap"></div><div class="runstats" id="deadStats"></div><div>Press <span data-glyph="confirm" class="glyph g-attack">A</span> to begin a new descent</div></div></div>
+<div id="dead" class="screen"><h2>You have fallen</h2><div class="menu"><div class="recap" id="deadRecap"></div><div class="runstats" id="deadStats"></div><div>Press <span data-glyph="confirm" class="glyph g-attack">A</span> to begin a new descent · <span data-glyph="back" class="glyph g-dodge">B</span> title</div></div></div>
 <div id="win" class="screen"><h2>Heaven is cleansed</h2><p style="font-family:Cinzel,serif;font-size:18px;text-shadow:0 2px 6px #0008" id="winText">The Fallen Archon is no more. Light returns to the halls above.</p><div class="menu"><div class="runstats" id="winStats"></div><div class="choices" id="winChoices"></div></div></div>
 <div id="debug" class="screen" style="background:#000a"><div class="menu"><h2>Debug</h2><div id="debugList"></div><div class="muted" style="margin-top:12px;font-size:14px">F2 / B closes · ◀ ▶ picks the depth, difficulty or song</div></div></div>
 <div id="vignette"></div>
