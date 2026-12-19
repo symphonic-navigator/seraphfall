@@ -1,4 +1,4 @@
-// Combat log hooks for the Balancing Lab (js/lab.js, ADR 0033).
+// Combat log hooks for the Balancing Lab (js/lab.js, ADR 0035).
 // The game calls these from the few places where something happens in a fight (a hit lands, the hero is
 // hurt, a skill is cast, a foe dies). They do nothing unless a lab fight is recording, so the normal game
 // pays one boolean check per hook. No imports: entities.js and elites.js can use it without a cycle.

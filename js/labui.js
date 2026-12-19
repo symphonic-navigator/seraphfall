@@ -1,4 +1,4 @@
-// The Balancing Lab's editor (ADR 0033): characters on the left, the situation with its arena map in the
+// The Balancing Lab's editor (ADR 0035): characters on the left, the situation with its arena map in the
 // middle, the selected foe, elite templates and the last result on the right. The fight logic lives in lab.js;
 // this file is only the screen around it. Mouse and keyboard; the editor is a tool, not a game menu.
 import { G } from './state.js';

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Balancing Lab runner (ADR 0033): plays saved lab fights headless in Chromium (Playwright) through
+// Balancing Lab runner (ADR 0035): plays saved lab fights headless in Chromium (Playwright) through
 // window.__lab, writes their combat logs and compares them with earlier runs.
 //
 //   node tools/lab/run.mjs                              every scenario in tools/lab/scenarios/
