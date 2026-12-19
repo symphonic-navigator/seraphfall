@@ -280,8 +280,10 @@ export function updatePlayer(dt) {
       sfx('bow');
     }
     // ---- Multishot (the Hunter's X): a fan of weaker arrows; Resonance adds two more
-    if (archer && In.pressed.bow && (p.multiCd || 0) <= 0 && p.atkT <= 0) {
+    if (archer && In.pressed.bow && (p.multiCd || 0) <= 0 && p.atkT <= 0 && p.mana < Math.round(PLAYER.multishot.cost * s.costMul)) { sfx('nomana'); toast('Not enough mana'); }
+    else if (archer && In.pressed.bow && (p.multiCd || 0) <= 0 && p.atkT <= 0) {
       const ms = PLAYER.multishot, a = aimAt(12, 1.0), n = ms.arrows + (s.resonant ? 2 : 0);
+      p.mana -= Math.round(ms.cost * s.costMul);
       p.face = a;
       for (let i = 0; i < n; i++) fireArrow(a + (i - (n - 1) / 2) * (ms.spread * 2 / (ms.arrows - 1)) * (n > ms.arrows ? 0.75 : 1), 'main', ms.dmg);
       p.multiCd = ms.cd / s.atkSpd.main; p.bowShow = 0.35;
