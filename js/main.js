@@ -4,9 +4,10 @@ import { G } from './state.js';
 import { animateBleed } from './bleed.js';
 import { initBackdrop, resizeBackdrop, updateBackdrop, forceShadow } from './backdrop.js';
 import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN, LEVEL_CHOICES, makeWeapon, makeArmor, makeJewel, makeGem, makeLegendaryGem, DIFFICULTIES, RUN, unlockedTier, unlockTier, lootLevel, HERO_ORDER, heroName } from './data.js';
-import { generate, buildLevel, computeFlow, roomAt, W, H } from './dungeon.js';
+import { generate, buildLevel, computeFlow, roomAt, W, H, makeCrate, makeBarrel } from './dungeon.js';
 import { forgetSurface } from './textures.js';
 import { updateBranches } from './branches.js';
+import { updateBreakables, registerBreakable } from './breakables.js';
 import { updateElites, makeElite } from './elites.js';
 import { loadAssets } from './assets.js';
 import { loadRigs } from './rigged.js';
@@ -521,6 +522,7 @@ function updatePlay(dt) {
   updateProjs(gdt);
   updatePickups(gdt);
   updateChests(gdt);
+  updateBreakables(gdt);
   updateDoors(gdt);
   updateBranches(gdt);
   updateElites(gdt);
@@ -690,6 +692,15 @@ window.__dbg = {
   sky: (kind = 'wing') => forceShadow(kind), // hell: summon a giant shadow ('chain' | 'wing')
   // a rigged skeleton (rigged.js) next to the player; passive = it stands still for a look
   skeleton: (passive = false) => { const p = G.player.pos; const room = G.map.rooms[roomAt(p.x, p.z)] || null; const e = spawnEnemy('warrior', p.x + 2.5, p.z, room, 'cellar', G.level); e.active = !passive; if (passive) e.leash = 0.01; return e; },
+  // a ring of crates and barrels around the player to smash (breakables.js)
+  crates: (n = 6) => {
+    const p = G.player.pos;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2, x = p.x + Math.sin(a) * 2.2, z = p.z + Math.cos(a) * 2.2, kind = i % 2 ? 'barrel' : 'crate';
+      const m = kind === 'crate' ? makeCrate(x - 0.45, z - 0.45) : makeBarrel(x - 0.4, z - 0.4);
+      G.levelGroup.add(m); registerBreakable(G.built.breakables ||= [], kind, m, m.position.x, m.position.z);
+    }
+  },
   secrets: () => (G.map.cracks || []).map((c) => ({ x: c.tiles[0][0], z: c.tiles[0][1], broken: c.broken, room: c.room })),
   branches: () => G.map.rooms.filter((r) => r.branch).map((r) => ({ id: r.id, kind: r.branch, x: r.cx, z: r.cy })),
   // model showcase: a chest and one of every pickup around the player, none collected until you walk off

@@ -16,6 +16,7 @@ import { makeArchonModel, animateArchon, fallArchon, mendArchon } from './archon
 import { getModel, getTinted } from './assets.js';
 import { dmgNum, toast, onInventoryChanged, showBanner } from './ui.js';
 import { hitCracksArc, hitCracksAt } from './branches.js';
+import { hitBreakablesArc, hitBreakablesAt } from './breakables.js';
 import { spawnElites, onEliteDeath } from './elites.js';
 import { hitstop, shake, camKick, onEnemyHit, squashEnemy, killBurst, dropGrade, dropFx, updateDropFx, dropLanded, FEEL } from './juice.js';
 import { startGlide, updateGlide, updateAfterimages, GLIDE } from './glide.js';
@@ -326,6 +327,7 @@ function swordHit() {
     hitEnemy(e, base, 'main', { kb: (p.combo === 2 ? 9 : 4.5) * (axe ? 1.4 : 1), fromX: p.pos.x, fromZ: p.pos.z });
   }
   hitCracksArc(p.pos.x, p.pos.z, p.face, range, PLAYER.swordArc, p.combo === 2 ? 2 : 1);
+  hitBreakablesArc(p.pos.x, p.pos.z, p.face, range, PLAYER.swordArc, p.combo === 2 || axe ? 2 : 1);
   if (hits) {
     const fin = p.combo === 2;
     hitstop((fin ? FEEL.stopFinisher : FEEL.stopHit) * (axe ? FEEL.stopAxe : 1));
@@ -356,6 +358,7 @@ function arcaneNova() {
     if (e.dead) continue;
     if (Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) <= R + e.r) dealt += damageEnemy(e, dmg, 'myth', { kb: 9, fromX: p.pos.x, fromZ: p.pos.z });
   }
+  hitBreakablesAt(p.pos.x, p.pos.z, R, 2);
   if (s.lifesteal.spell > 0 && dealt > 0) p.hp = Math.min(s.maxHp, p.hp + dealt * s.lifesteal.spell);
 }
 
@@ -894,6 +897,7 @@ function explodeBurst(pr) {
   sfx('burst'); G.shake = Math.max(G.shake, 0.2);
   makeNoise(pr.mesh.position.x, pr.mesh.position.z, 8);
   if (!pr.mini) hitCracksAt(pr.mesh.position.x, pr.mesh.position.z, 0.6, 3);
+  hitBreakablesAt(pr.mesh.position.x, pr.mesh.position.z, R, pr.mini ? 1 : 2);
   let dealt = 0;
   for (const e of G.enemies) {
     if (e.dead) continue;
@@ -932,6 +936,10 @@ export function updateProjs(dt) {
     if (pr.kind === 'burst' && Math.random() < 0.6) spawnParticles(nx, 0.85, nz, 1, [0xc35cff, 0xff9aff], { speed: 0.5, up: 0.5, grav: 0, life: 0.3, size: 0.1 });
     if (pr.kind === 'bolt' || pr.kind === 'orb' || pr.kind === 'wandbolt') pr.mesh.rotation.y += dt * 8;
     if (pr.kind === 'wandbolt' && Math.random() < 0.5) spawnParticles(nx, 0.85, nz, 1, [0xb88aff, 0xffffff], { speed: 0.4, up: 0.3, grav: 0, life: 0.25, size: 0.08 });
+    // player shots splinter crates and barrels; arrows and bolts stop in the wood, waves cut through
+    if (!dead && pr.owner === 'p' && hitBreakablesAt(nx, nz, pr.r, 1, nx - pr.vx, nz - pr.vz) && pr.kind !== 'wave') {
+      dead = true; if (pr.kind === 'arrow') sfx('arrowHit');
+    }
     if (!dead) {
       if (pr.owner === 'p') {
         for (const e of G.enemies) {

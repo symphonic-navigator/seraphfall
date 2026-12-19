@@ -103,11 +103,13 @@ const SAMPLE_KEYS = ['swing', 'swing3', 'hit', 'hitMyth', 'bow', 'arrowHit', 'sp
   // upgrade signals: a drop that beats what you wear
   'upgrade',
   // ghost glide (wraiths, Blinking elites)
-  'ghostFlicker', 'ghostGlide'];
+  'ghostFlicker', 'ghostGlide',
+  // breakable crates / barrels and the magic dust they sometimes hold
+  'woodHit', 'woodBreak', 'dustChime'];
 // per-key gain so frequent sounds don't dominate
 const SAMPLE_GAIN = {
   hit: 0.55, hitMyth: 0.5, pickup: 0.45, arrowHit: 0.5, swing: 0.7, swing3: 0.85, bow: 0.65, enemyShoot: 0.45,
-  ghostFlicker: 0.45, ghostGlide: 0.55,
+  ghostFlicker: 0.45, ghostGlide: 0.55, woodHit: 0.6, woodBreak: 0.7, dustChime: 0.55,
   killBurst: 0.6, hitHeavy: 0.7, itemLand: 0.45, lootRare: 0.8, lootEpic: 1.0, upgrade: 0.85,
   bossShot: 0.35, thanks: 1.4, scream: 0.9, crawl: 0.8, dodge: 0.6, enemyDie: 0.6, loot: 0.6, hurt: 0.8, slam: 0.9, burst: 0.8, spell: 0.7,
 };
@@ -156,6 +158,9 @@ export function sfx(name) {
     case 'enemyShoot': tone('triangle', 700, 300, 0.18, 0.1); break;
     case 'slam': tone('sine', 90, 30, 0.5, 0.55); hiss(400, 0.5, 0.5, 0.5, 'lowpass', 0, 80); break;
     case 'pickup': tone('sine', 880, 1320, 0.12, 0.15); break;
+    case 'woodHit': tone('triangle', 150, 90, 0.09, 0.3); hiss(900, 1.2, 0.08, 0.35, 'bandpass'); break;
+    case 'woodBreak': tone('triangle', 130, 55, 0.22, 0.35); hiss(1400, 0.9, 0.25, 0.5, 'bandpass', 0, 500); hiss(3200, 2, 0.12, 0.25, 'highpass', 0.05); tone('square', 240, 90, 0.06, 0.12, 0.08); break;
+    case 'dustChime': [1175, 1568, 2093, 2637].forEach((f, i) => tone('sine', f, f * 1.004, 0.5, 0.07, i * 0.05)); break;
     case 'loot': [660, 880, 1320].forEach((f, i) => tone('triangle', f, f, 0.18, 0.12, i * 0.07)); break;
     case 'key': [784, 988, 1175, 1568].forEach((f, i) => tone('triangle', f, f, 0.25, 0.14, i * 0.08)); break;
     case 'door': tone('sawtooth', 70, 50, 0.9, 0.25); hiss(300, 0.5, 0.9, 0.25, 'lowpass'); break;
