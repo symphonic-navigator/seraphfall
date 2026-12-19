@@ -35,7 +35,7 @@ const dirAngle = (x, z) => Math.atan2(x, z);
 // ================================================================ player
 export function createPlayer(path, hero = null) {
   // the rigged hero when its model is loaded, else the procedural one (swapped out once it arrives)
-  const model = hero && heroReady(hero) ? makeRiggedHero(hero) : makeHero(path);
+  const model = hero && heroReady(hero) ? makeRiggedHero(hero) : makeHero(path, hero);
   const p = {
     path, hero, pos: new THREE.Vector3(), r: 0.38, face: 0, model,
     eq: {
@@ -1038,12 +1038,34 @@ const gemGeo = new THREE.OctahedronGeometry(0.22);
 // Generated item models: [name, largest dimension, lift]. Centred on the hover point.
 const PICKUP_MODELS = {
   hp: ['potion_hp', 0.55], mana: ['potion_mana', 0.55], key: ['key', 0.75],
-  sword: ['sword', 1.1], bow: ['bow', 1.0], armor: ['armor', 0.8], ring: ['ring', 0.5], amulet: ['amulet', 0.6], gem: ['gem', 0.45],
+  armor: ['armor', 0.8], ring: ['ring', 0.5], amulet: ['amulet', 0.6], gem: ['gem', 0.45],
 };
 function centred(m) { if (m) m.position.y = -m.userData.dims.y / 2; return m; }
 function keyModel(size) { const m = getModel('key', size); if (!m) return null; const g = new THREE.Group(); g.add(centred(m)); return g; }
+// Weapons and off hands drop as the heroes' gear models (assets/models/gear_*): stood upright, a little
+// tilted, centred, `[largest dimension, lies along z]` (z: the gear frame's working end, turned up).
+const GEAR_PICKUPS = {
+  sword: [1.0, true], axe: [0.85, true], wand: [0.65, true], crossbow: [0.85, true],
+  bow: [1.0, false], quiver: [0.75, false], tome: [0.5, false], shield: [0.75, false],
+};
+const _gb = new THREE.Box3(), _gs = new THREE.Vector3(), _gc = new THREE.Vector3();
+function gearPickup(k) {
+  const m = getModel(k === 'shield' ? 'gear_shield_warrior' : `gear_${k}`, 1);
+  if (!m) return null;
+  const [size, long] = GEAR_PICKUPS[k];
+  const tilt = new THREE.Group(); tilt.add(m);
+  if (long) m.rotation.x = -Math.PI / 2;
+  tilt.rotation.z = 0.35;
+  const g = new THREE.Group(); g.add(tilt);
+  g.updateMatrixWorld(true);
+  _gb.setFromObject(tilt); _gb.getSize(_gs); _gb.getCenter(_gc);
+  const k2 = size / Math.max(_gs.x, _gs.y, _gs.z);
+  tilt.scale.setScalar(k2); tilt.position.copy(_gc).multiplyScalar(-k2);
+  return g;
+}
 function pickupModel(kind, item) {
   const k = kind === 'item' ? item.kind : kind;
+  if (GEAR_PICKUPS[k]) return gearPickup(k);
   const spec = PICKUP_MODELS[k];
   if (!spec) return null;
   if (k === 'gem' && item.gem2) {

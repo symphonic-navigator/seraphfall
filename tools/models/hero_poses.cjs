@@ -1,9 +1,9 @@
 const { chromium } = require('playwright');
 // Close-up pose sheet of a rigged hero in the running game (needs `python3 -m http.server 8123` in the repo).
-//   node tools/models/hero_poses.cjs <hero id> <out dir> [main weapon kind]   -> <out dir>/NN.png, one per pose
+//   node tools/models/hero_poses.cjs <hero id> <out dir> [main weapon kind] [off hand kind]   -> <out dir>/NN.png, one per pose
 //   then: ffmpeg -pattern_type glob -i '<out dir>/*.png' -vf tile=6x3 -frames:v 1 sheet.png
 const hero = process.argv[2] || 'warrior', out = process.argv[3] || '/tmp/hero-poses';
-const main = process.argv[4] || null;
+const main = process.argv[4] || null, off = process.argv[5] || null;
 (async () => {
   const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
   const pg = await b.newPage({ viewport: { width: 600, height: 600 } });
@@ -16,8 +16,9 @@ const main = process.argv[4] || null;
   await pg.evaluate((h) => { const el = document.querySelector(`.hero[data-hero="${h}"]`); el.click(); el.click(); }, hero);
   await pg.waitForFunction(() => window.__G.player && window.__G.player.model.rig, null, { timeout: 60000 });
   await pg.waitForTimeout(800);
-  if (main) await pg.evaluate((k) => { const p = window.__G.player; p.eq.main.kind = k; p.model.setWeapons(k, p.eq.off.kind); }, main);
-  const shots = [['idle', 0.5, 0], ['idle', 0.5, 1.2], ['run', 0.2, 0], ['slash1', 0.1, 0], ['slash1', 0.24, 0], ['slash2', 0.1, 0], ['slash2', 0.24, 0], ['slash3', 0.17, 0], ['slash3', 0.3, 0], ['shoot', 0.14, 1.2], ['aim', 0.12, 1.2], ['throw', 0.1, 0.9], ['throw', 0.2, 0.9], ['nova', 0.14, 0], ['nova', 0.3, 0], ['heal', 0.3, 0], ['hit', 0.1, 0], ['death', 1.2, 1.2]];
+  await pg.evaluate(([k, o]) => { const p = window.__G.player; if (k) p.eq.main.kind = k; if (o) p.eq.off.kind = o; p.model.setWeapons(p.eq.main.kind, p.eq.off.kind); }, [main, off]);
+  // SHOTS='[["shoot",0.14,0],...]' renders only those poses ([clip, time, facing])
+  const shots = process.env.SHOTS ? JSON.parse(process.env.SHOTS) : [['idle', 0.5, 0], ['idle', 0.5, 1.2], ['run', 0.2, 0], ['slash1', 0.1, 0], ['slash1', 0.24, 0], ['slash2', 0.1, 0], ['slash2', 0.24, 0], ['slash3', 0.17, 0], ['slash3', 0.3, 0], ['shoot', 0.14, 1.2], ['aim', 0.12, 1.2], ['throw', 0.1, 0.9], ['throw', 0.2, 0.9], ['nova', 0.14, 0], ['nova', 0.3, 0], ['heal', 0.3, 0], ['hit', 0.1, 0], ['death', 1.2, 1.2]];
   const imgs = [];
   for (const [n, t, face] of shots) {
     await pg.evaluate(([n, t, face]) => {

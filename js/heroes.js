@@ -95,7 +95,7 @@ export function makeRiggedHero(id) {
   body.add(inst);
   const handR = findBone(inst, /hand\.?R$/), handL = findBone(inst, /hand\.?L$/), chest = findBone(inst, /spine\.?003$/);
   const head = findBone(inst, /spine\.?006$/);
-  const gear = makeHeroGear();
+  const gear = makeHeroGear(id);
   const H = cfg.height;
   const mixer = new THREE.AnimationMixer(inst);
   const actions = {};
@@ -106,18 +106,24 @@ export function makeRiggedHero(id) {
     actions[n] = a;
   }
   // grips are measured in the poses that use them: the sword in the idle stance, the bow at full draw
-  const pose = (clip, time) => { mixer.stopAllAction(); const a = mixer.clipAction(clip); a.reset().play(); a.time = time; a.weight = 1; mixer.update(0); inst.updateMatrixWorld(true); a.stop(); };
+  // (no stop() at the end: stopping restores the rest pose, and the grips would be measured in that)
+  const pose = (clip, time) => { mixer.stopAllAction(); const a = mixer.clipAction(clip); a.reset().play(); a.time = time; a.weight = 1; mixer.update(0); inst.updateMatrixWorld(true); };
   const gripAt = (bone) => { g.updateMatrixWorld(true); const v = new THREE.Vector3(0, 0.08, 0).applyMatrix4(bone.matrixWorld); return g.worldToLocal(v); };
   pose(t.clips.idle, 0);
   // the weapon hand: blade forward, tipped down a little
   socket(handR, gear.sword, g, gripAt(handR), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.55, 0, 0)), 1.15);
   gear.orb.position.set(0, 0.12, 0); handL.add(gear.orb); gear.orb.scale.setScalar(0.16 / t.k);
   pose(t.clips.shoot, 4.2 / FPS);
-  // the bow: limbs up and down, bulging forward, its grip in the left fist
-  const bowRot = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, -Math.PI / 2, 0, 'XYZ'));
-  const bowGrip = gripAt(handL).add(new THREE.Vector3(0, 0, -0.42 * 1.15));
-  socket(handL, gear.bow, g, bowGrip, bowRot, 1.15);
+  // the bow: limbs up and down, bulging forward (the gear's bow frame already is the model's), grip in the left fist
+  socket(handL, gear.bow, g, gripAt(handL), new THREE.Quaternion(), 1.15);
   pose(t.clips.idle, 0);
+  // the shield on the left fist, its face turned out to the hero's left and a little forward
+  {
+    const at = gripAt(handL), side = Math.sign(at.x) || 1;
+    const face = new THREE.Vector3(side * 0.85, 0, 0.5).normalize(), up = new THREE.Vector3(0, 1, 0);
+    const rot = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(up.clone().cross(face), up, face));
+    socket(handL, gear.shield, g, at.add(face.clone().multiplyScalar(0.07)), rot, 1.0);
+  }
   // quiver across the back, fletchings over the right shoulder (unless the mesh has its own)
   if (cfg.quiverBaked) gear.quiver.scale.setScalar(0);
   else socket(chest, gear.quiver, g, new THREE.Vector3(-0.12, 0.7 * H, -0.24), new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.15, 0, -0.45)), 1.15);
@@ -136,7 +142,7 @@ export function makeRiggedHero(id) {
   actions.idle.setEffectiveWeight(1);
   const rig = { id, cfg, mixer, actions, w: { idle: 1 }, act: null, actEnd: 0, seq: 0, hurt: 0, dead: false, head, tome: tomeHolder, t: Math.random() * 10 };
   const arm = new THREE.Object3D(), cape = new THREE.Object3D(); // the procedural hero animates these; here they do nothing
-  return { group: g, body, arm, cape, sword: gear.sword, bow: gear.bow, orb: gear.orb, setWeapons: gear.setWeapons, rig };
+  return { group: g, body, arm, cape, sword: gear.sword, bow: gear.bow, orb: gear.orb, shield: gear.shield, setWeapons: gear.setWeapons, rig };
 }
 
 // ---------------------------------------------------------------- per frame
