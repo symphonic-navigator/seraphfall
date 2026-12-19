@@ -145,6 +145,17 @@ def build(rig, cfg):
            'upper_arm_fk.L': [('X', 20)], 'head': [('X', 10)],
            'thigh_fk.L': [('X', -30)], 'shin_fk.L': [('X', 28)], 'thigh_fk.R': [('X', 16)],
            'torso': [('loc', (0, -0.12, -0.08))]}
+    if cfg.get('attack', 'chop') == 'cast':
+        # ---- cast: the left (free) hand draws back over the shoulder and thrusts the spell forward;
+        # the projectile leaves on ATTACK_HIT. The right hand (staff, sceptre) lifts along.
+        wind = {'upper_arm_fk.L': [('X', -105), ('Y', 18)], 'forearm_fk.L': [('X', -85)], 'hand_fk.L': [('X', -25)],
+                'upper_arm_fk.R': [('X', -34)], 'forearm_fk.R': [('X', -20)],
+                'chest': [('X', -12), ('Z', 16)], 'hips': [('Z', -6)], 'head': [('X', -8)],
+                'thigh_fk.L': [('X', 10)], 'thigh_fk.R': [('X', -8)]}
+        hit = {'upper_arm_fk.L': [('X', -82), ('Y', 4)], 'forearm_fk.L': [('X', -4)], 'hand_fk.L': [('X', 18)],
+               'upper_arm_fk.R': [('X', -12)], 'chest': [('X', 18), ('Z', -12)], 'hips': [('Z', 5)],
+               'head': [('X', 8)], 'thigh_fk.L': [('X', -22)], 'shin_fk.L': [('X', 18)], 'thigh_fk.R': [('X', 10)],
+               'torso': [('loc', (0, -0.08, -0.04))]}
     clip('attack', [(0, {}), (10, wind), (ATTACK_HIT - 2, wind), (ATTACK_HIT, merge(hit, {'chest': [('X', -8)]})),
                     (ATTACK_HIT + 2, hit), (ATTACK_HIT + 8, merge(hit, {'chest': [('X', -6)]})), (30, {})])
 

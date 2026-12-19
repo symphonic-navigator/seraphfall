@@ -1,0 +1,267 @@
+{
+  "name": "oracle_heaven",
+  "comment": "Heaven Heretic Oracle (caster archetype): blindfolded priest in tattered white and magenta robes with a tall gold mitre and a gold sceptre in the right hand. Landmarks in metres after normalisation: height 2.1 including the mitre (body to the crown of the head about 1.85), feet on z=0, facing -Y, character's left = +X. Only the left side is given; the right side is mirrored. The mesh stands in a staggered stance (left foot forward at y~-0.05, right foot back at y~0.27), so the leg bones sit on the average y. Tripo dropped the floating orb of the concept, so there is no orb rigid part; both forearms point forward (hands at y~-0.3).",
+  "source": {
+    "concept": "Higgsfield seedream_5_5 job fc1d2830-ca34-428e-9a06-4099825d301b (oracle_heaven_concept.jpg)",
+    "mesh": "Higgsfield tripo_h3_1_image_to_3d job ac14a873-a8c6-4a97-9871-63cf4e539215, face_limit 20000, texture_quality detailed",
+    "cost_credits": 13.5
+  },
+  "import_rotate_z": -90,
+  "height": 2.1,
+  "bones": {
+    "spine": [
+      [
+        0,
+        0.06,
+        0.95
+      ],
+      [
+        0,
+        0.06,
+        1.07
+      ]
+    ],
+    "spine.001": [
+      null,
+      [
+        0,
+        0.06,
+        1.2
+      ]
+    ],
+    "spine.002": [
+      null,
+      [
+        0,
+        0.07,
+        1.33
+      ]
+    ],
+    "spine.003": [
+      null,
+      [
+        0,
+        0.08,
+        1.46
+      ]
+    ],
+    "spine.004": [
+      null,
+      [
+        0.01,
+        0.08,
+        1.54
+      ]
+    ],
+    "spine.005": [
+      null,
+      [
+        0.03,
+        0.08,
+        1.61
+      ]
+    ],
+    "spine.006": [
+      null,
+      [
+        0.04,
+        0.07,
+        1.86
+      ]
+    ],
+    "shoulder.L": [
+      [
+        0.04,
+        0.07,
+        1.47
+      ],
+      [
+        0.17,
+        0.07,
+        1.47
+      ]
+    ],
+    "upper_arm.L": [
+      [
+        0.2,
+        0.07,
+        1.44
+      ],
+      [
+        0.36,
+        0.03,
+        1.16
+      ]
+    ],
+    "forearm.L": [
+      null,
+      [
+        0.47,
+        -0.17,
+        1.23
+      ]
+    ],
+    "hand.L": [
+      null,
+      [
+        0.61,
+        -0.35,
+        1.27
+      ]
+    ],
+    "breast.L": [
+      [
+        0.1,
+        -0.03,
+        1.33
+      ],
+      [
+        0.1,
+        -0.14,
+        1.33
+      ]
+    ],
+    "pelvis.L": [
+      [
+        0,
+        0.06,
+        0.95
+      ],
+      [
+        0.11,
+        -0.02,
+        1.03
+      ]
+    ],
+    "thigh.L": [
+      [
+        0.11,
+        0.08,
+        0.92
+      ],
+      [
+        0.19,
+        0.1,
+        0.5
+      ]
+    ],
+    "shin.L": [
+      null,
+      [
+        0.23,
+        0.12,
+        0.1
+      ]
+    ],
+    "foot.L": [
+      null,
+      [
+        0.25,
+        0.0,
+        0.03
+      ]
+    ],
+    "toe.L": [
+      null,
+      [
+        0.26,
+        -0.1,
+        0.02
+      ]
+    ],
+    "heel.02.L": [
+      [
+        0.19,
+        0.19,
+        0.0
+      ],
+      [
+        0.3,
+        0.19,
+        0.0
+      ]
+    ]
+  },
+  "rigid": [
+    {
+      "comment": "gold sceptre shaft (butt to below the eye head) with the gripping fingers, rigid on the right hand",
+      "bone": "DEF-hand.R",
+      "a": [
+        -0.42,
+        -0.155,
+        0.94
+      ],
+      "b": [
+        -0.55,
+        -0.28,
+        1.45
+      ],
+      "radius": 0.055
+    },
+    {
+      "comment": "the sceptre's spiked eye head",
+      "bone": "DEF-hand.R",
+      "a": [
+        -0.55,
+        -0.28,
+        1.45
+      ],
+      "b": [
+        -0.58,
+        -0.31,
+        1.6
+      ],
+      "radius": 0.1
+    },
+    {
+      "comment": "the tall gold mitre, rigid on the head",
+      "bone": "DEF-spine.006",
+      "a": [
+        0.05,
+        0.08,
+        1.8
+      ],
+      "b": [
+        0.04,
+        0.0,
+        2.08
+      ],
+      "radius": 0.16
+    },
+    {
+      "comment": "the tips of the left wide sleeve (hanging to the knees) follow the lower upper arm rigidly: heat weights mixed them with the shin and tore them; bound to the forearm (or the whole sleeve) they flew up like a flag in the cast",
+      "bone": "DEF-upper_arm.L.001",
+      "a": [
+        0.44,
+        -0.03,
+        0.45
+      ],
+      "b": [
+        0.44,
+        -0.03,
+        0.68
+      ],
+      "radius": 0.11
+    },
+    {
+      "comment": "the tips of the right wide sleeve (hangs further in and back than the left), same",
+      "bone": "DEF-upper_arm.R.001",
+      "a": [
+        -0.37,
+        -0.02,
+        0.45
+      ],
+      "b": [
+        -0.38,
+        -0.02,
+        0.68
+      ],
+      "radius": 0.11
+    }
+  ],
+  "voxel": 0.012,
+  "anim": {
+    "hunch": 10,
+    "attack": "cast"
+  }
+}

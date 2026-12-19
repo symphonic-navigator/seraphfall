@@ -26,6 +26,81 @@ export function parseGlb(loader, bin) {
   });
 }
 
+// Solid wood inside a chest (faces tools/models/hollow_chest.py marks "chest_wood", UVs in model
+// units): a tileable canvas of planks with grain, dark seams and nail heads, tinted per biome.
+let plankTex = null;
+function chestPlanks() {
+  if (plankTex) return plankTex;
+  const S = 256, c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d');
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const planks = 5, h = S / planks;
+  for (let i = 0; i < planks; i++) {
+    const y = i * h, l = 118 + rnd() * 36;
+    g.fillStyle = `rgb(${l},${l * 0.68 | 0},${l * 0.42 | 0})`; g.fillRect(0, y, S, h);
+    // grain: long wavy streaks along the board
+    for (let k = 0; k < 14; k++) {
+      const gy = y + 3 + rnd() * (h - 6), a = 0.08 + rnd() * 0.14, ph = rnd() * 6, amp = 0.6 + rnd() * 1.6;
+      g.strokeStyle = `rgba(60,30,12,${a})`; g.lineWidth = 0.8 + rnd() * 1.4; g.beginPath();
+      for (let x = 0; x <= S; x += 8) g.lineTo(x, gy + Math.sin(x / 37 + ph) * amp);
+      g.stroke();
+    }
+    // a knot now and then
+    if (rnd() < 0.6) {
+      const kx = rnd() * S, ky = y + h * (0.3 + rnd() * 0.4);
+      g.fillStyle = 'rgba(70,36,14,0.55)'; g.beginPath(); g.ellipse(kx, ky, 7, 3.5, 0, 0, 7); g.fill();
+    }
+    // seam between boards, with a lit edge below it so the plank reads as having depth
+    g.fillStyle = 'rgba(30,14,6,0.9)'; g.fillRect(0, y, S, 2.5);
+    g.fillStyle = 'rgba(255,220,170,0.18)'; g.fillRect(0, y + 2.5, S, 1.5);
+    // butt joint and iron nails
+    const bx = (rnd() * S) | 0;
+    g.fillStyle = 'rgba(30,14,6,0.8)'; g.fillRect(bx, y, 2, h);
+    g.fillStyle = 'rgba(40,40,44,0.95)';
+    for (const nx of [bx - 7, bx + 9]) for (const ny of [y + h * 0.3, y + h * 0.7]) { g.beginPath(); g.arc(nx, ny, 2.2, 0, 7); g.fill(); }
+  }
+  plankTex = new THREE.CanvasTexture(c);
+  plankTex.wrapS = plankTex.wrapT = THREE.RepeatWrapping;
+  plankTex.repeat.set(2, 2);            // one tile = 0.5 model units, boards ~10 cm wide
+  plankTex.colorSpace = THREE.SRGBColorSpace;
+  plankTex.anisotropy = 4;
+  return plankTex;
+}
+// per biome: wood tint, metal colour and a faint metal glow
+const CHEST_LOOK = {
+  chest_cellar: { wood: 0xffffff, metal: 0x4a4a52, glow: 0 },
+  chest_hell: { wood: 0x8a5a48, metal: 0x2c2422, glow: 0x5a0e00 },
+  chest_heaven: { wood: 0xfff0dc, metal: 0xd8a848, glow: 0x3a2800 },
+};
+function chestMaterial(model, srcName, mesh) {
+  const look = CHEST_LOOK[model] || CHEST_LOOK.chest_cellar;
+  if (srcName === 'chest_wood') return cavityShade(toon(look.wood, { map: chestPlanks() }), mesh);
+  return toon(look.metal, look.glow ? { emissive: look.glow, emissiveIntensity: 0.5 } : {});
+}
+
+// Ambient occlusion for the cavity: point lights can't shade a hole this small (and the hero's own
+// light has no shadow), so the wood darkens with depth. Base: darker towards the floor of the box.
+// Lid: darker up into the vault. Measured in the chest's rest pose, so the opening lid keeps it.
+function cavityShade(mat, mesh) {
+  let lid = false; for (let o = mesh; o; o = o.parent) if (o.name === 'lid') lid = true;
+  const box = new THREE.Box3().setFromObject(mesh);
+  const u = { uToRoot: { value: mesh.matrixWorld.clone() }, uAoY: { value: new THREE.Vector2(box.min.y, box.max.y) } };
+  mat.onBeforeCompile = (sh) => {
+    THREE.Material.prototype.onBeforeCompile(sh); // visibility uniforms (lighting.js)
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform mat4 uToRoot; uniform vec2 uAoY; varying float vAo;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        { float h = clamp(((uToRoot * vec4(position, 1.0)).y - uAoY.x) / max(1e-4, uAoY.y - uAoY.x), 0.0, 1.0);
+          vAo = ${lid ? 'mix(1.0, 0.35, smoothstep(0.0, 1.0, h))' : 'mix(0.18, 1.0, smoothstep(0.05, 1.0, h))'}; }`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vAo;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= vAo;');
+  };
+  mat.customProgramCacheKey = () => `chestAo${lid ? 'L' : 'B'}`;
+  return mat;
+}
+
 // Inverted-hull outline from the mesh pushed out along its normals (works for any pivot).
 function hullGeometry(geo, push) {
   const g = new THREE.BufferGeometry();
@@ -69,8 +144,10 @@ function prep(name, scene) {
   if (n) top.divideScalar(n);
   for (const o of meshes) {
     const src = o.material;
-    o.material = src.map ? toon(0xffffff, { map: src.map }) : toon(src.name === 'chest_inner' ? 0x2a170c : (src.color?.getHex() ?? 0xffffff));
+    if (src.name === 'chest_wood' || src.name === 'chest_metal') o.material = chestMaterial(name, src.name, o);
+    else o.material = src.map ? toon(0xffffff, { map: src.map }) : toon(src.name === 'chest_inner' ? 0x2a170c : (src.color?.getHex() ?? 0xffffff));
     o.castShadow = true;
+    if (name.startsWith('chest_')) o.receiveShadow = true; // the lid shades the cavity
     // ~1.2% of the model's size, expressed in this mesh's local units
     const s = new THREE.Vector3(); o.matrixWorld.decompose(new THREE.Vector3(), new THREE.Quaternion(), s);
     const hull = new THREE.Mesh(hullGeometry(o.geometry, 0.012 / s.x), outlineMat);

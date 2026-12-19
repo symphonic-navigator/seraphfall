@@ -1,0 +1,70 @@
+{
+  "name": "imp_hell",
+  "comment": "Hell Imp Pyromancer (caster archetype). Landmarks in metres after normalisation: height 1.2, feet on z=0, facing -Y, character's left = +X. The pose is NOT symmetric and the body sits ~5 cm right of the bbox centre (the fireball and the hanging right hand set the bbox), so the .R bones are given explicitly after the .L ones (they override the mirror). Left arm: elbow at the side, forearm forward-out, palm up holding the fireball; right arm hangs down-out. Short bent legs, big head (~1/3 of the height with horns).",
+  "source": {
+    "concept": "Higgsfield seedream_5_5 job a884ab28-1f70-4d04-a298-d0c4efcba3be (imp_hell_concept.jpg)",
+    "mesh": "Higgsfield tripo_h3_1_image_to_3d job 1e91d4d6-a29c-4cbf-b759-6ba6db695f68, face_limit 20000, texture_quality detailed",
+    "cost_credits": 13.5
+  },
+  "import_rotate_z": -90,
+  "height": 1.2,
+  "bones": {
+    "spine":      [[-0.05, 0.06, 0.44], [-0.05, 0.06, 0.52]],
+    "spine.001":  [null, [-0.05, 0.07, 0.60]],
+    "spine.002":  [null, [-0.05, 0.08, 0.68]],
+    "spine.003":  [null, [-0.045, 0.08, 0.755]],
+    "spine.004":  [null, [-0.04, 0.06, 0.80]],
+    "spine.005":  [null, [-0.035, 0.04, 0.84]],
+    "spine.006":  [null, [-0.03, 0.0, 1.14]],
+    "shoulder.L":  [[-0.02, 0.05, 0.75], [0.08, 0.08, 0.765]],
+    "upper_arm.L": [[0.11, 0.08, 0.75], [0.17, 0.10, 0.61]],
+    "forearm.L":   [null, [0.30, -0.04, 0.62]],
+    "hand.L":      [null, [0.42, -0.17, 0.65]],
+    "breast.L":    [[0.02, 0.04, 0.68], [0.02, -0.05, 0.68]],
+    "pelvis.L":    [[-0.05, 0.06, 0.44], [0.03, -0.02, 0.52]],
+    "thigh.L":     [[0.05, 0.05, 0.46], [0.10, 0.03, 0.27]],
+    "shin.L":      [null, [0.08, 0.18, 0.11]],
+    "foot.L":      [null, [0.15, 0.03, 0.03]],
+    "toe.L":       [null, [0.18, -0.04, 0.02]],
+    "heel.02.L":   [[0.05, 0.22, 0.0], [0.14, 0.22, 0.0]],
+    "shoulder.R":  [[-0.08, 0.05, 0.75], [-0.18, 0.08, 0.765]],
+    "upper_arm.R": [[-0.21, 0.08, 0.75], [-0.31, 0.16, 0.61]],
+    "forearm.R":   [null, [-0.37, 0.06, 0.44]],
+    "hand.R":      [null, [-0.41, 0.0, 0.31]],
+    "breast.R":    [[-0.12, 0.04, 0.68], [-0.12, -0.05, 0.68]],
+    "pelvis.R":    [[-0.05, 0.06, 0.44], [-0.13, -0.02, 0.52]],
+    "thigh.R":     [[-0.15, 0.05, 0.46], [-0.17, 0.03, 0.27]],
+    "shin.R":      [null, [-0.19, 0.18, 0.11]],
+    "foot.R":      [null, [-0.25, 0.03, 0.03]],
+    "toe.R":       [null, [-0.29, -0.04, 0.02]],
+    "heel.02.R":   [[-0.14, 0.22, 0.0], [-0.24, 0.22, 0.0]]
+  },
+  "rigid": [
+    {
+      "comment": "the floating fireball above the left palm (and the fingertips under it) follows the left hand rigidly",
+      "bone": "DEF-hand.L",
+      "a": [0.37, 0.0, 0.80],
+      "b": [0.36, 0.0, 1.0],
+      "radius": 0.105
+    },
+    {
+      "comment": "left ear rides the head",
+      "bone": "DEF-spine.006",
+      "a": [0.08, 0.02, 0.97],
+      "b": [0.22, 0.06, 1.03],
+      "radius": 0.055
+    },
+    {
+      "comment": "right ear rides the head",
+      "bone": "DEF-spine.006",
+      "a": [-0.15, 0.01, 0.97],
+      "b": [-0.30, 0.04, 1.03],
+      "radius": 0.06
+    }
+  ],
+  "voxel": 0.01,
+  "anim": {
+    "hunch": 12,
+    "attack": "cast"
+  }
+}

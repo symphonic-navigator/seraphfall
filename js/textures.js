@@ -65,6 +65,7 @@ export function applySurface(mat, tex, flatColor, uvScale = UV_SCALE) {
   mat.normalScale.set(0.9, 0.9);
   mat.userData.flatColor = flatColor;
   mat.onBeforeCompile = (sh) => {
+    THREE.Material.prototype.onBeforeCompile(sh); // visibility uniforms (lighting.js)
     sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
       {
         vec4 wp = vec4(position, 1.0);

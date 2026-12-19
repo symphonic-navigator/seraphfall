@@ -4,7 +4,7 @@ import { G } from './state.js';
 import {
   rand, randi, pick, clamp, ENEMIES, SKINS, rollEnemyType, enemyHpMul, enemyDmgMul, PLAYER, PATHS, GEMS,
   makeWeapon, makeArmor, makeJewel, rollLoot, scaleFor, ITEM_COLOR, biomeFor, MAX_LEVEL, RUN, lootLevel, gemPower, gemParts,
-  WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, ARCHON_LAST_WORDS, relicLevel, DIFFICULTIES,
+  WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, ARCHON_LAST_WORDS, relicLevel, DIFFICULTIES, threat,
 } from './data.js';
 import { moveCircle, walkable, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, W, H, T } from './dungeon.js';
 import { GEO, part, toonC, basicC, spawnParticles, addTelegraph, flashRing, slashArc } from './gfx.js';
@@ -16,11 +16,14 @@ import { makeArchonModel, animateArchon, fallArchon, mendArchon } from './archon
 import { getModel, getTinted } from './assets.js';
 import { dmgNum, toast, onInventoryChanged, showBanner } from './ui.js';
 import { hitCracksArc, hitCracksAt } from './branches.js';
+import { hitBreakablesArc, hitBreakablesAt, hitBreakablesShot } from './breakables.js';
+import { shotHits } from './screenhit.js';
 import { spawnElites, onEliteDeath } from './elites.js';
 import { hitstop, shake, camKick, onEnemyHit, squashEnemy, killBurst, dropGrade, dropFx, updateDropFx, dropLanded, FEEL } from './juice.js';
 import { startGlide, updateGlide, updateAfterimages, GLIDE } from './glide.js';
 import { modEnemySpawn, modEnemyKill, modDrops, modDealt, modTaken, modStats } from './modifiers.js';
 import { rollDrop, updateUpgradeMark, pickupToast, tickLuck } from './upgrades.js';
+import { updateLock, lockAngle, noteHit } from './lock.js';
 
 const V = new THREE.Vector3();
 const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
@@ -65,7 +68,7 @@ export function computeStats() {
     spellArea: 1, costMul: 1,
   };
   if (p.path === 'sword') { s.mul.main += 0.3; s.maxHp += 30; }
-  if (p.path === 'bow') { s.mul.off += 0.3; s.atkSpd.off += 0.25; s.pierce = 1; }
+  if (p.path === 'bow') { const h = PLAYER.hunter; s.mul.off += h.bowDmg; s.atkSpd.off += h.bowSpd; s.maxHp += h.life; s.pierce = 1; }
   if (p.path === 'magic') { s.mul.magic += 0.3; s.maxMana += 40; s.manaRegen += 5; s.spellCost = 15; s.healCost = 22; }
   // level-up choices
   s.maxHp += 25 * pk.life; s.armor += 12 * pk.armor; s.maxMana += 25 * pk.mana; s.manaRegen += 1.5 * pk.mana;
@@ -202,9 +205,22 @@ export function updatePlayer(dt) {
 
   const mv = stickToWorld(In.move.x, In.move.y);
   const mvLen = Math.hypot(mv.x, mv.z);
-  const aim = In.aimActive ? stickToWorld(In.aim.x, In.aim.y) : null;
-  if (aim) p.face = dirAngle(aim.x, aim.z);
+  // target lock: while held, the hero faces the locked enemy and every attack goes to it;
+  // the right stick then switches targets instead of aiming
+  updateLock(dt, mvLen > 0.2 ? dirAngle(mv.x, mv.z) : p.face);
+  const lockA = lockAngle(p);
+  const aim = In.aimActive && !In.held.lock ? stickToWorld(In.aim.x, In.aim.y) : null;
+  if (lockA !== null) p.face = lockA;
+  else if (aim) p.face = dirAngle(aim.x, aim.z);
   else if (mvLen > 0.2 && p.atkT <= 0) p.face = dirAngle(mv.x, mv.z);
+  // where an attack goes: the locked enemy, else the right stick, else light aim assist
+  // (nearest enemy roughly in movement direction), else straight ahead
+  const aimAt = (maxD, cone) => {
+    if (lockA !== null) return lockAngle(p);
+    if (aim) return p.face;
+    const t = autoTarget(p.pos.x, p.pos.z, mvLen > 0.2 ? dirAngle(mv.x, mv.z) : p.face, maxD, cone);
+    return t ? dirAngle(t.pos.x - p.pos.x, t.pos.z - p.pos.z) : p.face;
+  };
 
   // ---- dodge
   if (In.pressed.dodge && p.dodgeCd <= 0 && p.dodgeT <= 0) {
@@ -217,7 +233,7 @@ export function updatePlayer(dt) {
   }
   if (p.dodgeT > 0) {
     p.dodgeT -= dt;
-    const k = PLAYER.dodgeSpeed * (0.5 + p.dodgeT / PLAYER.dodgeTime * 0.8);
+    const k = PLAYER.dodgeSpeed * (p.path === 'bow' ? PLAYER.hunter.dodge : 1) * (0.5 + p.dodgeT / PLAYER.dodgeTime * 0.8);
     moveCircle(p, p.dodgeDir.x * k * dt, p.dodgeDir.z * k * dt);
     m.body.rotation.x = (1 - p.dodgeT / PLAYER.dodgeTime) * Math.PI * 2;
     m.body.position.y = Math.sin((1 - p.dodgeT / PLAYER.dodgeTime) * Math.PI) * 0.25;
@@ -226,8 +242,7 @@ export function updatePlayer(dt) {
     const wand = p.eq.main.kind === 'wand', tome = p.eq.off.kind === 'tome';
     // ---- wand bolt (Mystic main hand): hold to keep casting
     if (wand && In.held.attack && p.bowCd <= 0 && p.atkT <= 0) {
-      let a = p.face;
-      if (!aim) { const t = autoTarget(p.pos.x, p.pos.z, mvLen > 0.2 ? dirAngle(mv.x, mv.z) : p.face, 10, 0.8); if (t) a = dirAngle(t.pos.x - p.pos.x, t.pos.z - p.pos.z); }
+      const a = aimAt(10, 0.8);
       p.face = a;
       spawnProj({ kind: 'wandbolt', owner: 'p', x: p.pos.x + Math.sin(a) * 0.5, z: p.pos.z + Math.cos(a) * 0.5, a, speed: PLAYER.boltSpeed, dmg: weaponDamage('main'), type: 'myth', life: 0.55, r: 0.2, src: 'main', color: 0xb88aff });
       p.bowCd = PLAYER.boltCd / s.atkSpd.main; p.castShow = 0.2;
@@ -238,7 +253,7 @@ export function updatePlayer(dt) {
       p.combo = p.comboT > 0 ? (p.combo + 1) % 3 : 0;
       p.atkDur = mainSwingTime() * (p.combo === 2 ? 1.25 : 1);
       p.atkT = p.atkDur; p.comboT = p.atkDur + 0.4; p.hitDone = false;
-      if (!aim) { const t = autoTarget(p.pos.x, p.pos.z, mvLen > 0.2 ? dirAngle(mv.x, mv.z) : p.face, 3.6, 1.3); if (t) p.face = dirAngle(t.pos.x - p.pos.x, t.pos.z - p.pos.z); }
+      p.face = aimAt(3.6, 1.3);
       sfx(p.combo === 2 ? 'swing3' : 'swing');
       // lunge
       moveCircle(p, Math.sin(p.face) * 0.25, Math.cos(p.face) * 0.25);
@@ -251,8 +266,7 @@ export function updatePlayer(dt) {
     }
     // ---- bow
     if (!tome && In.held.bow && p.bowCd <= 0 && p.atkT <= 0) {
-      let a = p.face;
-      if (!aim) { const t = autoTarget(p.pos.x, p.pos.z, mvLen > 0.2 ? dirAngle(mv.x, mv.z) : p.face, 14, 0.75); if (t) a = dirAngle(t.pos.x - p.pos.x, t.pos.z - p.pos.z); }
+      const a = aimAt(14, 0.75);
       p.face = a;
       fireArrow(a);
       if (s.resonant && p.path === 'bow') { fireArrow(a - 0.2); fireArrow(a + 0.2); }
@@ -263,8 +277,7 @@ export function updatePlayer(dt) {
     if (In.pressed.spell && p.spellCd <= 0) {
       if (p.mana >= s.spellCost) {
         p.mana -= s.spellCost; p.spellCd = p.path === 'magic' ? 0.4 : PLAYER.spellCd; p.castShow = 0.3;
-        let a = p.face;
-        if (!aim) { const t = autoTarget(p.pos.x, p.pos.z, mvLen > 0.2 ? dirAngle(mv.x, mv.z) : p.face, 13, 0.8); if (t) a = dirAngle(t.pos.x - p.pos.x, t.pos.z - p.pos.z); }
+        const a = aimAt(13, 0.8);
         p.face = a;
         spawnProj({ kind: 'burst', owner: 'p', x: p.pos.x + Math.sin(a) * 0.6, z: p.pos.z + Math.cos(a) * 0.6, a, speed: PLAYER.spellSpeed, dmg: spellDamage(), type: 'myth', life: 0.85, r: 0.3 });
         sfx('spell');
@@ -326,6 +339,7 @@ function swordHit() {
     hitEnemy(e, base, 'main', { kb: (p.combo === 2 ? 9 : 4.5) * (axe ? 1.4 : 1), fromX: p.pos.x, fromZ: p.pos.z });
   }
   hitCracksArc(p.pos.x, p.pos.z, p.face, range, PLAYER.swordArc, p.combo === 2 ? 2 : 1);
+  hitBreakablesArc(p.pos.x, p.pos.z, p.face, range, PLAYER.swordArc, p.combo === 2 || axe ? 2 : 1);
   if (hits) {
     const fin = p.combo === 2;
     hitstop((fin ? FEEL.stopFinisher : FEEL.stopHit) * (axe ? FEEL.stopAxe : 1));
@@ -356,6 +370,7 @@ function arcaneNova() {
     if (e.dead) continue;
     if (Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) <= R + e.r) dealt += damageEnemy(e, dmg, 'myth', { kb: 9, fromX: p.pos.x, fromZ: p.pos.z });
   }
+  hitBreakablesAt(p.pos.x, p.pos.z, R, 2);
   if (s.lifesteal.spell > 0 && dealt > 0) p.hp = Math.min(s.maxHp, p.hp + dealt * s.lifesteal.spell);
 }
 
@@ -387,10 +402,10 @@ export function damagePlayer(amount, fromX, fromZ) {
 
 // ================================================================ enemies
 export function spawnEnemiesForLevel() {
-  const map = G.map, L = map.L, biome = biomeFor(L).id;
+  const map = G.map, L = map.L, T = threat(L), biome = biomeFor(L).id;
   for (const r of map.rooms) {
     if (r.start || r.boss || r.secret) continue;
-    const n = Math.round((r.side ? randi(1, 2) + Math.floor(L * 0.3) : Math.min(10, randi(3, 4) + Math.floor(L * 0.6))) * RUN.diff.count); // side chambers: a few guards + a named elite
+    const n = Math.round((r.side ? randi(1, 2) + Math.floor(T * 0.3) : Math.min(10, randi(3, 4) + Math.floor(T * 0.6))) * RUN.diff.count); // side chambers: a few guards + a named elite
     for (let i = 0; i < n; i++) {
       const pos = randomRoomSpot(r, 1.5);
       if (!pos) continue;
@@ -401,7 +416,7 @@ export function spawnEnemiesForLevel() {
     if (r.stairs && !r.enemies.length) r.cleared = true;
     if (r.id === map.keyRoom) {
       const pos = randomRoomSpot(r, 2) || { x: r.cx, z: r.cy };
-      const e = spawnEnemy(Math.random() < 0.5 ? 'warrior' : (L >= 3 ? 'brute' : 'warrior'), pos.x, pos.z, r, biome, L, true);
+      const e = spawnEnemy(Math.random() < 0.5 ? 'warrior' : (T >= 3 ? 'brute' : 'warrior'), pos.x, pos.z, r, biome, L, true);
       e.keybearer = true;
     }
   }
@@ -420,14 +435,14 @@ export function spawnPatrols() {
   const st = map.rooms[map.start];
   const rooms = map.rooms.filter((r) => !r.start && !r.stairs && !r.boss && !r.branch);
   if (rooms.length < 2) return;
-  const n = 1 + Math.floor(L / 3);
+  const T = threat(L), n = 1 + Math.floor(T / 3);
   for (let k = 0; k < n; k++) {
     const route = [];
     const pool = [...rooms].sort(() => Math.random() - 0.5);
     for (const r of pool) { if (route.length >= 3) break; route.push(r); }
     const first = route[0];
     if (Math.hypot(first.cx - st.cx, first.cy - st.cy) < 12) continue;
-    const size = randi(2, 3) + (L >= 5 ? 1 : 0);
+    const size = randi(2, 3) + (T >= 5 ? 1 : 0);
     let leader = null;
     for (let i = 0; i < size; i++) {
       const pos = randomRoomSpot(first, 1.5); if (!pos) continue;
@@ -439,13 +454,13 @@ export function spawnPatrols() {
 }
 
 export function updateHunters(dt) {
-  const map = G.map, p = G.player, L = map.L;
-  if (!G.hunt) G.hunt = { t: Math.max(22, 48 - L * 2.5) };
+  const map = G.map, p = G.player, L = map.L, T = threat(L);
+  if (!G.hunt) G.hunt = { t: Math.max(22, 48 - T * 2.5) };
   if (p.dead || G.bossActive) return;
   const busy = G.enemies.some((e) => e.active && !e.dead && !e.isBoss && Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < 12);
   G.hunt.t -= busy ? dt * 0.25 : dt;
   if (G.hunt.t > 0) return;
-  G.hunt.t = Math.max(18, rand(38, 58) - L * 2.5);
+  G.hunt.t = Math.max(18, rand(38, 58) - T * 2.5);
   const alive = G.enemies.filter((e) => e.hunter && !e.dead).length;
   if (alive >= 6) return;
   // a spot the player can't see, 16-35 steps away along the floor
@@ -461,7 +476,7 @@ export function updateHunters(dt) {
   }
   if (!spot) return;
   const biome = biomeFor(L).id;
-  const size = randi(2, 3) + Math.floor(L / 3);
+  const size = randi(2, 3) + Math.floor(T / 3);
   for (let i = 0; i < size; i++) {
     const x = spot.x + rand(-0.8, 0.8), z = spot.z + rand(-0.8, 0.8);
     if (!freeAt(x, z, 0.4)) continue;
@@ -589,6 +604,7 @@ export function damageEnemy(e, amount, type, o = {}) {
   if (!o.noMod) mult *= modDealt();
   const dmg = Math.max(1, Math.round(amount * mult * rand(0.92, 1.08)));
   const lethal = e.hp - dmg <= 0;
+  noteHit(e);
   e.overkill = lethal ? (dmg - Math.max(0, e.hp)) / (e.maxHp || 1) : 0;
   e.hp -= dmg; e.flash = 0.12;
   if (!o.silent) dmgNum(e.pos, `${dmg}`, type === 'myth' ? '#d88aff' : '#fff2c8', dmg >= 40 || o.big, lethal && !e.isBoss ? 'kill' : mult < 0.7 ? 'resist' : mult > 1.2 ? 'weak' : '');
@@ -883,6 +899,8 @@ export function spawnProj(o) {
   mesh.rotation.y = o.kind === 'wave' ? o.a - Math.PI / 2 : o.a;
   G.levelGroup.add(mesh);
   const pr = { ...o, vx: Math.sin(o.a) * o.speed, vz: Math.cos(o.a) * o.speed, mesh, hit: new Set(), pierce: o.pierce ?? 0 };
+  // shots from the player's hand are swept from the player on their first frame (see updateProjs)
+  if (o.owner === 'p' && !o.mini && G.player && Math.hypot(o.x - G.player.pos.x, o.z - G.player.pos.z) < 1) { pr.lx = G.player.pos.x; pr.lz = G.player.pos.z; }
   G.projs.push(pr);
   return pr;
 }
@@ -894,6 +912,7 @@ function explodeBurst(pr) {
   sfx('burst'); G.shake = Math.max(G.shake, 0.2);
   makeNoise(pr.mesh.position.x, pr.mesh.position.z, 8);
   if (!pr.mini) hitCracksAt(pr.mesh.position.x, pr.mesh.position.z, 0.6, 3);
+  hitBreakablesAt(pr.mesh.position.x, pr.mesh.position.z, R, pr.mini ? 1 : 2);
   let dealt = 0;
   for (const e of G.enemies) {
     if (e.dead) continue;
@@ -932,11 +951,21 @@ export function updateProjs(dt) {
     if (pr.kind === 'burst' && Math.random() < 0.6) spawnParticles(nx, 0.85, nz, 1, [0xc35cff, 0xff9aff], { speed: 0.5, up: 0.5, grav: 0, life: 0.3, size: 0.1 });
     if (pr.kind === 'bolt' || pr.kind === 'orb' || pr.kind === 'wandbolt') pr.mesh.rotation.y += dt * 8;
     if (pr.kind === 'wandbolt' && Math.random() < 0.5) spawnParticles(nx, 0.85, nz, 1, [0xb88aff, 0xffffff], { speed: 0.4, up: 0.3, grav: 0, life: 0.25, size: 0.08 });
+    // player shots splinter crates and barrels; arrows and bolts stop in the wood, waves cut through
+    // the player's shots hit what they overlap on screen, whatever the height (screenhit.js), swept from
+    // where they were last frame (the first frame from the hand, so point-blank targets count too)
+    const ox = pr.lx ?? pr.mesh.position.x - pr.vx * dt, oz = pr.lz ?? pr.mesh.position.z - pr.vz * dt, py = pr.mesh.position.y;
+    pr.lx = nx; pr.lz = nz;
+    if (!dead && pr.owner === 'p' && pr.kind !== 'wave' && hitBreakablesShot(ox, oz, nx, nz, py, pr.r, 1)) {
+      dead = true; if (pr.kind === 'arrow') sfx('arrowHit');
+    }
     if (!dead) {
       if (pr.owner === 'p') {
         for (const e of G.enemies) {
           if (e.dead || pr.hit.has(e)) continue;
-          if (Math.hypot(e.pos.x - nx, e.pos.z - nz) <= e.r + pr.r) {
+          const hit = pr.kind === 'wave' ? Math.hypot(e.pos.x - nx, e.pos.z - nz) <= e.r + pr.r
+            : shotHits(ox, oz, nx, nz, py, pr.r, e.pos.x, e.pos.z, e.r, 1.6 * (e.scale || 1));
+          if (hit) {
             if (pr.kind === 'burst') { dead = true; break; }
             pr.hit.add(e);
             if (pr.src) hitEnemy(e, pr.dmg, pr.src, { kb: 2.5, fromX: nx - pr.vx, fromZ: nz - pr.vz, type: pr.type });
@@ -1164,14 +1193,15 @@ export function updateDoors(dt) {
 //   sanctum gone dark but for a few pools of light, lunges, vanishes into the dark, and the halo's fingers
 //   lie on the floor as grasping hands. In death the mask reforms and it says: "Thank you."
 export const BOSS = {
-  hp: 2600,            // form 1 life on Normal (times the tier's bossHp)
+  hp: 3900,            // form 1 life on Normal (times the tier's bossHp); was 2600 before the threat shift
+  dmg: 1.18,           // all Archon damage; follows depth 8's foes (enemyDmgMul at threat 10 vs 8)
   unboundHp: 0.6,      // form 2 life as a fraction of form 1
   transform: 4.2,      // seconds of the Seraphfall
   gazeFill: 0.2, gazeDrain: 0.45, gazeDmg: 46, // the Gaze (phase 2+ of form 1)
   hands: 8, handRoot: 0.9, handCd: 4,          // grasping hands (form 2)
   pools: 4, poolR: 3.0,                        // pools of light in the dark (form 2)
 };
-const bd = (x) => x * RUN.diff.dmg * (G.boss?.thorough ? THOROUGH.bossDmg : 1);
+const bd = (x) => x * BOSS.dmg * RUN.diff.dmg * (G.boss?.thorough ? THOROUGH.bossDmg : 1);
 
 export function spawnBoss(room) {
   const model = makeArchonModel();

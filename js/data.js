@@ -7,6 +7,8 @@ export const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 let uid = 1;
 export const nextId = () => uid++;
+// after loading a saved run: new items continue after the highest saved id
+export const bumpId = (top) => { uid = Math.max(uid, top + 1); };
 
 export const MAX_LEVEL = 8;
 
@@ -48,8 +50,8 @@ export const BIOMES = {
   cellar: {
     id: 'cellar', title: 'The Cellars',
     floor: 0xc2a27a, wall: 0x8a6c4c, corridor: 0xa88c68,
-    bg: 0x120d09, hemiSky: 0xffe2b8, hemiGround: 0x3a2818, hemiI: 1.15,
-    sun: 0xffd6a0, sunI: 1.5, plight: 0xffaa55, plightI: 30,
+    bg: 0x120d09, hemiSky: 0xffe2b8, hemiGround: 0x3a2818, hemiI: 0.22,
+    sun: 0xffd6a0, sunI: 0.28, plight: 0xffaa55, plightI: 20,
     accent: 0xffa040, bars: 0x55555f, music: 'cellar',
     // textured look: variants in assets/textures/<biome>/, tints multiply the texture
     tex: { floor: 'a', wall: 'a', tint: { floor: 0xffffff, wall: 0xffffff, corridor: 0xd8ccbc } },
@@ -57,16 +59,16 @@ export const BIOMES = {
   hell: {
     id: 'hell', title: 'The Burning Deep',
     floor: 0x7a3a2c, wall: 0x3e1a14, corridor: 0x5e2a20,
-    bg: 0x1c0503, hemiSky: 0xff9a70, hemiGround: 0x2a0402, hemiI: 1.05,
-    sun: 0xffa070, sunI: 1.35, plight: 0xff6a30, plightI: 34,
+    bg: 0x1c0503, hemiSky: 0xff9a70, hemiGround: 0x2a0402, hemiI: 0.22,
+    sun: 0xffa070, sunI: 0.28, plight: 0xff6a30, plightI: 22,
     accent: 0xff4a10, bars: 0x2b1b1b, music: 'hell',
     tex: { floor: 'a', wall: 'a', tint: { floor: 0xffffff, wall: 0xffffff, corridor: 0xd0c0b8 } },
   },
   heaven: {
     id: 'heaven', title: 'The Shattered Heavens',
     floor: 0xf6eedc, wall: 0xffffff, corridor: 0xeadfc6,
-    bg: 0x8ec4f2, hemiSky: 0xffffff, hemiGround: 0xd8c8a0, hemiI: 1.35,
-    sun: 0xfff2d0, sunI: 1.7, plight: 0xfff0c8, plightI: 18,
+    bg: 0x8ec4f2, hemiSky: 0xffffff, hemiGround: 0xd8c8a0, hemiI: 0.8,
+    sun: 0xfff2d0, sunI: 0.9, plight: 0xfff0c8, plightI: 16,
     accent: 0xffd860, bars: 0xe8c050, music: 'heaven',
     // heaven keeps its palette as tint: corruption (violet) and cleansing (gold-white) recolour the marble
     tex: { floor: 'a', wall: 'b' },
@@ -84,7 +86,7 @@ const BLEED_BIOMES = {
   2: { ...BIOMES.cellar, title: 'The Smouldering Cellars', bleed: 'hell',
     hemiGround: 0x4a2010, accent: 0xff7a30, bg: 0x160a06 },
   6: { ...BIOMES.hell, title: 'The Threshold of Light', bleed: 'heaven',
-    hemiSky: 0xffc8a0, sun: 0xffe0b0, sunI: 1.45 },
+    hemiSky: 0xffc8a0, sun: 0xffe0b0, sunI: 0.55 },
 };
 export const biomeFor = (L) => BLEED_BIOMES[L] ?? [BIOMES.cellar, BIOMES.hell, BIOMES.heaven][biomeTier(L)];
 
@@ -115,22 +117,35 @@ export const SKINS = {
   },
 };
 
+// ---------------------------------------------------------------- threat (difficulty per depth)
+// How hard a depth fights, apart from how it looks. Recalibrated 2026-12-19 (Chris): depth 1 now fights like
+// the old depth 3 and every depth after it climbs from there. The biome split (cellar 1-2, hell 3-6,
+// heaven 7-8), loot levels and gem tiers still follow the depth itself; only the foes read the threat:
+// their life and damage, the roster mix, how many there are and how often packs hunt you.
+export const THREAT_SHIFT = 2;
+export const threat = (L) => L + THREAT_SHIFT;
+
+// `L` is the depth; the mix follows its threat
 export function rollEnemyType(L) {
-  const w = [['swarmer', 3], ['warrior', 2.4], ['shade', L >= 2 ? 0.9 : 0.5], ['caster', L >= 2 ? 1.6 : 0.9]];
-  if (L >= 2) w.push(['brute', L === 2 ? 0.45 : 0.9 + L * 0.08]);
+  const T = threat(L);
+  const w = [['swarmer', 3], ['warrior', 2.4], ['shade', T >= 2 ? 0.9 : 0.5], ['caster', T >= 2 ? 1.6 : 0.9]];
+  if (T >= 2) w.push(['brute', T === 2 ? 0.45 : 0.9 + T * 0.08]);
   const total = w.reduce((s, x) => s + x[1], 0);
   let r = Math.random() * total;
   for (const [k, v] of w) { if ((r -= v) <= 0) return k; }
   return 'swarmer';
 }
 
-export const enemyHpMul = (L) => 1 + 0.38 * (L - 1);
-export const enemyDmgMul = (L) => 1 + 0.24 * (L - 1);
+// enemy life and damage on depth L (read through its threat)
+export const enemyHpMul = (L) => 1 + 0.38 * (threat(L) - 1);
+export const enemyDmgMul = (L) => 1 + 0.24 * (threat(L) - 1);
 export const xpMul = (L) => 1 + 0.25 * (L - 1);
 
 // ---------------------------------------------------------------- character levels
-// Start at level 1, reach level 4 by about depth 6. XP_TABLE[n] = total XP needed for level n + 1.
-export const XP_TABLE = [0, 550, 1800, 3900];
+// Start at level 1. XP_TABLE[n] = total XP needed for level n + 1. Since the threat shift (more, tougher foes
+// that are worth the same XP each) the steps are wider: level 2 during depth 1 (the first breather), level 3
+// around depth 3, level 4 late in depth 5 (balance simulator, 2026-12-19).
+export const XP_TABLE = [0, 550, 3000, 9000];
 export const MAX_CHAR_LEVEL = 4;
 
 // ---------------------------------------------------------------- thoroughness (level 4 as a reward)
@@ -166,7 +181,7 @@ export const PATHS = {
   sword: { name: 'Blade', title: 'The Blade', color: 0xc8323c, css: '#e2475a',
     perks: ['+30% sword damage', '+30 max life', 'Resonance: 3rd combo hit unleashes a shockwave'] },
   bow: { name: 'Hunter', title: 'The Hunter', color: 0x2f8a4a, css: '#46c06a',
-    perks: ['+30% bow damage', '+25% bow attack speed, arrows pierce', 'Resonance: triple shot'] },
+    perks: ['+100% bow damage', '+25% bow attack speed, arrows pierce, +20 max life, 50% longer dodge roll', 'Resonance: triple shot'] },
   magic: { name: 'Mystic', title: 'The Mystic', color: 0x3a6ad8, css: '#5b8cff',
     perks: ['+30% mythic spell damage', '+40 max mana, faster mana regen', 'Resonance: bursts split into 3 more'] },
 };
@@ -305,6 +320,11 @@ export const PLAYER = {
   healCost: 28, healFrac: 0.35,
   // heal cooldown per path: long for the Blade, medium for the Hunter, short for the Mystic
   healCd: { sword: 12, bow: 7, magic: 3 },
+  // the Hunter's path bonus (Hunter buff 2026-12-19: was +30% damage and no life, the weakest path by far
+  // in the balance simulator and the one the threat shift hit hardest).
+  // dodge: the Hunter's roll is this much faster, so it covers 150% of the distance in the same time (Chris'
+  // idea: the roll becomes the Hunter's own way to open distance and keep shooting)
+  hunter: { bowDmg: 1.0, bowSpd: 0.25, life: 20, dodge: 1.5 },
   bagSize: 16,
 };
 

@@ -4,23 +4,29 @@ import { G } from './state.js';
 import { animateBleed } from './bleed.js';
 import { initBackdrop, resizeBackdrop, updateBackdrop, forceShadow } from './backdrop.js';
 import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN, LEVEL_CHOICES, makeWeapon, makeArmor, makeJewel, makeGem, makeLegendaryGem, DIFFICULTIES, RUN, unlockedTier, unlockTier, lootLevel, HERO_ORDER, heroName } from './data.js';
-import { generate, buildLevel, computeFlow, roomAt, W, H } from './dungeon.js';
+import { generate, buildLevel, computeFlow, roomAt, W, H, makeCrate, makeBarrel } from './dungeon.js';
 import { forgetSurface } from './textures.js';
 import { updateBranches } from './branches.js';
+import { updateBreakables, registerBreakable } from './breakables.js';
 import { updateElites, makeElite } from './elites.js';
 import { loadAssets } from './assets.js';
-import { loadRigs } from './rigged.js';
+import { loadRigs, RIGGED_SKINS } from './rigged.js';
+import { initLighting, updateLighting, lightingInfo, LIGHT } from './lighting.js';
+import { initWisp, updateWisp, callWisp, wispInfo } from './wisp.js';
+import { initPerf, updatePerf, setPerfOverlay, perfOverlayOn, toggleShadows } from './perf.js';
 import { initParticles, updateParticles, clearParticles, updateTelegraphs, clearTelegraphs, updateFlashes, clearFlashes, spawnParticles } from './gfx.js';
 import {
   createPlayer, updatePlayer, spawnEnemiesForLevel, updateEnemies, updateProjs, updatePickups, updateChests,
   updateDoors, spawnChest, spawnBoss, updateBoss, damageEnemy, spawnPickup, spawnPatrols, updateHunters,
   gainXp, applyLevelChoice, spawnEnemy,
 } from './entities.js';
+import { walkable } from './dungeon.js';
 import { poll, In, CAM_YAW } from './input.js';
 import { generateTown, buildTown, townArrival, makeTownPortal, useFountain, fountainUsed, animateTown, openAltar, handleAltarInput } from './town.js';
 import { rollModifiers, populateModifiers, applyModifierEnv, updateModifiers, modSummary, modDescriptions, setModifiers } from './modifiers.js';
 import { applyCameraFeel, updateSplats, PREFS, cycleShakePref } from './juice.js';
 import { luckState } from './upgrades.js';
+import { newSeed, seedRandom, unseedRandom, tagLevel, saveNow, tickSave, clearSave, suspendSave, loadSave, restorePlayer, restoreDepth, restoreRun } from './save.js';
 import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioState, VOL, setVol } from './audio.js';
 import {
   updateHud, updateNums, clearNums, toast, showBanner, setLevelLabel, updateGlyphs, updateMinimap,
@@ -34,6 +40,7 @@ const camTarget = new THREE.Vector3();
 const CAM_DIST_H = 17, CAM_H = 13.5;
 const CAM_OFF = new THREE.Vector3(Math.sin(CAM_YAW) * CAM_DIST_H, CAM_H, Math.cos(CAM_YAW) * CAM_DIST_H);
 let viewH = 15;
+const HERO_LIGHT_OFF = new THREE.Vector3(CAM_OFF.x, 0, CAM_OFF.z).normalize().multiplyScalar(1.1);
 
 function init() {
   renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' });
@@ -53,7 +60,10 @@ function init() {
   Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 60 });
   sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.02;
   scene.add(sun, sun.target); G.sun = sun;
-  G.plight = new THREE.PointLight(0xffaa55, 30, 11, 1.6); scene.add(G.plight);
+  G.plight = new THREE.PointLight(0xffaa55, 30, 12, 1.5); scene.add(G.plight); // the hero's own warm light
+  initLighting(scene); // flickering torches with shadows, line-of-sight darkness (lighting.js)
+  initWisp(scene); // the guiding wisp that shows the way to the current objective (wisp.js)
+  initPerf(); // F3: FPS overlay, F4: shadows on/off (perf.js)
 
   initParticles(scene);
   initAudio();
@@ -74,9 +84,11 @@ function init() {
 
   setInventoryRenderer(renderInventory);
   renderVolumes();
-  G.mode = 'title';
   $('loading').remove();
-  show('title');
+  // a reload mid-run (e.g. a new build was published) drops the hero back where they were (save.js)
+  if (!resumeRun()) { G.mode = 'title'; show('title'); }
+  addEventListener('pagehide', () => saveNow());
+  addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
   requestAnimationFrame(loop);
 }
 
@@ -94,6 +106,7 @@ function resize() {
 // ---------------------------------------------------------------- run / level flow
 function goClassSelect() {
   unlockAudio();
+  clearSave(); // the run is over or abandoned
   for (const id of ['title', 'dead', 'win', 'pause', 'inv']) show(id, false);
   G.mode = 'class'; show('classSel'); renderClassSel(); renderDiffSel(); sfx('confirm');
   $('hud').classList.remove('show');
@@ -125,6 +138,7 @@ const winSel = { i: 0, opts: [] };
 function showWin() {
   const next = DIFFICULTIES[RUN.tier + 1];
   const fresh = next && unlockTier(RUN.tier + 1);
+  clearSave(); // a won run is not resumed; ascending starts a new save
   G.mode = 'win'; renderRunStats('winStats'); show('win'); sfx('victory'); $('hud').classList.remove('show');
   setTrack('heaven');
   $('winText').innerHTML = next
@@ -155,7 +169,7 @@ function ascend() {
   G.deepest = 1; G.fountainUsed = new Set();
   $('hud').classList.add('show');
   loadLevel(1);
-  G.mode = 'play';
+  G.mode = 'play'; saveNow();
   setTimeout(() => toast(`${RUN.diff.name}: ${RUN.diff.blurb}`, 'boss'), 2000);
 }
 
@@ -172,12 +186,65 @@ function startRun(path, hero = null) {
   G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
   G.run = { kills: 0, startTime: performance.now(), dust: 0 };
   G.deepest = 1; G.fountainUsed = new Set();
-  G.plight.color.set(PATHS[path].color).lerp(new THREE.Color(0xffffff), 0.6);
-  $('hud').classList.add('show');
-  $('pathBadge').textContent = heroName(p); delete $('skSword').dataset.k;
-  $('pathBadge').style.background = PATHS[path].css;
+  heroHud(p);
   loadLevel(1);
   G.mode = 'play';
+  saveNow();
+}
+function heroHud(p) {
+  G.plight.color.set(PATHS[p.path].color).lerp(new THREE.Color(0xffffff), 0.6);
+  $('hud').classList.add('show');
+  $('pathBadge').textContent = heroName(p); delete $('skSword').dataset.k;
+  $('pathBadge').style.background = PATHS[p.path].css;
+}
+
+// ---------------------------------------------------------------- resume after a reload (save.js)
+function resumeRun() {
+  const s = loadSave();
+  if (!s) return false;
+  suspendSave(true);
+  try {
+    diffI = Math.min(s.tier || 0, DIFFICULTIES.length - 1); setDifficulty(diffI);
+    const p = createPlayer(s.player.path);
+    p.hero = s.player.hero ?? null;
+    restorePlayer(p, s.player);
+    scene.add(p.model.group);
+    G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
+    G.run = { kills: 0, startTime: performance.now(), dust: 0 };
+    G.deepest = s.deepest || s.level; G.fountainUsed = new Set(s.fountain || []);
+    heroHud(p);
+    loadLevel(s.level, s.seed);
+    const exact = restoreDepth(s);
+    restoreRun(s, exact);
+    G.deepest = Math.max(G.deepest, s.deepest || 1);
+    if (exact) {
+      if (Array.isArray(s.mods)) { setModifiers(s.mods); applyLighting(G.biome); }
+      if (s.portal) { p.pos.set(s.portal.x, 0, s.portal.z); openPortalHere(); }
+      if (walkable(s.player.x, s.player.z)) placePlayer(s.player.x, s.player.z);
+      else { const st = G.map.rooms[G.map.start]; placePlayer(Math.floor(st.cx), Math.floor(st.cy)); }
+      G.portalArmed = false;
+      if (s.inTown && G.portal) enterTown();
+    }
+    updateMinimap(0, true); updateHud();
+    // resume paused: nothing gets a free hit while the page was reloading
+    G.mode = 'pause'; pauseSel.i = 0; renderPause(); show('pause');
+    setTimeout(() => toast(exact ? 'Run restored. Resume when you are ready.' : 'Run restored. This depth was reshaped by a new build: you start at its entrance.', 'gold'), 700);
+    suspendSave(false);
+    saveNow();
+    return true;
+  } catch (e) {
+    console.warn('[save] could not resume the saved run', e);
+    unseedRandom();
+    suspendSave(false);
+    clearSave();
+    if (G.player) { scene.remove(G.player.model.group); }
+    try { disposeLevel(); disposeGroup(G.levelGroup, G.built); } catch (e2) { /* nothing built yet */ }
+    G.player = null; G.map = null; G.levelGroup = null; G.built = null;
+    $('hud').classList.remove('show');
+    show('pause', false);
+    setTimeout(() => toast('The saved run could not be restored by this build.', 'warn'), 700);
+    return false;
+  }
 }
 
 function disposeGroup(group, built) {
@@ -258,7 +325,7 @@ function zoneTravel(fn) {
   if (G.mode !== 'play') return;
   G.mode = 'transition'; sfx('stairs'); G.channel = null;
   $('fade').classList.add('on');
-  setTimeout(() => { fn(); $('fade').classList.remove('on'); G.mode = 'play'; }, 650);
+  setTimeout(() => { fn(); $('fade').classList.remove('on'); G.mode = 'play'; saveNow(); }, 650);
 }
 function openPortalHere() {
   const p = G.player;
@@ -324,7 +391,7 @@ function townInteract() {
 const diffTag = () => (RUN.tier ? ` · ${RUN.diff.name}` : '');
 const levelLabel = () => `Depth ${G.level} · ${G.map.isBoss ? 'The Archon’s Sanctum' : G.biome.title}${diffTag()}`;
 
-function loadLevel(L) {
+function loadLevel(L, seed = newSeed()) {
   if (G.zone === 'town') {
     // leaving the town for a different depth: drop the town (it is rebuilt on the next visit)
     disposeLevel(); G.levelGroup = null; G.built = null;
@@ -334,12 +401,16 @@ function loadLevel(L) {
   G.portal = null; G.channel = null;
   disposeLevel();
   G.deepest = Math.max(G.deepest || 1, L);
+  // the depth is built from a seed, so a saved run can rebuild it exactly (save.js)
+  G.levelSeed = seed; seedRandom(seed);
   const map = generate(L);
   map.doorsOpen = false;
   G.map = map; G.level = L; G.biome = biomeFor(L);
   G._bossDark = 0; G.gaze = 0; G.keyHeld = false; G.boss = null; G.bossActive = false; G._corrK = 0; G._bossCleansed = false;
   G.revealed = new Uint8Array(W * H);
   rollModifiers(L, map.isBoss);
+  // each step gets its own stream: a step that draws a different amount (first-time caches) can't shift the next
+  seedRandom(seed + 1);
   const built = buildLevel(map);
   G.built = built; G.levelGroup = built.group; G.doors = built.doors;
   scene.add(built.group);
@@ -353,11 +424,14 @@ function loadLevel(L) {
   p.dodgeT = 0; p.atkT = 0; p.kbx = p.kbz = 0; p.iframes = 1.0;
   camTarget.copy(p.pos);
   if (b.id === 'heaven') st.cleanseT = 99;
-  spawnEnemiesForLevel();
-  spawnPatrols();
-  populateModifiers();
+  seedRandom(seed + 2); spawnEnemiesForLevel();
+  seedRandom(seed + 3); spawnPatrols();
+  seedRandom(seed + 4); populateModifiers();
   G.hunt = null;
+  seedRandom(seed + 5);
   if (map.isBoss) spawnBoss(map.rooms[map.stairs]);
+  unseedRandom();
+  tagLevel();
   computeFlow(p.pos.x, p.pos.z);
   setTrack(b.music);
   const name = map.isBoss ? 'The Archon’s Sanctum' : b.title;
@@ -369,6 +443,7 @@ function loadLevel(L) {
   if (b.id === 'heaven' && L === 7) setTimeout(() => toast('Heaven lies corrupted. Clear each hall to cleanse it.', 'gold'), 1800);
   updateMinimap(0, true);
   updateHud();
+  saveNow();
 }
 
 function nextLevel() {
@@ -432,7 +507,8 @@ let last = performance.now();
 let flowT = 0;
 function loop(now) {
   requestAnimationFrame(loop);
-  let dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const rawDt = (now - last) / 1000;
+  let dt = Math.min(0.05, rawDt); last = now;
   poll(dt);
   updateGlyphs();
   updateAudio(dt);
@@ -480,8 +556,10 @@ function loop(now) {
     updateHud();
   }
   updateNums(G.mode === 'play' || G.mode === 'transition' ? dt : 0);
+  tickSave();
   updateBackdrop(renderer, camera, camTarget, dt);
   renderer.render(scene, camera);
+  updatePerf(rawDt);
 }
 
 function renderVolumes() {
@@ -521,6 +599,7 @@ function updatePlay(dt) {
   updateProjs(gdt);
   updatePickups(gdt);
   updateChests(gdt);
+  updateBreakables(gdt);
   updateDoors(gdt);
   updateBranches(gdt);
   updateElites(gdt);
@@ -528,6 +607,7 @@ function updatePlay(dt) {
   updateCorruption(gdt);
   updateModifiers(gdt);
   updateMinimap(dt);
+  updateWisp(gdt);
   // stairs
   const map = G.map;
   if (!map.isBoss && !map.isTown && !p.dead) {
@@ -544,6 +624,7 @@ function updatePlay(dt) {
   // death / victory
   if (p.dead && p.deadT > 1.6) {
     G.mode = 'dead'; renderRunStats('deadStats'); show('dead'); $('hud').classList.remove('show');
+    clearSave();
   }
   if (G.boss && G.boss.dead && G.boss.deathT > (G.boss.apotheosis ? 11 : 4.2)) {
     showWin();
@@ -568,7 +649,10 @@ function updateVisuals(dt) {
   if (roll) camera.rotateZ(roll);
   G.sun.position.set(camTarget.x + 7, 16, camTarget.z + 3);
   G.sun.target.position.copy(camTarget);
-  G.plight.position.set(p.pos.x, 2.2, p.pos.z);
+  // high above and a little behind the hero (towards the camera), like a lantern held over the shoulder:
+  // the hero's own shadow from it falls away from the camera, mostly hidden behind them
+  G.plight.position.set(p.pos.x + HERO_LIGHT_OFF.x, 3.4, p.pos.z + HERO_LIGHT_OFF.z);
+  updateLighting(dt);
   // decor animation
   const t = performance.now() / 1000;
   for (const d of G.built.decor) {
@@ -622,14 +706,18 @@ const DBG_ROWS = [
   { label: () => 'Give a legendary gem', run: () => window.__dbg.legendary(Math.min(3, Math.max(1, Math.ceil((G.deepest || 1) / 3)))) },
   { label: () => `Bad-luck protection: ${Math.round(window.__dbg.luck().dry)} s dry — fast-forward`, run: () => window.__dbg.luck(200) },
   { label: () => 'Drop showcase: plain, notable and glorious loot', run: () => { closeDebug(); window.__dbg.drops(); } },
+  { label: () => 'Call the guiding wisp now', run: () => { closeDebug(); callWisp(); } },
   { label: () => 'Kill all enemies on this depth', run: () => window.__dbg.killRoom() },
   { label: () => 'Give 500 magic dust', run: () => { G.run.dust += 500; toast('+500 magic dust', 'gold'); } },
   { label: () => 'Open a town portal here', run: () => { closeDebug(); if (!G.map.isTown) { openPortalHere(); zoneTravel(enterTown); } } },
   { label: () => 'Reroll level omens', run: () => { rollModifiers(G.level, G.map.isBoss); applyLighting(G.biome); toast(modSummary() || 'No omens', 'gold'); } },
+  { label: () => `FPS counter: ${perfOverlayOn() ? 'ON' : 'off'}  (F3)`, run: () => setPerfOverlay(!perfOverlayOn()) },
+  { label: () => `Shadows: ${G.renderer.shadowMap.enabled ? 'ON' : 'off'}  (F4)`, run: () => toggleShadows() },
   { label: () => 'Reveal whole map', run: () => { G.revealed.fill(1); updateMinimap(0, true); } },
   { label: () => `Difficulty  ◀ ${DIFFICULTIES[dbg.diff].name} ▶  (reloads depth)`, run: () => { closeDebug(); setDifficulty(dbg.diff); unlockTier(dbg.diff); diffI = dbg.diff; loadLevel(G.level); }, lr: 'diff' },
   { label: () => 'Slay all elites (thorough run, opens level 4)', run: () => { window.__dbg.thorough(); toast('Every named elite counts as slain', 'gold'); } },
   { label: () => 'Wound the Archon (to 1 life in this form)', run: () => { if (G.boss && !G.boss.dead) G.boss.hp = 1; } },
+  { label: () => 'Monster showcase: every rigged enemy, standing still', run: () => { closeDebug(); window.__dbg.zoo(); } },
   { label: () => 'Close', run: () => closeDebug() },
 ];
 function renderDebug() {
@@ -661,6 +749,7 @@ addEventListener('click', (e) => {
 
 // ---------------------------------------------------------------- debug hooks (for testing)
 window.__dbg = {
+  wisp: (go) => (go ? callWisp() : wispInfo()),
   next: () => nextLevel(),
   key: () => { G.keyHeld = true; },
   god: () => { G.player.stats.maxHp = 99999; G.player.hp = 99999; },
@@ -685,11 +774,28 @@ window.__dbg = {
   // mark every named elite of the run as slain (opens level 4, makes the Archon fight the thorough one)
   thorough: () => { G.run.eliteTotal = Math.max(1, G.run.eliteTotal || 0); G.run.elites = G.run.eliteTotal; gainXp(0); },
   elite: () => makeElite(G.player.pos.x + 2, G.player.pos.z, null, G.level),
+  // an awake enemy at an offset from the player (target lock tests)
+  foe: (type = 'brute', dx = 4, dz = 0) => { const p = G.player.pos; const room = G.map.rooms[roomAt(p.x, p.z)] || null; const e = spawnEnemy(type, p.x + dx, p.z + dz, room, G.biome.id, G.level); e.active = true; return e; },
   // a wraith next to the player that glides right away (see glide.js)
   wraith: () => { const p = G.player.pos; const room = G.map.rooms[roomAt(p.x, p.z)] || null; const e = spawnEnemy('shade', p.x + 3, p.z, room, G.biome.id, G.level); e.active = true; e.tpCd = 0.5; return e; },
+  light: () => lightingInfo(), // torches, shadow casters and tiles in sight (lighting.js)
+  LIGHT,
   sky: (kind = 'wing') => forceShadow(kind), // hell: summon a giant shadow ('chain' | 'wing')
   // a rigged skeleton (rigged.js) next to the player; passive = it stands still for a look
+  // any rigged monster next to the player: __dbg.monster('hell', 'warrior'); passive = it stands still
+  monster: (biome = G.biome.id, type = 'warrior', passive = false, dx = 2.5, dz = 0) => { const p = G.player.pos; const room = G.map.rooms[roomAt(p.x, p.z)] || null; const e = spawnEnemy(type, p.x + dx, p.z + dz, room, biome, G.level); e.active = !passive; if (passive) e.leash = 0.01; return e; },
+  // every rigged monster in a half circle around the player, standing still
+  zoo: () => Object.entries(RIGGED_SKINS).flatMap(([b, m]) => Object.keys(m).map((t) => [b, t])).map(([b, t], i, all) => { const a = Math.PI * (0.15 + 0.7 * i / Math.max(1, all.length - 1)); return window.__dbg.monster(b, t, true, Math.cos(a) * 3.2, -Math.sin(a) * 3.2); }),
   skeleton: (passive = false) => { const p = G.player.pos; const room = G.map.rooms[roomAt(p.x, p.z)] || null; const e = spawnEnemy('warrior', p.x + 2.5, p.z, room, 'cellar', G.level); e.active = !passive; if (passive) e.leash = 0.01; return e; },
+  // a ring of crates and barrels around the player to smash (breakables.js)
+  crates: (n = 6) => {
+    const p = G.player.pos;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2, x = p.x + Math.sin(a) * 2.2, z = p.z + Math.cos(a) * 2.2, kind = i % 2 ? 'barrel' : 'crate';
+      const m = kind === 'crate' ? makeCrate(x - 0.45, z - 0.45) : makeBarrel(x - 0.4, z - 0.4);
+      G.levelGroup.add(m); registerBreakable(G.built.breakables ||= [], kind, m, m.position.x, m.position.z);
+    }
+  },
   secrets: () => (G.map.cracks || []).map((c) => ({ x: c.tiles[0][0], z: c.tiles[0][1], broken: c.broken, room: c.room })),
   branches: () => G.map.rooms.filter((r) => r.branch).map((r) => ({ id: r.id, kind: r.branch, x: r.cx, z: r.cy })),
   // model showcase: a chest and one of every pickup around the player, none collected until you walk off
@@ -709,4 +815,6 @@ window.__dbg = {
 };
 
 // props are optional: start after they load, or after 12 s with procedural fallbacks
-Promise.race([Promise.all([loadAssets(), loadRigs()]), new Promise((r) => setTimeout(r, 12000))]).then(init);
+const firstRigs = (n) => n.endsWith('_cellar');
+Promise.race([Promise.all([loadAssets(), loadRigs(undefined, firstRigs)]), new Promise((r) => setTimeout(r, 12000))]).then(init);
+loadRigs(undefined, (n) => !firstRigs(n)); // hell and heaven monsters load in the background

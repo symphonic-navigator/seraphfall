@@ -1,0 +1,271 @@
+// Run autosave: the current run lives in localStorage, so a page reload (for example when a new build
+// of the game is published and the artifact page reloads) drops the player back where they were.
+//
+// What is kept (see ADR 0008):
+//   - the hero, path, level, XP, picks, life, mana, gear, bag, magic dust and the run's counters
+//   - the depth and the seed its layout was generated from. A depth is rebuilt from its seed, then the
+//     changes are replayed on top: explored map, cleared and visited rooms, slain enemies (and the life
+//     and spot of the living), chests, loot on the floor, the gate, broken crates and secret walls
+//   - the town portal, and whether the hero stood in town
+// If a newer build generates a different depth from the same seed (the dungeon code changed), the layout
+// signature no longer matches: the hero keeps everything they carry and starts that depth afresh.
+// The Archon fight itself is not saved: on the boss depth the Archon starts over.
+import { G } from './state.js';
+import { RUN, bumpId } from './data.js';
+import { computeStats, setHeroWeapons, spawnChest, spawnPickup } from './entities.js';
+
+export const SAVE = {
+  key: 'seraphfall.run',
+  version: 1,     // bump when the format changes; add a step to MIGRATE for the old one
+  every: 2,       // seconds between autosaves while playing
+};
+// ?nosave (or ?fresh) ignores and never writes the autosave, for testing
+const OFF = typeof location !== 'undefined' && /[?&](nosave|fresh)\b/.test(location.search);
+
+// migrations from older save versions: MIGRATE[n] turns a version-n save into version n + 1
+const MIGRATE = {};
+
+// ---------------------------------------------------------------- seeded randomness
+// Depths are generated with Math.random. While a depth is built, Math.random is swapped for a seeded
+// generator so the same seed gives the same layout, enemies, chests and omens.
+// three.js draws from Math.random too (a UUID for every new geometry, material and texture), and how
+// many of those it makes depends on what is cached already: a fresh page builds more than a page that
+// has been playing. So calls coming from three.js get real randomness and leave the seeded stream alone.
+let realRandom = null, savedLimit = 10;
+function mulberry32(a) {
+  return () => {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const fromThree = () => /three[^/\s]*\.js/.test(new Error().stack || '');
+export const newSeed = () => ((realRandom || Math.random)() * 4294967296) >>> 0;
+export function seedRandom(seed) {
+  if (!realRandom) { realRandom = Math.random; savedLimit = Error.stackTraceLimit; Error.stackTraceLimit = 3; }
+  const next = mulberry32(seed >>> 0), real = realRandom;
+  Math.random = () => (fromThree() ? real() : next());
+}
+export function unseedRandom() {
+  if (realRandom) { Math.random = realRandom; realRandom = null; Error.stackTraceLimit = savedLimit; }
+}
+
+// ---------------------------------------------------------------- level signature
+function hashBytes(a) {
+  let h = 2166136261;
+  for (let i = 0; i < a.length; i++) { h ^= a[i]; h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+function hashStr(s) {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+  return h >>> 0;
+}
+// Call right after a depth is generated and populated: numbers its enemies (e.sid) so they can be
+// found again after a rebuild, and records what the depth looked like when fresh.
+export function tagLevel() {
+  let n = 0;
+  for (const e of G.enemies) if (!e.isBoss) e.sid = n++;
+  G.levelSig = {
+    grid: hashBytes(G.map.grid),
+    foes: hashStr(G.enemies.filter((e) => !e.isBoss).map((e) => `${e.type}${e.named ? '*' : ''}`).join(',')),
+    rooms: G.map.rooms.length,
+    chests: G.chests.length,
+    crates: G.built?.breakables?.length ?? 0,
+    named: G.enemies.filter((e) => e.named).length,
+  };
+}
+
+// ---------------------------------------------------------------- byte arrays <-> base64
+function toB64(u8) {
+  let s = '';
+  for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+function fromB64(b64, len) {
+  const s = atob(b64), out = new Uint8Array(len);
+  for (let i = 0; i < Math.min(len, s.length); i++) out[i] = s.charCodeAt(i);
+  return out;
+}
+const r2 = (v) => Math.round(v * 100) / 100;
+
+// ---------------------------------------------------------------- snapshot
+// Only between depths (transition), during play and in the menus that pause it.
+const SAVE_MODES = new Set(['play', 'inv', 'pause', 'levelup', 'altar', 'debug']);
+function snapshot() {
+  const p = G.player;
+  if (!p || p.dead || !G.map || !G.levelSig) return null;
+  const inTown = G.zone === 'town';
+  const Z = inTown ? G.dungeonStash : G; // the dungeon depth (parked while the hero is in town)
+  if (!Z || !Z.map || Z.map.isTown) return null;
+  const map = Z.map, pos = inTown ? Z.pos : p.pos;
+  const { startTime, ...run } = G.run;
+  run.elapsed = performance.now() - (startTime || performance.now());
+  const alive = Z.enemies.filter((e) => e.sid !== undefined && !e.dead);
+  return {
+    v: SAVE.version, t: Date.now(),
+    tier: RUN.tier, level: G.level, seed: G.levelSeed, sig: G.levelSig,
+    deepest: G.deepest, fountain: [...(G.fountainUsed || [])], keyHeld: !!G.keyHeld, mods: G.mods || [],
+    inTown, portal: G.portal && G.portal.level === G.level ? { x: r2(G.portal.x), z: r2(G.portal.z) } : null,
+    run,
+    player: {
+      path: p.path, hero: p.hero ?? null, hp: p.hp, mana: p.mana, lvl: p.lvl, xp: p.xp, levelUps: p.levelUps,
+      picks: p.picks, eq: p.eq, bag: p.bag, face: p.face, x: r2(pos.x), z: r2(pos.z),
+    },
+    depth: {
+      revealed: Z.revealed ? toB64(Z.revealed) : null,
+      // bit 1 cleared, 2 visited, 4 cleansing (heaven), 8 woken
+      rooms: map.rooms.map((r) => (r.cleared ? 1 : 0) | (r.visited ? 2 : 0) | (r.cleanseT !== undefined ? 4 : 0) | (r.activated ? 8 : 0)),
+      doorsOpen: !!map.doorsOpen,
+      foes: alive.map((e) => [e.sid, r2(e.pos.x), r2(e.pos.z), Math.round(e.hp), e.active ? 1 : 0]),
+      named: alive.filter((e) => e.named).length,
+      chests: Z.chests.map((c) => [c.room, r2(c.x), r2(c.z), c.open ? 1 : 0]),
+      drops: Z.pickups.map((pk) => [pk.kind, r2(pk.x), r2(pk.z), pk.item ?? null]),
+      crates: (Z.built?.breakables || []).map((b) => (b.broken ? 1 : 0)).join(''),
+      cracks: (map.cracks || []).map((c) => (c.broken ? 1 : 0)).join(''),
+    },
+  };
+}
+
+let lastSave = 0, suspended = false;
+export function saveNow() {
+  if (OFF || suspended || !(SAVE_MODES.has(G.mode) || G.mode === 'transition')) return false;
+  try {
+    const s = snapshot();
+    if (!s) return false;
+    localStorage.setItem(SAVE.key, JSON.stringify(s));
+    return true;
+  } catch (e) { console.warn('[save] autosave failed', e); return false; }
+}
+export function tickSave() {
+  if (G.player?.dead && G.mode === 'play') { clearSave(); return; } // no reloading out of a death
+  if (!SAVE_MODES.has(G.mode)) return;
+  // wall-clock time: the game's dt is capped per frame and would stretch the interval on slow frames
+  const now = performance.now();
+  if (now - lastSave >= SAVE.every * 1000) { lastSave = now; saveNow(); }
+}
+export function clearSave() {
+  try { localStorage.removeItem(SAVE.key); } catch (e) { /* storage unavailable */ }
+}
+// hold autosaves while a run is being rebuilt from a save
+export function suspendSave(on) { suspended = on; }
+
+// the latest save, migrated to the current version; null when there is none or it can't be read
+export function loadSave() {
+  if (OFF) return null;
+  let s;
+  try { s = JSON.parse(localStorage.getItem(SAVE.key) || 'null'); } catch (e) { return null; }
+  if (!s || typeof s !== 'object' || !s.player || !s.level) return null;
+  while (s.v < SAVE.version && MIGRATE[s.v]) s = MIGRATE[s.v](s);
+  if (s.v !== SAVE.version) { console.warn('[save] unknown save version', s.v); return null; }
+  return s;
+}
+
+// ---------------------------------------------------------------- restore
+// the hero's own state onto a freshly created player of the same path
+export function restorePlayer(p, sp) {
+  for (const k of ['lvl', 'xp', 'levelUps', 'face']) if (typeof sp[k] === 'number') p[k] = sp[k];
+  if (sp.picks) Object.assign(p.picks, sp.picks);
+  if (sp.eq) for (const k of Object.keys(p.eq)) if (k in sp.eq) p.eq[k] = sp.eq[k];
+  if (!p.eq.main || !p.eq.off) throw new Error('save has no weapons');
+  if (Array.isArray(sp.bag)) p.bag = sp.bag;
+  // item ids must stay unique: new loot continues after the highest saved id
+  let top = 0;
+  const seen = (it) => { if (it && typeof it.id === 'number') top = Math.max(top, it.id); };
+  Object.values(p.eq).forEach(seen); p.bag.forEach(seen);
+  bumpId(top);
+  computeStats();
+  setHeroWeapons();
+  p.hp = Math.max(1, Math.min(p.stats.maxHp, sp.hp ?? p.stats.maxHp));
+  p.mana = Math.max(0, Math.min(p.stats.maxMana, sp.mana ?? p.stats.maxMana));
+}
+
+const sameSig = (a, b) => !!a && !!b && ['grid', 'foes', 'rooms', 'chests', 'crates'].every((k) => a[k] === b[k]);
+
+// Replay a saved depth's changes onto the freshly rebuilt depth (call right after loadLevel with the
+// saved seed). Returns true when the depth matched and everything was restored, false when the depth
+// was rebuilt differently by this build and starts fresh.
+export function restoreDepth(s) {
+  const d = s.depth || {}, map = G.map;
+  if (!sameSig(s.sig, G.levelSig)) return false;
+  // explored map
+  if (d.revealed && G.revealed) G.revealed.set(fromB64(d.revealed, G.revealed.length));
+  // rooms
+  (d.rooms || []).forEach((f, i) => {
+    const r = map.rooms[i]; if (!r) return;
+    r.cleared = !!(f & 1); r.visited = !!(f & 2); r.activated = !!(f & 8);
+    if (f & 4) r.cleanseT = 99;
+  });
+  // enemies: the slain are gone, the living keep their life and spot
+  const alive = new Map((d.foes || []).map((f) => [f[0], f]));
+  for (let i = G.enemies.length - 1; i >= 0; i--) {
+    const e = G.enemies[i];
+    if (e.sid === undefined) continue;
+    const f = alive.get(e.sid);
+    if (!f) {
+      e.dead = true;
+      G.levelGroup.remove(e.model.group);
+      if (e.bar) G.levelGroup.remove(e.bar);
+      G.enemies.splice(i, 1);
+      const room = map.rooms[e.room];
+      if (room) room.enemies = room.enemies.filter((x) => x !== e);
+      continue;
+    }
+    e.pos.x = f[1]; e.pos.z = f[2]; e.model.group.position.copy(e.pos);
+    e.hp = Math.max(1, Math.min(e.maxHp, f[3]));
+    if (f[4]) e.active = true;
+  }
+  // the gate
+  if (d.doorsOpen) {
+    map.doorsOpen = true;
+    for (const door of G.doors) { door.open = 1; door.group.position.y = -1.6; }
+  }
+  // crates and barrels already smashed
+  const br = G.built?.breakables || [];
+  [...(d.crates || '')].forEach((c, i) => { const b = br[i]; if (c === '1' && b && !b.broken) { b.broken = true; b.mesh.parent?.remove(b.mesh); } });
+  // secret walls already broken open
+  [...(d.cracks || '')].forEach((c, i) => {
+    const k = map.cracks?.[i]; if (c !== '1' || !k || k.broken) return;
+    k.broken = true;
+    for (const [x, y] of k.tiles) { const j = y * map.W + x; map.grid[j] = 1; map.roomId[j] = k.room; map.crackSet?.delete(j); }
+    if (k.group) G.levelGroup.remove(k.group);
+  });
+  // chests (they appear when a room is cleared, so all of them come from the save)
+  for (const c of G.chests) G.levelGroup.remove(c.g);
+  G.chests = [];
+  for (const [room, x, z, open] of d.chests || []) {
+    const r = map.rooms[room] || { cx: x, cy: z, id: room };
+    spawnChest({ cx: r.cx, cy: r.cy, id: room });
+    const c = G.chests.at(-1);
+    c.x = x; c.z = z; c.g.position.set(x, 0, z); c.t = 1;
+    if (open) { c.open = true; c.ot = 1; c.lid.rotation[c.openAxis] = c.openTo; }
+  }
+  // loot on the floor
+  for (const pk of G.pickups) G.levelGroup.remove(pk.mesh);
+  G.pickups = [];
+  for (const [kind, x, z, item] of d.drops || []) {
+    if (kind === 'item' && !item) continue;
+    const pk = spawnPickup(kind, x, z, item || undefined, true);
+    pk.x = x; pk.z = z; pk.mesh.position.set(x, pk.y0, z);
+    pk.landed = true; pk.bounced = true; pk.h = 0; pk.t0 = 0; pk.t = 1;
+  }
+  G.keyHeld = !!s.keyHeld;
+  return true;
+}
+
+// run counters after a restore. An exact depth keeps them as saved; a rebuilt depth swaps the saved
+// depth's named elites for the new depth's ones (the level-4 gate counts them).
+export function restoreRun(s, exact) {
+  const run = { ...s.run };
+  run.startTime = performance.now() - (run.elapsed || 0);
+  delete run.elapsed;
+  if (!exact) {
+    const before = s.sig?.named ?? 0, slainHere = before - (s.depth?.named ?? before);
+    run.eliteTotal = Math.max(0, (run.eliteTotal || 0) - before + (G.levelSig?.named ?? 0));
+    run.elites = Math.max(0, (run.elites || 0) - slainHere);
+  }
+  G.run = run;
+}
+
+if (typeof window !== 'undefined') window.__save = { now: saveNow, load: loadSave, clear: clearSave, SAVE };

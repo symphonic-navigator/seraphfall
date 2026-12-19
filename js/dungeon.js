@@ -7,6 +7,7 @@ import { texturesEnabled, surfaceTextures, applySurface, texMat } from './textur
 import { carveBranches, buildCracks } from './branches.js';
 import { getModel } from './assets.js';
 import { addBleed } from './bleed.js';
+import { registerBreakable } from './breakables.js';
 
 // 128 x 128 tiles: four times the area of the original 64 x 64 depths.
 export const W = 128, H = 128;
@@ -359,6 +360,7 @@ export function buildLevel(map) {
 
   // pillars
   const decor = [];
+  const breakables = []; // crates / barrels the player can smash (breakables.js)
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (g[y * W + x] === T.PILLAR && !map.isTown) group.add(makePillar(biome, x, y));
 
   // biome decor
@@ -375,8 +377,8 @@ export function buildLevel(map) {
     });
     // barrels / crates in room corners
     for (const r of map.rooms) {
-      if (Math.random() < 0.6) group.add(makeCrate(r.x + 0.1, r.y + 0.1));
-      if (Math.random() < 0.5) group.add(makeBarrel(r.x + r.w - 1.1, r.y + 0.2));
+      if (Math.random() < 0.6) { const c = makeCrate(r.x + 0.1, r.y + 0.1); group.add(c); registerBreakable(breakables, 'crate', c, c.position.x, c.position.z); }
+      if (Math.random() < 0.5) { const b = makeBarrel(r.x + r.w - 1.1, r.y + 0.2); group.add(b); registerBreakable(breakables, 'barrel', b, b.position.x, b.position.z); }
     }
   } else if (biome.id === 'hell') {
     // glowing lava cracks
@@ -431,7 +433,7 @@ export function buildLevel(map) {
     doors.push({ x, z: y, group: gate, open: 0 });
   }
 
-  return { group, mats, nReg, decor, doors, stairsPos, biome, cloudMat };
+  return { group, mats, nReg, decor, doors, stairsPos, biome, cloudMat, breakables };
 }
 
 function makePillar(biome, x, y) {
@@ -458,19 +460,19 @@ export function makeTorch() {
   g.add(part(GEO.cyl, texMat('town', 'bark', { color: 0x9a8070, flat: 0x4a3020, uv: 'mesh', repeat: [0.5, 0.5] }), 0.05, 0.4, 0.05, 0, 0, 0, false));
   const f = new THREE.Mesh(GEO.cone, basicC(0xffa030)); f.scale.set(0.12, 0.3, 0.12); f.position.y = 0.32; g.add(f);
   const f2 = new THREE.Mesh(GEO.cone, basicC(0xfff0a0)); f2.scale.set(0.06, 0.18, 0.06); f2.position.y = 0.3; g.add(f2);
-  g.userData.flame = f;
+  g.userData.flame = f; g.userData.lightKind = 'lantern';
   return g;
 }
-function makeCrate(x, y) {
+export function makeCrate(x, y) {
   const g = part(GEO.box, texMat('props', 'crate', { flat: 0x8a5a30, uv: 'mesh' }), 0.7, 0.7, 0.7, x + 0.35, 0.35, y + 0.35);
   g.rotation.y = rand(-0.3, 0.3); return g;
 }
-function makeBarrel(x, y) { return part(GEO.cyl, texMat('props', 'barrel', { flat: 0x7a4a26, uv: 'mesh', repeat: [2, 1] }), 0.32, 0.8, 0.32, x + 0.4, 0.4, y + 0.4); }
+export function makeBarrel(x, y) { return part(GEO.cyl, texMat('props', 'barrel', { flat: 0x7a4a26, uv: 'mesh', repeat: [2, 1] }), 0.32, 0.8, 0.32, x + 0.4, 0.4, y + 0.4); }
 // Wall torch for the cellar. (dx, dz) points from the wall tile to the floor it lights;
 // the group's origin is the wall tile's centre, so callers only add the tile position.
 export function makeWallTorch(dx, dz) {
   const m = getModel('torch_cellar', 1.0);
-  if (!m) { const t = makeTorch(); t.position.set(dx * 0.55, 1.0, dz * 0.55); return t; }
+  if (!m) { const t = makeTorch(); t.position.set(dx * 0.55, 1.0, dz * 0.55); t.userData.lightKind = 'torch'; t.userData.lightOff = [dx * 0.4, dz * 0.4]; return t; }
   const g = new THREE.Group();
   g.position.set(dx * 0.5, 0, dz * 0.5);
   g.rotation.y = Math.atan2(-dx, -dz); // the model's wall plate faces its local +Z
@@ -480,6 +482,7 @@ export function makeWallTorch(dx, dz) {
   const f = new THREE.Mesh(GEO.cone, basicC(0xffa030)); f.scale.set(0.11, 0.3, 0.11); f.position.set(top.x, y0 + top.y + 0.1, top.z - back); g.add(f);
   const f2 = new THREE.Mesh(GEO.cone, basicC(0xfff0a0)); f2.scale.set(0.055, 0.17, 0.055); f2.position.copy(f.position); f2.position.y -= 0.02; g.add(f2);
   g.userData.flame = f;
+  g.userData.lightKind = 'torch'; g.userData.lightOff = [dx * 0.4, dz * 0.4]; // lighting.js puts the light in front of the wall
   return g;
 }
 // Hell: iron fire bowl on claws. Heaven: marble pedestal with a winged golden bowl.
@@ -491,7 +494,7 @@ export function makeBrazier(gold) {
   else g.add(part(GEO.cyl, toonC(gold ? 0xe8c050 : 0x2a2020), 0.3, 0.7, 0.3, 0, 0.35, 0));
   const f = new THREE.Mesh(GEO.cone, basicC(gold ? 0xfff0b0 : 0xff5a10)); f.scale.set(fs[0], fs[1], fs[0]); f.position.y = fy; g.add(f);
   if (m) { const f2 = new THREE.Mesh(GEO.cone, basicC(gold ? 0xffffff : 0xffc040)); f2.scale.set(fs[0] * 0.5, fs[1] * 0.6, fs[0] * 0.5); f2.position.y = fy - 0.04; g.add(f2); }
-  g.userData.flame = f;
+  g.userData.flame = f; g.userData.lightKind = gold ? 'brazierGold' : 'brazier';
   return g;
 }
 function makeStairs(biome) {
