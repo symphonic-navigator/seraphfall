@@ -33,7 +33,8 @@ import { generateTown, buildTown, townArrival, makeTownPortal, useFountain, foun
 import { rollModifiers, populateModifiers, applyModifierEnv, updateModifiers, modSummary, modDescriptions, setModifiers } from './modifiers.js';
 import { applyCameraFeel, updateSplats, PREFS, cycleShakePref } from './juice.js';
 import { luckState } from './upgrades.js';
-import { newSeed, seedRandom, unseedRandom, tagLevel, saveNow, tickSave, clearSave, suspendSave, loadSave, restorePlayer, restoreDepth, restoreRun, depthRecord } from './save.js';
+import { newSeed, seedRandom, unseedRandom, tagLevel, saveNow, tickSave, clearSave, suspendSave, loadSave, restorePlayer, restoreDepth, restoreRun, depthRecord, useSlot, liveSlot, leaveSlot } from './save.js';
+import { initSlots, openTitle, handleTitleInput, handleSlotsInput } from './slots.js';
 import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioState, VOL, setVol, MUSIC_TRACKS, currentTrack, trackPos } from './audio.js';
 import {
   updateHud, updateNums, clearNums, toast, showBanner, setLevelLabel, updateGlyphs, updateMinimap,
@@ -77,7 +78,6 @@ function init() {
   addEventListener('resize', resize); resize();
   addEventListener('pointerdown', () => unlockAudio());
   addEventListener('keydown', () => unlockAudio());
-  $('title').addEventListener('click', () => { if (G.mode === 'title') goClassSelect(); });
   document.querySelectorAll('.hero').forEach((el) => el.addEventListener('click', () => { if (G.mode !== 'class') return; const h = HERO_ORDER.indexOf(el.dataset.hero); if (classSel.h === h) startRun(classSel.path, classSel.hero); else { classSel.h = h; renderClassSel(); sfx('menu'); } }));
   $('dead').addEventListener('click', () => { if (G.mode === 'dead') goClassSelect(); });
   $('winChoices').addEventListener('click', (ev) => { const o = ev.target.closest('.opt'); if (G.mode === 'win' && o) { winSel.i = +o.dataset.i; winConfirm(); } });
@@ -94,10 +94,13 @@ function init() {
   setInventoryRenderer(renderInventory);
   initCompendium();
   renderVolumes();
-  // a reload mid-run (e.g. a new build was published) drops the hero back where they were (save.js).
-  // The depth is rebuilt from its seed, so every monster model must be there first, as it was then.
-  const resume = () => { $('loading').remove(); if (!resumeRun()) { G.mode = 'title'; show('title'); } };
-  if (loadSave()) Promise.race([laterRigs, new Promise((r) => setTimeout(r, 20000))]).then(resume);
+  // title menu and save slots (slots.js): Continue, New hero, Save slots
+  initSlots({ resume: continueSlot, fresh: (n) => { useSlot(n); goClassSelect(); } });
+  // a reload mid-run (e.g. a new build was published) drops the hero back where they were (save.js): the
+  // slot this tab was playing resumes straight away. A fresh visit shows the title with Continue.
+  const live = liveSlot();
+  const resume = () => { $('loading').remove(); if (!(live && resumeRun(live))) openTitle(); };
+  if (live) rigsReady().then(resume);
   else resume();
   addEventListener('pagehide', () => saveNow());
   addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
@@ -116,10 +119,35 @@ function resize() {
 }
 
 // ---------------------------------------------------------------- run / level flow
+// the depth is rebuilt from its seed, so every monster model must be there first, as it was then
+const rigsReady = () => Promise.race([laterRigs, new Promise((r) => setTimeout(r, 20000))]);
+// Continue / pick a slot on the title: resume that slot's run
+function continueSlot(n) {
+  unlockAudio();
+  G.mode = 'loading';
+  rigsReady().then(() => { if (!resumeRun(n)) openTitle(); });
+}
+// pause -> Save and quit to title: the run stays in its slot
+function quitToTitle() {
+  saveNow(); leaveSlot();
+  teardownRun();
+  openTitle();
+}
+// drop the run in play (player, depth, town) so another one can be resumed or started
+function teardownRun() {
+  disposeZone(G.townStash); disposeZone(G.dungeonStash);
+  try { disposeLevel(); } catch (e) { /* nothing built */ }
+  G.levelGroup = null; G.built = null; G.map = null; G.boss = null;
+  G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null; G.stairWalk = null;
+  if (G.player) scene.remove(G.player.model.group);
+  G.player = null;
+}
+
+// a new hero for the current slot (SAVE.slot): the run in it is over, abandoned or the slot was empty
 function goClassSelect() {
   unlockAudio();
   clearSave(); // the run is over or abandoned
-  for (const id of ['title', 'dead', 'win', 'pause', 'inv']) show(id, false);
+  for (const id of ['title', 'slots', 'dead', 'win', 'pause', 'inv']) show(id, false);
   G.mode = 'class'; show('classSel'); renderClassSel(); renderDiffSel(); sfx('confirm');
   $('hud').classList.remove('show');
 }
@@ -210,9 +238,11 @@ function heroHud(p) {
 }
 
 // ---------------------------------------------------------------- resume after a reload (save.js)
-function resumeRun() {
+function resumeRun(slot) {
+  useSlot(slot);
   const s = loadSave();
   if (!s) return false;
+  if (G.player) teardownRun();
   suspendSave(true);
   try {
     diffI = Math.min(s.tier || 0, DIFFICULTIES.length - 1); setDifficulty(diffI);
@@ -652,35 +682,36 @@ function loop(now) {
   $('soundHint').classList.toggle('show', !AudioState.unlocked && !AudioState.muted && G.mode !== 'loading');
 
   switch (G.mode) {
-    case 'title':
-      if (In.pressed.confirm || In.pressed.pause) goClassSelect();
-      break;
+    case 'title': handleTitleInput(); break;
+    case 'slots': handleSlotsInput(); break;
     case 'class':
       if (In.nav.left) { classSel.h = (classSel.h + HERO_ORDER.length - 1) % HERO_ORDER.length; renderClassSel(); sfx('menu'); }
       if (In.nav.right) { classSel.h = (classSel.h + 1) % HERO_ORDER.length; renderClassSel(); sfx('menu'); }
       if (In.nav.up) cycleDiff(-1);
       if (In.nav.down) cycleDiff(1);
       if (In.pressed.confirm) startRun(classSel.path, classSel.hero);
+      else if (In.pressed.back) { show('classSel', false); if (G.player) teardownRun(); openTitle(); sfx('menu'); }
       break;
     case 'play': updatePlay(dt); break;
     case 'inv': handleInventoryInput(); break;
     case 'levelup': handleLevelUp(); break;
     case 'pause':
-      if (In.nav.up) { pauseSel.i = (pauseSel.i + 6) % 7; renderPause(); sfx('menu'); }
-      if (In.nav.down) { pauseSel.i = (pauseSel.i + 1) % 7; renderPause(); sfx('menu'); }
+      if (In.nav.up) { pauseSel.i = (pauseSel.i + 7) % 8; disarmAbandon(); renderPause(); sfx('menu'); }
+      if (In.nav.down) { pauseSel.i = (pauseSel.i + 1) % 8; disarmAbandon(); renderPause(); sfx('menu'); }
       if ((In.nav.left || In.nav.right) && pauseSel.i === 3) { cycleShakePref(); renderVolumes(); sfx('menu'); }
       if ((In.nav.left || In.nav.right) && (pauseSel.i === 1 || pauseSel.i === 2)) {
         const k = pauseSel.i === 1 ? 'music' : 'sfx';
         setVol(k, VOL[k] + (In.nav.right ? 0.1 : -0.1)); renderVolumes(); sfx('menu');
       }
       if (In.pressed.confirm) pauseConfirm();
-      else if (In.pressed.pause || In.pressed.back) { G.mode = 'play'; show('pause', false); }
+      else if (In.pressed.pause || In.pressed.back) { G.mode = 'play'; show('pause', false); disarmAbandon(); }
       break;
     case 'debug': handleDebug(dt); break;
     case 'codex': handleCompendiumInput(dt); break;
     case 'altar': handleAltarInput(); break;
     case 'dead':
       if (In.pressed.confirm) goClassSelect();
+      else if (In.pressed.back) { teardownRun(); openTitle(); }
       break;
     case 'win':
       if (In.nav.up || In.nav.down) { winSel.i = (winSel.i + 1) % winSel.opts.length; renderWin(); sfx('menu'); }
@@ -712,12 +743,20 @@ function renderVolumes() {
   $('volSfx').innerHTML = `Effects ◀ ${bar(VOL.sfx)} ▶`;
   $('optShake').textContent = `Screen shake ◀ ${PREFS.shake >= 1 ? 'Full' : PREFS.shake > 0 ? 'Half' : 'Off'} ▶`;
 }
+function disarmAbandon() { const el = document.querySelectorAll('#pause .opt')[7]; if (el?.dataset.armed) { delete el.dataset.armed; el.textContent = 'Abandon run'; } }
 function pauseConfirm() {
+  if (pauseSel.i !== 7) disarmAbandon();
   if (pauseSel.i === 0) { G.mode = 'play'; show('pause', false); }
   else if (pauseSel.i === 3) { cycleShakePref(); renderVolumes(); }
   else if (pauseSel.i === 4) { show('pause', false); openCompendium('pause'); return; }
   else if (pauseSel.i === 5) { show('pause', false); openDebug(); return; }
-  else if (pauseSel.i === 6) { show('pause', false); goClassSelect(); }
+  else if (pauseSel.i === 6) { show('pause', false); quitToTitle(); }
+  else if (pauseSel.i === 7) {
+    // abandoning ends the run for good: ask once more
+    const el = document.querySelectorAll('#pause .opt')[7];
+    if (!el.dataset.armed) { el.dataset.armed = '1'; el.textContent = 'Abandon run? Press again: the hero is lost'; sfx('menu'); return; }
+    show('pause', false); goClassSelect();
+  }
   else return;
   sfx('confirm');
 }

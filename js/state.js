@@ -1,6 +1,6 @@
 // Shared mutable game state. Modules import G and read/write it directly.
 export const G = {
-  mode: 'loading',      // loading | title | class | play | inv | pause | codex | dead | win | transition
+  mode: 'loading',      // loading | title | slots | class | play | inv | pause | codex | dead | win | transition
   time: 0,
   level: 1,
   biome: null,
