@@ -1,0 +1,1832 @@
+{
+  "name": "hero_mage",
+  "comment": "Player hero: The Mage (Mystic path). Landmarks in metres after normalisation: height 1.93, feet on z=0, facing -Y, character's left = +X. Bald, goatee, long black-and-crimson split coat to below the knees, wide bell sleeves, high collar, belt with a book pouch on the left hip. Weapon-free mesh: the game attaches the wand/staff to a hand bone. Unlike the other hero meshes this raw GLB faces -X, so import_rotate_z is +90. Clips from anims_hero.py.",
+  "source": {
+    "concept": "Higgsfield nano_banana_3 job ecab98c3-e088-45ac-8d62-ff7c0ebb1907 (turnaround; grimoire and sigils edited out by job a5c6a0d8-f2c9-42fe-867e-1b22eb897bfb)",
+    "mesh": "Higgsfield tripo_h3_1_multiview_to_3d job 2aaf199e-6e37-4681-b713-b12413de3f42 (front, left, back crops)",
+    "cost_credits": 12.75
+  },
+  "import_rotate_z": 90,
+  "height": 1.93,
+  "voxel": 0.014,
+  "anims": "hero",
+  "anim": {
+    "hunch": 2,
+    "arm_in": 22
+  },
+  "bones": {
+    "spine": [
+      [
+        0,
+        -0.03,
+        0.98
+      ],
+      [
+        0,
+        -0.03,
+        1.11
+      ]
+    ],
+    "spine.001": [
+      null,
+      [
+        0,
+        -0.03,
+        1.24
+      ]
+    ],
+    "spine.002": [
+      null,
+      [
+        0,
+        -0.03,
+        1.37
+      ]
+    ],
+    "spine.003": [
+      null,
+      [
+        0,
+        -0.03,
+        1.52
+      ]
+    ],
+    "spine.004": [
+      null,
+      [
+        0,
+        -0.04,
+        1.62
+      ]
+    ],
+    "spine.005": [
+      null,
+      [
+        0,
+        -0.05,
+        1.69
+      ]
+    ],
+    "spine.006": [
+      null,
+      [
+        0,
+        -0.05,
+        1.93
+      ]
+    ],
+    "shoulder.L": [
+      [
+        0.04,
+        -0.03,
+        1.53
+      ],
+      [
+        0.18,
+        -0.01,
+        1.53
+      ]
+    ],
+    "upper_arm.L": [
+      [
+        0.21,
+        0.0,
+        1.48
+      ],
+      [
+        0.36,
+        0.0,
+        1.22
+      ]
+    ],
+    "forearm.L": [
+      null,
+      [
+        0.51,
+        -0.03,
+        1.0
+      ]
+    ],
+    "hand.L": [
+      null,
+      [
+        0.575,
+        -0.05,
+        0.88
+      ]
+    ],
+    "breast.L": [
+      [
+        0.11,
+        -0.12,
+        1.38
+      ],
+      [
+        0.11,
+        -0.23,
+        1.38
+      ]
+    ],
+    "pelvis.L": [
+      [
+        0,
+        -0.03,
+        0.98
+      ],
+      [
+        0.13,
+        -0.11,
+        1.05
+      ]
+    ],
+    "thigh.L": [
+      [
+        0.11,
+        -0.02,
+        0.95
+      ],
+      [
+        0.15,
+        -0.03,
+        0.52
+      ]
+    ],
+    "shin.L": [
+      null,
+      [
+        0.165,
+        0.02,
+        0.1
+      ]
+    ],
+    "foot.L": [
+      null,
+      [
+        0.18,
+        -0.12,
+        0.03
+      ]
+    ],
+    "toe.L": [
+      null,
+      [
+        0.19,
+        -0.195,
+        0.03
+      ]
+    ],
+    "heel.02.L": [
+      [
+        0.12,
+        0.09,
+        0.0
+      ],
+      [
+        0.25,
+        0.09,
+        0.0
+      ]
+    ]
+  },
+  "rigid": [
+    {
+      "comment": "coat skirt column (hip to knee height) follows the L thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.075,
+        -0.21,
+        0.56
+      ],
+      "b": [
+        0.075,
+        -0.21,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the L thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.075,
+        -0.13,
+        0.56
+      ],
+      "b": [
+        0.075,
+        -0.13,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the L thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.075,
+        -0.04,
+        0.56
+      ],
+      "b": [
+        0.075,
+        -0.04,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the L thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.075,
+        0.05,
+        0.56
+      ],
+      "b": [
+        0.075,
+        0.05,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the L thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.075,
+        0.14,
+        0.56
+      ],
+      "b": [
+        0.075,
+        0.14,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the L thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.075,
+        0.22,
+        0.56
+      ],
+      "b": [
+        0.075,
+        0.22,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the L thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.165,
+        -0.21,
+        0.56
+      ],
+      "b": [
+        0.165,
+        -0.21,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the L thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.165,
+        -0.13,
+        0.56
+      ],
+      "b": [
+        0.165,
+        -0.13,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the L thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.165,
+        -0.04,
+        0.56
+      ],
+      "b": [
+        0.165,
+        -0.04,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the L thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.165,
+        0.05,
+        0.56
+      ],
+      "b": [
+        0.165,
+        0.05,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the L thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.165,
+        0.14,
+        0.56
+      ],
+      "b": [
+        0.165,
+        0.14,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the L thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.165,
+        0.22,
+        0.56
+      ],
+      "b": [
+        0.165,
+        0.22,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the L thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.255,
+        -0.21,
+        0.56
+      ],
+      "b": [
+        0.255,
+        -0.21,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the L thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.255,
+        -0.13,
+        0.56
+      ],
+      "b": [
+        0.255,
+        -0.13,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the L thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.255,
+        -0.04,
+        0.56
+      ],
+      "b": [
+        0.255,
+        -0.04,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the L thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.255,
+        0.05,
+        0.56
+      ],
+      "b": [
+        0.255,
+        0.05,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the L thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.255,
+        0.14,
+        0.56
+      ],
+      "b": [
+        0.255,
+        0.14,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the L thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.255,
+        0.22,
+        0.56
+      ],
+      "b": [
+        0.255,
+        0.22,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the L thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.335,
+        -0.21,
+        0.56
+      ],
+      "b": [
+        0.335,
+        -0.21,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the L thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.335,
+        -0.13,
+        0.56
+      ],
+      "b": [
+        0.335,
+        -0.13,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the L thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.335,
+        -0.04,
+        0.56
+      ],
+      "b": [
+        0.335,
+        -0.04,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the L thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.335,
+        0.05,
+        0.56
+      ],
+      "b": [
+        0.335,
+        0.05,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the L thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.335,
+        0.14,
+        0.56
+      ],
+      "b": [
+        0.335,
+        0.14,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the L thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.335,
+        0.22,
+        0.56
+      ],
+      "b": [
+        0.335,
+        0.22,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.325,
+        0.01,
+        0.22
+      ],
+      "b": [
+        0.325,
+        0.01,
+        0.56
+      ],
+      "radius": 0.05
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.314,
+        0.07,
+        0.22
+      ],
+      "b": [
+        0.314,
+        0.07,
+        0.56
+      ],
+      "radius": 0.05
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.284,
+        0.122,
+        0.22
+      ],
+      "b": [
+        0.284,
+        0.122,
+        0.56
+      ],
+      "radius": 0.05
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.237,
+        0.162,
+        0.22
+      ],
+      "b": [
+        0.237,
+        0.162,
+        0.56
+      ],
+      "radius": 0.05
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.18,
+        0.182,
+        0.22
+      ],
+      "b": [
+        0.18,
+        0.182,
+        0.56
+      ],
+      "radius": 0.05
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.12,
+        0.182,
+        0.22
+      ],
+      "b": [
+        0.12,
+        0.182,
+        0.56
+      ],
+      "radius": 0.05
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.12,
+        -0.162,
+        0.22
+      ],
+      "b": [
+        0.12,
+        -0.162,
+        0.56
+      ],
+      "radius": 0.05
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.18,
+        -0.162,
+        0.22
+      ],
+      "b": [
+        0.18,
+        -0.162,
+        0.56
+      ],
+      "radius": 0.05
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.237,
+        -0.142,
+        0.22
+      ],
+      "b": [
+        0.237,
+        -0.142,
+        0.56
+      ],
+      "radius": 0.05
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.284,
+        -0.102,
+        0.22
+      ],
+      "b": [
+        0.284,
+        -0.102,
+        0.56
+      ],
+      "radius": 0.05
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.314,
+        -0.05,
+        0.22
+      ],
+      "b": [
+        0.314,
+        -0.05,
+        0.56
+      ],
+      "radius": 0.05
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.395,
+        0.01,
+        0.22
+      ],
+      "b": [
+        0.395,
+        0.01,
+        0.56
+      ],
+      "radius": 0.04
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.387,
+        0.073,
+        0.22
+      ],
+      "b": [
+        0.387,
+        0.073,
+        0.56
+      ],
+      "radius": 0.04
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.362,
+        0.132,
+        0.22
+      ],
+      "b": [
+        0.362,
+        0.132,
+        0.56
+      ],
+      "radius": 0.04
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.323,
+        0.183,
+        0.22
+      ],
+      "b": [
+        0.323,
+        0.183,
+        0.56
+      ],
+      "radius": 0.04
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.273,
+        0.222,
+        0.22
+      ],
+      "b": [
+        0.273,
+        0.222,
+        0.56
+      ],
+      "radius": 0.04
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.213,
+        0.247,
+        0.22
+      ],
+      "b": [
+        0.213,
+        0.247,
+        0.56
+      ],
+      "radius": 0.04
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.15,
+        0.255,
+        0.22
+      ],
+      "b": [
+        0.15,
+        0.255,
+        0.56
+      ],
+      "radius": 0.04
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.087,
+        0.247,
+        0.22
+      ],
+      "b": [
+        0.087,
+        0.247,
+        0.56
+      ],
+      "radius": 0.04
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.087,
+        -0.227,
+        0.22
+      ],
+      "b": [
+        0.087,
+        -0.227,
+        0.56
+      ],
+      "radius": 0.04
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.15,
+        -0.235,
+        0.22
+      ],
+      "b": [
+        0.15,
+        -0.235,
+        0.56
+      ],
+      "radius": 0.04
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.213,
+        -0.227,
+        0.22
+      ],
+      "b": [
+        0.213,
+        -0.227,
+        0.56
+      ],
+      "radius": 0.04
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.273,
+        -0.202,
+        0.22
+      ],
+      "b": [
+        0.273,
+        -0.202,
+        0.56
+      ],
+      "radius": 0.04
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.323,
+        -0.163,
+        0.22
+      ],
+      "b": [
+        0.323,
+        -0.163,
+        0.56
+      ],
+      "radius": 0.04
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.362,
+        -0.113,
+        0.22
+      ],
+      "b": [
+        0.362,
+        -0.113,
+        0.56
+      ],
+      "radius": 0.04
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.387,
+        -0.053,
+        0.22
+      ],
+      "b": [
+        0.387,
+        -0.053,
+        0.56
+      ],
+      "radius": 0.04
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the R thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.075,
+        -0.21,
+        0.56
+      ],
+      "b": [
+        -0.075,
+        -0.21,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the R thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.075,
+        -0.13,
+        0.56
+      ],
+      "b": [
+        -0.075,
+        -0.13,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the R thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.075,
+        -0.04,
+        0.56
+      ],
+      "b": [
+        -0.075,
+        -0.04,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the R thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.075,
+        0.05,
+        0.56
+      ],
+      "b": [
+        -0.075,
+        0.05,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the R thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.075,
+        0.14,
+        0.56
+      ],
+      "b": [
+        -0.075,
+        0.14,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the R thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.075,
+        0.22,
+        0.56
+      ],
+      "b": [
+        -0.075,
+        0.22,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the R thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.165,
+        -0.21,
+        0.56
+      ],
+      "b": [
+        -0.165,
+        -0.21,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the R thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.165,
+        -0.13,
+        0.56
+      ],
+      "b": [
+        -0.165,
+        -0.13,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the R thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.165,
+        -0.04,
+        0.56
+      ],
+      "b": [
+        -0.165,
+        -0.04,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the R thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.165,
+        0.05,
+        0.56
+      ],
+      "b": [
+        -0.165,
+        0.05,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the R thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.165,
+        0.14,
+        0.56
+      ],
+      "b": [
+        -0.165,
+        0.14,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the R thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.165,
+        0.22,
+        0.56
+      ],
+      "b": [
+        -0.165,
+        0.22,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the R thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.255,
+        -0.21,
+        0.56
+      ],
+      "b": [
+        -0.255,
+        -0.21,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the R thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.255,
+        -0.13,
+        0.56
+      ],
+      "b": [
+        -0.255,
+        -0.13,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the R thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.255,
+        -0.04,
+        0.56
+      ],
+      "b": [
+        -0.255,
+        -0.04,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the R thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.255,
+        0.05,
+        0.56
+      ],
+      "b": [
+        -0.255,
+        0.05,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the R thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.255,
+        0.14,
+        0.56
+      ],
+      "b": [
+        -0.255,
+        0.14,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the R thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.255,
+        0.22,
+        0.56
+      ],
+      "b": [
+        -0.255,
+        0.22,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the R thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.335,
+        -0.21,
+        0.56
+      ],
+      "b": [
+        -0.335,
+        -0.21,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the R thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.335,
+        -0.13,
+        0.56
+      ],
+      "b": [
+        -0.335,
+        -0.13,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the R thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.335,
+        -0.04,
+        0.56
+      ],
+      "b": [
+        -0.335,
+        -0.04,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the R thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.335,
+        0.05,
+        0.56
+      ],
+      "b": [
+        -0.335,
+        0.05,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the R thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.335,
+        0.14,
+        0.56
+      ],
+      "b": [
+        -0.335,
+        0.14,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "coat skirt column (hip to knee height) follows the R thigh: heat weights gave the skirt to the hand hanging beside it",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.335,
+        0.22,
+        0.56
+      ],
+      "b": [
+        -0.335,
+        0.22,
+        0.84
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.325,
+        0.01,
+        0.22
+      ],
+      "b": [
+        -0.325,
+        0.01,
+        0.56
+      ],
+      "radius": 0.05
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.314,
+        0.07,
+        0.22
+      ],
+      "b": [
+        -0.314,
+        0.07,
+        0.56
+      ],
+      "radius": 0.05
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.284,
+        0.122,
+        0.22
+      ],
+      "b": [
+        -0.284,
+        0.122,
+        0.56
+      ],
+      "radius": 0.05
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.237,
+        0.162,
+        0.22
+      ],
+      "b": [
+        -0.237,
+        0.162,
+        0.56
+      ],
+      "radius": 0.05
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.18,
+        0.182,
+        0.22
+      ],
+      "b": [
+        -0.18,
+        0.182,
+        0.56
+      ],
+      "radius": 0.05
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.12,
+        0.182,
+        0.22
+      ],
+      "b": [
+        -0.12,
+        0.182,
+        0.56
+      ],
+      "radius": 0.05
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.12,
+        -0.162,
+        0.22
+      ],
+      "b": [
+        -0.12,
+        -0.162,
+        0.56
+      ],
+      "radius": 0.05
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.18,
+        -0.162,
+        0.22
+      ],
+      "b": [
+        -0.18,
+        -0.162,
+        0.56
+      ],
+      "radius": 0.05
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.237,
+        -0.142,
+        0.22
+      ],
+      "b": [
+        -0.237,
+        -0.142,
+        0.56
+      ],
+      "radius": 0.05
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.284,
+        -0.102,
+        0.22
+      ],
+      "b": [
+        -0.284,
+        -0.102,
+        0.56
+      ],
+      "radius": 0.05
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.314,
+        -0.05,
+        0.22
+      ],
+      "b": [
+        -0.314,
+        -0.05,
+        0.56
+      ],
+      "radius": 0.05
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.395,
+        0.01,
+        0.22
+      ],
+      "b": [
+        -0.395,
+        0.01,
+        0.56
+      ],
+      "radius": 0.04
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.387,
+        0.073,
+        0.22
+      ],
+      "b": [
+        -0.387,
+        0.073,
+        0.56
+      ],
+      "radius": 0.04
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.362,
+        0.132,
+        0.22
+      ],
+      "b": [
+        -0.362,
+        0.132,
+        0.56
+      ],
+      "radius": 0.04
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.323,
+        0.183,
+        0.22
+      ],
+      "b": [
+        -0.323,
+        0.183,
+        0.56
+      ],
+      "radius": 0.04
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.273,
+        0.222,
+        0.22
+      ],
+      "b": [
+        -0.273,
+        0.222,
+        0.56
+      ],
+      "radius": 0.04
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.213,
+        0.247,
+        0.22
+      ],
+      "b": [
+        -0.213,
+        0.247,
+        0.56
+      ],
+      "radius": 0.04
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.15,
+        0.255,
+        0.22
+      ],
+      "b": [
+        -0.15,
+        0.255,
+        0.56
+      ],
+      "radius": 0.04
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.087,
+        0.247,
+        0.22
+      ],
+      "b": [
+        -0.087,
+        0.247,
+        0.56
+      ],
+      "radius": 0.04
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.087,
+        -0.227,
+        0.22
+      ],
+      "b": [
+        -0.087,
+        -0.227,
+        0.56
+      ],
+      "radius": 0.04
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.15,
+        -0.235,
+        0.22
+      ],
+      "b": [
+        -0.15,
+        -0.235,
+        0.56
+      ],
+      "radius": 0.04
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.213,
+        -0.227,
+        0.22
+      ],
+      "b": [
+        -0.213,
+        -0.227,
+        0.56
+      ],
+      "radius": 0.04
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.273,
+        -0.202,
+        0.22
+      ],
+      "b": [
+        -0.273,
+        -0.202,
+        0.56
+      ],
+      "radius": 0.04
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.323,
+        -0.163,
+        0.22
+      ],
+      "b": [
+        -0.323,
+        -0.163,
+        0.56
+      ],
+      "radius": 0.04
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.362,
+        -0.113,
+        0.22
+      ],
+      "b": [
+        -0.362,
+        -0.113,
+        0.56
+      ],
+      "radius": 0.04
+    },
+    {
+      "comment": "lower coat skirt around the trouser leg follows the thigh",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.387,
+        -0.053,
+        0.22
+      ],
+      "b": [
+        -0.387,
+        -0.053,
+        0.56
+      ],
+      "radius": 0.04
+    },
+    {
+      "comment": "front centre strip of the skirt follows the hips (halfway between the swinging thighs)",
+      "bone": "DEF-spine",
+      "a": [
+        0,
+        -0.21,
+        0.3
+      ],
+      "b": [
+        0,
+        -0.2,
+        0.86
+      ],
+      "radius": 0.055
+    },
+    {
+      "comment": "back centre strip where the two back flaps of the coat are welded: follows the hips",
+      "bone": "DEF-spine",
+      "a": [
+        0,
+        0.17,
+        0.3
+      ],
+      "b": [
+        0,
+        0.16,
+        0.86
+      ],
+      "radius": 0.05
+    },
+    {
+      "comment": "torso flanks under the arms stay with the ribcage (armpit tears in the cast otherwise)",
+      "bone": "DEF-spine.002",
+      "a": [
+        0.17,
+        -0.03,
+        1.1
+      ],
+      "b": [
+        0.17,
+        -0.03,
+        1.36
+      ],
+      "radius": 0.07
+    },
+    {
+      "comment": "same, right side",
+      "bone": "DEF-spine.002",
+      "a": [
+        -0.17,
+        -0.03,
+        1.1
+      ],
+      "b": [
+        -0.17,
+        -0.03,
+        1.36
+      ],
+      "radius": 0.07
+    },
+    {
+      "comment": "belt band at the waist follows the hips, not the arms hanging beside it",
+      "bone": "DEF-spine",
+      "a": [
+        -0.2,
+        -0.03,
+        1.0
+      ],
+      "b": [
+        0.2,
+        -0.03,
+        1.0
+      ],
+      "radius": 0.09
+    },
+    {
+      "comment": "book pouch on the left hip follows the hips",
+      "bone": "DEF-spine",
+      "a": [
+        0.27,
+        -0.03,
+        0.88
+      ],
+      "b": [
+        0.27,
+        -0.03,
+        1.04
+      ],
+      "radius": 0.07
+    },
+    {
+      "comment": "belt-end/pendant on the right hip follows the hips",
+      "bone": "DEF-spine",
+      "a": [
+        -0.24,
+        -0.03,
+        0.84
+      ],
+      "b": [
+        -0.24,
+        -0.03,
+        1.0
+      ],
+      "radius": 0.06
+    },
+    {
+      "comment": "hanging bell of the left sleeve under the forearm follows the forearm in the cast gestures",
+      "bone": "DEF-forearm.L",
+      "a": [
+        0.37,
+        -0.0,
+        0.99
+      ],
+      "b": [
+        0.49,
+        -0.02,
+        1.0
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "same, right sleeve",
+      "bone": "DEF-forearm.R",
+      "a": [
+        -0.37,
+        -0.0,
+        0.99
+      ],
+      "b": [
+        -0.49,
+        -0.02,
+        1.0
+      ],
+      "radius": 0.065
+    }
+  ],
+  "smooth": {
+    "repeat": 8,
+    "factor": 0.5
+  }
+}

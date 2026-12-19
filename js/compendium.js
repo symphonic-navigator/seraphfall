@@ -111,7 +111,7 @@ const CHAPTERS = [
         row('Spellbook, quiver, shield', 'Passive off-hand items: no attack of their own. The spellbook and quiver add power to your spells or bow, the shield adds armor; gems in a shield work like gems in body armor.'),
         row('Off-path loot', 'Items of other paths still drop; sacrifice them at the altar for dust.'),
       ])}
-      <p>The inventory filter greys out what you cannot use. Only the best gear upgrade per slot type is marked; every gem counts as an upgrade until all your sockets hold stronger gems.</p>`;
+      <p>The inventory filter greys out what you cannot use. Only the best gear upgrade per slot type is marked; every gem counts as an upgrade until all your sockets hold stronger gems. Gem effects your path never uses don't count (see Gems).</p>`;
   } },
 
   { id: 'gems', title: 'Gems', html() {
@@ -123,7 +123,13 @@ const CHAPTERS = [
       <table class="cx-t cx-gems"><tr><th></th><th>Weapon / quiver</th><th>Armor</th><th>Spellbook</th></tr>${fx}</table>
       <h4>Seraphic and legendary gems</h4>
       <p><b>Seraphic</b> (IV) gems come from the Altar of Chance in heaven. On Nightmare and Judgement they also drop deep in the dungeon and <b>awaken</b>: they count as ${DIFFICULTIES.slice(1).map((d) => `tier ${4 + d.awaken} on ${d.name}`).join(', ')}.</p>
-      <p><b>Legendary</b> gems (altar only) hold two colours, each at ${pct(LEGENDARY.split)} of a normal gem of that tier: stronger than one gem, weaker than two. They give ${LEGENDARY.dust}x dust when sacrificed.</p>`;
+      <p><b>Legendary</b> gems (altar only) hold two colours, each at ${pct(LEGENDARY.split)} of a normal gem of that tier: stronger than one gem, weaker than two. They give ${LEGENDARY.dust}x dust when sacrificed.</p>
+      <h4>Stacks and fusion</h4>
+      <p>Identical gems (same colour or colours, same tier) <b>stack</b> in one bag place; the count shows on the gem. Socketing takes one, sacrificing gives dust for the whole stack. At the <b>Altar of Chance</b> ${TOWN.fuseCount} identical gems <b>fuse</b> into one of the next tier for a fixed price: ${TOWN.fuse.slice(1).map((c, i) => `${GEM_NUMERALS[i]}→${GEM_NUMERALS[i + 1]} ${c} dust`).join(', ')}. Fusion is certain, so the step into the top tier costs more than the Grand offering's gamble; it reaches no higher than the altar's own gifts (one tier above the best gem of your deepest depth). Legendary gems fuse too and keep both colours.</p>
+      <h4>What your path can use</h4>
+      <p>Some effects do nothing for a path: the Blade and the Hunter have no use for <b style="color:${GEMS.sapphire.css}">Sapphire</b> (mana) or for spell damage in armor and shield (<b style="color:${GEMS.amethyst.css}">Amethyst</b>), and the Mystic's wand bolts ignore weapon damage (<b style="color:${GEMS.ruby.css}">Ruby</b> in the wand). Such gems still work, but they never count as upgrades, a socket holding one counts as empty, and the comparison greys those stats out.</p>
+      <h4>Comparing gems</h4>
+      <p>Select a gem in the bag to see, for every socket you have, exactly what would change if it went there: gains in green, losses in red (a legendary gem lists both colours; a gem it would replace counts as lost). Sockets with the same outcome share a row, and the socket with the biggest gain in usable gem power is starred. While choosing a socket, the panel lists the changes for that socket line by line, plus the gem power before and after.</p>`;
   } },
 
   { id: 'loot', title: 'Loot & upgrade arrows', html() {
@@ -173,7 +179,7 @@ const CHAPTERS = [
       ${table([
         row('Fountain of Renewal', 'Refills life and mana, once per depth.'),
         row('Altar of Sacrifice', `Turns items into magic dust. Higher item levels give more; gems by tier (${TOWN.dust.gem.slice(1).join(' / ')} dust).`),
-        row('Altar of Chance', 'Turns dust into a random gem. Tiers depend on the deepest depth you reached: mostly the best tier the dungeon drops there, sometimes one lower, rarely one higher (Seraphic once you reach heaven).'),
+        row('Altar of Chance', `Turns dust into a random gem. Tiers depend on the deepest depth you reached: mostly the best tier the dungeon drops there, sometimes one lower, rarely one higher (Seraphic once you reach heaven). It also fuses ${TOWN.fuseCount} identical gems into one of the next tier (${TOWN.fuse.slice(1).join(' / ')} dust), up to that same cap.`),
       ])}
       <h4>Stakes</h4>${table(st)}`;
   } },

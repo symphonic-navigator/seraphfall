@@ -1,8 +1,77 @@
 // Procedural low-poly character models (primitives + outlines), Fenyx-ish bright cartoon look.
 import * as THREE from 'three';
 import { GEO, part, toon, toonC, basicC } from './gfx.js';
+import { getModel, ASSETS } from './assets.js';
 
-export function makeHero(path) {
+// The hero's swappable gear, each piece built around its own grip point: `sword` (blade, axe, wand and
+// crossbow share the weapon hand; the working end points along +z), `bow` (limbs along +y, bulging to +z,
+// the grip at the origin), `orb` (the cast glow), `tome` (upright, cover facing +x), `quiver` (upright)
+// and `shield` (face +z, top +y, held at its back). makeHero() hangs it on the procedural body,
+// js/heroes.js on the rigged hero's hand bones. Every piece is a generated model (assets/models/gear_*,
+// see tools/models/weapons.json) once those are loaded; the primitives below stand in until then.
+// `hero` picks the shield's look (the Valkyrie carries her raven shield).
+export function makeHeroGear(hero = null) {
+  const sword = new THREE.Group();
+  const blade = new THREE.Group(); sword.add(blade);
+  blade.add(part(GEO.box, toonC(0xeef3f8, 0x8090a0, 0.25), 0.07, 0.04, 0.85, 0, 0, 0.55));
+  blade.add(part(GEO.box, toonC(0xf2c048), 0.3, 0.06, 0.07, 0, 0, 0.12));
+  blade.add(part(GEO.cyl, toonC(0x4a2c18), 0.035, 0.2, 0.035, 0, 0, 0.0, false)).rotation.x = Math.PI / 2;
+  // bow: hidden until used. The primitive is an arc drawn with its string on x; turned into the bow frame
+  const bow = new THREE.Group(); bow.visible = false;
+  const arc = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.03, 6, 16, Math.PI), toonC(0x9a6a34));
+  arc.quaternion.copy(BOW_FROM_ARC); arc.position.set(0, 0, -0.42); bow.add(arc);
+  // mystic glow orb (hidden until cast)
+  const orb = new THREE.Mesh(GEO.sphere, basicC(0xc35cff, 0.9, true)); orb.scale.setScalar(0.16); orb.visible = false;
+  // axe and wand share the weapon hand with the sword; only one is shown
+  const axe = new THREE.Group(); sword.add(axe);
+  const haft = part(GEO.cyl, toonC(0x6a4426), 0.04, 0.45, 0.04, 0, 0, 0.42); haft.rotation.x = Math.PI / 2; axe.add(haft);
+  axe.add(part(GEO.box, toonC(0xd8dde4, 0x606878, 0.25), 0.05, 0.34, 0.24, 0, 0.12, 0.78));
+  const wand = new THREE.Group(); sword.add(wand);
+  const rod = part(GEO.cyl, toonC(0x5a3a6a), 0.03, 0.3, 0.03, 0, 0, 0.3); rod.rotation.x = Math.PI / 2; wand.add(rod);
+  // the glowing tip stays on the generated wand too: it is where the bolts come from
+  const tip = new THREE.Mesh(GEO.sphere, basicC(0xb88aff, 0.95, true)); tip.scale.setScalar(0.08); tip.position.z = 0.62; wand.add(tip);
+  // crossbow (the Hunter's alternative to the bow), held in the weapon hand
+  const xbow = new THREE.Group(); sword.add(xbow);
+  xbow.add(part(GEO.box, toonC(0x6a4426), 0.07, 0.07, 0.62, 0, 0, 0.3));
+  const limbs = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.025, 6, 12, Math.PI), toonC(0x9a9aa4, 0x303038, 0.3));
+  limbs.rotation.set(Math.PI / 2, 0, 0); limbs.position.set(0, 0, 0.5); xbow.add(limbs);
+  // spellbook
+  const tome = new THREE.Group();
+  tome.add(part(GEO.box, toonC(0x7a3a2a), 0.08, 0.3, 0.24, 0, 0, 0));
+  tome.add(part(GEO.box, toonC(0xf2c048, 0x704a00, 0.3), 0.09, 0.08, 0.08, 0, 0, 0, false));
+  // quiver, fletchings up (the Hunter's passive off hand)
+  const quiver = new THREE.Group();
+  quiver.add(part(GEO.cyl, toonC(0x8a5a30), 0.09, 0.42, 0.09, 0, 0, 0));
+  quiver.add(part(GEO.cyl, toonC(0xf2c048, 0x704a00, 0.3), 0.095, 0.04, 0.095, 0, 0.12, 0, false));
+  for (let i = 0; i < 3; i++) quiver.add(part(GEO.cone, toonC(0xeae0cc), 0.04, 0.1, 0.02, -0.04 + i * 0.04, 0.27, 0, false));
+  // shield (the Blade's passive off hand): a round board with an iron rim and boss
+  const shield = new THREE.Group();
+  const board = part(GEO.cyl, toonC(0x7a5434), 0.4, 0.05, 0.4, 0, 0, 0.04); board.rotation.x = Math.PI / 2; shield.add(board);
+  const boss = part(GEO.sphere, toonC(0xb8bec8, 0x404850, 0.25), 0.1, 0.1, 0.06, 0, 0, 0.08, false); shield.add(boss);
+  // swap each primitive for its generated model, now or once the models have loaded
+  const parts = { sword: blade, axe, wand, crossbow: xbow, bow, tome, quiver, shield };
+  const dress = () => {
+    for (const [k, grp] of Object.entries(parts)) {
+      if (grp.userData.dressed) continue;
+      const m = getModel(k === 'shield' ? (hero === 'valkyrie' ? 'gear_shield_valkyrie' : 'gear_shield_warrior') : `gear_${k}`, 1);
+      if (!m) continue;
+      for (const c of [...grp.children]) if (c !== tip) c.visible = false;
+      if (k === 'wand') { tip.position.z = 0.47; tip.scale.setScalar(0.06); }
+      grp.add(m); grp.userData.dressed = true;
+    }
+  };
+  if (ASSETS.ready) dress(); else ASSETS.promise?.then(dress);
+  const setWeapons = (main, off) => {
+    blade.visible = main === 'sword'; axe.visible = main === 'axe'; wand.visible = main === 'wand'; xbow.visible = main === 'crossbow';
+    tome.visible = off === 'tome'; quiver.visible = off === 'quiver'; shield.visible = off === 'shield';
+  };
+  return { sword, bow, orb, tome, quiver, shield, setWeapons };
+}
+// the bow frame (limbs +y, bulging +z) from the primitive arc's (string along x, bulging +y)
+const BOW_FROM_ARC = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(
+  new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(1, 0, 0)));
+
+export function makeHero(path, hero = null) {
   const tunic = { sword: 0xd0383e, bow: 0x2f9a52, magic: 0x3a6ce0 }[path];
   const g = new THREE.Group();
   const body = new THREE.Group(); g.add(body);
@@ -17,53 +86,21 @@ export function makeHero(path) {
   cape.rotation.x = 0.15; body.add(cape);
   body.add(part(GEO.sphere, toonC(0xd8dde4), 0.12, 0.1, 0.12, -0.3, 0.98, 0));          // pauldrons
   body.add(part(GEO.sphere, toonC(0xd8dde4), 0.12, 0.1, 0.12, 0.3, 0.98, 0));
+  const gear = makeHeroGear(hero);
   // sword arm
   const arm = new THREE.Group(); arm.position.set(0.32, 0.86, 0.05); body.add(arm);
-  const sword = new THREE.Group(); arm.add(sword);
-  const blade = new THREE.Group(); sword.add(blade);
-  blade.add(part(GEO.box, toonC(0xeef3f8, 0x8090a0, 0.25), 0.07, 0.04, 0.85, 0, 0, 0.55));
-  blade.add(part(GEO.box, toonC(0xf2c048), 0.3, 0.06, 0.07, 0, 0, 0.12));
-  blade.add(part(GEO.cyl, toonC(0x4a2c18), 0.035, 0.2, 0.035, 0, 0, 0.0, false)).rotation.x = Math.PI / 2;
-  // bow (left hand, hidden until used)
-  const bow = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.03, 6, 16, Math.PI), toonC(0x9a6a34));
-  bow.rotation.set(0, 0, Math.PI / 2); bow.position.set(-0.3, 0.9, 0.25); bow.visible = false; body.add(bow);
-  // mystic glow orb (hidden until cast)
-  const orb = new THREE.Mesh(GEO.sphere, basicC(0xc35cff, 0.9, true)); orb.scale.setScalar(0.16); orb.position.set(-0.3, 1.0, 0.35); orb.visible = false; body.add(orb);
-  // axe and wand share the weapon arm with the sword; only one is shown
-  const axe = new THREE.Group(); sword.add(axe);
-  const haft = part(GEO.cyl, toonC(0x6a4426), 0.04, 0.45, 0.04, 0, 0, 0.42); haft.rotation.x = Math.PI / 2; axe.add(haft);
-  axe.add(part(GEO.box, toonC(0xd8dde4, 0x606878, 0.25), 0.05, 0.34, 0.24, 0, 0.12, 0.78));
-  const wand = new THREE.Group(); sword.add(wand);
-  const rod = part(GEO.cyl, toonC(0x5a3a6a), 0.03, 0.3, 0.03, 0, 0, 0.3); rod.rotation.x = Math.PI / 2; wand.add(rod);
-  const tip = new THREE.Mesh(GEO.sphere, basicC(0xb88aff, 0.95, true)); tip.scale.setScalar(0.08); tip.position.z = 0.62; wand.add(tip);
-  // crossbow (the Hunter's alternative to the bow), held in the weapon hand
-  const xbow = new THREE.Group(); sword.add(xbow);
-  xbow.add(part(GEO.box, toonC(0x6a4426), 0.07, 0.07, 0.62, 0, 0, 0.3));
-  const limbs = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.025, 6, 12, Math.PI), toonC(0x9a9aa4, 0x303038, 0.3));
-  limbs.rotation.set(Math.PI / 2, 0, 0); limbs.position.set(0, 0, 0.5); xbow.add(limbs);
-  // spellbook at the left hip
-  const tome = new THREE.Group(); tome.position.set(-0.34, 0.62, 0.05); tome.rotation.set(0, 0.3, 0.15); body.add(tome);
-  tome.add(part(GEO.box, toonC(0x7a3a2a), 0.08, 0.3, 0.24, 0, 0, 0));
-  tome.add(part(GEO.box, toonC(0xf2c048, 0x704a00, 0.3), 0.09, 0.08, 0.08, 0, 0, 0, false));
-  // quiver on the back, fletchings over the right shoulder (the Hunter's passive off hand)
-  const quiver = new THREE.Group(); quiver.position.set(0.14, 0.9, -0.3); quiver.rotation.set(-0.15, 0, -0.45); body.add(quiver);
-  quiver.add(part(GEO.cyl, toonC(0x8a5a30), 0.09, 0.42, 0.09, 0, 0, 0));
-  quiver.add(part(GEO.cyl, toonC(0xf2c048, 0x704a00, 0.3), 0.095, 0.04, 0.095, 0, 0.12, 0, false));
-  for (let i = 0; i < 3; i++) quiver.add(part(GEO.cone, toonC(0xeae0cc), 0.04, 0.1, 0.02, -0.04 + i * 0.04, 0.27, 0, false));
-  // shield on the left forearm (the Blade's off hand, ADR 0013): a painted round shield with an iron rim and
-  // boss; the face looks out to the left and a little forward, and swings to the front for the Shield Charge
+  arm.add(gear.sword);
+  gear.bow.position.set(-0.3, 0.9, 0.4); body.add(gear.bow);
+  gear.orb.position.set(-0.3, 1.0, 0.35); body.add(gear.orb);
+  gear.tome.position.set(-0.34, 0.62, 0.05); gear.tome.rotation.set(0, 0.3, 0.15); body.add(gear.tome); // at the left hip
+  gear.quiver.position.set(0.14, 0.9, -0.3); gear.quiver.rotation.set(-0.15, 0, -0.45); body.add(gear.quiver); // on the back
+  // shield on the left forearm (the Blade's off hand, ADR 0013): the holder's face looks out along -x, turned
+  // a little forward; entities.js swings the holder to the front for the Shield Charge (shieldRest)
   const shield = new THREE.Group(); shield.position.set(-0.42, 0.74, 0.08); shield.rotation.y = 0.45; body.add(shield);
-  const face = part(GEO.cyl, toonC(0xb02a30), 0.3, 0.05, 0.3, 0, 0, 0); face.rotation.z = Math.PI / 2; shield.add(face);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.025, 6, 20), toonC(0xc8ccd4, 0x505860, 0.3)); rim.rotation.y = Math.PI / 2; rim.position.x = -0.02; shield.add(rim);
-  const boss = part(GEO.sphere, toonC(0xf2c048, 0x704a00, 0.3), 0.04, 0.09, 0.09, -0.04, 0, 0, false); shield.add(boss);
-  const band = part(GEO.box, toonC(0xf2c048, 0x704a00, 0.25), 0.02, 0.5, 0.06, -0.03, 0, 0, false); shield.add(band);
-  const setWeapons = (main, off) => {
-    blade.visible = main === 'sword'; axe.visible = main === 'axe'; wand.visible = main === 'wand'; xbow.visible = main === 'crossbow';
-    tome.visible = off === 'tome'; quiver.visible = off === 'quiver'; shield.visible = off === 'shield';
-  };
-  setWeapons('sword', 'shield');
+  gear.shield.rotation.y = -Math.PI / 2; gear.shield.scale.setScalar(0.8); shield.add(gear.shield);
+  gear.setWeapons('sword', 'shield');
   g.scale.setScalar(1.15);
-  return { group: g, body, arm, sword, bow, orb, cape, shield, shieldRest: { y: 0.45, z: 0.08 }, setWeapons };
+  return { group: g, body, arm, sword: gear.sword, bow: gear.bow, orb: gear.orb, cape, shield, shieldRest: { y: 0.45, z: 0.08 }, setWeapons: gear.setWeapons };
 }
 
 // archetype: swarmer | warrior | caster | brute | shade

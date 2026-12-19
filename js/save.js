@@ -16,13 +16,20 @@ import { G } from './state.js';
 import { RUN, bumpId, isRanged, makeWeapon } from './data.js';
 import { computeStats, setHeroWeapons, spawnChest, spawnPickup } from './entities.js';
 
+// Save slots (ADR 0018): each slot holds exactly one run, overwritten as it goes, so several heroes can be on
+// their way at once. Death, victory and abandoning end the slot's run and empty it (permadeath).
 export const SAVE = {
-  key: 'seraphfall.run',
+  key: 'seraphfall.run', // the single autosave before slots; moved into a slot on first load
+  prefix: 'seraphfall.slot.', // + slot number
+  slots: 4,       // how many runs can be kept at once
+  slot: 1,        // the slot the current run saves to
+  live: 'seraphfall.live', // sessionStorage: the slot being played in this tab, so a reload resumes it
   version: 1,     // bump when the format changes; add a step to MIGRATE for the old one
   every: 2,       // seconds between autosaves while playing
 };
 // ?nosave (or ?fresh) ignores and never writes the autosave, for testing
 const OFF = typeof location !== 'undefined' && /[?&](nosave|fresh)\b/.test(location.search);
+const slotKey = (n) => SAVE.prefix + n;
 
 // migrations from older save versions: MIGRATE[n] turns a version-n save into version n + 1
 const MIGRATE = {};
@@ -153,7 +160,8 @@ export function saveNow() {
   try {
     const s = snapshot();
     if (!s) return false;
-    localStorage.setItem(SAVE.key, JSON.stringify(s));
+    localStorage.setItem(slotKey(SAVE.slot), JSON.stringify(s));
+    setLive(SAVE.slot);
     return true;
   } catch (e) { console.warn('[save] autosave failed', e); return false; }
 }
@@ -164,17 +172,20 @@ export function tickSave() {
   const now = performance.now();
   if (now - lastSave >= SAVE.every * 1000) { lastSave = now; saveNow(); }
 }
-export function clearSave() {
-  try { localStorage.removeItem(SAVE.key); } catch (e) { /* storage unavailable */ }
+// end a slot's run (death, victory, abandon): the slot is empty again
+export function clearSave(slot = SAVE.slot) {
+  try { localStorage.removeItem(slotKey(slot)); } catch (e) { /* storage unavailable */ }
+  if (slot === SAVE.slot) setLive(null);
 }
 // hold autosaves while a run is being rebuilt from a save
 export function suspendSave(on) { suspended = on; }
 
-// the latest save, migrated to the current version; null when there is none or it can't be read
-export function loadSave() {
+// the save in a slot (default: the current one), migrated to the current version; null when there is none
+// or it can't be read
+export function loadSave(slot = SAVE.slot) {
   if (OFF) return null;
   let s;
-  try { s = JSON.parse(localStorage.getItem(SAVE.key) || 'null'); } catch (e) { return null; }
+  try { s = JSON.parse(localStorage.getItem(slotKey(slot)) || 'null'); } catch (e) { return null; }
   if (!s || typeof s !== 'object' || !s.player || !s.level) return null;
   while (s.v < SAVE.version && MIGRATE[s.v]) s = MIGRATE[s.v](s);
   if (s.v !== SAVE.version) { console.warn('[save] unknown save version', s.v); return null; }
@@ -300,4 +311,46 @@ export function restoreRun(s, exact) {
   G.run = run;
 }
 
-if (typeof window !== 'undefined') window.__save = { now: saveNow, load: loadSave, clear: clearSave, SAVE };
+// ---------------------------------------------------------------- slots
+// the run in every slot, for the title and slot screens: { slot, s } with s null for an empty slot
+export function listSlots() {
+  const out = [];
+  for (let n = 1; n <= SAVE.slots; n++) out.push({ slot: n, s: loadSave(n), bytes: slotBytes(n) });
+  return out;
+}
+export function slotBytes(n) {
+  try { return (localStorage.getItem(slotKey(n)) || '').length; } catch (e) { return 0; }
+}
+// the slot played last (for Continue), or 0 when every slot is empty
+export function latestSlot() {
+  let best = 0, t = -1;
+  for (const { slot, s } of listSlots()) if (s && (s.t || 0) > t) { best = slot; t = s.t || 0; }
+  return best;
+}
+export const firstEmptySlot = () => listSlots().find((x) => !x.s)?.slot ?? 0;
+export function useSlot(n) { SAVE.slot = Math.max(1, Math.min(SAVE.slots, n | 0)); }
+
+// The slot this tab is playing, kept in sessionStorage: a reload (a new build was published) resumes it
+// straight away, while a fresh visit lands on the title screen with Continue.
+function setLive(n) {
+  try { if (n) sessionStorage.setItem(SAVE.live, String(n)); else sessionStorage.removeItem(SAVE.live); } catch (e) { /* no session storage */ }
+}
+export function liveSlot() {
+  if (OFF) return 0;
+  try { const n = +(sessionStorage.getItem(SAVE.live) || 0); return n >= 1 && n <= SAVE.slots && loadSave(n) ? n : 0; } catch (e) { return 0; }
+}
+export const leaveSlot = () => setLive(null); // back to the title: the run stays saved, a reload shows the title
+
+// The single autosave from before slots moves into the first empty slot, and keeps resuming on this reload.
+(function migrateLegacy() {
+  if (OFF || typeof localStorage === 'undefined') return;
+  try {
+    const old = localStorage.getItem(SAVE.key);
+    if (!old) return;
+    const n = firstEmptySlot();
+    if (n) { localStorage.setItem(slotKey(n), old); setLive(n); }
+    localStorage.removeItem(SAVE.key);
+  } catch (e) { /* storage unavailable */ }
+})();
+
+if (typeof window !== 'undefined') window.__save = { now: saveNow, load: loadSave, clear: clearSave, slots: listSlots, latest: latestSlot, use: useSlot, SAVE };

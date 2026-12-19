@@ -1,0 +1,333 @@
+{
+  "name": "hero_ranger",
+  "comment": "Player hero: The Ranger. Landmarks in metres after normalisation: height 1.76, feet on z=0, facing -Y, character's left = +X. Brown leather armour, short capelet, auburn braid down the back, quiver baked on the back (arrows over the right shoulder, bottom at the left hip), knives on both hips. Weapon-free hands: the game attaches weapons to DEF-hand.R / DEF-hand.L. Clips from anims_hero.py.",
+  "source": {
+    "concept": "Higgsfield job 5d78d6c3-0c9e-451f-91c0-ad4ceebbc6de",
+    "mesh": "Higgsfield tripo multiview_to_3d job 798679a9-1ad2-4a09-ad94-e818262ce218",
+    "cost_credits": 12
+  },
+  "import_rotate_z": -90,
+  "height": 1.76,
+  "voxel": 0.014,
+  "anims": "hero",
+  "anim": {
+    "hunch": 2,
+    "arm_in": 16
+  },
+  "bones": {
+    "spine": [
+      [
+        0,
+        0.01,
+        0.92
+      ],
+      [
+        0,
+        0.01,
+        1.02
+      ]
+    ],
+    "spine.001": [
+      null,
+      [
+        0,
+        0.01,
+        1.12
+      ]
+    ],
+    "spine.002": [
+      null,
+      [
+        0,
+        0.01,
+        1.24
+      ]
+    ],
+    "spine.003": [
+      null,
+      [
+        0,
+        0.01,
+        1.38
+      ]
+    ],
+    "spine.004": [
+      null,
+      [
+        0,
+        0.0,
+        1.48
+      ]
+    ],
+    "spine.005": [
+      null,
+      [
+        0,
+        -0.01,
+        1.54
+      ]
+    ],
+    "spine.006": [
+      null,
+      [
+        0,
+        -0.02,
+        1.76
+      ]
+    ],
+    "shoulder.L": [
+      [
+        0.03,
+        0.0,
+        1.43
+      ],
+      [
+        0.14,
+        0.01,
+        1.44
+      ]
+    ],
+    "upper_arm.L": [
+      [
+        0.175,
+        0.01,
+        1.4
+      ],
+      [
+        0.265,
+        0.03,
+        1.16
+      ]
+    ],
+    "forearm.L": [
+      null,
+      [
+        0.355,
+        -0.02,
+        0.95
+      ]
+    ],
+    "hand.L": [
+      null,
+      [
+        0.395,
+        -0.05,
+        0.8
+      ]
+    ],
+    "breast.L": [
+      [
+        0.09,
+        -0.08,
+        1.27
+      ],
+      [
+        0.09,
+        -0.19,
+        1.26
+      ]
+    ],
+    "pelvis.L": [
+      [
+        0,
+        0.01,
+        0.92
+      ],
+      [
+        0.12,
+        -0.07,
+        0.98
+      ]
+    ],
+    "thigh.L": [
+      [
+        0.1,
+        0.0,
+        0.88
+      ],
+      [
+        0.125,
+        -0.02,
+        0.49
+      ]
+    ],
+    "shin.L": [
+      null,
+      [
+        0.145,
+        0.01,
+        0.09
+      ]
+    ],
+    "foot.L": [
+      null,
+      [
+        0.165,
+        -0.11,
+        0.03
+      ]
+    ],
+    "toe.L": [
+      null,
+      [
+        0.17,
+        -0.19,
+        0.03
+      ]
+    ],
+    "heel.02.L": [
+      [
+        0.1,
+        0.07,
+        0.0
+      ],
+      [
+        0.23,
+        0.07,
+        0.0
+      ]
+    ]
+  },
+  "rigid": [
+    {
+      "comment": "torso flanks under the arms stay with the ribcage (armpits tear when the arms rise otherwise)",
+      "bone": "DEF-spine.002",
+      "a": [
+        0.125,
+        0.0,
+        1.04
+      ],
+      "b": [
+        0.125,
+        0.0,
+        1.32
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "same, right side",
+      "bone": "DEF-spine.002",
+      "a": [
+        -0.125,
+        0.0,
+        1.04
+      ],
+      "b": [
+        -0.125,
+        0.0,
+        1.32
+      ],
+      "radius": 0.065
+    },
+    {
+      "comment": "back of the torso behind the left armpit (heat gave it to the upper arm; tore against the quiver)",
+      "bone": "DEF-spine.002",
+      "a": [
+        0.17,
+        0.1,
+        1.04
+      ],
+      "b": [
+        0.15,
+        0.1,
+        1.28
+      ],
+      "radius": 0.04
+    },
+    {
+      "comment": "back of the torso behind the right armpit (heat gave it to the upper arm; tore against the quiver)",
+      "bone": "DEF-spine.002",
+      "a": [
+        -0.17,
+        0.1,
+        1.04
+      ],
+      "b": [
+        -0.15,
+        0.1,
+        1.28
+      ],
+      "radius": 0.04
+    },
+    {
+      "comment": "quiver on the back, diagonal from the arrows over the right shoulder to the bottom at the left hip",
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.19,
+        0.13,
+        1.57
+      ],
+      "b": [
+        0.13,
+        0.14,
+        1.06
+      ],
+      "radius": 0.055,
+      "hard": true
+    },
+    {
+      "comment": "quiver bottom behind the left elbow (heat gave it to the left upper arm); not hard: it is welded to the arm's back, smoothing spreads that seam",
+      "bone": "DEF-spine.003",
+      "a": [
+        0.11,
+        0.15,
+        1.0
+      ],
+      "b": [
+        0.19,
+        0.15,
+        1.18
+      ],
+      "radius": 0.035
+    },
+    {
+      "comment": "braid down the middle of the back",
+      "bone": "DEF-spine.003",
+      "a": [
+        0.0,
+        0.12,
+        1.5
+      ],
+      "b": [
+        0.0,
+        0.13,
+        1.18
+      ],
+      "radius": 0.05
+    },
+    {
+      "comment": "knife sheath on the right hip/thigh: welded to the thigh, so it rides rigidly on the thigh bone (on DEF-spine it tore 0.5 m when the leg rose)",
+      "bone": "DEF-thigh.R",
+      "a": [
+        -0.225,
+        -0.03,
+        0.64
+      ],
+      "b": [
+        -0.225,
+        -0.03,
+        0.88
+      ],
+      "radius": 0.035
+    },
+    {
+      "comment": "knife on the left hip/thigh, rigid on the thigh bone (welded to the thigh)",
+      "bone": "DEF-thigh.L",
+      "a": [
+        0.27,
+        -0.03,
+        0.71
+      ],
+      "b": [
+        0.25,
+        -0.03,
+        0.84
+      ],
+      "radius": 0.035
+    }
+  ],
+  "smooth": {
+    "repeat": 3,
+    "factor": 0.5
+  }
+}

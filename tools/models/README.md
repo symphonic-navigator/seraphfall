@@ -5,6 +5,7 @@ Everything here runs headless in the cloud environment (Blender 4.5 LTS with Rig
 | Script | What it does |
 |---|---|
 | `pack.sh <in.glb> <name> [size]` | Shrinks a GLB for the game (base colour only, textures resized and JPEG, dedup, prune; UVs are kept on untextured parts) and writes `assets/models/<name>.glb` and `.json` (base64, for the artifact sandbox) |
+| `fit_weapon.py` | Blender: squares a generated weapon up (principal axes), turns, scales and moves it into the gear frame from `weapons.json` (grip on the origin), or renders `views` of a mesh along three's axes. Then `pack.sh <fit.glb> gear_<name>` |
 | `split_chest.py` | Blender: cuts a chest into base and lid, lid pivot on the hinge |
 | `hollow_chest.py` | Blender: carves a split chest hollow (box into the base, barrel vault into the domed lid) so walls are ~4.5 cm planks, marks the cavity `chest_wood` (box-projected UVs, the game paints planks on it) and adds iron corner brackets (`chest_metal`). Chest pipeline: `split_chest.py` → `hollow_chest.py` → `pack.sh` |
 | `rig.sh <tripo.glb> <rig.json> [size]` | The monster pipeline below in one go: rig, animate, pack, clip sheet |
@@ -141,3 +142,46 @@ point of the mesh (below 0 = through the floor). References: `rigs/rat_cellar.js
   of numbers (see `make()` in `anims_quadruped.py`).
 - **Landmarks:** render the raw mesh from four sides, then read joints off a side and a top view with a metre grid, and
   check the paws with z-slices of the mesh (the lowest 10 cm, split by side and front/back, give paw and wrist/hock).
+
+## Heroes (the six player figures)
+
+Decided in `docs/adr/0016-rigged-heroes.md`. Reference: `rigs/hero_warrior.json`.
+
+1. **Mesh** from the approved turnaround sheet: crop front, the character's left side and back, each figure centred on a
+   square of the sheet's grey (mirror a side view that faces image-right). Edit floating props out of the sheet first.
+   `generate_3d` with `tripo_h3_1_multiview_to_3d` (12 credits), medias in the order front, left, back (optionally right),
+   `face_limit` 30000, `texture_quality: detailed`, PBR on. Check all four sides with `preview_clips.py`: one Witch mesh had a
+   second face on the back of the head (fixed by passing all four views).
+2. **Rig file** as for monsters plus `"anims": "hero"` (picks `anims_hero.py`). Pin the torso flanks under the arms to
+   `DEF-spine.002`; the hero clips raise the arms much higher than the monsters' and the armpits tear otherwise.
+3. **Check** with `quad_check.py`, then in the running game: `node tools/models/hero_poses.cjs <hero> <dir> [wand]` (an http
+   server on port 8123) renders 18 frozen close-ups with the gear on the hands.
+4. **In the game:** `HERO_RIGS` in `js/heroes.js` (file, game height, run speed, `quiverBaked`, `floatingTome`).
+
+Hero clips (`anims_hero.py`, 30 fps): `idle` 60 loop, `run` 20 loop (two strides), `slash1` / `slash2` 15 (blow frame 7),
+`slash3` 18 (blow frame 8), `shoot` 14 (release 4-5), `aim` 12, `throw` 16 (hurl frame 6), `nova` 20 (burst frame 7),
+`heal` 20, `hit` 12, `death` 36. The game also plays an upper-body copy of every action over a legs-only run.
+
+Lessons from the six heroes:
+
+- **Facing is not fixed:** five raw meshes faced +X (`import_rotate_z: -90`), the Mage faced -X (`90`). Check the plot.
+- **Long coats:** heat weights hand the coat skirt to the hand bones (the hands hang beside it). The Mage's skirt is pinned with
+  rings of capsules on the thighs (upper and lower skirt), centre strips on `DEF-spine`, and `smooth` repeat 8.
+- **Welded props:** the Ranger's knives are welded to her thighs, so they go rigid on the thigh bones (on the spine they tore
+  0.5 m). The Archer's sword hangs free and goes on `DEF-pelvis.L`. Capes need a capsule every 6 cm down the back (Valkyrie: 16).
+- **Voxel sizes that worked:** Warrior, Valkyrie, Ranger, Mage 0.014; Archer 0.012; Witch 0.02.
+
+## Hero gear (weapons, off hands, shields)
+
+Decided in `docs/adr/0017-generated-hero-gear.md`.
+
+1. **Concept** (`generate_image`, model `auto`, ~0.75 credits): one object, whole, slight three-quarter view, flat light
+   grey background, soft even light, stylized hand-painted PBR, no hands. Take the look from the weapons on the hero sheets.
+2. **Mesh** (`generate_3d`, `tripo_h3_1_image_to_3d`, `face_limit` 8000, `texture_quality: standard`, PBR, 9 credits).
+3. **Fit**: add the item to `weapons.json` (`rot` euler or `m` matrix after the principal-axes square-up, `size` in game
+   units, `grip` as fractions of the bounding box), run `blender -b -P tools/models/fit_weapon.py -- fit <raw.glb>
+   <fit.glb> <name>`, check with `-- views <fit.glb> <dir>` (from +X the image's right is -Z; from +Y the image's up is -Z).
+4. `pack.sh <fit.glb> gear_<name> 512`, add the name to `GEAR_NAMES` (`js/assets.js`) and, for a drop, `GEAR_PICKUPS`
+   (`js/entities.js`).
+5. **Check** on the heroes: `node tools/models/hero_poses.cjs <hero> <dir> <main kind> <off kind>`; `SHOTS='[["shoot",0.14,0]]'`
+   renders only the poses you name.
