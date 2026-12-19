@@ -115,7 +115,7 @@ const CHAPTERS = [
   } },
 
   { id: 'gems', title: 'Gems', html() {
-    const tiers = GEM_TIERS.map((n, i) => row(`${GEM_NUMERALS[i]} ${n}`, i < 3 ? `drops from ${['the forest and the cellars', 'the cellars and hell', 'heaven'][i]} on` : 'Altar of Chance (and harder tiers)'));
+    const tiers = GEM_TIERS.map((n, i) => row(`${GEM_NUMERALS[i]} ${n}`, i < 3 ? `drops from ${['the forest and the cellars', 'the cellars and hell', 'heaven'][i]} on` : ['Altar of Chance, refining a legendary gem, and deep drops on harder tiers', 'Nightmare and Judgement only: rare drops from depth 1 on (likelier the deeper you go), or refining a legendary gem from Nightmare depth 3', 'Judgement only: rare drops from depth 1 on, or refining a legendary gem from Judgement depth 3'][i - 3]));
     const fx = Object.values(GEMS).map((x) => `<tr><th style="color:${x.css}">${x.name}</th><td>${x.w(1)}</td><td>${x.a(1)}</td><td>${x.b(1)}</td></tr>`).join('');
     return `<p>Gems go into sockets. The same gem does something different in a weapon, in armor and in a spellbook. Effects scale with the tier (I-IV, shown on the gem): a tier II gem has twice the effect of tier I.</p>
       ${table(tiers)}
@@ -123,7 +123,7 @@ const CHAPTERS = [
       <table class="cx-t cx-gems"><tr><th></th><th>Weapon / quiver</th><th>Armor</th><th>Spellbook</th></tr>${fx}</table>
       <h4>Seraphic and legendary gems</h4>
       <p><b>Seraphic</b> (IV) gems come from the Altar of Chance in heaven. On Nightmare and Judgement they also drop deep in the dungeon and <b>awaken</b>: they count as ${DIFFICULTIES.slice(1).map((d) => `tier ${4 + d.awaken} on ${d.name}`).join(', ')}.</p>
-      <p><b>Legendary</b> gems (altar only) hold two colours, each at ${pct(LEGENDARY.split)} of a normal gem of that tier: stronger than one gem, weaker than two. They give ${LEGENDARY.dust}x dust when sacrificed.</p>
+      <p><b>Legendary</b> gems (altar only) hold two colours, each at ${pct(LEGENDARY.split)} of a normal gem of that tier: stronger than one gem, weaker than two. They come at a tier set by your depth and grow by <b>refining</b> them for dust at the Altar of Sacrifice, up to Seraphic (see Town). They give ${LEGENDARY.dust}x dust when sacrificed.</p>
       <h4>Comparing gems</h4>
       <p>Select a gem in the bag to see, for every socket you have, exactly what would change if it went there: gains in green, losses in red (a legendary gem lists both colours; a gem it would replace counts as lost). Sockets with the same outcome share a row, and the socket with the biggest gain in gem power is starred. While choosing a socket, the panel lists the changes for that socket line by line, plus the gem power before and after.</p>`;
   } },
@@ -174,10 +174,13 @@ const CHAPTERS = [
     return `<p>Open a town portal with ${g('portal')} (stand still ${TOWN.portalChannel} s, not while hunted). You return to the same spot; the depth stays as you left it.</p>
       ${table([
         row('Fountain of Renewal', 'Refills life and mana, once per depth.'),
-        row('Altar of Sacrifice', `Turns items into magic dust. Higher item levels give more; gems by tier (${TOWN.dust.gem.slice(1).join(' / ')} dust).`),
+        row('Altar of Sacrifice', `Three tabs (${g('tabL')}${g('tabR')}). <b>Sacrifice</b>: items into magic dust, higher item levels give more, gems by tier (${TOWN.dust.gem.slice(1).join(' / ')} dust). <b>Fuse</b>: ${TOWN.fuseCount} identical gems into one of the next tier. <b>Refine legendary</b>: a legendary gem one tier up, even in its socket. Fuse and refine show the cost and what changes in every socket.`),
         row('Altar of Chance', 'Turns dust into a random gem. Tiers depend on the deepest depth you reached: mostly the best tier the dungeon drops there, sometimes one lower, rarely one higher (Seraphic once you reach heaven).'),
       ])}
-      <h4>Stakes</h4>${table(st)}`;
+      <h4>Stakes</h4>${table(st)}
+      <h4>Refining legendary gems</h4>
+      <p>The Altar of Chance grants legendary gems at a tier set by your deepest depth: ${LEGENDARY.tierAt.map(([d, t], i, a) => `${GEM_TIERS[t - 1]} ${i === 0 ? `up to depth ${d}` : d === Infinity ? `beyond depth ${a[i - 1][0]}` : `up to depth ${d}`}`).join(', ')}; on ${DIFFICULTIES.filter((d) => d.legendaryMin > 1).map((d) => `${d.name} at least ${GEM_TIERS[d.legendaryMin - 1]}`).join(', on ')}. Refining at the Altar of Sacrifice is the only way up from there, an investment you save for. Seraphic is the top on Normal; ${GEM_TIERS[4]} unlocks from depth 3 of Nightmare, ${GEM_TIERS[5]} from depth 3 of Judgement.</p>
+      ${table(GEM_TIERS.slice(1).map((n, i) => row(`${GEM_TIERS[i]} → ${n}`, `${LEGENDARY.refine[i + 1]} dust`)).concat([row(`Chipped → Seraphic`, `${LEGENDARY.refine.slice(0, 4).reduce((a, b) => a + b, 0)} dust in all`)]))}`;
   } },
 
   { id: 'tiers', title: 'Difficulty tiers', html() {
