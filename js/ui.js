@@ -160,7 +160,7 @@ export function updateHud() {
     $('skSword').dataset.k = lbl;
     $('skSword').querySelector('b').textContent = names[p.eq.main.kind];
     $('skBow').querySelector('b').textContent = names[p.eq.off.kind];
-    $('skSpell').querySelector('b').textContent = hunter ? 'Trap' : blade ? 'Charge' : 'Burst';
+    $('skSpell').querySelector('b').textContent = hunter ? 'Trap' : blade ? 'Shield' : 'Burst';
     $('pathBadge').textContent = `${heroName(p)} · Lv ${p.lvl}`;
   }
   $('xpFill').style.width = `${(xpProgress() * 100).toFixed(1)}%`;
