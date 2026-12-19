@@ -337,7 +337,7 @@ export function buildLevel(map) {
   const g = map.grid, rid = map.roomId;
   // staircases: where they go and which tiles they block (stairs.js). Heaven and the way into it keep the portal.
   const portalExit = map.L === 6 || biome.id === 'heaven';
-  const stairs = map.isTown ? { down: null, up: null } : placeStairs(map, { down: !map.isBoss && !portalExit, up: map.L > 1 });
+  const stairs = map.isTown || map.isArena ? { down: null, up: null } : placeStairs(map, { down: !map.isBoss && !portalExit, up: map.L > 1 });
   const shaft = new Set(stairs.down ? shaftTiles(stairs.down).map(([x, y]) => y * W + x) : []);
   const regionOfWall = (x, y) => {
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
@@ -442,7 +442,7 @@ export function buildLevel(map) {
   if (stairs.down) {
     stairsPos = { x: stairs.down.x, z: stairs.down.z };
     stairsDown = makeStairsDown(biome); stairsDown.position.set(stairs.down.x, 0, stairs.down.z); group.add(stairsDown); decor.push(stairsDown);
-  } else if (!map.isBoss && !map.isTown) {
+  } else if (!map.isBoss && !map.isTown && !map.isArena) {
     const s = makePortal(biome);
     s.position.set(stairsPos.x, 0, stairsPos.z); group.add(s); decor.push(s);
   }
@@ -458,7 +458,7 @@ export function buildLevel(map) {
   }
   if (stairs.up) {
     stairsUp = makeStairsUp(biome); stairsUp.position.set(stairs.up.x, 0, stairs.up.z); group.add(stairsUp); decor.push(stairsUp);
-  } else if (!map.isTown) { const up = makeStartMark(biome); up.position.set(Math.floor(st.cx), 0, Math.floor(st.cy)); group.add(up); }
+  } else if (!map.isTown && !map.isArena) { const up = makeStartMark(biome); up.position.set(Math.floor(st.cx), 0, Math.floor(st.cy)); group.add(up); }
 
   // doors (gates)
   const doors = [];

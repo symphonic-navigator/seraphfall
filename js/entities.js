@@ -28,6 +28,7 @@ import { modEnemySpawn, modEnemyKill, modDrops, modDealt, modTaken, modStats } f
 import { rollDrop, updateUpgradeMark, pickupToast, tickLuck } from './upgrades.js';
 import { updateLock, lockAngle, noteHit } from './lock.js';
 import { noteHurt, foeSrc, attackName } from './recap.js';
+import { CL, logHit, logHurt, logCast, logEvent, foeId } from './combatlog.js';
 
 const V = new THREE.Vector3();
 const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
@@ -162,7 +163,7 @@ export function setHeroWeapons() {
 export const isThorough = () => (G.run?.eliteTotal || 0) > 0 && (G.run.elites || 0) >= G.run.eliteTotal;
 export function gainXp(n) {
   const p = G.player;
-  if (!p || p.dead || p.lvl >= MAX_CHAR_LEVEL) return;
+  if (!p || p.dead || p.lvl >= MAX_CHAR_LEVEL || G.lab) return; // the Balancing Lab fixes the hero's level
   p.xp += Math.round(n);
   // the top level is held back until every named elite has fallen (the XP is kept and comes through then)
   const top = MAX_CHAR_LEVEL - (isThorough() ? 0 : 1);
@@ -256,6 +257,7 @@ export function updatePlayer(dt) {
     p.guardHeld = false; p.blocking = false; // and lowers the shield (no charge)
     p.dodgeDir = d; p.dodgeT = PLAYER.dodgeTime; p.iframes = PLAYER.iframes; p.dodgeCd = s.dodgeCd;
     p.atkT = 0; p.face = dirAngle(d.x, d.z);
+    if (CL.on) logCast('dodge', p);
     sfx('dodge');
     spawnParticles(p.pos.x, 0.2, p.pos.z, 8, 0xd8ccb8, { speed: 2, up: 1, life: 0.4 });
   }
@@ -298,6 +300,7 @@ export function updatePlayer(dt) {
       else {
         const c = PLAYER.cleave;
         p.mana -= s.cleaveCost; p.cleaveCd = c.cd; p.cleaving = true; p.combo = 0; p.comboT = 0; p.guardFresh = false;
+        if (CL.on) logCast('cleave', p);
         p.atkDur = c.time / s.atkSpd.main; p.atkT = p.atkDur; p.hitDone = false;
         p.face = aimAt(3.6, 1.6);
         heroAct(p, 'slash3', p.atkDur);
@@ -327,6 +330,7 @@ export function updatePlayer(dt) {
       else {
         const a = aimAt(PLAYER.charge.dist + 1.5, 0.9);
         p.mana -= s.chargeCost; p.chargeCd = PLAYER.charge.cd;
+        if (CL.on) logCast('charge', p);
         p.face = a; p.chargeT = PLAYER.charge.time; p.chargeDir = { x: Math.sin(a), z: Math.cos(a) }; p.chargeHit = new Set(); heroAct(p, 'slash1', PLAYER.charge.time);
         p.chargeMul = parryMul(); p.blocking = false;
         p.atkT = 0; p.hitDone = true; p.iframes = Math.max(p.iframes, PLAYER.charge.time);
@@ -336,7 +340,7 @@ export function updatePlayer(dt) {
     } else if (blade && tapped && p.chargeCd > 0 && !p.guardHits) { sfx('nomana'); toast(`Shield Charge ready in ${Math.ceil(p.chargeCd)} s`); }
     // ---- spellbook: Arcane Nova (Mystic off hand)
     if (tome && In.pressed.bow && p.novaCd <= 0) {
-      if (p.mana >= s.novaCost) { p.mana -= s.novaCost; p.novaCd = PLAYER.novaCd; p.castShow = 0.4; heroAct(p, 'nova'); arcaneNova(); }
+      if (p.mana >= s.novaCost) { p.mana -= s.novaCost; p.novaCd = PLAYER.novaCd; p.castShow = 0.4; heroAct(p, 'nova'); if (CL.on) logCast('nova', p); arcaneNova(); }
       else { sfx('nomana'); toast('Not enough mana'); }
     }
     // ---- bow: the Hunter shoots on A (held); nobody else carries a bow any more
@@ -355,6 +359,7 @@ export function updatePlayer(dt) {
     else if (archer && In.pressed.bow && (p.multiCd || 0) <= 0 && p.atkT <= 0) {
       const ms = PLAYER.multishot, a = aimAt(12, 1.0), n = ms.arrows + (s.resonant ? 2 : 0);
       p.mana -= Math.round(ms.cost * s.costMul);
+      if (CL.on) logCast('multishot', p);
       p.face = a;
       for (let i = 0; i < n; i++) fireArrow(a + (i - (n - 1) / 2) * (ms.spread * 2 / (ms.arrows - 1)) * (n > ms.arrows ? 0.75 : 1), 'main', ms.dmg);
       p.multiCd = ms.cd / s.atkSpd.main; p.bowShow = 0.35;
@@ -365,11 +370,13 @@ export function updatePlayer(dt) {
     if (archer && In.pressed.spell) {
       const r = placeTrap();
       if (r === 'mana') { sfx('nomana'); toast('Not enough mana'); }
+      else if (r === true && CL.on) logCast('trap', p);
     }
     // ---- spells (only the Mystic casts the Burst; the Hunter sets traps, the Blade charges)
     if (In.pressed.spell && p.spellCd <= 0 && !archer && !blade) {
       if (p.mana >= s.spellCost) {
         p.mana -= s.spellCost; p.spellCd = p.path === 'magic' ? 0.4 : PLAYER.spellCd; p.castShow = 0.3;
+        if (CL.on) logCast('burst', p);
         heroAct(p, 'throw');
         const a = aimAt(13, 0.8);
         p.face = a;
@@ -384,6 +391,7 @@ export function updatePlayer(dt) {
         heroAct(p, 'heal');
         const amt = Math.round(s.maxHp * PLAYER.healFrac * (p.path === 'magic' ? 1.3 : 1));
         p.hp = Math.min(s.maxHp, p.hp + amt);
+        if (CL.on) logCast('heal', p, { amt });
         dmgNum(p.pos, `+${amt}`, '#6dff8a', true);
         FX.rise(p.pos.x, p.pos.z, [0x7dffa0, 0xffffff, 0xd0ffb0], 26, 0.9);
         spawnParticles(p.pos.x, 0.06, p.pos.z, 1, 0x7dffa0, { tex: 'rune', speed: 0, up: 0, life: 0.9, size: 1.1, spread: 0 });
@@ -445,7 +453,7 @@ function swordHit() {
     if (d > range + e.r) continue;
     if (d > 0.6 && Math.abs(angDiff(dirAngle(dx, dz), p.face)) > PLAYER.swordArc / 2) continue;
     hits++;
-    hitEnemy(e, base, 'main', { kb: (p.combo === 2 ? 9 : 4.5) * (axe ? 1.4 : 1), fromX: p.pos.x, fromZ: p.pos.z });
+    hitEnemy(e, base, 'main', { kb: (p.combo === 2 ? 9 : 4.5) * (axe ? 1.4 : 1), fromX: p.pos.x, fromZ: p.pos.z, skill: `combo${p.combo + 1}` });
   }
   hitCracksArc(p.pos.x, p.pos.z, p.face, range, PLAYER.swordArc, p.combo === 2 ? 2 : 1);
   hitBreakablesArc(p.pos.x, p.pos.z, p.face, range, PLAYER.swordArc, p.combo === 2 || axe ? 2 : 1);
@@ -477,7 +485,7 @@ function cleaveHit() {
     if (d > c.range + e.r) continue;
     if (d > 0.6 && Math.abs(angDiff(dirAngle(dx, dz), p.face)) > c.arc / 2) continue;
     hits++;
-    hitEnemy(e, base, 'main', { kb: c.kb * (axe ? 1.3 : 1), fromX: p.pos.x, fromZ: p.pos.z });
+    hitEnemy(e, base, 'main', { kb: c.kb * (axe ? 1.3 : 1), fromX: p.pos.x, fromZ: p.pos.z, skill: 'cleave' });
   }
   hitCracksArc(p.pos.x, p.pos.z, p.face, c.range, c.arc, 2);
   hitBreakablesArc(p.pos.x, p.pos.z, p.face, c.range, c.arc, 2);
@@ -512,7 +520,7 @@ function updateCharge(dt) {
     // fling them off to the side of the charge line, a little forward
     const sgn = (dx * p.chargeDir.z - dz * p.chargeDir.x) >= 0 ? 1 : -1;
     const fx = p.pos.x - p.chargeDir.z * sgn * 0.8 - p.chargeDir.x * 0.6, fz = p.pos.z + p.chargeDir.x * sgn * 0.8 - p.chargeDir.z * 0.6;
-    hitEnemy(e, base, 'main', { kb: c.kb, fromX: fx, fromZ: fz });
+    hitEnemy(e, base, 'main', { kb: c.kb, fromX: fx, fromZ: fz, skill: 'charge' });
     if (!e.dead && !e.isBoss) {
       const tough = e.named || e.elite || e.keybearer || e.guardian;
       e.snareT = Math.max(e.snareT || 0, tough ? c.eliteStun : c.stun); e.snareMax = e.snareT; e.active = true;
@@ -605,7 +613,7 @@ function arcaneNova() {
   let dealt = 0;
   for (const e of G.enemies) {
     if (e.dead) continue;
-    if (Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) <= R + e.r) dealt += damageEnemy(e, dmg, 'myth', { kb: 9, fromX: p.pos.x, fromZ: p.pos.z });
+    if (Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) <= R + e.r) dealt += damageEnemy(e, dmg, 'myth', { kb: 9, fromX: p.pos.x, fromZ: p.pos.z, skill: 'nova' });
   }
   hitBreakablesAt(p.pos.x, p.pos.z, R, 2);
   if (s.lifesteal.spell > 0 && dealt > 0) p.hp = Math.min(s.maxHp, p.hp + dealt * s.lifesteal.spell);
@@ -616,7 +624,7 @@ function hitEnemy(e, base, src, o = {}) {
   const p = G.player, s = p.stats;
   let dealt = damageEnemy(e, base, o.type || 'phys', o);
   const myth = base * s.mythic[src];
-  if (myth > 0) dealt += damageEnemy(e, myth, 'myth', { silent: true, noKb: true });
+  if (myth > 0) dealt += damageEnemy(e, myth, 'myth', { silent: true, noKb: true, skill: `${o.skill || src}+mythic` });
   if (s.lifesteal[src] > 0) p.hp = Math.min(s.maxHp, p.hp + dealt * s.lifesteal[src]);
   if (s.manaOnHit[src] > 0) p.mana = Math.min(s.maxMana, p.mana + s.manaOnHit[src]);
 }
@@ -626,14 +634,18 @@ function hitEnemy(e, base, src, o = {}) {
 // opts.at: where it came from for the shield, if not (fromX, fromZ)
 export function damagePlayer(amount, fromX, fromZ, src, opts = {}) {
   const p = G.player;
-  if (p.dead || p.iframes > 0 || G.mode !== 'play' || G.god) return false;
+  if (p.dead || p.iframes > 0 || G.mode !== 'play' || G.god) {
+    if (CL.on && !p.dead) logEvent({ k: 'avoid', from: src?.e ? foeId(src.e) : null, what: src?.what || 'Hit', raw: Math.round(amount), why: p.iframes > 0 ? (p.dodgeT > 0 ? 'roll' : p.chargeT > 0 ? 'charge' : 'iframes') : 'god' });
+    return false;
+  }
   const guard = shieldGuard(opts.at ? opts.at.x : fromX, opts.at ? opts.at.z : fromZ, !!opts.ranged);
-  if (guard === 0) { p.iframes = 0.25; return true; }
+  if (guard === 0) { p.iframes = 0.25; if (CL.on) logHurt(src, amount, 0, { parry: true }, p); return true; }
   const blocked = guard < 1 && p.blocking;
   amount *= modTaken() * guard;
   const dr = p.stats.armor / (p.stats.armor + 60);
   const dmg = Math.max(1, Math.round(amount * (1 - dr)));
   p.hp -= dmg; p.hurtT = 0.2; p.iframes = 0.45;
+  if (CL.on) logHurt(src, amount, dmg, { ...(blocked ? { blocked: true } : guard < 1 ? { shield: true } : {}), ...(opts.ranged ? { ranged: true } : {}) }, p);
   dmgNum(p.pos, `-${dmg}`, '#ff5a5a', dmg > 20);
   if (fromX !== undefined) { const dx = p.pos.x - fromX, dz = p.pos.z - fromZ, l = Math.hypot(dx, dz) || 1, kb = blocked ? 2.5 : 6; p.kbx = dx / l * kb; p.kbz = dz / l * kb; }
   spawnParticles(p.pos.x, 0.9, p.pos.z, 12, [0xff3a3a, 0xaa0000, 0x7a0000], { tex: 'drop', speed: 3, life: 0.6, size: 0.07 });
@@ -855,6 +867,7 @@ export function damageEnemy(e, amount, type, o = {}) {
   noteHit(e);
   e.overkill = lethal ? (dmg - Math.max(0, e.hp)) / (e.maxHp || 1) : 0;
   e.hp -= dmg; e.flash = 0.12;
+  if (CL.on) logHit(e, dmg, type, o, lethal);
   if (!o.silent) dmgNum(e.pos, `${dmg}`, type === 'myth' ? '#d88aff' : '#fff2c8', dmg >= 40 || o.big, lethal && !e.isBoss ? 'kill' : mult < 0.7 ? 'resist' : mult > 1.2 ? 'weak' : '');
   else dmgNum(e.pos, `${dmg}`, '#d88aff', false);
   sfx(type === 'myth' ? 'hitMyth' : 'hit');
@@ -872,6 +885,7 @@ export function damageEnemy(e, amount, type, o = {}) {
 
 function killEnemy(e) {
   e.dead = true; e.deathT = 0;
+  if (CL.on) logEvent({ k: 'kill', id: foeId(e), name: e.name });
   G.run.kills++;
   if (!e.isBoss && e.def) gainXp((e.def.xp ?? 4) * xpMul(G.level) * (e.keybearer ? 4 : e.guardian ? 2 : 1) * (e.xpMul ?? 1));
   if (e.telegraph) e.telegraph.dead = true;
@@ -1116,6 +1130,7 @@ function interruptAttack(e) {
 
 function strike(e, d, toP) {
   const p = G.player, def = e.def;
+  if (CL.on) logEvent({ k: 'attack', id: foeId(e), what: attackName(e), dist: Math.round(d * 100) / 100 });
   e.cd = def.cd * rand(0.85, 1.15) * (e.cdMul ?? 1);
   e.telegraph = null;
   if (def.kind === 'melee') {
@@ -1187,7 +1202,7 @@ function explodeBurst(pr) {
   let dealt = 0;
   for (const e of G.enemies) {
     if (e.dead) continue;
-    if (Math.hypot(e.pos.x - pr.mesh.position.x, e.pos.z - pr.mesh.position.z) <= R + e.r) dealt += damageEnemy(e, pr.dmg * (pr.mini ? 0.5 : 1), 'myth', { kb: 4, fromX: pr.mesh.position.x, fromZ: pr.mesh.position.z });
+    if (Math.hypot(e.pos.x - pr.mesh.position.x, e.pos.z - pr.mesh.position.z) <= R + e.r) dealt += damageEnemy(e, pr.dmg * (pr.mini ? 0.5 : 1), 'myth', { kb: 4, fromX: pr.mesh.position.x, fromZ: pr.mesh.position.z, skill: pr.mini ? 'burst-split' : 'burst' });
   }
   const p = G.player;
   if (p.stats.lifesteal.spell > 0 && dealt > 0) p.hp = Math.min(p.stats.maxHp, p.hp + dealt * p.stats.lifesteal.spell);
@@ -1241,8 +1256,8 @@ export function updateProjs(dt) {
           if (hit) {
             if (pr.kind === 'burst') { dead = true; break; }
             pr.hit.add(e);
-            if (pr.src) hitEnemy(e, pr.dmg, pr.src, { kb: 2.5, fromX: nx - pr.vx, fromZ: nz - pr.vz, type: pr.type });
-            else damageEnemy(e, pr.dmg, pr.type, { kb: 2.5, fromX: nx - pr.vx, fromZ: nz - pr.vz });
+            if (pr.src) hitEnemy(e, pr.dmg, pr.src, { kb: 2.5, fromX: nx - pr.vx, fromZ: nz - pr.vz, type: pr.type, skill: pr.kind });
+            else damageEnemy(e, pr.dmg, pr.type, { kb: 2.5, fromX: nx - pr.vx, fromZ: nz - pr.vz, skill: pr.kind });
             shotLanded(pr.vx, pr.vz, e.lastHeavy);
             if (pr.pierce-- <= 0) { dead = true; break; }
           }
@@ -1386,8 +1401,8 @@ export function updatePickups(dt) {
     if (orb && d < 3.2) { pk.x += dx * dt * 6; pk.z += dz * dt * 6; m.position.x += dx * dt * 6; m.position.z += dz * dt * 6; }
     if (d > (orb ? 0.7 : 0.95)) continue;
     let taken = true;
-    if (pk.kind === 'hp') { const a = Math.round(p.stats.maxHp * 0.15); p.hp = Math.min(p.stats.maxHp, p.hp + a); dmgNum(p.pos, `+${a}`, '#6dff8a'); sfx('pickup'); }
-    else if (pk.kind === 'mana') { const a = Math.round(p.stats.maxMana * 0.25); p.mana = Math.min(p.stats.maxMana, p.mana + a); dmgNum(p.pos, `+${a}`, '#6ab0ff'); sfx('pickup'); }
+    if (pk.kind === 'hp') { const a = Math.round(p.stats.maxHp * 0.15); p.hp = Math.min(p.stats.maxHp, p.hp + a); if (CL.on) logCast('orb-life', p, { amt: a }); dmgNum(p.pos, `+${a}`, '#6dff8a'); sfx('pickup'); }
+    else if (pk.kind === 'mana') { const a = Math.round(p.stats.maxMana * 0.25); p.mana = Math.min(p.stats.maxMana, p.mana + a); if (CL.on) logCast('orb-mana', p, { amt: a }); dmgNum(p.pos, `+${a}`, '#6ab0ff'); sfx('pickup'); }
     else if (pk.kind === 'key') { G.keyHeld = true; toast('You found the key! Find the sealed gate.', 'gold'); sfx('key'); }
     else {
       // pickupToast first: it compares against the bag as it was (a gem joining a stack is still news)

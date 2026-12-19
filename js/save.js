@@ -157,6 +157,7 @@ export function depthRecord() {
 
 let lastSave = 0, suspended = false;
 export function saveNow() {
+  if (G.lab) return false; // the Balancing Lab's arena is never a run to save
   if (OFF || suspended || !(SAVE_MODES.has(G.mode) || G.mode === 'transition')) return false;
   try {
     const s = snapshot();
@@ -167,6 +168,7 @@ export function saveNow() {
   } catch (e) { console.warn('[save] autosave failed', e); return false; }
 }
 export function tickSave() {
+  if (G.lab) return; // a hero falling in the Balancing Lab must not end the run in the save slot
   if (G.player?.dead && G.mode === 'play') { clearSave(); return; } // no reloading out of a death
   if (!SAVE_MODES.has(G.mode)) return;
   // wall-clock time: the game's dt is capped per frame and would stretch the interval on slow frames
