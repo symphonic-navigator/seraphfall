@@ -22,6 +22,8 @@ Any static file server works. Click once (or press a key) to enable sound; brows
 - **8 depths, 3 biomes:** Cellars (1–2), Hell (3–6), Corrupted Heaven (7–8). The last depth of a biome lets the next one bleed through: at depth 2 (*The Smouldering Cellars*) hellfire breaks through the floor in scorched, burning breaches, and at depth 6 (*The Threshold of Light*) shafts of heavenly light fall into hell, with golden fissures and fallen feathers (`js/bleed.js`). Cleared halls in heaven are cleansed and turn from violet to gold. Depths 1–7 are 128 × 128 tile maps with 19–26 rooms and extra loops; the boss depth stays compact (10 rooms).
 - **Key, gate and guardians:** each depth has a Keybearer elite carrying the key to the sealed gate of the exit hall. Inside, the stairs (or portal) stay sealed until every **crowned guardian** in that hall is dead. Depth 8 is the boss arena.
 - **Combat:** 3-hit melee combo, bow (right stick aims, soft auto-aim), Mythic Burst (area spell, mythic damage), heal, dodge roll with i-frames.
+- **Game feel:** hits freeze the action for a few frames (hit-stop; longer on the combo finisher, the axe and kills), the camera shakes with a smooth trauma curve and kicks along heavy blows, struck enemies squash, flash and get knocked back, and sparks fly away from the blow. Kills burst: gibs thrown along the killing blow, hot sparks, a flash, a heavy sound and a splat on the floor that fades after a few seconds. Damage numbers of killing blows pop in gold. Screen shake can be set to Full, Half or Off in the pause menu. Tuning lives in `FEEL` (`js/juice.js`).
+- **Drops announce themselves:** loot is tossed into the air and lands with a clink. How loudly a drop calls depends on its grade (`dropGrade` in `js/juice.js`, presentation only, no balance values): a plain drop gets a thin beam; a **notable** one (an upgrade over what you wear, a top roll, or bonus loot from a deeper item level) a bright beam, a pulsing ring on the ground and a chime; a **glorious** one (a Seraphic gem, or an upgrade that is also a top roll) a pillar of light to the sky, sparkles, a bell and a choir.
 - **Weapons:** the main hand takes a **sword** or an **axe** (Blade, Hunter) or a **wand** (Mystic); the off hand a **bow** (Blade, Hunter) or a **spellbook** (Mystic). The axe hits about 30 % harder per blow (higher alpha strike), the sword keeps about 7 % more damage per second. The wand fires arcane bolts and sets the Mystic's spell power, so a Mystic grows by finding better wands. The spellbook adds spell damage, casts **Arcane Nova** (a knock-back ring around you) and has two sockets whose gems empower spells.
 - **Character levels:** enemies give XP (more for tougher kinds, elites and deeper depths). You start at level 1 and reach level 4 by about depth 6. Each level-up restores life and mana and offers one choice: more life, more damage of your path, or more capacity (armor for the Blade, mana for Hunter and Mystic).
 - **Paths:** Blade, Hunter or Mystic. Rings and amulets belong to a school. Wearing three of your own path unlocks **Resonance**: a shockwave, a triple shot or splitting bursts.
@@ -83,6 +85,7 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `js/modifiers.js` | Omens: the random per-depth modifiers, their hooks and HUD chips |
 | `js/town.js` | Town hub: layout and props, fountain, Altar of Sacrifice and Altar of Chance |
 | `js/data.js` | All tuning (difficulty tiers in `DIFFICULTIES`): biomes, enemies, XP and level-up choices, weapons, items, gems, paths |
+| `js/juice.js` | Game feel: hit-stop, screen shake and camera kicks, enemy squash, kill bursts and floor splats, drop grades and their beams |
 | `js/bleed.js` | Biome bleed: hellfire in depth 2, heavenly light in depth 6 |
 | `js/textures.js` | Biome floor/wall textures, world-space UVs, flat-colour fallback |
 | `js/ui.js`, `gfx.js`, `models.js`, `input.js`, `audio.js`, `state.js` | HUD, rendering helpers, primitive models, input, audio, shared state |
@@ -96,13 +99,13 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 
 ## Debugging
 
-`F2` opens the debug menu: restore life, god mode, gain 500 XP, jump to any depth, give key, spawn loot, give 500 magic dust, open a town portal, kill all enemies, reroll the depth's omens, reveal the map, switch the difficulty tier and wound the Archon to 1 life. In the console, `window.__dbg` (`god()`, `goto(n)`, `xp(n)`, `loot()`, `killRoom()`, `key()`, `tp(x, z)`, `town()`, `dust(n)`, `mods('volatile', 'darkness')`, `elite()` (named elite next to you), `secrets()` and `branches()` (where they are), `props()` for a chest and one of every pickup around you, `arena()` to stand at the Archon's door, `diff(i)` to set the tier, `win()` for the win screen) and `window.__G` (game state) are available.
+`F2` opens the debug menu: restore life, god mode, gain 500 XP, jump to any depth, give key, spawn loot, give 500 magic dust, open a town portal, kill all enemies, reroll the depth's omens, reveal the map, drop a loot showcase (one plain, one notable and one glorious drop), switch the difficulty tier and wound the Archon to 1 life. In the console, `window.__dbg` (`god()`, `goto(n)`, `xp(n)`, `loot()`, `killRoom()`, `key()`, `tp(x, z)`, `town()`, `dust(n)`, `mods('volatile', 'darkness')`, `elite()` (named elite next to you), `secrets()` and `branches()` (where they are), `drops()` for the loot showcase, `props()` for a chest and one of every pickup around you, `arena()` to stand at the Archon's door, `diff(i)` to set the tier, `win()` for the win screen) and `window.__G` (game state) are available.
 
 ## Credits
 
 - Design and direction: Chris Tidesson (Tidesson Communications)
 - Code: written with Claude (Anthropic)
-- Music and sound effects: generated with [ElevenLabs](https://elevenlabs.io) (cellar, town, boss and Seraphfall themes: ElevenLabs Music v2.5; the Archon's voice line: ElevenLabs v4 TTS)
+- Music and sound effects: generated with [ElevenLabs](https://elevenlabs.io) (cellar, town, boss and Seraphfall themes: ElevenLabs Music v2.5; the Archon's voice line: ElevenLabs v4 TTS; kill, heavy-hit and drop sounds: ElevenLabs Sound Effects v3)
 - Textures and 3D props: generated with [Higgsfield](https://higgsfield.ai) (props: Nano Banana concept art, then Tripo image-to-3D)
 - Engine: [three.js](https://threejs.org) (MIT)
 

@@ -16,6 +16,7 @@ import { getModel, getTinted } from './assets.js';
 import { dmgNum, toast, onInventoryChanged, showBanner } from './ui.js';
 import { hitCracksArc, hitCracksAt } from './branches.js';
 import { spawnElites, onEliteDeath } from './elites.js';
+import { hitstop, shake, camKick, onEnemyHit, squashEnemy, killBurst, dropGrade, dropFx, updateDropFx, dropLanded, FEEL } from './juice.js';
 import { modEnemySpawn, modEnemyKill, modDrops, modDealt, modTaken, modStats } from './modifiers.js';
 
 const V = new THREE.Vector3();
@@ -314,10 +315,16 @@ function swordHit() {
     if (d > range + e.r) continue;
     if (d > 0.6 && Math.abs(angDiff(dirAngle(dx, dz), p.face)) > PLAYER.swordArc / 2) continue;
     hits++;
-    hitEnemy(e, base, 'main', { kb: (p.combo === 2 ? 7 : 3.5) * (axe ? 1.4 : 1), fromX: p.pos.x, fromZ: p.pos.z });
+    hitEnemy(e, base, 'main', { kb: (p.combo === 2 ? 9 : 4.5) * (axe ? 1.4 : 1), fromX: p.pos.x, fromZ: p.pos.z });
   }
   hitCracksArc(p.pos.x, p.pos.z, p.face, range, PLAYER.swordArc, p.combo === 2 ? 2 : 1);
-  if (hits) { G.hitstop = (p.combo === 2 ? 0.07 : 0.035) * (axe ? 1.5 : 1); G.shake = Math.max(G.shake, (p.combo === 2 ? 0.25 : 0.1) * (axe ? 1.6 : 1)); }
+  if (hits) {
+    const fin = p.combo === 2;
+    hitstop((fin ? FEEL.stopFinisher : FEEL.stopHit) * (axe ? FEEL.stopAxe : 1));
+    shake((fin ? 0.28 : 0.12) * (axe ? 1.5 : 1));
+    camKick(Math.sin(p.face), Math.cos(p.face), (fin ? FEEL.kickFinisher : FEEL.kickHit) * (axe ? 1.4 : 1));
+    if (fin || axe) sfx('hitHeavy');
+  }
   if (p.combo === 2 && s.resonant && p.path === 'sword') {
     spawnProj({ kind: 'wave', owner: 'p', x: p.pos.x, z: p.pos.z, a: p.face, speed: 14, dmg: base * 0.8, type: 'phys', life: 0.5, r: 0.9, pierce: 99, src: 'main' });
   }
@@ -571,11 +578,17 @@ export function damageEnemy(e, amount, type, o = {}) {
   if (e.isBoss && e.shield) mult *= 0.3;
   if (!o.noMod) mult *= modDealt();
   const dmg = Math.max(1, Math.round(amount * mult * rand(0.92, 1.08)));
+  const lethal = e.hp - dmg <= 0;
+  e.overkill = lethal ? (dmg - Math.max(0, e.hp)) / (e.maxHp || 1) : 0;
   e.hp -= dmg; e.flash = 0.12;
-  if (!o.silent) dmgNum(e.pos, `${dmg}`, type === 'myth' ? '#d88aff' : '#fff2c8', dmg >= 40 || o.big, mult < 0.7 ? 'resist' : mult > 1.2 ? 'weak' : '');
+  if (!o.silent) dmgNum(e.pos, `${dmg}`, type === 'myth' ? '#d88aff' : '#fff2c8', dmg >= 40 || o.big, lethal && !e.isBoss ? 'kill' : mult < 0.7 ? 'resist' : mult > 1.2 ? 'weak' : '');
   else dmgNum(e.pos, `${dmg}`, '#d88aff', false);
   sfx(type === 'myth' ? 'hitMyth' : 'hit');
-  spawnParticles(e.pos.x, 0.8, e.pos.z, 5, type === 'myth' ? [0xd88aff, 0xffffff] : [0xffe0a0, 0xffffff], { speed: 3, life: 0.35 });
+  onEnemyHit(e, o);
+  // sparks fly away from the attacker
+  const hd = Math.atan2(e.hitDz ?? 0, e.hitDx ?? 1);
+  spawnParticles(e.pos.x, 0.8, e.pos.z, 6, type === 'myth' ? [0xd88aff, 0xffffff] : [0xffe0a0, 0xffffff], { speed: 4.5, life: 0.3, dir: hd, cone: 0.7, glow: true, size: 0.08, grav: 5 });
+  spawnParticles(e.pos.x, 0.8, e.pos.z, 3, [0xffffff], { speed: 3, life: 0.35 });
   if (!o.noKb && o.kb && !e.isBoss && e.type !== 'brute') {
     const dx = e.pos.x - o.fromX, dz = e.pos.z - o.fromZ, l = Math.hypot(dx, dz) || 1;
     e.kbx += dx / l * o.kb; e.kbz += dz / l * o.kb;
@@ -590,8 +603,9 @@ function killEnemy(e) {
   G.run.kills++;
   if (!e.isBoss && e.def) gainXp((e.def.xp ?? 4) * xpMul(G.level) * (e.keybearer ? 4 : e.guardian ? 2 : 1) * (e.xpMul ?? 1));
   if (e.telegraph) e.telegraph.dead = true;
-  const col = new THREE.Color(SKINS[G.biome.id][e.type] ? SKINS[G.biome.id][e.type][1] : 0xffffff).getHex();
-  spawnParticles(e.pos.x, 0.6, e.pos.z, 22, [col, 0xffffff, G.biome.accent], { speed: 4.5, up: 4, life: 0.8 });
+  const col = new THREE.Color(SKINS[G.biome.id]?.[e.type] ? SKINS[G.biome.id][e.type][1] : 0xffffff).getHex();
+  if (e.isBoss) spawnParticles(e.pos.x, 0.6, e.pos.z, 22, [col, 0xffffff, G.biome.accent], { speed: 4.5, up: 4, life: 0.8 });
+  else killBurst(e, col, e.overkill || 0);
   sfx('enemyDie');
   if (e.isBoss) return;
   modEnemyKill(e);
@@ -640,13 +654,15 @@ export function updateEnemies(dt) {
     const m = e.model;
     if (e.dead) {
       e.deathT += dt;
-      m.group.scale.setScalar(Math.max(0.01, (e.scale || 1) * (1 - e.deathT * 3)));
-      m.group.position.y = e.deathT * 2;
+      // pop: swell for a blink, then collapse fast; the gibs and splat sell the rest
+      const bs = e._bs ?? e.scale ?? 1, k = e.deathT;
+      m.group.scale.setScalar(Math.max(0.01, k < 0.05 ? bs * (1 + k * 6) : bs * 1.3 * (1 - (k - 0.05) * 7)));
       if (e.bar) e.bar.visible = false;
-      if (e.deathT > 0.35) { G.levelGroup.remove(m.group); if (e.bar) G.levelGroup.remove(e.bar); G.enemies.splice(i, 1); }
+      if (e.deathT > 0.2) { G.levelGroup.remove(m.group); if (e.bar) G.levelGroup.remove(e.bar); G.enemies.splice(i, 1); }
       continue;
     }
     e.flash -= dt; e.cd -= dt; e.bob += dt;
+    squashEnemy(e, dt);
     // knockback
     if (Math.abs(e.kbx) + Math.abs(e.kbz) > 0.05) { moveCircle(e, e.kbx * dt, e.kbz * dt); e.kbx *= 0.84; e.kbz *= 0.84; }
     if (e.active && !p.dead) aiStep(e, dt);
@@ -939,7 +955,7 @@ function pickupModel(kind, item) {
   const m = k === 'gem' ? getTinted('gem', spec[1], GEMS[item.gem].hex, 0.45) : getModel(spec[0], spec[1]);
   return centred(m);
 }
-export function spawnPickup(kind, x, z, item) {
+export function spawnPickup(kind, x, z, item, quiet = false) {
   const g = new THREE.Group();
   let color = 0xffffff;
   const model = pickupModel(kind, item);
@@ -966,16 +982,19 @@ export function spawnPickup(kind, x, z, item) {
       else { const r = new THREE.Mesh(GEO.torus, toonC(0xffd24a, 0x806000, 0.4)); r.scale.setScalar(it.kind === 'ring' ? 0.16 : 0.22); g.add(r); if (it.kind === 'amulet') { const s = new THREE.Mesh(gemGeo, toonC(0xff6ad8, 0xff6ad8, 0.4)); s.scale.setScalar(0.5); s.position.y = -0.22; g.add(s); } }
     }
   }
+  // beam, ring and sound scale with the drop grade (see juice.js)
+  let fx = null;
   if (kind !== 'hp' && kind !== 'mana') {
-    const beam = new THREE.Mesh(GEO.cyl, basicC(color, 0.25, true)); beam.scale.set(0.12, 3, 0.12); beam.position.y = 1.2; g.add(beam);
-    sfx('loot');
+    fx = dropFx(g, color, quiet ? 0 : kind === 'item' ? dropGrade(item) : 1);
+    if (quiet) fx.quiet = true; else sfx('loot');
   }
   g.position.set(x, 0.5, z);
   G.levelGroup.add(g);
   // scatter a bit, staying on walkable ground
   let tx = x, tz = z;
   for (let t = 0; t < 6; t++) { const nx = x + rand(-0.7, 0.7), nz = z + rand(-0.7, 0.7); if (walkable(nx, nz)) { tx = nx; tz = nz; break; } }
-  const pk = { kind, item, mesh: g, x: tx, z: tz, t: 0, y0: kind === 'hp' || kind === 'mana' ? 0.35 : 0.55 };
+  // drops are tossed: they fly up, fall and bounce once (h = height above the hover point)
+  const pk = { kind, item, mesh: g, x: tx, z: tz, t: 0, y0: kind === 'hp' || kind === 'mana' ? 0.35 : 0.55, fx, h: 0.2, vy: rand(4.5, 6), bounced: false, landed: false };
   G.pickups.push(pk);
   return pk;
 }
@@ -987,8 +1006,20 @@ export function updatePickups(dt) {
     const k = Math.min(1, pk.t * 4);
     const m = pk.mesh;
     m.position.x += (pk.x - m.position.x) * k * 0.3; m.position.z += (pk.z - m.position.z) * k * 0.3;
-    m.position.y = pk.y0 + Math.sin(pk.t * 3) * 0.1 + Math.max(0, (0.25 - pk.t) * 4);
-    m.rotation.y += dt * 1.6;
+    if (!pk.landed) {
+      pk.vy -= 22 * dt; pk.h += pk.vy * dt;
+      if (pk.h <= 0) {
+        pk.h = 0;
+        if (!pk.bounced) { pk.bounced = true; pk.vy *= -0.35; if (pk.kind !== 'hp' && pk.kind !== 'mana' && !pk.fx?.quiet) dropLanded(pk); }
+        else { pk.landed = true; pk.t0 = pk.t; }
+      }
+      m.position.y = pk.y0 + pk.h;
+      m.rotation.y += dt * 9;
+    } else {
+      m.position.y = pk.y0 + Math.sin((pk.t - pk.t0) * 3) * 0.1;
+      m.rotation.y += dt * 1.6;
+    }
+    updateDropFx(pk, dt);
     if (p.dead || pk.t < 0.35) continue;
     const dx = p.pos.x - m.position.x, dz = p.pos.z - m.position.z, d = Math.hypot(dx, dz);
     if (pk.armed === false) { if (d > 1.8) pk.armed = true; else continue; }
@@ -1012,7 +1043,7 @@ export function updatePickups(dt) {
 
 export function dropItem(item) {
   const p = G.player;
-  const pk = spawnPickup('item', p.pos.x, p.pos.z, item);
+  const pk = spawnPickup('item', p.pos.x, p.pos.z, item, true);
   pk.armed = false; // only pick up again after walking away
   return pk;
 }

@@ -17,6 +17,7 @@ import {
 import { poll, In, CAM_YAW } from './input.js';
 import { generateTown, buildTown, townArrival, makeTownPortal, useFountain, fountainUsed, animateTown, openAltar, handleAltarInput } from './town.js';
 import { rollModifiers, populateModifiers, applyModifierEnv, updateModifiers, modSummary, modDescriptions, setModifiers } from './modifiers.js';
+import { applyCameraFeel, updateSplats, PREFS, cycleShakePref } from './juice.js';
 import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioState, VOL, setVol } from './audio.js';
 import {
   updateHud, updateNums, clearNums, toast, showBanner, setLevelLabel, updateGlyphs, updateMinimap,
@@ -451,8 +452,9 @@ function loop(now) {
     case 'inv': handleInventoryInput(); break;
     case 'levelup': handleLevelUp(); break;
     case 'pause':
-      if (In.nav.up) { pauseSel.i = (pauseSel.i + 4) % 5; renderPause(); sfx('menu'); }
-      if (In.nav.down) { pauseSel.i = (pauseSel.i + 1) % 5; renderPause(); sfx('menu'); }
+      if (In.nav.up) { pauseSel.i = (pauseSel.i + 5) % 6; renderPause(); sfx('menu'); }
+      if (In.nav.down) { pauseSel.i = (pauseSel.i + 1) % 6; renderPause(); sfx('menu'); }
+      if ((In.nav.left || In.nav.right) && pauseSel.i === 3) { cycleShakePref(); renderVolumes(); sfx('menu'); }
       if ((In.nav.left || In.nav.right) && (pauseSel.i === 1 || pauseSel.i === 2)) {
         const k = pauseSel.i === 1 ? 'music' : 'sfx';
         setVol(k, VOL[k] + (In.nav.right ? 0.1 : -0.1)); renderVolumes(); sfx('menu');
@@ -482,11 +484,13 @@ function renderVolumes() {
   const bar = (v) => `<span class="vol"><i style="width:${v * 100}%"></i></span> ${Math.round(v * 100)}%`;
   $('volMusic').innerHTML = `Music ◀ ${bar(VOL.music)} ▶`;
   $('volSfx').innerHTML = `Effects ◀ ${bar(VOL.sfx)} ▶`;
+  $('optShake').textContent = `Screen shake ◀ ${PREFS.shake >= 1 ? 'Full' : PREFS.shake > 0 ? 'Half' : 'Off'} ▶`;
 }
 function pauseConfirm() {
   if (pauseSel.i === 0) { G.mode = 'play'; show('pause', false); }
-  else if (pauseSel.i === 3) { show('pause', false); openDebug(); return; }
-  else if (pauseSel.i === 4) { show('pause', false); goClassSelect(); }
+  else if (pauseSel.i === 3) { cycleShakePref(); renderVolumes(); }
+  else if (pauseSel.i === 4) { show('pause', false); openDebug(); return; }
+  else if (pauseSel.i === 5) { show('pause', false); goClassSelect(); }
   else return;
   sfx('confirm');
 }
@@ -550,16 +554,14 @@ function updateVisuals(dt) {
   const p = G.player;
   updateParticles(G.mode === 'play' || G.mode === 'transition' ? dt : 0);
   updateFlashes(dt);
+  updateSplats(G.mode === 'play' ? dt : 0);
   // camera follow with slight look-ahead
   camTarget.x += (p.pos.x - camTarget.x) * Math.min(1, dt * 6);
   camTarget.z += (p.pos.z - camTarget.z) * Math.min(1, dt * 6);
   camera.position.copy(camTarget).add(CAM_OFF);
-  if (G.shake > 0) {
-    G.shake = Math.max(0, G.shake - dt * 1.8);
-    const s = G.shake * 0.35;
-    camera.position.x += (Math.random() - 0.5) * s; camera.position.z += (Math.random() - 0.5) * s; camera.position.y += (Math.random() - 0.5) * s;
-  }
+  const roll = applyCameraFeel(camera, dt);
   camera.lookAt(camera.position.x - CAM_OFF.x, camera.position.y - CAM_OFF.y, camera.position.z - CAM_OFF.z);
+  if (roll) camera.rotateZ(roll);
   G.sun.position.set(camTarget.x + 7, 16, camTarget.z + 3);
   G.sun.target.position.copy(camTarget);
   G.plight.position.set(p.pos.x, 2.2, p.pos.z);
@@ -613,6 +615,7 @@ const DBG_ROWS = [
   { label: () => 'Gain 500 XP', run: () => { gainXp(500); } },
   { label: () => 'Give gate key', run: () => { G.keyHeld = true; toast('Key added', 'gold'); } },
   { label: () => 'Spawn 6 random items', run: () => window.__dbg.loot(6) },
+  { label: () => 'Drop showcase: plain, notable and glorious loot', run: () => { closeDebug(); window.__dbg.drops(); } },
   { label: () => 'Kill all enemies on this depth', run: () => window.__dbg.killRoom() },
   { label: () => 'Give 500 magic dust', run: () => { G.run.dust += 500; toast('+500 magic dust', 'gold'); } },
   { label: () => 'Open a town portal here', run: () => { closeDebug(); if (!G.map.isTown) { openPortalHere(); zoneTravel(enterTown); } } },
@@ -655,6 +658,13 @@ window.__dbg = {
   key: () => { G.keyHeld = true; },
   god: () => { G.player.stats.maxHp = 99999; G.player.hp = 99999; },
   killRoom: () => { for (const e of [...G.enemies]) if (!e.dead && !e.isBoss) damageEnemy(e, 99999, 'myth'); },
+  // one drop of each grade (see juice.js dropGrade): a plain gem, an upgrade weapon, a Seraphic gem
+  drops: () => {
+    const p = G.player.pos, L = lootLevel(G.level);
+    const main = G.player.eq.main, up = makeWeapon(main.kind, L, { roll: 1.05 });
+    up.dmg = Math.max(up.dmg, Math.round(main.dmg * 1.3));
+    [makeGem(L, 1), up, makeGem(L, 4)].forEach((it, i) => setTimeout(() => spawnPickup('item', p.x + 1.5, p.z - 1.5 + i * 1.5, it), i * 700));
+  },
   loot: (n = 6) => { for (let i = 0; i < n; i++) spawnPickup('item', G.player.pos.x + 1, G.player.pos.z, rollLoot(lootLevel(G.level), G.player.path)); },
   goto: (L) => { loadLevel(L); G.mode = 'play'; },
   town: () => { if (!G.map.isTown) { openPortalHere(); zoneTravel(enterTown); } },
