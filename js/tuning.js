@@ -1,4 +1,4 @@
-// Experiments (ADR 0036): named sets of changes to the game's tuning numbers, for the Balancing Lab and for a
+// Experiments (ADR 0037): named sets of changes to the game's tuning numbers, for the Balancing Lab and for a
 // test run. An experiment is { name, note, knobs: { 'PLAYER.cleave.dmg': 1.2, ... } }: every knob is a
 // multiplier on the number as the game ships it, so "+20 %" stays +20 % when the base number changes later.
 //

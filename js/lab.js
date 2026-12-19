@@ -4,7 +4,7 @@
 //   Situation  an arena (size, biome, pillars), the depth and difficulty the foes fight at, omens, and every
 //              enemy placed by hand: type, skin, elite affixes (or an elite template), keybearer, multipliers
 //   Elite      a saved set of affixes (and optionally a creature and a name) to put on any placed enemy
-//   Experiment a saved set of tuning changes (js/tuning.js, ADR 0036): "Blade power x1.2, cleave cost x0.8".
+//   Experiment a saved set of tuning changes (js/tuning.js, ADR 0037): "Blade power x1.2, cleave cost x0.8".
 //              A character can carry one (an experimental build); a fight can also bring its own, so one
 //              character can be compared with and without it. The game as it ships is never changed.
 //

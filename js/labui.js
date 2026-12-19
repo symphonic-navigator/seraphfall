@@ -611,7 +611,7 @@ function copy(text) {
   navigator.clipboard?.writeText(text).then(() => toast('Copied to the clipboard', 'gold'), () => toast('The clipboard is not available here; use the download', 'warn'));
 }
 
-// ---------------------------------------------------------------- experiments (js/tuning.js, ADR 0036)
+// ---------------------------------------------------------------- experiments (js/tuning.js, ADR 0037)
 const expLine = (name) => { const e = resolveSafe(name); return e ? experimentSummary(e) : 'not in the library'; };
 function resolveSafe(name) { try { return resolveExperiment(name); } catch (e) { return null; } }
 function openExp(name) {

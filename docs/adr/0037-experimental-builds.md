@@ -1,4 +1,4 @@
-# ADR 0036: Experimental builds change tuning numbers by multiplier, never the shipped game
+# ADR 0037: Experimental builds change tuning numbers by multiplier, never the shipped game
 
 - Status: accepted
 - Date: 2026-12-19

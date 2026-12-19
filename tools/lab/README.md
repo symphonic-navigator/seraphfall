@@ -35,7 +35,7 @@ To use your own setups, export the library from the Lab (*⇩ Library*) and past
 into a scenario file, or save them in the Lab of the browser you test with.
 
 `experiment` is optional: a name from the library, `{ "name": "...", "knobs": { "PLAYER.blade.power": 1.2 } }`, or
-`null`. Every knob is a multiplier on the number as the game ships (`window.__lab.knobs()` lists them; ADR 0036).
+`null`. Every knob is a multiplier on the number as the game ships (`window.__lab.knobs()` lists them; ADR 0037).
 
 ## What a log holds
 

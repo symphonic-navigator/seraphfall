@@ -156,7 +156,7 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `tools/icons/make_icons.py` | Cuts painted item renders (object on black) into 128 px inventory icons with alpha (`uv run`) |
 | `tools/balance/` | Headless balance simulator: plays thousands of runs with the real game code and writes a report (`pnpm all`), see its README and `docs/adr/0005` |
 | `js/lab.js`, `js/labui.js`, `js/combatlog.js` | The Balancing Lab: one exact, seeded fight (hero, arena, foes, elites, omens), the bot that plays it, the combat log, the editor and `window.__lab`; see `docs/adr/0035` |
-| `js/tuning.js` | Experiments: every tunable number (`KNOBS`), putting an experiment in force and back (`useExperiment`), the run's experiment; see `docs/adr/0036` |
+| `js/tuning.js` | Experiments: every tunable number (`KNOBS`), putting an experiment in force and back (`useExperiment`), the run's experiment; see `docs/adr/0037` |
 | `tools/lab/` | Headless Lab runner: replays saved scenarios in Chromium and diffs them against baselines (`node run.mjs`), see its README |
 
 ## Balance simulation
@@ -200,7 +200,7 @@ The Lab sets up **one fight exactly** and lets you, or a bot, play it. Open it f
   Mystic of the same level and gear level, side by side: win rate, time, life left, damage dealt and taken per
   second, **clearing speed** (kills per minute) and **workload** (button presses per minute). In the debug menu,
   *Experiment for this run* plays the current run with an experiment (not saved; a badge shows it). See
-  `docs/adr/0036`.
+  `docs/adr/0037`.
 
 In the console, `window.__lab` drives it all. A fight is `{ character, situation, seed, bot: { skill }, maxTime }`
 (characters and situations as plain JSON, or by name from the library): `run(fight)` plays it at once and returns
