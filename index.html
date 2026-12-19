@@ -226,6 +226,15 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 #ring.bagwarn #ringBagN,#ring.bagfull #ringBagN{opacity:1}
 #ring.bagwarn #ringBagN{fill:#ffd24a}#ring.bagfull #ringBagN{fill:#ff6a5a}
 @keyframes ringPulse{0%,100%{opacity:1;filter:drop-shadow(0 0 1px #ff2a2a)}50%{opacity:.35;filter:drop-shadow(0 0 6px #ff2a2a)}}
+/* heal call: heal ready and life below 75 % (slow green flash) / 50 % (fast, brighter); distinct from the red low-life pulse */
+.bar.hp.healcall{animation:healCall 1.1s ease-in-out infinite}
+.bar.hp.healcall.urgent{animation:healCallUrgent .45s ease-in-out infinite}
+#ring.healcall .trHp{animation:ringHeal 1.1s ease-in-out infinite}
+#ring.healcall.urgent .trHp{animation:ringHealUrgent .45s ease-in-out infinite}
+@keyframes healCall{0%,100%{border-color:#ffffff30;box-shadow:none}50%{border-color:#7dffa0cc;box-shadow:0 0 10px 2px #46e07a88}}
+@keyframes healCallUrgent{0%,100%{border-color:#ffffff30;box-shadow:none;filter:none}50%{border-color:#c8ffd8;box-shadow:0 0 16px 5px #5dff8acc;filter:brightness(1.35)}}
+@keyframes ringHeal{0%,100%{stroke:#000a}50%{stroke:#46e07acc;filter:drop-shadow(0 0 3px #46e07a)}}
+@keyframes ringHealUrgent{0%,100%{stroke:#000a}50%{stroke:#9dffb8;filter:drop-shadow(0 0 6px #5dff8a)}}
 @keyframes ringBlink{0%{opacity:1}50%{opacity:.45}}
 #soundHint{position:fixed;left:50%;top:12px;transform:translateX(-50%);z-index:40;background:#f2c048;color:#1a1008;font-weight:800;padding:6px 14px;border-radius:16px;display:none;cursor:pointer;pointer-events:auto;font-size:14px}
 #soundHint.show{display:block}
