@@ -87,11 +87,11 @@ const CHAPTERS = [
   { id: 'levels', title: 'Levels & thoroughness', html() {
     const p = run();
     const rows = XP_TABLE.slice(1).map((xp, i) => row(`Level ${i + 2}`, `${xp.toLocaleString('en')} XP${i + 2 === MAX_CHAR_LEVEL ? ' (needs thoroughness)' : ''}`));
-    return `<p>Every hero starts at level 1 and can reach level ${MAX_CHAR_LEVEL}. Each level-up pauses the game for one choice: more life, more path damage, or your path's capacity (Blade: armor, Hunter: Fleetfoot, Mystic: mana). See Paths for the exact numbers.</p>
+    return `<p>Every hero starts at level 1 and can reach level ${MAX_CHAR_LEVEL}. The levels stretch over three runs with the same hero: levels 2 to 5 on Normal, 6 and 7 on Nightmare, ${MAX_CHAR_LEVEL} on Judgement. Each level-up pauses the game for one choice: more life, more path damage, or your path's capacity (Blade: armor, Hunter: Fleetfoot, Mystic: mana). See Paths for the exact numbers.</p>
       ${table(rows)}
       <p>Kills on deeper depths are worth more XP. Keybearers give 4x, crowned guardians 2x, named elites ${ELITES.xpMul}x.</p>
       <h4>Thoroughness</h4>
-      <p>The Archon is tuned for a level-3 hero. Level ${MAX_CHAR_LEVEL} only opens while <b>every named elite of the run</b> has been slain (the elite counter on the HUD); until then XP stops just short of it.
+      <p>Level ${MAX_CHAR_LEVEL} only opens while <b>every named elite of the run</b> has been slain (the elite counter on the HUD); until then XP stops just short of it.
       A thorough hero faces a stronger Archon (+${pct(THOROUGH.bossHp - 1)} life, +${pct(THOROUGH.bossDmg - 1)} damage), who leaves an extra relic as good as depth ${THOROUGH.relicDepth} of the next difficulty tier.</p>
       ${p ? `<p class="cx-now">This run: elites slain ${G.run?.elites || 0} of ${G.run?.eliteTotal || 0} so far.</p>` : ''}`;
   } },

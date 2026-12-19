@@ -3,7 +3,7 @@
 // What is real (imported from js/, unchanged): dungeon generation incl. side chambers and secret rooms,
 // enemy rosters, named elites and affixes, patrols, omens, every number in data.js, player stats
 // (computeStats), weapon and spell damage, damageEnemy / damagePlayer (armor, resistances, glass cannon),
-// kills, XP and level-ups incl. the level-4 gate, drops (rollDrop with bad-luck protection, rollLoot,
+// kills, XP and level-ups incl. the top-level gate, drops (rollDrop with bad-luck protection, rollLoot,
 // elite loot, chests, secret rooms), upgrade comparison (compareItem) and the town's dust and gamble maths.
 //
 // What is modelled (no positions, no AI): who fights whom and when. A room is one encounter; enemies close
