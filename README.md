@@ -19,7 +19,7 @@ Any static file server works. Click once (or press a key) to enable sound; brows
 
 ## Features
 
-- **8 depths, 3 biomes:** Cellars (1–3), Hell (4–6), Corrupted Heaven (7–8). Cleared halls in heaven are cleansed and turn from violet to gold. Each depth is a 128 × 128 tile map with 19–26 rooms and extra loops.
+- **8 depths, 3 biomes:** Cellars (1–3), Hell (4–6), Corrupted Heaven (7–8). Cleared halls in heaven are cleansed and turn from violet to gold. Depths 1–7 are 128 × 128 tile maps with 19–26 rooms and extra loops; the boss depth stays compact (10 rooms).
 - **Key, gate and guardians:** each depth has a Keybearer elite carrying the key to the sealed gate of the exit hall. Inside, the stairs (or portal) stay sealed until every **crowned guardian** in that hall is dead. Depth 8 is the boss arena.
 - **Combat:** 3-hit melee combo, bow (right stick aims, soft auto-aim), Mythic Burst (area spell, mythic damage), heal, dodge roll with i-frames.
 - **Weapons:** the main hand takes a **sword** or an **axe** (Blade, Hunter) or a **wand** (Mystic); the off hand a **bow** (Blade, Hunter) or a **spellbook** (Mystic). The axe hits about 30 % harder per blow (higher alpha strike), the sword keeps about 7 % more damage per second. The wand fires arcane bolts and sets the Mystic's spell power, so a Mystic grows by finding better wands. The spellbook adds spell damage, casts **Arcane Nova** (a knock-back ring around you) and has two sockets whose gems empower spells.
