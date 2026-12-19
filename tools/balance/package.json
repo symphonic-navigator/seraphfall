@@ -1,0 +1,14 @@
+{
+  "name": "seraphfall-balance",
+  "private": true,
+  "type": "module",
+  "description": "Headless balance simulator: runs the real Seraphfall game code without rendering",
+  "scripts": {
+    "sim": "node --import ./register.mjs sim.mjs",
+    "all": "node run-all.mjs",
+    "report": "node report.mjs"
+  },
+  "dependencies": {
+    "three": "0.160.0"
+  }
+}

@@ -105,6 +105,18 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `js/assets.js` | Loads the models, turns them into outlined toon meshes, hands out clones |
 | `tools/models/` | `split_chest.py` (Blender: cut a chest into base + hinged lid), `pack.sh` (shrink a GLB and write both files) |
 | `tools/textures/process.py` | Makes raw texture renders seamless and derives normal maps (`uv run`) |
+| `tools/balance/` | Headless balance simulator: plays thousands of runs with the real game code and writes a report (`pnpm all`), see its README and `docs/adr/0004` |
+
+## Balance simulation
+
+`tools/balance/` runs the game's own modules in Node without rendering and plays thousands of runs per path and
+skill level: time to kill per enemy and depth, level-ups against the XP curve, upgrade and gem drops, dust and
+the Altar of Chance, death risk per depth, and how long the Archon takes to burn down. The latest report lives
+in `tools/balance/reports/`.
+
+```sh
+cd tools/balance && pnpm install && pnpm all   # writes out/report.md
+```
 
 ## Debugging
 
