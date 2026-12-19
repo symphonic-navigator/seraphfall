@@ -160,3 +160,12 @@ Decided in `docs/adr/0013-rigged-heroes.md`. Reference: `rigs/hero_warrior.json`
 Hero clips (`anims_hero.py`, 30 fps): `idle` 60 loop, `run` 20 loop (two strides), `slash1` / `slash2` 15 (blow frame 7),
 `slash3` 18 (blow frame 8), `shoot` 14 (release 4-5), `aim` 12, `throw` 16 (hurl frame 6), `nova` 20 (burst frame 7),
 `heal` 20, `hit` 12, `death` 36. The game also plays an upper-body copy of every action over a legs-only run.
+
+Lessons from the six heroes:
+
+- **Facing is not fixed:** five raw meshes faced +X (`import_rotate_z: -90`), the Mage faced -X (`90`). Check the plot.
+- **Long coats:** heat weights hand the coat skirt to the hand bones (the hands hang beside it). The Mage's skirt is pinned with
+  rings of capsules on the thighs (upper and lower skirt), centre strips on `DEF-spine`, and `smooth` repeat 8.
+- **Welded props:** the Ranger's knives are welded to her thighs, so they go rigid on the thigh bones (on the spine they tore
+  0.5 m). The Archer's sword hangs free and goes on `DEF-pelvis.L`. Capes need a capsule every 6 cm down the back (Valkyrie: 16).
+- **Voxel sizes that worked:** Warrior, Valkyrie, Ranger, Mage 0.014; Archer 0.012; Witch 0.02.
