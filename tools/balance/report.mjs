@@ -107,7 +107,7 @@ P();
 // ---------------------------------------------------------------- 4. levels
 P('## 4. Character levels against the XP curve');
 P();
-P(`Design intent (data.js, ADR 0024): levels 2-5 on Normal (5 in hell), 6 in the first third of Nightmare, 7 in its second third, ${MAX_CHAR_LEVEL} around the middle of Judgement (only once every named elite so far has fallen). This table covers Normal; see the ascend section for the rest.`);
+P(`Design intent (data.js, ADR 0024): levels 2-5 on Normal (2 in depth 3, 5 in depth 6), 6 in the first third of Nightmare, 7 in its second third, ${MAX_CHAR_LEVEL} around the middle of Judgement (only once every named elite so far has fallen). This table covers Normal; see the ascend section for the rest.`);
 P();
 const lv = [];
 for (const path of PATHS) for (const route of ['thorough', 'rush']) {

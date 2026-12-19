@@ -12,13 +12,13 @@ in its second third, level 8 around the middle of Judgement.
 
 ## Decision
 
-- `MAX_CHAR_LEVEL = 8`, `XP_TABLE = [0, 550, 1800, 5000, 12000, 25000, 32000, 57000]` (data.js). XP carries over
+- `MAX_CHAR_LEVEL = 8`, `XP_TABLE = [0, 2600, 5000, 8500, 13000, 25000, 32000, 57000]` (data.js). XP carries over
   when the hero ascends. Built against the kill XP of ascending chains in the balance simulator (60-run matrix,
   Normal → Nightmare → Judgement, thorough route). Where the levels land (most common depth, all paths):
 
   | Level | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
   |---|---|---|---|---|---|---|---|
-  | Reached | Normal D1 | Normal D2 | Normal D4 | Normal D6 | Nightmare D2–3 | Nightmare D5 | Judgement D4–5 |
+  | Reached | Normal D3 | Normal D4 | Normal D5 | Normal D6 | Nightmare D2–3 | Nightmare D5 | Judgement D4–5 |
 
 - Levels 5 to 8 are ordinary levels: the same one choice of life, path damage or capacity. Something special for
   level 5 (exceptional and path-specific, not a flat percentage) is an idea for later, kept in Kumbu² Ideas.
@@ -36,3 +36,9 @@ in its second third, level 8 around the middle of Judgement.
 - Fleetfoot stacks multiplicatively (0.85^n): a Hunter who takes it on all seven level-ups rolls about three times
   as often. Watch it in play.
 - Snapshot: `tools/balance/reports/2026-12-19-eight-levels.md`.
+
+## Update 2026-12-19 evening: level 2 on depth 3
+
+Level 2 came too fast for Chris; it now arrives in depth 3 (levels 3-5 follow in depths 4, 5 and 6; 6-8 unchanged).
+The first two depths are played at level 1, which costs survival there. Sim, Normal, reach the Archon (average
+skill): Blade 97 %, Hunter 80 %, Mystic 62 % (novices 52 / 17 / 5 %); deaths move to depths 1-3.
