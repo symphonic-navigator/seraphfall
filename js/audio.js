@@ -162,6 +162,8 @@ export function sfx(name) {
     case 'chest': tone('square', 200, 260, 0.15, 0.12); [523, 784, 1046].forEach((f, i) => tone('sine', f, f, 0.3, 0.12, 0.15 + i * 0.07)); break;
     case 'cleanse': [392, 523, 659, 784, 1046, 1318].forEach((f, i) => tone('sine', f, f * 1.002, 0.8, 0.09, i * 0.09)); break;
     case 'clear': [440, 554, 659].forEach((f, i) => tone('triangle', f, f, 0.3, 0.1, i * 0.08)); break;
+    // the guiding wisp: a soft, airy rising shimmer
+    case 'wisp': [1568, 2093, 2637, 3136].forEach((f, i) => tone('sine', f, f * 1.015, 0.9 - i * 0.12, 0.035, i * 0.11)); hiss(5200, 4, 0.7, 0.04, 'bandpass', 0, 7000); break;
     case 'stairs': tone('sine', 400, 80, 1.0, 0.25); hiss(600, 0.5, 1.0, 0.2, 'lowpass', 0, 100); break;
     case 'nomana': tone('square', 160, 150, 0.08, 0.08); break;
     case 'menu': tone('triangle', 660, 660, 0.05, 0.08); break;

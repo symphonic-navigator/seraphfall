@@ -11,6 +11,7 @@ import { updateElites, makeElite } from './elites.js';
 import { loadAssets } from './assets.js';
 import { loadRigs } from './rigged.js';
 import { initLighting, updateLighting, lightingInfo, LIGHT } from './lighting.js';
+import { initWisp, updateWisp, callWisp, wispInfo } from './wisp.js';
 import { initPerf, updatePerf, setPerfOverlay, perfOverlayOn, toggleShadows } from './perf.js';
 import { initParticles, updateParticles, clearParticles, updateTelegraphs, clearTelegraphs, updateFlashes, clearFlashes, spawnParticles } from './gfx.js';
 import {
@@ -58,6 +59,7 @@ function init() {
   scene.add(sun, sun.target); G.sun = sun;
   G.plight = new THREE.PointLight(0xffaa55, 30, 12, 1.5); scene.add(G.plight); // the hero's own warm light
   initLighting(scene); // flickering torches with shadows, line-of-sight darkness (lighting.js)
+  initWisp(scene); // the guiding wisp that shows the way to the current objective (wisp.js)
   initPerf(); // F3: FPS overlay, F4: shadows on/off (perf.js)
 
   initParticles(scene);
@@ -535,6 +537,7 @@ function updatePlay(dt) {
   updateCorruption(gdt);
   updateModifiers(gdt);
   updateMinimap(dt);
+  updateWisp(gdt);
   // stairs
   const map = G.map;
   if (!map.isBoss && !map.isTown && !p.dead) {
@@ -632,6 +635,7 @@ const DBG_ROWS = [
   { label: () => 'Give a legendary gem', run: () => window.__dbg.legendary(Math.min(3, Math.max(1, Math.ceil((G.deepest || 1) / 3)))) },
   { label: () => `Bad-luck protection: ${Math.round(window.__dbg.luck().dry)} s dry — fast-forward`, run: () => window.__dbg.luck(200) },
   { label: () => 'Drop showcase: plain, notable and glorious loot', run: () => { closeDebug(); window.__dbg.drops(); } },
+  { label: () => 'Call the guiding wisp now', run: () => { closeDebug(); callWisp(); } },
   { label: () => 'Kill all enemies on this depth', run: () => window.__dbg.killRoom() },
   { label: () => 'Give 500 magic dust', run: () => { G.run.dust += 500; toast('+500 magic dust', 'gold'); } },
   { label: () => 'Open a town portal here', run: () => { closeDebug(); if (!G.map.isTown) { openPortalHere(); zoneTravel(enterTown); } } },
@@ -673,6 +677,7 @@ addEventListener('click', (e) => {
 
 // ---------------------------------------------------------------- debug hooks (for testing)
 window.__dbg = {
+  wisp: (go) => (go ? callWisp() : wispInfo()),
   next: () => nextLevel(),
   key: () => { G.keyHeld = true; },
   god: () => { G.player.stats.maxHp = 99999; G.player.hp = 99999; },
