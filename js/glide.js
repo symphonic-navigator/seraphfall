@@ -109,24 +109,94 @@ function setGhost(e, on) {
 }
 
 // ---------------------------------------------------------------- afterimages (the veil)
-const afters = [];
-function afterimage(e, color) {
-  const src = e.model.body;
-  const c = e.model.rig ? SkeletonUtils.clone(src) : src.clone(true); // a rigged body freezes its current pose
-  const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.38, depthWrite: false, blending: THREE.AdditiveBlending });
-  c.traverse((o) => { if (o.isMesh) { if (o.material?.side === THREE.BackSide) o.visible = false; else { o.material = mat; o.castShadow = false; } } });
-  c.position.set(e.pos.x, src.position.y, e.pos.z);
-  c.rotation.set(src.rotation.x, e.face, 0);
-  c.scale.setScalar(e.scale || 1);
-  G.levelGroup.add(c);
-  afters.push({ c, mat, t: 0 });
+// Afterimages are pooled and share their materials. Cloning a rigged body per afterimage used to
+// cost a fresh skeleton (and a bone texture on the GPU that was never freed) every 35 ms, and
+// disposing the last afterimage material made three.js drop and recompile the shader on the next
+// glide. Both hurt the frame rate badly while a ghost was zooming around (ADR 0026).
+const AFTER_STEPS = 8;  // opacity steps; each (colour, step) pair is one shared material
+const AFTER_CAP = 24;   // live afterimages per body kind; past that the veil just skips one
+const afterMats = new Map();
+function afterMat(color, step) {
+  const key = color * 16 + step;
+  let m = afterMats.get(key);
+  if (!m) {
+    m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.38 * step / AFTER_STEPS, depthWrite: false, blending: THREE.AdditiveBlending });
+    afterMats.set(key, m);
+  }
+  return m;
 }
+
+// Free clones per body kind (rig name, or the procedural body itself). Each clone keeps its own
+// skeleton for good; reusing it only copies the source pose onto its bones.
+// Rig names key a Map; procedural bodies key a WeakMap, so a dead enemy's pool goes with it.
+const pools = new Map(), live = new Map(), bodyPools = new WeakMap(), bodyLive = new WeakMap();
+const poolsOf = (key) => (typeof key === 'string' ? pools : bodyPools);
+const liveOf = (key) => (typeof key === 'string' ? live : bodyLive);
+function cloneBody(src, rigged) {
+  const c = rigged ? SkeletonUtils.clone(src) : src.clone(true);
+  const meshes = [];
+  let bones = null;
+  c.traverse((o) => {
+    if (!o.isMesh) return;
+    o.castShadow = false; o.receiveShadow = false;
+    // outline hulls and anything riding a bone (crowns, orbs, halos) stay out of the veil
+    if (o.material?.side === THREE.BackSide || (rigged && !o.isSkinnedMesh)) { o.visible = false; return; }
+    if (o.isSkinnedMesh && !bones) bones = o.skeleton.bones;
+    meshes.push(o);
+  });
+  const nodes = []; if (!rigged) c.traverse((o) => nodes.push(o));
+  return { c, meshes, bones, nodes, rigged };
+}
+function srcBones(src) {
+  let b = null;
+  src.traverse((o) => { if (!b && o.isSkinnedMesh && o.material?.side !== THREE.BackSide) b = o.skeleton.bones; });
+  return b;
+}
+function afterimage(e, color) {
+  const src = e.model.body, rigged = !!e.model.rig;
+  const key = rigged ? e.model.rig.name : src;
+  const lv = liveOf(key);
+  if ((lv.get(key) || 0) >= AFTER_CAP) return;
+  let pool = poolsOf(key).get(key); if (!pool) poolsOf(key).set(key, pool = []);
+  const a = pool.pop() || cloneBody(src, rigged);
+  if (rigged) { // freeze the current pose: copy bone transforms by index (same template, same order)
+    const sb = srcBones(src);
+    if (sb && a.bones) for (let i = 0; i < sb.length && i < a.bones.length; i++) {
+      a.bones[i].position.copy(sb[i].position); a.bones[i].quaternion.copy(sb[i].quaternion); a.bones[i].scale.copy(sb[i].scale);
+    }
+  } else { // procedural: same tree as its source, so copy every node's pose in traversal order
+    let i = 0;
+    src.traverse((s) => { const d = a.nodes[i++]; if (d && d !== a.c) { d.position.copy(s.position); d.quaternion.copy(s.quaternion); d.scale.copy(s.scale); } });
+  }
+  a.key = key; a.color = color; a.t = 0; a.step = -1;
+  a.c.visible = true;
+  a.c.position.set(e.pos.x, src.position.y, e.pos.z);
+  a.c.rotation.set(src.rotation.x, e.face, 0);
+  a.c.scale.setScalar(e.scale || 1);
+  G.levelGroup.add(a.c);
+  lv.set(key, (lv.get(key) || 0) + 1);
+  setAfterStep(a, AFTER_STEPS);
+  afters.push(a);
+}
+function setAfterStep(a, step) {
+  if (a.step === step) return;
+  a.step = step;
+  const m = afterMat(a.color, step);
+  for (const o of a.meshes) o.material = m;
+}
+function release(a) {
+  a.c.parent?.remove(a.c);
+  const lv = liveOf(a.key);
+  lv.set(a.key, Math.max(0, (lv.get(a.key) || 1) - 1));
+  poolsOf(a.key).get(a.key)?.push(a);
+}
+const afters = [];
 export function updateAfterimages(dt) {
   for (let i = afters.length - 1; i >= 0; i--) {
     const a = afters[i]; a.t += dt;
     const k = a.t / GLIDE.afterLife;
-    a.mat.opacity = 0.38 * (1 - k);
+    if (k >= 1 || !a.c.parent) { release(a); afters.splice(i, 1); continue; }
+    setAfterStep(a, Math.max(1, Math.ceil(AFTER_STEPS * (1 - k))));
     a.c.position.y += dt * 0.4;
-    if (k >= 1 || !a.c.parent) { a.c.parent?.remove(a.c); a.mat.dispose(); afters.splice(i, 1); }
   }
 }
