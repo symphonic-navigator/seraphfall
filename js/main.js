@@ -1,4 +1,5 @@
 // Seraphfall — main loop, level flow, camera, lighting and screen state machine.
+import { renderRecap, clearRecap } from './recap.js';
 import * as THREE from 'three';
 import { G } from './state.js';
 import { openCompendium, handleCompendiumInput, initCompendium } from './compendium.js';
@@ -172,7 +173,7 @@ function ascend() {
   disposeZone(G.townStash); disposeZone(G.dungeonStash);
   if (G.zone === 'town') { disposeLevel(); G.levelGroup = null; G.built = null; }
   G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
-  G.run = { kills: 0, startTime: performance.now(), dust: G.run.dust ?? 0 };
+  clearRecap(); G.run = { kills: 0, startTime: performance.now(), dust: G.run.dust ?? 0 };
   G.deepest = 1; G.fountainUsed = new Set();
   $('hud').classList.add('show');
   loadLevel(1);
@@ -191,7 +192,7 @@ function startRun(path, hero = null) {
   disposeZone(G.townStash); disposeZone(G.dungeonStash);
   if (G.zone === 'town') { disposeLevel(); G.levelGroup = null; G.built = null; }
   G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
-  G.run = { kills: 0, startTime: performance.now(), dust: 0 };
+  clearRecap(); G.run = { kills: 0, startTime: performance.now(), dust: 0 };
   G.deepest = 1; G.fountainUsed = new Set();
   heroHud(p);
   loadLevel(1);
@@ -217,7 +218,7 @@ function resumeRun() {
     restorePlayer(p, s.player);
     scene.add(p.model.group);
     G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
-    G.run = { kills: 0, startTime: performance.now(), dust: 0 };
+    clearRecap(); G.run = { kills: 0, startTime: performance.now(), dust: 0 };
     G.deepest = s.deepest || s.level; G.fountainUsed = new Set(s.fountain || []);
     heroHud(p);
     loadLevel(s.level, s.seed);
@@ -644,7 +645,7 @@ function updatePlay(dt) {
   if (p.levelUps > 0 && !p.dead && G.mode === 'play') { openLevelUp(); return; }
   // death / victory
   if (p.dead && p.deadT > 1.6) {
-    G.mode = 'dead'; renderRunStats('deadStats'); show('dead'); $('hud').classList.remove('show');
+    G.mode = 'dead'; renderRecap('deadRecap'); renderRunStats('deadStats'); show('dead'); $('hud').classList.remove('show');
     clearSave();
   }
   if (G.boss && G.boss.dead && G.boss.deathT > (G.boss.apotheosis ? 11 : 4.2)) {

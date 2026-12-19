@@ -1,6 +1,7 @@
 // Named elites: tougher enemies with a name, an epithet and one to three affixes. Every side chamber
 // is guarded by one, and a few roam the main halls from depth 2 on. They drop better loot.
 import * as THREE from 'three';
+import { foeSrc } from './recap.js';
 import { G } from './state.js';
 import { rand, randi, pick, rollEnemyType, rollLoot, biomeFor, biomeTier, lootLevel, MAX_CHAR_LEVEL, threat } from './data.js';
 import { freeAt, lineClear } from './dungeon.js';
@@ -162,7 +163,7 @@ export function updateElites(dt) {
     if (A.includes('searing')) {
       e.aura.material.opacity = 0.12 + Math.sin(G.time * 6) * 0.05;
       e._searT = (e._searT || 0) - dt;
-      if (e._searT <= 0 && d < SEAR_R + p.r) { e._searT = 0.8; damagePlayer(Math.round(e.dmg * 0.3), e.pos.x, e.pos.z); }
+      if (e._searT <= 0 && d < SEAR_R + p.r) { e._searT = 0.8; damagePlayer(Math.round(e.dmg * 0.3), e.pos.x, e.pos.z, foeSrc(e, 'Searing aura')); }
       if (Math.random() < dt * 10) { const a = rand(0, 7), r = rand(0, SEAR_R); spawnParticles(e.pos.x + Math.sin(a) * r, 0.1, e.pos.z + Math.cos(a) * r, 1, [0xff9a20, 0xff4a10], { speed: 0.3, up: 1.5, grav: -1, life: 0.5, size: 0.08 }); }
     }
     if (A.includes('blinking')) {
@@ -189,7 +190,7 @@ export function onEliteDeath(e) {
     flashRing(e.pos.x, e.pos.z, 2, 0xffd24a, 0.4);
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2;
-      spawnProj({ kind: 'bolt', owner: 'e', x: e.pos.x + Math.sin(a) * 0.6, z: e.pos.z + Math.cos(a) * 0.6, a, speed: 5.5, dmg: Math.round(e.dmg * 0.6), life: 2.2, r: 0.25, color: 0xffd24a });
+      spawnProj({ kind: 'bolt', owner: 'e', x: e.pos.x + Math.sin(a) * 0.6, z: e.pos.z + Math.cos(a) * 0.6, a, speed: 5.5, dmg: Math.round(e.dmg * 0.6), life: 2.2, r: 0.25, color: 0xffd24a, by: foeSrc(e, 'Volatile death bolts') });
     }
     sfx('burst');
   }
