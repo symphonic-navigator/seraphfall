@@ -23,6 +23,7 @@ const main = process.argv[4] || null;
     await pg.evaluate(([n, t, face]) => {
       const G = window.__G, p = G.player, m = p.model, r = m.rig;
       G.mode = 'freeze';
+      p.iframes = 0; m.group.visible = true; // the spawn blink can freeze on an invisible frame
       for (const a of Object.values(r.actions)) a.setEffectiveWeight(0);
       const a = r.actions[n]; a.reset(); a.play(); a.setEffectiveWeight(1); a.time = t; a.timeScale = 1;
       m.bow.visible = n === 'shoot'; m.sword.visible = n !== 'shoot'; m.orb.visible = n === 'throw' || n === 'nova';

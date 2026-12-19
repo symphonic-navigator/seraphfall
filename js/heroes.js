@@ -124,7 +124,12 @@ export function makeRiggedHero(id) {
   // the spellbook: at the left hip, or (Mage, Witch) floating at the left shoulder
   const tomeHolder = new THREE.Group(); body.add(tomeHolder);
   tomeHolder.add(gear.tome); gear.tome.scale.setScalar(1.15);
-  if (cfg.floatingTome) { tomeHolder.position.set(0.48, 0.78 * H, -0.1); gear.tome.rotation.set(0.35, -0.5, 0); }
+  if (cfg.floatingTome) {
+    tomeHolder.position.set(0.48, 0.78 * H, -0.1); gear.tome.rotation.set(0.9, -0.5, 0.2);
+    // a violet shimmer around the hovering grimoire (shown with it)
+    const glow = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 8), new THREE.MeshBasicMaterial({ color: 0xb070ff, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false }));
+    gear.tome.add(glow); glow.scale.setScalar(1 / 1.15);
+  }
   else { tomeHolder.position.set(0.3, 0.5 * H, 0.04); gear.tome.rotation.set(0, -0.3, -0.15); }
   mixer.stopAllAction();
   for (const a of Object.values(actions)) { a.reset(); a.enabled = true; a.setEffectiveWeight(0); a.play(); }
