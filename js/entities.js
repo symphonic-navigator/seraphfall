@@ -4,7 +4,7 @@ import { G } from './state.js';
 import {
   rand, randi, pick, clamp, ENEMIES, SKINS, rollEnemyType, enemyHpMul, enemyDmgMul, PLAYER, PATHS, GEMS,
   makeWeapon, makeArmor, makeJewel, rollLoot, scaleFor, ITEM_COLOR, biomeFor, MAX_LEVEL, RUN, lootLevel, gemPower,
-  WEAPONS, XP_TABLE, MAX_CHAR_LEVEL, xpMul,
+  WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, ARCHON_LAST_WORDS, relicLevel, DIFFICULTIES,
 } from './data.js';
 import { moveCircle, walkable, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, W, H, T } from './dungeon.js';
 import { GEO, part, toonC, basicC, spawnParticles, addTelegraph, flashRing, slashArc } from './gfx.js';
@@ -137,11 +137,18 @@ export function setHeroWeapons() {
 }
 
 // ---------------------------------------------------------------- experience
+// every named elite of the run so far is slain (the level-4 gate and the Archon's reward)
+export const isThorough = () => (G.run?.eliteTotal || 0) > 0 && (G.run.elites || 0) >= G.run.eliteTotal;
 export function gainXp(n) {
   const p = G.player;
   if (!p || p.dead || p.lvl >= MAX_CHAR_LEVEL) return;
   p.xp += Math.round(n);
-  while (p.lvl + p.levelUps < MAX_CHAR_LEVEL && p.xp >= XP_TABLE[p.lvl + p.levelUps]) {
+  // level 4 is held back until every named elite has fallen (the XP is kept and comes through then)
+  const top = MAX_CHAR_LEVEL - (isThorough() ? 0 : 1);
+  if (top < MAX_CHAR_LEVEL && p.lvl + p.levelUps >= top && p.xp >= XP_TABLE[top] && !G.run.gateToast) {
+    G.run.gateToast = true; toast('Your power stalls. Slay every named elite to reach level 4.', 'boss');
+  }
+  while (p.lvl + p.levelUps < top && p.xp >= XP_TABLE[p.lvl + p.levelUps]) {
     p.levelUps++;
     sfx('cleanse'); toast(`Level up! You reached level ${p.lvl + p.levelUps}`, 'gold');
     spawnParticles(p.pos.x, 1, p.pos.z, 40, [0xffd860, 0xffffff, 0xfff2a0], { speed: 3, up: 6, grav: -1, life: 1.2, size: 0.12 });
@@ -1109,7 +1116,7 @@ export const BOSS = {
   hands: 8, handRoot: 0.9, handCd: 4,          // grasping hands (form 2)
   pools: 4, poolR: 3.0,                        // pools of light in the dark (form 2)
 };
-const bd = (x) => x * RUN.diff.dmg;
+const bd = (x) => x * RUN.diff.dmg * (G.boss?.thorough ? THOROUGH.bossDmg : 1);
 
 export function spawnBoss(room) {
   const model = makeArchonModel();
@@ -1330,6 +1337,58 @@ function updateHands(b, dt) {
   }
 }
 
+// ---------------------------------------------------------------- the thorough hero's reward
+// One extra relic: a main-hand weapon of the hero's own kind with a top roll, at the item level that
+// depth THOROUGH.relicDepth of the next tier would drop.
+function dropRelic(b) {
+  const p = G.player;
+  const il = relicLevel();
+  const kind = p.eq.main?.kind || SLOT_KINDS.main[p.path][0];
+  const it = makeWeapon(kind, il, { roll: 1.22, name: `Seraphfall ${WEAPONS[kind].nouns[0]}` });
+  it.relic = true;
+  setTimeout(() => {
+    spawnPickup('item', b.pos.x, b.pos.z + 1.2, it);
+    flashRing(b.pos.x, b.pos.z + 1.2, 2.4, 0xffd860, 0.8);
+    toast(`The Archon leaves a relic behind: ${it.name} (item level ${il})`, 'gold');
+  }, 3400);
+}
+
+// The Apotheosis: after a thorough win on the last tier, the hero rises in a pillar of light,
+// crowned with a halo and wings of their own.
+function updateApotheosis(b, dt) {
+  const p = G.player, t = b.deathT - 3.6;
+  if (t < 0) return;
+  const m = p.model;
+  if (!b.apo) {
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.6, 40, 24, 1, true), basicC(0xfff2a0, 0, true));
+    pillar.position.set(p.pos.x, 20, p.pos.z); pillar.renderOrder = 5;
+    G.levelGroup.add(pillar);
+    const halo = new THREE.Mesh(GEO.torus, basicC(0xffe9a0, 0.95, true));
+    halo.rotation.x = Math.PI / 2; halo.position.y = 2.05; halo.scale.setScalar(0.001); m.body.add(halo);
+    const wings = new THREE.Group(); wings.position.set(0, 1.3, -0.25); m.body.add(wings);
+    for (const side of [-1, 1]) for (let i = 0; i < 5; i++) {
+      const f = new THREE.Mesh(new THREE.PlaneGeometry(0.28, 1.1 - i * 0.12), basicC(i % 2 ? 0xfff2c0 : 0xffffff, 0.92, true));
+      f.material.side = THREE.DoubleSide;
+      f.position.set(side * (0.35 + i * 0.22), 0.25 - i * 0.05, 0); f.rotation.z = side * (0.5 + i * 0.28);
+      wings.add(f);
+    }
+    wings.scale.setScalar(0.001);
+    b.apo = { pillar, halo, wings };
+    p.rootT = 99;
+    sfx('cleanse'); setTimeout(() => sfx('victory'), 1200);
+    G.shake = 0.5;
+    setTimeout(() => showBanner('Apotheosis', 'You left no one behind. Heaven has run out of names for what you are.'), 600);
+  }
+  const k = Math.min(1, t / 2.5), { pillar, halo, wings } = b.apo;
+  pillar.material.opacity = Math.min(0.32, t * 0.25) * (0.85 + Math.sin(t * 6) * 0.15);
+  pillar.scale.x = pillar.scale.z = 0.6 + k * 0.6;
+  halo.scale.setScalar(0.32 * k); halo.rotation.z += dt * 1.5;
+  wings.scale.setScalar(k); wings.rotation.x = Math.sin(t * 2) * 0.12;
+  m.body.position.y = k * 1.4 + Math.sin(t * 2) * 0.08;
+  m.body.rotation.y += dt * 0.6 * (1 - k * 0.7);
+  if (Math.random() < 0.8) spawnParticles(p.pos.x + rand(-1.2, 1.2), rand(0, 1), p.pos.z + rand(-1.2, 1.2), 2, [0xffffff, 0xfff2a0, 0xffd860], { speed: 1, up: 7, life: 1.6, grav: 1 });
+}
+
 function cleanupBossScene(b) {
   if (b.hands) for (const h of b.hands) G.levelGroup.remove(h.m);
   if (b.pools) for (const pl of b.pools) G.levelGroup.remove(pl.light, pl.disc);
@@ -1350,9 +1409,14 @@ export function updateBoss(dt) {
     // the mask reforms, it rises, thanks you, and dissolves into gold
     if (!b.mended) {
       b.mended = true; mendArchon(m); m.group.visible = true; m.group.traverse((o) => { if (o.userData.mat) o.material = o.userData.mat; });
-      duckMusic(6); setTimeout(() => sfx('thanks'), 900);
-      toast('…', 'boss');
+      duckMusic(6);
+      // the last tier, won thoroughly: a different whisper, and the Apotheosis
+      b.apotheosis = b.thorough && !DIFFICULTIES[RUN.tier + 1];
+      if (b.apotheosis) setTimeout(() => showBanner('…', ARCHON_LAST_WORDS), 900);
+      else { setTimeout(() => sfx('thanks'), 900); toast('…', 'boss'); }
+      if (b.thorough) dropRelic(b);
     }
+    if (b.apotheosis) updateApotheosis(b, dt);
     b.deathT += dt;
     m.body.rotation.x *= 0.95;
     m.body.rotation.z = Math.sin(b.deathT * 30) * 0.03 * Math.max(0, 1 - b.deathT / 3);
@@ -1368,7 +1432,12 @@ export function updateBoss(dt) {
     if (roomAt(p.pos.x, p.pos.z) === b.room) {
       b.active = true; G.bossActive = true; G.shake = 0.4; ai.t = 2.6;
       setTrack('boss');
-      showBanner('The Fallen Archon', 'He was the most beautiful thing in heaven. Hell did not kill him. It moved in.');
+      // a thorough hero (every named elite slain) meets a stronger Archon, and is paid for it
+      b.thorough = isThorough();
+      if (b.thorough) { b.hp = b.maxHp = Math.round(b.maxHp * THOROUGH.bossHp); }
+      showBanner('The Fallen Archon', b.thorough
+        ? 'It watched you hunt down every one of them. It has been waiting for someone like you.'
+        : 'He was the most beautiful thing in heaven. Hell did not kill him. It moved in.');
     }
     m.body.position.y = 0.3 + Math.sin(b.bob * 1.5) * 0.15;
     animateArchon(m, dt, b.bob, p.pos);

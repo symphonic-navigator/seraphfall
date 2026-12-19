@@ -123,7 +123,9 @@ function showWin() {
   setTrack('heaven');
   $('winText').innerHTML = next
     ? `The Archon Unbound is no more. Light returns to the halls above.<span class="unlock">${fresh ? 'Unlocked' : 'Waiting for you'}: <b style="color:${next.css}">${next.name}</b>. ${next.blurb}</span>`
-    : 'Judgement is passed. You walked through every hell there is, and heaven sings your name.';
+    : G.boss?.apotheosis
+      ? 'Judgement is passed, and you left no one behind. You rose where the Archon fell.'
+      : 'Judgement is passed. You walked through every hell there is, and heaven sings your name.';
   winSel.opts = next
     ? [{ label: `Ascend into ${next.name} with this hero`, run: ascend }, { label: 'Begin anew with a new hero', run: goClassSelect }]
     : [{ label: 'Begin anew', run: goClassSelect }];
@@ -536,7 +538,7 @@ function updatePlay(dt) {
   if (p.dead && p.deadT > 1.6) {
     G.mode = 'dead'; renderRunStats('deadStats'); show('dead'); $('hud').classList.remove('show');
   }
-  if (G.boss && G.boss.dead && G.boss.deathT > 4.2) {
+  if (G.boss && G.boss.dead && G.boss.deathT > (G.boss.apotheosis ? 11 : 4.2)) {
     showWin();
   }
   if (G.boss && G.boss.dead && !G._bossCleansed) {
@@ -617,6 +619,7 @@ const DBG_ROWS = [
   { label: () => 'Reroll level omens', run: () => { rollModifiers(G.level, G.map.isBoss); applyLighting(G.biome); toast(modSummary() || 'No omens', 'gold'); } },
   { label: () => 'Reveal whole map', run: () => { G.revealed.fill(1); updateMinimap(0, true); } },
   { label: () => `Difficulty  ◀ ${DIFFICULTIES[dbg.diff].name} ▶  (reloads depth)`, run: () => { closeDebug(); setDifficulty(dbg.diff); unlockTier(dbg.diff); diffI = dbg.diff; loadLevel(G.level); }, lr: 'diff' },
+  { label: () => 'Slay all elites (thorough run, opens level 4)', run: () => { window.__dbg.thorough(); toast('Every named elite counts as slain', 'gold'); } },
   { label: () => 'Wound the Archon (to 1 life in this form)', run: () => { if (G.boss && !G.boss.dead) G.boss.hp = 1; } },
   { label: () => 'Close', run: () => closeDebug() },
 ];
@@ -663,6 +666,8 @@ window.__dbg = {
   diff: (i) => { setDifficulty(i); diffI = i; },
   arena: () => { loadLevel(MAX_LEVEL); G.mode = 'play'; const r = G.map.rooms[G.map.stairs]; G.player.pos.set(r.cx - 0.5, 0, r.cy + 2); },
   win: () => showWin(),
+  // mark every named elite of the run as slain (opens level 4, makes the Archon fight the thorough one)
+  thorough: () => { G.run.eliteTotal = Math.max(1, G.run.eliteTotal || 0); G.run.elites = G.run.eliteTotal; gainXp(0); },
   elite: () => makeElite(G.player.pos.x + 2, G.player.pos.z, null, G.level),
   secrets: () => (G.map.cracks || []).map((c) => ({ x: c.tiles[0][0], z: c.tiles[0][1], broken: c.broken, room: c.room })),
   branches: () => G.map.rooms.filter((r) => r.branch).map((r) => ({ id: r.id, kind: r.branch, x: r.cx, z: r.cy })),

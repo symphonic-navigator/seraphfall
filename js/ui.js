@@ -1,7 +1,7 @@
 // HUD, floating damage numbers, toasts, minimap, inventory and menu screens.
 import * as THREE from 'three';
 import { G } from './state.js';
-import { GEMS, PATHS, SCHOOL_NAME, PLAYER, GEM_TIERS, RUN, MAX_LEVEL } from './data.js';
+import { GEMS, PATHS, SCHOOL_NAME, PLAYER, GEM_TIERS, RUN, MAX_LEVEL, MAX_CHAR_LEVEL } from './data.js';
 import { computeStats, spellDamage, weaponDamage, xpProgress } from './entities.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
@@ -78,6 +78,13 @@ export function updateHud() {
     $('pathBadge').textContent = `${PATHS[p.path].name} · Lv ${p.lvl}`;
   }
   $('xpFill').style.width = `${(xpProgress() * 100).toFixed(1)}%`;
+  const es = G.run?.elites || 0, et = G.run?.eliteTotal || 0, ek = `${es}/${et}`;
+  if ($('eliteCount').dataset.v !== ek) {
+    $('eliteCount').dataset.v = ek;
+    $('eliteCount').textContent = et ? `☠ Elites: ${es} of ${et}` : '';
+    $('eliteCount').classList.toggle('all', et > 0 && es >= et);
+  }
+  $('xpBar').classList.toggle('held', p.lvl === MAX_CHAR_LEVEL - 1 && p.levelUps === 0 && xpProgress() >= 0.999);
   $('xpBar').classList.toggle('ready', p.levelUps > 0);
   cd('skSpell', p.spellCd, 0.35);
   cd('skHeal', p.healCd, 1);
@@ -177,5 +184,5 @@ export function renderRunStats(id) {
   const r = G.run, p = G.player;
   $(id).innerHTML = `<div><span>Depth reached</span><b>${G.level} / ${MAX_LEVEL}</b></div><div><span>Difficulty</span><b style="color:${RUN.diff.css}">${RUN.diff.name}</b></div><div><span>Path</span><b>${esc(PATHS[p.path].name)} · level ${p.lvl}</b></div>
     <div><span>Enemies slain</span><b>${r.kills}</b></div><div><span>Time</span><b>${fmtTime((performance.now() - r.startTime) / 1000)}</b></div>
-    <div><span>Magic dust</span><b>✦ ${r.dust ?? 0}</b></div><div><span>Named elites slain</span><b>${r.elites || 0}</b></div><div><span>Secret chambers found</span><b>${r.secrets || 0}</b></div>`;
+    <div><span>Magic dust</span><b>✦ ${r.dust ?? 0}</b></div><div><span>Named elites slain</span><b>${r.elites || 0} of ${r.eliteTotal || 0}</b></div><div><span>Secret chambers found</span><b>${r.secrets || 0}</b></div>`;
 }
