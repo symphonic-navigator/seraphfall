@@ -119,9 +119,8 @@ const BLEED_BIOMES = {
   4: { ...BIOMES.cellar, title: 'The Smouldering Cellars', bleed: 'hell',
     hemiGround: 0x4a2010, accent: 0xff7a30, bg: 0x160a06,
     tex: { ...BIOMES.cellar.tex, floor: 'b' } },
-  6: { ...BIOMES.hell, title: 'The Threshold of Light', bleed: 'heaven',
-    hemiSky: 0xffc8a0, sun: 0xffe0b0, sunI: 0.55,
-    tex: { ...BIOMES.hell.tex, floor: 'b', wall: 'b' } },
+  // Chris (2026-12-19): depth 6 looks exactly like depth 5; only the foe mix still leads into heaven.
+  6: { ...BIOMES.hell, title: 'The Threshold of Light', bleed: 'heaven', bleedLook: false },
 };
 const BIOME_AT = [null, 'forest', 'forest', 'cellar', 'cellar', 'hell', 'hell', 'heaven', 'heaven'];
 export const biomeFor = (L) => BLEED_BIOMES[L] ?? BIOMES[BIOME_AT[Math.max(1, Math.min(MAX_LEVEL, L))]];

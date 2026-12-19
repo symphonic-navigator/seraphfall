@@ -325,7 +325,7 @@ export function updateBackdrop(renderer, camera, camTarget, dt) {
   const mode = b ? modeOf(b) : 0;
   u.uT.value = (u.uT.value + dt) % 3600;
   u.uMode.value = mode;
-  u.uBleed.value = b?.bleed ? 1 : 0;
+  u.uBleed.value = b?.bleed && b.bleedLook !== false ? 1 : 0;
   u.uCalm.value = !b || b.id === 'town' ? 1 : 0;
   const clean = mode === 2 ? (G._corrK ?? 0) : 1;
   u.uClean.value = clean;

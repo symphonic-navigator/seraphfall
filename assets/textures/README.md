@@ -49,11 +49,11 @@ Forest and root-hollow tiles: 5 more Higgsfield `nano_banana_3` 2K renders (2026
 | 3 The Cellars | A | A | – |
 | 4 The Smouldering Cellars | B | A | – |
 | 5 The Burning Deep | A | A | yes |
-| 6 The Threshold of Light | B | B | yes |
+| 6 The Threshold of Light | A | A | yes |
 | 7–8 The Shattered Heavens | B | B | – |
 
-Set in `BIOMES.*.tex` and `BLEED_BIOMES[4|6].tex` in `js/data.js`.
+Set in `BIOMES.*.tex` and `BLEED_BIOMES[4].tex` in `js/data.js`; depth 6 is plain hell (Chris, 2026-12-19: "hell should all look like depth 5").
 
 ## Burning glow (hell depths)
 
-`tex.glow: true` loads `<kind>_<variant>_e.jpg`, an emissive mask of the lava seams made by `uv run tools/textures/glow_mask.py <texture.jpg>`. The shader in `js/textures.js` lets the glow swell in slow waves that roll across the room, with a finer ripple and an ember flicker on top. Strength and colour: `GLOW` in `js/textures.js` (`min`/`max` intensity, `speed`).
+`tex.glow: true` loads `<kind>_<variant>_e.jpg`, an emissive mask of the lava seams made by `uv run tools/textures/glow_mask.py <texture.jpg>`. The shader in `js/textures.js` lets the glow swell in slow waves that roll across the room, with a finer ripple and an ember flicker on top. Strength and colour: `GLOW` in `js/textures.js` (`min`/`max` intensity, `speed`); raised to 0.7–2.4 on 2026-12-19 at Chris' request.
