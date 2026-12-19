@@ -9,6 +9,7 @@ import {
 import { moveCircle, walkable, passable, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, W, H, T } from './dungeon.js';
 import { GEO, part, toonC, basicC, spawnParticles, addTelegraph, flashRing, slashArc, FX } from './gfx.js';
 import { placeTrap } from './trap.js';
+import { makeRiggedHero, heroReady, heroAct, updateHeroRig, ensureHeroModel } from './heroes.js';
 import { makeHero, makeEnemyModel, makeKeyMesh, makeCrown, CROWN_AT } from './models.js';
 import { riggedFor, makeRiggedModel, updateRig, leaveCorpse, updateCorpses, crownRigged } from './rigged.js';
 import { In, stickToWorld } from './input.js';
@@ -32,10 +33,11 @@ const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= Math.PI * 2;
 const dirAngle = (x, z) => Math.atan2(x, z);
 
 // ================================================================ player
-export function createPlayer(path) {
-  const model = makeHero(path);
+export function createPlayer(path, hero = null) {
+  // the rigged hero when its model is loaded, else the procedural one (swapped out once it arrives)
+  const model = hero && heroReady(hero) ? makeRiggedHero(hero) : makeHero(path, hero);
   const p = {
-    path, pos: new THREE.Vector3(), r: 0.38, face: 0, model,
+    path, hero, pos: new THREE.Vector3(), r: 0.38, face: 0, model,
     eq: {
       main: path === 'magic' ? makeWeapon('wand', 1, { roll: 1, name: 'Apprentice Wand' }) : path === 'bow' ? makeWeapon('bow', 1, { roll: 1, name: 'Worn Shortbow' }) : makeWeapon('sword', 1, { roll: 1, name: 'Rusty Iron Sword' }),
       off: path === 'magic' ? makeWeapon('tome', 1, { roll: 1, name: 'Tattered Spellbook' }) : path === 'bow' ? makeWeapon('quiver', 1, { roll: 1, name: 'Frayed Quiver' }) : makeWeapon('shield', 1, { roll: 1, name: 'Battered Buckler' }),
@@ -54,6 +56,7 @@ export function createPlayer(path) {
   computeStats();
   p.hp = p.stats.maxHp; p.mana = p.stats.maxMana;
   setHeroWeapons();
+  ensureHeroModel(p);
   return p;
 }
 
@@ -208,6 +211,7 @@ export function updatePlayer(dt) {
   const p = G.player, s = p.stats, m = p.model;
   if (p.dead) {
     p.deadT += dt;
+    if (m.rig) { m.body.rotation.x = 0; m.body.position.y = 0; updateHeroRig(p, dt, 0); return; }
     m.body.rotation.x = Math.min(Math.PI / 2, p.deadT * 3);
     m.body.position.y = Math.max(-0.2, -p.deadT * 0.3);
     return;
@@ -273,6 +277,7 @@ export function updatePlayer(dt) {
       p.face = a;
       spawnProj({ kind: 'wandbolt', owner: 'p', x: p.pos.x + Math.sin(a) * 0.5, z: p.pos.z + Math.cos(a) * 0.5, a, speed: PLAYER.boltSpeed, dmg: weaponDamage('main'), type: 'myth', life: 0.55, r: 0.2, src: 'main', color: 0xb88aff });
       p.bowCd = PLAYER.boltCd / s.atkSpd.main; p.castShow = 0.2;
+      heroAct(p, 'aim');
       sfx('spell');
     }
     // ---- sword / axe
@@ -282,6 +287,7 @@ export function updatePlayer(dt) {
       p.atkT = p.atkDur; p.comboT = p.atkDur + 0.4; p.hitDone = false;
       p.face = aimAt(3.6, 1.3);
       sfx(p.combo === 2 ? 'swing3' : 'swing');
+      heroAct(p, `slash${p.combo + 1}`, p.atkDur);
       // lunge
       moveCircle(p, Math.sin(p.face) * 0.25, Math.cos(p.face) * 0.25);
     }
@@ -293,11 +299,12 @@ export function updatePlayer(dt) {
         p.mana -= s.cleaveCost; p.cleaveCd = c.cd; p.cleaving = true; p.combo = 0; p.comboT = 0; p.guardFresh = false;
         p.atkDur = c.time / s.atkSpd.main; p.atkT = p.atkDur; p.hitDone = false;
         p.face = aimAt(3.6, 1.6);
+        heroAct(p, 'slash3', p.atkDur);
         sfx('swing3');
       }
     }
     if (!p.hitDone && p.atkT <= p.atkDur * 0.55) { p.hitDone = true; if (p.cleaving) cleaveHit(); else swordHit(); }
-    // ---- the Blade's shield (Y, ADR 0015): a press raises the block at once; held, it stays up
+    // ---- the Blade's shield (Y, ADR 0018): a press raises the block at once; held, it stays up
     //      (Dark Souls style); let go within PLAYER.block.tap s and the press was a Shield Charge instead
     let tapped = false;
     if (blade) {
@@ -319,7 +326,7 @@ export function updatePlayer(dt) {
       else {
         const a = aimAt(PLAYER.charge.dist + 1.5, 0.9);
         p.mana -= s.chargeCost; p.chargeCd = PLAYER.charge.cd;
-        p.face = a; p.chargeT = PLAYER.charge.time; p.chargeDir = { x: Math.sin(a), z: Math.cos(a) }; p.chargeHit = new Set();
+        p.face = a; p.chargeT = PLAYER.charge.time; p.chargeDir = { x: Math.sin(a), z: Math.cos(a) }; p.chargeHit = new Set(); heroAct(p, 'slash1', PLAYER.charge.time);
         p.chargeMul = parryMul(); p.blocking = false;
         p.atkT = 0; p.hitDone = true; p.iframes = Math.max(p.iframes, PLAYER.charge.time);
         sfx('dodge'); sfx('hitHeavy');
@@ -328,7 +335,7 @@ export function updatePlayer(dt) {
     } else if (blade && tapped && p.chargeCd > 0 && !p.guardHits) { sfx('nomana'); toast(`Shield Charge ready in ${Math.ceil(p.chargeCd)} s`); }
     // ---- spellbook: Arcane Nova (Mystic off hand)
     if (tome && In.pressed.bow && p.novaCd <= 0) {
-      if (p.mana >= s.novaCost) { p.mana -= s.novaCost; p.novaCd = PLAYER.novaCd; p.castShow = 0.4; arcaneNova(); }
+      if (p.mana >= s.novaCost) { p.mana -= s.novaCost; p.novaCd = PLAYER.novaCd; p.castShow = 0.4; heroAct(p, 'nova'); arcaneNova(); }
       else { sfx('nomana'); toast('Not enough mana'); }
     }
     // ---- bow: the Hunter shoots on A (held); nobody else carries a bow any more
@@ -339,6 +346,7 @@ export function updatePlayer(dt) {
       fireArrow(a, bs);
       if (s.resonant && p.path === 'bow') { fireArrow(a - 0.2, bs); fireArrow(a + 0.2, bs); }
       p.bowCd = PLAYER.bowCd / weaponSpeed(bs); p.bowShow = 0.35;
+      heroAct(p, p.eq[bs].kind === 'crossbow' ? 'aim' : 'shoot');
       sfx('bow');
     }
     // ---- Multishot (the Hunter's X): a fan of weaker arrows; Resonance adds two more
@@ -349,6 +357,7 @@ export function updatePlayer(dt) {
       p.face = a;
       for (let i = 0; i < n; i++) fireArrow(a + (i - (n - 1) / 2) * (ms.spread * 2 / (ms.arrows - 1)) * (n > ms.arrows ? 0.75 : 1), 'main', ms.dmg);
       p.multiCd = ms.cd / s.atkSpd.main; p.bowShow = 0.35;
+      heroAct(p, p.eq.main.kind === 'crossbow' ? 'aim' : 'shoot');
       sfx('bow');
     }
     // ---- the Hunter's snare trap (in place of Burst)
@@ -360,6 +369,7 @@ export function updatePlayer(dt) {
     if (In.pressed.spell && p.spellCd <= 0 && !archer && !blade) {
       if (p.mana >= s.spellCost) {
         p.mana -= s.spellCost; p.spellCd = p.path === 'magic' ? 0.4 : PLAYER.spellCd; p.castShow = 0.3;
+        heroAct(p, 'throw');
         const a = aimAt(13, 0.8);
         p.face = a;
         spawnProj({ kind: 'burst', owner: 'p', x: p.pos.x + Math.sin(a) * 0.6, z: p.pos.z + Math.cos(a) * 0.6, a, speed: PLAYER.spellSpeed, dmg: spellDamage(), type: 'myth', life: 0.85, r: 0.3 });
@@ -370,6 +380,7 @@ export function updatePlayer(dt) {
     if (In.pressed.heal && p.healCd <= 0) {
       if (p.mana >= s.healCost && p.hp < s.maxHp) {
         p.mana -= s.healCost; p.healCd = PLAYER.healCd[p.path]; p.castShow = 0.4;
+        heroAct(p, 'heal');
         const amt = Math.round(s.maxHp * PLAYER.healFrac * (p.path === 'magic' ? 1.3 : 1));
         p.hp = Math.min(s.maxHp, p.hp + amt);
         dmgNum(p.pos, `+${amt}`, '#6dff8a', true);
@@ -385,7 +396,7 @@ export function updatePlayer(dt) {
     if (p.blocking) sp *= PLAYER.block.move;
     if (p.rootT > 0) sp = 0;
     if (mvLen > 0.05) { moveCircle(p, mv.x * sp * dt, mv.z * sp * dt); p.walkT += dt * mvLen * 11; }
-    m.body.position.y = mvLen > 0.05 ? Math.abs(Math.sin(p.walkT)) * 0.08 : 0;
+    m.body.position.y = mvLen > 0.05 && !m.rig ? Math.abs(Math.sin(p.walkT)) * 0.08 : 0; // the rig's run clip bobs on its own
   }
   // knockback
   if (Math.abs(p.kbx) + Math.abs(p.kbz) > 0.01) { moveCircle(p, p.kbx * dt, p.kbz * dt); p.kbx *= 0.86; p.kbz *= 0.86; }
@@ -413,6 +424,7 @@ export function updatePlayer(dt) {
   m.bow.visible = p.eq.main.kind === 'bow';
   m.orb.visible = p.castShow > 0;
   m.cape.rotation.x = 0.15 + Math.min(0.5, mvLen * 0.4);
+  if (m.rig) updateHeroRig(p, dt, p.dodgeT > 0 ? s.speed : mvLen > 0.05 && p.rootT <= 0 ? s.speed * mvLen * (p.atkT > 0 ? 0.35 : 1) * (p.bowShow > 0 ? 0.6 : 1) : 0);
   m.group.visible = !(p.hurtT <= 0 && p.iframes > 0 && p.dodgeT <= 0 && Math.floor(G.time * 20) % 2 === 0);
 }
 
@@ -534,7 +546,7 @@ function guardPose(p) {
   } else if (r._guard) { r._guard = false; if (r.act === 'shoot') r.actEnd = 0; }
 }
 
-// Parry (ADR 0015): after a perfect block the next blow that lands deals PLAYER.block.parryMul x damage
+// Parry (ADR 0018): after a perfect block the next blow that lands deals PLAYER.block.parryMul x damage
 function parryMul() { const p = G.player; return p.parry ? PLAYER.block.parryMul : 1; }
 function riposte() {
   const p = G.player;
@@ -609,7 +621,7 @@ function hitEnemy(e, base, src, o = {}) {
 }
 
 // `src` names who hurt the player and with what, for the death recap (recap.js foeSrc)
-// opts.ranged: a shot, beam or wave (the Blade's shield stops part of it from the front, ADR 0015);
+// opts.ranged: a shot, beam or wave (the Blade's shield stops part of it from the front, ADR 0018);
 // opts.at: where it came from for the shield, if not (fromX, fromZ)
 export function damagePlayer(amount, fromX, fromZ, src, opts = {}) {
   const p = G.player;
@@ -1228,12 +1240,34 @@ const gemGeo = new THREE.OctahedronGeometry(0.22);
 // Generated item models: [name, largest dimension, lift]. Centred on the hover point.
 const PICKUP_MODELS = {
   hp: ['potion_hp', 0.55], mana: ['potion_mana', 0.55], key: ['key', 0.75],
-  sword: ['sword', 1.1], bow: ['bow', 1.0], armor: ['armor', 0.8], ring: ['ring', 0.5], amulet: ['amulet', 0.6], gem: ['gem', 0.45],
+  armor: ['armor', 0.8], ring: ['ring', 0.5], amulet: ['amulet', 0.6], gem: ['gem', 0.45],
 };
 function centred(m) { if (m) m.position.y = -m.userData.dims.y / 2; return m; }
 function keyModel(size) { const m = getModel('key', size); if (!m) return null; const g = new THREE.Group(); g.add(centred(m)); return g; }
+// Weapons and off hands drop as the heroes' gear models (assets/models/gear_*): stood upright, a little
+// tilted, centred, `[largest dimension, lies along z]` (z: the gear frame's working end, turned up).
+const GEAR_PICKUPS = {
+  sword: [1.0, true], axe: [0.85, true], wand: [0.65, true], crossbow: [0.85, true],
+  bow: [1.0, false], quiver: [0.75, false], tome: [0.5, false], shield: [0.75, false],
+};
+const _gb = new THREE.Box3(), _gs = new THREE.Vector3(), _gc = new THREE.Vector3();
+function gearPickup(k) {
+  const m = getModel(k === 'shield' ? 'gear_shield_warrior' : `gear_${k}`, 1);
+  if (!m) return null;
+  const [size, long] = GEAR_PICKUPS[k];
+  const tilt = new THREE.Group(); tilt.add(m);
+  if (long) m.rotation.x = -Math.PI / 2;
+  tilt.rotation.z = 0.35;
+  const g = new THREE.Group(); g.add(tilt);
+  g.updateMatrixWorld(true);
+  _gb.setFromObject(tilt); _gb.getSize(_gs); _gb.getCenter(_gc);
+  const k2 = size / Math.max(_gs.x, _gs.y, _gs.z);
+  tilt.scale.setScalar(k2); tilt.position.copy(_gc).multiplyScalar(-k2);
+  return g;
+}
 function pickupModel(kind, item) {
   const k = kind === 'item' ? item.kind : kind;
+  if (GEAR_PICKUPS[k]) return gearPickup(k);
   const spec = PICKUP_MODELS[k];
   if (!spec) return null;
   if (k === 'gem' && item.gem2) {

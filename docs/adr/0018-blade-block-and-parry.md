@@ -1,4 +1,4 @@
-# 15. The Blade blocks with the shield: hold Y to block, tap for the charge, a perfect block parries
+# 18. The Blade blocks with the shield: hold Y to block, tap for the charge, a perfect block parries
 
 Date: 2026-12-19 · Status: accepted
 
