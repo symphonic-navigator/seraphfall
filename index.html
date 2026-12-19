@@ -100,7 +100,7 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
 #skills{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:10px}
 .sk{position:relative;width:64px;height:64px;border-radius:14px;background:var(--panel);border:2px solid #ffffff30;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;--cd:0}
 .sk::after{content:'';position:absolute;left:0;right:0;bottom:0;height:calc(var(--cd)*100%);background:#000a}
-.sk.nomana{border-color:#3a8cff88}.sk.nomana b{opacity:.45}
+.sk.nomana{border-color:#3a8cff88}.sk.on{border-color:#ff3b30;box-shadow:0 0 12px #ff3b3088}.sk.nomana b{opacity:.45}
 .sk b{font-family:Cinzel,serif;font-size:11px;margin-top:4px;position:relative;z-index:1}
 .sk .glyph{position:relative;z-index:1}
 .glyph{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 6px;border-radius:13px;font:800 13px 'Alegreya Sans',sans-serif;color:#fff;background:#555;box-shadow:inset 0 -2px 0 #0005;vertical-align:middle}
@@ -187,6 +187,7 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
     <div class="sk" id="skHeal"><span data-glyph="heal" class="glyph g-heal">LB</span><b>Heal</b></div>
     <div class="sk" id="skDodge"><span data-glyph="dodge" class="glyph g-dodge">B</span><b>Dodge</b></div>
     <div class="sk" id="skPortal"><span data-glyph="portal" class="glyph g-heal">RB</span><b>Portal</b></div>
+    <div class="sk" id="skLock"><span data-glyph="lock" class="glyph g-heal">LT</span><b>Lock</b></div>
   </div>
   <div id="prompt"></div>
   <div id="channel"><div class="cn">Opening a town portal…</div><div class="cb"><div id="channelFill"></div></div></div>
@@ -359,6 +360,7 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
       <span><span data-glyph="spell" class="glyph g-spell">Y</span></span><span>Mythic Burst — mythic damage area spell</span>
       <span><span data-glyph="heal" class="glyph g-heal">LB</span></span><span>Heal (cooldown: Blade 12 s, Hunter 7 s, Mystic 3 s)</span>
       <span><span data-glyph="dodge" class="glyph g-dodge">B</span></span><span>Dodge roll (invulnerable)</span>
+      <span><span data-glyph="lock" class="glyph g-heal">LT</span></span><span>Target lock (hold): face the enemy you hit last, move freely, every attack goes to it · right stick flick switches target</span>
       <span><span data-glyph="inv" class="glyph g-inv">View</span></span><span>Inventory, gems and jewelry</span>
       <span><span data-glyph="portal" class="glyph g-heal">RB</span></span><span>Town portal (stand still for 3 s, not while hunted)</span>
     </div>

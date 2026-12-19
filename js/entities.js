@@ -21,6 +21,7 @@ import { hitstop, shake, camKick, onEnemyHit, squashEnemy, killBurst, dropGrade,
 import { startGlide, updateGlide, updateAfterimages, GLIDE } from './glide.js';
 import { modEnemySpawn, modEnemyKill, modDrops, modDealt, modTaken, modStats } from './modifiers.js';
 import { rollDrop, updateUpgradeMark, pickupToast, tickLuck } from './upgrades.js';
+import { updateLock, lockAngle, noteHit } from './lock.js';
 
 const V = new THREE.Vector3();
 const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
@@ -202,9 +203,22 @@ export function updatePlayer(dt) {
 
   const mv = stickToWorld(In.move.x, In.move.y);
   const mvLen = Math.hypot(mv.x, mv.z);
-  const aim = In.aimActive ? stickToWorld(In.aim.x, In.aim.y) : null;
-  if (aim) p.face = dirAngle(aim.x, aim.z);
+  // target lock: while held, the hero faces the locked enemy and every attack goes to it;
+  // the right stick then switches targets instead of aiming
+  updateLock(dt, mvLen > 0.2 ? dirAngle(mv.x, mv.z) : p.face);
+  const lockA = lockAngle(p);
+  const aim = In.aimActive && !In.held.lock ? stickToWorld(In.aim.x, In.aim.y) : null;
+  if (lockA !== null) p.face = lockA;
+  else if (aim) p.face = dirAngle(aim.x, aim.z);
   else if (mvLen > 0.2 && p.atkT <= 0) p.face = dirAngle(mv.x, mv.z);
+  // where an attack goes: the locked enemy, else the right stick, else light aim assist
+  // (nearest enemy roughly in movement direction), else straight ahead
+  const aimAt = (maxD, cone) => {
+    if (lockA !== null) return lockAngle(p);
+    if (aim) return p.face;
+    const t = autoTarget(p.pos.x, p.pos.z, mvLen > 0.2 ? dirAngle(mv.x, mv.z) : p.face, maxD, cone);
+    return t ? dirAngle(t.pos.x - p.pos.x, t.pos.z - p.pos.z) : p.face;
+  };
 
   // ---- dodge
   if (In.pressed.dodge && p.dodgeCd <= 0 && p.dodgeT <= 0) {
@@ -226,8 +240,7 @@ export function updatePlayer(dt) {
     const wand = p.eq.main.kind === 'wand', tome = p.eq.off.kind === 'tome';
     // ---- wand bolt (Mystic main hand): hold to keep casting
     if (wand && In.held.attack && p.bowCd <= 0 && p.atkT <= 0) {
-      let a = p.face;
-      if (!aim) { const t = autoTarget(p.pos.x, p.pos.z, mvLen > 0.2 ? dirAngle(mv.x, mv.z) : p.face, 10, 0.8); if (t) a = dirAngle(t.pos.x - p.pos.x, t.pos.z - p.pos.z); }
+      const a = aimAt(10, 0.8);
       p.face = a;
       spawnProj({ kind: 'wandbolt', owner: 'p', x: p.pos.x + Math.sin(a) * 0.5, z: p.pos.z + Math.cos(a) * 0.5, a, speed: PLAYER.boltSpeed, dmg: weaponDamage('main'), type: 'myth', life: 0.55, r: 0.2, src: 'main', color: 0xb88aff });
       p.bowCd = PLAYER.boltCd / s.atkSpd.main; p.castShow = 0.2;
@@ -238,7 +251,7 @@ export function updatePlayer(dt) {
       p.combo = p.comboT > 0 ? (p.combo + 1) % 3 : 0;
       p.atkDur = mainSwingTime() * (p.combo === 2 ? 1.25 : 1);
       p.atkT = p.atkDur; p.comboT = p.atkDur + 0.4; p.hitDone = false;
-      if (!aim) { const t = autoTarget(p.pos.x, p.pos.z, mvLen > 0.2 ? dirAngle(mv.x, mv.z) : p.face, 3.6, 1.3); if (t) p.face = dirAngle(t.pos.x - p.pos.x, t.pos.z - p.pos.z); }
+      p.face = aimAt(3.6, 1.3);
       sfx(p.combo === 2 ? 'swing3' : 'swing');
       // lunge
       moveCircle(p, Math.sin(p.face) * 0.25, Math.cos(p.face) * 0.25);
@@ -251,8 +264,7 @@ export function updatePlayer(dt) {
     }
     // ---- bow
     if (!tome && In.held.bow && p.bowCd <= 0 && p.atkT <= 0) {
-      let a = p.face;
-      if (!aim) { const t = autoTarget(p.pos.x, p.pos.z, mvLen > 0.2 ? dirAngle(mv.x, mv.z) : p.face, 14, 0.75); if (t) a = dirAngle(t.pos.x - p.pos.x, t.pos.z - p.pos.z); }
+      const a = aimAt(14, 0.75);
       p.face = a;
       fireArrow(a);
       if (s.resonant && p.path === 'bow') { fireArrow(a - 0.2); fireArrow(a + 0.2); }
@@ -263,8 +275,7 @@ export function updatePlayer(dt) {
     if (In.pressed.spell && p.spellCd <= 0) {
       if (p.mana >= s.spellCost) {
         p.mana -= s.spellCost; p.spellCd = p.path === 'magic' ? 0.4 : PLAYER.spellCd; p.castShow = 0.3;
-        let a = p.face;
-        if (!aim) { const t = autoTarget(p.pos.x, p.pos.z, mvLen > 0.2 ? dirAngle(mv.x, mv.z) : p.face, 13, 0.8); if (t) a = dirAngle(t.pos.x - p.pos.x, t.pos.z - p.pos.z); }
+        const a = aimAt(13, 0.8);
         p.face = a;
         spawnProj({ kind: 'burst', owner: 'p', x: p.pos.x + Math.sin(a) * 0.6, z: p.pos.z + Math.cos(a) * 0.6, a, speed: PLAYER.spellSpeed, dmg: spellDamage(), type: 'myth', life: 0.85, r: 0.3 });
         sfx('spell');
@@ -589,6 +600,7 @@ export function damageEnemy(e, amount, type, o = {}) {
   if (!o.noMod) mult *= modDealt();
   const dmg = Math.max(1, Math.round(amount * mult * rand(0.92, 1.08)));
   const lethal = e.hp - dmg <= 0;
+  noteHit(e);
   e.overkill = lethal ? (dmg - Math.max(0, e.hp)) / (e.maxHp || 1) : 0;
   e.hp -= dmg; e.flash = 0.12;
   if (!o.silent) dmgNum(e.pos, `${dmg}`, type === 'myth' ? '#d88aff' : '#fff2c8', dmg >= 40 || o.big, lethal && !e.isBoss ? 'kill' : mult < 0.7 ? 'resist' : mult > 1.2 ? 'weak' : '');
