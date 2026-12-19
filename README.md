@@ -156,6 +156,7 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `tools/icons/make_icons.py` | Cuts painted item renders (object on black) into 128 px inventory icons with alpha (`uv run`) |
 | `tools/balance/` | Headless balance simulator: plays thousands of runs with the real game code and writes a report (`pnpm all`), see its README and `docs/adr/0005` |
 | `js/lab.js`, `js/labui.js`, `js/combatlog.js` | The Balancing Lab: one exact, seeded fight (hero, arena, foes, elites, omens), the bot that plays it, the combat log, the editor and `window.__lab`; see `docs/adr/0035` |
+| `js/tuning.js` | Experiments: every tunable number (`KNOBS`), putting an experiment in force and back (`useExperiment`), the run's experiment; see `docs/adr/0036` |
 | `tools/lab/` | Headless Lab runner: replays saved scenarios in Chromium and diffs them against baselines (`node run.mjs`), see its README |
 
 ## Balance simulation
@@ -189,11 +190,25 @@ The Lab sets up **one fight exactly** and lets you, or a bot, play it. Open it f
   parries, a table per foe and per skill, and the **full combat log** as JSON (every hit with attacker, skill,
   damage and the resulting life and mana; casts, kills, a snapshot every half second, your inputs).
 
+- **Experimental builds** (*⚗ Experiments*, or *Experimental builds* in the debug menu): an experiment is a named
+  set of changes to the game's tuning numbers, each a multiplier (−20 %, +10 %, ×1.35 …) on the number as the game
+  ships: the paths' bonuses and skills (each path also has `power`, a multiplier on every hit it deals, and `vigor`
+  on its max life), weapon bases, every gem effect, each foe role's life, damage, speed and timing, how foes scale
+  per threat step, their special moves, elites and the Archon (about 210 numbers in nine groups, searchable). A
+  character fights with one when its *Build* names it; the game as it ships stays untouched. *⇄ With/without*
+  runs the bot over N seeds with and without the character's experiment, *⚔ 3 paths* a Blade, a Hunter and a
+  Mystic of the same level and gear level, side by side: win rate, time, life left, damage dealt and taken per
+  second, **clearing speed** (kills per minute) and **workload** (button presses per minute). In the debug menu,
+  *Experiment for this run* plays the current run with an experiment (not saved; a badge shows it). See
+  `docs/adr/0036`.
+
 In the console, `window.__lab` drives it all. A fight is `{ character, situation, seed, bot: { skill }, maxTime }`
 (characters and situations as plain JSON, or by name from the library): `run(fight)` plays it at once and returns
 the log, `runSeeds(fight, [1, 2, 3])` returns one result per seed, `watch(fight)` plays it on screen, `setup(fight)`
 only builds it; then `log()`, `state()`, `list()`/`get()`/`save()`/`remove()`, `catalogue()` (every foe type,
-affix, omen and gear kind), `typicalGear(…)` and `characterFromSave(slot)`.
+affix, omen and gear kind), `typicalGear(…)` and `characterFromSave(slot)`. Experiments: `knobs(group)`,
+`compareExperiment(fight, experiment, n)`, `comparePaths(fight, n)`, `compareVariants(fight, variants, n)`; a fight
+or a character takes `experiment: 'name'` (or `{ knobs }`, or `null` for the game as it ships).
 Headless, `tools/lab/run.mjs` plays saved scenarios in Chromium, writes every log to `tools/lab/out/` and compares
 against baselines:
 
@@ -203,11 +218,12 @@ node run.mjs scenarios/classes.json --seeds 10    # all three paths against thre
 node run.mjs --save-baseline                      # remember today's numbers (tools/lab/baselines/)
 node run.mjs --baseline baselines                 # after a balance change: what moved?
 node run.mjs --check                              # run twice, the logs must be identical
+node run.mjs --experiment "Mystic +20 % power" --compare --seeds 10   # with and without, side by side
 ```
 
 ## Debugging
 
-`F2` opens the debug menu: a music player (◀ ▶ picks one of the seven tracks, Enter plays it from the start or stops it, a clock shows the position; closing the menu brings back the scene's music), restore life, god mode, gain 500 XP, jump to any depth, give key, spawn loot, give 500 magic dust, open a town portal, kill all enemies, reroll the depth's omens, reveal the map, drop a loot showcase (one plain, one notable and one glorious drop), give a legendary gem, fast-forward the bad-luck timer, switch the difficulty tier, count every elite as slain, wound the Archon to 1 life and a monster showcase (every rigged enemy around you, standing still). In the console, `window.__dbg` (`god()`, `goto(n)`, `xp(n)`, `loot()`, `killRoom()`, `key()`, `tp(x, z)`, `town()`, `dust(n)`, `mods('volatile', 'darkness')`, `elite()` (named elite next to you), `skeleton()` (a rigged skeleton that attacks; `skeleton(true)` stands still for a look), `monster('hell', 'caster')` (any rigged monster by biome and archetype; a third argument `true` makes it stand still), `zoo()` (every rigged monster around you), `wraith()` (a wraith that glides right away), `sky('chain')` / `sky('wing')` (a giant shadow drifts through hell), `secrets()` and `branches()` (where they are), `drops()` for the loot showcase, `legendary(t)` for a legendary gem of tier t, `luck()` / `luck(seconds)` to read or set the bad-luck timer, `seam()` to jump the music to six seconds before its loop seam (`seam(n)` for n seconds), `crates(n)` for a ring of breakable crates and barrels, `props()` for a chest and one of every pickup around you, `arena()` to stand at the Archon's door, `down()` / `up()` to take the stairs, `toStairs('down' | 'up')` to stand next to them, `depths()` for the depths walked so far, `diff(i)` to set the tier, `thorough()` to count every elite as slain, `win()` for the win screen), `window.__save` (`now()`, `load()`, `clear()`) and `window.__G` (game state) are available.
+`F2` opens the debug menu: a music player (◀ ▶ picks one of the seven tracks, Enter plays it from the start or stops it, a clock shows the position; closing the menu brings back the scene's music), restore life, god mode, gain 500 XP, jump to any depth, give key, spawn loot, give 500 magic dust, open a town portal, kill all enemies, reroll the depth's omens, reveal the map, drop a loot showcase (one plain, one notable and one glorious drop), give a legendary gem, fast-forward the bad-luck timer, switch the difficulty tier, count every elite as slain, wound the Archon to 1 life, a monster showcase (every rigged enemy around you, standing still), the Balancing Lab, its experimental builds, and *Experiment for this run* (◀ ▶ picks a saved experiment, Enter puts it in force for this run). In the console, `window.__dbg` (`god()`, `goto(n)`, `xp(n)`, `loot()`, `killRoom()`, `key()`, `tp(x, z)`, `town()`, `dust(n)`, `mods('volatile', 'darkness')`, `elite()` (named elite next to you), `skeleton()` (a rigged skeleton that attacks; `skeleton(true)` stands still for a look), `monster('hell', 'caster')` (any rigged monster by biome and archetype; a third argument `true` makes it stand still), `zoo()` (every rigged monster around you), `wraith()` (a wraith that glides right away), `sky('chain')` / `sky('wing')` (a giant shadow drifts through hell), `secrets()` and `branches()` (where they are), `drops()` for the loot showcase, `legendary(t)` for a legendary gem of tier t, `luck()` / `luck(seconds)` to read or set the bad-luck timer, `seam()` to jump the music to six seconds before its loop seam (`seam(n)` for n seconds), `crates(n)` for a ring of breakable crates and barrels, `props()` for a chest and one of every pickup around you, `arena()` to stand at the Archon's door, `down()` / `up()` to take the stairs, `toStairs('down' | 'up')` to stand next to them, `depths()` for the depths walked so far, `diff(i)` to set the tier, `thorough()` to count every elite as slain, `win()` for the win screen), `window.__save` (`now()`, `load()`, `clear()`) and `window.__G` (game state) are available.
 
 ## Credits
 
