@@ -19,7 +19,7 @@ Any static file server works. Click once (or press a key) to enable sound; brows
 
 ## Features
 
-- **8 depths, 3 biomes:** Cellars (1–3), Hell (4–6), Corrupted Heaven (7–8). Cleared halls in heaven are cleansed and turn from violet to gold. Depths 1–7 are 128 × 128 tile maps with 19–26 rooms and extra loops; the boss depth stays compact (10 rooms).
+- **8 depths, 3 biomes:** Cellars (1–2), Hell (3–6), Corrupted Heaven (7–8). The last depth of a biome lets the next one bleed through: at depth 2 (*The Smouldering Cellars*) hellfire breaks through the floor in scorched, burning breaches, and at depth 6 (*The Threshold of Light*) shafts of heavenly light fall into hell, with golden fissures and fallen feathers (`js/bleed.js`). Cleared halls in heaven are cleansed and turn from violet to gold. Depths 1–7 are 128 × 128 tile maps with 19–26 rooms and extra loops; the boss depth stays compact (10 rooms).
 - **Key, gate and guardians:** each depth has a Keybearer elite carrying the key to the sealed gate of the exit hall. Inside, the stairs (or portal) stay sealed until every **crowned guardian** in that hall is dead. Depth 8 is the boss arena.
 - **Combat:** 3-hit melee combo, bow (right stick aims, soft auto-aim), Mythic Burst (area spell, mythic damage), heal, dodge roll with i-frames.
 - **Weapons:** the main hand takes a **sword** or an **axe** (Blade, Hunter) or a **wand** (Mystic); the off hand a **bow** (Blade, Hunter) or a **spellbook** (Mystic). The axe hits about 30 % harder per blow (higher alpha strike), the sword keeps about 7 % more damage per second. The wand fires arcane bolts and sets the Mystic's spell power, so a Mystic grows by finding better wands. The spellbook adds spell damage, casts **Arcane Nova** (a knock-back ring around you) and has two sockets whose gems empower spells.
@@ -83,6 +83,7 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `js/modifiers.js` | Omens: the random per-depth modifiers, their hooks and HUD chips |
 | `js/town.js` | Town hub: layout and props, fountain, Altar of Sacrifice and Altar of Chance |
 | `js/data.js` | All tuning (difficulty tiers in `DIFFICULTIES`): biomes, enemies, XP and level-up choices, weapons, items, gems, paths |
+| `js/bleed.js` | Biome bleed: hellfire in depth 2, heavenly light in depth 6 |
 | `js/textures.js` | Biome floor/wall textures, world-space UVs, flat-colour fallback |
 | `js/ui.js`, `gfx.js`, `models.js`, `input.js`, `audio.js`, `state.js` | HUD, rendering helpers, primitive models, input, audio, shared state |
 | `music/`, `sfx/` | Audio |
@@ -101,7 +102,7 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 
 - Design and direction: Chris Tidesson (Tidesson Communications)
 - Code: written with Claude (Anthropic)
-- Music and sound effects: generated with [ElevenLabs](https://elevenlabs.io) (town, boss and Seraphfall themes: ElevenLabs Music v2.5; the Archon's voice line: ElevenLabs v4 TTS)
+- Music and sound effects: generated with [ElevenLabs](https://elevenlabs.io) (cellar, town, boss and Seraphfall themes: ElevenLabs Music v2.5; the Archon's voice line: ElevenLabs v4 TTS)
 - Textures and 3D props: generated with [Higgsfield](https://higgsfield.ai) (props: Nano Banana concept art, then Tripo image-to-3D)
 - Engine: [three.js](https://threejs.org) (MIT)
 

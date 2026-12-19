@@ -6,6 +6,7 @@ import { toon, toonC, basicC, GEO, part } from './gfx.js';
 import { texturesEnabled, surfaceTextures, applySurface, texMat } from './textures.js';
 import { carveBranches, buildCracks } from './branches.js';
 import { getModel } from './assets.js';
+import { addBleed } from './bleed.js';
 
 // 128 x 128 tiles: four times the area of the original 64 x 64 depths.
 export const W = 128, H = 128;
@@ -408,6 +409,8 @@ export function buildLevel(map) {
     // golden braziers
     for (const r of map.rooms) if (!r.start) { const b = makeBrazier(true); b.position.set(r.x + 0.6, 0, r.y + 0.6); group.add(b); decor.push(b); }
   }
+
+  if (biome.bleed && !map.isTown) addBleed(map, biome, group, decor, W, T);
 
   // stairs / portal / start marker
   const sR = map.rooms[map.stairs], st = map.rooms[map.start];

@@ -72,7 +72,17 @@ export const BIOMES = {
     },
   },
 };
-export const biomeFor = (L) => (L <= 3 ? BIOMES.cellar : L <= 6 ? BIOMES.hell : BIOMES.heaven);
+// Depth layout: 1-2 cellar, 3-6 hell, 7-8 heaven. The last depth before a new biome lets the
+// next one bleed through: fire breaks into depth 2, heavenly light falls into depth 6.
+export const biomeTier = (L) => (L <= 2 ? 0 : L <= 6 ? 1 : 2);
+export const BLEED = { 2: 'hell', 6: 'heaven' };
+const BLEED_BIOMES = {
+  2: { ...BIOMES.cellar, title: 'The Smouldering Cellars', bleed: 'hell',
+    hemiGround: 0x4a2010, accent: 0xff7a30, bg: 0x160a06 },
+  6: { ...BIOMES.hell, title: 'The Threshold of Light', bleed: 'heaven',
+    hemiSky: 0xffc8a0, sun: 0xffe0b0, sunI: 1.45 },
+};
+export const biomeFor = (L) => BLEED_BIOMES[L] ?? [BIOMES.cellar, BIOMES.hell, BIOMES.heaven][biomeTier(L)];
 
 // ---------------------------------------------------------------- enemies
 // Five archetypes; each biome reskins them.
@@ -153,7 +163,7 @@ export const GEM_TIERS = ['Chipped', 'Flawless', 'Perfect', 'Seraphic'];
 export const GEM_NUMERALS = ['I', 'II', 'III', 'IV'];
 export const MAX_GEM_TIER = 4; // tier 4 (Seraphic) only comes from the Altar of Chance
 // best gem tier the dungeon itself can drop at a depth
-export const dropTierFor = (L) => (L <= 3 ? 1 : L <= 6 ? 2 : 3);
+export const dropTierFor = (L) => biomeTier(L) + 1;
 export const GEMS = {
   ruby:     { name: 'Ruby', css: '#ff3a52', hex: 0xff3a52,
     w: (t) => `+${10 * t}% weapon damage`, a: (t) => `+${15 * t} max life`, b: (t) => `+${10 * t}% spell damage` },

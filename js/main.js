@@ -1,6 +1,7 @@
 // Seraphfall — main loop, level flow, camera, lighting and screen state machine.
 import * as THREE from 'three';
 import { G } from './state.js';
+import { animateBleed } from './bleed.js';
 import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN, LEVEL_CHOICES, makeWeapon, makeArmor, makeJewel, makeGem, DIFFICULTIES, RUN, unlockedTier, unlockTier, lootLevel } from './data.js';
 import { generate, buildLevel, computeFlow, W, H } from './dungeon.js';
 import { forgetSurface } from './textures.js';
@@ -569,6 +570,7 @@ function updateVisuals(dt) {
     if (f) { const s = 1 + Math.sin(t * 13 + d.position.x * 3) * 0.12 + Math.sin(t * 7.3 + d.position.z) * 0.08; f.scale.y = (f.userData.sy ??= f.scale.y) * s; }
     if (d.userData.glow) d.userData.glow.material.opacity = 0.5 + Math.sin(t * 3) * 0.3;
     if (d.userData.ring) d.userData.ring.rotation.z = t * 0.8;
+    if (d.userData.shaft) animateBleed(d, t);
   }
   if (G.map.isTown) animateTown(t);
 }
