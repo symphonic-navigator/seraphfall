@@ -2,6 +2,7 @@
 // Holds the Fountain of Renewal (refills life and mana once per depth), the Altar of Sacrifice
 // (unwanted items -> magic dust) and the Altar of Chance (dust -> a random gem).
 import * as THREE from 'three';
+import { makeFire } from './fire.js';
 import { G } from './state.js';
 import { W, H, T, buildLevel, makeTorch } from './dungeon.js';
 import { toonC, basicC, GEO, part, spawnParticles } from './gfx.js';
@@ -85,8 +86,7 @@ function makeCampfire() {
   const g = new THREE.Group();
   for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; g.add(part(GEO.sphereLo, toonC(0x6a6460), 0.2, 0.14, 0.2, Math.cos(a) * 0.55, 0.07, Math.sin(a) * 0.55, false)); }
   for (let i = 0; i < 3; i++) { const l = part(GEO.cyl, texMat('town', 'bark', { flat: 0x5a3a20, uv: 'mesh', repeat: [1, 1] }), 0.07, 0.9, 0.07, 0, 0.15, 0, false); l.rotation.z = Math.PI / 2; l.rotation.y = i * Math.PI / 3; g.add(l); }
-  const f = new THREE.Mesh(GEO.cone, basicC(0xff8a2a)); f.scale.set(0.35, 0.8, 0.35); f.position.y = 0.5; g.add(f);
-  const f2 = new THREE.Mesh(GEO.cone, basicC(0xffe08a)); f2.scale.set(0.18, 0.5, 0.18); f2.position.y = 0.4; g.add(f2);
+  const f = makeFire(0.35, 0.8, 'campfire'); f.position.y = 0.5; g.add(f);
   g.userData.flame = f;
   return g;
 }
