@@ -1,4 +1,4 @@
-# 0032: A stun or snare interrupts a foe's wind-up
+# 0033: A stun or snare interrupts a foe's wind-up
 
 - Status: accepted (2026-12-19, Chris)
 
