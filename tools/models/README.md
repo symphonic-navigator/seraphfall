@@ -144,7 +144,7 @@ point of the mesh (below 0 = through the floor). References: `rigs/rat_cellar.js
 
 ## Heroes (the six player figures)
 
-Decided in `docs/adr/0012-rigged-heroes.md`. Reference: `rigs/hero_warrior.json`.
+Decided in `docs/adr/0013-rigged-heroes.md`. Reference: `rigs/hero_warrior.json`.
 
 1. **Mesh** from the approved turnaround sheet: crop front, the character's left side and back, each figure centred on a
    square of the sheet's grey (mirror a side view that faces image-right). Edit floating props out of the sheet first.

@@ -1,4 +1,5 @@
 // Seraphfall — main loop, level flow, camera, lighting and screen state machine.
+import { renderRecap, clearRecap } from './recap.js';
 import * as THREE from 'three';
 import { G } from './state.js';
 import { openCompendium, handleCompendiumInput, initCompendium } from './compendium.js';
@@ -14,7 +15,9 @@ import { updateElites, makeElite } from './elites.js';
 import { loadAssets } from './assets.js';
 import { loadRigs, RIGGED_SKINS } from './rigged.js';
 import { loadHero } from './heroes.js';
-import { initLighting, updateLighting, lightingInfo, LIGHT } from './lighting.js';
+import { updateFire } from './fire.js';
+import { initLighting, updateLighting, lightingInfo, LIGHT, sightAt } from './lighting.js';
+const _fp = new THREE.Vector3();
 import { initWisp, updateWisp, callWisp, wispInfo } from './wisp.js';
 import { initPerf, updatePerf, setPerfOverlay, perfOverlayOn, toggleShadows } from './perf.js';
 import { initParticles, updateParticles, clearParticles, updateTelegraphs, clearTelegraphs, updateFlashes, clearFlashes, spawnParticles, FX } from './gfx.js';
@@ -30,7 +33,7 @@ import { rollModifiers, populateModifiers, applyModifierEnv, updateModifiers, mo
 import { applyCameraFeel, updateSplats, PREFS, cycleShakePref } from './juice.js';
 import { luckState } from './upgrades.js';
 import { newSeed, seedRandom, unseedRandom, tagLevel, saveNow, tickSave, clearSave, suspendSave, loadSave, restorePlayer, restoreDepth, restoreRun } from './save.js';
-import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioState, VOL, setVol } from './audio.js';
+import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioState, VOL, setVol, MUSIC_TRACKS, currentTrack, trackPos } from './audio.js';
 import {
   updateHud, updateNums, clearNums, toast, showBanner, setLevelLabel, updateGlyphs, updateMinimap,
   openInventory, handleInventoryInput, show, classSel, renderClassSel, pauseSel, renderPause, renderRunStats,
@@ -173,7 +176,7 @@ function ascend() {
   disposeZone(G.townStash); disposeZone(G.dungeonStash);
   if (G.zone === 'town') { disposeLevel(); G.levelGroup = null; G.built = null; }
   G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
-  G.run = { kills: 0, startTime: performance.now(), dust: G.run.dust ?? 0 };
+  clearRecap(); G.run = { kills: 0, startTime: performance.now(), dust: G.run.dust ?? 0 };
   G.deepest = 1; G.fountainUsed = new Set();
   $('hud').classList.add('show');
   loadLevel(1);
@@ -191,7 +194,7 @@ function startRun(path, hero = null) {
   disposeZone(G.townStash); disposeZone(G.dungeonStash);
   if (G.zone === 'town') { disposeLevel(); G.levelGroup = null; G.built = null; }
   G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
-  G.run = { kills: 0, startTime: performance.now(), dust: 0 };
+  clearRecap(); G.run = { kills: 0, startTime: performance.now(), dust: 0 };
   G.deepest = 1; G.fountainUsed = new Set();
   heroHud(p);
   loadLevel(1);
@@ -216,7 +219,7 @@ function resumeRun() {
     restorePlayer(p, s.player);
     scene.add(p.model.group);
     G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
-    G.run = { kills: 0, startTime: performance.now(), dust: 0 };
+    clearRecap(); G.run = { kills: 0, startTime: performance.now(), dust: 0 };
     G.deepest = s.deepest || s.level; G.fountainUsed = new Set(s.fountain || []);
     heroHud(p);
     loadLevel(s.level, s.seed);
@@ -550,7 +553,7 @@ function loop(now) {
       if (In.pressed.confirm) pauseConfirm();
       else if (In.pressed.pause || In.pressed.back) { G.mode = 'play'; show('pause', false); }
       break;
-    case 'debug': handleDebug(); break;
+    case 'debug': handleDebug(dt); break;
     case 'codex': handleCompendiumInput(dt); break;
     case 'altar': handleAltarInput(); break;
     case 'dead':
@@ -643,7 +646,7 @@ function updatePlay(dt) {
   if (p.levelUps > 0 && !p.dead && G.mode === 'play') { openLevelUp(); return; }
   // death / victory
   if (p.dead && p.deadT > 1.6) {
-    G.mode = 'dead'; renderRunStats('deadStats'); show('dead'); $('hud').classList.remove('show');
+    G.mode = 'dead'; renderRecap('deadRecap'); renderRunStats('deadStats'); show('dead'); $('hud').classList.remove('show');
     clearSave();
   }
   if (G.boss && G.boss.dead && G.boss.deathT > (G.boss.apotheosis ? 11 : 4.2)) {
@@ -675,9 +678,17 @@ function updateVisuals(dt) {
   updateLighting(dt);
   // decor animation
   const t = performance.now() / 1000;
+  updateFire(t);
+  const emberP = Math.min(1, dt * 1.6);
   for (const d of G.built.decor) {
     const f = d.userData.flame;
-    if (f) { const s = 1 + Math.sin(t * 13 + d.position.x * 3) * 0.12 + Math.sin(t * 7.3 + d.position.z) * 0.08; f.scale.y = (f.userData.sy ??= f.scale.y) * s; }
+    // embers drift up from fires near the hero (the flames themselves animate in their shader)
+    if (f?.userData.shaderFire && Math.random() < emberP) {
+      f.getWorldPosition(_fp);
+      if (Math.abs(_fp.x - p.pos.x) < 13 && Math.abs(_fp.z - p.pos.z) < 13 && sightAt(_fp.x, _fp.z))
+        spawnParticles(_fp.x, _fp.y, _fp.z, 1, f.userData.embers, { tex: 'ember', speed: 0.25, up: 1.6, grav: -0.6, life: 1.1, size: 0.05, spread: 0.15 });
+    }
+    if (f && !f.userData.shaderFire) { const s = 1 + Math.sin(t * 13 + d.position.x * 3) * 0.12 + Math.sin(t * 7.3 + d.position.z) * 0.08; f.scale.y = (f.userData.sy ??= f.scale.y) * s; }
     if (d.userData.glow) d.userData.glow.material.opacity = 0.5 + Math.sin(t * 3) * 0.3;
     if (d.userData.ring) d.userData.ring.rotation.z = t * 0.8;
     if (d.userData.shaft) animateBleed(d, t);
@@ -716,8 +727,31 @@ addEventListener('click', (e) => {
 });
 
 // ---------------------------------------------------------------- debug menu (F2)
-const dbg = { i: 0, depth: 1, diff: 0 };
+const dbg = { i: 0, depth: 1, diff: 0, song: 0, scene: undefined, renderT: 0 };
+// music player: plays any track from the start; closing the menu brings back the scene's music
+const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+function songClock() {
+  const tr = MUSIC_TRACKS[dbg.song], on = dbg.scene !== undefined && currentTrack() === tr.id;
+  return on ? `♪ ${mmss(trackPos(tr.id).t)} / ${mmss(trackPos(tr.id).dur)}` : '(Enter plays)';
+}
+function musicLabel() {
+  const tr = MUSIC_TRACKS[dbg.song], on = dbg.scene !== undefined && currentTrack() === tr.id;
+  const pos = `  <span id="dbgClock">${songClock()}</span>`;
+  const hint = on && AudioState.muted ? '  · sound is muted (M)' : on && VOL.music === 0 ? '  · music volume is 0' : '';
+  return `Music player  <span data-step="-1">◀</span> ${dbg.song + 1}/${MUSIC_TRACKS.length} ${tr.name} <span class="muted">(${tr.use})</span> <span data-step="1">▶</span>${pos}${hint}`;
+}
+function toggleSong() {
+  const id = MUSIC_TRACKS[dbg.song].id;
+  const listening = dbg.scene !== undefined;
+  if (!listening) dbg.scene = currentTrack(); // remember the scene's music once
+  if (listening && currentTrack() === id) setTrack(null); else { unlockAudio(); setTrack(id, true); }
+}
+function stepSong(d) {
+  const n = MUSIC_TRACKS.length; dbg.song = (dbg.song + d + n) % n;
+  if (dbg.scene !== undefined && currentTrack() !== null) toggleSong(); // already listening: switch right away
+}
 const DBG_ROWS = [
+  { label: musicLabel, run: toggleSong, lr: 'music' },
   { label: () => 'Restore life & mana', run: () => { const p = G.player; p.dead = false; p.deadT = 0; p.hp = p.stats.maxHp; p.mana = p.stats.maxMana; p.model.body.rotation.x = 0; toast('Life and mana restored'); } },
   { label: () => `God mode: ${G.god ? 'ON' : 'off'}`, run: () => { G.god = !G.god; } },
   { label: () => `Go to depth  ◀ ${dbg.depth} ▶`, run: () => { closeDebug(); loadLevel(dbg.depth); }, lr: true },
@@ -743,17 +777,26 @@ const DBG_ROWS = [
 ];
 function renderDebug() {
   $('debugList').innerHTML = DBG_ROWS.map((r, i) => `<div class="opt ${i === dbg.i ? 'sel' : ''}" data-i="${i}">${r.label()}</div>`).join('');
+  $('debugList').querySelector('.sel')?.scrollIntoView({ block: 'nearest' }); // the list scrolls when it is taller than the screen
 }
 function openDebug() {
   if (!G.player || !G.map) return;
   dbg.depth = G.level; dbg.diff = RUN.tier; G.mode = 'debug'; show('debug'); renderDebug(); sfx('menu');
 }
-function closeDebug() { G.mode = 'play'; show('debug', false); }
-function handleDebug() {
+function closeDebug() {
+  G.mode = 'play'; show('debug', false);
+  if (dbg.scene !== undefined) { setTrack(dbg.scene); dbg.scene = undefined; }
+}
+function handleDebug(dt) {
   if (In.pressed.debug || In.pressed.back || In.pressed.pause) { closeDebug(); return; }
   if (In.nav.up) { dbg.i = (dbg.i + DBG_ROWS.length - 1) % DBG_ROWS.length; sfx('menu'); renderDebug(); }
   if (In.nav.down) { dbg.i = (dbg.i + 1) % DBG_ROWS.length; sfx('menu'); renderDebug(); }
-  if (DBG_ROWS[dbg.i].lr === 'diff') {
+  // song clock, updated in place so a click on the menu never lands on a rebuilt row
+  if (dbg.scene !== undefined && (dbg.renderT -= dt) <= 0) { dbg.renderT = 0.25; const c = $('dbgClock'); if (c) c.textContent = songClock(); }
+  if (DBG_ROWS[dbg.i].lr === 'music') {
+    if (In.nav.left) { stepSong(-1); sfx('menu'); renderDebug(); }
+    if (In.nav.right) { stepSong(1); sfx('menu'); renderDebug(); }
+  } else if (DBG_ROWS[dbg.i].lr === 'diff') {
     const n = DIFFICULTIES.length;
     if (In.nav.left) { dbg.diff = (dbg.diff + n - 1) % n; sfx('menu'); renderDebug(); }
     if (In.nav.right) { dbg.diff = (dbg.diff + 1) % n; sfx('menu'); renderDebug(); }
@@ -765,6 +808,8 @@ function handleDebug() {
 }
 addEventListener('click', (e) => {
   const o = e.target.closest('#debugList .opt'); if (!o || G.mode !== 'debug') return;
+  const step = e.target.closest('[data-step]');
+  if (step && DBG_ROWS[+o.dataset.i].lr === 'music') { dbg.i = +o.dataset.i; stepSong(+step.dataset.step); renderDebug(); return; }
   dbg.i = +o.dataset.i; DBG_ROWS[dbg.i].run(); if (G.mode === 'debug') renderDebug();
 });
 

@@ -2,6 +2,7 @@
 // Depth 2 (cellar): hellfire breaks through the floor here and there.
 // Depth 6 (hell): shafts of heavenly light fall from far above, with golden cracks and feathers.
 import * as THREE from 'three';
+import { makeFire } from './fire.js';
 import { rand, randi } from './data.js';
 import { basicC, GEO } from './gfx.js';
 
@@ -18,8 +19,7 @@ function crack(group, mat, x, z, len = [0.5, 1.1]) {
 // a small fire licking out of a floor fissure; flame animated through decor userData.flame
 function floorFire(scale) {
   const g = new THREE.Group();
-  const f = new THREE.Mesh(GEO.cone, basicC(0xff5a10)); f.scale.set(0.22 * scale, 0.85 * scale, 0.22 * scale); f.position.y = 0.4 * scale; g.add(f);
-  const f2 = new THREE.Mesh(GEO.cone, basicC(0xffc040)); f2.scale.set(0.12 * scale, 0.5 * scale, 0.12 * scale); f2.position.y = 0.25 * scale; g.add(f2);
+  const f = makeFire(0.22 * scale, 0.85 * scale, 'hell'); f.position.y = 0.4 * scale; g.add(f);
   const glow = new THREE.Mesh(GEO.ring, basicC(0xff4a10, 0.6, true)); glow.scale.setScalar(0.5 * scale); glow.position.y = 0.02; g.add(glow);
   g.userData.flame = f; g.userData.fire = true;
   return g;

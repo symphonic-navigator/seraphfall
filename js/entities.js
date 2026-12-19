@@ -21,11 +21,12 @@ import { hitCracksArc, hitCracksAt } from './branches.js';
 import { hitBreakablesArc, hitBreakablesAt, hitBreakablesShot } from './breakables.js';
 import { shotHits } from './screenhit.js';
 import { spawnElites, onEliteDeath } from './elites.js';
-import { hitstop, shake, camKick, onEnemyHit, squashEnemy, killBurst, dropGrade, dropFx, updateDropFx, dropLanded, FEEL } from './juice.js';
+import { hitstop, shake, camKick, onEnemyHit, squashEnemy, killBurst, impactFx, shotLanded, onPlayerHurt, dropGrade, dropFx, updateDropFx, dropLanded, FEEL } from './juice.js';
 import { startGlide, updateGlide, updateAfterimages, GLIDE } from './glide.js';
 import { modEnemySpawn, modEnemyKill, modDrops, modDealt, modTaken, modStats } from './modifiers.js';
 import { rollDrop, updateUpgradeMark, pickupToast, tickLuck } from './upgrades.js';
 import { updateLock, lockAngle, noteHit } from './lock.js';
+import { noteHurt, foeSrc, attackName } from './recap.js';
 
 const V = new THREE.Vector3();
 const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
@@ -423,7 +424,8 @@ function hitEnemy(e, base, src, o = {}) {
   if (s.manaOnHit[src] > 0) p.mana = Math.min(s.maxMana, p.mana + s.manaOnHit[src]);
 }
 
-export function damagePlayer(amount, fromX, fromZ) {
+// `src` names who hurt the player and with what, for the death recap (recap.js foeSrc)
+export function damagePlayer(amount, fromX, fromZ, src) {
   const p = G.player;
   if (p.dead || p.iframes > 0 || G.mode !== 'play' || G.god) return false;
   amount *= modTaken();
@@ -433,7 +435,9 @@ export function damagePlayer(amount, fromX, fromZ) {
   dmgNum(p.pos, `-${dmg}`, '#ff5a5a', dmg > 20);
   if (fromX !== undefined) { const dx = p.pos.x - fromX, dz = p.pos.z - fromZ, l = Math.hypot(dx, dz) || 1; p.kbx = dx / l * 6; p.kbz = dz / l * 6; }
   spawnParticles(p.pos.x, 0.9, p.pos.z, 12, [0xff3a3a, 0xaa0000, 0x7a0000], { tex: 'drop', speed: 3, life: 0.6, size: 0.07 });
-  G.shake = Math.max(G.shake, 0.35); sfx('hurt');
+  onPlayerHurt(dmg, p.stats.maxHp, fromX !== undefined ? p.pos.x - fromX : undefined, fromX !== undefined ? p.pos.z - fromZ : undefined);
+  noteHurt(dmg, p.hp, p.stats.maxHp, src);
+  sfx('hurt');
   document.body.classList.remove('hurt'); void document.body.offsetWidth; document.body.classList.add('hurt');
   if (p.hp <= 0) { p.hp = 0; p.dead = true; sfx('die'); }
   return true;
@@ -651,10 +655,8 @@ export function damageEnemy(e, amount, type, o = {}) {
   else dmgNum(e.pos, `${dmg}`, '#d88aff', false);
   sfx(type === 'myth' ? 'hitMyth' : 'hit');
   onEnemyHit(e, o);
-  // sparks fly away from the attacker
-  const hd = Math.atan2(e.hitDz ?? 0, e.hitDx ?? 1);
-  spawnParticles(e.pos.x, 0.8, e.pos.z, 6, type === 'myth' ? [0xd88aff, 0xffffff] : [0xffe0a0, 0xffffff], { speed: 4.5, life: 0.3, dir: hd, cone: 0.7, glow: true, size: 0.08, grav: 5 });
-  spawnParticles(e.pos.x, 0.8, e.pos.z, 1, type === 'myth' ? 0xd88aff : 0xfff2c0, { tex: 'flare', speed: 0, up: 0, life: 0.14, size: 0.3, spread: 0.2 });
+  // sparks fly away from the attacker; big hits get a shock ring and a deeper squash (juice.js)
+  if (!o.silent) e.lastHeavy = impactFx(e, dmg, type, o.big);
   if (!o.noKb && o.kb && !e.isBoss && e.type !== 'brute') {
     const dx = e.pos.x - o.fromX, dz = e.pos.z - o.fromZ, l = Math.hypot(dx, dz) || 1;
     e.kbx += dx / l * o.kb; e.kbz += dz / l * o.kb;
@@ -898,7 +900,7 @@ function strike(e, d, toP) {
     // short lunge
     moveCircle(e, Math.sin(e.face) * 0.35, Math.cos(e.face) * 0.35);
     const dx = p.pos.x - e.pos.x, dz = p.pos.z - e.pos.z, dd = Math.hypot(dx, dz);
-    if (dd <= def.range + 0.35 + p.r && Math.abs(angDiff(dirAngle(dx, dz), e.face)) < 1.2) damagePlayer(e.dmg, e.pos.x, e.pos.z);
+    if (dd <= def.range + 0.35 + p.r && Math.abs(angDiff(dirAngle(dx, dz), e.face)) < 1.2) damagePlayer(e.dmg, e.pos.x, e.pos.z, foeSrc(e, attackName(e)));
     slashArc(e.pos.x, e.pos.z, e.face, def.range, 1.6, 0xff6a5a);
     if (e.type === 'swarmer') { e._side = 0.35; const a = e.face + Math.PI + rand(-0.8, 0.8); e._sx = Math.sin(a); e._sz = Math.cos(a); e.slot = rand(0, Math.PI * 2); }
   } else if (def.kind === 'slam') {
@@ -906,7 +908,7 @@ function strike(e, d, toP) {
     flashRing(c.x, c.z, def.aoe * 1.1, 0xffaa60, 0.4);
     spawnParticles(c.x, 0.1, c.z, 26, [0x8a6a50, 0xd0b090, 0xff9a40], { speed: 5, up: 3, life: 0.6 });
     G.shake = Math.max(G.shake, 0.4); sfx('slam');
-    if (Math.hypot(p.pos.x - c.x, p.pos.z - c.z) <= def.aoe + p.r * 0.5) damagePlayer(e.dmg, c.x, c.z);
+    if (Math.hypot(p.pos.x - c.x, p.pos.z - c.z) <= def.aoe + p.r * 0.5) damagePlayer(e.dmg, c.x, c.z, foeSrc(e, attackName(e)));
   } else {
     // lead the target a little
     const lead = 0.35;
@@ -914,7 +916,7 @@ function strike(e, d, toP) {
     const tz = p.pos.z + (In.move.y ? stickToWorld(In.move.x, In.move.y).z * p.stats.speed * lead : 0);
     const a = dirAngle(tx - e.pos.x, tz - e.pos.z);
     const color = def.kind === 'shade' ? 0x8a4ad0 : G.biome.id === 'hell' ? 0xff7a20 : G.biome.id === 'heaven' ? 0xe27aff : G.biome.id === 'forest' ? 0xa8ff5a : 0x7ac8ff;
-    spawnProj({ kind: 'bolt', owner: 'e', x: e.pos.x + Math.sin(a) * 0.5, z: e.pos.z + Math.cos(a) * 0.5, a, speed: def.projSpeed, dmg: e.dmg, life: 3, r: 0.25, color, homing: def.kind === 'shade' ? 0.8 : 0 });
+    spawnProj({ kind: 'bolt', owner: 'e', x: e.pos.x + Math.sin(a) * 0.5, z: e.pos.z + Math.cos(a) * 0.5, a, speed: def.projSpeed, dmg: e.dmg, life: 3, r: 0.25, color, homing: def.kind === 'shade' ? 0.8 : 0, by: foeSrc(e, attackName(e)) });
     sfx('enemyShoot');
   }
 }
@@ -1013,11 +1015,12 @@ export function updateProjs(dt) {
             pr.hit.add(e);
             if (pr.src) hitEnemy(e, pr.dmg, pr.src, { kb: 2.5, fromX: nx - pr.vx, fromZ: nz - pr.vz, type: pr.type });
             else damageEnemy(e, pr.dmg, pr.type, { kb: 2.5, fromX: nx - pr.vx, fromZ: nz - pr.vz });
+            shotLanded(pr.vx, pr.vz, e.lastHeavy);
             if (pr.pierce-- <= 0) { dead = true; break; }
           }
         }
       } else if (!p.dead && Math.hypot(p.pos.x - nx, p.pos.z - nz) <= p.r + pr.r) {
-        if (p.iframes <= 0) { damagePlayer(pr.dmg, nx - pr.vx, nz - pr.vz); dead = true; }
+        if (p.iframes <= 0) { damagePlayer(pr.dmg, nx - pr.vx, nz - pr.vz, pr.by); dead = true; }
       }
     }
     if (dead) {
@@ -1274,7 +1277,7 @@ export function spawnBoss(room) {
 // form 1 fires black tears, form 2 bleeds red
 function bossShot(b, a, speed = 7, dmg = 18, r = 0.28) {
   const f2 = b.form === 2;
-  spawnProj({ kind: 'orb', owner: 'e', x: b.pos.x + Math.sin(a) * 1.2, z: b.pos.z + Math.cos(a) * 1.2, a, speed, dmg: bd(dmg), life: 4, r, color: f2 ? 0xff2a3a : 0x8a3ab0, core: f2 ? 0x2a0006 : 0x050008 });
+  spawnProj({ kind: 'orb', owner: 'e', x: b.pos.x + Math.sin(a) * 1.2, z: b.pos.z + Math.cos(a) * 1.2, a, speed, dmg: bd(dmg), life: 4, r, color: f2 ? 0xff2a3a : 0x8a3ab0, core: f2 ? 0x2a0006 : 0x050008, by: foeSrc(b, f2 ? 'Blood tear' : 'Black tear') });
 }
 const bossColor = (b) => (b.form === 2 ? 0xff2a3a : 0xd040ff);
 
@@ -1307,7 +1310,7 @@ function lineStrike(b, x, z, angle, len, width, dur, dmg) {
         spawnParticles(x + Math.sin(angle) * k, 0.3, z + Math.cos(angle) * k, 3, [color, 0xffffff], { speed: 2, up: 5, life: 0.5 });
       }
       sfx('slam'); G.shake = Math.max(G.shake, 0.2);
-      if (along > -0.4 && along < len + 0.4 && side < width / 2 + p.r * 0.5) damagePlayer(bd(dmg), p.pos.x - Math.cos(angle), p.pos.z + Math.sin(angle));
+      if (along > -0.4 && along < len + 0.4 && side < width / 2 + p.r * 0.5) damagePlayer(bd(dmg), p.pos.x - Math.cos(angle), p.pos.z + Math.sin(angle), foeSrc(b, 'Lance of light'));
     },
   });
 }
@@ -1338,7 +1341,7 @@ function updateGaze(b, dt) {
         flashRing(t.x, t.z, 3, 0xfff2c0, 0.5);
         spawnParticles(t.x, 0.2, t.z, 40, [0xffffff, 0xfff2a0, 0xd040ff], { speed: 5, up: 8, life: 0.8 });
         sfx('slam'); G.shake = 0.5;
-        if (Math.hypot(G.player.pos.x - t.x, G.player.pos.z - t.z) < 2.4 + G.player.r * 0.5) damagePlayer(bd(BOSS.gazeDmg), t.x, t.z);
+        if (Math.hypot(G.player.pos.x - t.x, G.player.pos.z - t.z) < 2.4 + G.player.r * 0.5) damagePlayer(bd(BOSS.gazeDmg), t.x, t.z, foeSrc(G.boss, 'Judgement'));
       },
     });
   }
@@ -1461,7 +1464,7 @@ function updateHands(b, dt) {
     if (b.dead) { h.m.scale.setScalar(Math.max(0.01, 1 - b.deathT)); continue; }
     if (h.cd <= 0 && p.dodgeT <= 0 && !p.dead && Math.hypot(p.pos.x - h.x, p.pos.z - h.z) < 0.75) {
       h.cd = BOSS.handCd; h.grip = BOSS.handRoot; p.rootT = BOSS.handRoot;
-      sfx('crawl'); damagePlayer(bd(8));
+      sfx('crawl'); damagePlayer(bd(8), undefined, undefined, foeSrc(b, 'Grasping hand'));
       toast('A hand grips your ankle! Dodge to break free.', 'warn');
     }
   }
@@ -1606,7 +1609,7 @@ export function updateBoss(dt) {
 
   // contact damage (not while it hides in the dark)
   b.contactCd -= dt;
-  if (!b.hidden && d < b.r + p.r + 0.2 && b.contactCd <= 0) { if (damagePlayer(bd(22), b.pos.x, b.pos.z)) b.contactCd = 0.8; }
+  if (!b.hidden && d < b.r + p.r + 0.2 && b.contactCd <= 0) { if (damagePlayer(bd(22), b.pos.x, b.pos.z, foeSrc(b, 'Touch'))) b.contactCd = 0.8; }
 
   if (!ai.pat) {
     // form 1 glides at a distance; Seraphfall skitters around you
@@ -1671,7 +1674,7 @@ export function updateBoss(dt) {
               sfx('slam'); G.shake = Math.max(G.shake, 0.2);
               const f = featherMesh(); f.position.set(t.x, 0.55, t.z); f.rotation.set(-1.1, rand(0, 6.28), 0);
               bossFx(b, f, 1.2, (fx) => { fx.mesh.position.y = 0.55 - Math.max(0, fx.t - 0.9) * 2; });
-              if (Math.hypot(G.player.pos.x - t.x, G.player.pos.z - t.z) < 1.5 + G.player.r * 0.5) damagePlayer(bd(30), t.x, t.z);
+              if (Math.hypot(G.player.pos.x - t.x, G.player.pos.z - t.z) < 1.5 + G.player.r * 0.5) damagePlayer(bd(30), t.x, t.z, foeSrc(G.boss, 'Feather rain'));
             },
           });
         }
@@ -1689,7 +1692,7 @@ export function updateBoss(dt) {
       if (ai.pt > warn && ai.pt < warn + ai.len / speed) {
         moveCircle(b, Math.sin(ai.dir) * speed * dt, Math.cos(ai.dir) * speed * dt);
         spawnParticles(b.pos.x, 1, b.pos.z, 3, [bossColor(b), 0x400060], { speed: 1, up: 1, life: 0.4 });
-        if (Math.hypot(p.pos.x - b.pos.x, p.pos.z - b.pos.z) < 1.6 && b.contactCd <= 0) { if (damagePlayer(bd(lunge ? 32 : 38), b.pos.x, b.pos.z)) b.contactCd = 0.8; }
+        if (Math.hypot(p.pos.x - b.pos.x, p.pos.z - b.pos.z) < 1.6 && b.contactCd <= 0) { if (damagePlayer(bd(lunge ? 32 : 38), b.pos.x, b.pos.z, foeSrc(b, lunge ? 'Lunge' : 'Charge'))) b.contactCd = 0.8; }
         if (ai.n === 1) { ai.n = 2; sfx('dodge'); }
       }
       if (ai.pt > warn + ai.len / speed + (lunge ? 0.15 : 0.3)) {
@@ -1724,7 +1727,7 @@ export function updateBoss(dt) {
               spawnParticles(t.x + Math.sin(a) * r, 1, t.z + Math.cos(a) * r, 2, [0xffffff, 0xd8d0c4, 0xd040ff], { speed: 3, up: 2, life: 0.5 });
             }
             const pp = G.player.pos, ddx = pp.x - t.x, ddz = pp.z - t.z;
-            if (Math.hypot(ddx, ddz) < t.r && Math.abs(angDiff(dirAngle(ddx, ddz), t.angle)) < t.half + 0.05) damagePlayer(bd(36), t.x, t.z);
+            if (Math.hypot(ddx, ddz) < t.r && Math.abs(angDiff(dirAngle(ddx, ddz), t.angle)) < t.half + 0.05) damagePlayer(bd(36), t.x, t.z, foeSrc(G.boss, 'The Hymn'));
           },
         });
       }
@@ -1776,7 +1779,7 @@ export function updateBoss(dt) {
           sfx('scream'); G.shake = 0.5;
           addTelegraph({ shape: 'circle', x: p.pos.x, z: p.pos.z, r: 1.7, dur: 0.45, color: 0xff2a3a, onFire: (t) => {
             flashRing(t.x, t.z, 2, 0xff2a3a, 0.3); sfx('slam');
-            if (Math.hypot(G.player.pos.x - t.x, G.player.pos.z - t.z) < 1.7 + G.player.r * 0.5) damagePlayer(bd(34), t.x, t.z);
+            if (Math.hypot(G.player.pos.x - t.x, G.player.pos.z - t.z) < 1.7 + G.player.r * 0.5) damagePlayer(bd(34), t.x, t.z, foeSrc(G.boss, 'Strike from the dark'));
           } });
         }
       }

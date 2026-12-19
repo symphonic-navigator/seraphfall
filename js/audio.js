@@ -17,8 +17,25 @@ export const AudioState = { unlocked: false, muted: false };
 try { AudioState.muted = localStorage.getItem('seraphfall.muted') === '1'; } catch (e) { /* storage unavailable */ }
 const masterGain = () => (AudioState.muted ? 0 : 0.7);
 
+// every music track, in the order the debug menu's music player lists them
+export const MUSIC_TRACKS = [
+  { id: 'town', name: 'Town', use: 'the hub town' },
+  { id: 'forest', name: 'Forest', use: 'depths 1-2' },
+  { id: 'cellar', name: 'Cellar', use: 'depths 3-4' },
+  { id: 'hell', name: 'Hell', use: 'depths 5-6' },
+  { id: 'heaven', name: 'Heaven', use: 'depths 7-8, victory' },
+  { id: 'boss', name: 'Boss', use: 'the Fallen Archon' },
+  { id: 'bossdark', name: 'Boss (dark)', use: "the Archon's true form" },
+];
+export const currentTrack = () => current;
+// playback position of a track in seconds ({ t, dur }), for the music player
+export function trackPos(name) {
+  const t = tracks[name]; if (!t) return { t: 0, dur: 0 };
+  return { t: t.el.currentTime || 0, dur: Number.isFinite(t.el.duration) ? t.el.duration : 0 };
+}
+
 export function initAudio() {
-  for (const name of ['forest', 'cellar', 'hell', 'heaven', 'town', 'boss', 'bossdark']) {
+  for (const { id: name } of MUSIC_TRACKS) {
     const a = new Audio(`music/${name}.mp3`);
     a.loop = true; a.preload = 'auto'; a.volume = 0;
     tracks[name] = { el: a, vol: 0, target: 0 };
@@ -39,7 +56,9 @@ export function unlockAudio() {
   } catch (e) { /* audio unavailable */ }
 }
 
-export function setTrack(name) {
+// name null fades every track out; fromStart rewinds the new track (music player)
+export function setTrack(name, fromStart = false) {
+  if (fromStart && tracks[name]) tracks[name].el.currentTime = 0;
   if (current === name) return;
   current = name;
   for (const [k, t] of Object.entries(tracks)) {

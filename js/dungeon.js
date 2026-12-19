@@ -1,5 +1,6 @@
 // Procedural dungeon generation (Diablo-1 style rooms + corridors) and level mesh building.
 import * as THREE from 'three';
+import { makeFire } from './fire.js';
 import { G } from './state.js';
 import { rand, randi, pick, biomeFor, MAX_LEVEL } from './data.js';
 import { toon, toonC, basicC, GEO, part } from './gfx.js';
@@ -9,6 +10,7 @@ import { getModel } from './assets.js';
 import { addBleed } from './bleed.js';
 import { registerBreakable } from './breakables.js';
 import { shapeOrganicRoom, wobbleOffsets, buildForestDecor, makeForestPillar } from './forest.js';
+import { HEAVEN, buildHeavenLevel, buildHeavenDecor } from './heaven.js';
 
 // 128 x 128 tiles: four times the area of the original 64 x 64 depths.
 export const W = 128, H = 128;
@@ -46,8 +48,10 @@ function tryGenerate(L) {
   rooms.forEach((r, i) => { r.id = i; r.cx = r.x + r.w / 2; r.cy = r.y + r.h / 2; r.enemies = []; r.cleared = false; r.clean = 0; r.visited = false; });
 
   const organic = !isBoss && !!biomeFor(L).organic; // forest depths: rounded rooms, meandering paths (forest.js)
+  const islands = !!biomeFor(L).islands; // heaven: round floating islands (heaven.js); the Archon's sanctum stays square
   for (const r of rooms) {
     if (organic) shapeOrganicRoom(r, grid, roomId, W, T.FLOOR);
+    else if (islands && !r.boss) shapeOrganicRoom(r, grid, roomId, W, T.FLOOR, HEAVEN.roomNoise);
     else for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) { grid[y * W + x] = T.FLOOR; roomId[y * W + x] = r.id; }
   }
 
@@ -354,7 +358,9 @@ export function buildLevel(map) {
     group.add(im);
     return im;
   };
-  for (let r = 0; r < nReg; r++) {
+  const islands = !!biome.islands && !map.isTown;
+  const heaven = islands ? buildHeavenLevel(map, group, mats, floors, W, T) : null;
+  if (!islands) for (let r = 0; r < nReg; r++) {
     inst(tileGeo, mats[r].floor, floors[r], true);
     inst(wallGeo, mats[r].wall, walls[r], false);
     inst(lowWallGeo, mats[r].wall, lows[r], false);
@@ -407,7 +413,8 @@ export function buildLevel(map) {
   } else if (biome.id === 'town') {
     // town decor is added by town.js
   } else {
-    // the sky below the level is drawn by backdrop.js
+    // the sky below the level is drawn by backdrop.js; heaven's floating paths add rings, clouds and rifts
+    if (islands) buildHeavenDecor(map, group, decor, mats, floors, W, T, heaven); // animates its own clouds
     // golden braziers
     for (const r of map.rooms) if (!r.start) { const b = makeBrazier(true); b.position.set(r.x + 0.6, 0, r.y + 0.6); group.add(b); decor.push(b); }
   }
@@ -468,8 +475,7 @@ function makePillar(biome, x, y) {
 export function makeTorch() {
   const g = new THREE.Group();
   g.add(part(GEO.cyl, texMat('town', 'bark', { color: 0x9a8070, flat: 0x4a3020, uv: 'mesh', repeat: [0.5, 0.5] }), 0.05, 0.4, 0.05, 0, 0, 0, false));
-  const f = new THREE.Mesh(GEO.cone, basicC(0xffa030)); f.scale.set(0.12, 0.3, 0.12); f.position.y = 0.32; g.add(f);
-  const f2 = new THREE.Mesh(GEO.cone, basicC(0xfff0a0)); f2.scale.set(0.06, 0.18, 0.06); f2.position.y = 0.3; g.add(f2);
+  const f = makeFire(0.12, 0.3, 'torch'); f.position.y = 0.32; g.add(f);
   g.userData.flame = f; g.userData.lightKind = 'lantern';
   return g;
 }
@@ -489,8 +495,7 @@ export function makeWallTorch(dx, dz) {
   const back = m.userData.dims.z / 2, y0 = 0.72;
   m.position.set(0, y0, -back); g.add(m);
   const top = m.userData.top;
-  const f = new THREE.Mesh(GEO.cone, basicC(0xffa030)); f.scale.set(0.11, 0.3, 0.11); f.position.set(top.x, y0 + top.y + 0.1, top.z - back); g.add(f);
-  const f2 = new THREE.Mesh(GEO.cone, basicC(0xfff0a0)); f2.scale.set(0.055, 0.17, 0.055); f2.position.copy(f.position); f2.position.y -= 0.02; g.add(f2);
+  const f = makeFire(0.11, 0.3, 'torch'); f.position.set(top.x, y0 + top.y + 0.1, top.z - back); g.add(f);
   g.userData.flame = f;
   g.userData.lightKind = 'torch'; g.userData.lightOff = [dx * 0.4, dz * 0.4]; // lighting.js puts the light in front of the wall
   return g;
@@ -502,8 +507,7 @@ export function makeBrazier(gold) {
   let fy = 0.95, fs = [0.25, 0.55];
   if (m) { g.add(m); fy = m.userData.top.y + (gold ? 0.18 : 0.22); fs = gold ? [0.2, 0.42] : [0.3, 0.55]; }
   else g.add(part(GEO.cyl, toonC(gold ? 0xe8c050 : 0x2a2020), 0.3, 0.7, 0.3, 0, 0.35, 0));
-  const f = new THREE.Mesh(GEO.cone, basicC(gold ? 0xfff0b0 : 0xff5a10)); f.scale.set(fs[0], fs[1], fs[0]); f.position.y = fy; g.add(f);
-  if (m) { const f2 = new THREE.Mesh(GEO.cone, basicC(gold ? 0xffffff : 0xffc040)); f2.scale.set(fs[0] * 0.5, fs[1] * 0.6, fs[0] * 0.5); f2.position.y = fy - 0.04; g.add(f2); }
+  const f = makeFire(fs[0], fs[1], gold ? 'gold' : 'hell'); f.position.y = fy; g.add(f);
   g.userData.flame = f; g.userData.lightKind = gold ? 'brazierGold' : 'brazier';
   return g;
 }
