@@ -68,8 +68,9 @@ export const BIOMES = {
   cellar: {
     id: 'cellar', title: 'The Cellars',
     floor: 0xc2a27a, wall: 0x8a6c4c, corridor: 0xa88c68,
-    bg: 0x120d09, hemiSky: 0xffe2b8, hemiGround: 0x3a2818, hemiI: 0.22,
-    sun: 0xffd6a0, sunI: 0.28, plight: 0xffaa55, plightI: 20,
+    // darker and scarier (Chris, 2026-12-19): ambient, hero light and wall lights all turned down
+    bg: 0x120d09, hemiSky: 0xffe2b8, hemiGround: 0x3a2818, hemiI: 0.13,
+    sun: 0xffd6a0, sunI: 0.17, plight: 0xffaa55, plightI: 14, lightK: 0.65,
     accent: 0xffa040, bars: 0x55555f, music: 'cellar',
     // textured look: variants in assets/textures/<biome>/, tints multiply the texture
     tex: { floor: 'a', wall: 'a', tint: { floor: 0xffffff, wall: 0xffffff, corridor: 0xd8ccbc } },
