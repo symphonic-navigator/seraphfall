@@ -1,4 +1,4 @@
-# 0015: Save slots and Continue
+# 0016: Save slots and Continue
 
 Date: 2026-12-19
 Status: accepted (extends 0008)

@@ -1,7 +1,7 @@
 # 0008: Autosave rebuilds depths from a seed and replays the changes
 
 Date: 2026-12-19
-Status: accepted
+Status: accepted (slots and Continue: see 0016)
 
 ## Context
 

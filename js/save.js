@@ -16,7 +16,7 @@ import { G } from './state.js';
 import { RUN, bumpId, isRanged, makeWeapon } from './data.js';
 import { computeStats, setHeroWeapons, spawnChest, spawnPickup } from './entities.js';
 
-// Save slots (ADR 0015): each slot holds exactly one run, overwritten as it goes, so several heroes can be on
+// Save slots (ADR 0016): each slot holds exactly one run, overwritten as it goes, so several heroes can be on
 // their way at once. Death, victory and abandoning end the slot's run and empty it (permadeath).
 export const SAVE = {
   key: 'seraphfall.run', // the single autosave before slots; moved into a slot on first load
