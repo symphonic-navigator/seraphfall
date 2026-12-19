@@ -65,7 +65,7 @@ export function computeStats() {
     spellArea: 1, costMul: 1,
   };
   if (p.path === 'sword') { s.mul.main += 0.3; s.maxHp += 30; }
-  if (p.path === 'bow') { s.mul.off += 0.3; s.atkSpd.off += 0.25; s.pierce = 1; }
+  if (p.path === 'bow') { const h = PLAYER.hunter; s.mul.off += h.bowDmg; s.atkSpd.off += h.bowSpd; s.maxHp += h.life; s.pierce = 1; }
   if (p.path === 'magic') { s.mul.magic += 0.3; s.maxMana += 40; s.manaRegen += 5; s.spellCost = 15; s.healCost = 22; }
   // level-up choices
   s.maxHp += 25 * pk.life; s.armor += 12 * pk.armor; s.maxMana += 25 * pk.mana; s.manaRegen += 1.5 * pk.mana;

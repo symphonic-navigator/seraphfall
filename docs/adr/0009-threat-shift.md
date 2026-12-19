@@ -30,8 +30,10 @@ Loot is unchanged: the loot flood the simulator found is still there and is a se
 
 ## Consequences
 
-- Depth 1 is the wall: in the simulator an average Blade dies there in 14 % of runs, an average Mystic in 2 %,
-  an average Hunter in 56 %. Experts clear the run 94–99 %. The Hunter was already the weakest path and now
-  feels it most; buffing it is the natural follow-up.
+- Depth 1 is the wall: in the simulator an average Blade dies there in 14 % of runs, an average Mystic in 2 %.
+  The Hunter, already the weakest path, died there in 56 % and reached the Archon in only 29 % of average runs,
+  so Chris asked for a **Hunter buff** in the same change: path bonus +30 % → +100 % bow damage and +20 max
+  life (`PLAYER.hunter`). Average runs reaching the Archon: Blade 73 %, Hunter 79 %, Mystic 86 %; experts 99–100 %.
+  The Hunter's Archon race stays the longest (~23 s vs ~12 s), offset by fighting at range.
 - Later depths are harder but stay beatable: once the first levels are in, deaths spread thinly over depths 2–8.
 - Shifting further (or back) is one constant.
