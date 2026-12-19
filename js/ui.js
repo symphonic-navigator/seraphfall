@@ -66,6 +66,7 @@ export function updateHud() {
   if ($('dust').dataset.v !== String(dust)) { $('dust').dataset.v = String(dust); $('dust').textContent = `✦ ${dust}`; }
   const cd = (id, v, max) => $(id).style.setProperty('--cd', Math.max(0, Math.min(1, v / max)).toFixed(3));
   cd('skDodge', p.dodgeCd, s.dodgeCd);
+  $('skLock').classList.toggle('on', !!p.lock);
   const tome = p.eq.off.kind === 'tome';
   if (tome) cd('skBow', p.novaCd || 0, PLAYER.novaCd); else cd('skBow', p.bowCd, PLAYER.bowCd / s.atkSpd.off);
   $('skBow').classList.toggle('nomana', tome && p.mana < s.novaCost);
@@ -108,11 +109,11 @@ export function updateHud() {
 export function setLevelLabel(text) { $('lvl').textContent = text; }
 
 const GLYPHS = {
-  pad: { attack: 'A', bow: 'X', spell: 'Y', heal: 'LB', portal: 'RB', dodge: 'B', inv: 'View', pause: 'Menu', confirm: 'A', discard: 'X', back: 'B', tabL: 'LB', tabR: 'RB', nav: '✚' },
-  kb: { attack: 'J', bow: 'K', spell: 'L', heal: 'H', portal: 'T', dodge: 'Space', inv: 'I', pause: 'Esc', confirm: 'Enter', discard: 'X', back: 'Esc', tabL: 'Q', tabR: 'E', nav: 'Arrows' },
+  pad: { attack: 'A', bow: 'X', spell: 'Y', heal: 'LB', portal: 'RB', dodge: 'B', lock: 'LT', inv: 'View', pause: 'Menu', confirm: 'A', discard: 'X', back: 'B', tabL: 'LB', tabR: 'RB', nav: '✚' },
+  kb: { attack: 'J', bow: 'K', spell: 'L', heal: 'H', portal: 'T', dodge: 'Space', lock: 'F', inv: 'I', pause: 'Esc', confirm: 'Enter', discard: 'X', back: 'Esc', tabL: 'Q', tabR: 'E', nav: 'Arrows' },
 };
 let lastDev = null;
-const GMAP = { confirm: 'attack', discard: 'bow', back: 'dodge', tabL: 'heal', tabR: 'heal', nav: 'heal', portal: 'heal' };
+const GMAP = { confirm: 'attack', discard: 'bow', back: 'dodge', tabL: 'heal', tabR: 'heal', nav: 'heal', portal: 'heal', lock: 'heal' };
 export function glyph(name) {
   const dev = In.lastDevice === 'pad' ? 'pad' : 'kb';
   return `<span data-glyph="${name}" class="glyph g-${dev === 'pad' ? (GMAP[name] || name) : 'kb'}">${GLYPHS[dev][name]}</span>`;

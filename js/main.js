@@ -704,6 +704,8 @@ window.__dbg = {
   // mark every named elite of the run as slain (opens level 4, makes the Archon fight the thorough one)
   thorough: () => { G.run.eliteTotal = Math.max(1, G.run.eliteTotal || 0); G.run.elites = G.run.eliteTotal; gainXp(0); },
   elite: () => makeElite(G.player.pos.x + 2, G.player.pos.z, null, G.level),
+  // an awake enemy at an offset from the player (target lock tests)
+  foe: (type = 'brute', dx = 4, dz = 0) => { const p = G.player.pos; const room = G.map.rooms[roomAt(p.x, p.z)] || null; const e = spawnEnemy(type, p.x + dx, p.z + dz, room, G.biome.id, G.level); e.active = true; return e; },
   // a wraith next to the player that glides right away (see glide.js)
   wraith: () => { const p = G.player.pos; const room = G.map.rooms[roomAt(p.x, p.z)] || null; const e = spawnEnemy('shade', p.x + 3, p.z, room, G.biome.id, G.level); e.active = true; e.tpCd = 0.5; return e; },
   light: () => lightingInfo(), // torches, shadow casters and tiles in sight (lighting.js)

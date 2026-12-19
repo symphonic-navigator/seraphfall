@@ -23,7 +23,7 @@ Any static file server works. Click once (or press a key) to enable sound; brows
 - **Animated skies below the dungeon:** where the level has no floor you look into a living backdrop with parallax depth (`js/backdrop.js`). The cellars float in a night sky with twinkling stars, the Milky Way, shooting stars and drifting wisps of cloud. Hell is an abyss of glowing ash and rising sparks above lava veins that pulse far below, and now and then the huge shadow of a chain or a fallen angel's wing drifts through. Heaven is a radiant sky of gold stars around tilting wheels of light that blink with red eyes while heaven is corrupted and glow gold once it is cleansed. The town has a calm night sky. Depths 1–7 are 128 × 128 tile maps with 19–26 rooms and extra loops; the boss depth stays compact (10 rooms).
 - **Key, gate and guardians:** each depth has a Keybearer elite carrying the key to the sealed gate of the exit hall. Inside, the stairs (or portal) stay sealed until every **crowned guardian** in that hall is dead. Depth 8 is the boss arena.
 - **The guiding wisp:** about every 30 seconds a small pale light slips out from behind your shoulder and drifts ahead along the corridors towards what you should do next: the Keybearer, then the key it dropped, then the sealed gate, then the stairs. It follows the real way through the halls (never through walls), waits if you fall behind, circles the goal if it gets there and fades. It carries its own light into the darkness, stays away while enemies hunt you and comes sooner when the goal changes (`js/wisp.js`, tuning in `WISP`, `?wisp=off` to disable, see `docs/adr/0008`).
-- **Combat:** 3-hit melee combo, bow (right stick aims, soft auto-aim), Mythic Burst (area spell, mythic damage), heal, dodge roll with i-frames.
+- **Combat:** 3-hit melee combo, bow (soft auto-aim, hold LT to lock a target and kite), Mythic Burst (area spell, mythic damage), heal, dodge roll with i-frames.
 - **Game feel:** hits freeze the action for a few frames (hit-stop; longer on the combo finisher, the axe and kills), the camera shakes with a smooth trauma curve and kicks along heavy blows, struck enemies squash, flash and get knocked back, and sparks fly away from the blow. Kills burst: gibs thrown along the killing blow, hot sparks, a flash, a heavy sound and a splat on the floor that fades after a few seconds. Damage numbers of killing blows pop in gold. Screen shake can be set to Full, Half or Off in the pause menu. Tuning lives in `FEEL` (`js/juice.js`).
 - **Ghosts glide, they don't teleport:** wraiths and Blinking elites first flicker in place for a moment (with a whispered shimmer and a faint ring on the floor where they will land), then streak there as a translucent blur that leaves a veil of fading afterimages. They pass through other enemies but never through walls, and they can't shoot right on arrival. Tuning lives in `GLIDE` (`js/glide.js`).
 - **Drops announce themselves:** loot is tossed into the air and lands with a clink. How loudly a drop calls depends on its grade (`dropGrade` in `js/juice.js`, presentation only, no balance values): a plain drop gets a thin beam; a **notable** one (an upgrade over what you wear, a top roll, or bonus loot from a deeper item level) a bright beam, a pulsing ring on the ground and a chime; a **glorious** one (a Seraphic or legendary gem, or an upgrade that is also a top roll) a pillar of light to the sky, sparkles, a bell and a choir.
@@ -63,12 +63,14 @@ Any static file server works. Click once (or press a key) to enable sound; brows
 | Action | Gamepad (Xbox layout) | Keyboard |
 |---|---|---|
 | Move | Left stick | WASD |
-| Aim | Right stick | Arrow keys |
+| Aim (optional) | Right stick | Arrow keys |
 | Sword / axe (Mystic: wand bolts, hold) | A | J |
 | Bow (Mystic: Arcane Nova) | X / RT | K |
 | Mythic Burst | Y | L |
 | Heal | LB | H / Q |
-| Dodge | B / LT | Space |
+| Dodge | B | Space |
+| Target lock (hold) | LT | F |
+| Switch locked target | Right stick flick left / right | Arrow left / right |
 | Town portal | RB | T |
 | Inventory | View | I / Tab |
 | Pause | Menu | Esc |
@@ -78,6 +80,8 @@ Any static file server works. Click once (or press a key) to enable sound; brows
 | Music volume | via Pause | `,` `.` and `M` |
 
 The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means along the corridor.
+
+**Target lock (kiting):** hold LT to lock onto an enemy. The lock takes the enemy you hit last (within 8 s), else the nearest one in front of you; a red bracket ring and a chevron mark it. While you hold it, the hero keeps facing that enemy, the left stick moves freely (also backwards) and every attack and skill goes to it, so you can run from an elite and still shoot back. Flick the right stick left or right to switch to the next enemy on that side. If the target dies, the lock jumps to the next one. Without the lock, a light aim assist picks the nearest enemy roughly in your movement direction. Tuning lives in `LOCK` (`js/lock.js`), see `docs/adr/0007`.
 
 **Town:** walk up to the fountain or an altar and press A (keyboard J). At the Altar of Sacrifice, A marks items, X sacrifices everything marked and the first row marks everything that isn't an upgrade.
 
@@ -101,6 +105,7 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `js/town.js` | Town hub: layout and props, fountain, Altar of Sacrifice and Altar of Chance |
 | `js/data.js` | All tuning (difficulty tiers in `DIFFICULTIES`): biomes, enemies, XP and level-up choices, weapons, items, gems, paths |
 | `js/upgrades.js` | Upgrade signals: hopping upgrade arrow and sound, ground labels with gear deltas, pickup toasts, bad-luck protection (`rollDrop`) |
+| `js/lock.js` | Target lock for gamepad kiting: picks the last-hit enemy, keeps the hero facing it, target switching, the lock marker |
 | `js/glide.js` | Ghost glide: the flicker tell, the translucent dash and its afterimage veil (wraiths, Blinking elites) |
 | `js/juice.js` | Game feel: hit-stop, screen shake and camera kicks, enemy squash, kill bursts and floor splats, drop grades and their beams |
 | `js/bleed.js` | Biome bleed: hellfire in depth 2, heavenly light in depth 6 |
