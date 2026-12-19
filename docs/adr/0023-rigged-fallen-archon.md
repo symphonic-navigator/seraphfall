@@ -32,7 +32,7 @@ concept (`archon-concept/phase3-seraphfall.png`).
 
 ## Consequences
 
-- About 49.5 Higgsfield credits: four concepts pairs (7.5), two Tripo meshes at 20k faces (24) and two at 8k (18).
+- About 49.5 Higgsfield credits: ten concepts (7.5, one an edit that removed a second pair of arms), two Tripo meshes at 20k faces (24) and two at 8k (18).
 - `rig_humanoid.py` gained `strip_far` (cap a bone's reach), which any rig file can use against weight leaks.
 - Moving a landmark or the rig height means re-checking the part anchors (`WINGS.root`, `MASK.centre`, the halo and
   chest positions in `makeRiggedArchon()`).
