@@ -12,11 +12,16 @@ import { upgradeLanded } from './upgrades.js';
 
 export const FEEL = {
   // hit-stop (seconds of near-frozen game time)
-  stopHit: 0.045, stopFinisher: 0.09, stopAxe: 1.4, stopKill: 0.06, stopElite: 0.14, stopMax: 0.22,
+  stopHit: 0.055, stopFinisher: 0.1, stopAxe: 1.4, stopKill: 0.06, stopElite: 0.14, stopMax: 0.22,
+  stopShot: 0.022, stopBig: 0.05,          // player arrows/bolts landing; a hit worth >= bigHit of the foe's max life
+  bigHit: 0.25,
+  // taking damage: shake and freeze grow with the share of max life a hit takes
+  hurtShake: 0.22, hurtShakeFrac: 1.4, hurtShakeMax: 0.85, hurtKick: 0.16,
+  stopHurt: 0.07, hurtStopFrom: 0.1,       // no freeze below 10% of max life
   // screen shake: offset = trauma*lin + trauma^2*quad (world units); trauma decays per second
   shakeLin: 0.25, shakeQuad: 0.6, shakeRoll: 0.025, shakeDecay: 1.8,
   // camera kick (a short push along the hit direction that springs back)
-  kickHit: 0.05, kickFinisher: 0.12, kickSpring: 16,
+  kickHit: 0.07, kickFinisher: 0.14, kickShot: 0.025, kickSpring: 16,
   // enemy squash on hit
   squashT: 0.14, squash: 0.22,
   // ground splats left by kills
@@ -78,9 +83,46 @@ export function squashEnemy(e, dt) {
   if (!(e.hitT > 0)) return;
   e.hitT -= dt;
   const k = Math.max(0, e.hitT / FEEL.squashT);
-  const s = e._bs, q = FEEL.squash * k * k;
+  const s = e._bs, q = (e.hitAmp ?? FEEL.squash) * k * k;
   g.scale.set(s * (1 + q), s * (1 - q * 0.9), s * (1 + q));
   if (e.hitT <= 0) g.scale.setScalar(s);
+}
+
+// Impact at the point of contact: sparks thrown away from the attacker, a flash, and for big hits
+// (a quarter of the foe's life or more, or a flagged big hit) a shock ring and a heavier thud.
+export function impactFx(e, dmg, type, big) {
+  const myth = type === 'myth';
+  const frac = Math.min(1, dmg / (e.maxHp || 1));
+  const heavy = big || frac >= FEEL.bigHit;
+  const hd = Math.atan2(e.hitDz ?? 0, e.hitDx ?? 1);
+  const y = 0.8 * (e._bs ?? e.scale ?? 1);
+  const cols = myth ? [0xd88aff, 0xffffff] : [0xffe0a0, 0xffffff];
+  spawnParticles(e.pos.x, y, e.pos.z, Math.round(6 + frac * 14), cols, { speed: 4.5 + frac * 4, life: 0.3, dir: hd, cone: 0.7, glow: true, size: 0.08 + frac * 0.05, grav: 5 });
+  spawnParticles(e.pos.x, y, e.pos.z, 1, myth ? 0xd88aff : 0xfff2c0, { tex: 'flare', speed: 0, up: 0, life: heavy ? 0.2 : 0.14, size: heavy ? 0.65 : 0.32 + frac * 0.4, spread: 0.2 });
+  if (heavy) {
+    spawnParticles(e.pos.x, y, e.pos.z, 8, cols, { tex: 'shard', speed: 7, up: 2.5, life: 0.4, dir: hd, cone: 0.5, size: 0.1 });
+    flashRing(e.pos.x, e.pos.z, 0.9 + frac, myth ? 0xd88aff : 0xfff2c0, 0.16);
+  }
+  e.hitT = FEEL.squashT * (heavy ? 1.4 : 1);
+  e.hitAmp = FEEL.squash * (heavy ? 1.5 : 0.8 + frac);
+  return heavy;
+}
+
+// A player shot (arrow, bolt, orb) landed: a whisker of freeze and a nudge along the flight, more for big hits.
+export function shotLanded(vx, vz, heavy) {
+  hitstop(heavy ? FEEL.stopBig : FEEL.stopShot);
+  if (heavy) shake(0.14);
+  camKick(vx, vz, heavy ? FEEL.kickShot * 2.5 : FEEL.kickShot);
+}
+
+// The player got hurt: shake, freeze and a shove of the camera away from the source, all scaled by how much
+// of the life bar the hit took, so chip damage stays calm and a brute's slam lands like one.
+export function onPlayerHurt(dmg, maxHp, dx, dz) {
+  const frac = Math.min(1, dmg / (maxHp || 1));
+  shake(Math.min(FEEL.hurtShakeMax, FEEL.hurtShake + frac * FEEL.hurtShakeFrac));
+  if (frac >= FEEL.hurtStopFrom) hitstop(FEEL.stopHurt * Math.min(1.6, frac / 0.2));
+  if (dx !== undefined && (dx || dz)) camKick(dx, dz, FEEL.hurtKick * (0.5 + Math.min(1, frac * 4)));
+  return frac;
 }
 
 // ------------------------------------------------------------- kills
