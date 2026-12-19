@@ -304,7 +304,7 @@ export function updatePlayer(dt) {
       }
     }
     if (!p.hitDone && p.atkT <= p.atkDur * 0.55) { p.hitDone = true; if (p.cleaving) cleaveHit(); else swordHit(); }
-    // ---- the Blade's shield (Y, ADR 0020): a press raises the block at once; held, it stays up
+    // ---- the Blade's shield (Y, ADR 0021): a press raises the block at once; held, it stays up
     //      (Dark Souls style); let go within PLAYER.block.tap s and the press was a Shield Charge instead
     let tapped = false;
     if (blade) {
@@ -546,7 +546,7 @@ function guardPose(p) {
   } else if (r._guard) { r._guard = false; if (r.act === 'shoot') r.actEnd = 0; }
 }
 
-// Parry (ADR 0020): after a perfect block the next blow that lands deals PLAYER.block.parryMul x damage
+// Parry (ADR 0021): after a perfect block the next blow that lands deals PLAYER.block.parryMul x damage
 function parryMul() { const p = G.player; return p.parry ? PLAYER.block.parryMul : 1; }
 function riposte() {
   const p = G.player;
@@ -621,7 +621,7 @@ function hitEnemy(e, base, src, o = {}) {
 }
 
 // `src` names who hurt the player and with what, for the death recap (recap.js foeSrc)
-// opts.ranged: a shot, beam or wave (the Blade's shield stops part of it from the front, ADR 0020);
+// opts.ranged: a shot, beam or wave (the Blade's shield stops part of it from the front, ADR 0021);
 // opts.at: where it came from for the shield, if not (fromX, fromZ)
 export function damagePlayer(amount, fromX, fromZ, src, opts = {}) {
   const p = G.player;

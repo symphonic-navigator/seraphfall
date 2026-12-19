@@ -1,4 +1,4 @@
-# 0020: Altar tabs, legendary refining and gem tiers above Seraphic
+# 0021: Altar tabs, legendary refining and gem tiers above Seraphic
 
 - Status: accepted (Chris, 2026-12-19, voice call)
 - Amends: ADR 0019 (fusion moves from the Altar of Chance into the Fuse tab of the Altar of Sacrifice)

@@ -18,7 +18,7 @@ export const MAX_LEVEL = 8;
 //             1 per tier, so depth 1 of a tier drops better than the last depth of the one before
 //   seraphic: Seraphic gems drop in the dungeon with this chance (instead of a Perfect gem) and
 //             gain `awaken` extra tiers of power: they only really shine on the harder tiers
-// Gem tiers above Seraphic (ADR 0020, Chris 2026-12-19): each harder tier unlocks one more gem tier.
+// Gem tiers above Seraphic (ADR 0021, Chris 2026-12-19): each harder tier unlocks one more gem tier.
 //   high:     [tier, chance] pairs: a dungeon gem drop is that tier with chance base + perDepth * (depth - 1),
 //             from depth 1 on (rare at first, likelier the deeper you go); checked highest tier first
 //   legendaryMin: legendary gems from the Altar of Chance come at least at this tier (Judgement: Seraphic)
@@ -306,7 +306,7 @@ export const GEMS = Object.fromEntries(Object.entries(GEM_SPEC).map(([c, g]) => 
 
 // Legendary gems (Altar of Chance only): two colours in one stone. Each colour works at 1/sqrt(2) (~71%) of a
 // normal gem of the same tier, so the pair is worth ~1.41 gems: stronger than any single gem, but no two full gems.
-// ADR 0020 (Chris, 2026-12-19): a legendary gem comes at a tier set by the deepest depth reached (`tierAt`:
+// ADR 0021 (Chris, 2026-12-19): a legendary gem comes at a tier set by the deepest depth reached (`tierAt`:
 // up to depth 4 Chipped, up to 6 Flawless, beyond Perfect) and is then *refined* one tier at a time at the
 // Altar of Sacrifice for dust, up to Seraphic. `refine[t]` = dust to go from tier t to t+1: a rising curve,
 // ~3700 dust from Chipped to Seraphic, so a legendary is an investment you save up for.
@@ -532,7 +532,7 @@ export const PLAYER = {
   // Y = Shield Charge, a short dash shield-first that bowls foes over and stuns them
   cleave: { arc: 4.4, range: 2.7, dmg: 1.1, kb: 7.5, time: 0.38, cd: 2.5, cost: 12 },
   charge: { dist: 4.6, time: 0.26, width: 1.05, dmg: 0.9, kb: 11, stun: 1.2, eliteStun: 0.5, cd: 6, cost: 16 },
-  // the Blade's shield (ADR 0020): Y raises a block at once; let go within `tap` s and it was a Shield Charge.
+  // the Blade's shield (ADR 0021): Y raises a block at once; let go within `tap` s and it was a Shield Charge.
   // Holding blocks hits from the front (within `arc` rad of where the hero faces): `reduce` of the damage is
   // stopped for `mana` per blocked hit (no mana: the guard breaks for `breakT` s). A hit inside the first
   // `perfect` s of a fresh raise is a perfect block: nothing gets through, and the next blow that lands
