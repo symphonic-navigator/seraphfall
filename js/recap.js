@@ -11,12 +11,15 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 // for named elites (e.g. "Grimtooth" the Skeleton), `tags` lists elite affixes.
 export function foeSrc(e, what) {
   if (!e) return { who: 'Unknown', what };
-  return {
+  const src = {
     who: e.name || 'Unknown', what,
     kind: e.named ? e.kind : null,
     tags: e.affixes ? e.affixes.slice() : null,
     boss: !!e.isBoss, elite: !!(e.named || e.elite || e.guardian),
   };
+  // the enemy itself, for the Balancing Lab's combat log (combatlog.js); hidden so copies of the source don't carry it
+  Object.defineProperty(src, 'e', { value: e });
+  return src;
 }
 
 // melee/ranged attack names per enemy role (the creature names come from the biome skins)

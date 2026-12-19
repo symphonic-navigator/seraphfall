@@ -35,6 +35,7 @@ import { applyCameraFeel, updateSplats, PREFS, cycleShakePref } from './juice.js
 import { luckState } from './upgrades.js';
 import { newSeed, seedRandom, unseedRandom, tagLevel, saveNow, tickSave, clearSave, suspendSave, loadSave, restorePlayer, restoreDepth, restoreRun, depthRecord, useSlot, liveSlot, leaveSlot } from './save.js';
 import { initSlots, openTitle, handleTitleInput, handleSlotsInput } from './slots.js';
+import { initLab, openLab, labTick } from './labui.js';
 import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioState, VOL, setVol, MUSIC_TRACKS, currentTrack, trackPos, nearSeam } from './audio.js';
 import {
   updateHud, updateNums, clearNums, toast, showBanner, setLevelLabel, updateGlyphs, updateMinimap,
@@ -95,12 +96,15 @@ function init() {
   initCompendium();
   renderVolumes();
   // title menu and save slots (slots.js): Continue, New hero, Save slots
-  initSlots({ resume: continueSlot, fresh: (n) => { useSlot(n); goClassSelect(); } });
+  initSlots({ resume: continueSlot, fresh: (n) => { useSlot(n); goClassSelect(); }, lab: () => openLab() });
+  // the Balancing Lab (labui.js, ADR 0028) borrows the level and hero plumbing from here
+  initLab({ scene, teardown: teardownRun, applyLighting, heroHud, setDifficulty: (i) => { setDifficulty(i); diffI = i; }, openTitle, ready: () => rigsReady().catch(() => {}) });
   // a reload mid-run (e.g. a new build was published) drops the hero back where they were (save.js): the
   // slot this tab was playing resumes straight away. A fresh visit shows the title with Continue.
   const live = liveSlot();
-  const resume = () => { $('loading').remove(); if (!(live && resumeRun(live))) openTitle(); };
-  if (live) rigsReady().catch(() => {}).then(resume);
+  const wantLab = /[?&]lab\b/.test(location.search); // ?lab opens the Balancing Lab straight away
+  const resume = () => { $('loading').remove(); if (wantLab) openLab(); else if (!(live && resumeRun(live))) openTitle(); };
+  if (live && !wantLab) rigsReady().catch(() => {}).then(resume);
   else resume();
   addEventListener('pagehide', () => saveNow());
   addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
@@ -695,7 +699,8 @@ function loop(now) {
       if (In.pressed.confirm) startRun(classSel.path, classSel.hero);
       else if (In.pressed.back) { show('classSel', false); if (G.player) teardownRun(); openTitle(); sfx('menu'); }
       break;
-    case 'play': updatePlay(dt); break;
+    case 'play': if (G.lab) labTick(rawDt); else updatePlay(dt); break;
+    case 'lab': labTick(rawDt); break;
     case 'inv': handleInventoryInput(); break;
     case 'levelup': handleLevelUp(); break;
     case 'pause':
@@ -932,6 +937,7 @@ const DBG_ROWS = [
   { label: () => 'Slay all elites (thorough run, opens the top level)', run: () => { window.__dbg.thorough(); toast('Every named elite counts as slain', 'gold'); } },
   { label: () => 'Wound the Archon (to 1 life in this form)', run: () => { if (G.boss && !G.boss.dead) G.boss.hp = 1; } },
   { label: () => 'Monster showcase: every rigged enemy, standing still', run: () => { closeDebug(); window.__dbg.zoo(); } },
+  { label: () => 'Balancing Lab (saves and leaves this run)', run: () => { closeDebug(); saveNow(); leaveSlot(); teardownRun(); openLab(); } },
   { label: () => 'Close', run: () => closeDebug() },
 ];
 function renderDebug() {

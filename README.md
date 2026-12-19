@@ -155,6 +155,8 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `tools/textures/process.py` | Makes raw texture renders seamless and derives normal maps (`uv run`) |
 | `tools/icons/make_icons.py` | Cuts painted item renders (object on black) into 128 px inventory icons with alpha (`uv run`) |
 | `tools/balance/` | Headless balance simulator: plays thousands of runs with the real game code and writes a report (`pnpm all`), see its README and `docs/adr/0005` |
+| `js/lab.js`, `js/labui.js`, `js/combatlog.js` | The Balancing Lab: one exact, seeded fight (hero, arena, foes, elites, omens), the bot that plays it, the combat log, the editor and `window.__lab`; see `docs/adr/0033` |
+| `tools/lab/` | Headless Lab runner: replays saved scenarios in Chromium and diffs them against baselines (`node run.mjs`), see its README |
 
 ## Balance simulation
 
@@ -165,6 +167,42 @@ in `tools/balance/reports/`.
 
 ```sh
 cd tools/balance && pnpm install && pnpm all   # writes out/report.md
+```
+
+## Balancing Lab
+
+The Lab sets up **one fight exactly** and lets you, or a bot, play it. Open it from the title screen
+(*Balancing Lab*), from the debug menu (`F2`, saves and leaves the run) or with `?lab` in the URL.
+
+- **Character** (left): path, hero, level and level-up picks, starting life and mana, and the full gear with item
+  level, roll and gems per slot (or *Typical gear for depth*, or a hero taken from a save slot).
+- **Situation** (middle): arena size and biome, depth, difficulty tier, omens (Volatile Dead included), whether
+  the foes wake at once or on sight, and the foes on the map: click to place, drag to move, right-click to remove,
+  pillars and the hero's spot too. Any foe can be a named elite with hand-picked affixes or an **elite template**
+  (right), the Keybearer, or tougher or weaker (life and damage multipliers).
+- Characters, situations and elite templates are saved, loaded and deleted **separately**, so one enemy group can
+  be fought by every class. The library can be exported and imported as JSON.
+- **Fight it yourself**, **Watch the bot**, **Bot, instant** or **Bot × N seeds**. Every fight runs on a fixed
+  1/60 s step from a seed: the same seed and the same inputs give the same fight, so *Replay my inputs* replays
+  your own fight frame by frame. The bot comes as novice, average or expert.
+- Afterwards: outcome, time, life and mana left, damage dealt and taken (per second), heals, dodges, blocks and
+  parries, a table per foe and per skill, and the **full combat log** as JSON (every hit with attacker, skill,
+  damage and the resulting life and mana; casts, kills, a snapshot every half second, your inputs).
+
+In the console, `window.__lab` drives it all. A fight is `{ character, situation, seed, bot: { skill }, maxTime }`
+(characters and situations as plain JSON, or by name from the library): `run(fight)` plays it at once and returns
+the log, `runSeeds(fight, [1, 2, 3])` returns one result per seed, `watch(fight)` plays it on screen, `setup(fight)`
+only builds it; then `log()`, `state()`, `list()`/`get()`/`save()`/`remove()`, `catalogue()` (every foe type,
+affix, omen and gear kind), `typicalGear(…)` and `characterFromSave(slot)`.
+Headless, `tools/lab/run.mjs` plays saved scenarios in Chromium, writes every log to `tools/lab/out/` and compares
+against baselines:
+
+```sh
+cd tools/lab && pnpm install                      # Playwright only
+node run.mjs scenarios/classes.json --seeds 10    # all three paths against three situations
+node run.mjs --save-baseline                      # remember today's numbers (tools/lab/baselines/)
+node run.mjs --baseline baselines                 # after a balance change: what moved?
+node run.mjs --check                              # run twice, the logs must be identical
 ```
 
 ## Debugging

@@ -1,0 +1,7 @@
+{
+  "scenarios": [
+    { "name": "blade-vs-forest-pack", "character": "Blade L1 starter", "situation": "Depth 1 forest pack", "seed": 1 },
+    { "name": "hunter-vs-forest-pack", "character": "Hunter L1 starter", "situation": "Depth 1 forest pack", "seed": 1 },
+    { "name": "mystic-vs-forest-pack", "character": "Mystic L1 starter", "situation": "Depth 1 forest pack", "seed": 1 }
+  ]
+}

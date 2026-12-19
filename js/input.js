@@ -3,7 +3,10 @@
 
 const keys = new Set();
 const keysPressed = new Set();
+// typing into a text field (the Balancing Lab's editor) is not game input
+const typing = (e) => !!e.target?.closest?.('input, textarea, select');
 addEventListener('keydown', (e) => {
+  if (typing(e)) return;
   if (['Tab', 'F2', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (!keys.has(e.code)) keysPressed.add(e.code);
   keys.add(e.code);
