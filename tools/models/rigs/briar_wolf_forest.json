@@ -1,0 +1,269 @@
+{
+  "name": "briar_wolf_forest",
+  "comment": "Forest Briar Wolf (forest swarmer archetype). Quadruped rig (rig_q.sh). Landmarks in metres after normalisation: height 1.0 (briars on the back included, shoulder ~0.8), feet on z=0, facing -Y, the animal's left = +X. Gaunt black wolf, ribs bare under a cage of thorny briars, head carried low. The legs are not symmetric, so all four are given explicitly.",
+  "source": {
+    "mesh": "Higgsfield tripo_h3_1_image_to_3d job 36d1cada-e18a-4a25-a759-bbd2d7f6fb2c, face_limit 20000, texture_quality detailed",
+    "concept": "Higgsfield seedream_5_5 (briar_wolf_forest_concept.jpg)",
+    "cost_credits": 12.75
+  },
+  "import_rotate_z": -90,
+  "height": 1.0,
+  "bones": {
+    "spine": [
+      [
+        0.0,
+        0.32,
+        0.7
+      ],
+      [
+        0.01,
+        0.08,
+        0.74
+      ]
+    ],
+    "spine.001": [
+      null,
+      [
+        0.02,
+        -0.15,
+        0.76
+      ]
+    ],
+    "spine.002": [
+      null,
+      [
+        0.03,
+        -0.4,
+        0.74
+      ]
+    ],
+    "neck": [
+      null,
+      [
+        0.03,
+        -0.6,
+        0.68
+      ]
+    ],
+    "head": [
+      null,
+      [
+        0.03,
+        -0.88,
+        0.45
+      ]
+    ],
+    "jaw": [
+      [
+        0.03,
+        -0.66,
+        0.5
+      ],
+      [
+        0.03,
+        -0.84,
+        0.38
+      ]
+    ],
+    "head_top": [
+      [
+        0.03,
+        -0.66,
+        0.8
+      ],
+      [
+        0.03,
+        -0.66,
+        0.9
+      ]
+    ],
+    "tail": [
+      [
+        0.0,
+        0.42,
+        0.74
+      ],
+      [
+        0.0,
+        0.55,
+        0.6
+      ]
+    ],
+    "tail.001": [
+      null,
+      [
+        0.0,
+        0.66,
+        0.45
+      ]
+    ],
+    "tail.002": [
+      null,
+      [
+        0.0,
+        0.77,
+        0.33
+      ]
+    ],
+    "tail.003": [
+      null,
+      [
+        0.0,
+        0.88,
+        0.22
+      ]
+    ],
+    "thigh.L": [
+      [
+        0.12,
+        0.28,
+        0.66
+      ],
+      [
+        0.11,
+        0.2,
+        0.42
+      ]
+    ],
+    "shin.L": [
+      null,
+      [
+        0.11,
+        0.33,
+        0.2
+      ]
+    ],
+    "foot.L": [
+      null,
+      [
+        0.17,
+        0.24,
+        0.04
+      ]
+    ],
+    "toe.L": [
+      null,
+      [
+        0.18,
+        0.14,
+        0.015
+      ]
+    ],
+    "thigh.R": [
+      [
+        -0.12,
+        0.28,
+        0.66
+      ],
+      [
+        -0.15,
+        0.18,
+        0.42
+      ]
+    ],
+    "shin.R": [
+      null,
+      [
+        -0.17,
+        0.31,
+        0.2
+      ]
+    ],
+    "foot.R": [
+      null,
+      [
+        -0.21,
+        0.22,
+        0.04
+      ]
+    ],
+    "toe.R": [
+      null,
+      [
+        -0.23,
+        0.12,
+        0.015
+      ]
+    ],
+    "upper_arm.L": [
+      [
+        0.12,
+        -0.4,
+        0.66
+      ],
+      [
+        0.17,
+        -0.3,
+        0.4
+      ]
+    ],
+    "forearm.L": [
+      null,
+      [
+        0.19,
+        -0.37,
+        0.12
+      ]
+    ],
+    "hand.L": [
+      null,
+      [
+        0.21,
+        -0.46,
+        0.04
+      ]
+    ],
+    "f_toe.L": [
+      null,
+      [
+        0.23,
+        -0.55,
+        0.015
+      ]
+    ],
+    "upper_arm.R": [
+      [
+        -0.08,
+        -0.4,
+        0.66
+      ],
+      [
+        -0.12,
+        -0.3,
+        0.4
+      ]
+    ],
+    "forearm.R": [
+      null,
+      [
+        -0.12,
+        -0.39,
+        0.12
+      ]
+    ],
+    "hand.R": [
+      null,
+      [
+        -0.14,
+        -0.47,
+        0.04
+      ]
+    ],
+    "f_toe.R": [
+      null,
+      [
+        -0.16,
+        -0.56,
+        0.015
+      ]
+    ]
+  },
+  "rigid": [],
+  "voxel": 0.012,
+  "anim": {
+    "stride": 0.55,
+    "duty": 0.4,
+    "lift": 0.1,
+    "crouch": 1.0
+  }
+}

@@ -1,0 +1,287 @@
+{
+  "name": "dryad_forest",
+  "comment": "Forest Pale Dryad (shade archetype). Landmarks in metres after normalisation: height 2.0 (incl. twig crown), lowest point = the gown's wisp tip on z=0, facing -Y, character's left = +X. Floating tree spirit, arms spread to the sides and a little forward, moss hair hanging in curtains beside the body to the knees (rigid on the chest), legs inside the gown. Symmetric: .R mirrored.",
+  "source": {
+    "concept": "Higgsfield seedream_5_5 job 9635410c-5f74-4c1e-a99c-4cfa78e85d86 (dryad_forest_concept.jpg)",
+    "mesh": "Higgsfield tripo_h3_1_image_to_3d job 8ed7a170-1d67-4caf-b608-0eb2faa3f626, face_limit 20000, texture_quality detailed",
+    "cost_credits": 12.75
+  },
+  "import_rotate_z": -90,
+  "height": 2.0,
+  "voxel": 0.0275,
+  "anim": {
+    "style": "float",
+    "attack": "cast",
+    "hunch": 6
+  },
+  "bones": {
+    "spine": [
+      [
+        0,
+        0.06,
+        1.0
+      ],
+      [
+        0,
+        0.06,
+        1.1
+      ]
+    ],
+    "spine.001": [
+      null,
+      [
+        0,
+        0.06,
+        1.2
+      ]
+    ],
+    "spine.002": [
+      null,
+      [
+        0,
+        0.06,
+        1.32
+      ]
+    ],
+    "spine.003": [
+      null,
+      [
+        0,
+        0.05,
+        1.44
+      ]
+    ],
+    "spine.004": [
+      null,
+      [
+        0,
+        0.04,
+        1.55
+      ]
+    ],
+    "spine.005": [
+      null,
+      [
+        0,
+        0.02,
+        1.64
+      ]
+    ],
+    "spine.006": [
+      null,
+      [
+        0,
+        0.0,
+        1.92
+      ]
+    ],
+    "shoulder.L": [
+      [
+        0.04,
+        0.05,
+        1.47
+      ],
+      [
+        0.15,
+        0.05,
+        1.47
+      ]
+    ],
+    "upper_arm.L": [
+      [
+        0.19,
+        0.04,
+        1.44
+      ],
+      [
+        0.37,
+        -0.03,
+        1.24
+      ]
+    ],
+    "forearm.L": [
+      null,
+      [
+        0.5,
+        -0.15,
+        1.1
+      ]
+    ],
+    "hand.L": [
+      null,
+      [
+        0.58,
+        -0.24,
+        1.01
+      ]
+    ],
+    "breast.L": [
+      [
+        0.09,
+        -0.02,
+        1.33
+      ],
+      [
+        0.09,
+        -0.13,
+        1.33
+      ]
+    ],
+    "pelvis.L": [
+      [
+        0,
+        0.06,
+        1.0
+      ],
+      [
+        0.1,
+        -0.02,
+        1.06
+      ]
+    ],
+    "thigh.L": [
+      [
+        0.09,
+        0.06,
+        0.97
+      ],
+      [
+        0.08,
+        0.06,
+        0.55
+      ]
+    ],
+    "shin.L": [
+      null,
+      [
+        0.06,
+        0.1,
+        0.14
+      ]
+    ],
+    "foot.L": [
+      null,
+      [
+        0.05,
+        0.03,
+        0.05
+      ]
+    ],
+    "toe.L": [
+      null,
+      [
+        0.04,
+        -0.04,
+        0.03
+      ]
+    ],
+    "heel.02.L": [
+      [
+        0.02,
+        0.14,
+        0.0
+      ],
+      [
+        0.1,
+        0.14,
+        0.0
+      ]
+    ]
+  },
+  "rigid": [
+    {
+      "comment": "left curtain of moss hair hanging beside the body: on the chest, not the arm",
+      "bone": "DEF-spine.003",
+      "a": [
+        0.28,
+        0.08,
+        0.45
+      ],
+      "b": [
+        0.28,
+        0.08,
+        1.12
+      ],
+      "radius": 0.09
+    },
+    {
+      "comment": "left moss hair, front strands",
+      "bone": "DEF-spine.003",
+      "a": [
+        0.25,
+        -0.05,
+        0.55
+      ],
+      "b": [
+        0.25,
+        -0.05,
+        1.1
+      ],
+      "radius": 0.07
+    },
+    {
+      "comment": "left tatters hanging below the forearm: pinned to the chest (ghost sleeve lesson)",
+      "bone": "DEF-spine.002",
+      "a": [
+        0.42,
+        -0.06,
+        0.58
+      ],
+      "b": [
+        0.42,
+        -0.06,
+        0.93
+      ],
+      "radius": 0.07
+    },
+    {
+      "comment": "right curtain of moss hair hanging beside the body: on the chest, not the arm",
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.28,
+        0.08,
+        0.45
+      ],
+      "b": [
+        -0.28,
+        0.08,
+        1.12
+      ],
+      "radius": 0.09
+    },
+    {
+      "comment": "right moss hair, front strands",
+      "bone": "DEF-spine.003",
+      "a": [
+        -0.25,
+        -0.05,
+        0.55
+      ],
+      "b": [
+        -0.25,
+        -0.05,
+        1.1
+      ],
+      "radius": 0.07
+    },
+    {
+      "comment": "right tatters hanging below the forearm: pinned to the chest (ghost sleeve lesson)",
+      "bone": "DEF-spine.002",
+      "a": [
+        -0.42,
+        -0.06,
+        0.58
+      ],
+      "b": [
+        -0.42,
+        -0.06,
+        0.93
+      ],
+      "radius": 0.07
+    }
+  ],
+  "smooth": {
+    "repeat": 6,
+    "factor": 0.5
+  }
+}

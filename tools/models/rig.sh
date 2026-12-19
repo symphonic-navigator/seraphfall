@@ -9,7 +9,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 name="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['name'])" "$cfg")"
 work="/tmp/rig-$name"; mkdir -p "$work"
 blender -b -P "$here/rig_humanoid.py" -- "$src" "$cfg" "$work/$name.glb" --blend "$work/$name.blend" 2>&1 \
-  | grep -E "rigid|proxy|unweighted|clips|Error|error" || true
+  | grep -E "rigid|proxy|unweighted|smooth|clips|Error|error" || true
 "$here/pack.sh" "$work/$name.glb" "$name" "$size"
 rm -rf "$work/frames"
 blender -b -P "$here/preview_clips.py" -- "$here/../../assets/models/$name.glb" "$work/frames" 7 >/dev/null 2>&1

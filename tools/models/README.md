@@ -12,6 +12,7 @@ Everything here runs headless in the cloud environment (Blender 4.5 LTS with Rig
 | `anims_humanoid.py` | The five clips, keyframed on Rigify's FK controls |
 | `preview_clips.py` | Renders frames of every clip in a GLB (Blender workbench) |
 | `rigs/<name>.json` | One file per monster: landmarks, rigid parts, notes |
+| `landmarks_dump.py` + `landmarks_plot.py` | Blender: normalise a raw GLB exactly like the rig scripts and dump its vertices; uv: front/side/top scatter with a 10 cm grid, optionally with a rig file's bones drawn over it, to read and check joint positions |
 
 ## Monster pipeline (generated model to animated enemy)
 
@@ -54,6 +55,14 @@ Five monsters were rigged in parallel, one agent each. What came up:
   upper arm's second segment (`DEF-upper_arm.L.001`).
 - **Wings, halos, mitres, ears:** rigid on the chest (`DEF-spine.003`) or head (`DEF-spine.006`); wings took 24
   capsules, one per side every 15 cm.
+- **Weight smoothing and hard parts** (forest batch): `"smooth": {"repeat": 3, "factor": 0.5}` blends every vertex's
+  weights with its mesh neighbours after the rigid pass. It fixed the Pale Dryad, whose moss hair (rigid on the chest)
+  is welded to tatters hanging from the forearms: without it those edges tore 1 m in the cast; with it 0.3 m. Rigid
+  parts marked `"hard": true` (a held stick, antlers, a mushroom cap) are bound again after smoothing so they stay
+  perfectly rigid; give a curved stick two capsules. Read joints off `landmarks_plot.py` and mesh slices (numpy on the
+  dumped vertices), not the concept: Tripo meshes stand differently (stride, staggered feet).
+- **Digitigrade legs** (Antlered Horror): shin = knee to the backward hock, foot = hock to the hoof, toe = hoof tip;
+  the humanoid clips work unchanged.
 - **Tripo sometimes detaches what is held:** the Demon's cleaver blade came out as a loose island behind the hip, so
   `rigs/demon_hell_fix_blade.py` moves it into the fist before rigging (run it on the raw GLB, then `rig.sh` on its
   output with `import_rotate_z: 0`). The Oracle's floating orb was dropped entirely; the game adds a glowing sphere on

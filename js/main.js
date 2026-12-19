@@ -827,6 +827,6 @@ window.__dbg = {
 };
 
 // props are optional: start after they load, or after 12 s with procedural fallbacks
-const firstRigs = (n) => n.endsWith('_cellar');
+const firstRigs = (n) => n.endsWith('_forest'); // depth 1 is the forest
 Promise.race([Promise.all([loadAssets(), loadRigs(undefined, firstRigs)]), new Promise((r) => setTimeout(r, 12000))]).then(init);
-const laterRigs = loadRigs(undefined, (n) => !firstRigs(n)); // hell and heaven monsters load in the background
+const laterRigs = loadRigs(undefined, (n) => !firstRigs(n)); // cellar, hell and heaven monsters load in the background
