@@ -267,6 +267,12 @@ export const gemCss = (gm) => GEMS[gm.gem].css;
 export const gemName = (gm) => (gm.gem2 ? `${GEMS[gm.gem].name}-${GEMS[gm.gem2].name}` : GEMS[gm.gem].name);
 
 // ---------------------------------------------------------------- items
+// Loot on a depth that was reset (stairs.js / ADR 0012: the hero went two depths further, so the depth was
+// forgotten and rebuilt): the usual amount, but none of the best a depth can give, so walking back up to farm
+// pays less than going on. main.js sets `il` to the depth's normal item level there and 0 everywhere else.
+//   no item above `il` (the +1 of elites and secret rooms is gone), no top rolls (`roll` caps the stat roll
+//   below the 1.14 "top roll" mark), and gems one tier below the best the depth drops
+export const LOOT_CAP = { il: 0, roll: 1.1, jewel: 1.05 };
 export const scaleFor = (il) => 1 + 0.32 * (il - 1);
 const MAT = (il) => (il <= 3 ? 'Iron' : il <= 6 ? 'Infernal' : 'Seraphic');
 const ADJ = ['Keen', 'Grim', 'Sturdy', 'Gilded', 'Ancient', 'Brutal', 'Swift', 'Hallowed', 'Notched', 'Runed'];
@@ -306,7 +312,7 @@ export const canEquip = (it, path) => {
 };
 export function makeWeapon(kind, il, opts = {}) {
   const w = WEAPONS[kind];
-  const roll = opts.roll ?? rand(0.9, 1.18);
+  const roll = opts.roll ?? rand(0.9, LOOT_CAP.il ? LOOT_CAP.roll : 1.18);
   const name = opts.name || `${pick(ADJ)} ${MAT(il)} ${pick(w.nouns)}`;
   const it = { id: nextId(), kind, il, gems: Array(w.sockets).fill(null), name };
   if (isPassive(kind)) it.power = Math.max(1, Math.round((8 + 3 * il) * roll));
@@ -314,15 +320,16 @@ export function makeWeapon(kind, il, opts = {}) {
   return it;
 }
 export function makeArmor(il, opts = {}) {
-  const roll = opts.roll ?? rand(0.9, 1.18);
+  const roll = opts.roll ?? rand(0.9, LOOT_CAP.il ? LOOT_CAP.roll : 1.18);
   const armor = Math.max(1, Math.round(12 * scaleFor(il) * roll));
   const noun = pick(['Mail', 'Cuirass', 'Plate', 'Hauberk', 'Brigandine']);
   return { id: nextId(), kind: 'armor', il, armor, gems: [null, null, null], name: opts.name || `${pick(ADJ)} ${MAT(il)} ${noun}` };
 }
 export function makeJewel(kind, il, school) {
+  const hi = LOOT_CAP.il ? LOOT_CAP.jewel : 1.15;
   const power = kind === 'ring'
-    ? Math.round((6 + 2.5 * il) * rand(0.85, 1.15))
-    : Math.round((10 + 4 * il) * rand(0.85, 1.15));
+    ? Math.round((6 + 2.5 * il) * rand(0.85, hi))
+    : Math.round((10 + 4 * il) * rand(0.85, hi));
   return { id: nextId(), kind, il, school, power, name: `${kind === 'ring' ? 'Ring' : 'Amulet'} of ${SCHOOL_NAME[school]}` };
 }
 export function makeGem(il, forceTier) {
@@ -330,6 +337,7 @@ export function makeGem(il, forceTier) {
   if (t > 1 && Math.random() < 0.3) t--;
   // harder tiers: a Perfect drop deep enough can be a Seraphic gem instead
   if (t === 3 && il - ilShift() >= 5 && Math.random() < RUN.diff.seraphic) t = 4;
+  if (LOOT_CAP.il) t = Math.max(1, dropTierFor(il) - 1); // reset depth: never its best gems
   if (forceTier) t = forceTier;
   const gem = pick(Object.keys(GEMS));
   return { id: nextId(), kind: 'gem', gem, t, il, name: `${GEM_TIERS[t - 1]} ${GEMS[gem].name}` };
@@ -341,6 +349,7 @@ export function makeLegendaryGem(il, t) {
     name: `Legendary ${GEM_TIERS[t - 1]} ${GEMS[gem].name}-${GEMS[gem2].name}` };
 }
 export function rollLoot(il, path) {
+  if (LOOT_CAP.il) il = Math.min(il, LOOT_CAP.il);
   const r = Math.random();
   const school = () => (Math.random() < 0.55 ? path : pick(['sword', 'bow', 'magic']));
   const yours = [...SLOT_KINDS.main[path], ...SLOT_KINDS.off[path]];

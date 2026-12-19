@@ -8,7 +8,7 @@
 // Only the bad-luck protection touches what drops; everything else is presentation.
 import * as THREE from 'three';
 import { G } from './state.js';
-import { LUCK, GEMS, PATHS, rand, pick, lootLevel, rollLoot, makeWeapon, makeArmor, makeJewel, SLOT_KINDS } from './data.js';
+import { LUCK, GEMS, PATHS, rand, pick, lootLevel, rollLoot, makeWeapon, makeArmor, makeJewel, SLOT_KINDS, LOOT_CAP } from './data.js';
 import { isUpgrade, compareItem, deltaLine } from './inventory.js';
 import { sfx } from './audio.js';
 import { toast } from './ui.js';
@@ -154,12 +154,14 @@ export function luckChance() {
 // Forge an item that is a real upgrade for this hero, if one can exist at (or one above) this item level.
 function forgeUpgrade(il, path) {
   const slots = ['main', 'off', 'armor', 'ring', 'amulet'].sort(() => Math.random() - 0.5);
-  for (const lvl of [il, il + 1]) {
+  // a reset depth (LOOT_CAP) forges at its own level only and below the top rolls
+  const hi = LOOT_CAP.il ? LOOT_CAP.roll : 1.18;
+  for (const lvl of LOOT_CAP.il ? [il] : [il, il + 1]) {
     for (const slot of slots) {
       for (let tries = 0; tries < 5; tries++) {
         let it;
-        if (slot === 'main' || slot === 'off') it = makeWeapon(pick(SLOT_KINDS[slot][path]), lvl, { roll: rand(1.04, 1.18) });
-        else if (slot === 'armor') it = makeArmor(lvl, { roll: rand(1.04, 1.18) });
+        if (slot === 'main' || slot === 'off') it = makeWeapon(pick(SLOT_KINDS[slot][path]), lvl, { roll: rand(1.04, hi) });
+        else if (slot === 'armor') it = makeArmor(lvl, { roll: rand(1.04, hi) });
         else it = makeJewel(slot, lvl, path);
         if (isClassUpgrade(it)) return it;
       }

@@ -5,7 +5,8 @@ import { G } from './state.js';
 import { openCompendium, handleCompendiumInput, initCompendium } from './compendium.js';
 import { animateBleed } from './bleed.js';
 import { initBackdrop, resizeBackdrop, updateBackdrop, forceShadow } from './backdrop.js';
-import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN, LEVEL_CHOICES, makeWeapon, makeArmor, makeJewel, makeGem, makeLegendaryGem, DIFFICULTIES, RUN, unlockedTier, unlockTier, lootLevel, HERO_ORDER, heroName } from './data.js';
+import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN, LEVEL_CHOICES, makeWeapon, makeArmor, makeJewel, makeGem, makeLegendaryGem, DIFFICULTIES, RUN, unlockedTier, unlockTier, lootLevel, HERO_ORDER, heroName, LOOT_CAP } from './data.js';
+import { STAIRS } from './stairs.js';
 import { generate, buildLevel, computeFlow, roomAt, W, H, makeCrate, makeBarrel } from './dungeon.js';
 import { forgetSurface } from './textures.js';
 import { updateBranches } from './branches.js';
@@ -31,7 +32,7 @@ import { generateTown, buildTown, townArrival, makeTownPortal, useFountain, foun
 import { rollModifiers, populateModifiers, applyModifierEnv, updateModifiers, modSummary, modDescriptions, setModifiers } from './modifiers.js';
 import { applyCameraFeel, updateSplats, PREFS, cycleShakePref } from './juice.js';
 import { luckState } from './upgrades.js';
-import { newSeed, seedRandom, unseedRandom, tagLevel, saveNow, tickSave, clearSave, suspendSave, loadSave, restorePlayer, restoreDepth, restoreRun } from './save.js';
+import { newSeed, seedRandom, unseedRandom, tagLevel, saveNow, tickSave, clearSave, suspendSave, loadSave, restorePlayer, restoreDepth, restoreRun, depthRecord } from './save.js';
 import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioState, VOL, setVol, MUSIC_TRACKS, currentTrack, trackPos } from './audio.js';
 import {
   updateHud, updateNums, clearNums, toast, showBanner, setLevelLabel, updateGlyphs, updateMinimap,
@@ -176,7 +177,7 @@ function ascend() {
   if (G.zone === 'town') { disposeLevel(); G.levelGroup = null; G.built = null; }
   G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
   clearRecap(); G.run = { kills: 0, startTime: performance.now(), dust: G.run.dust ?? 0 };
-  G.deepest = 1; G.fountainUsed = new Set();
+  G.deepest = 1; G.fountainUsed = new Set(); G.depths = {};
   $('hud').classList.add('show');
   loadLevel(1);
   G.mode = 'play'; saveNow();
@@ -195,7 +196,7 @@ function startRun(path, hero = null) {
   if (G.zone === 'town') { disposeLevel(); G.levelGroup = null; G.built = null; }
   G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
   clearRecap(); G.run = { kills: 0, startTime: performance.now(), dust: 0 };
-  G.deepest = 1; G.fountainUsed = new Set();
+  G.deepest = 1; G.fountainUsed = new Set(); G.depths = {};
   heroHud(p);
   loadLevel(1);
   G.mode = 'play';
@@ -222,16 +223,17 @@ function resumeRun() {
     G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
     clearRecap(); G.run = { kills: 0, startTime: performance.now(), dust: 0 };
     G.deepest = s.deepest || s.level; G.fountainUsed = new Set(s.fountain || []);
+    G.depths = s.depths && typeof s.depths === 'object' ? s.depths : {};
     heroHud(p);
-    loadLevel(s.level, s.seed);
+    loadLevel(s.level, s.seed, { reset: !!s.reset, revisit: true });
     const exact = restoreDepth(s);
     restoreRun(s, exact);
     G.deepest = Math.max(G.deepest, s.deepest || 1);
     if (exact) {
       if (Array.isArray(s.mods)) { setModifiers(s.mods); applyLighting(G.biome); }
-      if (s.portal) { p.pos.set(s.portal.x, 0, s.portal.z); openPortalHere(); }
+      if (s.portal) openPortalAt(s.portal.x, s.portal.z);
       if (walkable(s.player.x, s.player.z)) placePlayer(s.player.x, s.player.z);
-      else { const st = G.map.rooms[G.map.start]; placePlayer(Math.floor(st.cx), Math.floor(st.cy)); }
+      else placeAtEntrance();
       G.portalArmed = false;
       if (s.inTown && G.portal) enterTown();
     }
@@ -337,12 +339,16 @@ function zoneTravel(fn) {
   $('fade').classList.add('on');
   setTimeout(() => { fn(); $('fade').classList.remove('on'); G.mode = 'play'; saveNow(); }, 650);
 }
+// the town portal of this depth at a spot (also used to put a saved one back)
+function openPortalAt(x, z) {
+  if (G.portal) G.levelGroup.remove(G.portal.mesh);
+  const m = makeTownPortal(); m.position.set(x, 0, z);
+  G.levelGroup.add(m); G.built.decor.push(m);
+  G.portal = { x, z, mesh: m, level: G.level };
+}
 function openPortalHere() {
   const p = G.player;
-  if (G.portal) G.levelGroup.remove(G.portal.mesh);
-  const m = makeTownPortal(); m.position.set(p.pos.x, 0, p.pos.z);
-  G.levelGroup.add(m); G.built.decor.push(m);
-  G.portal = { x: p.pos.x, z: p.pos.z, mesh: m, level: G.level };
+  openPortalAt(p.pos.x, p.pos.z);
   FX.rise(p.pos.x, p.pos.z, [0x6ab8ff, 0xffffff, 0xb8e0ff], 30, 1.2);
   spawnParticles(p.pos.x, 1.2, p.pos.z, 1, 0x6ab8ff, { tex: 'flare', speed: 0, up: 0, life: 0.5, size: 1.2, spread: 0 });
   spawnParticles(p.pos.x, 0.06, p.pos.z, 1, 0x6ab8ff, { tex: 'rune', speed: 0, up: 0, life: 1.0, size: 1.6, spread: 0 });
@@ -404,16 +410,20 @@ function townInteract() {
 const diffTag = () => (RUN.tier ? ` · ${RUN.diff.name}` : '');
 const levelLabel = () => `Depth ${G.level} · ${G.map.isBoss ? 'The Archon’s Sanctum' : G.biome.title}${diffTag()}`;
 
-function loadLevel(L, seed = newSeed()) {
+// opts.revisit: the hero has been on this depth before (no first-visit hints);
+// opts.reset: the depth was forgotten and rebuilt (no top-end loot there, see LOOT_CAP and ADR 0012)
+function loadLevel(L, seed = newSeed(), opts = {}) {
   if (G.zone === 'town') {
     // leaving the town for a different depth: drop the town (it is rebuilt on the next visit)
     disposeLevel(); G.levelGroup = null; G.built = null;
     G.zone = 'dungeon';
   }
   disposeZone(G.dungeonStash); G.dungeonStash = null; G.townStash = null;
-  G.portal = null; G.channel = null;
+  G.portal = null; G.channel = null; G.stairWalk = null; G.stairsArmed = false;
   disposeLevel();
   G.deepest = Math.max(G.deepest || 1, L);
+  G.depthReset = !!opts.reset;
+  LOOT_CAP.il = G.depthReset ? lootLevel(L) : 0;
   // the depth is built from a seed, so a saved run can rebuild it exactly (save.js)
   G.levelSeed = seed; seedRandom(seed);
   const map = generate(L);
@@ -430,10 +440,11 @@ function loadLevel(L, seed = newSeed()) {
   const b = G.biome;
   G._corrK = 0;
   applyLighting(b);
-  // player
+  // player: at the foot of the stairs up (or the start room's centre on depth 1)
   const st = map.rooms[map.start];
   const p = G.player;
-  p.pos.set(Math.floor(st.cx), 0, Math.floor(st.cy));
+  if (map.stairsUp) p.pos.set(map.stairsUp.arrive.x, 0, map.stairsUp.arrive.z);
+  else p.pos.set(Math.floor(st.cx), 0, Math.floor(st.cy));
   p.dodgeT = 0; p.atkT = 0; p.kbx = p.kbz = 0; p.iframes = 1.0;
   camTarget.copy(p.pos);
   if (b.id === 'heaven') st.cleanseT = 99;
@@ -451,23 +462,135 @@ function loadLevel(L, seed = newSeed()) {
   setLevelLabel(levelLabel());
   const omens = modSummary();
   showBanner(name, (L === MAX_LEVEL ? `Depth ${L} — the final trial` : `Depth ${L} of ${MAX_LEVEL}`) + diffTag() + (omens ? `  ·  ${omens}` : ''));
-  modDescriptions().forEach((m, i) => setTimeout(() => toast(m.text, m.kind === 'boon' ? 'gold' : 'warn'), 3400 + i * 900));
-  if (L === 1) setTimeout(() => toast('Find the Keybearer, take the key, open the sealed gate.'), 1800);
-  if (b.id === 'heaven' && L === 7) setTimeout(() => toast('Heaven lies corrupted. Clear each hall to cleanse it.', 'gold'), 1800);
+  if (!opts.revisit) {
+    modDescriptions().forEach((m, i) => setTimeout(() => toast(m.text, m.kind === 'boon' ? 'gold' : 'warn'), 3400 + i * 900));
+    if (L === 1) setTimeout(() => toast('Find the Keybearer, take the key, open the sealed gate.'), 1800);
+    if (b.id === 'heaven' && L === 7) setTimeout(() => toast('Heaven lies corrupted. Clear each hall to cleanse it.', 'gold'), 1800);
+  }
   updateMinimap(0, true);
   updateHud();
   saveNow();
 }
 
-function nextLevel() {
+// ---------------------------------------------------------------- stairs between depths (stairs.js, ADR 0012)
+// dir +1 = down, -1 = up. With stairs the hero walks the steps while the screen fades; a portal (heaven) just fades.
+function takeStairs(dir) {
   if (G.mode !== 'play') return;
-  G.mode = 'transition'; sfx('stairs');
+  G.mode = 'transition'; sfx('stairs'); G.channel = null;
+  const p = G.player, s = dir > 0 ? G.map.stairsDown : G.map.stairsUp;
+  if (s) G.stairWalk = { dir, t: 0, x0: p.pos.x, z0: p.pos.z, x1: s.x, z1: s.z - 2.1 };
   $('fade').classList.add('on');
   setTimeout(() => {
-    loadLevel(G.level + 1);
+    G.stairWalk = null;
+    G.player.model.group.position.y = 0;
+    goToDepth(G.level + dir, dir);
     $('fade').classList.remove('on');
     G.mode = 'play';
-  }, 650);
+    saveNow();
+  }, s ? STAIRS.walk * 1000 : 650);
+}
+// the walk down (or up) the steps while the screen fades
+function updateStairWalk(dt) {
+  const w = G.stairWalk, p = G.player; if (!w || !p) return;
+  w.t += dt;
+  const k = Math.min(1, w.t / STAIRS.walk), e = k * k * (3 - 2 * k);
+  // first line up with the middle of the flight, then walk it
+  const x = w.x0 + (w.x1 - w.x0) * Math.min(1, e * 2), z = w.z0 + (w.z1 - w.z0) * e;
+  p.pos.x = x; p.pos.z = z;
+  p.face = Math.PI; p.walkT = (p.walkT || 0) + dt * 11;
+  const m = p.model;
+  m.group.position.set(x, w.dir > 0 ? STAIRS.dropTo * e : STAIRS.riseTo * e, z);
+  m.group.rotation.y = p.face;
+  m.body.position.y = Math.abs(Math.sin(p.walkT)) * 0.08;
+}
+// Leave the current depth for depth L. The depth left behind is kept as a record (save.js depthRecord) and
+// walking back finds it as it was. Going down forgets every depth two or more above the new one: walking back
+// there finds it rebuilt, with fresh foes and no top-end loot (Chris, 2026-12-19: no farming the upper depths).
+function goToDepth(L, dir) {
+  const here = depthRecord();
+  if (here) G.depths[G.level] = here;
+  if (dir > 0) for (const k of Object.keys(G.depths)) if (+k <= L - 2) G.depths[k] = { forgotten: true };
+  const rec = G.depths[L]; delete G.depths[L];
+  const eliteTotal = G.run.eliteTotal;
+  if (rec && rec.seed !== undefined) {
+    loadLevel(L, rec.seed, { revisit: true, reset: !!rec.reset });
+    const exact = restoreDepth(rec);
+    if (exact) {
+      if (Array.isArray(rec.mods)) { setModifiers(rec.mods); applyLighting(G.biome); }
+      if (rec.portal) openPortalAt(rec.portal.x, rec.portal.z);
+    }
+    G.run.eliteTotal = eliteTotal; // its named elites were counted on the first visit
+  } else if (rec?.forgotten) {
+    loadLevel(L, newSeed(), { revisit: true, reset: true });
+    G.run.eliteTotal = eliteTotal;
+    setTimeout(() => toast('This depth has shifted since you left it. Its foes have returned, its finest treasures have not.', 'warn'), 1500);
+  } else loadLevel(L);
+  if (dir < 0) arriveFromBelow();
+  G.stairsArmed = false;
+  updateMinimap(0, true); updateHud();
+}
+// coming up from below: the hero stands at the foot of the way down, and that way stays open
+function arriveFromBelow() {
+  const map = G.map, r = map.rooms[map.stairs];
+  if (!r.cleared) {
+    // a rebuilt depth: its guardians never saw the hero come up behind them
+    for (let i = G.enemies.length - 1; i >= 0; i--) {
+      const e = G.enemies[i];
+      if (e.room !== r.id || e.isBoss) continue;
+      e.dead = true; G.levelGroup.remove(e.model.group); if (e.bar) G.levelGroup.remove(e.bar);
+      G.enemies.splice(i, 1);
+    }
+    r.enemies = []; r.cleared = true; r.visited = true;
+  }
+  if (!map.doorsOpen) { map.doorsOpen = true; for (const d of G.doors) { d.open = 1; d.group.position.y = -1.6; } }
+  const sd = map.stairsDown, sp = G.built.stairsPos;
+  if (sd) placePlayer(sd.arrive.x, sd.arrive.z);
+  else if (sp) placePlayer(sp.x, sp.z + 1.8);
+  G.portalArmed = false;
+}
+// the depth's entrance: the foot of the stairs up, or the start room's centre
+function placeAtEntrance() {
+  const up = G.map.stairsUp, st = G.map.rooms[G.map.start];
+  if (up) placePlayer(up.arrive.x, up.arrive.z); else placePlayer(Math.floor(st.cx), Math.floor(st.cy));
+}
+// standing on the entry row of a staircase, inside its width
+const onStairs = (p, s) => !!s && Math.abs(p.pos.x - s.x) < 0.95 && p.pos.z < s.z + 0.3 && p.pos.z > s.z - 0.9;
+function updateStairs(dt) {
+  const map = G.map, p = G.player;
+  if (map.isTown || p.dead) return;
+  // the hero has to step away from the stairs they arrived by before any stairs take them again
+  if (!G.stairsArmed) {
+    const near = (s) => s && Math.hypot(p.pos.x - s.x, p.pos.z - s.z) < 1.9;
+    const sp = G.built.stairsPos;
+    if (!near(map.stairsUp) && !near(map.stairsDown) && !(sp && Math.hypot(p.pos.x - sp.x, p.pos.z - sp.z) < 1.9)) G.stairsArmed = true;
+  }
+  // down (or the portal into heaven)
+  if (!map.isBoss) {
+    const sp = G.built.stairsPos, sd = map.stairsDown;
+    const d = Math.hypot(p.pos.x - sp.x, p.pos.z - sp.z);
+    const sealed = !map.rooms[map.stairs].cleared;
+    if (sealed && d < 1.6) {
+      if (!G._sealWarned) { G._sealWarned = true; toast('The way is sealed. Defeat the crowned guardians of this hall.', 'warn'); sfx('menu'); }
+    } else if (d > 2.5) G._sealWarned = false;
+    if (!sealed && G.stairsArmed && (sd ? onStairs(p, sd) : d < 0.9)) takeStairs(1);
+    // the grate over the shaft drops into the dark once the guardians are dead
+    const grate = G.built.stairsDown?.userData.grate;
+    if (grate && grate.visible) {
+      if (!sealed) {
+        grate.userData.k = (grate.userData.k ?? 0) + dt;
+        const k = grate.userData.k;
+        grate.position.y = -k * k * 6; grate.rotation.x = k * 0.5;
+        if (k > 0.7) grate.visible = false;
+        if (!grate.userData.rang) { grate.userData.rang = true; sfx('door'); }
+      }
+    }
+  }
+  // up
+  if (map.stairsUp && G.stairsArmed && onStairs(p, map.stairsUp)) {
+    if (G.bossActive) {
+      if (!G._upWarned) { G._upWarned = true; toast('The Archon’s power seals this place', 'warn'); sfx('menu'); }
+    } else takeStairs(-1);
+  } else G._upWarned = false;
 }
 
 // ---------------------------------------------------------------- atmosphere / corruption
@@ -632,17 +755,9 @@ function updatePlay(dt) {
   updateModifiers(gdt);
   updateMinimap(dt);
   updateWisp(gdt);
-  // stairs
+  // stairs up and down
   const map = G.map;
-  if (!map.isBoss && !map.isTown && !p.dead) {
-    const sp = G.built.stairsPos;
-    const d = Math.hypot(p.pos.x - sp.x, p.pos.z - sp.z);
-    const sealed = !map.rooms[map.stairs].cleared;
-    if (sealed && d < 1.6) {
-      if (!G._sealWarned) { G._sealWarned = true; toast('The way is sealed. Defeat the crowned guardians of this hall.', 'warn'); sfx('menu'); }
-    } else if (d > 2.5) G._sealWarned = false;
-    if (!sealed && d < 0.9) nextLevel();
-  }
+  updateStairs(gdt);
   // pending level-up: pause for the choice
   if (p.levelUps > 0 && !p.dead && G.mode === 'play') { openLevelUp(); return; }
   // death / victory
@@ -662,6 +777,7 @@ function updatePlay(dt) {
 function updateVisuals(dt) {
   const p = G.player;
   updateParticles(G.mode === 'play' || G.mode === 'transition' ? dt : 0);
+  updateStairWalk(dt);
   updateFlashes(dt);
   updateSplats(G.mode === 'play' ? dt : 0);
   // camera follow with slight look-ahead
@@ -691,6 +807,7 @@ function updateVisuals(dt) {
     }
     if (f && !f.userData.shaderFire) { const s = 1 + Math.sin(t * 13 + d.position.x * 3) * 0.12 + Math.sin(t * 7.3 + d.position.z) * 0.08; f.scale.y = (f.userData.sy ??= f.scale.y) * s; }
     if (d.userData.glow) d.userData.glow.material.opacity = 0.5 + Math.sin(t * 3) * 0.3;
+    if (d.userData.glow2) d.userData.glow2.material.opacity = 0.5 + Math.sin(t * 3 + 1.2) * 0.3;
     if (d.userData.ring) d.userData.ring.rotation.z = t * 0.8;
     if (d.userData.shaft) animateBleed(d, t);
     if (d.userData.anim) d.userData.anim(t);
@@ -817,7 +934,13 @@ addEventListener('click', (e) => {
 // ---------------------------------------------------------------- debug hooks (for testing)
 window.__dbg = {
   wisp: (go) => (go ? callWisp() : wispInfo()),
-  next: () => nextLevel(),
+  next: () => goToDepth(G.level + 1, 1),
+  // the stairs: walk onto them (`down`/`up`), or teleport next to them with `to`
+  down: () => { G.stairsArmed = true; takeStairs(1); },
+  up: () => { if (G.level > 1) { G.stairsArmed = true; takeStairs(-1); } },
+  toStairs: (which = 'down') => { const s = which === 'up' ? G.map.stairsUp : G.map.stairsDown; if (s) placePlayer(s.arrive.x, s.arrive.z); return s; },
+  depths: () => G.depths,
+  get G() { return G; },
   key: () => { G.keyHeld = true; },
   god: () => { G.player.stats.maxHp = 99999; G.player.hp = 99999; },
   killRoom: () => { for (const e of [...G.enemies]) if (!e.dead && !e.isBoss) damageEnemy(e, 99999, 'myth'); },

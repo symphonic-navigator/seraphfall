@@ -6,7 +6,7 @@ import {
   makeWeapon, makeArmor, makeJewel, rollLoot, scaleFor, ITEM_COLOR, biomeFor, foeBiomeFor, MAX_LEVEL, RUN, lootLevel, gemPower, gemParts,
   WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, ARCHON_LAST_WORDS, relicLevel, DIFFICULTIES, bowSlot, isPassive, isRanged, threat,
 } from './data.js';
-import { moveCircle, walkable, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, W, H, T } from './dungeon.js';
+import { moveCircle, walkable, passable, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, W, H, T } from './dungeon.js';
 import { GEO, part, toonC, basicC, spawnParticles, addTelegraph, flashRing, slashArc, FX } from './gfx.js';
 import { placeTrap } from './trap.js';
 import { makeHero, makeEnemyModel, makeKeyMesh, makeCrown, CROWN_AT } from './models.js';
@@ -972,7 +972,7 @@ export function updateProjs(dt) {
     }
     const nx = pr.mesh.position.x + pr.vx * dt, nz = pr.mesh.position.z + pr.vz * dt;
     let dead = pr.life <= 0;
-    if (!walkable(nx, nz) && pr.kind !== 'wave') {
+    if (!passable(nx, nz) && pr.kind !== 'wave') {
       dead = true;
       if (pr.kind === 'arrow') sfx('arrowHit');
       if (pr.owner === 'p' && pr.kind !== 'burst') hitCracksAt(nx, nz, 0.1, 1);
