@@ -310,7 +310,7 @@ export function setupFight(spec, keepSeed = false) {
 let F = null; // the fight in progress (or the last one)
 export const currentFight = () => F;
 
-function heroSheet(p) {
+export function heroSheet(p) {
   const s = p.stats;
   return {
     path: p.path, hero: p.hero, lvl: p.lvl, picks: { ...p.picks }, maxHp: s.maxHp, maxMana: s.maxMana, hp: Math.round(p.hp), mana: Math.round(p.mana),

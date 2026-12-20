@@ -41,6 +41,7 @@ import { initLab, openLab, labTick, showRunExperiment } from './labui.js';
 import { setRunExperiment, runExperiment, experimentSummary } from './tuning.js';
 import { listLib, getLib } from './lab.js';
 import { DEV, initDevToggle } from './dev.js';
+import { initFightRec, tickFightRec, recOn, setRec, download as downloadFights } from './fightrec.js';
 import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioState, VOL, setVol, MUSIC_TRACKS, currentTrack, trackPos, nearSeam } from './audio.js';
 import { updateMassacre, endMassacre, resetMassacre } from './massacre.js';
 import {
@@ -80,6 +81,7 @@ function init() {
   initWeather(scene); // the town's day-night cycle and weather (weather.js)
   initWisp(scene); // the guiding wisp that shows the way to the current objective (wisp.js)
   initPerf(); // F3: FPS overlay, F4: shadows on/off (perf.js)
+  initFightRec(); // F6: fight recorder for Claude (fightrec.js, ADR 0048)
 
   initParticles(scene);
   initAudio();
@@ -818,6 +820,7 @@ function updatePlay(dt) {
   updateTelegraphs(gdt);
   updateCorruption(gdt);
   updateModifiers(gdt);
+  tickFightRec(gdt); // dev mode: record fights for Claude (fightrec.js)
   updateMinimap(dt);
   updateWisp(gdt);
   // stairs up and down
@@ -961,6 +964,8 @@ const DBG_ROWS = [
   { label: () => 'Give 500 magic dust', run: () => { G.run.dust += 500; toast('+500 magic dust', 'gold'); } },
   { label: () => 'Open a town portal here', run: () => { closeDebug(); if (!G.map.isTown) { openPortalHere(); zoneTravel(enterTown); } } },
   { label: () => 'Reroll level omens', run: () => { rollModifiers(G.level, G.map.isBoss); applyLighting(G.biome); toast(modSummary() || 'No omens', 'gold'); } },
+  { label: () => `Fight recorder for Claude: ${recOn() ? 'ON' : 'off'}  (F6)`, run: () => setRec(!recOn()) },
+  { label: () => 'Download the last recorded fight (.json)', run: () => downloadFights() },
   { label: () => `FPS counter: ${perfOverlayOn() ? 'ON' : 'off'}  (F3)`, run: () => setPerfOverlay(!perfOverlayOn()) },
   { label: () => `Shadows: ${G.renderer.shadowMap.enabled ? 'ON' : 'off'}  (F4)`, run: () => toggleShadows() },
   { label: () => `Town time  ◀ ${timeLabel()} ▶  (3 h steps)`, run: () => setTimeOfDay(skyInfo().tod + 0.125), lr: 'tod' },
