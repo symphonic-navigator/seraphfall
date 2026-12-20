@@ -1,0 +1,131 @@
+#!/usr/bin/env node
+// Smoke test: Depth Trials (ADR 0059). Starts depth 3 as a Hunter trial with the default set, checks the hero's kit,
+// the foe life / damage multipliers (live rescaling, elites apart from normal foes), that a replay keeps the layout,
+// that the stairs end the trial as "cleared" and a death as "died" without touching the save slots, and that the
+// default sets build for every depth.   node tools/regress/depth-trials.mjs [shot_dir]   (needs playwright)
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = process.env.ROOT || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const shots = process.argv[2];
+const { chromium } = createRequire(import.meta.url)('playwright');
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.glb': 'model/gltf-binary', '.mp3': 'audio/mpeg' };
+const server = createServer(async (req, res) => {
+  const p = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/\/$/, '/index.html'));
+  let body;
+  try { body = await readFile(p); } catch { res.writeHead(404); res.end(); return; }
+  res.writeHead(200, { 'content-type': types[path.extname(p)] || 'application/octet-stream' }); res.end(body);
+}).listen(0);
+const url = `http://localhost:${server.address().port}/`;
+
+const browser = await chromium.launch({ args: ['--use-gl=swiftshader'] });
+let fail = 0;
+const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fail++; };
+try {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const errors = [];
+  page.on('pageerror', (e) => { errors.push(e.message); console.log('pageerror', e.message); });
+  await page.goto(url + '?dev=1&wisp=off');
+  await page.waitForFunction(() => window.__G && window.__trial && window.__G.mode === 'title', null, { timeout: 90000 });
+  // a run in slot 1 that must survive the trial
+  await page.evaluate(() => localStorage.setItem('seraphfall.slot.1', JSON.stringify({ marker: 'keep-me' })));
+  // the setup screen opens and renders
+  await page.evaluate(() => window.__trial.open());
+  const setupText = await page.evaluate(() => document.getElementById('trial').innerText);
+  check(/Depth Trials/.test(setupText) && /Multipliers/.test(setupText) && /Tuning table/.test(setupText), 'setup screen renders');
+  if (shots) await page.screenshot({ path: `${shots}/trial-setup.png` });
+  // default sets for every depth and tier build
+  const sets = await page.evaluate(() => [0, 1, 2].flatMap((t) => [1, 2, 3, 4, 5, 6, 7, 8].map((d) => { const c = window.__trial.defaultSet('bow', d, t); return { t, d, lvl: c.lvl, il: c.gear.main?.il ?? 0, gems: (c.gear.main?.gems || []).map((g) => `${g.c}${g.t}`).join(','), armor: (c.gear.armor?.gems || []).map((g) => `${g.c}${g.t}`).join(',') }; })));
+  check(sets.length === 24 && sets.every((s) => s.lvl >= 1), 'default sets build for every depth and tier');
+  console.log('     Normal sets:', sets.filter((s) => s.t === 0).map((s) => `D${s.d} L${s.lvl} il${s.il} w[${s.gems}] a[${s.armor}]`).join(' | '));
+  // start depth 3, Hunter, default set
+  await page.evaluate(() => { window.__trial.setMults(0, 3, { nd: 1, nh: 1, ed: 1, eh: 1 }); window.__trial.start({ path: 'bow', hero: 'archer', tier: 0, depth: 3, set: 'default' }); });
+  await page.waitForFunction(() => window.__G.mode === 'play' && window.__G.level === 3 && window.__G.trial, null, { timeout: 30000 });
+  await page.waitForTimeout(500);
+  const a = await page.evaluate(() => {
+    const G = window.__G, p = G.player;
+    return { lvl: p.lvl, il: p.eq.main.il, kind: p.eq.main.kind, ring2: !!p.eq.ring2, seed: G.levelSeed, foes: G.enemies.filter((e) => !e.dead).map((e) => ({ hp: e.maxHp, el: !!(e.named || e.elite || e.keybearer || e.guardian || e.uber) })), badge: document.getElementById('trialBadge').classList.contains('show') };
+  });
+  check(a.lvl === 2 && a.il === 2 && a.kind === 'bow', `hero carries the depth-3 default set (level ${a.lvl}, il ${a.il}, ${a.kind})`);
+  check(a.badge, 'trial badge shows');
+  // life multipliers: normal x2, elites x3, rescaled live
+  await page.evaluate(() => window.__trial.setMults(0, 3, { nd: 1, nh: 2, ed: 1, eh: 3 }));
+  await page.waitForTimeout(400);
+  const b = await page.evaluate(() => window.__G.enemies.filter((e) => !e.dead).map((e) => e.maxHp));
+  const ratios = b.map((hp, i) => hp / a.foes[i].hp);
+  const okN = a.foes.every((f, i) => Math.abs(ratios[i] - (f.el ? 3 : 2)) < 0.05);
+  check(okN && a.foes.some((f) => f.el), `foe life rescaled live: normal x2, elites x3 (${a.foes.length} foes, ${a.foes.filter((f) => f.el).length} elites)`);
+  // damage multiplier: a normal foe's hit x1.5 vs x1
+  const dmg = await page.evaluate(async () => {
+    const G = window.__G, ent = await import('./js/entities.js'), recap = await import('./js/recap.js');
+    const e = G.enemies.find((x) => !x.dead && !(x.named || x.elite || x.keybearer || x.guardian || x.uber));
+    const hit = () => { const p = G.player; p.iframes = 0; p.hp = p.stats.maxHp; ent.damagePlayer(40, undefined, undefined, recap.foeSrc(e, 'Test')); return p.stats.maxHp - p.hp; };
+    const d1 = hit();
+    window.__trial.setMults(0, 3, { nd: 1.5, nh: 2, ed: 1, eh: 3 });
+    const d2 = hit();
+    return { d1, d2 };
+  });
+  check(dmg.d2 > dmg.d1 * 1.35 && dmg.d2 < dmg.d1 * 1.65, `normal foe damage x1.5 (${dmg.d1} -> ${dmg.d2})`);
+  // the stairs end the trial as cleared
+  await page.evaluate(() => { const G = window.__G; G.player.hp = G.player.stats.maxHp; window.__dbg.down(); });
+  await page.waitForFunction(() => window.__G.mode === 'trial', null, { timeout: 5000 }).catch(() => {});
+  const c = await page.evaluate(() => ({ mode: window.__G.mode, res: window.__trial.results().at(-1), text: document.getElementById('trial').innerText }));
+  check(c.mode === 'trial' && c.res?.outcome === 'cleared' && c.res.depth === 3 && /cleared/.test(c.text), 'stairs down end the trial as cleared');
+  check(c.res?.mults?.nd === 1.5 && c.res?.mults?.eh === 3, 'result carries the multipliers');
+  if (shots) await page.screenshot({ path: `${shots}/trial-cleared.png` });
+  // replay: same layout
+  await page.evaluate(() => window.__trial.replay(false));
+  await page.waitForFunction(() => window.__G.mode === 'play' && window.__G.level === 3, null, { timeout: 30000 });
+  const seed2 = await page.evaluate(() => window.__G.levelSeed);
+  check(seed2 === a.seed, 'replay keeps the layout seed');
+  // death ends the trial as died, the slot is untouched
+  await page.evaluate(() => { const p = window.__G.player; p.hp = 0; p.dead = true; p.deadT = 1.7; }); // past the fall (headless frames are slow)
+  await page.waitForFunction(() => window.__G.mode === 'trial', null, { timeout: 20000 }).catch(() => {});
+  const d = await page.evaluate(() => ({ mode: window.__G.mode, res: window.__trial.results().at(-1), slot: localStorage.getItem('seraphfall.slot.1') }));
+  check(d.mode === 'trial' && d.res?.outcome === 'died', `death ends the trial as died (${d.mode}, ${d.res?.outcome})`);
+  check(!!d.slot && JSON.parse(d.slot).marker === 'keep-me', 'the save slot is untouched');
+  // F7 panel during play, multipliers stop after leaving
+  await page.evaluate(() => window.__trial.replay(false));
+  await page.waitForFunction(() => window.__G.mode === 'play', null, { timeout: 30000 });
+  await page.keyboard.press('F7');
+  await page.waitForTimeout(300);
+  const panel = await page.evaluate(() => ({ mode: window.__G.mode, text: document.getElementById('trial').innerText }));
+  check(panel.mode === 'trial' && /Replay depth 3/.test(panel.text), 'F7 opens the trial panel in play');
+  if (shots) await page.screenshot({ path: `${shots}/trial-panel.png` });
+  await page.keyboard.press('F7');
+  await page.waitForTimeout(200);
+  check(await page.evaluate(() => window.__G.mode === 'play'), 'F7 closes it again');
+  // depth 1 fresh hero
+  await page.evaluate(() => window.__trial.start({ path: 'bow', hero: 'ranger', tier: 0, depth: 1, set: 'default' }));
+  await page.waitForFunction(() => window.__G.mode === 'play' && window.__G.level === 1, null, { timeout: 30000 });
+  const f = await page.evaluate(() => ({ lvl: window.__G.player.lvl, name: window.__G.player.eq.main.name, hero: window.__G.player.hero }));
+  check(f.lvl === 1 && /Worn Shortbow/.test(f.name) && f.hero === 'ranger', `depth 1: fresh Ranger with starting gear (${f.name})`);
+  // a reload during a trial starts it again from the depth's start
+  await page.reload();
+  await page.waitForFunction(() => window.__G && window.__G.mode === 'play' && window.__G.trial && window.__G.level === 1, null, { timeout: 90000 }).catch(() => {});
+  check(await page.evaluate(() => !!(window.__G?.trial && window.__G.level === 1 && window.__G.player?.hero === 'ranger')), 'a reload restarts the trial');
+  // a dev run snapshots each new depth; F7 offers to replay it as a trial
+  await page.evaluate(() => { window.__trial.panel(); });
+  await page.evaluate(() => document.querySelector('#trial [data-act="title"]').click());
+  await page.waitForFunction(() => window.__G.mode === 'title' && !window.__G.trial, null, { timeout: 10000 });
+  await page.evaluate(() => { localStorage.removeItem('seraphfall.slot.2'); window.__save.use(2); window.__dbg.run('bow', 'archer'); });
+  await page.waitForFunction(() => window.__G.mode === 'play' && window.__G.player && window.__G.level === 1, null, { timeout: 30000 });
+  await page.waitForTimeout(300);
+  await page.keyboard.press('F7');
+  await page.waitForTimeout(300);
+  const snapTxt = await page.evaluate(() => document.getElementById('trial').innerText);
+  check(/Replay depth 1 as a trial/.test(snapTxt), 'a dev run offers to replay its depth as a trial');
+  await page.evaluate(() => document.querySelector('#trial [data-act="fromsnap"]').click());
+  await page.waitForFunction(() => window.__G.mode === 'play' && window.__G.trial, null, { timeout: 30000 }).catch(() => {});
+  const fs = await page.evaluate(() => ({ trial: !!window.__G.trial, set: window.__trial.state()?.setLabel, slot2: !!localStorage.getItem('seraphfall.slot.2') }));
+  check(fs.trial && /snapshot/i.test(fs.set || ''), `replayed from the snapshot (${fs.set})`);
+  check(fs.slot2, 'the dev run stays saved in its slot');
+  check(errors.length === 0, `no page errors (${errors.length})`);
+} finally {
+  await browser.close(); server.close();
+}
+console.log(fail ? `${fail} check(s) failed` : 'all checks passed');
+process.exit(fail ? 1 : 0);

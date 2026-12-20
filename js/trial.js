@@ -1,0 +1,599 @@
+// Depth Trials (ADR 0059): play one depth for real, as often as it takes, to tune how hard it is.
+//
+// Chris, 2026-12-20: "We tune the game on one class (the Hunter) so that every depth is crisp with the best gear a
+// player could have by the end of the depth before. Start a depth straight away with a gear set, play it, turn four
+// knobs, play it again." A trial is a real run of one depth (real level, real foes, real game code), with:
+//
+//   a hero      path, hero, character level, level-up picks and every piece of gear: the depth's default set
+//               (the best gear realistically reachable by the end of the depth before), a named set (the Balancing
+//               Lab's character library, so the Lab can fight with it too) or a snapshot of a dev run
+//   a depth     1-8 on a difficulty tier, built from a seed that is kept, so a replay meets the same layout, the same
+//               foes in the same places (a new layout is one button away)
+//   four knobs  multipliers on top of the shipped numbers (trialmul.js): damage and life of normal foes, damage and
+//               life of elites + Uber Elites. They are kept per difficulty tier and depth, and can be turned during
+//               the trial (F7): damage applies at once, life rescales every living foe.
+//
+// A trial ends when the hero takes the stairs down (cleared), dies, or beats the Archon. The result (time, damage
+// taken, lowest life, heals, kills, the multipliers, Chris' verdict) is kept in this browser and saved to the
+// artifact database (collection `trials`) for Claude. The multipliers of every depth together are the tuning table
+// that later goes into the game's own numbers.
+//
+// In dev mode every new depth of a normal run is also snapshotted (hero and gear at the depth's start), so a depth
+// that just felt wrong can be replayed as a trial. A trial never touches the save slots; a reload during a trial
+// starts it again from the depth's start.
+import { G } from './state.js';
+import { TM, trialFitHp } from './trialmul.js';
+import {
+  PATHS, HEROES, HERO_ORDER, DIFFICULTIES, RUN, MAX_LEVEL, MAX_GEM_TIER, SLOT_KINDS, GEMS, GEM_TIERS, LEVEL_CHOICES, XP_TABLE, dropTierFor,
+} from './data.js';
+import { characterFromHero, characterKit, defaultCharacter, listLib, getLib, putLib } from './lab.js';
+import { gearSheet, SIM_COLOURS } from './gearsim.js';
+import { computeStats, setHeroWeapons } from './entities.js';
+import { DEV } from './dev.js';
+import { In } from './input.js';
+import { show, toast } from './ui.js';
+import { sfx } from './audio.js';
+
+// ---------------------------------------------------------------- constants
+export const TRIAL = {
+  store: 'seraphfall.trial',     // localStorage: multipliers, setup, seeds, snapshots, results
+  live: 'seraphfall.trial.live', // sessionStorage: a trial is being played in this tab (a reload restarts it)
+  collection: 'trials',          // artifact database collection for results and the tuning table
+  min: 0.25, max: 6,             // multiplier range
+  keepResults: 300,              // results kept in this browser
+  // character level a hero could have by the end of the depth before (index = depth - 1), per difficulty tier;
+  // XP_TABLE's plan: level 2 in depth 3 ... 5 in depth 6 on Normal, 6-7 on Nightmare, 8 on Judgement
+  level: [[1, 1, 2, 3, 4, 5, 5, 5], [5, 5, 6, 6, 6, 7, 7, 7], [7, 7, 7, 7, 8, 8, 8, 8]],
+  roll: 1.12, jewelRoll: 1.1,    // "best realistically": good rolls, not perfect ones (drops roll 0.9-1.18)
+  // level-up picks in order, per path
+  picks: { sword: ['might', 'life', 'armor'], bow: ['might', 'life', 'roll'], magic: ['might', 'mana', 'life'] },
+};
+const KNOB_ROWS = [
+  { k: 'nd', label: 'Normal foes · damage' }, { k: 'nh', label: 'Normal foes · life' },
+  { k: 'ed', label: 'Elites + Uber Elites · damage' }, { k: 'eh', label: 'Elites + Uber Elites · life' },
+];
+const ONE = () => ({ nd: 1, nh: 1, ed: 1, eh: 1 });
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const r2 = (v) => Math.round(v * 100) / 100;
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const $ = (id) => document.getElementById(id);
+const key = (tier, depth) => `${tier}:${depth}`;
+const mulTxt = (m) => `×${m.toFixed(2)}`;
+const pctTxt = (m) => { const p = Math.round((m - 1) * 100); return p === 0 ? '±0 %' : `${p > 0 ? '+' : ''}${p} %`; };
+const fmtTime = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+
+// ---------------------------------------------------------------- store
+let data = null;
+function load() {
+  if (data) return data;
+  try { data = JSON.parse(localStorage.getItem(TRIAL.store) || 'null'); } catch (e) { data = null; }
+  if (!data || typeof data !== 'object') data = {};
+  data.v = 1; data.mults ||= {}; data.seeds ||= {}; data.snaps ||= {}; data.results ||= [];
+  data.setup ||= { path: 'bow', hero: 'archer', tier: 0, depth: 1, set: 'default' };
+  return data;
+}
+function persist() { try { localStorage.setItem(TRIAL.store, JSON.stringify(data)); } catch (e) { console.warn('[trial] not saved', e); } }
+export function multsFor(tier, depth) { return { ...ONE(), ...(load().mults[key(tier, depth)] || {}) }; }
+function setMults(tier, depth, m) {
+  const clean = {};
+  for (const { k } of KNOB_ROWS) clean[k] = Math.min(TRIAL.max, Math.max(TRIAL.min, r2(+m[k] || 1)));
+  load().mults[key(tier, depth)] = clean; persist();
+  if (T && T.tier === tier && T.depth === depth) engage();
+  return clean;
+}
+
+// ---------------------------------------------------------------- the artifact database (as fightrec.js)
+let dbP = null;
+function database() {
+  if (!dbP) dbP = (async () => { try { return (await window.claude?.use?.('db')) || null; } catch (e) { return null; } })();
+  return dbP;
+}
+async function dbSave(id, doc) {
+  const db = await database();
+  if (!db) return false;
+  try { await db.collection(TRIAL.collection).doc(id).set(doc); return true; } catch (e) { console.warn('[trial] db save failed', e); return false; }
+}
+
+// ---------------------------------------------------------------- gear sets
+// the depth's default set: what a hero could carry by the end of the depth before (depth 1: a fresh hero)
+const studyCache = new Map();
+export function defaultSet(path, depth, tier = 0) {
+  const hero = HERO_ORDER.find((h) => HEROES[h].path === path);
+  const lvl = TRIAL.level[tier]?.[depth - 1] ?? 1;
+  const order = TRIAL.picks[path], picks = {};
+  for (let i = 0; i < lvl - 1; i++) picks[order[i % order.length]] = (picks[order[i % order.length]] || 0) + 1;
+  if (depth === 1 && tier === 0) return { path, hero, lvl, picks, life: 1, mana: 1, gear: { ring1: null, ring2: null, amulet: null }, fresh: true, from: 'Fresh hero (depth 1)' };
+  const il = Math.max(1, depth - 1 + Math.round(DIFFICULTIES[tier].il * MAX_LEVEL));
+  const t = Math.min(MAX_GEM_TIER, dropTierFor(il));
+  const ch = defaultCharacter(path);
+  const wr = TRIAL.roll, jr = TRIAL.jewelRoll;
+  ch.lvl = lvl; ch.picks = picks; ch.hero = hero;
+  ch.gear.main = { kind: SLOT_KINDS.main[path][0], il, roll: wr, gems: [] };
+  ch.gear.off = { kind: SLOT_KINDS.off[path][0], il, roll: wr, gems: [] };
+  ch.gear.armor = { il, roll: wr, gems: [] };
+  ch.gear.ring1 = { kind: 'ring', school: path, il, roll: jr };
+  ch.gear.ring2 = depth >= 3 || tier > 0 ? { kind: 'ring', school: path, il, roll: jr } : null;
+  ch.gear.amulet = depth >= 4 || tier > 0 ? { kind: 'amulet', school: path, il, roll: jr } : null;
+  // the best colour per socket group from the gear simulator: weapon and off hand by damage per second, armor by
+  // effective life. The groups depend on each other (blue in the weapon pays most while the mana runs short), so
+  // each group is chosen with the others filled as chosen so far, twice round.
+  const ck = `${path}:${il}:${t}:${lvl}:${tier}`;
+  let best = studyCache.get(ck);
+  if (!best) {
+    best = {};
+    const N = { main: 1, off: 2, armor: 3 };
+    const fillAll = () => { for (const g of Object.keys(N)) ch.gear[g].gems = best[g] ? Array.from({ length: N[g] }, () => ({ c: best[g], t })) : []; };
+    try {
+      for (let pass = 0; pass < 2; pass++) {
+        for (const g of Object.keys(N)) {
+          const by = g === 'armor' ? 'ehp' : 'dps';
+          let top = -Infinity, pickC = best[g];
+          for (const c of SIM_COLOURS) {
+            best[g] = c; fillAll();
+            const v = gearSheet(ch)[by];
+            if (v > top + 1e-6) { top = v; pickC = c; }
+          }
+          best[g] = pickC;
+        }
+      }
+    } catch (e) { console.warn('[trial] gem choice failed', e); }
+    studyCache.set(ck, best);
+  }
+  const fill = (n, c) => (c ? Array.from({ length: n }, () => ({ c, t })) : []);
+  ch.gear.main.gems = fill(1, best.main); ch.gear.off.gems = fill(2, best.off); ch.gear.armor.gems = fill(3, best.armor);
+  ch.from = `Default for depth ${depth}: end of depth ${depth - 1}`;
+  return ch;
+}
+// the sets to choose from for a path / tier / depth: [{ id, label, ch }]
+export function setChoices(path, tier, depth) {
+  const out = [{ id: 'default', label: depth === 1 && tier === 0 ? 'Default: fresh hero' : `Default: best gear by the end of depth ${depth - 1}` }];
+  const snap = load().snaps[`${path}:${tier}:${depth}`];
+  if (snap) out.push({ id: 'snap', label: `Your last dev run: start of depth ${depth} (${new Date(snap.at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })})` });
+  for (const name of listLib('characters')) {
+    const ch = getLib('characters', name);
+    if (ch?.path === path) out.push({ id: `lib:${name}`, label: `Set: ${name}` });
+  }
+  return out;
+}
+function resolveSet(id, path, tier, depth) {
+  if (id === 'snap') { const s = load().snaps[`${path}:${tier}:${depth}`]; if (s) return clone(s.ch); }
+  if (id?.startsWith('lib:')) { const ch = getLib('characters', id.slice(4)); if (ch?.path === path) return ch; }
+  return defaultSet(path, depth, tier);
+}
+
+// a character spec onto the live hero (level, picks, gear, full life and mana)
+export function applyKit(p, ch) {
+  if (!ch.fresh) {
+    const kit = characterKit(ch, p.path, p.eq);
+    p.lvl = kit.lvl; p.picks = kit.picks; Object.assign(p.eq, kit.eq);
+  } else {
+    p.lvl = Math.max(1, ch.lvl | 0 || 1);
+    for (const [k, v] of Object.entries(ch.picks || {})) p.picks[k] = v;
+  }
+  p.xp = XP_TABLE[p.lvl - 1] ?? 0; p.levelUps = 0;
+  p.bag = [];
+  computeStats(); setHeroWeapons();
+  p.hp = p.stats.maxHp; p.mana = p.stats.maxMana;
+}
+
+// ---------------------------------------------------------------- the trial in play
+let host = null;
+let T = null; // { path, hero, tier, depth, seed, setId, setLabel, ch, t0, taken, low, heals, kills0, elites0, healCd, ended }
+export const trialActive = () => !!T;
+export function initTrial(h) {
+  host = h;
+  injectDom();
+  addEventListener('keydown', (e) => {
+    if (e.code !== 'F7' || !DEV) return;
+    e.preventDefault();
+    if (G.mode === 'play' && G.player && G.map && !G.lab) openPanel();
+    else if (G.mode === 'trial' && ui.view === 'run') closePanel();
+  });
+  window.__trial = {
+    state: () => (T ? { ...T, ch: undefined, mults: multsFor(T.tier, T.depth), time: r2(G.time - T.t0) } : null),
+    setup: () => clone(load().setup), mults: multsFor, setMults, table: tuningTable, results: () => clone(load().results),
+    start: (o = {}) => { const s = { ...load().setup, ...o }; load().setup = s; persist(); return begin(s); },
+    defaultSet, open: () => openSetup(), panel: () => openPanel(), end: (o = 'given up') => finish(o), replay: (fresh) => replay(fresh),
+  };
+}
+
+// put the multipliers of the trial's depth in force
+function engage() {
+  if (!T) { TM.on = false; TM.tag = null; return; }
+  TM.on = true; TM.m = multsFor(T.tier, T.depth);
+  TM.tag = { depth: T.depth, tier: DIFFICULTIES[T.tier].name, set: T.setLabel, mults: { ...TM.m } };
+  badge();
+}
+
+// start a trial from a setup { path, hero, tier, depth, set, seed?, ch? }
+function begin(s) {
+  const tier = Math.min(DIFFICULTIES.length - 1, Math.max(0, s.tier | 0));
+  const depth = Math.min(MAX_LEVEL, Math.max(1, s.depth | 0));
+  const path = PATHS[s.path] ? s.path : 'bow';
+  const hero = HEROES[s.hero]?.path === path ? s.hero : HERO_ORDER.find((h) => HEROES[h].path === path);
+  const ch = s.ch ? clone(s.ch) : resolveSet(s.set, path, tier, depth);
+  const k = key(tier, depth);
+  const seed = s.seed ?? load().seeds[k] ?? ((Math.random() * 4294967296) >>> 0);
+  load().seeds[k] = seed;
+  const setLabel = s.setLabel || ch.from || (s.set?.startsWith('lib:') ? s.set.slice(4) : 'Default');
+  T = { path, hero, tier, depth, seed, setId: s.set || 'default', setLabel, ch, t0: 0, taken: 0, low: 1, heals: 0, kills0: 0, elites0: 0, healCd: 0, ended: null };
+  data.current = { path, hero, tier, depth, seed, set: T.setId, setLabel, ch };
+  persist();
+  try { sessionStorage.setItem(TRIAL.live, '1'); } catch (e) { /* no session storage */ }
+  closeUi();
+  G.trial = T;
+  engage();
+  host.begin({ path, hero, tier, depth, seed, ch }); // main.js: a fresh hero with the kit on that depth
+  return window.__trial.state();
+}
+// called by main.js at the end of loadLevel for every new (not revisited) depth
+export function trialDepthStart(L, opts = {}) {
+  const p = G.player;
+  if (!p || G.lab || opts.revisit) return;
+  if (T) {
+    // a trial that goes on to the next depth with the same hero: that depth is now the trial
+    if (T.depth !== L) {
+      T.depth = L; T.ch = characterFromHero(p); T.ch.from = T.setLabel = `Carried on from depth ${L - 1}`; T.setId = 'carried';
+      load().seeds[key(T.tier, L)] = G.levelSeed;
+      data.current = { path: T.path, hero: T.hero, tier: T.tier, depth: L, seed: G.levelSeed, set: 'carried', setLabel: T.setLabel, ch: T.ch };
+      persist();
+    }
+    T.seed = G.levelSeed;
+    T.t0 = G.time; T.taken = 0; T.low = 1; T.heals = 0; T.ended = null;
+    T.kills0 = G.run?.kills || 0; T.elites0 = G.run?.elites || 0; T.healCd = 0;
+    engage();
+    return;
+  }
+  if (!DEV) return;
+  // a dev run: keep the hero as it enters this depth, to replay it as a trial
+  const ch = characterFromHero(p);
+  ch.from = `Dev run snapshot: start of depth ${L}`;
+  load().snaps[`${p.path}:${RUN.tier}:${L}`] = { at: new Date().toISOString(), seed: G.levelSeed, ch };
+  persist();
+}
+// per frame while playing (main.js updatePlay)
+export function trialTick() {
+  if (!T || T.ended) return;
+  const p = G.player; if (!p) return;
+  T.low = Math.min(T.low, Math.max(0, p.hp) / (p.stats.maxHp || 1));
+  if (p.healCd > T.healCd + 0.01) T.heals++;
+  T.healCd = p.healCd;
+  T.taken += TM.taken || 0; TM.taken = 0;
+  for (const e of G.enemies) if (!e.dead) trialFitHp(e);
+  badgeTick();
+}
+// damage the hero took (after armor), counted by damagePlayer through trialmul.js
+TM.taken = 0;
+
+// the trial ends: 'cleared' (stairs down), 'died', 'won' (the Archon), 'given up'. Returns true when it was a trial.
+export function trialOutcome(outcome) {
+  if (!T) return false;
+  if (T.ended) return true;
+  finish(outcome);
+  return true;
+}
+function finish(outcome) {
+  if (!T) return null;
+  const p = G.player;
+  T.ended = outcome;
+  const res = {
+    id: `trial-${Date.now().toString(36)}`, at: new Date().toISOString(), outcome,
+    tier: DIFFICULTIES[T.tier].name, tierI: T.tier, depth: T.depth, path: T.path, hero: T.hero, set: T.setLabel, seed: T.seed,
+    level: p?.lvl ?? null, mults: multsFor(T.tier, T.depth),
+    time: r2(G.time - T.t0), taken: Math.round(T.taken + (TM.taken || 0)), low: r2(T.low), heals: T.heals,
+    kills: (G.run?.kills || 0) - T.kills0, elites: (G.run?.elites || 0) - T.elites0,
+    maxHp: p?.stats?.maxHp ?? null, verdict: null, note: '',
+  };
+  TM.taken = 0;
+  load().results.push(res);
+  if (data.results.length > TRIAL.keepResults) data.results.splice(0, data.results.length - TRIAL.keepResults);
+  persist();
+  dbSave(res.id, res);
+  ui.result = res;
+  openPanel();
+  sfx(outcome === 'died' ? 'die' : 'victory');
+  return res;
+}
+// leave the trial (back to the title or into the setup): the multipliers stop
+export function trialStop() { if (T) stop(); }
+function stop() {
+  T = null; G.trial = null; engage();
+  try { sessionStorage.removeItem(TRIAL.live); } catch (e) { /* no session storage */ }
+  if (data) { delete data.current; persist(); }
+  $('trialBadge')?.classList.remove('show');
+}
+// the same depth again: same hero and gear, same layout (or a new one)
+function replay(newLayout = false) {
+  if (!T) return null;
+  const s = { path: T.path, hero: T.hero, tier: T.tier, depth: T.depth, set: T.setId, setLabel: T.setLabel, ch: T.ch };
+  if (newLayout) { delete load().seeds[key(T.tier, T.depth)]; } else s.seed = T.seed;
+  return begin(s);
+}
+// a reload during a trial: the trial to start again (main.js: trialPending, then trialResume once the rigs are in)
+export function trialPending() {
+  let live = false;
+  try { live = sessionStorage.getItem(TRIAL.live) === '1'; } catch (e) { /* no session storage */ }
+  return !!(live && DEV && load().current);
+}
+export function trialResume() {
+  if (!trialPending()) return false;
+  const c = load().current;
+  begin({ ...c });
+  setTimeout(() => toast('Trial restarted from the start of the depth (the page reloaded).', 'gold'), 900);
+  return true;
+}
+
+// the multipliers of every depth, per difficulty tier: the table that goes into the game's numbers later
+export function tuningTable() {
+  const out = {};
+  for (const [k, m] of Object.entries(load().mults)) {
+    const [tier, depth] = k.split(':').map(Number);
+    const name = DIFFICULTIES[tier]?.name || tier;
+    (out[name] ||= {})[depth] = { normal: { dmg: m.nd, life: m.nh }, elite: { dmg: m.ed, life: m.eh } };
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- screen
+const ui = { view: null, result: null, sheet: null, sheetKey: '', saveName: '' };
+export function openSetup() {
+  load();
+  for (const id of ['title', 'slots', 'classSel', 'dead', 'win', 'pause', 'inv', 'debug']) { const el = $(id); if (el) show(id, false); }
+  ui.view = 'setup'; ui.result = null;
+  G.mode = 'trial';
+  $('trial').classList.add('show');
+  render();
+}
+// in play (F7): the trial's multipliers and buttons; in a normal dev run: replay this depth as a trial
+export function trialPanel() { openPanel(); }
+function openPanel() {
+  ui.view = 'run';
+  G.mode = 'trial';
+  $('trial').classList.add('show');
+  render();
+}
+function closePanel() {
+  if (T?.ended) return; // a finished trial waits for a choice
+  closeUi();
+  G.mode = 'play';
+}
+function closeUi() { ui.view = null; $('trial')?.classList.remove('show'); }
+
+// main.js loop, mode 'trial'
+export function handleTrialInput() {
+  const typing = document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName);
+  if (typing) return;
+  if (In.pressed.back || In.pressed.pause) {
+    if (ui.view === 'run' && !T?.ended && G.player) closePanel();
+    else if (ui.view === 'setup') { closeUi(); host.openTitle(); }
+  } else if (In.pressed.confirm) {
+    if (ui.view === 'setup') act('start');
+    else if (T?.ended) act('replay');
+    else if (ui.view === 'run') closePanel();
+  }
+}
+
+function knobRows(tier, depth, live) {
+  const m = multsFor(tier, depth);
+  return `<table class="tknobs">${KNOB_ROWS.map(({ k, label }) => `<tr><td>${label}</td>
+    <td><button data-act="mul" data-k="${k}" data-d="-0.1">−10</button><button data-act="mul" data-k="${k}" data-d="-0.05">−5</button></td>
+    <td class="tv"><input data-k="${k}" class="tmul" value="${m[k].toFixed(2)}" size="4"><small>${pctTxt(m[k])}</small></td>
+    <td><button data-act="mul" data-k="${k}" data-d="0.05">+5</button><button data-act="mul" data-k="${k}" data-d="0.1">+10</button><button data-act="mul" data-k="${k}" data-d="0.25">+25</button></td></tr>`).join('')}</table>
+    <div class="tbar"><button data-act="reset">All ×1</button>${depth > 1 ? `<button data-act="copyprev">Copy depth ${depth - 1}</button>` : ''}
+    <small class="muted">${live ? 'Applies now: damage at once, every living foe\'s life is rescaled.' : 'Kept for this depth and difficulty.'}</small></div>`;
+}
+function resultsFor(tier, depth, n = 8) {
+  const rs = load().results.filter((r) => r.tierI === tier && r.depth === depth).slice(-n).reverse();
+  if (!rs.length) return '<p class="muted">No trials of this depth yet.</p>';
+  const v = { easy: 'too easy', crisp: 'crisp', hard: 'too hard' };
+  return `<table class="tres"><tr><th>When</th><th>Outcome</th><th>Time</th><th>Taken</th><th>Low</th><th>Heals</th><th>Kills</th><th>Multipliers</th><th>Life</th><th>Verdict</th></tr>${rs.map((r) => `<tr>
+    <td>${new Date(r.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</td><td class="o-${r.outcome.replace(' ', '')}">${r.outcome}</td><td>${fmtTime(r.time)}</td>
+    <td>${r.taken}</td><td>${Math.round(r.low * 100)} %</td><td>${r.heals}</td><td>${r.kills}${r.elites ? ` (${r.elites} elite${r.elites > 1 ? 's' : ''})` : ''}</td>
+    <td title="${esc(r.set)}">${mulTxt(r.mults.nd)} / ${mulTxt(r.mults.nh)}<br>${mulTxt(r.mults.ed)} / ${mulTxt(r.mults.eh)}</td><td>${r.maxHp ?? ''}</td><td>${v[r.verdict] || '·'}</td></tr>`).join('')}</table>
+    <small class="muted">Multipliers: damage / life, normal foes above, elites below.</small>`;
+}
+function tableHtml(tier) {
+  const rows = [];
+  for (let d = 1; d <= MAX_LEVEL; d++) {
+    const m = multsFor(tier, d), n = load().results.filter((r) => r.tierI === tier && r.depth === d).length;
+    rows.push(`<tr class="${d === load().setup.depth ? 'cur' : ''}" data-act="depth" data-d="${d}"><td>${d}</td><td>${mulTxt(m.nd)}</td><td>${mulTxt(m.nh)}</td><td>${mulTxt(m.ed)}</td><td>${mulTxt(m.eh)}</td><td>${n || ''}</td></tr>`);
+  }
+  return `<table class="ttab"><tr><th>Depth</th><th>Foe dmg</th><th>Foe life</th><th>Elite dmg</th><th>Elite life</th><th>Trials</th></tr>${rows.join('')}</table>
+    <div class="tbar"><button data-act="export">Copy table (JSON)</button><button data-act="push">Save table for Claude</button></div>`;
+}
+function sheetHtml(ch) {
+  const k = JSON.stringify(ch);
+  if (ui.sheetKey !== k) {
+    ui.sheetKey = k;
+    try { ui.sheet = ch.fresh ? null : gearSheet(ch); } catch (e) { ui.sheet = null; }
+  }
+  const g = ch.gear || {}, line = (slot, label) => {
+    const s = g[slot];
+    if (!s) return ch.fresh && /main|off|armor/.test(slot) ? `<div><b>${label}</b> starting gear</div>` : `<div class="muted"><b>${label}</b> none</div>`;
+    if (s.item) { const it = s.item; return `<div><b>${label}</b> ${esc(it.name)} <small>il ${it.il}${it.dmg ? ` · ${it.dmg} dmg` : ''}${it.armor ? ` · ${it.armor} armor` : ''}${it.power ? ` · ${it.power} power` : ''}${it.gems?.length ? ` · ${it.gems.map((x) => (x ? `${GEM_TIERS[x.t - 1]} ${GEMS[x.gem]?.name || x.gem}${x.gem2 ? `+${GEMS[x.gem2]?.name}` : ''}` : 'empty')).join(', ')}` : ''}</small></div>`; }
+    const gems = s.gems?.length ? ` · ${s.gems.map((x) => `${GEM_TIERS[x.t - 1]} ${GEMS[x.c]?.name || x.c}`).join(', ')}` : '';
+    return `<div><b>${label}</b> ${esc(s.kind || (slot === 'armor' ? 'armor' : ''))}${s.school ? ` of ${esc(s.school)}` : ''} <small>il ${s.il} · roll ${s.roll}${gems}</small></div>`;
+  };
+  const picks = Object.entries(ch.picks || {}).filter(([, v]) => v).map(([k, v]) => `${LEVEL_CHOICES[ch.path].find((c) => c.id === k)?.name || k} ×${v}`).join(', ');
+  const sh = ui.sheet;
+  return `<div class="tsheet"><div><b>Level ${ch.lvl}</b>${picks ? ` · ${picks}` : ''}</div>
+    ${line('main', 'Weapon')}${line('off', 'Off hand')}${line('armor', 'Armor')}${line('ring1', 'Ring')}${line('ring2', 'Ring')}${line('amulet', 'Amulet')}
+    ${sh ? `<div class="tstats">DPS <b>${Math.round(sh.dps)}</b> · alpha <b>${Math.round(sh.alpha)}</b> · life <b>${Math.round(sh.life ?? sh.maxHp ?? 0)}</b> · armor <b>${Math.round(sh.armor ?? 0)}</b> · effective life <b>${Math.round(sh.ehp)}</b></div>` : ''}</div>`;
+}
+
+function render() {
+  const el = $('trialBody'); if (!el) return;
+  const s = load().setup;
+  if (ui.view === 'setup') {
+    const heroes = HERO_ORDER.filter((h) => HEROES[h].path === s.path);
+    const sets = setChoices(s.path, s.tier, s.depth);
+    if (!sets.some((x) => x.id === s.set)) s.set = 'default';
+    const ch = resolveSet(s.set, s.path, s.tier, s.depth);
+    const seedKept = load().seeds[key(s.tier, s.depth)] !== undefined;
+    el.innerHTML = `<h3>Depth Trials <small class="muted">dev mode · play one depth for real, tune it, play it again</small></h3>
+      <div class="tcols"><div class="tcol">
+        <h4>Hero</h4><div class="tbar">${Object.keys(PATHS).map((p) => `<button data-act="path" data-v="${p}" class="${p === s.path ? 'on' : ''}">${PATHS[p].name}${p === 'bow' ? ' ★' : ''}</button>`).join('')}</div>
+        <div class="tbar">${heroes.map((h) => `<button data-act="hero" data-v="${h}" class="${h === s.hero ? 'on' : ''}">${HEROES[h].name.replace('The ', '')}</button>`).join('')}</div>
+        <h4>Difficulty</h4><div class="tbar">${DIFFICULTIES.map((d, i) => `<button data-act="tier" data-v="${i}" class="${i === s.tier ? 'on' : ''}" style="color:${d.css}">${d.name}</button>`).join('')}</div>
+        <h4>Depth</h4><div class="tbar">${Array.from({ length: MAX_LEVEL }, (_, i) => `<button data-act="depth" data-d="${i + 1}" class="${i + 1 === s.depth ? 'on' : ''}">${i + 1}</button>`).join('')}</div>
+        <h4>Gear set</h4><select id="trialSet">${sets.map((x) => `<option value="${esc(x.id)}"${x.id === s.set ? ' selected' : ''}>${esc(x.label)}</option>`).join('')}</select>
+        ${sheetHtml(ch)}
+        <div class="tbar"><input id="trialSetName" placeholder="name for this set" value="${esc(ui.saveName)}"><button data-act="saveset">Save as named set</button></div>
+        <small class="muted">Named sets live in the Balancing Lab's character library: edit them there piece by piece.</small>
+        <h4>Layout</h4><div class="tbar"><span>${seedKept ? 'The same layout as the last trial of this depth.' : 'A new layout.'}</span>${seedKept ? '<button data-act="newseed">New layout</button>' : ''}</div>
+        <div class="tbar tgo"><button class="go" data-act="start">▶ Start depth ${s.depth}</button><button data-act="title">Back to title</button></div>
+      </div><div class="tcol">
+        <h4>Multipliers: depth ${s.depth}, ${DIFFICULTIES[s.tier].name}</h4>${knobRows(s.tier, s.depth, false)}
+        <h4>Last trials of this depth</h4>${resultsFor(s.tier, s.depth)}
+        <h4>Tuning table: ${DIFFICULTIES[s.tier].name}</h4>${tableHtml(s.tier)}
+      </div></div>`;
+    return;
+  }
+  // in the trial (F7), or a trial that just ended
+  const r = ui.result && T?.ended ? ui.result : null;
+  if (!T) {
+    const p = G.player, snap = p && load().snaps[`${p.path}:${RUN.tier}:${G.level}`];
+    el.innerHTML = `<h3>Depth Trials</h3><p>This is a normal run. ${snap ? `Replay depth ${G.level} as a trial, from its start with the hero as it entered (the run stays saved in its slot).` : 'No snapshot of this depth yet (dev mode takes one on every new depth).'}</p>
+      <div class="tbar">${snap ? `<button class="go" data-act="fromsnap">Replay depth ${G.level} as a trial</button>` : ''}<button data-act="setup">Open the trial setup (leaves this run, saved)</button><button data-act="close">Close</button></div>`;
+    return;
+  }
+  const head = r
+    ? `<h3 class="o-${r.outcome.replace(' ', '')}">${{ cleared: `Depth ${r.depth} cleared`, died: `Fallen on depth ${r.depth}`, won: 'The Archon falls', 'given up': `Depth ${r.depth} given up` }[r.outcome] || r.outcome}</h3>
+      <div class="tsum">Time <b>${fmtTime(r.time)}</b> · damage taken <b>${r.taken}</b> (life ${r.maxHp}) · lowest life <b>${Math.round(r.low * 100)} %</b> · heals <b>${r.heals}</b> · foes <b>${r.kills}</b> · elites <b>${r.elites}</b></div>
+      <h4>How did it feel?</h4><div class="tbar">${[['easy', 'Too easy'], ['crisp', 'Crisp, just right'], ['hard', 'Too hard']].map(([v, l]) => `<button data-act="verdict" data-v="${v}" class="${r.verdict === v ? 'on' : ''}">${l}</button>`).join('')}
+      <input id="trialNote" placeholder="a note for Claude (optional)" value="${esc(r.note)}" size="34"><button data-act="note">Save note</button></div>`
+    : `<h3>Trial: depth ${T.depth} · ${DIFFICULTIES[T.tier].name} <small class="muted">${esc(T.setLabel)}</small></h3>
+      <div class="tsum">Time <b>${fmtTime(G.time - T.t0)}</b> · damage taken <b>${Math.round(T.taken)}</b> · lowest life <b>${Math.round(T.low * 100)} %</b> · heals <b>${T.heals}</b> · foes <b>${(G.run?.kills || 0) - T.kills0}</b></div>`;
+  el.innerHTML = `${head}
+    <h4>Multipliers: depth ${T.depth} ${r ? '(for the next try)' : ''}</h4>${knobRows(T.tier, T.depth, !r)}
+    <div class="tbar tgo"><button class="go" data-act="replay">↻ Replay depth ${T.depth} (same layout)</button><button data-act="replaynew">Replay, new layout</button>
+      ${r && r.outcome === 'cleared' && T.depth < MAX_LEVEL ? `<button data-act="next">Depth ${T.depth + 1} with this hero</button><button data-act="nextdefault">Depth ${T.depth + 1}, default set</button>` : ''}
+      ${!r ? '<button data-act="giveup">End and record</button><button data-act="close">Back to the fight (F7)</button>' : ''}
+      <button data-act="setup">Setup</button><button data-act="title">Title</button></div>
+    <h4>Last trials of this depth</h4>${resultsFor(T.tier, T.depth, 6)}`;
+}
+
+function act(a, el) {
+  const s = load().setup;
+  const d = el?.dataset || {};
+  switch (a) {
+    case 'path': s.path = d.v; s.hero = HERO_ORDER.find((h) => HEROES[h].path === d.v); s.set = 'default'; break;
+    case 'hero': s.hero = d.v; break;
+    case 'tier': s.tier = +d.v; s.set = 'default'; break;
+    case 'depth': if (ui.view !== 'setup') return; s.depth = +d.d; if (s.set === 'snap') s.set = 'default'; break;
+    case 'newseed': delete data.seeds[key(s.tier, s.depth)]; break;
+    case 'mul': {
+      const tt = ui.view === 'setup' ? s : T; if (!tt) return;
+      const m = multsFor(tt.tier, tt.depth); m[d.k] = r2(m[d.k] + +d.d); setMults(tt.tier, tt.depth, m); break;
+    }
+    case 'reset': { const tt = ui.view === 'setup' ? s : T; if (tt) setMults(tt.tier, tt.depth, ONE()); break; }
+    case 'copyprev': { const tt = ui.view === 'setup' ? s : T; if (tt) setMults(tt.tier, tt.depth, multsFor(tt.tier, tt.depth - 1)); break; }
+    case 'saveset': {
+      const name = ($('trialSetName')?.value || '').trim();
+      if (!name) { toast('Give the set a name first', 'warn'); return; }
+      const ch = resolveSet(s.set, s.path, s.tier, s.depth), wasFresh = ch.fresh; delete ch.fresh;
+      if (wasFresh) Object.assign(ch, characterFromHeroLike(s.path, ch));
+      putLib('characters', name, ch); s.set = `lib:${name}`; ui.saveName = ''; toast(`Set "${name}" saved`, 'gold'); break;
+    }
+    case 'start': persist(); begin(s); sfx('confirm'); return;
+    case 'title': stop(); closeUi(); host.teardown(); host.openTitle(); return;
+    case 'setup': if (!T) host.leaveRun(); stop(); host.teardown(); openSetup(); return;
+    case 'close': closePanel(); return;
+    case 'replay': replay(false); sfx('confirm'); return;
+    case 'replaynew': replay(true); sfx('confirm'); return;
+    case 'giveup': finish('given up'); return;
+    case 'next': if (T) { T.ended = null; closeUi(); G.mode = 'play'; host.descend(); } return;
+    case 'nextdefault': if (T) { const n = { path: T.path, hero: T.hero, tier: T.tier, depth: T.depth + 1, set: 'default' }; Object.assign(s, { ...n }); persist(); begin(n); } return;
+    case 'fromsnap': {
+      const p = G.player, snap = p && load().snaps[`${p.path}:${RUN.tier}:${G.level}`]; if (!snap) return;
+      const t = { path: p.path, hero: p.hero, tier: RUN.tier, depth: G.level, set: 'snap', setLabel: snap.ch.from, ch: snap.ch, seed: snap.seed };
+      host.leaveRun(); begin(t); return;
+    }
+    case 'verdict': if (ui.result) { ui.result.verdict = d.v; saveResult(ui.result); } break;
+    case 'note': if (ui.result) { ui.result.note = ($('trialNote')?.value || '').trim(); saveResult(ui.result); toast('Note saved', 'gold'); } break;
+    case 'export': {
+      const txt = JSON.stringify(tuningTable(), null, 2);
+      navigator.clipboard?.writeText(txt).then(() => toast('Tuning table copied', 'gold'), () => toast('Could not copy: see the console', 'warn'));
+      console.log('[trial] tuning table', txt); return;
+    }
+    case 'push': dbSave('table', { at: new Date().toISOString(), table: tuningTable() }).then((ok) => toast(ok ? 'Tuning table saved for Claude' : 'No database here: use Copy table', ok ? 'gold' : 'warn')); return;
+    default: return;
+  }
+  persist(); render();
+}
+// a fresh-hero set has no gear entries: give it the starting kit explicitly when it is saved as a named set
+function characterFromHeroLike(path, ch) {
+  const base = defaultCharacter(path);
+  return { gear: { ...base.gear, ring1: null }, lvl: ch.lvl, picks: ch.picks };
+}
+function saveResult(r) {
+  const i = load().results.findIndex((x) => x.id === r.id);
+  if (i >= 0) data.results[i] = r;
+  persist(); dbSave(r.id, r);
+}
+
+// ---------------------------------------------------------------- HUD badge
+function badge() {
+  const b = $('trialBadge'); if (!b) return;
+  if (!T) { b.classList.remove('show'); return; }
+  const m = TM.m;
+  b.innerHTML = `<b>TRIAL</b> depth ${T.depth} · ${DIFFICULTIES[T.tier].name} · foes ${mulTxt(m.nd)} dmg ${mulTxt(m.nh)} life · elites ${mulTxt(m.ed)} dmg ${mulTxt(m.eh)} life · <span id="trialClock"></span> · F7`;
+  b.classList.add('show');
+}
+let clockT = 0;
+function badgeTick() {
+  if ((clockT -= 1 / 60) > 0) return; clockT = 0.25;
+  const c = $('trialClock'); if (c && T) c.textContent = fmtTime(G.time - T.t0);
+}
+
+function injectDom() {
+  const css = document.createElement('style');
+  css.textContent = `
+#trial{position:fixed;inset:0;z-index:25;display:none;background:linear-gradient(180deg,#0b0810f2,#0b0810e8);color:var(--ink);font-size:14px;text-align:left;padding:14px 18px;overflow:auto}
+#trial.show{display:block}
+#trial h3{font-family:Cinzel,serif;color:var(--gold2);font-size:18px;margin:0 0 8px}
+#trial h4{font-family:Cinzel,serif;color:var(--gold);font-size:13px;margin:12px 0 5px}
+#trial .tcols{display:grid;grid-template-columns:minmax(360px,1fr) minmax(420px,1.2fr);gap:14px}
+#trial .tcol{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+#trial .tbar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0}
+#trial .tgo{margin-top:12px}
+#trial button{font:inherit;font-weight:700;color:var(--ink);background:#2a2040;border:1px solid #f2c04866;border-radius:8px;padding:4px 9px;cursor:pointer}
+#trial button:hover{border-color:var(--gold2);color:var(--gold2)}
+#trial button.on{background:#5a3a10;border-color:var(--gold2)}
+#trial button.go{background:#5a3a10;border-color:var(--gold);font-size:15px;padding:6px 14px}
+#trial input,#trial select{font:inherit;color:var(--ink);background:#120e22;border:1px solid #f2c04844;border-radius:6px;padding:3px 5px;user-select:text;-webkit-user-select:text}
+#trial select{max-width:100%}
+#trial .muted{color:#a89c88}
+#trial table{border-collapse:collapse;width:100%}
+#trial td,#trial th{padding:3px 6px;border-bottom:1px solid #ffffff14;text-align:left}
+#trial table.tknobs{width:auto}#trial .tknobs td:first-child{white-space:nowrap;padding-right:14px}
+#trial .tknobs button{padding:2px 6px;margin-right:2px}
+#trial .tv input{width:52px;text-align:right}#trial .tv small{margin-left:6px;color:#a89c88}
+#trial .ttab tr[data-act]{cursor:pointer}#trial .ttab tr.cur td{background:#f2c04822}
+#trial .tres{font-size:12px}
+#trial .tsheet{margin:6px 0;line-height:1.5}#trial .tsheet small{color:#a89c88}
+#trial .tstats{margin-top:4px;color:var(--gold2)}
+#trial .tsum{font-size:15px;margin:6px 0}
+#trial .o-cleared,#trial .o-won{color:#7fe08a}#trial .o-died{color:#ff6a6a}#trial .o-givenup{color:#c8b070}
+#trialBadge{position:fixed;top:6px;left:50%;transform:translateX(-50%);z-index:12;display:none;background:#140c06d0;border:1px solid #f2c04888;border-radius:10px;padding:3px 10px;font-size:12px;color:var(--ink);pointer-events:none;white-space:nowrap}
+#trialBadge.show{display:block}#trialBadge b{color:var(--gold2)}
+`;
+  document.head.appendChild(css);
+  const el = document.createElement('div');
+  el.id = 'trial'; el.innerHTML = '<div id="trialBody"></div>';
+  document.body.appendChild(el);
+  const b = document.createElement('div'); b.id = 'trialBadge'; document.body.appendChild(b);
+  el.addEventListener('click', (ev) => {
+    const t = ev.target.closest('[data-act]'); if (!t) return;
+    if (t.tagName === 'TR' && ui.view !== 'setup') return;
+    act(t.dataset.act, t);
+  });
+  el.addEventListener('change', (ev) => {
+    const t = ev.target;
+    if (t.id === 'trialSet') { load().setup.set = t.value; persist(); render(); }
+    else if (t.classList.contains('tmul')) {
+      const tt = ui.view === 'setup' ? load().setup : T; if (!tt) return;
+      const m = multsFor(tt.tier, tt.depth); m[t.dataset.k] = +t.value || 1; setMults(tt.tier, tt.depth, m); render();
+    } else if (t.id === 'trialSetName') ui.saveName = t.value;
+  });
+}

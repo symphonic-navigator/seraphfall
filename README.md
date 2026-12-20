@@ -176,6 +176,7 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `js/fightrec.js` | Dev-mode fight recorder: real fights, numbered, saved to the artifact database for Claude; see `docs/adr/0048` |
 | `js/tuning.js` | Experiments: every tunable number (`KNOBS`), putting an experiment in force and back (`useExperiment`), the run's experiment; see `docs/adr/0037` |
 | `tools/regress/` | Browser regression checks (`node tools/regress/<name>.mjs`): fuse cap, companions, levels, fight recorder, caster escape, gear sim |
+| `js/trial.js`, `js/trialmul.js` | Depth Trials: play one depth for real with a gear set, tune four foe multipliers per depth (damage and life of normal foes and of elites), replay from the same start; see `docs/adr/0059` |
 | `js/gearsim.js` | Gear simulator: a Lab character's DPS, alpha strike, effective life, sustain and mana worked out from the game's own numbers, and the gem study (every colour per socket, per path); see `docs/adr/0051` |
 | `tools/lab/` | Headless Lab runner: replays saved scenarios in Chromium and diffs them against baselines (`node run.mjs`), see its README |
 
@@ -250,6 +251,27 @@ node run.mjs --baseline baselines                 # after a balance change: what
 node run.mjs --check                              # run twice, the logs must be identical
 node run.mjs --experiment "Mystic +20 % power" --compare --seeds 10   # with and without, side by side
 ```
+
+## Depth Trials
+
+Dev mode only (title screen *Depth Trials*, debug menu, `F7` in play, `window.__trial`). Play **one depth for real**
+to tune how hard it is (`docs/adr/0059`):
+
+1. Pick hero (the Hunter is the reference class), difficulty, depth and a **gear set**: the depth's default (the
+   best gear realistically reachable by the end of the depth before: level, rolls, rings, amulet, gems in the
+   colours the gear simulator rates best), a named set (the Lab's character library), or a snapshot your last dev
+   run took when it entered that depth.
+2. Set the depth's **four multipliers**: damage and life of normal foes, damage and life of elites + Uber Elites
+   (the Archon is left out). They are kept per difficulty and depth.
+3. *Start*. The depth plays as usual; a badge shows the multipliers. `F7` opens the panel: turn the knobs live
+   (damage at once, every living foe's life is rescaled), replay from the start, end and record.
+4. The stairs down end the trial as *cleared*, a death as *died* (no permadeath). Rate it (too easy / crisp / too
+   hard), add a note, then replay the same layout, roll a new one, or go on to the next depth.
+
+Results (time, damage taken, lowest life, heals, kills, multipliers, verdict) are kept in the browser and saved to
+the artifact database (`trials`) for Claude; *Save table for Claude* stores the whole tuning table. Trials never
+touch the save slots; a reload restarts the trial from the depth's start.
+`node tools/regress/depth-trials.mjs` checks it headless.
 
 ## Debugging
 
