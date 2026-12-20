@@ -42,6 +42,7 @@ try {
       if (G.player.path !== path) window.__dbg.run(path);
       window.__dbg.god();
       for (const e of [...G.enemies]) { e.active = false; e.pos.x += 200; }
+      (await import('./js/companion.js')).COMPANION.sniff.off = true; // checked on its own at the end
     }, want);
     await page.waitForFunction(() => window.__dbg.pet(), null, { timeout: 120000 }).catch(() => {});
     const real = await page.evaluate(() => window.__G.player.path);
@@ -66,7 +67,7 @@ try {
     for (let i = 0; i < 24; i++) {
       await page.waitForTimeout(1000);
       const s = await page.evaluate(() => window.__dbg.pet());
-      seen.add(s.clip);
+      seen.add(s.clip); if (process.env.TRACE) console.log('   trace', JSON.stringify(s));
       if (shots && (i === 6 || i === 14)) await page.screenshot({ path: `${shots}/${real}_${i}.png` });
     }
     console.log(`     ${real} clips seen: ${[...seen].join(', ')}`);
@@ -83,7 +84,8 @@ try {
     const paused = await page.evaluate(() => { const e = document.getElementById('invPaused'); return !!e && e.style.display !== 'none'; });
     check(paused, `${real}: the inventory says the game is paused`);
     await page.keyboard.press('KeyG'); await page.waitForTimeout(500);
-    await page.keyboard.press('KeyI');
+    const closed = await page.evaluate(() => window.__G.mode === 'play' && document.getElementById('invPaused')?.style.display === 'none');
+    check(closed, `${real}: sending the pet closes the inventory`);
     await page.waitForTimeout(1500);
     const away = await page.evaluate(() => window.__dbg.pet());
     check(away.state === 'away' && !away.visible, `${real}: the pet sets off for town (${away.state})`);
@@ -106,6 +108,22 @@ try {
     await page.waitForFunction(() => window.__dbg.pet().alpha > 0.95, null, { timeout: 60000 }).catch(() => {});
     const calm = await page.evaluate(() => window.__dbg.pet());
     check(calm.state !== 'shy' && calm.alpha > 0.95, `${real}: solid again after the fight (alpha ${calm.alpha.toFixed(2)})`);
+    // a secret wall: stand in front of it, the pet runs over and gives tongue
+    const sec = await page.evaluate(async () => {
+      const G = window.__G, c = (G.map.cracks || []).find((k) => !k.broken);
+      if (!c) return null;
+      (await import('./js/companion.js')).COMPANION.sniff.off = false; window.__dbg.petForget();
+      const [x, z] = c.tiles[0];
+      G.player.pos.x = x - c.dir[0] * 2.5; G.player.pos.z = z - c.dir[1] * 2.5;
+      return { x, z };
+    });
+    if (!sec) console.log(`note ${real}: no secret wall on this depth, sniff not checked`);
+    else {
+      if (process.env.TRACE) for (let i = 0; i < 12; i++) { await page.waitForTimeout(1500); console.log('   trace', await page.evaluate(() => JSON.stringify(window.__dbg.pet()))); }
+      const sn = await page.waitForFunction(() => { const s = window.__dbg.pet(); return s.state === 'sniff' && s.trick ? s : null; }, null, { timeout: 60000 }).then((h) => h.jsonValue(), () => null);
+      if (shots) await page.screenshot({ path: `${shots}/${real}_sniff.png` });
+      check(!!sn && Math.hypot(sn.x - sec.x, sn.z - sec.z) < 2.2, `${real}: points out the secret wall (${sn ? `${sn.trick} at ${Math.hypot(sn.x - sec.x, sn.z - sec.z).toFixed(1)} m` : 'no'})`);
+    }
     check(errors.length === 0, `${real}: no page errors ${errors.slice(0, 3).join(' | ')}`);
     await page.close();
   }
