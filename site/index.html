@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Seraphfall</title>
+<meta name="description" content="Seraphfall: an isometric real-time action roguelike for the browser. Descend eight depths, cleanse a corrupted heaven and face the Fallen Archon.">
+<meta property="og:title" content="Seraphfall">
+<meta property="og:description" content="An isometric real-time action roguelike for the browser. Libera Te Tutemet Ex Inferis.">
+<meta property="og:image" content="title.webp">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Alegreya+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--gold:#f2c048;--gold2:#ffe9a8;--ink:#f6efe0;--bg:#0b0706;--line:rgba(242,192,72,.45)}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 'Alegreya Sans',system-ui,sans-serif}
+a{color:var(--gold)}
+.hero{min-height:100vh;min-height:100svh;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;text-align:center;padding:24px 20px 56px;
+  background:linear-gradient(180deg,transparent 40%,#0b0706cc 75%,var(--bg) 100%),url(title.webp) center top/cover no-repeat,var(--bg)}
+@media (max-aspect-ratio:1/1){.hero{min-height:0;justify-content:flex-start;padding-top:calc(56.25vw - 40px);background:linear-gradient(180deg,transparent calc(56.25vw - 120px),var(--bg) calc(56.25vw)),url(title.webp) center top/100% auto no-repeat,var(--bg)}}
+h1{font-family:Cinzel,serif;font-weight:800;margin:0;font-size:clamp(52px,10vw,120px);line-height:1.02;color:var(--gold2);letter-spacing:.02em;
+  text-shadow:0 0 30px #f2c04888,0 4px 0 #6a3a10,0 8px 24px #000}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.motto{font-family:Cinzel,serif;font-weight:600;color:var(--gold);margin:10px 0 0;letter-spacing:.12em;font-size:clamp(13px,1.8vw,17px)}
+.sub{max-width:640px;margin:18px auto 30px;font-size:clamp(16px,2.2vw,20px);opacity:.92}
+.cta{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}
+.btn{font-family:Cinzel,serif;font-weight:800;font-size:18px;text-decoration:none;padding:13px 26px;border-radius:10px;border:1px solid var(--line);
+  color:var(--gold2);background:rgba(16,14,30,.72);transition:transform .12s,box-shadow .12s,background .12s}
+.btn:hover,.btn:focus-visible{transform:translateY(-2px);box-shadow:0 0 22px #f2c04866;background:rgba(40,28,12,.85);outline:none}
+.btn.primary{background:linear-gradient(180deg,#f2c048,#b8801e);color:#1a0f04;border-color:#ffe9a8}
+.btn svg{width:18px;height:18px;vertical-align:-3px;margin-right:8px;fill:currentColor}
+main{max-width:760px;margin:0 auto;padding:8px 22px 56px}
+ul{padding-left:20px}
+li{margin:6px 0}
+footer{text-align:center;opacity:.65;font-size:14px;padding:0 20px 36px}
+</style>
+</head>
+<body>
+<header class="hero">
+  <h1 class="sr-only">Seraphfall</h1>
+  <p class="motto">LIBERA TE TUTEMET EX INFERIS</p>
+  <p class="sub">An isometric real-time action roguelike for the browser. Descend eight depths, from a moonless wood through forgotten cellars and the burning deep into a heaven that hell has corrupted. Cleanse it. Face the Fallen Archon.</p>
+  <nav class="cta">
+    <a class="btn primary" href="play/">Play in your browser</a>
+    <a class="btn" href="https://github.com/symphonic-navigator/seraphfall"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>View on GitHub</a>
+  </nav>
+</header>
+<main>
+  <ul>
+    <li><strong>Three heroes, three paths:</strong> the Blade with sword, axe and shield charge, the Hunter with bow, crossbow and snare traps, the Mystic with wand, spellbook and Arcane Nova.</li>
+    <li><strong>Eight depths, four biomes:</strong> the Moonless Wood, the cellars, hell and the shattered heavens, procedurally generated every run.</li>
+    <li><strong>Loot and build depth:</strong> sockets and gems, legendary tiers, altars of sacrifice and chance.</li>
+    <li><strong>Gamepad first</strong>, with a keyboard fallback. Click once to enable sound.</li>
+  </ul>
+  <p>Seraphfall is an early, public learning project built with three.js and plain ES modules, no build step. Expect rough edges and frequent balance changes. The whole development happens in the open on <a href="https://github.com/symphonic-navigator/seraphfall">GitHub</a>.</p>
+</main>
+<footer>A Tidesson Communications project · Apache License 2.0 · <a href="https://github.com/symphonic-navigator/seraphfall">github.com/symphonic-navigator/seraphfall</a></footer>
+</body>
+</html>

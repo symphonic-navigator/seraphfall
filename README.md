@@ -6,6 +6,8 @@ An isometric real-time action roguelike for the browser. Descend eight procedura
 
 Built with three.js, plain ES modules and no build step. Designed gamepad-first, with a keyboard fallback.
 
+**Play it online:** [symphonic-navigator.github.io/seraphfall](https://symphonic-navigator.github.io/seraphfall/) (landing page; the game itself runs under [`/play/`](https://symphonic-navigator.github.io/seraphfall/play/)).
+
 > Early, public learning project. Expect rough edges, primitive placeholder models and frequent balance changes.
 
 ## Play locally
@@ -15,7 +17,9 @@ python3 -m http.server 8000
 # open http://localhost:8000
 ```
 
-Any static file server works. Click once (or press a key) to enable sound; browsers do not let a gamepad unlock audio.
+Any static file server works.
+
+The public site is deployed by `.github/workflows/pages.yml` on every push to `master`: the landing page in `site/` goes to the site root (with `assets/title.webp` beside it) and the game (`index.html`, `js/`, `assets/`, `music/`, `sfx/`) to `/play/` (see `docs/adr/0040`). Click once (or press a key) to enable sound; browsers do not let a gamepad unlock audio.
 
 ## Features
 
