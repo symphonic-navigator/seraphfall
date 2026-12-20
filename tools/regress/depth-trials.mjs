@@ -98,6 +98,22 @@ try {
   await page.keyboard.press('F7');
   await page.waitForTimeout(200);
   check(await page.evaluate(() => window.__G.mode === 'play'), 'F7 closes it again');
+  // mid-run settings: the pause menu leads there, a new gear set is equipped in place, nothing restarts
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  const prow = await page.evaluate(() => document.querySelectorAll('#pause .opt')[6].textContent);
+  check(/Trial settings/.test(prow), `pause menu offers the trial settings (${prow})`);
+  const before = await page.evaluate(() => ({ seed: window.__G.levelSeed, x: window.__G.player.pos.x, il: window.__G.player.eq.main.il, foes: window.__G.enemies.filter((e) => !e.dead).length }));
+  await page.evaluate(() => document.querySelectorAll('#pause .opt')[6].click());
+  await page.waitForTimeout(300);
+  check(await page.evaluate(() => window.__G.mode === 'trial' && /Back to the fight/.test(document.getElementById('trial').innerText)), 'trial settings open from the pause menu');
+  await page.evaluate(() => { const sel = document.getElementById('trialRunSet'); const o = [...sel.options].find((x) => x.value === 'default' && !x.selected) || [...sel.options].find((x) => !x.selected); sel.value = o.value; sel.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.evaluate(() => window.__trial.setMults(0, 3, { nd: 1.2, nh: 1, ed: 1, eh: 1 }));
+  await page.evaluate(() => { const b = document.querySelector('#trial [data-act="applyset"]'); if (b) b.click(); });
+  await page.evaluate(() => document.querySelector('#trial [data-act="close"]').click());
+  await page.waitForTimeout(300);
+  const after = await page.evaluate(() => ({ mode: window.__G.mode, seed: window.__G.levelSeed, x: window.__G.player.pos.x, foes: window.__G.enemies.filter((e) => !e.dead).length, m: window.__trial.state().mults.nd }));
+  check(after.mode === 'play' && after.seed === before.seed && Math.abs(after.x - before.x) < 0.5 && after.foes === before.foes && after.m === 1.2, 'settings changed mid-run without a restart (same depth, place, foes)');
   // depth 1 fresh hero
   await page.evaluate(() => window.__trial.start({ path: 'bow', hero: 'ranger', tier: 0, depth: 1, set: 'default' }));
   await page.waitForFunction(() => window.__G.mode === 'play' && window.__G.level === 1, null, { timeout: 30000 });

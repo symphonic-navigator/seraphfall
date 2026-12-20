@@ -198,7 +198,15 @@ export function initTrial(h) {
 }
 
 // put the multipliers of the trial's depth in force
+// the pause menu's last two rows lead to the trial's settings and out of the trial while a trial runs
+function pauseRows(on) {
+  const o = document.querySelectorAll('#pause .opt');
+  if (o.length < 8) return;
+  o[6].textContent = on ? 'Trial settings (F7)' : 'Save and quit to title';
+  if (on || !o[7].dataset.armed) o[7].textContent = on ? 'Leave the trial (to title)' : 'Abandon run';
+}
 function engage() {
+  pauseRows(!!T);
   if (!T) { TM.on = false; TM.tag = null; return; }
   TM.on = true; TM.m = multsFor(T.tier, T.depth);
   TM.tag = { depth: T.depth, tier: DIFFICULTIES[T.tier].name, set: T.setLabel, mults: { ...TM.m } };
@@ -347,7 +355,7 @@ export function openSetup() {
 // in play (F7): the trial's multipliers and buttons; in a normal dev run: replay this depth as a trial
 export function trialPanel() { openPanel(); }
 function openPanel() {
-  ui.view = 'run';
+  ui.view = 'run'; ui.runSet = null;
   G.mode = 'trial';
   $('trial').classList.add('show');
   render();
@@ -421,6 +429,19 @@ function sheetHtml(ch) {
     ${sh ? `<div class="tstats">DPS <b>${Math.round(sh.dps)}</b> · alpha <b>${Math.round(sh.alpha)}</b> · life <b>${Math.round(sh.life ?? sh.maxHp ?? 0)}</b> · armor <b>${Math.round(sh.armor ?? 0)}</b> · effective life <b>${Math.round(sh.ehp)}</b></div>` : ''}</div>`;
 }
 
+// the trial's gear set, changeable during the run: the hero gets the new kit where they stand (full life and mana),
+// the depth and its foes stay as they are; replays use the new set from then on
+function gearPanel(live) {
+  const cur = ui.runSet ?? T.setId;
+  const sets = setChoices(T.path, T.tier, T.depth);
+  if (!sets.some((x) => x.id === T.setId)) sets.unshift({ id: T.setId, label: `Current: ${T.setLabel}` });
+  const ch = cur === T.setId ? T.ch : resolveSet(cur, T.path, T.tier, T.depth);
+  return `<h4>Gear set</h4><select id="trialRunSet">${sets.map((x) => `<option value="${esc(x.id)}"${x.id === cur ? ' selected' : ''}>${esc(x.id === T.setId ? `${x.label} (in use)` : x.label)}</option>`).join('')}</select>
+    ${sheetHtml(ch)}
+    ${cur !== T.setId ? `<div class="tbar"><button class="go" data-act="applyset">${live ? 'Equip it now (stay where you are)' : 'Use it for the next try'}</button></div>` : ''}
+    <div class="tbar"><input id="trialSetName" placeholder="name for the hero's current gear" value="${esc(ui.saveName)}"><button data-act="savehero">Save as named set</button></div>`;
+}
+
 function render() {
   const el = $('trialBody'); if (!el) return;
   const s = load().setup;
@@ -462,13 +483,16 @@ function render() {
       <div class="tsum">Time <b>${fmtTime(r.time)}</b> · damage taken <b>${r.taken}</b> (life ${r.maxHp}) · lowest life <b>${Math.round(r.low * 100)} %</b> · heals <b>${r.heals}</b> · foes <b>${r.kills}</b> · elites <b>${r.elites}</b></div>
       <h4>How did it feel?</h4><div class="tbar">${[['easy', 'Too easy'], ['crisp', 'Crisp, just right'], ['hard', 'Too hard']].map(([v, l]) => `<button data-act="verdict" data-v="${v}" class="${r.verdict === v ? 'on' : ''}">${l}</button>`).join('')}
       <input id="trialNote" placeholder="a note for Claude (optional)" value="${esc(r.note)}" size="34"><button data-act="note">Save note</button></div>`
-    : `<h3>Trial: depth ${T.depth} · ${DIFFICULTIES[T.tier].name} <small class="muted">${esc(T.setLabel)}</small></h3>
+    : `<div class="tbar"><h3 style="margin:0 12px 0 0">Trial settings: depth ${T.depth} · ${DIFFICULTIES[T.tier].name}</h3><button class="go" data-act="close">▶ Back to the fight (F7 / Esc)</button></div>
+      <small class="muted">The game is paused. Everything here applies to this run straight away, no restart needed.</small>
       <div class="tsum">Time <b>${fmtTime(G.time - T.t0)}</b> · damage taken <b>${Math.round(T.taken)}</b> · lowest life <b>${Math.round(T.low * 100)} %</b> · heals <b>${T.heals}</b> · foes <b>${(G.run?.kills || 0) - T.kills0}</b></div>`;
   el.innerHTML = `${head}
+    <div class="tcols"><div class="tcol">
     <h4>Multipliers: depth ${T.depth} ${r ? '(for the next try)' : ''}</h4>${knobRows(T.tier, T.depth, !r)}
+    </div><div class="tcol">${gearPanel(!r)}</div></div>
     <div class="tbar tgo"><button class="go" data-act="replay">↻ Replay depth ${T.depth} (same layout)</button><button data-act="replaynew">Replay, new layout</button>
       ${r && r.outcome === 'cleared' && T.depth < MAX_LEVEL ? `<button data-act="next">Depth ${T.depth + 1} with this hero</button><button data-act="nextdefault">Depth ${T.depth + 1}, default set</button>` : ''}
-      ${!r ? '<button data-act="giveup">End and record</button><button data-act="close">Back to the fight (F7)</button>' : ''}
+      ${!r ? '<button data-act="giveup">End and record</button>' : ''}
       <button data-act="setup">Setup</button><button data-act="title">Title</button></div>
     <h4>Last trials of this depth</h4>${resultsFor(T.tier, T.depth, 6)}`;
 }
@@ -509,6 +533,20 @@ function act(a, el) {
       const t = { path: p.path, hero: p.hero, tier: RUN.tier, depth: G.level, set: 'snap', setLabel: snap.ch.from, ch: snap.ch, seed: snap.seed };
       host.leaveRun(); begin(t); return;
     }
+    case 'applyset': {
+      if (!T || !ui.runSet) return;
+      const ch = resolveSet(ui.runSet, T.path, T.tier, T.depth);
+      T.ch = ch; T.setId = ui.runSet; T.setLabel = ch.from || (ui.runSet.startsWith('lib:') ? ui.runSet.slice(4) : 'Default');
+      data.current = { ...(data.current || {}), set: T.setId, setLabel: T.setLabel, ch };
+      ui.runSet = null;
+      if (!T.ended && G.player) { applyKit(G.player, ch); toast(`Equipped: ${T.setLabel}`, 'gold'); }
+      engage(); break;
+    }
+    case 'savehero': {
+      const name = ($('trialSetName')?.value || '').trim();
+      if (!name || !G.player) { toast('Give the set a name first', 'warn'); return; }
+      putLib('characters', name, { ...characterFromHero(G.player), from: name }); ui.saveName = ''; toast(`Set "${name}" saved`, 'gold'); break;
+    }
     case 'verdict': if (ui.result) { ui.result.verdict = d.v; saveResult(ui.result); } break;
     case 'note': if (ui.result) { ui.result.note = ($('trialNote')?.value || '').trim(); saveResult(ui.result); toast('Note saved', 'gold'); } break;
     case 'export': {
@@ -537,7 +575,7 @@ function badge() {
   const b = $('trialBadge'); if (!b) return;
   if (!T) { b.classList.remove('show'); return; }
   const m = TM.m;
-  b.innerHTML = `<b>TRIAL</b> depth ${T.depth} · ${DIFFICULTIES[T.tier].name} · foes ${mulTxt(m.nd)} dmg ${mulTxt(m.nh)} life · elites ${mulTxt(m.ed)} dmg ${mulTxt(m.eh)} life · <span id="trialClock"></span> · F7`;
+  b.innerHTML = `<b>TRIAL</b> depth ${T.depth} · ${DIFFICULTIES[T.tier].name} · foes ${mulTxt(m.nd)} dmg ${mulTxt(m.nh)} life · elites ${mulTxt(m.ed)} dmg ${mulTxt(m.eh)} life · <span id="trialClock"></span> · settings: F7 or Pause`;
   b.classList.add('show');
 }
 let clockT = 0;
@@ -591,6 +629,7 @@ function injectDom() {
   el.addEventListener('change', (ev) => {
     const t = ev.target;
     if (t.id === 'trialSet') { load().setup.set = t.value; persist(); render(); }
+    else if (t.id === 'trialRunSet') { ui.runSet = t.value === T?.setId ? null : t.value; render(); }
     else if (t.classList.contains('tmul')) {
       const tt = ui.view === 'setup' ? load().setup : T; if (!tt) return;
       const m = multsFor(tt.tier, tt.depth); m[t.dataset.k] = +t.value || 1; setMults(tt.tier, tt.depth, m); render();

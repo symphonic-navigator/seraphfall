@@ -804,10 +804,11 @@ function renderVolumes() {
 }
 // row 5 (debug menu) exists only in dev mode (dev.js, ADR 0041); the cursor steps over it otherwise
 function pauseStep(d) { do pauseSel.i = (pauseSel.i + d + 8) % 8; while (pauseSel.i === 5 && !DEV); }
-function disarmAbandon() { const el = document.querySelectorAll('#pause .opt')[7]; if (el?.dataset.armed) { delete el.dataset.armed; el.textContent = 'Abandon run'; } }
+function disarmAbandon() { const el = document.querySelectorAll('#pause .opt')[7]; if (el?.dataset.armed && !G.trial) { delete el.dataset.armed; el.textContent = 'Abandon run'; } }
 function pauseConfirm() {
-  // in a Depth Trial there is no run to save or abandon: both leave the trial for the title
-  if (G.trial && (pauseSel.i === 6 || pauseSel.i === 7)) { show('pause', false); disarmAbandon(); trialStop(); teardownRun(); openTitle(); return; }
+  // in a Depth Trial there is no run to save or abandon: row 6 opens the trial's settings, row 7 leaves the trial
+  if (G.trial && pauseSel.i === 6) { show('pause', false); trialPanel(); sfx('confirm'); return; }
+  if (G.trial && pauseSel.i === 7) { show('pause', false); trialStop(); teardownRun(); openTitle(); return; }
   if (pauseSel.i !== 7) disarmAbandon();
   if (pauseSel.i === 0) { G.mode = 'play'; show('pause', false); }
   else if (pauseSel.i === 3) { cycleShakePref(); renderVolumes(); }
