@@ -4,7 +4,7 @@ import { G } from './state.js';
 import {
   rand, randi, pick, clamp, ENEMIES, SKINS, SKIN_TUNE, rollEnemyType, enemyHpMul, enemyDmgMul, PLAYER, PATHS, GEMS,
   GEM_SPEC, makeWeapon, makeArmor, makeJewel, rollLoot, scaleFor, ITEM_COLOR, biomeFor, foeBiomeFor, MAX_LEVEL, RUN, lootLevel, gemPower, gemParts,
-  WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, archonLastWords, relicLevel, DIFFICULTIES, bowSlot, isPassive, isRanged, threat, bagAdd, gearCount,
+  WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, archonLastWords, relicLevel, DIFFICULTIES, TRAP, bowSlot, isPassive, isRanged, threat, bagAdd, gearCount,
 } from './data.js';
 import { moveCircle, walkable, passable, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, tileAt, W, H, T } from './dungeon.js';
 import { LAVA } from './lava.js';
@@ -1028,13 +1028,17 @@ export function damageEnemy(e, amount, type, o = {}) {
   let mult = type === 'phys' ? 1 - (e.def?.resPhys ?? 0) : (e.def?.myth ?? 1);
   if (e.isBoss && e.shield) mult *= 0.3;
   if (!o.noMod) mult *= modDealt() * (G.player ? pathTune(G.player.path).power : 1);
+  // an elite held in the Hunter's trap is exposed (ADR 0045); trap.js sets and runs down e.exposedT
+  const exposed = e.exposedT > 0;
+  if (exposed) mult *= 1 + TRAP.eliteBonus;
   const dmg = Math.max(1, Math.round(amount * mult * rand(0.92, 1.08)));
   const lethal = e.hp - dmg <= 0;
   noteHit(e);
   e.overkill = lethal ? (dmg - Math.max(0, e.hp)) / (e.maxHp || 1) : 0;
   e.hp -= dmg; e.flash = 0.12;
   if (CL.on) logHit(e, dmg, type, o, lethal);
-  if (!o.silent) dmgNum(e.pos, `${dmg}`, type === 'myth' ? '#d88aff' : '#fff2c8', dmg >= 40 || o.big, lethal && !e.isBoss ? 'kill' : mult < 0.7 ? 'resist' : mult > 1.2 ? 'weak' : '');
+  if (!o.silent && exposed) { dmgNum(e.pos, `${dmg}`, '#9dffb0', true, lethal ? 'kill' : 'exposed'); exposedHitFx(e); }
+  else if (!o.silent) dmgNum(e.pos, `${dmg}`, type === 'myth' ? '#d88aff' : '#fff2c8', dmg >= 40 || o.big, lethal && !e.isBoss ? 'kill' : mult < 0.7 ? 'resist' : mult > 1.2 ? 'weak' : '');
   else if (!o.quiet) dmgNum(e.pos, `${dmg}`, '#d88aff', false); // quiet: no number at all (lava burns)
   sfx(type === 'myth' ? 'hitMyth' : 'hit');
   onEnemyHit(e, o);
@@ -1049,6 +1053,12 @@ export function damageEnemy(e, amount, type, o = {}) {
   if (!e.active && !e.isBoss) { alertEnemy(e, true, 0.15); if (e.room >= 0) activateRoom(e.room); }
   if (e.hp <= 0 && !(e.onLethal && e.onLethal())) killEnemy(e);
   return dmg;
+}
+
+// a hit on a trap-exposed elite: green-gold shards burst out of the jaws so the +damage reads at a glance
+function exposedHitFx(e) {
+  spawnParticles(e.pos.x, 0.25, e.pos.z, 5, [0x7dff9a, 0xffd860], { speed: 3.2, up: 2.2, life: 0.35 });
+  spawnParticles(e.pos.x, 0.9, e.pos.z, 1, 0xb8ffc8, { tex: 'flare', speed: 0, up: 0, life: 0.22, size: 1.2 + (e.r || 0.5), spread: 0 });
 }
 
 function killEnemy(e) {

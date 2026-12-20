@@ -613,23 +613,25 @@ export const PLAYER = {
   bagSize: 16,
 };
 
-// The Hunter's snare trap (Y), see js/trap.js. Elites break free sooner (Chris).
+// The Hunter's snare trap (Y), see js/trap.js. Elites break free sooner, but while held they take extra
+// damage (Chris 2026-12-20, ADR 0045): the trap is the Hunter's answer to elite fights.
 export const TRAP = {
   cost: 18,        // mana
   cd: 6,           // seconds between traps
   max: 2,          // traps on the ground at once (the oldest goes when you set a third)
   arm: 0.5,        // seconds before it bites
   radius: 0.85,    // trigger reach around the trap
-  hold: 2.8,       // seconds an ordinary foe is held
-  eliteHold: 1.1,  // named elites, keybearers, crowned guardians
+  hold: 2.5,       // seconds an ordinary foe is held (no damage bonus on them)
+  eliteHold: 1.5,  // named elites, keybearers, crowned guardians (Lab knob: Chris weighs 1.0 vs 1.5)
+  eliteBonus: 0.32, // extra damage a held elite takes from every hit (+32 %); ordinary foes get none
   life: 40,        // seconds an unsprung trap lies around
   // the snap is a small vortex (ADR 0036): ordinary small foes around it are dragged into the jaws and held,
   // so a Multishot fan catches the whole knot. Named elites, keybearers, crowned guardians, big foes
   // (brutes, r > maxR) and the Archon are not pulled.
-  pull: { radius: 4.5, time: 0.4, hold: 2.0, maxR: 0.6 },
+  pull: { radius: 4.5, time: 0.4, hold: 2.1, maxR: 0.6 }, // time + hold = the 2.5 s small foes are held
   // emergency switch: set the trap while a foe within snapReach winds up a red attack (or tells a pounce,
   // rush or leap) and it is flung under that foe and bites at once, breaking the attack. A tough foe caught
-  // like this is held breakHold instead of eliteHold.
+  // like this is held breakHold instead of eliteHold (and takes eliteBonus all that time).
   snapReach: 3.5,
   breakHold: 2.2,
 };

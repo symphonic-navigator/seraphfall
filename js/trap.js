@@ -4,6 +4,8 @@
 // ADR 0036: the snap drags ordinary small foes around it into the jaws (a small vortex, so Multishot mows the
 // knot), and set next to a foe that winds up a red attack the trap is flung under it and bites at once,
 // breaking the attack; a tough foe caught that way is held much longer.
+// ADR 0045: an elite held by the trap is exposed and takes TRAP.eliteBonus more damage from every hit
+// (e.exposedT, read in damageEnemy); the jaws glow and pulse while it lasts. Small foes get no bonus.
 import * as THREE from 'three';
 import { G } from './state.js';
 import { TRAP } from './data.js';
@@ -70,7 +72,7 @@ export function placeTrap() {
   }
   return true;
 }
-function removeTrap(t) { t.gone = true; t.group?.remove(t.mesh.g); }
+function removeTrap(t) { t.gone = true; t.group?.remove(t.mesh.g); if (t.sprung) t.sprung.exposedT = 0; }
 
 export function updateTraps(dt) {
   const p = G.player;
@@ -85,6 +87,15 @@ export function updateTraps(dt) {
     if (t.sprung) {
       // jaws closed; the trap lingers while it holds its prey, then crumbles
       const e = t.sprung;
+      if (e.exposedT > 0) {
+        e.exposedT -= dt;
+        // the exposed elite: a pulsing green-gold halo in the jaws, so the bonus window is visible
+        glow.material.color.setHex(0x9dffb0);
+        glow.material.opacity = e.exposedT > 0 && !e.dead ? 0.45 + 0.3 * Math.sin(t.t * 14) : 0;
+        glow.scale.setScalar(1.6 + 0.25 * Math.sin(t.t * 7) + (e.r || 0.5));
+        if (Math.random() < dt * 8) spawnParticles(e.pos.x + (Math.random() - 0.5) * e.r * 2, 0.15, e.pos.z + (Math.random() - 0.5) * e.r * 2, 1, [0x7dff9a, 0xffd860], { speed: 0.4, up: 1.6, life: 0.5 });
+        if (e.exposedT <= 0 || e.dead) { e.exposedT = 0; glow.material.opacity = 0; }
+      }
       if (e.dead || (e.snareT || 0) <= 0) { t.fade = (t.fade || 0) + dt; t.mesh.g.scale.setScalar(Math.max(0.01, 1 - t.fade * 3)); if (t.fade > 0.35 && !(t.pullT > 0)) removeTrap(t); }
       else t.mesh.g.position.set(e.pos.x, 0, e.pos.z);
       continue;
@@ -107,6 +118,7 @@ function spring(t, e) {
   const broke = threatening(e);
   const hold = tough(e) ? (broke ? TRAP.breakHold : TRAP.eliteHold) : TRAP.hold;
   t.sprung = e; e.snareT = hold; e.snareMax = hold; e.active = true;
+  if (tough(e)) e.exposedT = hold;
   e.kbx = 0; e.kbz = 0;
   for (const [i, jaw] of t.mesh.jaws.entries()) jaw.rotation.x = (i ? -1 : 1) * 1.25;
   t.mesh.glow.material.opacity = 0;
@@ -122,6 +134,7 @@ function spring(t, e) {
     shake(0.35);
     dmgNum(e.pos, tough(e) ? 'Attack broken!' : 'Broken!', '#ffd860', true);
   } else dmgNum(e.pos, tough(e) ? 'Snared!' : 'Snared', '#7dff9a', false);
+  if (tough(e)) dmgNum({ x: e.pos.x + 1.0, z: e.pos.z + 0.6 }, `Exposed +${Math.round(TRAP.eliteBonus * 100)}%`, '#9dffb0', true, 'exposed');
   startPull(t, e);
 }
 
