@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { foeSrc } from './recap.js';
 import { G } from './state.js';
-import { rand, randi, pick, rollEnemyType, rollLoot, biomeFor, biomeTier, lootLevel, MAX_CHAR_LEVEL, threat, ENEMIES, RUN, enemyHpMul } from './data.js';
+import { rand, randi, pick, rollEnemyType, rollLoot, biomeFor, biomeTier, lootLevel, MAX_CHAR_LEVEL, threat, ENEMIES, RUN, enemyHpMul, makeLegendaryGem, legendaryTierFor, LOOT_CAP } from './data.js';
 import { freeAt, lineClear } from './dungeon.js';
 import { GEO, basicC, spawnParticles, flashRing, addTelegraph } from './gfx.js';
 import { endPressure } from './pressure.js';
@@ -21,6 +21,11 @@ export const ELITES = {
   affixes: (L) => biomeTier(threat(L)) + 1, // follows the threat, not the look (see THREAT_SHIFT)
   roaming: (L) => { const T = threat(L); return T < 2 ? 0 : T < 5 ? 1 : 2; }, // elites in the main halls besides the side chambers
   loot: [1, 2], // items, rolled one depth deeper than the current one
+  // Legendary drop (Chris, 2026-12-20, ADR 0065): the chance a named elite drops a legendary gem on top of its loot.
+  // ~50 named elites a run x 3 % + 16 Uber Elites x 9 % (ELITES.uber.legendary) = ~3 legendaries per difficulty
+  // tier on average, besides Corvin's gamble. Same tier rule as the gamble (legendaryTierFor). None on a depth that
+  // was reset (LOOT_CAP) and none in Lab fights (keeps their seeded numbers).
+  legendary: 0.03,
   // a named elite caster's salvo on every cast: shots bolts, spread apart, each with dmg x its hit (1 shot = off)
   salvo: { shots: 1, spread: 0.22, dmg: 0.6 },
   // The opener (Chris, 2026-12-20, ADR 0059): a named elite acts the moment it notices the hero, before the hero can
@@ -32,7 +37,7 @@ export const ELITES = {
   // stairs hall. Everything a named elite gets, multiplied by these, plus extra affixes on top of the depth's count.
   // lifeFloor: an Uber Elite has at least this share of the life a brute Uber Elite would have, so it is never
   // weaker than the hall's named elites
-  uber: { hpMul: 1.3, dmgMul: 1.1, scale: 1.12, xpMul: 10, extraAffixes: 1, bonusItems: 1, lifeFloor: 0.7,
+  uber: { hpMul: 1.3, dmgMul: 1.1, scale: 1.12, xpMul: 10, extraAffixes: 1, bonusItems: 1, lifeFloor: 0.7, legendary: 0.09,
     // Phase 2 (Chris, 2026-12-20): below `at` of its life an Uber Elite enrages: moves `speed` x faster, attacks with
     // `cd` x its cooldown and repeats its opener (charge lane / salvo cone) every `reopen` seconds. on: 1 = in, 0 = off
     enrage: { on: 1, at: 0.5, speed: 1.3, cd: 0.7, windup: 0.85, reopen: 6 },
@@ -303,6 +308,13 @@ export function dropPlate(e) {
   G.levelGroup.remove(e.plate); e.plate.material.dispose(); e.plate.userData.ownTex.dispose(); e.plate = null;
 }
 
+// Does this named elite drop a legendary gem (ADR 0065)? Uber Elites use their own, higher chance.
+export const eliteLegendaryChance = (e) => (e.uber ? ELITES.uber.legendary : ELITES.legendary);
+function rollEliteLegendary(e) {
+  if (G.lab || LOOT_CAP.il) return false;
+  return Math.random() < eliteLegendaryChance(e);
+}
+
 // Called from killEnemy for named elites.
 export function onEliteDeath(e) {
   const p = G.player;
@@ -317,6 +329,12 @@ export function onEliteDeath(e) {
   }
   const n = randi(...ELITES.loot) + (e.uber ? Math.round(ELITES.uber.bonusItems) : 0);
   for (let i = 0; i < n; i++) spawnPickup('item', e.pos.x + rand(-0.7, 0.7), e.pos.z + rand(-0.7, 0.7), rollLoot(lootLevel(G.level) + 1, p.path));
+  if (rollEliteLegendary(e)) {
+    const gm = makeLegendaryGem(G.deepest || G.level, legendaryTierFor(G.deepest || G.level));
+    spawnPickup('item', e.pos.x + rand(-0.5, 0.5), e.pos.z + rand(-0.5, 0.5), gm);
+    setTimeout(() => { toast(`Legendary! ${e.name} dropped ${gm.name}`, 'gold'); sfx('victory'); }, 450);
+    if (CL.on) logEvent({ k: 'event', id: foeId(e), what: `Dropped legendary ${gm.name}` });
+  }
   spawnPickup('hp', e.pos.x, e.pos.z);
   spawnParticles(e.pos.x, 1, e.pos.z, 40, [0xc070ff, 0xffffff, 0xffd860], { speed: 5, up: 5, life: 1 });
   G.shake = Math.max(G.shake || 0, 0.35);
