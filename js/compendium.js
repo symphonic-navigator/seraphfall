@@ -110,7 +110,7 @@ const CHAPTERS = [
     const rows = XP_TABLE.slice(1).map((xp, i) => row(`Level ${i + 2}`, `${xp.toLocaleString('en')} XP${i + 2 === MAX_CHAR_LEVEL ? ' (needs thoroughness)' : ''}`));
     return `<p>Every hero starts at level 1 and can reach level ${MAX_CHAR_LEVEL}. The levels stretch over three runs with the same hero: levels 2 to 5 on Normal, 6 and 7 on Nightmare, ${MAX_CHAR_LEVEL} on Judgement. Each level-up pauses the game for one choice: more life, more path damage, or your path's capacity (Blade: armor, Hunter: Fleetfoot, Mystic: mana). See Paths for the exact numbers.</p>
       ${table(rows)}
-      <p>Kills on deeper depths are worth more XP. Keybearers give 4x, crowned guardians 2x, named elites ${ELITES.xpMul}x.</p>
+      <p>Kills on deeper depths are worth more XP. Keybearers give ${ELITES.keybearer.xpMul}x, named elites ${ELITES.xpMul}x, crowned guardians 2x.</p>
       <h4>Thoroughness</h4>
       <p>Level ${MAX_CHAR_LEVEL} only opens while <b>every named elite of the run</b> has been slain (the elite counter on the HUD); until then XP stops just short of it.
       A thorough hero faces a stronger Archon (+${pct(THOROUGH.bossHp - 1)} life, +${pct(THOROUGH.bossDmg - 1)} damage), who leaves an extra relic as good as depth ${THOROUGH.relicDepth} of the next difficulty tier.</p>
@@ -189,7 +189,7 @@ const CHAPTERS = [
     const B = BRANCHES;
     return `<p>${MAX_LEVEL} depths: ${BIOMES.forest.title} (1-2), ${BIOMES.cellar.title} (3-4), ${BIOMES.hell.title} (5-6), ${BIOMES.heaven.title} (7-8, the Archon waits at the bottom). The second depth of every biome is a transition into the next: the Root Hollows beneath the forest break into the old masonry of the cellars, depth 4 already smoulders with hellfire, depth 6 glows with heaven's light. There, some foes already come from the biome ahead.</p>
       ${table([
-        row('Key and gate', 'A golden keybearer carries the key to the sealed gate. Slay it, take the key, open the gate.'),
+        row('Key and gate', `A golden Keybearer carries the key to the sealed gate. It is a named elite and almost a mini-boss: ${ELITES.keybearer.extraAffixes} affix more than the other elites of its depth, ${ELITES.keybearer.hpMul}x their life, ${ELITES.keybearer.dmgMul}x their damage, and ${ELITES.keybearer.bonusItems} extra item on top of the elite loot. Slay it, take the key, open the gate. It counts as one of the run's named elites.`),
         row('Exit room', 'The stairs down only work once the crowned guardians of the exit room are dead. Until then an iron grate lies over the stairwell.'),
         row('Stairs up', 'From depth 2 on, the stairs you came down by stand in the start room. Walk up them to return to the depth above: it is as you left it, and you arrive at its stairs down.'),
         row('Forgotten depths', 'Go two depths further down and a depth is forgotten: walk back up and it has been rebuilt, with fresh foes and the usual amount of loot, but none of its best (no items above the depth\'s own level, no top rolls, no top-tier gems).'),

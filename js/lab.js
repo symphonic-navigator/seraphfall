@@ -228,7 +228,7 @@ const toWorld = (x, z) => ({ x: LAB.origin + x, z: LAB.origin + z });
 function describeFoe(e) {
   return {
     id: foeId(e), name: e.name, type: e.type, skin: e.skin || null, elite: e.affixes ? e.affixes.slice() : null,
-    keybearer: !!e.elite, follower: !!e.labFollower, hp: Math.round(e.hp), maxHp: Math.round(e.maxHp), dmg: r2(e.dmg), speed: r2(e.speed),
+    keybearer: !!e.keybearer, follower: !!e.labFollower, hp: Math.round(e.hp), maxHp: Math.round(e.maxHp), dmg: r2(e.dmg), speed: r2(e.speed),
     x: r2(e.pos.x - LAB.origin), z: r2(e.pos.z - LAB.origin),
   };
 }
@@ -243,8 +243,9 @@ function spawnFoe(f, sit, map, used) {
   if (f.elite) {
     const tpl = f.elite.template ? getLib('elites', f.elite.template) : null;
     const affixes = (tpl?.affixes || f.elite.affixes || []).filter((k) => AFFIXES[k]);
-    e = makeElite(at.x, at.z, room, L, used, type, { affixes, biome: skin, name: f.elite.name || tpl?.title || undefined });
-  } else e = spawnEnemy(type, at.x, at.z, room, skin, L, !!f.keybearer);
+    e = makeElite(at.x, at.z, room, L, used, type, { affixes, biome: skin, name: f.elite.name || tpl?.title || undefined, keybearer: !!f.keybearer });
+  } else if (f.keybearer) e = makeElite(at.x, at.z, room, L, used, type, { biome: skin, keybearer: true }); // rolled affixes, one more than an elite
+  else e = spawnEnemy(type, at.x, at.z, room, skin, L);
   // the rest of what came with it (packleader followers) follows its multipliers too
   for (const o of G.enemies.slice(before)) {
     o.skin = skin; if (o !== e) o.labFollower = true;

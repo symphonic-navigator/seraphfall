@@ -21,7 +21,7 @@ import { dmgNum, toast, onInventoryChanged, showBanner } from './ui.js';
 import { hitCracksArc, hitCracksAt } from './branches.js';
 import { hitBreakablesArc, hitBreakablesAt, hitBreakablesShot } from './breakables.js';
 import { shotHits } from './screenhit.js';
-import { spawnElites, onEliteDeath } from './elites.js';
+import { spawnElites, onEliteDeath, makeElite } from './elites.js';
 import { hitstop, shake, camKick, onEnemyHit, squashEnemy, killBurst, impactFx, shotLanded, onPlayerHurt, dropGrade, dropFx, updateDropFx, dropLanded, FEEL } from './juice.js';
 import { startGlide, updateGlide, updateAfterimages, GLIDE } from './glide.js';
 import { tryPressure, updatePressure, endPressure, volleyFor, ATTACK_NAMES, tryEscape, escapeHit } from './pressure.js';
@@ -852,7 +852,7 @@ export function damagePlayer(amount, fromX, fromZ, src, opts = {}) {
 
 // ================================================================ enemies
 export function spawnEnemiesForLevel() {
-  const map = G.map, L = map.L, T = threat(L), biome = biomeFor(L).id;
+  const map = G.map, L = map.L, T = threat(L), keyNames = new Set();
   for (const r of map.rooms) {
     if (r.start || r.boss || r.secret) continue;
     const n = Math.round((r.side ? randi(1, 2) + Math.floor(T * 0.3) : Math.min(10, randi(3, 4) + Math.floor(T * 0.6))) * RUN.diff.count); // side chambers: a few guards + a named elite
@@ -866,11 +866,12 @@ export function spawnEnemiesForLevel() {
     if (r.stairs && !r.enemies.length) r.cleared = true;
     if (r.id === map.keyRoom) {
       const pos = randomRoomSpot(r, 2) || { x: r.cx, z: r.cy };
-      const e = spawnEnemy(Math.random() < 0.5 ? 'warrior' : (T >= 3 ? 'brute' : 'warrior'), pos.x, pos.z, r, biome, L, true);
-      e.keybearer = true;
+      // a named elite with one affix more (ADR 0053); counted with the named elites for the top-level gate
+      makeElite(pos.x, pos.z, r, L, keyNames, Math.random() < 0.5 ? 'warrior' : (T >= 3 ? 'brute' : 'warrior'), { keybearer: true });
+      G.run.eliteTotal = (G.run.eliteTotal || 0) + 1;
     }
   }
-  spawnElites(map); // named elites: one per side chamber, a few roaming (elites.js)
+  spawnElites(map, keyNames); // named elites: one per side chamber, a few roaming (elites.js)
 }
 function crownGuardian(e) {
   e.guardian = true; e.name = `Crowned ${e.name}`;
@@ -1019,11 +1020,11 @@ export function spawnEnemy(type, x, z, room, biome, L, elite = false) {
   const tune = SKIN_TUNE[biome]?.[type] || {};
   const rigName = riggedFor(biome, type);
   const model = rigName ? makeRiggedModel(rigName, elite ? 0xffd24a : null) : makeEnemyModel(type, biome, elite ? 0xffd24a : color);
-  const sc = elite ? 1.3 : 1;
+  const sc = elite ? 1.3 : 1; // elite = the keybearer look (gold, key); elites.js sets its size and numbers
   model.group.scale.setScalar(sc);
   const e = {
-    type, def, name: elite ? `Keybearer ${name}` : name, pos: new THREE.Vector3(x, 0, z), r: def.r * sc,
-    hp: Math.round(def.hp * (tune.hp ?? 1) * enemyHpMul(L) * RUN.diff.hp * (elite ? 2.6 : 1)), dmg: def.dmg * (tune.dmg ?? 1) * enemyDmgMul(L) * RUN.diff.dmg * (elite ? 1.2 : 1),
+    type, def, name, pos: new THREE.Vector3(x, 0, z), r: def.r * sc,
+    hp: Math.round(def.hp * (tune.hp ?? 1) * enemyHpMul(L) * RUN.diff.hp), dmg: def.dmg * (tune.dmg ?? 1) * enemyDmgMul(L) * RUN.diff.dmg,
     speed: def.speed * SCALING.move * RUN.diff.speed * rand(0.92, 1.08), room: room ? room.id : -1, active: false, state: 'chase', t: 0, cd: rand(0.4, 1.4),
     face: rand(0, Math.PI * 2), model, elite, scale: sc, flash: 0, kbx: 0, kbz: 0, dead: false, deathT: 0, bob: rand(0, 6),
     strafe: Math.random() < 0.5 ? 1 : -1, tpCd: rand(2, 4), bar: null, telegraph: null,
@@ -1093,7 +1094,7 @@ function killEnemy(e) {
   if (CL.on) logEvent({ k: 'kill', id: foeId(e), name: e.name });
   G.run.kills++;
   noteKill(e); // kill streaks (massacre.js)
-  if (!e.isBoss && e.def) gainXp((e.def.xp ?? 4) * xpMul(G.level) * (e.keybearer ? 4 : e.guardian ? 2 : 1) * (e.xpMul ?? 1));
+  if (!e.isBoss && e.def) gainXp((e.def.xp ?? 4) * xpMul(G.level) * (e.guardian ? 2 : 1) * (e.xpMul ?? 1));
   if (e.telegraph) e.telegraph.dead = true;
   if (e.gap) endPressure(e, false);
   const col = new THREE.Color(SKINS[G.biome.id]?.[e.type] ? SKINS[G.biome.id][e.type][1] : 0xffffff).getHex();
@@ -1107,10 +1108,7 @@ function killEnemy(e) {
   if (r < 0.28 * dm.hp) spawnPickup('hp', e.pos.x, e.pos.z);
   else if (r >= 0.28 && r < 0.28 + 0.24 * dm.mana) spawnPickup('mana', e.pos.x, e.pos.z);
   if (Math.random() < 0.09 * dm.item) spawnPickup('item', e.pos.x + rand(-0.4, 0.4), e.pos.z + rand(-0.4, 0.4), rollDrop());
-  if (e.keybearer) {
-    spawnPickup('key', e.pos.x, e.pos.z);
-    spawnPickup('item', e.pos.x + 0.6, e.pos.z, rollDrop());
-  }
+  if (e.keybearer) spawnPickup('key', e.pos.x, e.pos.z); // its items come with the named elite's loot (elites.js)
   if (e.named) onEliteDeath(e);
   const room = G.map.rooms[e.room];
   if (room && !room.cleared && room.enemies.every((x) => x.dead)) roomCleared(room);
