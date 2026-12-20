@@ -234,7 +234,8 @@ node run.mjs --experiment "Mystic +20 % power" --compare --seeds 10   # with and
 **Dev mode** ([ADR 0041](docs/adr/0041-dev-mode-flag.md)): the debug menu (`F2` and its Pause entry), the
 *Balancing Lab* entry on the title screen and the `F3` / `F4` perf keys only appear in dev mode, so players
 aren't spoiled. Open the game once with `?dev=1` (for example `index.html?dev=1` or `/play/?dev=1` on the public
-site) and this browser remembers it; `?dev=0` switches it off again. It is not a secret, just out of the way.
+site) and this browser remembers it; `?dev=0` switches it off again. Typing `dev` on the title screen toggles it
+too (handy where the URL can't carry a query, like the Claude artifact). It is not a secret, just out of the way.
 URL test switches (`?lab`, `?fps`, `?mods`, `?nosave`, `?fow`, `?torches`, `?tex`) and the console hooks
 (`window.__dbg`, `__lab`, `__save`, `__G`) work with or without it.
 

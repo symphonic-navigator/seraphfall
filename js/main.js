@@ -39,7 +39,7 @@ import { initSlots, openTitle, handleTitleInput, handleSlotsInput } from './slot
 import { initLab, openLab, labTick, showRunExperiment } from './labui.js';
 import { setRunExperiment, runExperiment, experimentSummary } from './tuning.js';
 import { listLib, getLib } from './lab.js';
-import { DEV } from './dev.js';
+import { DEV, initDevToggle } from './dev.js';
 import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioState, VOL, setVol, MUSIC_TRACKS, currentTrack, trackPos, nearSeam } from './audio.js';
 import {
   updateHud, updateNums, clearNums, toast, showBanner, setLevelLabel, updateGlyphs, updateMinimap,
@@ -96,6 +96,8 @@ function init() {
   $('soundHint').addEventListener('click', () => unlockAudio());
   $('muteBtn').addEventListener('click', (ev) => { ev.stopPropagation(); toggleMute(); renderMute(); });
   renderMute();
+  // typing d-e-v on the title screen switches dev mode (dev.js, ADR 0041); the title menu shows or hides the Lab
+  initDevToggle(() => G.mode === 'title', (on) => { openTitle(); toast(on ? 'Dev mode on: F2 debug menu, Balancing Lab' : 'Dev mode off', 'gold'); });
 
   setInventoryRenderer(renderInventory);
   initCompendium();

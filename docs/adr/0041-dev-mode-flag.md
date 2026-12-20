@@ -14,6 +14,8 @@ keystroke away while we develop, and we don't want to hide them from anyone curi
 
 - `js/dev.js` exports `DEV`. `?dev=1` turns dev mode on and stores `seraphfall.dev = 1` in localStorage, so the
   flag is needed once per browser; `?dev=0` (or `off` / `false`) removes it. The page root gets the class `dev`.
+- Typing `d`, `e`, `v` on the title screen toggles it as well (`initDevToggle`), for builds whose URL can't carry
+  a query string, such as the Claude artifact. Only on the title screen, where those keys do nothing else.
 - Without dev mode: F2 does nothing (and is not swallowed), the Pause menu's *Debug menu* row is hidden
   (`.devOnly`) and the cursor skips it, the title screen has no *Balancing Lab*, F3/F4 do nothing and a
   remembered FPS overlay stays off; the Compendium doesn't mention F3.
