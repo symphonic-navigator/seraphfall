@@ -168,7 +168,7 @@ const CHAPTERS = [
         row('<span class="cx-up">▼</span> Green arrow', 'Hops above a drop that would be an upgrade for you right now. Re-checked live, so it disappears once you wear something better.'),
         row('Ground labels', `Items within ${LUCK.labelRange} m show their name and a green/red difference to your gear (at most ${LUCK.labelMax} at once).`),
         row('Bad-luck protection', `If no real upgrade for your path (gear, not gems, at least ${pct(LUCK.minGain)} better) has dropped for ${LUCK.softAfter} s, the odds rise; after ${LUCK.hardAfter} s the next item drop is guaranteed to be one. Only time in the dungeon counts.`),
-        row('Crates and barrels', `Break in one hit; ${pct(BREAK.dustChance)} hold a pinch of magic dust.`),
+        row('Crates, barrels and vases', `Break in one hit; ${pct(BREAK.dustChance)} hold a pinch of magic dust. Amphorae and urns stand in the cellars and in hell.`),
         row('Kill streaks', `Each kill within ${sec(MASSACRE.window)} of the last keeps a streak going; the count shows at the top from ${MASSACRE.show} kills. A streak of ${MASSACRE.tiers.map((t) => `${t.n}+ is a <b>${t.name}</b>`).join(', ')}. When it ends (or you leave the depth) it pays ${MASSACRE.perKill} magic dust per kill and depth${MASSACRE.tiers.slice(1).map((t) => `, ×${t.bonus} from ${t.n}`).join('')}: ${MASSACRE.min} kills on depth 3 give ${streakDust(MASSACRE.min, 3)} dust. Not in town; foes the Archon calls don't count.`),
       ])}`;
   } },

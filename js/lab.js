@@ -60,7 +60,7 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 // The fight draws from a seeded stream. Drawing, particles, sound, number pop-ups and three.js keep real
 // randomness: how often they draw depends on frame rate and on what the renderer has cached, and a headless
 // run draws none at all, so they must not shift the stream the fight depends on.
-const COSMETIC = /\/(three[^/\s]*|particles|ui|juice|rigged|heroes|models|assets|audio|lighting|fire|backdrop|textures|wisp|perf|main|labui)\.js/;
+const COSMETIC = /\/(three[^/\s]*|dressing|particles|ui|juice|rigged|heroes|models|assets|audio|lighting|fire|backdrop|textures|wisp|perf|main|labui)\.js/;
 let realRandom = null, savedLimit = 10;
 function mulberry32(a) {
   return () => {

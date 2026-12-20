@@ -274,6 +274,9 @@ export function sfx(name) {
     case 'pickValuable': [784, 1175, 1568].forEach((f, i) => tone('sine', f, f, 0.35, 0.1, i * 0.05)); break;
     case 'woodHit': tone('triangle', 150, 90, 0.09, 0.3); hiss(900, 1.2, 0.08, 0.35, 'bandpass'); break;
     case 'woodBreak': tone('triangle', 130, 55, 0.22, 0.35); hiss(1400, 0.9, 0.25, 0.5, 'bandpass', 0, 500); hiss(3200, 2, 0.12, 0.25, 'highpass', 0.05); tone('square', 240, 90, 0.06, 0.12, 0.08); break;
+    // amphorae and urns (dressing.js): a dull clay knock, and a crash of sherds with a ringing tail
+    case 'potHit': tone('triangle', 420, 260, 0.08, 0.28); hiss(2200, 1.5, 0.06, 0.3, 'bandpass'); break;
+    case 'potBreak': tone('triangle', 360, 140, 0.12, 0.3); hiss(2600, 1.2, 0.22, 0.5, 'bandpass', 0, 900); hiss(5200, 2, 0.18, 0.3, 'highpass', 0.04); [1900, 2700, 3400].forEach((f, i) => tone('sine', f, f * 0.98, 0.18, 0.05, 0.03 + i * 0.04)); break;
     case 'dustChime': [1175, 1568, 2093, 2637].forEach((f, i) => tone('sine', f, f * 1.004, 0.5, 0.07, i * 0.05)); break;
     case 'loot': [660, 880, 1320].forEach((f, i) => tone('triangle', f, f, 0.18, 0.12, i * 0.07)); break;
     case 'key': [784, 988, 1175, 1568].forEach((f, i) => tone('triangle', f, f, 0.25, 0.14, i * 0.08)); break;
