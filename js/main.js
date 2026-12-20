@@ -119,7 +119,7 @@ function init() {
   // a reload mid-run (e.g. a new build was published) drops the hero back where they were (save.js): the
   // slot this tab was playing resumes straight away. A fresh visit shows the title with Continue.
   // Depth Trials (trial.js, ADR 0059): a reload during a trial starts it again from the depth's start
-  initTrial({ begin: beginTrial, teardown: teardownRun, openTitle, leaveRun: () => { saveNow(); leaveSlot(); }, descend: () => zoneTravel(() => goToDepth(G.level + 1, 1)) });
+  initTrial({ begin: beginTrial, teardown: teardownRun, openTitle, leaveRun: () => { saveNow(); leaveSlot(); }, descend: () => zoneTravel(() => goToDepth(G.level + 1, 1)), omens: (ids) => { setModifiers(ids); applyLighting(G.biome); } });
   const live = liveSlot();
   const wantLab = /[?&]lab\b/.test(location.search); // ?lab opens the Balancing Lab straight away
   const trialLive = !wantLab && trialPending();

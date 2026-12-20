@@ -262,8 +262,11 @@ to tune how hard it is (`docs/adr/0059`):
    colours the gear simulator rates best), a named set (the Lab's character library), or a snapshot your last dev
    run took when it entered that depth.
 2. Set the depth's **four multipliers**: damage and life of normal foes, damage and life of elites + Uber Elites
-   (the Archon is left out). They are kept per difficulty and depth.
-3. *Start*. The depth plays as usual; a badge shows the multipliers. `F7` opens the panel: turn the knobs live
+   (the Archon is left out). They are kept per difficulty and depth, with the **pack size** (foes per hall, on
+   the next (re)start), the **bag size** (places for gear, at once) and the depth's **omens**: rolled as in a run,
+   none, or a fixed set you click together (Frenzy, Ironhide and The Horde act while the depth is built, so they
+   show on the next (re)start; all others apply at once).
+3. *Start*. The depth plays as usual; a badge shows the multipliers. `F7` or Pause → *Trial settings* opens the panel: turn the knobs live
    (damage at once, every living foe's life is rescaled), replay from the start, end and record.
 4. The stairs down end the trial as *cleared*, a death as *died* (no permadeath). Rate it (too easy / crisp / too
    hard), add a note, then replay the same layout, roll a new one, or go on to the next depth.

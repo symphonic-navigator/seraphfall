@@ -33,6 +33,7 @@ import { DEV } from './dev.js';
 import { In } from './input.js';
 import { show, toast } from './ui.js';
 import { sfx } from './audio.js';
+import { MODIFIERS } from './modifiers.js';
 
 // ---------------------------------------------------------------- constants
 export const TRIAL = {
@@ -53,6 +54,8 @@ const KNOB_ROWS = [
   { k: 'ed', label: 'Elites + Uber Elites · damage' }, { k: 'eh', label: 'Elites + Uber Elites · life' },
   { k: 'pk', label: 'Pack size · foes per hall', note: 'on the next (re)start' },
 ];
+// omens that act while the depth is built (spawned foes, extra packs): a change shows on the next (re)start
+const OMEN_ON_BUILD = { frenzy: 1, ironhide: 1, horde: 1 };
 const BAG0 = PLAYER.bagSize; // the bag as the game ships it (16 places)
 const ONE = () => ({ nd: 1, nh: 1, ed: 1, eh: 1, pk: 1, bag: BAG0 });
 const clone = (o) => JSON.parse(JSON.stringify(o));
@@ -80,6 +83,7 @@ function setMults(tier, depth, m) {
   const clean = {};
   for (const { k } of KNOB_ROWS) clean[k] = Math.min(TRIAL.max, Math.max(TRIAL.min, r2(+m[k] || 1)));
   clean.bag = Math.min(64, Math.max(4, Math.round(+m.bag || BAG0)));
+  clean.om = Array.isArray(m.om) ? [...new Set(m.om.filter((k) => MODIFIERS[k]))] : null; // null = rolled as in a run
   load().mults[key(tier, depth)] = clean; persist();
   if (T && T.tier === tier && T.depth === depth) engage();
   return clean;
@@ -213,8 +217,18 @@ function engage() {
   if (!T) { TM.on = false; TM.tag = null; PLAYER.bagSize = BAG0; return; }
   TM.on = true; TM.m = multsFor(T.tier, T.depth);
   PLAYER.bagSize = TM.m.bag; // bag size: live (the HUD ring and inventory read it every time)
+  syncOmens();
   TM.tag = { depth: T.depth, tier: DIFFICULTIES[T.tier].name, set: T.setLabel, mults: { ...TM.m } };
   badge();
+}
+
+// the omens of the depth in play follow the trial's choice at once (rolled = what the dice gave on entry)
+function syncOmens() {
+  if (!T || T.t0 == null || G.zone === 'town' || G.level !== T.depth || !G.map || !host.omens) return; // t0: the depth is built
+  const want = Array.isArray(TM.m.om) ? TM.m.om : (G.modsRolled || G.mods || []);
+  const cur = G.mods || [];
+  if (want.length === cur.length && want.every((k) => cur.includes(k))) return;
+  host.omens([...want]);
 }
 
 // start a trial from a setup { path, hero, tier, depth, set, seed?, ch? }
@@ -228,7 +242,7 @@ function begin(s) {
   const seed = s.seed ?? load().seeds[k] ?? ((Math.random() * 4294967296) >>> 0);
   load().seeds[k] = seed;
   const setLabel = s.setLabel || ch.from || (s.set?.startsWith('lib:') ? s.set.slice(4) : 'Default');
-  T = { path, hero, tier, depth, seed, setId: s.set || 'default', setLabel, ch, t0: 0, taken: 0, low: 1, heals: 0, kills0: 0, elites0: 0, healCd: 0, ended: null };
+  T = { path, hero, tier, depth, seed, setId: s.set || 'default', setLabel, ch, t0: null, taken: 0, low: 1, heals: 0, kills0: 0, elites0: 0, healCd: 0, ended: null };
   data.current = { path, hero, tier, depth, seed, set: T.setId, setLabel, ch };
   persist();
   try { sessionStorage.setItem(TRIAL.live, '1'); } catch (e) { /* no session storage */ }
@@ -291,7 +305,7 @@ function finish(outcome) {
   const res = {
     id: `trial-${Date.now().toString(36)}`, at: new Date().toISOString(), outcome,
     tier: DIFFICULTIES[T.tier].name, tierI: T.tier, depth: T.depth, path: T.path, hero: T.hero, set: T.setLabel, seed: T.seed,
-    level: p?.lvl ?? null, mults: multsFor(T.tier, T.depth),
+    level: p?.lvl ?? null, mults: multsFor(T.tier, T.depth), omens: [...(G.mods || [])],
     time: r2(G.time - T.t0), taken: Math.round(T.taken + (TM.taken || 0)), low: r2(T.low), heals: T.heals,
     kills: (G.run?.kills || 0) - T.kills0, elites: (G.run?.elites || 0) - T.elites0,
     maxHp: p?.stats?.maxHp ?? null, verdict: null, note: '',
@@ -341,7 +355,7 @@ export function tuningTable() {
   for (const [k, m] of Object.entries(load().mults)) {
     const [tier, depth] = k.split(':').map(Number);
     const name = DIFFICULTIES[tier]?.name || tier;
-    (out[name] ||= {})[depth] = { normal: { dmg: m.nd, life: m.nh }, elite: { dmg: m.ed, life: m.eh }, pack: m.pk ?? 1, bag: m.bag ?? BAG0 };
+    (out[name] ||= {})[depth] = { normal: { dmg: m.nd, life: m.nh }, elite: { dmg: m.ed, life: m.eh }, pack: m.pk ?? 1, bag: m.bag ?? BAG0, omens: Array.isArray(m.om) ? m.om : 'rolled' };
   }
   return out;
 }
@@ -395,8 +409,24 @@ function knobRows(tier, depth, live) {
     <td><button data-act="bag" data-d="-4">−4</button><button data-act="bag" data-d="-1">−1</button></td>
     <td class="tv"><input data-k="bag" class="tmul" value="${m.bag}" size="4"><small>${m.bag === BAG0 ? 'as shipped' : `${m.bag > BAG0 ? '+' : ''}${m.bag - BAG0}`}</small></td>
     <td><button data-act="bag" data-d="1">+1</button><button data-act="bag" data-d="4">+4</button></td></tr></table>
+    ${omenRows(m, live)}
     <div class="tbar"><button data-act="reset">All ×1</button>${depth > 1 ? `<button data-act="copyprev">Copy depth ${depth - 1}</button>` : ''}
     <small class="muted">${live ? 'Applies now: damage at once, every living foe\'s life is rescaled.' : 'Kept for this depth and difficulty.'}</small></div>`;
+}
+// omens (level modifiers) of this depth: rolled as in a run, or a fixed choice (none is a choice too)
+function omenRows(m, live) {
+  const fixed = Array.isArray(m.om), on = fixed ? m.om : (live ? G.mods || [] : []);
+  const btn = (k) => {
+    const o = MODIFIERS[k];
+    return `<button data-act="omen" data-v="${k}" class="tomen ${o.kind} ${on.includes(k) ? 'on' : ''}" title="${esc(o.desc)}${OMEN_ON_BUILD[k] ? ' (on the next (re)start)' : ''}">${o.icon} ${o.name}${OMEN_ON_BUILD[k] ? '*' : ''}</button>`;
+  };
+  const ids = Object.keys(MODIFIERS);
+  return `<h4>Omens</h4>
+    <div class="tbar"><button data-act="omenroll" class="${fixed ? '' : 'on'}">Rolled, as in a run</button><button data-act="omennone" class="${fixed && !m.om.length ? 'on' : ''}">None</button>
+      <small class="muted">${fixed ? 'Fixed for this depth.' : live ? `Rolled on entry: ${on.length ? on.map((k) => MODIFIERS[k].name).join(', ') : 'none'}. Click one to fix your own set.` : 'Each try rolls its own. Click one to fix your own set.'}</small></div>
+    <div class="tbar tomens">${ids.filter((k) => MODIFIERS[k].kind !== 'boon').map(btn).join('')}</div>
+    <div class="tbar tomens">${ids.filter((k) => MODIFIERS[k].kind === 'boon').map(btn).join('')}</div>
+    <small class="muted">${live ? 'Applies now; * only on the next (re)start (they act while the depth is built).' : '* acts while the depth is built.'}</small>`;
 }
 function resultsFor(tier, depth, n = 8) {
   const rs = load().results.filter((r) => r.tierI === tier && r.depth === depth).slice(-n).reverse();
@@ -412,9 +442,9 @@ function tableHtml(tier) {
   const rows = [];
   for (let d = 1; d <= MAX_LEVEL; d++) {
     const m = multsFor(tier, d), n = load().results.filter((r) => r.tierI === tier && r.depth === d).length;
-    rows.push(`<tr class="${d === load().setup.depth ? 'cur' : ''}" data-act="depth" data-d="${d}"><td>${d}</td><td>${mulTxt(m.nd)}</td><td>${mulTxt(m.nh)}</td><td>${mulTxt(m.ed)}</td><td>${mulTxt(m.eh)}</td><td>${mulTxt(m.pk)}</td><td>${m.bag}</td><td>${n || ''}</td></tr>`);
+    rows.push(`<tr class="${d === load().setup.depth ? 'cur' : ''}" data-act="depth" data-d="${d}"><td>${d}</td><td>${mulTxt(m.nd)}</td><td>${mulTxt(m.nh)}</td><td>${mulTxt(m.ed)}</td><td>${mulTxt(m.eh)}</td><td>${mulTxt(m.pk)}</td><td>${m.bag}</td><td title="${Array.isArray(m.om) ? esc(m.om.map((k) => MODIFIERS[k].name).join(', ') || 'none') : 'rolled'}">${Array.isArray(m.om) ? (m.om.map((k) => MODIFIERS[k].icon).join(' ') || '–') : '🎲'}</td><td>${n || ''}</td></tr>`);
   }
-  return `<table class="ttab"><tr><th>Depth</th><th>Foe dmg</th><th>Foe life</th><th>Elite dmg</th><th>Elite life</th><th>Pack</th><th>Bag</th><th>Trials</th></tr>${rows.join('')}</table>
+  return `<table class="ttab"><tr><th>Depth</th><th>Foe dmg</th><th>Foe life</th><th>Elite dmg</th><th>Elite life</th><th>Pack</th><th>Bag</th><th>Omens</th><th>Trials</th></tr>${rows.join('')}</table>
     <div class="tbar"><button data-act="export">Copy table (JSON)</button><button data-act="push">Save table for Claude</button></div>`;
 }
 function sheetHtml(ch) {
@@ -522,6 +552,18 @@ function act(a, el) {
       const tt = ui.view === 'setup' ? s : T; if (!tt) return;
       const m = multsFor(tt.tier, tt.depth); m.bag += +d.d; setMults(tt.tier, tt.depth, m); break;
     }
+    case 'omen': case 'omenroll': case 'omennone': {
+      const tt = ui.view === 'setup' ? s : T; if (!tt) return;
+      const m = multsFor(tt.tier, tt.depth);
+      if (a === 'omenroll') m.om = null;
+      else if (a === 'omennone') m.om = [];
+      else {
+        const live = ui.view !== 'setup' && T && !T.ended && G.level === T.depth;
+        const cur = Array.isArray(m.om) ? m.om : live ? [...(G.mods || [])] : [];
+        m.om = cur.includes(d.v) ? cur.filter((k) => k !== d.v) : [...cur, d.v];
+      }
+      setMults(tt.tier, tt.depth, m); break;
+    }
     case 'reset': { const tt = ui.view === 'setup' ? s : T; if (tt) setMults(tt.tier, tt.depth, ONE()); break; }
     case 'copyprev': { const tt = ui.view === 'setup' ? s : T; if (tt) setMults(tt.tier, tt.depth, multsFor(tt.tier, tt.depth - 1)); break; }
     case 'saveset': {
@@ -621,6 +663,7 @@ function injectDom() {
 #trial .tv input{width:52px;text-align:right}#trial .tv small{margin-left:6px;color:#a89c88}
 #trial .ttab tr[data-act]{cursor:pointer}#trial .ttab tr.cur td{background:#f2c04822}
 #trial .tres{font-size:12px}
+#trial .tomens button{padding:2px 7px;margin:0 3px 3px 0;font-size:12px}#trial .tomens .curse{color:#ff9a8a}#trial .tomens .boon{color:#8ae0a0}#trial .tomens .mixed{color:#e0c070}#trial .tomens button.on{border-color:var(--gold2);background:#f2c04833}
 #trial .tsheet{margin:6px 0;line-height:1.5}#trial .tsheet small{color:#a89c88}
 #trial .tstats{margin-top:4px;color:var(--gold2)}
 #trial .tsum{font-size:15px;margin:6px 0}

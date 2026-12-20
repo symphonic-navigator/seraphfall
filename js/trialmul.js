@@ -5,10 +5,13 @@
 //   nd  damage dealt by normal foes        nh  life of normal foes
 //   ed  damage dealt by elites (named elites and Uber Elites)   eh  life of elites
 // The Archon is left out: it has its own BOSS knobs in the Balancing Lab (tuning.js).
-export const TM = { on: false, m: { nd: 1, nh: 1, ed: 1, eh: 1, pk: 1 }, taken: 0, tag: null }; // taken: hero damage since the last frame; tag: for the fight recorder
+export const TM = { on: false, m: { nd: 1, nh: 1, ed: 1, eh: 1, pk: 1, om: null }, taken: 0, tag: null }; // taken: hero damage since the last frame; tag: for the fight recorder
 
 // a named elite, an Uber Elite (keybearer, crowned stairs guardian) or a gold elite
 export const trialElite = (e) => !!(e && !e.isBoss && (e.named || e.elite || e.keybearer || e.guardian || e.uber));
+
+// omens (level modifiers) the trial fixes for this depth: null = rolled as the game does (modifiers.js rollModifiers)
+export const trialOmens = () => (TM.on && Array.isArray(TM.m.om) ? TM.m.om : null);
 
 // pack size: how many foes each hall gets when a depth is built (spawnEnemiesForLevel)
 export const trialPack = () => (TM.on ? TM.m.pk ?? 1 : 1);

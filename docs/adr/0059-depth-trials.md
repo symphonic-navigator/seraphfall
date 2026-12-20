@@ -29,6 +29,10 @@ this number bigger" but not "does this depth feel crisp". His plan:
    source foe (`src.e`; no foe = normal). Life is scaled on the foe itself (life and max life together, every frame
    for new foes, rescaled live when a knob turns), not by dividing the hero's damage, so leech and other
    on-damage effects keep working as they do in a run.
+   Added on Chris' asks: `pk` pack size (foes per hall, `trialPack()` in spawnEnemiesForLevel, on the next
+   (re)start), `bag` (PLAYER.bagSize, live) and `om` omens (null = rolled as in a run, else a fixed list).
+   `rollModifiers` always rolls first (same random draws, kept as `G.modsRolled`) and then takes the trial's list;
+   mid-run changes go through the host's `omens()` (setModifiers + applyLighting, so Lights Out takes hold).
 3. **Gear sets** are Lab character specs. The default set for depth d (`defaultSet`): character level from the XP
    plan at the end of depth d-1 (Normal 1,1,2,3,4,5,5,5; Nightmare and Judgement carry on), level-up picks in a
    fixed order, weapon / off hand / armor at item level d-1 (+ the tier's shift) with good rolls (1.12, jewels 1.1),
