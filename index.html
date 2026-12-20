@@ -83,6 +83,9 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
 .hero.sel{filter:none;border-color:var(--c);box-shadow:0 0 18px color-mix(in srgb,var(--c) 55%,transparent)}
 .hero.sel figcaption{color:var(--gold2)}
 #classSel{overflow-y:auto}
+.cls.wip{position:relative;cursor:not-allowed}.cls.wip>*{filter:grayscale(.85) brightness(.55)}
+.cls.wip::after{content:"Work in progress \A not yet balanced";white-space:pre;position:absolute;left:50%;top:38%;transform:translate(-50%,-50%) rotate(-8deg);padding:8px 16px;border:2px solid #f4e6c4aa;border-radius:8px;background:#000c;color:#f4e6c4;font-family:Cinzel,serif;font-weight:800;font-size:17px;letter-spacing:.06em;text-align:center;line-height:1.35;pointer-events:none}
+.sslot.wip{opacity:.6}.sslot.wip.sel{opacity:.85}.sslot .wipNote{color:#c9b98f;font-style:italic}
 @media(max-width:760px){.clsrow{grid-template-columns:minmax(0,1fr)}.cls.sel{transform:none}}
 </style>
 <div id="slots" class="screen">
