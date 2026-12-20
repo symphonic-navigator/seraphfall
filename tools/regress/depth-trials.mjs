@@ -155,6 +155,27 @@ try {
   await page.evaluate(() => window.__trial.setMults(0, 3, { ...window.__trial.mults(0, 3), p2: 0, co: 0 }));
   check(await page.evaluate(() => { const m = window.__trial.mults(0, 3); return m.p2 === 0 && m.co === 0; }), 'phase 2 and combos switch off per depth');
   await page.evaluate(() => window.__trial.setMults(0, 3, { ...window.__trial.mults(0, 3), p2: 1, co: 1 }));
+  // gems: give now (F7) and bring on every (re)start
+  await page.evaluate(() => window.__trial.panel());
+  await page.waitForTimeout(200);
+  const gNow = await page.evaluate(() => {
+    const set = (id, v) => { const el = document.getElementById(id); el.value = v; };
+    set('tgC', 'emerald'); set('tgC2', ''); set('tgT', '2'); set('tgN', '3');
+    document.querySelector('#trial [data-act="gemnow"]').click();
+    const st = window.__G.player.bag.find((b) => b.kind === 'gem' && b.gem === 'emerald' && b.t === 2 && !b.gem2);
+    return st?.n ?? 0;
+  });
+  check(gNow >= 3, `gems given at once land in the pouch (${gNow} Flawless Emeralds)`);
+  await page.evaluate(() => {
+    const set = (id, v) => { const el = document.getElementById(id); el.value = v; };
+    set('tgC', 'ruby'); set('tgC2', 'emerald'); set('tgT', '3'); set('tgN', '1');
+    document.querySelector('#trial [data-act="gemadd"]').click();
+  });
+  await page.evaluate(() => window.__trial.replay(false));
+  await page.waitForFunction(() => window.__G.mode === 'play' && window.__G.level === 3, null, { timeout: 30000 });
+  const gLeg = await page.evaluate(() => window.__G.player.bag.filter((b) => b.kind === 'gem').map((b) => b.name));
+  check(gLeg.some((n) => /Legendary Perfect/.test(n) && /Ruby/.test(n) && /Emerald/.test(n)), `gems to bring are in the pouch after a replay (${gLeg.join(', ')})`);
+  await page.evaluate(() => { window.__trial.panel(); document.querySelector('#trial [data-act="gemdel"]')?.click(); document.querySelector('#trial [data-act="close"]')?.click(); });
   // depth 1 fresh hero
   await page.evaluate(() => window.__trial.start({ path: 'bow', hero: 'ranger', tier: 0, depth: 1, set: 'default' }));
   await page.waitForFunction(() => window.__G.mode === 'play' && window.__G.level === 1, null, { timeout: 30000 });

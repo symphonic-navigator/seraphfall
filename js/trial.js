@@ -25,6 +25,7 @@ import { G } from './state.js';
 import { TM, trialFitHp, shipFor } from './trialmul.js';
 import {
   PATHS, PLAYER, HEROES, HERO_ORDER, DIFFICULTIES, RUN, MAX_LEVEL, MAX_GEM_TIER, SLOT_KINDS, GEMS, GEM_TIERS, LEVEL_CHOICES, XP_TABLE, dropTierFor,
+  LEGENDARY, pairOrder, legendaryName, nextId, bagAdd,
 } from './data.js';
 import { characterFromHero, characterKit, defaultCharacter, listLib, getLib, putLib } from './lab.js';
 import { gearSheet, SIM_COLOURS } from './gearsim.js';
@@ -183,6 +184,7 @@ export function applyKit(p, ch) {
   }
   p.xp = XP_TABLE[p.lvl - 1] ?? 0; p.levelUps = 0;
   p.bag = [];
+  for (const g of load().setup.gems || []) giveGems(p, g); // the setup's "gems to bring" land in the pouch
   computeStats(); setHeroWeapons();
   p.hp = p.stats.maxHp; p.mana = p.stats.maxMana;
 }
@@ -479,6 +481,42 @@ function sheetHtml(ch) {
 
 // the trial's gear set, changeable during the run: the hero gets the new kit where they stand (full life and mana),
 // the depth and its foes stay as they are; replays use the new set from then on
+// ---------------------------------------------------------------- gems for the trial (Chris, 2026-12-20)
+// { c, c2, t, n }: colour, a second colour for a legendary pair ('' = plain gem), tier, how many
+function gemItem({ c, c2, t }) {
+  if (c2 && c2 !== c) {
+    const [gem, gem2] = pairOrder(c, c2);
+    const gm = { id: nextId(), kind: 'gem', gem, gem2, legendary: true, t: Math.max(t, LEGENDARY.min), il: t };
+    gm.name = legendaryName(gm);
+    return gm;
+  }
+  return { id: nextId(), kind: 'gem', gem: c, t, il: t, name: `${GEM_TIERS[t - 1]} ${GEMS[c].name}` };
+}
+function giveGems(p, g) {
+  if (!GEMS[g.c]) return;
+  const it = gemItem(g); it.n = Math.max(1, Math.min(99, g.n | 0 || 1));
+  bagAdd(p.bag, it, 999);
+}
+const gemLabel = (g) => `${g.n}× ${gemItem(g).name}`;
+function gemPicker(live) {
+  const s = load().setup, g = s.gemPick ||= { c: 'emerald', c2: '', t: 2, n: 2 };
+  const cols = Object.keys(GEMS);
+  const list = s.gems || [];
+  return `<h4>Gems${live ? '' : ' to bring'}</h4>
+    <div class="tbar"><select id="tgC">${cols.map((c) => `<option value="${c}"${c === g.c ? ' selected' : ''}>${GEMS[c].name}</option>`).join('')}</select>
+      <select id="tgC2" title="a second colour makes a legendary gem"><option value="">plain</option>${cols.map((c) => `<option value="${c}"${c === g.c2 ? ' selected' : ''}>+ ${GEMS[c].name} (legendary)</option>`).join('')}</select>
+      <select id="tgT">${GEM_TIERS.slice(0, MAX_GEM_TIER).map((n, i) => `<option value="${i + 1}"${i + 1 === g.t ? ' selected' : ''}>${n}</option>`).join('')}</select>
+      <input id="tgN" value="${g.n}" size="2" title="how many">
+      ${live ? '<button class="go" data-act="gemnow">Give them now</button>' : ''}<button data-act="gemadd">${live ? 'Bring on every (re)start' : 'Add to the list'}</button></div>
+    ${list.length ? `<div class="tbar">${list.map((x, i) => `<span class="tchip">${esc(gemLabel(x))} <button data-act="gemdel" data-v="${i}" title="remove">✕</button></span>`).join('')}</div>
+      <small class="muted">These land in the pouch on every start, replay and "Equip it now"; socket them in the inventory.</small>` : '<small class="muted">Gems you add land in the pouch on every start and replay; socket them in the inventory.</small>'}`;
+}
+function readGemPick() {
+  const g = { c: $('tgC')?.value || 'emerald', c2: $('tgC2')?.value || '', t: Math.min(MAX_GEM_TIER, Math.max(1, +$('tgT')?.value || 1)), n: Math.min(99, Math.max(1, +$('tgN')?.value | 0 || 1)) };
+  load().setup.gemPick = g;
+  return g;
+}
+
 function gearPanel(live) {
   const cur = ui.runSet ?? T.setId;
   const sets = setChoices(T.path, T.tier, T.depth);
@@ -487,7 +525,8 @@ function gearPanel(live) {
   return `<h4>Gear set</h4><select id="trialRunSet">${sets.map((x) => `<option value="${esc(x.id)}"${x.id === cur ? ' selected' : ''}>${esc(x.id === T.setId ? `${x.label} (in use)` : x.label)}</option>`).join('')}</select>
     ${sheetHtml(ch)}
     ${cur !== T.setId ? `<div class="tbar"><button class="go" data-act="applyset">${live ? 'Equip it now (stay where you are)' : 'Use it for the next try'}</button></div>` : ''}
-    <div class="tbar"><input id="trialSetName" placeholder="name for the hero's current gear" value="${esc(ui.saveName)}"><button data-act="savehero">Save as named set</button></div>`;
+    <div class="tbar"><input id="trialSetName" placeholder="name for the hero's current gear" value="${esc(ui.saveName)}"><button data-act="savehero">Save as named set</button></div>
+    ${live ? gemPicker(true) : ''}`;
 }
 
 function render() {
@@ -509,6 +548,7 @@ function render() {
         ${sheetHtml(ch)}
         <div class="tbar"><input id="trialSetName" placeholder="name for this set" value="${esc(ui.saveName)}"><button data-act="saveset">Save as named set</button></div>
         <small class="muted">Named sets live in the Balancing Lab's character library: edit them there piece by piece.</small>
+        ${gemPicker(false)}
         <h4>Layout</h4><div class="tbar"><span>${seedKept ? 'The same layout as the last trial of this depth.' : 'A new layout.'}</span>${seedKept ? '<button data-act="newseed">New layout</button>' : ''}</div>
         <div class="tbar tgo"><button class="go" data-act="start">▶ Start depth ${s.depth}</button><button data-act="title">Back to title</button></div>
       </div><div class="tcol">
@@ -564,6 +604,13 @@ function act(a, el) {
       const m = multsFor(tt.tier, tt.depth); m.bag += +d.d; setMults(tt.tier, tt.depth, m); break;
     }
     case 'rec': setRec(!recOn()); break;
+    case 'gemadd': { const g = readGemPick(); (load().setup.gems ||= []).push(g); persist(); toast(`${gemLabel(g)} added`, 'gold'); break; }
+    case 'gemdel': { const l = load().setup.gems || []; l.splice(+d.v, 1); persist(); break; }
+    case 'gemnow': {
+      const g = readGemPick(); persist();
+      if (G.player) { giveGems(G.player, g); toast(`${gemLabel(g)} in your pouch`, 'gold'); sfx('pickValuable'); }
+      break;
+    }
     case 'toggle': {
       const tt = ui.view === 'setup' ? s : T; if (!tt) return;
       const m = multsFor(tt.tier, tt.depth); m[d.k] = m[d.k] ? 0 : 1; setMults(tt.tier, tt.depth, m); break;
@@ -679,6 +726,7 @@ function injectDom() {
 #trial .tv input{width:52px;text-align:right}#trial .tv small{margin-left:6px;color:#a89c88}
 #trial .ttab tr[data-act]{cursor:pointer}#trial .ttab tr.cur td{background:#f2c04822}
 #trial .tres{font-size:12px}
+#trial .tchip{display:inline-block;border:1px solid #ffffff22;border-radius:8px;padding:1px 4px 1px 8px;margin:0 4px 4px 0}#trial .tchip button{padding:0 5px;margin-left:4px}
 #trial .tomens button{padding:2px 7px;margin:0 3px 3px 0;font-size:12px}#trial .tomens .curse{color:#ff9a8a}#trial .tomens .boon{color:#8ae0a0}#trial .tomens .mixed{color:#e0c070}#trial .tomens button.on{border-color:var(--gold2);background:#f2c04833}
 #trial .tsheet{margin:6px 0;line-height:1.5}#trial .tsheet small{color:#a89c88}
 #trial .tstats{margin-top:4px;color:var(--gold2)}
