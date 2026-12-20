@@ -330,7 +330,7 @@ function renderSide() {
   <label title="Blank: the situation's depth">Depth <select data-e="depth">${opt('', 'same', !f.depth)}${Array.from({ length: MAX_LEVEL }, (_, i) => opt(i + 1, i + 1, i + 1 === +f.depth)).join('')}</select></label></div>
 <div class="row"><label>Life × <input type="number" data-e="hp" min="0.05" max="50" step="0.05" value="${f.hp ?? 1}"></label>
   <label>Damage × <input type="number" data-e="dmg" min="0.05" max="50" step="0.05" value="${f.dmg ?? 1}"></label>
-  <label><input type="checkbox" data-e="keybearer" ${f.keybearer ? 'checked' : ''} ${f.elite ? 'disabled' : ''}> keybearer</label></div>
+  <label title="A named elite with one affix more and the key. With 'named elite' ticked it keeps the affixes you pick."><input type="checkbox" data-e="keybearer" ${f.keybearer ? 'checked' : ''}> keybearer</label></div>
 <div class="row"><label><input type="checkbox" data-e="elite" ${f.elite ? 'checked' : ''}> named elite</label>
   ${f.elite ? `<label>Template <select data-e="template">${opt('', '— own affixes', !f.elite.template)}${listLib('elites').map((n) => opt(n, n, n === f.elite.template)).join('')}</select></label>
   <label>Name <input class="name" data-e="name" placeholder="random" value="${esc(f.elite.name || '')}"></label>` : ''}</div>
@@ -398,10 +398,10 @@ function drawMap() {
   c.beginPath(); c.arc(P(h.x), P(h.z), 0.45 * K, 0, 7); c.fill();
   c.fillStyle = '#000'; c.font = `${Math.round(0.6 * K)}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('H', P(h.x), P(h.z));
   ui.sit.foes.forEach((f, i) => {
-    const r = (ENEMIES[f.type]?.r || 0.4) * (f.elite ? 1.35 : f.keybearer ? 1.3 : 1);
+    const r = (ENEMIES[f.type]?.r || 0.4) * (f.elite || f.keybearer ? 1.35 : 1) * (f.keybearer ? 1.12 : 1);
     c.fillStyle = TYPE_COLOR[f.type] || '#ccc';
     c.beginPath(); c.arc(P(f.x), P(f.z), r * K, 0, 7); c.fill();
-    if (f.elite || f.keybearer) { c.strokeStyle = f.elite ? '#c070ff' : '#ffd24a'; c.lineWidth = 3 * d; c.stroke(); }
+    if (f.elite || f.keybearer) { c.strokeStyle = f.keybearer ? '#ffd24a' : '#c070ff'; c.lineWidth = 3 * d; c.stroke(); }
     if (i === ui.sel) { c.strokeStyle = '#fff'; c.lineWidth = 2 * d; c.beginPath(); c.arc(P(f.x), P(f.z), r * K + 4 * d, 0, 7); c.stroke(); }
     c.fillStyle = '#000'; c.font = `${Math.round(0.5 * K)}px sans-serif`; c.fillText(String(i + 1), P(f.x), P(f.z));
   });
@@ -517,7 +517,7 @@ function foeField(t) {
   else if (k === 'depth') { if (t.value) f.depth = +t.value; else delete f.depth; }
   else if (k === 'hp' || k === 'dmg') { const v = Math.max(0.05, Math.min(50, +t.value || 1)); if (v === 1) delete f[k]; else f[k] = v; }
   else if (k === 'keybearer') { if (t.checked) f.keybearer = true; else delete f.keybearer; }
-  else if (k === 'elite') { if (t.checked) { f.elite = { affixes: ['mighty'] }; delete f.keybearer; } else delete f.elite; }
+  else if (k === 'elite') { if (t.checked) { f.elite = { affixes: ['mighty'] }; } else delete f.elite; }
   else if (k === 'template') { if (t.value) f.elite = { template: t.value, name: f.elite?.name }; else f.elite = { affixes: getLib('elites', f.elite.template)?.affixes || ['mighty'], name: f.elite?.name }; }
   else if (k === 'name') { f.elite.name = t.value.trim() || undefined; }
   else if (k === 'affix') { const set = new Set(f.elite.affixes || []); if (t.checked) set.add(t.value); else set.delete(t.value); f.elite.affixes = [...set]; }
@@ -571,7 +571,7 @@ function onClick(ev) {
       f.elite = { template: n, name: f.elite.name }; dirty('sit');
       toast(`Saved elite template “${n}”`, 'gold'); renderSit(); renderSide(); return;
     }
-    case 'tplApply': { const f = ui.sit.foes[ui.sel], t = getLib('elites', b.dataset.n); if (f && t) { f.elite = { template: b.dataset.n }; if (t.type) f.type = t.type; delete f.keybearer; dirty('sit'); renderSit(); renderSide(); } return; }
+    case 'tplApply': { const f = ui.sit.foes[ui.sel], t = getLib('elites', b.dataset.n); if (f && t) { f.elite = { template: b.dataset.n }; if (t.type) f.type = t.type; dirty('sit'); renderSit(); renderSide(); } return; }
     case 'tplDel': deleteLib('elites', b.dataset.n); toast(`Deleted elite template “${b.dataset.n}”`); renderSit(); renderSide(); return;
     case 'logDl': return download(`seraphfall-lab-${ui.last.seed}.json`, JSON.stringify(ui.last, null, 1));
     case 'logCopy': return copy(JSON.stringify(ui.last));
