@@ -92,7 +92,7 @@ export function poll(dt) {
   P.tabL = padPressed.lb || kp('KeyQ') || kp('PageUp');
   P.tabR = padPressed.rb || kp('KeyE') || kp('PageDown');
   P.portal = padPressed.rb || kp('KeyT');
-  // full-screen map (bigmap.js, ADR 0063): D-pad down toggles it, like Diablo's console map
+  // full-screen map (bigmap.js, ADR 0064): D-pad down toggles it, like Diablo's console map
   P.map = padPressed.down || kp('KeyN');
   P.pause = padPressed.start || kp('Escape') || kp('KeyP');
   // menus

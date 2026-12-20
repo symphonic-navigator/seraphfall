@@ -754,7 +754,7 @@ function loop(now) {
     updateVisuals(dt);
     updateHud();
   }
-  updateBigmap(dt); // full-screen map overlay, D-pad down (ADR 0063)
+  updateBigmap(dt); // full-screen map overlay, D-pad down (ADR 0064)
   updateWeather(dt, G.mode === 'play' && !G.lab && !!G.map); // after updateVisuals: it steers the town's sun
   updateNums(G.mode === 'play' || G.mode === 'transition' ? dt : 0);
   tickSave();

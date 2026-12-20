@@ -1,4 +1,4 @@
-# ADR 0063: Full-screen map on D-pad down
+# ADR 0064: Full-screen map on D-pad down
 
 - Status: accepted
 - Date: 2026-12-20

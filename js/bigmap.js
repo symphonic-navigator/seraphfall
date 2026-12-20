@@ -1,4 +1,4 @@
-// Full-screen map overlay (ADR 0063). D-pad down (keyboard N) lays the whole explored depth over the screen,
+// Full-screen map overlay (ADR 0064). D-pad down (keyboard N) lays the whole explored depth over the screen,
 // half transparent, with every point of interest and a legend. The game keeps running underneath (Diablo-style):
 // the hero can walk with the map open. Only what the minimap's fog of war has revealed is drawn.
 import { G } from './state.js';

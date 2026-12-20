@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Regression: full-screen map (ADR 0063). D-pad down (faked gamepad) and N toggle the overlay in play,
+// Regression: full-screen map (ADR 0064). D-pad down (faked gamepad) and N toggle the overlay in play,
 // it draws the explored depth with the hero and the way down, hides the minimap, and the game keeps running.
 //   node tools/regress/bigmap.mjs [shot_dir] [root]   (serves the repo itself; needs playwright, see tools/lab)
 import { createServer } from 'node:http';
