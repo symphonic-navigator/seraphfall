@@ -6,6 +6,7 @@ import { G } from './state.js';
 import { In } from './input.js';
 import { glyph, show, RING } from './ui.js';
 import { sfx } from './audio.js';
+import { DEV } from './dev.js';
 import {
   PATHS, HEROES, PLAYER, TRAP, LEVEL_CHOICES, XP_TABLE, MAX_CHAR_LEVEL, THOROUGH, GEMS, GEM_TIERS, GEM_NUMERALS,
   LEGENDARY, WEAPONS, SLOT_KINDS, TOWN, DIFFICULTIES, LUCK, BIOMES, SKINS, SKIN_TUNE, ENEMIES, THREAT_SHIFT, MAX_LEVEL, dropTierFor,
@@ -54,7 +55,7 @@ const CHAPTERS = [
         row(g('pause'), 'Pause menu, settings and this Compendium.'),
       ])}
       <p><b>The hero ring</b> around your hero: <b style="color:var(--hp)">life</b> on the right and <b style="color:var(--mp)">mana</b> on the left (both fill from the bottom up), <b style="color:#ffd860">experience</b> below and the <b>bag</b> above (${PLAYER.bagSize} places for gear; gems go to the pouch, which has no limit). The bag arc turns <b style="color:#ffd24a">yellow</b> at ${RING.bagWarn} items and <b style="color:#ff3b30">red</b> when the bag is full; below ${pct(RING.lowHp)} life the life arc pulses red. Short buffs (Riposte, Momentum, Fury) show as bars under the ring that shrink as they run out. Exact numbers stay in the top-left corner.</p>
-      <p class="cx-note">Without the lock, attacks go where the right stick points, else a light aim assist picks the nearest enemy in the direction you move. Keyboard: , and . change music volume, M mutes all sound (also the speaker button on the title screen), F3 shows the frame rate.</p>`;
+      <p class="cx-note">Without the lock, attacks go where the right stick points, else a light aim assist picks the nearest enemy in the direction you move. Keyboard: , and . change music volume, M mutes all sound (also the speaker button on the title screen)${DEV ? ', F3 shows the frame rate' : ''}.</p>`;
   } },
 
   { id: 'paths', title: 'Paths & heroes', html() {
