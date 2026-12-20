@@ -5,7 +5,9 @@ import { foeSrc } from './recap.js';
 import { G } from './state.js';
 import { rand, randi, pick, rollEnemyType, rollLoot, biomeFor, biomeTier, lootLevel, MAX_CHAR_LEVEL, threat, ENEMIES, RUN, enemyHpMul } from './data.js';
 import { freeAt, lineClear } from './dungeon.js';
-import { GEO, basicC, spawnParticles, flashRing } from './gfx.js';
+import { GEO, basicC, spawnParticles, flashRing, addTelegraph } from './gfx.js';
+import { endPressure } from './pressure.js';
+import { CL, logEvent, foeId } from './combatlog.js';
 import { sfx } from './audio.js';
 import { toast, dmgNum } from './ui.js';
 import { startGlide, GLIDE } from './glide.js';
@@ -19,6 +21,11 @@ export const ELITES = {
   loot: [1, 2], // items, rolled one depth deeper than the current one
   // a named elite caster's salvo on every cast: shots bolts, spread apart, each with dmg x its hit (1 shot = off)
   salvo: { shots: 1, spread: 0.22, dmg: 0.6 },
+  // The opener (Chris, 2026-12-20, ADR 0059): a named elite acts the moment it notices the hero, before the hero can
+  // shoot it down. Casters (and shades) mark a red cone on the ground and then fire a salvo of `shots` bolts along it;
+  // everything else marks a red lane and charges down it. `tell` seconds of warning are the window to roll out,
+  // set a trap or punish it. range: farthest distance it opens from. dmg / chargeDmg: share of the elite's own hit.
+  opener: { tell: 1, range: 13, shots: 5, spread: 0.16, dmg: 0.6, boltSpeed: 1, chargeSpeed: 15, chargeLen: 11, chargeDmg: 1.3, width: 1.5 },
   // Keybearers (ADR 0053): the named elite that carries the gate key, almost a mini-boss. Everything a named
   // elite gets, multiplied by these, plus extra affixes on top of the depth's elite count.
   // lifeFloor: a warrior keybearer has at least this share of the life a brute keybearer would have, so the
@@ -172,6 +179,7 @@ export function updateElites(dt) {
       toast(`${e.keybearer ? 'Keybearer ' : ''}${e.name}, ${e.affixes.map((k) => AFFIXES[k].label).join(', ')}`, e.keybearer ? 'gold' : 'warn');
       sfx('bossRoar');
     }
+    if (!e.opened && !(e.alertT > 0)) tryOpener(e, d);
     const A = e.affixes;
     if (A.includes('regenerating')) {
       e._sinceHit = e.flash > 0 ? 0 : (e._sinceHit || 0) + dt;
@@ -227,3 +235,59 @@ export function onEliteDeath(e) {
     gainXp(0); // a held-back top level comes through now
   }
 }
+
+// ---------------------------------------------------------------- the opener (ADR 0059)
+// Runs through pressure.js' move machinery (e.gap): the AI pauses, a Shield Charge or trap during the warning
+// cancels it, and the red mark counts as a red attack for Hunter Fury (rolling out of it).
+const SHOOTERS = new Set(['caster', 'shade']);
+function tryOpener(e, d) {
+  const p = G.player, O = ELITES.opener;
+  if (e.isBoss || e.gap || e.glide || e.state === 'windup' || e.snareT > 0 || p.dead) return;
+  if (d > O.range || !lineClear(e.pos.x, e.pos.z, p.pos.x, p.pos.z)) return;
+  e.opened = true;
+  const a = Math.atan2(p.pos.x - e.pos.x, p.pos.z - e.pos.z);
+  e.face = a;
+  const shoot = SHOOTERS.has(e.type);
+  const len = shoot ? Math.max(8, d + 3) : Math.min(O.chargeLen, d + 2.5);
+  const mark = shoot
+    ? addTelegraph({ shape: 'cone', x: e.pos.x, z: e.pos.z, r: len, half: O.spread * (Math.max(1, O.shots) - 1) / 2 + 0.12, angle: a, dur: O.tell })
+    : addTelegraph({ shape: 'line', x: e.pos.x, z: e.pos.z, angle: a, len, width: O.width * (e.scale || 1), dur: O.tell });
+  e.gap = { k: 'opener', phase: 'tell', t: O.tell, a, len, mark, shoot, run: runOpener };
+  e.windupLen = O.tell; e.state = 'windup'; e.t = 99;
+  flashRing(e.pos.x, e.pos.z, 1.3 * (e.scale || 1), 0xff2a2a, 0.4);
+  sfx('enemyShoot');
+  if (CL.on) logEvent({ k: 'attack', id: foeId(e), what: shoot ? 'Opening salvo' : 'Opening charge', dist: Math.round(d * 100) / 100 });
+}
+
+// one frame of the opener; `hurt` is entities.js' damagePlayer
+function runOpener(e, dt, hurt) {
+  const g = e.gap, O = ELITES.opener, p = G.player;
+  if (g.phase === 'tell') {
+    if (!e.model?.rig && e.model?.body) e.model.body.position.y = Math.max(0, Math.sin((O.tell - g.t) * 18)) * 0.12;
+    if (g.t > 0) return;
+    if (g.shoot) {
+      const n = Math.max(1, Math.round(O.shots)), by = foeSrc(e, 'Opening salvo');
+      for (let i = 0; i < n; i++) {
+        const ai = g.a + (i - (n - 1) / 2) * O.spread;
+        spawnProj({ kind: 'bolt', owner: 'e', x: e.pos.x + Math.sin(ai) * 0.5, z: e.pos.z + Math.cos(ai) * 0.5, a: ai, speed: e.def.projSpeed * O.boltSpeed, dmg: e.dmg * O.dmg, life: 3, r: 0.25, color: 0xff4a3a, by });
+      }
+      sfx('enemyShoot');
+      return endPressure(e, true);
+    }
+    g.phase = 'dash'; g.left = g.len; sfx('swing3');
+    return;
+  }
+  // the charge: straight down the marked lane until it has run its length, hits a wall or the hero
+  const step = Math.min(g.left, O.chargeSpeed * dt), dx = Math.sin(g.a) * step, dz = Math.cos(g.a) * step;
+  const x0 = e.pos.x, z0 = e.pos.z;
+  if (freeAt(e.pos.x + dx, e.pos.z + dz, Math.min(e.r * 0.8, 0.42))) { e.pos.x += dx; e.pos.z += dz; }
+  g.left -= step;
+  if (Math.random() < 0.6) spawnParticles(e.pos.x, 0.15, e.pos.z, 1, [0x8a7a68, 0x5a4a3a], { speed: 1, up: 0.6, life: 0.35 });
+  if (!p.dead && Math.hypot(p.pos.x - e.pos.x, p.pos.z - e.pos.z) <= e.r * (e.scale || 1) + p.r + 0.2) {
+    hurt(e.dmg * O.chargeDmg, x0, z0, foeSrc(e, 'Opening charge'));
+    G.shake = Math.max(G.shake, 0.35); sfx('hitHeavy');
+    return endPressure(e, true);
+  }
+  if (g.left <= 0 || (e.pos.x === x0 && e.pos.z === z0)) endPressure(e, true);
+}
+

@@ -183,6 +183,7 @@ const CHAPTERS = [
 
   { id: 'elites', title: 'Elites & affixes', html() {
     return `<p>Named elites guard every side chamber; a few more roam the main halls (two on the deepest depths). They have ${ELITES.hpMul}x life, +${pct(ELITES.dmgMul - 1)} damage, a name plate and one to three affixes (more the deeper you go). They drop 1-2 items rolled one depth deeper and count toward thoroughness.</p>
+      <p>A named elite acts the moment it notices you (within ${ELITES.opener.range} m and in sight): a caster marks a red cone and ${sec(ELITES.opener.tell)} later fires a salvo of ${ELITES.opener.shots} bolts down it, any other elite marks a red lane and charges down it for ${pct(ELITES.opener.chargeDmg)} of its hit. The warning is your window: roll out of the red (Hunter Fury counts it), set a trap under it or stun it to cancel the opener.</p>
       ${table(Object.values(AFFIXES).map((a) => row(`<span style="color:#${a.color.toString(16).padStart(6, '0')}">${a.label}</span>`, esc(a.desc || ''))))}`;
   } },
 
