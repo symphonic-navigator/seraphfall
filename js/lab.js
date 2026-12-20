@@ -448,6 +448,7 @@ function summarize() {
     kills: Object.values(foes).filter((f) => f.killedAt !== null).length, foes: Object.keys(foes).length,
     left: G.enemies.filter((e) => !e.dead).map((e) => ({ id: foeId(e), hp: Math.round(e.hp), maxHp: Math.round(e.maxHp) })),
     dealt: Math.round(dealt), taken: Math.round(taken), omenDealt: Math.round(omenDealt), healed: Math.round(healed),
+    leeched: Math.round(p.leeched || 0), // life steal that reached life (ADR 0045)
     dps: time ? r2(dealt / time) : 0, dtps: time ? r2(taken / time) : 0, avoided, blocked, parried, casts, skills, byFoe: foes,
     // clearing speed (foes slain per minute) and workload (button presses per minute)
     kpm: time ? r2(Object.values(foes).filter((f) => f.killedAt !== null).length / time * 60) : 0,
@@ -653,6 +654,13 @@ export function catalogue() {
 
 // ---------------------------------------------------------------- examples (always in the library)
 const ex = (path, lvl, L, picks, gemTier = 0) => ({ ...defaultCharacter(path), lvl, picks, gear: typicalGear(path, L, gemTier) });
+// the same hero with emeralds (tier 3) in the weapon and in the quiver or spellbook: life steal builds (ADR 0045)
+const exLeech = (path) => {
+  const c = ex(path, 3, 4, { life: 1, might: 1 }, 1), em = (n) => Array.from({ length: n }, () => ({ c: 'emerald', t: 3 }));
+  c.gear.main = { ...c.gear.main, gems: em(1) };
+  if (path !== 'sword') c.gear.off = { ...c.gear.off, gems: em(2) };
+  return c;
+};
 const EXAMPLES = {
   characters: {
     'Blade L1 starter': defaultCharacter('sword'),
@@ -661,6 +669,9 @@ const EXAMPLES = {
     'Blade L3 depth 4': ex('sword', 3, 4, { life: 1, might: 1 }, 1),
     'Hunter L3 depth 4': ex('bow', 3, 4, { life: 1, might: 1 }, 1),
     'Mystic L3 depth 4': ex('magic', 3, 4, { life: 1, might: 1 }, 1),
+    'Blade L3 depth 4 (life steal)': exLeech('sword'),
+    'Hunter L3 depth 4 (life steal)': exLeech('bow'),
+    'Mystic L3 depth 4 (life steal)': exLeech('magic'),
     'Mystic L3 depth 4 (experimental)': { ...ex('magic', 3, 4, { life: 1, might: 1 }, 1), experiment: 'Mystic bigger blasts' },
   },
   experiments: {
@@ -702,12 +713,23 @@ const EXAMPLES = {
         { type: 'warrior', x: 18, z: 9, elite: { affixes: ['mighty', 'regenerating'] } }, { type: 'swarmer', x: 17, z: 13 },
       ],
     },
+    // a long, crowded fight where sustain matters: what life steal is worth (ADR 0045)
+    'Depth 6 hell siege': {
+      ...defaultSituation(), arena: { w: 34, h: 24, biome: 'hell', pillars: [[12, 8], [12, 16], [22, 8], [22, 16]] }, depth: 6, hero: { x: 4, z: 12 },
+      foes: [
+        { type: 'swarmer', x: 15, z: 10 }, { type: 'swarmer', x: 15, z: 14 }, { type: 'swarmer', x: 17, z: 12 }, { type: 'swarmer', x: 18, z: 6 },
+        { type: 'swarmer', x: 18, z: 18 }, { type: 'warrior', x: 20, z: 10 }, { type: 'warrior', x: 20, z: 14 }, { type: 'warrior', x: 24, z: 12 },
+        { type: 'brute', x: 26, z: 8 }, { type: 'brute', x: 26, z: 16 }, { type: 'caster', x: 30, z: 6 }, { type: 'caster', x: 30, z: 18 },
+        { type: 'caster', x: 31, z: 12 }, { type: 'shade', x: 28, z: 12 },
+        { type: 'warrior', x: 22, z: 4, elite: { affixes: ['mighty', 'swift'] } }, { type: 'brute', x: 22, z: 20, elite: { affixes: ['stoneskin', 'regenerating'] } },
+      ],
+    },
   },
 };
 
 // ---------------------------------------------------------------- comparing
 // the mean of several results (one per seed)
-const MEAN_KEYS = ['time', 'dealt', 'taken', 'healed', 'dps', 'dtps', 'kpm', 'apm', 'avoided'];
+const MEAN_KEYS = ['time', 'dealt', 'taken', 'healed', 'leeched', 'dps', 'dtps', 'kpm', 'apm', 'avoided'];
 export function aggregate(results) {
   const n = results.length || 1, won = results.filter((r) => r.outcome === 'victory');
   const out = { runs: results.length, won: won.length, died: results.filter((r) => r.outcome === 'death').length };

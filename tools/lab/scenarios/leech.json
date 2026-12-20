@@ -1,0 +1,82 @@
+{
+  "scenarios": [
+    {
+      "name": "blade-leech-vs-hell-siege",
+      "character": "Blade L3 depth 4 (life steal)",
+      "situation": "Depth 6 hell siege",
+      "seed": 1,
+      "maxTime": 180
+    },
+    {
+      "name": "blade-plain-vs-hell-siege",
+      "character": "Blade L3 depth 4",
+      "situation": "Depth 6 hell siege",
+      "seed": 1,
+      "maxTime": 180
+    },
+    {
+      "name": "hunter-leech-vs-hell-siege",
+      "character": "Hunter L3 depth 4 (life steal)",
+      "situation": "Depth 6 hell siege",
+      "seed": 1,
+      "maxTime": 180
+    },
+    {
+      "name": "hunter-plain-vs-hell-siege",
+      "character": "Hunter L3 depth 4",
+      "situation": "Depth 6 hell siege",
+      "seed": 1,
+      "maxTime": 180
+    },
+    {
+      "name": "mystic-leech-vs-hell-siege",
+      "character": "Mystic L3 depth 4 (life steal)",
+      "situation": "Depth 6 hell siege",
+      "seed": 1,
+      "maxTime": 180
+    },
+    {
+      "name": "mystic-plain-vs-hell-siege",
+      "character": "Mystic L3 depth 4",
+      "situation": "Depth 6 hell siege",
+      "seed": 1,
+      "maxTime": 180
+    },
+    {
+      "name": "blade-leech-vs-volatile-horde",
+      "character": "Blade L3 depth 4 (life steal)",
+      "situation": "Volatile Dead horde",
+      "seed": 1
+    },
+    {
+      "name": "blade-leech-vs-hell-gauntlet",
+      "character": "Blade L3 depth 4 (life steal)",
+      "situation": "Depth 5 hell gauntlet",
+      "seed": 1
+    },
+    {
+      "name": "hunter-leech-vs-volatile-horde",
+      "character": "Hunter L3 depth 4 (life steal)",
+      "situation": "Volatile Dead horde",
+      "seed": 1
+    },
+    {
+      "name": "hunter-leech-vs-hell-gauntlet",
+      "character": "Hunter L3 depth 4 (life steal)",
+      "situation": "Depth 5 hell gauntlet",
+      "seed": 1
+    },
+    {
+      "name": "mystic-leech-vs-volatile-horde",
+      "character": "Mystic L3 depth 4 (life steal)",
+      "situation": "Volatile Dead horde",
+      "seed": 1
+    },
+    {
+      "name": "mystic-leech-vs-hell-gauntlet",
+      "character": "Mystic L3 depth 4 (life steal)",
+      "situation": "Depth 5 hell gauntlet",
+      "seed": 1
+    }
+  ]
+}
