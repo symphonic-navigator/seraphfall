@@ -44,6 +44,10 @@ export const RIGS = {
   npc_wisewoman: { height: 1.65, hitAt: 14 / 30, walkSpeed: 2.0, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5] },
   npc_gambler: { height: 1.85, hitAt: 14 / 30, walkSpeed: 2.4, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5] },
   briar_wolf_forest: { height: 1.3, hitAt: 14 / 30, walkSpeed: 1.79, headBone: /head_top$/, crown: [0, 0.005, 0, 1.6], maxRate: 3 },
+  // the Fallen Archon (js/archon.js drives these itself; not in RIGGED_SKINS): robed forms 1-2, and the Seraphfall crawl.
+  // Same rig height, so the crawler is the same creature with everything torn away.
+  archon: { height: 3.3, hitAt: 14 / 30, walkSpeed: 2.0, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5], float: true },
+  seraphfall: { height: 3.3, hitAt: 14 / 30, walkSpeed: 3.2, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5] },
 };
 // biome -> archetype -> rig
 export const RIGGED_SKINS = {
@@ -174,7 +178,7 @@ export function makeRiggedModel(name, tint = null) {
   return { group: g, body, weapon: null, rig };
 }
 
-function play(rig, name, fade = FADE, timeScale = 1) {
+export function play(rig, name, fade = FADE, timeScale = 1) {
   const a = rig.actions[name];
   if (!a) return null;
   a.timeScale = timeScale;

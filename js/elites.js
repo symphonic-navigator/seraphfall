@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { foeSrc } from './recap.js';
 import { G } from './state.js';
-import { rand, randi, pick, rollEnemyType, rollLoot, biomeFor, biomeTier, lootLevel, MAX_CHAR_LEVEL, threat } from './data.js';
+import { rand, randi, pick, rollEnemyType, rollLoot, biomeFor, biomeTier, lootLevel, MAX_CHAR_LEVEL, threat, ENEMIES, RUN, enemyHpMul } from './data.js';
 import { freeAt, lineClear } from './dungeon.js';
 import { GEO, basicC, spawnParticles, flashRing } from './gfx.js';
 import { sfx } from './audio.js';
@@ -17,13 +17,18 @@ export const ELITES = {
   affixes: (L) => biomeTier(threat(L)) + 1, // follows the threat, not the look (see THREAT_SHIFT)
   roaming: (L) => { const T = threat(L); return T < 2 ? 0 : T < 5 ? 1 : 2; }, // elites in the main halls besides the side chambers
   loot: [1, 2], // items, rolled one depth deeper than the current one
+  // Keybearers (ADR 0053): the named elite that carries the gate key, almost a mini-boss. Everything a named
+  // elite gets, multiplied by these, plus extra affixes on top of the depth's elite count.
+  // lifeFloor: a warrior keybearer has at least this share of the life a brute keybearer would have, so the
+  // key never sits on a foe weaker than the hall's named elites
+  keybearer: { hpMul: 1.3, dmgMul: 1.1, scale: 1.12, xpMul: 10, extraAffixes: 1, bonusItems: 1, lifeFloor: 0.7 },
 };
 
 export const AFFIXES = {
   swift: { label: 'Swift', color: 0x6af0ff, desc: 'Moves 45% faster, attacks 25% more often and winds up quicker.', apply: (e) => { e.speed *= 1.45; e.def = { ...e.def, cd: e.def.cd * 0.75, windup: e.def.windup * 0.8 }; } },
   mighty: { label: 'Mighty', color: 0xff5a3a, desc: 'Hits 40% harder.', apply: (e) => { e.dmg *= 1.4; } },
   stoneskin: { label: 'Stoneskin', color: 0xc8b48a, desc: '+40% physical resistance (up to 75%): blades and arrows bite less.', apply: (e) => { e.def = { ...e.def, resPhys: Math.min(0.75, (e.def.resPhys || 0) + 0.4) }; } },
-  warded: { label: 'Spellwarded', color: 0x8a6aff, desc: 'Takes less than half damage from mythic spells, wand bolts and mythic bonus damage.', apply: (e) => { e.def = { ...e.def, myth: (e.def.myth ?? 1) * 0.45 }; } },
+  warded: { label: 'Spellwarded', color: 0x8a6aff, desc: 'Takes less than half damage from mythic spells and wand bolts.', apply: (e) => { e.def = { ...e.def, myth: (e.def.myth ?? 1) * 0.45 }; } },
   regenerating: { label: 'Regenerating', color: 0x6dff8a, desc: 'Heals 3% of its life per second after 2.5 s without being hit. Keep up the pressure.' },
   searing: { label: 'Searing', color: 0xff9a20, desc: 'A burning aura: standing within 2.4 m hurts every 0.8 s.' },
   blinking: { label: 'Blinking', color: 0xd070ff, desc: 'Glides to a spot right beside you every few seconds.' },
@@ -52,8 +57,7 @@ const NAMES = {
 
 // ---------------------------------------------------------------- spawning
 // Called once per depth after the regular enemies are placed.
-export function spawnElites(map) {
-  const used = new Set();
+export function spawnElites(map, used = new Set()) {
   const count = () => { G.run.eliteTotal = (G.run.eliteTotal || 0) + 1; }; // run-wide, for the top-level gate
   for (const r of map.rooms) if (r.side) {
     const pos = randomRoomSpot(r, 1.5) || { x: r.cx - 0.5, z: r.cy - 0.5 };
@@ -78,20 +82,26 @@ function rollName(biome, used) {
 }
 
 // opts (the Balancing Lab, lab.js): affixes (ids, instead of rolled ones), biome (the skin), name
+// opts.keybearer: the depth's keybearer (ELITES.keybearer): golden, carries the key, one affix more
 export function makeElite(x, z, room, L, used = new Set(), type, opts = {}) {
   const biome = opts.biome || biomeFor(L).id;
+  const kb = opts.keybearer ? ELITES.keybearer : null;
   type = type || (() => { let t = rollEnemyType(L); if (t === 'swarmer' && Math.random() < 0.6) t = rollEnemyType(L); return t; })();
-  const e = spawnEnemy(type, x, z, room, biome, L);
+  const e = spawnEnemy(type, x, z, room, biome, L, !!kb);
   const kind = e.name;
   e.named = true; e.kind = kind; e.name = opts.name || rollName(biome, used);
-  e.scale = ELITES.scale; e.model.group.scale.setScalar(e.scale); e.r *= ELITES.scale;
-  e.hp = e.maxHp = Math.round(e.hp * ELITES.hpMul); e.dmg *= ELITES.dmgMul;
-  e.xpMul = ELITES.xpMul; e.barColor = 0xc070ff; e.leash *= 0.6;
-  const keys = opts.affixes ? opts.affixes.filter((k) => AFFIXES[k]) : Object.keys(AFFIXES).sort(() => Math.random() - 0.5).slice(0, ELITES.affixes(L));
+  if (kb) e.keybearer = true;
+  e.scale = ELITES.scale * (kb?.scale ?? 1); e.model.group.scale.setScalar(e.scale); e.r = e.def.r * e.scale;
+  e.hp = e.maxHp = Math.round(e.hp * ELITES.hpMul * (kb?.hpMul ?? 1));
+  if (kb) e.hp = e.maxHp = Math.max(e.hp, Math.round(ENEMIES.brute.hp * enemyHpMul(L) * RUN.diff.hp * ELITES.hpMul * kb.hpMul * kb.lifeFloor));
+  e.dmg *= ELITES.dmgMul * (kb?.dmgMul ?? 1);
+  e.xpMul = kb?.xpMul ?? ELITES.xpMul; e.barColor = kb ? 0xffd24a : 0xc070ff; e.leash *= 0.6;
+  const n = Math.min(Object.keys(AFFIXES).length, ELITES.affixes(L) + (kb ? Math.round(kb.extraAffixes) : 0));
+  const keys = opts.affixes ? opts.affixes.filter((k) => AFFIXES[k]) : Object.keys(AFFIXES).sort(() => Math.random() - 0.5).slice(0, n);
   if (!keys.length) keys.push('mighty'); // an elite has at least one affix
   e.affixes = keys;
   for (const k of keys) AFFIXES[k].apply?.(e);
-  const col = AFFIXES[keys[0]].color;
+  const col = kb ? KEY_GOLD : AFFIXES[keys[0]].color;
   // glowing ring at its feet (inside the scaled model group)
   const ring = new THREE.Mesh(GEO.ring, basicC(col, 0.75, true)); ring.scale.setScalar(0.85); ring.position.y = 0.04;
   e.model.group.add(ring); e.eliteRing = ring;
@@ -99,9 +109,11 @@ export function makeElite(x, z, room, L, used = new Set(), type, opts = {}) {
     const aura = new THREE.Mesh(GEO.circle, basicC(0xff7a1a, 0.16, true)); aura.scale.setScalar(SEAR_R / e.scale); aura.position.y = 0.03;
     e.model.group.add(aura); e.aura = aura;
   }
-  e.plate = makePlate(e.name, `${kind} · ${keys.map((k) => AFFIXES[k].label).join(' · ')}`, col);
+  e.plate = makePlate(e.name, `${kb ? `Keybearer ${kind}` : kind} · ${keys.map((k) => AFFIXES[k].label).join(' · ')}`, col, kb ? '#ffe9a8' : '#f0d8ff');
   e.plate.visible = false;
   G.levelGroup.add(e.plate);
+  // the key floats above the name plate, the same size in the world whatever the scale
+  if (e.keyMesh) { e.keyMesh.position.y = (plateY(e) + 0.75) / e.scale; e.keyMesh.scale.setScalar(2.1 / e.scale); }
   if (keys.includes('packleader')) {
     for (let i = 0; i < 3; i++) {
       for (let t = 0; t < 8; t++) {
@@ -116,20 +128,24 @@ export function makeElite(x, z, room, L, used = new Set(), type, opts = {}) {
   return e;
 }
 
-// name plate: canvas sprite, drawn on top of everything
-function makePlate(name, sub, color) {
-  const cv = document.createElement('canvas'); cv.width = 512; cv.height = 112;
+const KEY_GOLD = 0xffd24a;
+const plateY = (e) => (e.type === 'brute' ? 2.3 : 1.85) * e.scale + 0.55;
+
+// name plate: canvas sprite, drawn on top of everything. A long line shrinks to fit (keybearers have 3-4 affixes)
+function makePlate(name, sub, color, nameColor = '#f0d8ff') {
+  const cv = document.createElement('canvas'); cv.width = 640; cv.height = 112; // wide enough for a keybearer's line
   const c = cv.getContext('2d');
   c.textAlign = 'center'; c.textBaseline = 'middle';
-  c.font = '600 44px Georgia, "Times New Roman", serif';
-  c.lineWidth = 8; c.strokeStyle = 'rgba(10,4,12,.9)'; c.strokeText(name, 256, 36);
-  c.fillStyle = '#f0d8ff'; c.fillText(name, 256, 36);
-  c.font = '600 34px Georgia, "Times New Roman", serif';
-  c.lineWidth = 6; c.strokeText(sub, 256, 84);
-  c.fillStyle = '#' + new THREE.Color(color).getHexString(); c.fillText(sub, 256, 84);
+  const fit = (text, px) => { c.font = `600 ${px}px Georgia, "Times New Roman", serif`; const w = c.measureText(text).width; if (w > 624) c.font = `600 ${Math.floor(px * 624 / w)}px Georgia, "Times New Roman", serif`; };
+  fit(name, 44);
+  c.lineWidth = 8; c.strokeStyle = 'rgba(10,4,12,.9)'; c.strokeText(name, 320, 36);
+  c.fillStyle = nameColor; c.fillText(name, 320, 36);
+  fit(sub, 34);
+  c.lineWidth = 6; c.strokeText(sub, 320, 84);
+  c.fillStyle = '#' + new THREE.Color(color).getHexString(); c.fillText(sub, 320, 84);
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
-  s.scale.set(4.2, 0.92, 1); s.renderOrder = 12;
+  s.scale.set(5.25, 0.92, 1); s.renderOrder = 12;
   s.userData.ownTex = tex;
   return s;
 }
@@ -145,13 +161,13 @@ export function updateElites(dt) {
     const d = Math.hypot(p.pos.x - e.pos.x, p.pos.z - e.pos.z);
     if (e.plate) {
       e.plate.visible = e.active || d < 11;
-      e.plate.position.set(e.pos.x, (e.type === 'brute' ? 2.3 : 1.85) * e.scale + 0.55, e.pos.z);
+      e.plate.position.set(e.pos.x, plateY(e), e.pos.z);
     }
     e.eliteRing.material.opacity = 0.55 + Math.sin(G.time * 4 + e.bob) * 0.2;
     if (!e.active) continue;
     if (!e.announced) {
       e.announced = true;
-      toast(`${e.name}, ${e.affixes.map((k) => AFFIXES[k].label).join(', ')}`, 'warn');
+      toast(`${e.keybearer ? 'Keybearer ' : ''}${e.name}, ${e.affixes.map((k) => AFFIXES[k].label).join(', ')}`, e.keybearer ? 'gold' : 'warn');
       sfx('bossRoar');
     }
     const A = e.affixes;
@@ -196,7 +212,7 @@ export function onEliteDeath(e) {
     }
     sfx('burst');
   }
-  const n = randi(...ELITES.loot);
+  const n = randi(...ELITES.loot) + (e.keybearer ? Math.round(ELITES.keybearer.bonusItems) : 0);
   for (let i = 0; i < n; i++) spawnPickup('item', e.pos.x + rand(-0.7, 0.7), e.pos.z + rand(-0.7, 0.7), rollLoot(lootLevel(G.level) + 1, p.path));
   spawnPickup('hp', e.pos.x, e.pos.z);
   spawnParticles(e.pos.x, 1, e.pos.z, 40, [0xc070ff, 0xffffff, 0xffd860], { speed: 5, up: 5, life: 1 });

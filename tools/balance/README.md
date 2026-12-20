@@ -20,7 +20,7 @@ pnpm sim -- --path magic --skill novice --runs 200 --out out/mystic-novice.json 
 node report.mjs out          # rebuild out/report.md and out/summary.json from the batches
 ```
 
-`sim.mjs` options: `--path sword|bow|magic`, `--skill novice|average|expert`, `--runs`, `--seed` (runs are
+`sim.mjs` options: `--path sword|bow|magic`, `--skill novice|average|expert|afk` (afk = semi-AFK: never dodges, kites or blocks), `--runs`, `--seed` (runs are
 reproducible), `--route thorough|rush` (rush skips side chambers and a third of the halls), `--loot all|upgrades`,
 `--levels balanced|offense|defense`, `--start 3` (a fresh hero begins on that depth, like the debug jump), `--ascend` (Normal, then Nightmare, then Judgement with the same hero),
 `--no-mods` (no omens).

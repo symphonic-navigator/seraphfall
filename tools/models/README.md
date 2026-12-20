@@ -147,6 +147,26 @@ point of the mesh (below 0 = through the floor). References: `rigs/rat_cellar.js
 - **Landmarks:** render the raw mesh from four sides, then read joints off a side and a top view with a metre grid, and
   check the paws with z-slices of the mesh (the lowest 10 cm, split by side and front/back, give paw and wrist/hock).
 
+## Companions (wolf, puma, owl)
+
+Decided in `docs/adr/0054-animal-companions.md`. Rig files `rigs/companion_*.json`, same pipeline as the monsters
+(Seedream concept, `tripo_h3_1_image_to_3d`, about 13.5 credits each). The three-quarter concepts came out of Tripo
+standing diagonally: find `import_rotate_z` from the principal axis of the body in a top view (the head is the end
+with the higher top).
+
+- **Wolf and puma:** `rig_q.sh`, plus `"companion": true` in `anim`, which adds the pet clips in
+  `anims_quadruped.py` (`companion_clips`): `sit` and `lie` (loops), `tilt`, `wag` (loop), `bow` (play bow),
+  `stretch` (with a yawn), and with `"howl": true` / `"groom": true` the wolf's howl and the cat's paw grooming, both
+  from the sitting pose. Sitting needs the hind hocks on the floor: a paw option `low` lets a target sink below its
+  standing height. `anim.sit` (`bz`, `pitch`, `tail`, ...) and `lie_z` tune the poses per animal.
+- **Owl:** `rig_quadruped.py` with `"skeleton": "bird"` builds a small bird armature (`spine` up the body,
+  `spine.001` chest, `head`, `head_top`, `tail`, `upper_arm` > `forearm` > `hand` along each wing's leading edge,
+  `thigh` > `foot`) and keys `anims_bird.py`: `fly` (16-frame flap), `glide`, `idle` (perched), `hop`, `swivel` (the
+  owl's 150° head turn), `tilt`, `preen`, `ruffle`. The mesh has its wings spread; the clips fold them by turning the
+  upper arm down along the flank and **shrinking** forearm and hand (`anim.fold`), which tucks the flight feathers in
+  instead of crumpling them through the body. A large `limb_radius` keeps the trailing feathers on the wing bones.
+  Run it like `rig_q.sh` does (blender, then `pack.sh`); `preview_quad.py` renders every clip.
+
 ## Heroes (the six player figures)
 
 Decided in `docs/adr/0016-rigged-heroes.md`. Reference: `rigs/hero_warrior.json`.
@@ -189,3 +209,32 @@ Decided in `docs/adr/0017-generated-hero-gear.md`.
    (`js/entities.js`).
 5. **Check** on the heroes: `node tools/models/hero_poses.cjs <hero> <dir> <main kind> <off kind>`; `SHOTS='[["shoot",0.14,0]]'`
    renders only the poses you name.
+
+## The Fallen Archon (the boss)
+
+Decided in `docs/adr/0055-rigged-fallen-archon.md`. Four generated meshes (two concepts each, then Tripo; 49.5 credits):
+
+| Mesh | Rig file / script | What |
+|---|---|---|
+| robed body | `rigs/archon.json`, `anims_archon.py` | forms 1-2; float style, cast attack, plus `hymn` (arms wide, loop) and `ascend` (the death, held) |
+| Seraphfall | `rigs/seraphfall.json`, `anims_seraphfall.py` | form 3: the body under the robe, rigged upright and tipped into a four-limbed crawl; same five clips, all crawling |
+| wings | `archon_parts.py wings` | cut at x=0 into `wing.L` / `wing.R` with pivots on the root, plus `eye.*` empties on the front-facing feathers |
+| mask | `archon_parts.py mask` | cut at x=0 into `mask.L` / `mask.R` (it cracks down the middle) |
+
+```sh
+tools/models/rig.sh <body.glb> tools/models/rigs/archon.json 1024
+tools/models/rig.sh <crawler.glb> tools/models/rigs/seraphfall.json 1024
+blender -b -P tools/models/archon_parts.py -- wings <wings.glb> /tmp/wings.glb && tools/models/pack.sh /tmp/wings.glb archon_wings 1024
+blender -b -P tools/models/archon_parts.py -- mask <mask.glb> /tmp/mask.glb && tools/models/pack.sh /tmp/mask.glb archon_mask 512
+```
+
+- Parts are written in the rig's metre frame (height 2.0, facing -Y), so the game hangs them on a bone where they sit
+  in the rest pose (`Object3D.attach`). Change a rig's landmarks or height and check the parts' anchors in
+  `archon_parts.py` (`WINGS.root`, `MASK.centre`) and `makeRiggedArchon()` (halo, chest doors, maw).
+- **`strip_far`** (new in `rig_humanoid.py`, any rig file): bones matching a pattern lose their weight on vertices farther
+  than `radius` from the bone. The robe hem had picked up hand weights through the smoothing and stretched 0.7 m spikes
+  in the cast; `{"bones": "DEF-(upper_arm|forearm|hand|f_)", "radius": 0.17}` took the worst stretch to 0.23 m (armpit cloth).
+- **Crawl poses** (`anims_seraphfall.py`): written for the upright body, then everything is tipped forward by `torso` X 68
+  and dropped 0.64 m. Thigh `Y -70` puts the legs straight out to the sides, shin `X -100` brings the feet down (a plus
+  bends them up into the air), thigh `Z` swings a leg fore and aft (left forward is -Z), upper arm `X` reaches.
+- Voxel for the crawler: 0.016 or 0.018 (0.012, 0.014 and 0.02 weight nothing).

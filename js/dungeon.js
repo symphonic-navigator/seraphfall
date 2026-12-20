@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { makeFire } from './fire.js';
 import { G } from './state.js';
-import { rand, randi, pick, biomeFor, MAX_LEVEL } from './data.js';
+import { rand, randi, pick, biomeFor, MAX_LEVEL, BIOMES } from './data.js';
+import { makeBiomePortal } from './portal.js';
 import { toon, toonC, basicC, GEO, part } from './gfx.js';
 import { texturesEnabled, surfaceTextures, applySurface, texMat } from './textures.js';
 import { carveBranches, buildCracks } from './branches.js';
@@ -18,6 +19,23 @@ import { buildWaterfalls } from './waterfall.js';
 // 128 x 128 tiles: four times the area of the original 64 x 64 depths.
 export const W = 128, H = 128;
 export const T = { VOID: 0, FLOOR: 1, WALL: 2, PILLAR: 3, LAVA: 4 }; // LAVA: hell's molten pools (lava.js)
+
+// Room and corridor sizes (ADR 0047). Halls were 7-13 x 7-12 tiles with 2-wide corridors: too cramped to
+// kite, dodge and lay traps. Now ~25 % more floor per hall (mean 11 x 11 vs 10 x 9.5) and 3-wide corridors; the number of halls and the
+// foes per hall stay the same, so the fights spread out instead of getting bigger.
+export const LAYOUT = {
+  roomW: [8, 14],   // hall width in tiles (min, max)
+  roomH: [8, 14],   // hall depth in tiles
+  roomGap: 3,       // rock kept between two halls
+  corridorW: 3,     // corridor width in tiles (side chambers too; secret passages stay 2)
+  pillarMin: 10,    // halls at least this wide and deep get 1-3 pillars
+  sanctum: [17, 15], // the Archon's hall (boss depth), unchanged: its fight is tuned to it
+};
+// tile offsets across a corridor's centre line: 2 -> [0, 1], 3 -> [-1, 0, 1]
+export function corridorSpan(cw = LAYOUT.corridorW) {
+  const lo = -Math.floor((cw - 1) / 2);
+  return Array.from({ length: cw }, (_, i) => lo + i);
+}
 
 // ---------------------------------------------------------------- generation
 export function generate(L) {
@@ -39,13 +57,13 @@ function tryGenerate(L) {
   const overlaps = (a, b, m) => a.x - m < b.x + b.w && a.x + a.w + m > b.x && a.y - m < b.y + b.h && a.y + a.h + m > b.y;
 
   if (isBoss) {
-    const w = 17, h = 15;
+    const [w, h] = LAYOUT.sanctum;
     rooms.push({ x: randi(3, SW - w - 3), y: randi(3, SH - h - 3), w, h, boss: true });
   }
   for (let tries = 0; tries < 2500 && rooms.length < nRooms; tries++) {
-    const w = randi(7, 13), h = randi(7, 12);
+    const w = randi(...LAYOUT.roomW), h = randi(...LAYOUT.roomH);
     const r = { x: randi(2, SW - w - 2), y: randi(2, SH - h - 2), w, h };
-    if (rooms.every((o) => !overlaps(r, o, 3))) rooms.push(r);
+    if (rooms.every((o) => !overlaps(r, o, LAYOUT.roomGap))) rooms.push(r);
   }
   if (rooms.length < (isBoss ? 6 : Math.min(nRooms, 14))) return null;
   rooms.forEach((r, i) => { r.id = i; r.cx = r.x + r.w / 2; r.cy = r.y + r.h / 2; r.enemies = []; r.cleared = false; r.clean = 0; r.visited = false; });
@@ -90,8 +108,10 @@ function tryGenerate(L) {
   if (start === undefined || stairs === undefined || start === stairs) return null;
   const sR = rooms[stairs];
 
-  // carve corridors (width 2, L-shaped). Avoid cutting through the stairs room.
-  const crossesStairs = (pts) => pts.some(([x, y]) => x >= sR.x - 1 && x < sR.x + sR.w + 1 && y >= sR.y - 1 && y < sR.y + sR.h + 1);
+  // carve corridors (LAYOUT.corridorW wide, L-shaped). Avoid cutting through the stairs room.
+  const span = corridorSpan(), lo = span[0], hi = span[span.length - 1];
+  const cm = 1 + Math.max(-lo, hi); // a corridor's centre line this close to the stairs room would touch its wall ring
+  const crossesStairs = (pts) => pts.some(([x, y]) => x >= sR.x - cm && x < sR.x + sR.w + cm && y >= sR.y - cm && y < sR.y + sR.h + cm);
   const pathPts = (ax, ay, bx, by, hFirst) => {
     const pts = [];
     const sx = Math.sign(bx - ax) || 1, sy = Math.sign(by - ay) || 1;
@@ -115,7 +135,8 @@ function tryGenerate(L) {
       if (crossesStairs(pts)) continue; // connectivity check below rejects the map if this was needed
     }
     const nearStairs = (x, y) => x >= sR.x - 3 && x < sR.x + sR.w + 3 && y >= sR.y - 3 && y < sR.y + sR.h + 3;
-    for (const [x, y] of pts) for (const [ox, oy] of [[0, 0], [1, 0], [0, 1], [1, 1], ...((organic && !nearStairs(x, y) && wobbleOffsets(x, y)) || [])]) {
+    const square = span.flatMap((oy) => span.map((ox) => [ox, oy]));
+    for (const [x, y] of pts) for (const [ox, oy] of [...square, ...((organic && !nearStairs(x, y) && wobbleOffsets(x, y, lo, hi)) || [])]) {
       const X = x + ox, Y = y + oy;
       if (X < 1 || Y < 1 || X >= W - 1 || Y >= H - 1) continue;
       if (grid[Y * W + X] === T.VOID) grid[Y * W + X] = T.FLOOR;
@@ -137,7 +158,7 @@ function tryGenerate(L) {
     const ring = x === sR.x - 1 || x === sR.x + sR.w || y === sR.y - 1 || y === sR.y + sR.h;
     if (ring && grid[y * W + x] === T.FLOOR) doorTiles.push([x, y]);
   }
-  if (doorTiles.length === 0 || doorTiles.length > 6) return null;
+  if (doorTiles.length === 0 || doorTiles.length > 3 * LAYOUT.corridorW) return null; // at most ~3 corridor mouths
   const doorSet = new Set(doorTiles.map(([x, y]) => y * W + x));
 
   // connectivity: every room except stairs reachable from start with doors closed; stairs reachable with doors open
@@ -163,7 +184,7 @@ function tryGenerate(L) {
   }
   // pillars inside large rooms (never on center line)
   for (const r of rooms) {
-    if (r.id === start || r.w < 9 || r.h < 9) continue;
+    if (r.id === start || (!r.boss && (r.w < LAYOUT.pillarMin || r.h < LAYOUT.pillarMin))) continue;
     const n = r.boss ? 4 : randi(1, 3);
     const spots = r.boss
       // the Archon's sanctum: eight pillars, cover from its Gaze
@@ -222,7 +243,7 @@ export function freeAt(x, z, r) {
   return walkable(x - r, z - r) && walkable(x + r, z - r) && walkable(x - r, z + r) && walkable(x + r, z + r);
 }
 export function moveCircle(e, dx, dz) {
-  const r = Math.min(e.r * 0.8, 0.42); // big enemies still fit through 2-wide corridors
+  const r = Math.min(e.r * 0.8, 0.42); // big enemies still fit through 2-wide secret passages
   if (freeAt(e.pos.x + dx, e.pos.z, r)) e.pos.x += dx;
   if (freeAt(e.pos.x, e.pos.z + dz, r)) e.pos.z += dz;
 }
@@ -546,15 +567,9 @@ export function makeBrazier(gold) {
   g.userData.flame = f; g.userData.lightKind = gold ? 'brazierGold' : 'brazier';
   return g;
 }
+// the way into heaven (depth 6) and on through it: a grand portal in the theme of where it leads (portal.js)
 export function makePortal(biome) {
-  const g = new THREE.Group();
-  const col = biome.id === 'heaven' ? 0xffe27a : 0xff8a3a;
-  const ring = new THREE.Mesh(GEO.torus, basicC(col)); ring.scale.setScalar(1.0); ring.position.y = 1.2; g.add(ring);
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.95, 32), basicC(biome.id === 'heaven' ? 0xfffbe8 : 0xffd0a0, 0.6, true)); disc.position.y = 1.2; g.add(disc);
-  const base = new THREE.Mesh(GEO.ring, basicC(col, 0.8, true)); base.scale.setScalar(1.4); base.position.y = 0.03; g.add(base);
-  g.rotation.y = Math.PI / 4;
-  g.userData.glow = base; g.userData.ring = ring;
-  return g;
+  return makeBiomePortal(biome.bleed === 'heaven' ? BIOMES.heaven : biome, { scale: 1.2 });
 }
 function makeStartMark(biome) {
   const m = new THREE.Mesh(GEO.ring, basicC(biome.accent, 0.35, true)); m.scale.setScalar(1.2); m.position.y = 0.02; return m;

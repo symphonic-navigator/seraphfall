@@ -20,7 +20,7 @@
 import { G } from './state.js';
 import {
   BIOMES, ENEMIES, SKINS, PATHS, HEROES, HERO_ORDER, LEVEL_CHOICES, WEAPONS, SLOT_KINDS, GEMS, GEM_TIERS, DIFFICULTIES, RUN,
-  MAX_CHAR_LEVEL, MAX_LEVEL, XP_TABLE, LOOT_CAP, PLAYER, SCHOOL_NAME, MAX_GEM_TIER, makeWeapon, makeArmor, nextId, legendaryName,
+  MAX_CHAR_LEVEL, MAX_LEVEL, XP_TABLE, LOOT_CAP, PLAYER, SCHOOL_NAME, MAX_GEM_TIER, makeWeapon, makeArmor, nextId, legendaryName, pairOrder,
   threat, enemyHpMul, enemyDmgMul, TRAP,
 } from './data.js';
 import { W, H, T, buildLevel, computeFlow, freeAt, lineClear } from './dungeon.js';
@@ -140,7 +140,7 @@ export function defaultCharacter(path = 'sword') {
 export function typicalGear(path, L, gemTier = 0) {
   const g = defaultCharacter(path).gear, il = Math.max(1, L | 0);
   const gemsFor = (n, c) => (gemTier ? Array.from({ length: n }, () => ({ c, t: gemTier })) : []);
-  const wc = { sword: 'ruby', bow: 'ruby', magic: 'amethyst' }[path], ac = 'ruby';
+  const wc = { sword: 'ruby', bow: 'ruby', magic: 'sapphire' }[path], ac = 'ruby';
   g.main = { ...g.main, il, roll: 1.04, gems: gemsFor(1, wc) };
   g.off = { ...g.off, il, roll: 1.04, gems: gemsFor(2, 'ruby') };
   g.armor = { il, roll: 1.04, gems: gemsFor(3, ac) };
@@ -158,7 +158,8 @@ function makeGemItem(g) {
   if (!g || !GEMS[g.c]) return null;
   const t = clampN(g.t, 1, MAX_GEM_TIER, 1) | 0;
   if (g.c2 && GEMS[g.c2] && g.c2 !== g.c) {
-    const gm = { id: nextId(), kind: 'gem', gem: g.c, gem2: g.c2, legendary: true, t, il: 1 };
+    const [gem, gem2] = pairOrder(g.c, g.c2); // ADR 0050: the earlier colour comes first
+    const gm = { id: nextId(), kind: 'gem', gem, gem2, legendary: true, t, il: 1 };
     gm.name = legendaryName(gm); return gm;
   }
   return { id: nextId(), kind: 'gem', gem: g.c, t, il: 1, name: `${GEM_TIERS[t - 1]} ${GEMS[g.c].name}` };
@@ -190,16 +191,26 @@ export function characterFromSave(sp) {
   for (const k of GEAR_SLOTS) gear[k] = sp.eq?.[k] ? { item: clone(sp.eq[k]) } : null;
   return { path: sp.path, hero: sp.hero || HERO_ORDER.find((h) => HEROES[h].path === sp.path), lvl: sp.lvl || 1, picks: { ...(sp.picks || {}) }, life: 1, mana: 1, gear };
 }
-function applyCharacter(p, ch) {
-  p.lvl = clampN(ch.lvl, 1, MAX_CHAR_LEVEL, 1) | 0;
-  p.xp = XP_TABLE[p.lvl - 1]; p.levelUps = 0;
-  p.picks = { life: 0, might: 0, armor: 0, mana: 0, roll: 0 };
-  for (const [k, v] of Object.entries(ch.picks || {})) if (k in p.picks) p.picks[k] = clampN(v, 0, 20, 0) | 0;
-  const g = ch.gear || {};
+// a character spec's level, level-up picks and equipment as real game items (nothing on screen changes);
+// `eq` (optional) is the hero's current equipment, kept for a weapon or armor slot the spec leaves empty.
+// The gear simulator (js/gearsim.js) builds its heroes with this too.
+export function characterKit(ch, path = ch.path, eq = {}) {
+  const lvl = clampN(ch.lvl, 1, MAX_CHAR_LEVEL, 1) | 0;
+  const picks = { life: 0, might: 0, armor: 0, mana: 0, roll: 0 };
+  for (const [k, v] of Object.entries(ch.picks || {})) if (k in picks) picks[k] = clampN(v, 0, 20, 0) | 0;
+  const g = ch.gear || {}, out = { ...eq };
   for (const k of GEAR_SLOTS) {
-    const it = buildItem(k, g[k], p.path);
-    if (it || (k !== 'main' && k !== 'off' && k !== 'armor')) p.eq[k] = it;
+    const it = buildItem(k, g[k], path);
+    if (it || (k !== 'main' && k !== 'off' && k !== 'armor')) out[k] = it;
   }
+  return { lvl, picks, eq: out };
+}
+function applyCharacter(p, ch) {
+  const kit = characterKit(ch, p.path, p.eq);
+  p.lvl = kit.lvl;
+  p.xp = XP_TABLE[p.lvl - 1]; p.levelUps = 0;
+  p.picks = kit.picks;
+  Object.assign(p.eq, kit.eq);
   p.bag = [];
   computeStats(); setHeroWeapons();
   p.hp = Math.max(1, Math.round(p.stats.maxHp * clampN(ch.life, 0.01, 1, 1)));
@@ -228,7 +239,7 @@ const toWorld = (x, z) => ({ x: LAB.origin + x, z: LAB.origin + z });
 function describeFoe(e) {
   return {
     id: foeId(e), name: e.name, type: e.type, skin: e.skin || null, elite: e.affixes ? e.affixes.slice() : null,
-    keybearer: !!e.elite, follower: !!e.labFollower, hp: Math.round(e.hp), maxHp: Math.round(e.maxHp), dmg: r2(e.dmg), speed: r2(e.speed),
+    keybearer: !!e.keybearer, follower: !!e.labFollower, hp: Math.round(e.hp), maxHp: Math.round(e.maxHp), dmg: r2(e.dmg), speed: r2(e.speed),
     x: r2(e.pos.x - LAB.origin), z: r2(e.pos.z - LAB.origin),
   };
 }
@@ -243,8 +254,9 @@ function spawnFoe(f, sit, map, used) {
   if (f.elite) {
     const tpl = f.elite.template ? getLib('elites', f.elite.template) : null;
     const affixes = (tpl?.affixes || f.elite.affixes || []).filter((k) => AFFIXES[k]);
-    e = makeElite(at.x, at.z, room, L, used, type, { affixes, biome: skin, name: f.elite.name || tpl?.title || undefined });
-  } else e = spawnEnemy(type, at.x, at.z, room, skin, L, !!f.keybearer);
+    e = makeElite(at.x, at.z, room, L, used, type, { affixes, biome: skin, name: f.elite.name || tpl?.title || undefined, keybearer: !!f.keybearer });
+  } else if (f.keybearer) e = makeElite(at.x, at.z, room, L, used, type, { biome: skin, keybearer: true }); // rolled affixes, one more than an elite
+  else e = spawnEnemy(type, at.x, at.z, room, skin, L);
   // the rest of what came with it (packleader followers) follows its multipliers too
   for (const o of G.enemies.slice(before)) {
     o.skin = skin; if (o !== e) o.labFollower = true;
@@ -310,7 +322,7 @@ export function setupFight(spec, keepSeed = false) {
 let F = null; // the fight in progress (or the last one)
 export const currentFight = () => F;
 
-function heroSheet(p) {
+export function heroSheet(p) {
   const s = p.stats;
   return {
     path: p.path, hero: p.hero, lvl: p.lvl, picks: { ...p.picks }, maxHp: s.maxHp, maxMana: s.maxMana, hp: Math.round(p.hp), mana: Math.round(p.mana),
@@ -426,10 +438,10 @@ export function abortFight() {
 function summarize() {
   const ev = CL.events, p = G.player;
   const foes = {};
-  const foe = (id) => (foes[id] ??= { dealt: 0, hits: 0, taken: 0, hitsTaken: 0, avoided: 0, killedAt: null });
+  const foe = (id) => (foes[id] ??= { dealt: 0, hits: 0, taken: 0, hitsTaken: 0, avoided: 0, escapes: 0, killedAt: null });
   for (const f of F.foes0) foe(f.id);
   const skills = {}, casts = {};
-  let dealt = 0, taken = 0, avoided = 0, blocked = 0, parried = 0, healed = 0, omenDealt = 0;
+  let dealt = 0, taken = 0, avoided = 0, escapes = 0, blocked = 0, parried = 0, healed = 0, omenDealt = 0;
   for (const e of ev) {
     if (e.k === 'hit') {
       const f = foe(e.to);
@@ -439,6 +451,7 @@ function summarize() {
       taken += e.dmg; if (e.blocked) blocked++; if (e.parry) parried++;
       if (e.from) { const f = foe(e.from); f.dealt += e.dmg; f.hits++; }
     } else if (e.k === 'avoid') { avoided++; if (e.from) foe(e.from).avoided++; }
+    else if (e.k === 'escape') { escapes++; foe(e.id).escapes++; }
     else if (e.k === 'kill') { if (foes[e.id]) foes[e.id].killedAt = e.t; }
     else if (e.k === 'cast') { casts[e.skill] = (casts[e.skill] || 0) + 1; if (e.amt && e.skill !== 'orb-mana') healed += e.amt; }
   }
@@ -448,7 +461,8 @@ function summarize() {
     kills: Object.values(foes).filter((f) => f.killedAt !== null).length, foes: Object.keys(foes).length,
     left: G.enemies.filter((e) => !e.dead).map((e) => ({ id: foeId(e), hp: Math.round(e.hp), maxHp: Math.round(e.maxHp) })),
     dealt: Math.round(dealt), taken: Math.round(taken), omenDealt: Math.round(omenDealt), healed: Math.round(healed),
-    dps: time ? r2(dealt / time) : 0, dtps: time ? r2(taken / time) : 0, avoided, blocked, parried, casts, skills, byFoe: foes,
+    leeched: Math.round(p.leeched || 0), // life steal that reached life (ADR 0046)
+    dps: time ? r2(dealt / time) : 0, dtps: time ? r2(taken / time) : 0, avoided, escapes, blocked, parried, casts, skills, byFoe: foes,
     // clearing speed (foes slain per minute) and workload (button presses per minute)
     kpm: time ? r2(Object.values(foes).filter((f) => f.killedAt !== null).length / time * 60) : 0,
     actions: F.actions, apm: time ? r2(F.actions / time * 60) : 0,
@@ -653,6 +667,13 @@ export function catalogue() {
 
 // ---------------------------------------------------------------- examples (always in the library)
 const ex = (path, lvl, L, picks, gemTier = 0) => ({ ...defaultCharacter(path), lvl, picks, gear: typicalGear(path, L, gemTier) });
+// the same hero with emeralds (tier 3) in the weapon and in the quiver or spellbook: life steal builds (ADR 0046)
+const exLeech = (path) => {
+  const c = ex(path, 3, 4, { life: 1, might: 1 }, 1), em = (n) => Array.from({ length: n }, () => ({ c: 'emerald', t: 3 }));
+  c.gear.main = { ...c.gear.main, gems: em(1) };
+  if (path !== 'sword') c.gear.off = { ...c.gear.off, gems: em(2) };
+  return c;
+};
 const EXAMPLES = {
   characters: {
     'Blade L1 starter': defaultCharacter('sword'),
@@ -661,6 +682,9 @@ const EXAMPLES = {
     'Blade L3 depth 4': ex('sword', 3, 4, { life: 1, might: 1 }, 1),
     'Hunter L3 depth 4': ex('bow', 3, 4, { life: 1, might: 1 }, 1),
     'Mystic L3 depth 4': ex('magic', 3, 4, { life: 1, might: 1 }, 1),
+    'Blade L3 depth 4 (life steal)': exLeech('sword'),
+    'Hunter L3 depth 4 (life steal)': exLeech('bow'),
+    'Mystic L3 depth 4 (life steal)': exLeech('magic'),
     'Mystic L3 depth 4 (experimental)': { ...ex('magic', 3, 4, { life: 1, might: 1 }, 1), experiment: 'Mystic bigger blasts' },
   },
   experiments: {
@@ -684,6 +708,11 @@ const EXAMPLES = {
       ...defaultSituation(), arena: { w: 26, h: 18, biome: 'forest', pillars: [] }, depth: 1, hero: { x: 4, z: 9 },
       foes: [{ type: 'swarmer', x: 17, z: 6 }, { type: 'swarmer', x: 18, z: 12 }, { type: 'warrior', x: 20, z: 9 }, { type: 'caster', x: 23, z: 5 }],
     },
+    // Chris' case (2026-12-20, ADR 0049): a fresh Hunter shoots the casters first, then kites the elite
+    'Depth 2 casters and elite': {
+      ...defaultSituation(), arena: { w: 28, h: 20, biome: 'hell', pillars: [[14, 6], [14, 13]] }, depth: 2, hero: { x: 4, z: 10 },
+      foes: [{ type: 'warrior', x: 19, z: 10, elite: { affixes: ['mighty'] } }, { type: 'caster', x: 23, z: 5 }, { type: 'caster', x: 24, z: 15 }, { type: 'swarmer', x: 18, z: 7 }],
+    },
     'Depth 3 cellar elite': {
       ...defaultSituation(), arena: { w: 28, h: 20, biome: 'cellar', pillars: [[14, 6], [14, 13]] }, depth: 3, hero: { x: 4, z: 10 },
       foes: [{ type: 'warrior', x: 20, z: 10, elite: { template: 'Volatile Swift' } }, { type: 'swarmer', x: 18, z: 6 }, { type: 'swarmer', x: 18, z: 14 }, { type: 'caster', x: 24, z: 10 }],
@@ -702,12 +731,23 @@ const EXAMPLES = {
         { type: 'warrior', x: 18, z: 9, elite: { affixes: ['mighty', 'regenerating'] } }, { type: 'swarmer', x: 17, z: 13 },
       ],
     },
+    // a long, crowded fight where sustain matters: what life steal is worth (ADR 0046)
+    'Depth 6 hell siege': {
+      ...defaultSituation(), arena: { w: 34, h: 24, biome: 'hell', pillars: [[12, 8], [12, 16], [22, 8], [22, 16]] }, depth: 6, hero: { x: 4, z: 12 },
+      foes: [
+        { type: 'swarmer', x: 15, z: 10 }, { type: 'swarmer', x: 15, z: 14 }, { type: 'swarmer', x: 17, z: 12 }, { type: 'swarmer', x: 18, z: 6 },
+        { type: 'swarmer', x: 18, z: 18 }, { type: 'warrior', x: 20, z: 10 }, { type: 'warrior', x: 20, z: 14 }, { type: 'warrior', x: 24, z: 12 },
+        { type: 'brute', x: 26, z: 8 }, { type: 'brute', x: 26, z: 16 }, { type: 'caster', x: 30, z: 6 }, { type: 'caster', x: 30, z: 18 },
+        { type: 'caster', x: 31, z: 12 }, { type: 'shade', x: 28, z: 12 },
+        { type: 'warrior', x: 22, z: 4, elite: { affixes: ['mighty', 'swift'] } }, { type: 'brute', x: 22, z: 20, elite: { affixes: ['stoneskin', 'regenerating'] } },
+      ],
+    },
   },
 };
 
 // ---------------------------------------------------------------- comparing
 // the mean of several results (one per seed)
-const MEAN_KEYS = ['time', 'dealt', 'taken', 'healed', 'dps', 'dtps', 'kpm', 'apm', 'avoided'];
+const MEAN_KEYS = ['time', 'dealt', 'taken', 'healed', 'leeched', 'dps', 'dtps', 'kpm', 'apm', 'avoided'];
 export function aggregate(results) {
   const n = results.length || 1, won = results.filter((r) => r.outcome === 'victory');
   const out = { runs: results.length, won: won.length, died: results.filter((r) => r.outcome === 'death').length };

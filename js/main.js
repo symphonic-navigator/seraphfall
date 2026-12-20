@@ -16,9 +16,12 @@ import { updateTraps } from './trap.js';
 import { updateElites, makeElite } from './elites.js';
 import { loadAssets } from './assets.js';
 import { loadRigs, RIGGED_SKINS } from './rigged.js';
+import { loadArchonParts } from './archon.js';
 import { loadHero } from './heroes.js';
 import { updateFire } from './fire.js';
 import { initLighting, updateLighting, lightingInfo, LIGHT, sightAt } from './lighting.js';
+import { portalColors, setPortalSight, makeBiomePortal } from './portal.js';
+setPortalSight(sightAt);
 const _fp = new THREE.Vector3();
 import { initWeather, updateWeather, skyInfo, setTimeOfDay, setWeather, forceStrike, weatherKinds, timeLabel, currentWeather } from './weather.js';
 import { initWisp, updateWisp, callWisp, wispInfo } from './wisp.js';
@@ -31,16 +34,18 @@ import {
 } from './entities.js';
 import { walkable } from './dungeon.js';
 import { poll, In, CAM_YAW } from './input.js';
-import { generateTown, buildTown, townArrival, makeTownPortal, useFountain, fountainUsed, animateTown, openAltar, openNpc, handleAltarInput } from './town.js';
+import { generateTown, buildTown, townArrival, makeTownPortal, themeTownPortal, useFountain, fountainUsed, animateTown, openAltar, openNpc, handleAltarInput } from './town.js';
 import { rollModifiers, populateModifiers, applyModifierEnv, updateModifiers, modSummary, modDescriptions, setModifiers } from './modifiers.js';
 import { applyCameraFeel, updateSplats, PREFS, cycleShakePref } from './juice.js';
 import { luckState } from './upgrades.js';
 import { newSeed, seedRandom, unseedRandom, tagLevel, saveNow, tickSave, clearSave, suspendSave, loadSave, restorePlayer, restoreDepth, restoreRun, depthRecord, useSlot, liveSlot, leaveSlot } from './save.js';
 import { initSlots, openTitle, handleTitleInput, handleSlotsInput } from './slots.js';
 import { initLab, openLab, labTick, showRunExperiment } from './labui.js';
+import { initCompanions, loadCompanions, updateCompanion, removeCompanion, companionState, petHurry, giveToPet } from './companion.js';
 import { setRunExperiment, runExperiment, experimentSummary } from './tuning.js';
 import { listLib, getLib } from './lab.js';
 import { DEV, initDevToggle } from './dev.js';
+import { initFightRec, tickFightRec, recOn, setRec, download as downloadFights } from './fightrec.js';
 import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioState, VOL, setVol, MUSIC_TRACKS, currentTrack, trackPos, nearSeam } from './audio.js';
 import { updateMassacre, endMassacre, resetMassacre } from './massacre.js';
 import {
@@ -80,6 +85,7 @@ function init() {
   initWeather(scene); // the town's day-night cycle and weather (weather.js)
   initWisp(scene); // the guiding wisp that shows the way to the current objective (wisp.js)
   initPerf(); // F3: FPS overlay, F4: shadows on/off (perf.js)
+  initFightRec(); // F6: fight recorder for Claude (fightrec.js, ADR 0048)
 
   initParticles(scene);
   initAudio();
@@ -107,6 +113,7 @@ function init() {
   // title menu and save slots (slots.js): Continue, New hero, Save slots
   initSlots({ resume: continueSlot, fresh: (n) => { useSlot(n); goClassSelect(); }, lab: () => openLab() });
   // the Balancing Lab (labui.js, ADR 0028) borrows the level and hero plumbing from here
+  initCompanions(scene);
   initLab({ scene, teardown: teardownRun, applyLighting, heroHud, setDifficulty: (i) => { setDifficulty(i); diffI = i; }, openTitle, ready: () => rigsReady().catch(() => {}) });
   // a reload mid-run (e.g. a new build was published) drops the hero back where they were (save.js): the
   // slot this tab was playing resumes straight away. A fresh visit shows the title with Continue.
@@ -156,6 +163,7 @@ function teardownRun() {
   G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null; G.stairWalk = null;
   if (G.player) scene.remove(G.player.model.group);
   G.player = null;
+  removeCompanion();
 }
 
 // a new hero for the current slot (SAVE.slot): the run in it is over, abandoned or the slot was empty
@@ -360,6 +368,7 @@ function enterTown() {
     scene.add(G.levelGroup);
   }
   G.townStash = null; G.zone = 'town';
+  themeTownPortal(biomeFor(G.level)); // the way back looks like the depth it leads to
   applyLighting(G.biome);
   const a = townArrival(); placePlayer(a.x, a.z);
   G.portalArmed = false;
@@ -388,16 +397,17 @@ function zoneTravel(fn) {
 // the town portal of this depth at a spot (also used to put a saved one back)
 function openPortalAt(x, z) {
   if (G.portal) G.levelGroup.remove(G.portal.mesh);
-  const m = makeTownPortal(); m.position.set(x, 0, z);
+  const m = makeTownPortal(G.biome); m.position.set(x, 0, z);
   G.levelGroup.add(m); G.built.decor.push(m);
   G.portal = { x, z, mesh: m, level: G.level };
 }
 function openPortalHere() {
   const p = G.player;
   openPortalAt(p.pos.x, p.pos.z);
-  FX.rise(p.pos.x, p.pos.z, [0x6ab8ff, 0xffffff, 0xb8e0ff], 30, 1.2);
-  spawnParticles(p.pos.x, 1.2, p.pos.z, 1, 0x6ab8ff, { tex: 'flare', speed: 0, up: 0, life: 0.5, size: 1.2, spread: 0 });
-  spawnParticles(p.pos.x, 0.06, p.pos.z, 1, 0x6ab8ff, { tex: 'rune', speed: 0, up: 0, life: 1.0, size: 1.6, spread: 0 });
+  const c = portalColors(G.biome);
+  FX.rise(p.pos.x, p.pos.z, c, 30, 1.2);
+  spawnParticles(p.pos.x, 1.2, p.pos.z, 1, c[0], { tex: 'flare', speed: 0, up: 0, life: 0.5, size: 1.2, spread: 0 });
+  spawnParticles(p.pos.x, 0.06, p.pos.z, 1, c[0], { tex: 'rune', speed: 0, up: 0, life: 1.0, size: 1.6, spread: 0 });
 }
 function portalBlocked() {
   const p = G.player;
@@ -421,7 +431,7 @@ function updatePortal(dt) {
     if (moved || p.hp < c.hp || p.dead || portalBlocked()) { G.channel = null; toast('Portal interrupted'); }
     else {
       c.t += dt;
-      if (Math.random() < 0.6) spawnParticles(p.pos.x + (Math.random() - 0.5) * 1.6, 0.1, p.pos.z + (Math.random() - 0.5) * 1.6, 1, [0x6ab8ff, 0xffffff], { tex: 'ember', speed: 0.3, up: 3, grav: -1, life: 0.7, size: 0.08 });
+      if (Math.random() < 0.6) spawnParticles(p.pos.x + (Math.random() - 0.5) * 1.6, 0.1, p.pos.z + (Math.random() - 0.5) * 1.6, 1, portalColors(G.biome), { tex: 'ember', speed: 0.3, up: 3, grav: -1, life: 0.7, size: 0.08 });
       if (c.t >= TOWN.portalChannel) { openPortalHere(); zoneTravel(enterTown); }
     }
   }
@@ -801,6 +811,7 @@ function updatePlay(dt) {
   updatePortal(gdt);
   if (G.mode !== 'play') return;
   updatePlayer(gdt);
+  updateCompanion(gdt); // the pet follows and fetches gems (companion.js)
   flowT -= gdt;
   if (flowT <= 0) { flowT = 0.25; computeFlow(p.pos.x, p.pos.z); }
   updateEnemies(gdt);
@@ -818,6 +829,7 @@ function updatePlay(dt) {
   updateTelegraphs(gdt);
   updateCorruption(gdt);
   updateModifiers(gdt);
+  tickFightRec(gdt); // dev mode: record fights for Claude (fightrec.js)
   updateMinimap(dt);
   updateWisp(gdt);
   // stairs up and down
@@ -961,6 +973,8 @@ const DBG_ROWS = [
   { label: () => 'Give 500 magic dust', run: () => { G.run.dust += 500; toast('+500 magic dust', 'gold'); } },
   { label: () => 'Open a town portal here', run: () => { closeDebug(); if (!G.map.isTown) { openPortalHere(); zoneTravel(enterTown); } } },
   { label: () => 'Reroll level omens', run: () => { rollModifiers(G.level, G.map.isBoss); applyLighting(G.biome); toast(modSummary() || 'No omens', 'gold'); } },
+  { label: () => `Fight recorder for Claude: ${recOn() ? 'ON' : 'off'}  (F6)`, run: () => setRec(!recOn()) },
+  { label: () => 'Download the last recorded fight (.json)', run: () => downloadFights() },
   { label: () => `FPS counter: ${perfOverlayOn() ? 'ON' : 'off'}  (F3)`, run: () => setPerfOverlay(!perfOverlayOn()) },
   { label: () => `Shadows: ${G.renderer.shadowMap.enabled ? 'ON' : 'off'}  (F4)`, run: () => toggleShadows() },
   { label: () => `Town time  ◀ ${timeLabel()} ▶  (3 h steps)`, run: () => setTimeOfDay(skyInfo().tod + 0.125), lr: 'tod' },
@@ -1026,6 +1040,10 @@ addEventListener('click', (e) => {
 
 // ---------------------------------------------------------------- debug hooks (for testing)
 window.__dbg = {
+  pet: () => companionState(),
+  petHurry: (s) => petHurry(s),
+  petGive: (i = 0) => { const it = G.player.bag[i]; if (it && giveToPet([it])) G.player.bag.splice(i, 1); return companionState(); },
+  run: (path, hero = null) => startRun(path, hero), // a fresh run on depth 1 with that path ('sword' | 'bow' | 'magic')
   wisp: (go) => (go ? callWisp() : wispInfo()),
   next: () => goToDepth(G.level + 1, 1),
   // the stairs: walk onto them (`down`/`up`), or teleport next to them with `to`
@@ -1046,6 +1064,13 @@ window.__dbg = {
   },
   loot: (n = 6) => { for (let i = 0; i < n; i++) spawnPickup('item', G.player.pos.x + 1, G.player.pos.z, rollLoot(lootLevel(G.level), G.player.path)); },
   goto: (L) => { loadLevel(L); G.mode = 'play'; },
+  // all five portal themes in a row behind the hero (portal.js), for a look at them side by side
+  portals: () => ['forest', 'roots', 'cellar', 'hell', 'heaven'].map((k, i) => {
+    const b = k === 'roots' ? biomeFor(2) : { id: k };
+    const m = makeBiomePortal(b); const p = G.player.pos;
+    m.position.set(p.x + (i - 2) * 3.2, 0, p.z - 3.5); G.levelGroup.add(m); G.built.decor.push(m);
+    return m;
+  }),
   town: () => { if (!G.map.isTown) { openPortalHere(); zoneTravel(enterTown); } },
   dust: (n = 500) => { G.run.dust += n; },
   xp: (n = 500) => gainXp(n),
@@ -1103,12 +1128,14 @@ window.__dbg = {
   // jump the music to a few seconds before its loop seam, to hear the crossfade
   seam: (sec = 6) => nearSeam(sec),
   luck: (dry) => { if (dry !== undefined) { G.run.luck ??= { dry: 0, forged: 0 }; G.run.luck.dry = dry; } return luckState(); },
-  legendary: (t = 2) => { const it = makeLegendaryGem(G.deepest || 1, t); bagAdd(G.player.bag, it, 999); renderInventory(); return it; },
+  legendary: (t = 3) => { const it = makeLegendaryGem(G.deepest || 1, t); bagAdd(G.player.bag, it, 999); renderInventory(); return it; },
   renderInventory,
 };
 
 // props are optional: start after they load, or after 12 s with procedural fallbacks
 const firstRigs = (n) => n.endsWith('_forest'); // depth 1 is the forest
 Promise.race([Promise.all([loadAssets(), loadRigs(undefined, firstRigs)]), new Promise((r) => setTimeout(r, 12000))]).then(init);
+loadCompanions(); // the pets stream in behind, like the later monsters
 const laterRigs = loadRigs(undefined, (n) => !firstRigs(n)); // cellar, hell and heaven monsters load in the background
+loadArchonParts(); // the Fallen Archon's wings and mask (its two bodies come with the rigs above)
 HERO_ORDER.forEach((id) => loadHero(id)); // the six rigged heroes stream in while the title screen shows

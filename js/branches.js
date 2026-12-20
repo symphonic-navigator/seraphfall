@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { G } from './state.js';
 import { rand, randi, pick, rollLoot, lootLevel } from './data.js';
-import { T } from './dungeon.js';
+import { T, LAYOUT } from './dungeon.js';
 import { GEO, part, basicC, spawnParticles, flashRing } from './gfx.js';
 import { sfx } from './audio.js';
 import { toast } from './ui.js';
@@ -13,9 +13,10 @@ import { spawnChest, spawnPickup } from './entities.js';
 // ---------------------------------------------------------------- tuning
 export const BRANCHES = {
   // optional side chambers per depth: base + one more every `perDepth` depths
-  side: { base: 3, perDepth: 2, max: 8, w: [5, 7], h: [5, 6], corridor: [2, 5] },
-  // secret rooms per depth: `base` plus a chance for one more
-  secret: { base: 1, extraChance: 0.55, extraFromDepth: 3, w: [4, 5], h: [4, 5], corridor: [2, 3] },
+  // (ADR 0047: chambers ~25 % bigger, corridor as wide as the main ones via LAYOUT.corridorW)
+  side: { base: 3, perDepth: 2, max: 8, w: [6, 8], h: [5, 7], corridor: [2, 5] },
+  // secret rooms per depth: `base` plus a chance for one more; their passage stays a narrow 2 tiles
+  secret: { base: 1, extraChance: 0.55, extraFromDepth: 3, w: [4, 5], h: [4, 5], corridor: [2, 3], corridorW: 2 },
   crackHp: 3, // sword hit 1 (finisher 2), arrow 1, Mythic Burst 3
   secretDust: [25, 60], // magic dust per depth found in a secret room
 };
@@ -33,18 +34,20 @@ export function carveBranches(map) {
 
   const tryBranch = (kind) => {
     const cfg = BRANCHES[kind];
+    const cw = cfg.corridorW ?? LAYOUT.corridorW, lanes = Array.from({ length: cw }, (_, i) => i);
     for (let attempt = 0; attempt < 120; attempt++) {
       const parent = kind === 'side' ? pick(parents.filter((r) => !r.start)) || pick(parents) : pick(parents);
       const [dx, dy] = pick(DIRS);
       const horiz = dx !== 0, s = dx || dy;
       const span0 = horiz ? parent.y : parent.x, spanLen = horiz ? parent.h : parent.w;
-      if (spanLen < 5) continue;
-      const off = randi(span0 + 1, span0 + spanLen - 3); // the 2-wide corridor occupies off and off + 1
+      if (spanLen < cw + 3) continue;
+      const off = randi(span0 + 1, span0 + spanLen - 1 - cw); // the corridor occupies off .. off + cw - 1
       const len = randi(cfg.corridor[0], cfg.corridor[1]);
       const a0 = s > 0 ? (horiz ? parent.x + parent.w : parent.y + parent.h) : (horiz ? parent.x : parent.y) - 1;
       const mSize = randi(...(horiz ? cfg.w : cfg.h)), pSize = randi(...(horiz ? cfg.h : cfg.w));
       const mStart = s > 0 ? a0 + len * s : a0 + len * s - mSize + 1;
-      const pStart = off - randi(1, pSize - 3);
+      if (pSize < cw + 2) continue;
+      const pStart = off - randi(1, pSize - cw - 1);
       const rect = horiz ? { x: mStart, y: pStart, w: mSize, h: pSize } : { x: pStart, y: mStart, w: pSize, h: mSize };
       const at = (m, o) => (horiz ? [m, o] : [o, m]);
       // the chamber and a one-tile margin must be untouched rock
@@ -53,12 +56,12 @@ export function carveBranches(map) {
       for (let y = rect.y - 1; y <= rect.y + rect.h && ok; y++) for (let x = rect.x - 1; x <= rect.x + rect.w; x++) if (grid[y * W + x] !== T.VOID) { ok = false; break; }
       if (!ok) continue;
       // the parent must have open floor where the corridor meets it
-      for (const o of [off, off + 1]) { const [x, y] = at(a0 - s, o); if (grid[y * W + x] !== T.FLOOR || roomId[y * W + x] !== parent.id) ok = false; }
+      for (const l of lanes) { const [x, y] = at(a0 - s, off + l); if (grid[y * W + x] !== T.FLOOR || roomId[y * W + x] !== parent.id) ok = false; }
       if (!ok) continue;
       // corridor: through rock (or the parent's own wall), touching no floor except the parent's
       const corr = [];
-      for (let k = 0; k < len && ok; k++) for (const o of [off, off + 1]) {
-        const [x, y] = at(a0 + k * s, o); const i = y * W + x;
+      for (let k = 0; k < len && ok; k++) for (const l of lanes) {
+        const [x, y] = at(a0 + k * s, off + l); const i = y * W + x;
         if (grid[i] !== T.VOID && grid[i] !== T.WALL) { ok = false; break; }
         for (let ny = y - 1; ny <= y + 1 && ok; ny++) for (let nx = x - 1; nx <= x + 1; nx++) {
           const n = ny * W + nx;

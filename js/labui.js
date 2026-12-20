@@ -15,6 +15,7 @@ import { listSlots } from './save.js';
 import { In } from './input.js';
 import { show, toast } from './ui.js';
 import { CL } from './combatlog.js';
+import { gearSheet, gemStudy, SIM_COLOURS, SIM_TARGETS } from './gearsim.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -29,7 +30,9 @@ const ui = {
   open: false, ch: null, chName: '', sit: null, sitName: '', sel: -1, tool: 'place', placeType: 'warrior', placeSkin: '', placeElite: '',
   seed: 1, skill: 'average', maxTime: LAB.maxTime, speed: 1, batch: 10, last: null, batchRes: null, drag: null, preview: false, dirty: { ch: false, sit: false, exp: false },
   // the experiment editor (js/tuning.js): open, the experiment being edited, which knobs are listed; cmp: the last comparison
-  expOpen: false, exp: { note: '', knobs: {} }, expName: '', expGroup: 'Blade', expFilter: '', expOnly: false, cmp: null, busy: false,
+  expOpen: false, exp: { note: '', knobs: {} },
+  // the gear simulator (js/gearsim.js): target of the sheet, the gem study view and its settings
+  simTarget: 'neutral', gemOpen: false, gemTier: 3, gemScope: 'paths', gemLeg: false, expName: '', expGroup: 'Blade', expFilter: '', expOnly: false, cmp: null, busy: false,
 };
 
 // ---------------------------------------------------------------- setup
@@ -46,6 +49,9 @@ export function initLab(h) {
     close: () => { closeLab(); return true; },
     run: (spec) => { if (!ui.open) openLab(); const log = api.run(spec); ui.last = log; renderAll(); return log; },
     runSeeds: (spec, seeds) => { if (!ui.open) openLab(); const r = api.runSeeds(spec, seeds); renderAll(); return r; },
+    // the gear simulator (js/gearsim.js, ADR 0051): a character's sheet and the gem study
+    gearSheet: (ch) => gearSheet(typeof ch === 'string' ? getLib('characters', ch) : ch || ui.ch),
+    gemStudy: (ch, t = 1, o) => gemStudy(typeof ch === 'string' ? getLib('characters', ch) : ch || ui.ch, t, o),
     // the editor's current character / situation (unsaved edits included)
     editing: () => ({ character: clone(ui.ch), characterName: ui.chName, situation: clone(ui.sit), situationName: ui.sitName, seed: ui.seed, bot: { skill: ui.skill } }),
   };
@@ -65,7 +71,8 @@ function closeLab() {
   abortFight();
   CL.on = false;
   ui.open = false; G.lab = null; ui.expOpen = false;
-  $('lab').classList.remove('show', 'expmode'); $('labBar').classList.remove('show');
+  ui.gemOpen = false;
+  $('lab').classList.remove('show', 'expmode', 'gemmode'); $('labBar').classList.remove('show');
   host.teardown();
   restoreRunExperiment();
   showRunExperiment();
@@ -151,6 +158,15 @@ function injectDom() {
 #lab .exp{flex:1;min-height:0;display:none;grid-template-columns:minmax(300px,1fr) 2.4fr;gap:10px}
 #lab.expmode .exp{display:grid}
 #lab.expmode .cols{display:none}
+#lab .gems{flex:1;min-height:0;display:none;overflow:auto}
+#lab.gemmode .gems{display:block}
+#lab.gemmode .cols{display:none}
+#lab .sheet td:first-child{opacity:.75}
+#lab .sheet b{color:var(--gold2)}
+#lab .study td{vertical-align:top;font-size:12px}
+#lab .study td.best{background:#f2c04822}
+#lab .study .dps{color:#ffb070}#lab .study .ehp{color:#8ad0ff}#lab .study .sus{color:#8affa0}#lab .study .mana{color:#9ab8ff}#lab .study .mob{color:#ffe08a}
+#lab .gemdot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:middle}
 #lab .knobs td{white-space:nowrap}
 #lab .knobs tr.chg{background:#f2c04818}
 #lab .up{color:#8affa0}#lab .down{color:#ff9a8a}
@@ -175,6 +191,7 @@ function injectDom() {
   <button data-a="look" title="Build the arena and look at it">👁 Look at it</button>
   <button data-a="expOpen" title="Experimental builds: change tuning numbers (+20 %, -20 % ...) without touching the game as it ships">⚗ Experiments</button>
   <button data-a="cmpExp" title="The bot fights it with and without the character's experiment, once per seed">⇄ With/without</button>
+  <button data-a="gemOpen" title="Gear simulator: what every gem colour adds in each socket, for this character or all three paths">💎 Gem study</button>
   <button data-a="cmpPaths" title="A Blade, a Hunter and a Mystic of the same level and gear level fight it, once per seed">⚔ 3 paths</button>
   <label>Seed <input type="number" id="labSeed" min="0" step="1"></label><button data-a="dice" title="New random seed">🎲</button>
   <label>Bot <select id="labSkill">${Object.keys(BOT_SKILL).map((k) => opt(k, k)).join('')}</select></label>
@@ -191,6 +208,7 @@ function injectDom() {
   <div class="col" id="labSit"></div>
   <div class="col" id="labSide"></div>
 </div>
+<div class="gems col" id="labGems"></div>
 <div class="exp" id="labExp"><div class="col" id="labExpList"></div><div class="col" id="labExpKnobs"></div></div>`;
   document.body.appendChild(el);
   const badge = document.createElement('div'); badge.id = 'expBadge'; document.body.appendChild(badge);
@@ -214,6 +232,7 @@ function renderAll() {
   $('labReplayBtn').disabled = !(ui.last?.inputs?.length);
   renderChar(); renderSit(); renderSide();
   if (ui.expOpen) renderExp();
+  if (ui.gemOpen) renderGems();
 }
 function dirty(k) { ui.dirty[k] = true; }
 
@@ -221,7 +240,7 @@ const gemOptions = (cur) => {
   let s = opt('', '—', !cur);
   const key = cur ? (cur.c2 ? `${cur.c}+${cur.c2}:${cur.t}` : `${cur.c}:${cur.t}`) : '';
   if (cur?.c2) s += opt(key, `Legendary ${GEMS[cur.c]?.name}-${GEMS[cur.c2]?.name} ${GEM_TIERS[cur.t - 1]}`, true);
-  for (const c of Object.keys(GEMS)) for (let t = 1; t <= MAX_GEM_TIER; t++) s += opt(`${c}:${t}`, `${GEMS[c].name} ${['I', 'II', 'III', 'IV', 'V', 'VI'][t - 1]}`, key === `${c}:${t}`);
+  for (const c of SIM_COLOURS) for (let t = 1; t <= MAX_GEM_TIER; t++) s += opt(`${c}:${t}`, `${GEMS[c].name} ${['I', 'II', 'III', 'IV', 'V', 'VI'][t - 1]}`, key === `${c}:${t}`);
   return s;
 };
 const parseGem = (v) => { if (!v) return null; const [cs, t] = v.split(':'); const [c, c2] = cs.split('+'); return c2 ? { c, c2, t: +t } : { c, t: +t }; };
@@ -284,7 +303,70 @@ function renderChar() {
   <select id="labTypDepth">${Array.from({ length: 24 }, (_, i) => opt(i + 1, i + 1, i + 1 === 1)).join('')}</select>
   <label>gems <select id="labTypGem">${opt(0, 'none', true)}${GEM_TIERS.map((n, i) => opt(i + 1, n)).join('')}</select></label></div>
 <table class="gear">${GEAR_SLOTS.map(gearRow).join('')}</table>
-<p class="muted">Item level 1 to 8 is Normal depth 1 to 8; Nightmare adds 8, Judgement 16. Roll 0.9 to 1.18 is the spread of drops (1.14+ is a top roll). Life and mana are what the hero starts the fight with.</p>`;
+<p class="muted">Item level 1 to 8 is Normal depth 1 to 8; Nightmare adds 8, Judgement 16. Roll 0.9 to 1.18 is the spread of drops (1.14+ is a top roll). Life and mana are what the hero starts the fight with.</p>
+${sheetHtml()}`;
+}
+
+// ---------------------------------------------------------------- gear simulator (js/gearsim.js, ADR 0051)
+const targetSelect = () => `<select id="simTarget">${Object.entries(SIM_TARGETS).map(([k, t]) => opt(k, `${t.name}${k === 'neutral' || t.elite ? '' : ` (phys ×${+t.phys.toFixed(2)}, mythic ×${t.myth})`}`, k === ui.simTarget)).join('')}</select>`;
+function sheetHtml() {
+  let sh;
+  try { sh = gearSheet(ui.ch, { target: ui.simTarget }); } catch (e) { return `<p class="curse">Gear sheet: ${esc(e.message || e)}</p>`; }
+  const row = (k, v, tip = '') => `<tr title="${esc(tip)}"><td>${k}</td><td>${v}</td></tr>`;
+  return `<h4>Gear sheet</h4>
+<div class="row"><label>vs ${targetSelect()}</label><button data-a="gemOpen">💎 Gem study</button></div>
+<table class="sheet">
+${row('DPS (rotation)', `<b>${sh.dps}</b>`, 'one target, always in reach: basic attack plus skills on cooldown as far as the mana lasts')}
+${row('DPS (basic attack only)', `${sh.basicDps} · ${esc(sh.basic.name)}: ${esc(sh.basic.detail)}`)}
+${row('Alpha strike', `<b>${sh.alpha}</b> · ${esc(sh.alphaName)}`, 'the hardest single blow')}
+${sh.skills.map((k) => row(esc(k.name), `hit ${k.hit}${k.pack ? ` (pack ${k.pack})` : ''} · ${k.skip ? '<span class="muted">not used: on one target the basic attack deals more in that time</span>' : `${k.perMin}/min ${k.onCd ? 'on cooldown' : '<span class="curse">mana-limited</span>'}`} · ${k.dps} DPS · ${k.cost} mana, ${k.cd} s`)).join('')}
+${sh.momentum ? row('Momentum uptime', `+${Math.round(sh.momentum * 100)} % weapon damage on average`) : ''}
+${row('Life · armor', `${sh.life} · ${sh.armor} (${Math.round(sh.dr * 100)} % less damage)`)}
+${row('Effective life', `<b>${sh.ehp}</b>`, 'life / (1 - armor reduction)')}
+${row('Sustain', `${sh.sustain} life/s (regen ${sh.regen}, life steal ${sh.steal}) · heal ${sh.heal} every ${sh.healCd} s for ${sh.healCost} mana`)}
+${row('Mana', `${sh.mana} · income ${sh.manaIn}/s (regen ${sh.manaRegen}${sh.manaOnHit ? `, ${sh.manaOnHit} per hit` : ''})${sh.manaSpare > 0.05 ? ` · ${sh.manaSpare}/s spare` : ''}`)}
+${row('Speed · roll', `${sh.speed} m/s · roll every ${sh.dodgeCd} s`)}
+${row('Multipliers', `weapon ×${sh.mul.weapon} · magic ×${sh.mul.magic} · attack speed ×${sh.atkSpd}${sh.mythic ? ` · mythic +${Math.round(sh.mythic * 100)} %` : ''}${sh.eliteDmg ? ` · vs elites/bosses +${Math.round(sh.eliteDmg * 100)} %` : ''}${sh.lifesteal ? ` · life steal ${Math.round(sh.lifesteal * 100)} %` : ''}${sh.spellSteal ? ` · spell steal ${Math.round(sh.spellSteal * 100)} %` : ''} · Resonance ${sh.resonance}/3`)}
+</table>
+<p class="muted">${sh.notes.map(esc).join(' ')} Mana from drops and orbs is not counted.</p>`;
+}
+const GEM_PAIRS = SIM_COLOURS.flatMap((a, i) => SIM_COLOURS.slice(i + 1).map((b) => [a, b]));
+const gemLabel = (g) => `<span class="gemdot" style="background:${GEMS[g.c].css}"></span>${g.c2 ? `<span class="gemdot" style="background:${GEMS[g.c2].css}"></span>${esc(GEMS[g.c].name)}-${esc(GEMS[g.c2].name)}` : esc(GEMS[g.c].name)}`;
+// one study cell: every effect the gem has there, by kind
+function studyCell(d) {
+  const parts = [];
+  if (d.dps) parts.push(`<span class="dps">${d.dps > 0 ? '+' : ''}${d.dps} % DPS</span>${d.alpha ? ` <span class="muted">(alpha ${d.alpha > 0 ? '+' : ''}${d.alpha} %)</span>` : ''}`);
+  if (d.ehp) parts.push(`<span class="ehp">+${d.ehp} % eff. life</span>`);
+  if (d.sustain) parts.push(`<span class="sus">+${d.sustain} life/s</span>`);
+  if (d.manaIn) parts.push(`<span class="mana">+${d.manaIn} mana/s</span>`);
+  if (d.dodge || d.speed) parts.push(`<span class="mob">${d.dodge ? `+${d.dodge} % rolls` : ''}${d.dodge && d.speed ? ' · ' : ''}${d.speed ? `+${d.speed} % speed` : ''}</span>`);
+  return parts.join('<br>') || '<span class="muted">nothing</span>';
+}
+function renderGems() {
+  if (!ui.gemOpen) return;
+  const colours = ui.gemLeg ? [...SIM_COLOURS, ...GEM_PAIRS] : SIM_COLOURS;
+  // all three paths: typical gear of the character's item level with no gems, so each cell is that gem alone
+  const bare = (c) => { for (const g of Object.values(c.gear)) if (g && !g.item) g.gems = []; return c; };
+  const chars = ui.gemScope === 'paths' ? Object.fromEntries(Object.entries(samePowerCharacters(ui.ch)).map(([k, c]) => [k, bare(c)])) : { [ui.ch.path]: ui.ch };
+  let body = '';
+  for (const [path, ch] of Object.entries(chars)) {
+    let st;
+    try { st = gemStudy(ch, ui.gemTier, { colours, target: ui.simTarget }); } catch (e) { body += `<p class="curse">${esc(PATHS[path].name)}: ${esc(e.message || e)}</p>`; continue; }
+    const best = st.groups.map((g) => Math.max(...g.rows.map((r) => r.d.dps)));
+    body += `<h4 style="color:${PATH_COLOR[path]}">${esc(PATHS[path].name)} · level ${st.base.lvl} · DPS ${st.base.dps} · alpha ${st.base.alpha} · effective life ${st.base.ehp}</h4>
+<table class="study"><tr><th>Gem (${GEM_TIERS[ui.gemTier - 1]})</th>${st.groups.map((g) => `<th>${esc(g.label)} ×${g.n} <span class="muted">(${g.id === 'off' ? esc(ch.gear.off?.kind || ch.gear.off?.item?.kind || '') : 'all sockets'}, empty: ${g.empty.dps} DPS)</span></th>`).join('')}</tr>
+${colours.map((_, i) => `<tr><td>${gemLabel(st.groups[0].rows[i].gem)}</td>${st.groups.map((g, j) => `<td class="${g.rows[i].d.dps > 0 && g.rows[i].d.dps === best[j] ? 'best' : ''}">${studyCell(g.rows[i].d)}</td>`).join('')}</tr>`).join('')}
+</table>`;
+  }
+  $('labGems').innerHTML = `
+<div class="row"><h3 style="margin:0">💎 Gem study</h3>
+  <label>Tier <select id="gemTier">${GEM_TIERS.map((n, i) => opt(i + 1, `${['I', 'II', 'III', 'IV', 'V', 'VI'][i]} ${n}`, i + 1 === ui.gemTier)).join('')}</select></label>
+  <label>For <select id="gemScope">${opt('paths', 'all three paths (same level and gear level)', ui.gemScope === 'paths')}${opt('char', `${ui.chName || 'the character'} as built`, ui.gemScope === 'char')}</select></label>
+  <label>vs ${targetSelect()}</label>
+  <label><input type="checkbox" id="gemLeg" ${ui.gemLeg ? 'checked' : ''}> legendary pairs</label>
+  <button data-a="gemClose">✕ Back to the editor</button></div>
+<p class="muted">Each cell: every socket of that piece filled with that gem, the rest of the gear as it is, against the piece left empty. DPS is the rotation on one target (basic attack plus skills as far as the mana lasts). The gold cell is the biggest DPS gain of a column. "All three paths" builds a Blade, Hunter and Mystic at the level and item level of the character on the left (typical gear, no gems). The character's experiment counts.</p>
+${body}`;
 }
 
 function renderSit() {
@@ -330,7 +412,7 @@ function renderSide() {
   <label title="Blank: the situation's depth">Depth <select data-e="depth">${opt('', 'same', !f.depth)}${Array.from({ length: MAX_LEVEL }, (_, i) => opt(i + 1, i + 1, i + 1 === +f.depth)).join('')}</select></label></div>
 <div class="row"><label>Life × <input type="number" data-e="hp" min="0.05" max="50" step="0.05" value="${f.hp ?? 1}"></label>
   <label>Damage × <input type="number" data-e="dmg" min="0.05" max="50" step="0.05" value="${f.dmg ?? 1}"></label>
-  <label><input type="checkbox" data-e="keybearer" ${f.keybearer ? 'checked' : ''} ${f.elite ? 'disabled' : ''}> keybearer</label></div>
+  <label title="A named elite with one affix more and the key. With 'named elite' ticked it keeps the affixes you pick."><input type="checkbox" data-e="keybearer" ${f.keybearer ? 'checked' : ''}> keybearer</label></div>
 <div class="row"><label><input type="checkbox" data-e="elite" ${f.elite ? 'checked' : ''}> named elite</label>
   ${f.elite ? `<label>Template <select data-e="template">${opt('', '— own affixes', !f.elite.template)}${listLib('elites').map((n) => opt(n, n, n === f.elite.template)).join('')}</select></label>
   <label>Name <input class="name" data-e="name" placeholder="random" value="${esc(f.elite.name || '')}"></label>` : ''}</div>
@@ -363,9 +445,9 @@ function renderResult() {
 <div>Hero ${r.hp} / ${r.maxHp} life, ${r.mana} / ${r.maxMana} mana · killed ${r.kills} of ${r.foes}</div>
 <div>Dealt ${r.dealt} (${r.dps}/s)${r.omenDealt ? ` + omens ${r.omenDealt}` : ''} · taken ${r.taken} (${r.dtps}/s) · healed ${r.healed}</div>
 <div>Clearing ${r.kpm ?? '—'} kills/min · workload ${r.apm ?? '—'} presses/min${L.experiment ? ` · <span class="mixed">⚗ ${esc(L.experiment.name)}</span>` : ''}</div>
-<div>Avoided ${r.avoided} · blocked ${r.blocked} · parried ${r.parried} · casts ${Object.entries(r.casts).map(([k, v]) => `${k} ${v}`).join(', ') || '—'}</div>
-<h4>Foes</h4><table><tr><th>id</th><th>foe</th><th>hit hero</th><th>took</th><th>fell</th></tr>
-${Object.entries(r.byFoe).map(([id, x]) => `<tr><td>${id}</td><td>${esc(foes[id]?.name || '')}</td><td>${x.dealt} (${x.hits})</td><td>${x.taken}</td><td>${x.killedAt ?? '—'}</td></tr>`).join('')}</table>
+<div>Avoided ${r.avoided}${r.escapes ? ` · caster escapes ${r.escapes}` : ''} · blocked ${r.blocked} · parried ${r.parried} · casts ${Object.entries(r.casts).map(([k, v]) => `${k} ${v}`).join(', ') || '—'}</div>
+<h4>Foes</h4><table><tr><th>id</th><th>foe</th><th>hit hero</th><th>took</th><th>escaped</th><th>fell</th></tr>
+${Object.entries(r.byFoe).map(([id, x]) => `<tr><td>${id}</td><td>${esc(foes[id]?.name || '')}</td><td>${x.dealt} (${x.hits})</td><td>${x.taken}</td><td>${x.escapes || '—'}</td><td>${x.killedAt ?? '—'}</td></tr>`).join('')}</table>
 <h4>Hero's skills</h4><table><tr><th>skill</th><th>hits</th><th>damage</th></tr>${Object.entries(r.skills).sort((a, b) => b[1].dmg - a[1].dmg).map(([k, x]) => `<tr><td>${esc(k)}</td><td>${x.hits}</td><td>${x.dmg}</td></tr>`).join('')}</table>
 <div class="row" style="margin-top:6px"><button data-a="logDl">⇩ Combat log JSON</button><button data-a="logCopy">Copy log</button><span class="muted">${L.events.length} events</span></div>`;
   return html;
@@ -398,10 +480,10 @@ function drawMap() {
   c.beginPath(); c.arc(P(h.x), P(h.z), 0.45 * K, 0, 7); c.fill();
   c.fillStyle = '#000'; c.font = `${Math.round(0.6 * K)}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('H', P(h.x), P(h.z));
   ui.sit.foes.forEach((f, i) => {
-    const r = (ENEMIES[f.type]?.r || 0.4) * (f.elite ? 1.35 : f.keybearer ? 1.3 : 1);
+    const r = (ENEMIES[f.type]?.r || 0.4) * (f.elite || f.keybearer ? 1.35 : 1) * (f.keybearer ? 1.12 : 1);
     c.fillStyle = TYPE_COLOR[f.type] || '#ccc';
     c.beginPath(); c.arc(P(f.x), P(f.z), r * K, 0, 7); c.fill();
-    if (f.elite || f.keybearer) { c.strokeStyle = f.elite ? '#c070ff' : '#ffd24a'; c.lineWidth = 3 * d; c.stroke(); }
+    if (f.elite || f.keybearer) { c.strokeStyle = f.keybearer ? '#ffd24a' : '#c070ff'; c.lineWidth = 3 * d; c.stroke(); }
     if (i === ui.sel) { c.strokeStyle = '#fff'; c.lineWidth = 2 * d; c.beginPath(); c.arc(P(f.x), P(f.z), r * K + 4 * d, 0, 7); c.stroke(); }
     c.fillStyle = '#000'; c.font = `${Math.round(0.5 * K)}px sans-serif`; c.fillText(String(i + 1), P(f.x), P(f.z));
   });
@@ -462,6 +544,10 @@ function onChange(ev) {
   else if (t.id === 'labPlaceElite') ui.placeElite = t.value;
   else if (t.id === 'labChName') ui.chName = t.value.trim();
   else if (t.id === 'labSitName') ui.sitName = t.value.trim();
+  else if (t.id === 'simTarget') { ui.simTarget = t.value; if (ui.gemOpen) renderGems(); else renderChar(); }
+  else if (t.id === 'gemTier') { ui.gemTier = +t.value; renderGems(); }
+  else if (t.id === 'gemScope') { ui.gemScope = t.value; renderGems(); }
+  else if (t.id === 'gemLeg') { ui.gemLeg = t.checked; renderGems(); }
   else if (t.id === 'expName') ui.expName = t.value.trim();
   else if (t.id === 'expNote') { ui.exp.note = t.value; ui.dirty.exp = true; }
   else if (t.id === 'expFilter') { ui.expFilter = t.value.trim().toLowerCase(); renderExp(); }
@@ -517,7 +603,7 @@ function foeField(t) {
   else if (k === 'depth') { if (t.value) f.depth = +t.value; else delete f.depth; }
   else if (k === 'hp' || k === 'dmg') { const v = Math.max(0.05, Math.min(50, +t.value || 1)); if (v === 1) delete f[k]; else f[k] = v; }
   else if (k === 'keybearer') { if (t.checked) f.keybearer = true; else delete f.keybearer; }
-  else if (k === 'elite') { if (t.checked) { f.elite = { affixes: ['mighty'] }; delete f.keybearer; } else delete f.elite; }
+  else if (k === 'elite') { if (t.checked) { f.elite = { affixes: ['mighty'] }; } else delete f.elite; }
   else if (k === 'template') { if (t.value) f.elite = { template: t.value, name: f.elite?.name }; else f.elite = { affixes: getLib('elites', f.elite.template)?.affixes || ['mighty'], name: f.elite?.name }; }
   else if (k === 'name') { f.elite.name = t.value.trim() || undefined; }
   else if (k === 'affix') { const set = new Set(f.elite.affixes || []); if (t.checked) set.add(t.value); else set.delete(t.value); f.elite.affixes = [...set]; }
@@ -536,7 +622,9 @@ function onClick(ev) {
     case 'replay': if (ui.last?.inputs?.length) startOnScreen({ ...spec('replay'), character: ui.last.character, situation: ui.last.situation, seed: ui.last.seed, inputs: ui.last.inputs }); return;
     case 'batch': return void runBatch();
     case 'look': return void preview(true);
-    case 'expOpen': return openExp();
+    case 'expOpen': ui.gemOpen = false; $('lab').classList.remove('gemmode'); return openExp();
+    case 'gemOpen': ui.gemOpen = true; ui.expOpen = false; $('lab').classList.remove('expmode'); $('lab').classList.add('gemmode'); renderGems(); return;
+    case 'gemClose': ui.gemOpen = false; $('lab').classList.remove('gemmode'); renderAll(); return;
     case 'expClose': ui.expOpen = false; $('lab').classList.remove('expmode'); renderAll(); return;
     case 'expEditCh': return openExp(ui.ch.experiment);
     case 'cmpExp': return void runCompare('exp');
@@ -571,7 +659,7 @@ function onClick(ev) {
       f.elite = { template: n, name: f.elite.name }; dirty('sit');
       toast(`Saved elite template “${n}”`, 'gold'); renderSit(); renderSide(); return;
     }
-    case 'tplApply': { const f = ui.sit.foes[ui.sel], t = getLib('elites', b.dataset.n); if (f && t) { f.elite = { template: b.dataset.n }; if (t.type) f.type = t.type; delete f.keybearer; dirty('sit'); renderSit(); renderSide(); } return; }
+    case 'tplApply': { const f = ui.sit.foes[ui.sel], t = getLib('elites', b.dataset.n); if (f && t) { f.elite = { template: b.dataset.n }; if (t.type) f.type = t.type; dirty('sit'); renderSit(); renderSide(); } return; }
     case 'tplDel': deleteLib('elites', b.dataset.n); toast(`Deleted elite template “${b.dataset.n}”`); renderSit(); renderSide(); return;
     case 'logDl': return download(`seraphfall-lab-${ui.last.seed}.json`, JSON.stringify(ui.last, null, 1));
     case 'logCopy': return copy(JSON.stringify(ui.last));
@@ -659,7 +747,7 @@ ${list.map((k) => {
 <td><input type="number" step="any" data-km="${k.id}" data-kind="value" value="${+(+v).toFixed(4)}" class="${m > 1 ? 'up' : m < 1 ? 'down' : ''}"></td>
 <td>${m !== 1 ? `<button data-a="knobReset" data-k="${k.id}" title="back to the shipped number">↺</button>` : ''}</td></tr>`;
   }).join('')}</table>
-<p class="muted">power: every hit the path deals · vigor: its max life · dmg, life, mana: the path bonus · cd: cooldown in seconds (lower is faster) · cost: mana. Foes: hp, dmg, speed, cd and windup per role; SCALING is how much life and damage foes gain per threat step.</p>`;
+<p class="muted">power: every hit the path deals · vigor: its max life · dmg, life, mana: the path bonus · cd: cooldown in seconds (lower is faster) · cost: mana. Foes: hp, dmg, speed, cd and windup per role; SCALING is how much life and damage foes gain per threat step, and SCALING.move the base move speed of hero and foes.</p>`;
 }
 
 // ---- comparing: the bot fights the same situation in several variants, once per seed

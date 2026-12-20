@@ -11,7 +11,7 @@ import { LAVA } from './lava.js';
 import {
   PATHS, HEROES, PLAYER, TRAP, LEVEL_CHOICES, XP_TABLE, MAX_CHAR_LEVEL, THOROUGH, GEMS, GEM_TIERS, GEM_NUMERALS,
   LEGENDARY, WEAPONS, SLOT_KINDS, TOWN, DIFFICULTIES, LUCK, BIOMES, SKINS, SKIN_TUNE, ENEMIES, THREAT_SHIFT, MAX_LEVEL, dropTierFor,
-  dustValue, unlockedTier, RUN,
+  dustValue, unlockedTier, RUN, GEM_SPEC,
 } from './data.js';
 import { MODIFIERS, modName } from './modifiers.js';
 import { AFFIXES, ELITES } from './elites.js';
@@ -19,7 +19,8 @@ import { BRANCHES } from './branches.js';
 import { BREAK } from './breakables.js';
 import { MASSACRE, streakDust } from './massacre.js';
 import { LOCK } from './lock.js';
-import { PRESSURE, PATIENCE } from './pressure.js';
+import { PRESSURE, PATIENCE, ESCAPE } from './pressure.js';
+import { PETS, COMPANION } from './companion.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -91,12 +92,25 @@ const CHAPTERS = [
         <li>Level-up choices: ${LEVEL_CHOICES[k].map((c) => `<b>${c.name}</b> (${c.text})`).join(', ')}.</li></ul></div>`).join('');
   } },
 
+  { id: 'companions', title: 'Companions', html() {
+    const p = run();
+    const pet = (k) => `<li><b style="color:${PATHS[k].css}">${PATHS[k].name}</b>: the ${PETS[k].name.toLowerCase()}${youTag(p?.path === k, 'yours')}</li>`;
+    return `<p>Every hero has an animal companion that follows them everywhere, the town included.</p>
+      <ul>${Object.keys(PETS).map(pet).join('')}</ul>
+      <ul><li>Your companion fetches <b>gems</b>: a gem on the floor within ${COMPANION.fetchRange} m of you is picked up and goes straight into your pouch, as if you had walked over it. Gear stays where it fell, so the bag never fills behind your back.</li>
+      <li>Gems you drop yourself are left alone. A gem it can't reach (behind a wall, across lava) is left too; the owl flies, so it reaches more.</li>
+      <li>It never fights, and nothing attacks it. When foes are within ${COMPANION.shy.range} m of you it keeps behind you, away from them, and turns see-through, so you never take it for a foe. It fetches again once the fight is over.</li>
+      <li>If it falls far behind, it finds its way back to your side.</li>
+      <li>Stand still for a moment and it settles beside you.</li>
+      <li><b>Errand:</b> in the inventory, ${g('givePet')} sends your companion to town with everything in your bag that is not an upgrade, not locked and not a gem. It is gone for ${COMPANION.errand.time} s. It only carries: the items wait for you at the Altar of Sacrifice in town (marked 🐾), where you can offer them or take them back. You still have to go to town for that.</li></ul>`;
+  } },
+
   { id: 'levels', title: 'Levels & thoroughness', html() {
     const p = run();
     const rows = XP_TABLE.slice(1).map((xp, i) => row(`Level ${i + 2}`, `${xp.toLocaleString('en')} XP${i + 2 === MAX_CHAR_LEVEL ? ' (needs thoroughness)' : ''}`));
     return `<p>Every hero starts at level 1 and can reach level ${MAX_CHAR_LEVEL}. The levels stretch over three runs with the same hero: levels 2 to 5 on Normal, 6 and 7 on Nightmare, ${MAX_CHAR_LEVEL} on Judgement. Each level-up pauses the game for one choice: more life, more path damage, or your path's capacity (Blade: armor, Hunter: Fleetfoot, Mystic: mana). See Paths for the exact numbers.</p>
       ${table(rows)}
-      <p>Kills on deeper depths are worth more XP. Keybearers give 4x, crowned guardians 2x, named elites ${ELITES.xpMul}x.</p>
+      <p>Kills on deeper depths are worth more XP. Keybearers give ${ELITES.keybearer.xpMul}x, named elites ${ELITES.xpMul}x, crowned guardians 2x.</p>
       <h4>Thoroughness</h4>
       <p>Level ${MAX_CHAR_LEVEL} only opens while <b>every named elite of the run</b> has been slain (the elite counter on the HUD); until then XP stops just short of it.
       A thorough hero faces a stronger Archon (+${pct(THOROUGH.bossHp - 1)} life, +${pct(THOROUGH.bossDmg - 1)} damage), who leaves an extra relic as good as depth ${THOROUGH.relicDepth} of the next difficulty tier.</p>
@@ -123,7 +137,7 @@ const CHAPTERS = [
         row('Off-path loot', 'Items of other paths still drop; sacrifice them at the altar for dust.'),
       ])}
       <p>The inventory filter greys out what you cannot use. Only the best gear upgrade per slot type is marked; every gem counts as an upgrade until all your sockets hold stronger gems. Gem effects your path never uses don't count (see Gems).</p>
-      <p><b>Gem pouch:</b> gems don't take bag places. The Gems tab is a sorted grid with no limit: a row per colour (and one per legendary pairing you own), a column per tier. A golden frame marks three or more that Mother Wenna can fuse right now.</p>
+      <p><b>Gem pouch:</b> gems don't take bag places. The Gems tab is a fixed grid with no limit and two pages, flipped with ${g('pageL')}${g('pageR')}: <b>Gems</b> (a row per colour) and <b>Legendary</b> (a pyramid of all ten pairings, owned or not; the strip below it shows the tiers of the pair you pick). Gems show tiers I–VI, legendaries III–VI; tiers this difficulty can't give you yet are greyed. A golden frame marks three or more that Mother Wenna can fuse right now.</p>
       <p><b>Locking:</b> ${g('lockItem')} locks or unlocks a bag item (🔒). Locked items are never sacrificed, not even by "mark everything", and can't be dropped; locked gems can still be socketed, fused and refined. In the gem pouch a lock belongs to the cell: lock an empty cell and every such gem you find arrives locked; lock a colour's name to lock that colour at every tier.</p>`;
   } },
 
@@ -134,6 +148,9 @@ const CHAPTERS = [
       ${table(tiers)}
       <p>Effects at tier I:</p>
       <table class="cx-t cx-gems"><tr><th></th><th>Weapon / quiver</th><th>Armor</th><th>Spellbook</th></tr>${fx}</table>
+      <p>In a weapon, <b style="color:${GEMS.ruby.css}">Ruby</b> raises every hit and is the pick for clearing packs; <b style="color:${GEMS.amethyst.css}">Amethyst</b> adds nothing against packs but hits elites, keybearers, guardians and bosses much harder: the boss hunter's gem, for every path. The armor effects of <b style="color:${GEMS.topaz.css}">Topaz</b> add up over all your sockets (armor and shield) instead of multiplying: three tier III topazes roll about ${Math.round(GEM_SPEC.topaz.a.rollRec * 9)} % more often and run ${Math.round(GEM_SPEC.topaz.a.move * 9)} % faster.</p>
+      <h4>Life steal</h4>
+      <p><b style="color:${GEMS.emerald.css}">Emerald</b> life steal works like leech: a hit steals its share of the damage, but most of it does not heal at once. It flows into your life at up to ${pct(PLAYER.leech.rate)} of your max life per second; the health bar and the life arc show in light red where your life is heading. Small foes give ${pct(PLAYER.leech.instant)} of it right away. Elites, named foes, guardians and keybearers give only ${pct(PLAYER.leech.elite)} of the usual amount, the Archon ${pct(PLAYER.leech.boss)}. At most ${pct(PLAYER.leech.pool)} of your max life can be waiting, and once your life is full, whatever was still waiting is gone: life steal keeps you going through a fight, but a big hit still hurts.</p>
       <h4>Seraphic and legendary gems</h4>
       <p><b>Seraphic</b> (IV) gems come from Corvin Saltgrave's gamble once you reach heaven. On Nightmare and Judgement they also drop deep in the dungeon and <b>awaken</b>: they count as ${DIFFICULTIES.slice(1).map((d) => `tier ${4 + d.awaken} on ${d.name}`).join(', ')}.</p>
       <p><b>Legendary</b> gems (Corvin's gamble only) hold two colours, each at ${pct(LEGENDARY.split)} of a normal gem of that tier: stronger than one gem, weaker than two. They come at a tier set by your depth and grow by <b>refining</b> them for dust with Mother Wenna, up to Seraphic (see Town). They give ${LEGENDARY.dust}x dust when sacrificed.</p>
@@ -173,7 +190,7 @@ const CHAPTERS = [
     const B = BRANCHES;
     return `<p>${MAX_LEVEL} depths: ${BIOMES.forest.title} (1-2), ${BIOMES.cellar.title} (3-4), ${BIOMES.hell.title} (5-6), ${BIOMES.heaven.title} (7-8, the Archon waits at the bottom). The second depth of every biome is a transition into the next: the Root Hollows beneath the forest break into the old masonry of the cellars, depth 4 already smoulders with hellfire, depth 6 glows with heaven's light. There, some foes already come from the biome ahead.</p>
       ${table([
-        row('Key and gate', 'A golden keybearer carries the key to the sealed gate. Slay it, take the key, open the gate.'),
+        row('Key and gate', `A golden Keybearer carries the key to the sealed gate. It is a named elite and almost a mini-boss: ${ELITES.keybearer.extraAffixes} affix more than the other elites of its depth, ${ELITES.keybearer.hpMul}x their life, ${ELITES.keybearer.dmgMul}x their damage, and ${ELITES.keybearer.bonusItems} extra item on top of the elite loot. Slay it, take the key, open the gate. It counts as one of the run's named elites.`),
         row('Exit room', 'The stairs down only work once the crowned guardians of the exit room are dead. Until then an iron grate lies over the stairwell.'),
         row('Stairs up', 'From depth 2 on, the stairs you came down by stand in the start room. Walk up them to return to the depth above: it is as you left it, and you arrive at its stairs down.'),
         row('Forgotten depths', 'Go two depths further down and a depth is forgotten: walk back up and it has been rebuilt, with fresh foes and the usual amount of loot, but none of its best (no items above the depth\'s own level, no top rolls, no top-tier gems).'),
@@ -192,9 +209,10 @@ const CHAPTERS = [
         row('Swarmers: Pounce', `From ${PRESSURE.pounce.min}-${PRESSURE.pounce.max} m: crouch ${sec(PRESSURE.pounce.tell)}, leap, bite on landing (${pct(PRESSURE.pounce.dmg)} of a hit).`),
         row('Warriors: Rush', `From threat ${PRESSURE.rush.minThreat}: a war cry, then a sprint at ${PRESSURE.rush.speed}x speed until they reach you.`),
         row('Brutes: Leaping Slam', `From threat ${PRESSURE.leap.minThreat}: ${sec(PRESSURE.leap.tell)} wind-up, then they come down as their slam where you stood.`),
+        row('Casters: Escape', `Aim at a caster, lock onto it or hit it for about ${sec(ESCAPE.notice)} and it flickers, then glides ${ESCAPE.min}-${ESCAPE.max} m away from you (never behind a wall). It can do that again after ${ESCAPE.cd[0]}-${ESCAPE.cd[1]} s.`),
         row('Casters: Volley', `From threat ${PRESSURE.volley.minThreat}: every second spell is a fan of ${PRESSURE.volley.shots} bolts (${pct(PRESSURE.volley.dmg)} each).`),
       ])}
-      <p class="cx-note">Shades resist physical damage (${pct(ENEMIES.shade.resPhys)}) and take more mythic damage: use spells or amethysts.</p>`;
+      <p class="cx-note">Shades resist physical damage (${pct(ENEMIES.shade.resPhys)}) and take more mythic damage: use spells.</p>`;
   } },
 
   { id: 'town', title: 'Town', html() {
@@ -208,7 +226,7 @@ const CHAPTERS = [
       ])}
       <h4>Stakes</h4>${table(st)}
       <h4>Refining legendary gems</h4>
-      <p>Corvin's gamble grants legendary gems at a tier set by your deepest depth: ${LEGENDARY.tierAt.map(([d, t], i, a) => `${GEM_TIERS[t - 1]} ${i === 0 ? `up to depth ${d}` : d === Infinity ? `beyond depth ${a[i - 1][0]}` : `up to depth ${d}`}`).join(', ')}; on ${DIFFICULTIES.filter((d) => d.legendaryMin > 1).map((d) => `${d.name} at least ${GEM_TIERS[d.legendaryMin - 1]}`).join(', on ')}. Refining with Mother Wenna is the only way up from there, an investment you save for. Seraphic is the top on Normal; ${GEM_TIERS[4]} unlocks from depth 3 of Nightmare, ${GEM_TIERS[5]} from depth 3 of Judgement.</p>
+      <p>Corvin's gamble grants legendary gems at ${GEM_TIERS[LEGENDARY.min - 1]} or better, never lower; on ${DIFFICULTIES.filter((d) => d.legendaryMin > 1).map((d) => `${d.name} at least ${GEM_TIERS[d.legendaryMin - 1]}`).join(', on ')}. Refining with Mother Wenna is the only way up from there, an investment you save for. Seraphic is the top on Normal; ${GEM_TIERS[4]} unlocks from depth 3 of Nightmare, ${GEM_TIERS[5]} from depth 3 of Judgement.</p>
       ${table(GEM_TIERS.slice(1).map((n, i) => row(`${GEM_TIERS[i]} → ${n}`, `${LEGENDARY.refine[i + 1]} dust`)).concat([row(`Chipped → Seraphic`, `${LEGENDARY.refine.slice(0, 4).reduce((a, b) => a + b, 0)} dust in all`)]))}`;
   } },
 

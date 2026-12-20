@@ -4,7 +4,7 @@ import { G } from './state.js';
 import {
   rand, randi, pick, clamp, ENEMIES, SKINS, SKIN_TUNE, rollEnemyType, enemyHpMul, enemyDmgMul, PLAYER, PATHS, GEMS,
   GEM_SPEC, makeWeapon, makeArmor, makeJewel, rollLoot, scaleFor, ITEM_COLOR, biomeFor, foeBiomeFor, MAX_LEVEL, RUN, lootLevel, gemPower, gemParts,
-  WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, archonLastWords, relicLevel, DIFFICULTIES, TRAP, bowSlot, isPassive, isRanged, threat, bagAdd, gearCount,
+  WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, archonLastWords, relicLevel, DIFFICULTIES, TRAP, bowSlot, isPassive, isRanged, threat, bagAdd, gearCount, SCALING,
 } from './data.js';
 import { moveCircle, walkable, passable, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, tileAt, W, H, T } from './dungeon.js';
 import { LAVA } from './lava.js';
@@ -21,10 +21,10 @@ import { dmgNum, toast, onInventoryChanged, showBanner } from './ui.js';
 import { hitCracksArc, hitCracksAt } from './branches.js';
 import { hitBreakablesArc, hitBreakablesAt, hitBreakablesShot } from './breakables.js';
 import { shotHits } from './screenhit.js';
-import { spawnElites, onEliteDeath } from './elites.js';
+import { spawnElites, onEliteDeath, makeElite } from './elites.js';
 import { hitstop, shake, camKick, onEnemyHit, squashEnemy, killBurst, impactFx, shotLanded, onPlayerHurt, dropGrade, dropFx, updateDropFx, dropLanded, FEEL } from './juice.js';
 import { startGlide, updateGlide, updateAfterimages, GLIDE } from './glide.js';
-import { tryPressure, updatePressure, endPressure, volleyFor, ATTACK_NAMES } from './pressure.js';
+import { tryPressure, updatePressure, endPressure, volleyFor, ATTACK_NAMES, tryEscape, escapeHit } from './pressure.js';
 import { modEnemySpawn, modEnemyKill, modDrops, modDealt, modTaken, modStats } from './modifiers.js';
 import { rollDrop, updateUpgradeMark, pickupToast, tickLuck } from './upgrades.js';
 import { updateLock, lockAngle, noteHit } from './lock.js';
@@ -48,13 +48,14 @@ export function createPlayer(path, hero = null) {
       armor: makeArmor(1, { roll: 1, name: 'Padded Jerkin' }),
       ring1: makeJewel('ring', 1, path), ring2: null, amulet: null,
     },
-    bag: [],
+    bag: [], stash: [], // stash: items the companion carried to town (js/companion.js), offered at the altar
     hp: 100, mana: 60, stats: null,
     lvl: 1, xp: 0, levelUps: 0, picks: { life: 0, might: 0, armor: 0, mana: 0, roll: 0 },
     atkT: 0, atkDur: 0, combo: 0, comboT: 0, hitDone: true,
     bowCd: 0, bowShow: 0, spellCd: 0, healCd: 0, castShow: 0,
     dodgeT: 0, dodgeCd: 0, dodgeDir: { x: 0, z: 1 }, iframes: 0,
     hurtT: 0, dead: false, deadT: 0, walkT: 0, kbx: 0, kbz: 0,
+    leech: 0, leeched: 0, // pending life steal (ADR 0046) and how much leech has healed so far (Lab)
   };
   G.player = p;
   computeStats();
@@ -72,12 +73,12 @@ function gemStat(s, id, v, ws) {
     case 'manaHit': s.manaOnHit[ws] += v; break;
     case 'lsteal': s.lifesteal[ws] += v / 100; break;
     case 'aspd': s.atkSpd[ws] += v / 100; break;
-    case 'mythic': s.mythic[ws] += v / 100; break;
+    case 'eliteDmg': s.eliteDmg += v / 100; break;
     case 'life': s.maxHp += Math.round(v); break;
     case 'mana': s.maxMana += Math.round(v); break;
     case 'regen': s.regen += v; break;
-    case 'dodgeCd': s.dodgeCd *= 1 - v / 100; break;
-    case 'move': s.speed *= 1 + v / 100; break;
+    case 'rollRec': s.rollRec += v / 100; break;
+    case 'move': s.moveGem += v / 100; break;
     case 'sdmg': s.mul.magic += v / 100; break;
     case 'manaCost': s.costMul *= 1 - v / 100; break;
     case 'slsteal': s.lifesteal.spell += v / 100; break;
@@ -98,11 +99,11 @@ export function computeStats() {
   const p = G.player, eq = p.eq, pk = p.picks;
   const s = {
     maxHp: PLAYER.baseHp, maxMana: PLAYER.baseMana, armor: eq.armor ? eq.armor.armor : 0,
-    regen: 0, manaRegen: PLAYER.manaRegen, speed: PLAYER.speed, dodgeCd: PLAYER.dodgeCd,
+    regen: 0, manaRegen: PLAYER.manaRegen, speed: PLAYER.speed * SCALING.move, dodgeCd: PLAYER.dodgeCd,
     mul: { main: 1, off: 1, magic: 1 }, atkSpd: { main: 1, off: 1 },
     lifesteal: { main: 0, off: 0, spell: 0 }, manaOnHit: { main: 0, off: 0 }, mythic: { main: 0, off: 0 },
     resonance: 0, resonant: false, pierce: 0, spellCost: PLAYER.spellCost, healCost: PLAYER.healCost,
-    spellArea: 1, costMul: 1,
+    spellArea: 1, costMul: 1, eliteDmg: 0, rollRec: 0, moveGem: 0,
   };
   if (p.path === 'sword') { const b = PLAYER.blade; s.mul.main += b.dmg; s.atkSpd.main += b.atkSpd; s.maxHp += b.life; }
   if (p.path === 'bow') { const h = PLAYER.hunter; s.mul.main += h.bowDmg; s.atkSpd.main += h.bowSpd; s.maxHp += h.life; s.pierce = 1; s.dodgeCd *= h.dodgeCd * (1 - h.roll) ** (pk.roll || 0); }
@@ -134,6 +135,8 @@ export function computeStats() {
   }
   s.resonance = match;
   if (match === 3) { s.resonant = true; s.mul[schoolMul(p.path, p.path)] += 0.25; }
+  // topaz in armor and shield (ADR 0052): every socket adds to one sum, no compounding
+  s.dodgeCd /= 1 + s.rollRec; s.speed *= 1 + s.moveGem;
   modStats(s);
   const vigor = pathTune(p.path).vigor; if (vigor !== 1) s.maxHp = Math.round(s.maxHp * vigor);
   s.spellCost = Math.round(s.spellCost * s.costMul);
@@ -235,6 +238,7 @@ export function updatePlayer(dt) {
   if (p.parry && !p.blocking) { p.parryT -= dt; if (p.parryT <= 0) p.parry = false; }
   p.dodgeCd -= dt; p.iframes -= dt; p.hurtT -= dt; p.bowShow -= dt; p.castShow -= dt; p.rootT = (p.rootT || 0) - dt;
   p.hp = Math.min(s.maxHp, p.hp + s.regen * dt);
+  updateLeech(p, dt);
   p.mana = Math.min(s.maxMana, p.mana + s.manaRegen * dt);
 
   const mv = stickToWorld(In.move.x, In.move.y);
@@ -775,13 +779,38 @@ function arcaneNova() {
   FX.dust(p.pos.x, p.pos.z, 10, [0x8a7a98, 0x5a5068], 1.6);
   sfx('burst'); G.shake = Math.max(G.shake, 0.25);
   makeNoise(p.pos.x, p.pos.z, 8);
-  let dealt = 0;
   for (const e of G.enemies) {
     if (e.dead) continue;
-    if (Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) <= R + e.r) dealt += damageEnemy(e, dmg, 'myth', { kb: 9, fromX: p.pos.x, fromZ: p.pos.z, skill: 'nova' });
+    if (Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) <= R + e.r) leech(e, damageEnemy(e, dmg, 'myth', { kb: 9, fromX: p.pos.x, fromZ: p.pos.z, skill: 'nova' }), s.lifesteal.spell);
   }
   hitBreakablesAt(p.pos.x, p.pos.z, R, 2);
-  if (s.lifesteal.spell > 0 && dealt > 0) p.hp = Math.min(s.maxHp, p.hp + dealt * s.lifesteal.spell);
+}
+
+// Life steal as leech (ADR 0046, tuning PLAYER.leech): `dealt` damage to foe `e` at `rate` (0.02 = 2 %) steals
+// dealt × rate life. Small foes heal `instant` of it at once; the rest (and everything stolen from elites, at a
+// lower share, and from the Archon) waits in p.leech and flows in over time in updateLeech. At full life there is
+// nothing to steal.
+export function leech(e, dealt, rate) {
+  const p = G.player;
+  if (!(rate > 0) || !(dealt > 0) || !p || p.dead) return;
+  const s = p.stats, L = PLAYER.leech;
+  if (p.hp >= s.maxHp) return;
+  const small = !e.isBoss && !toughFoe(e);
+  let amt = dealt * rate * (e.isBoss ? L.boss : small ? 1 : L.elite);
+  if (small && L.instant > 0) {
+    const now = Math.min(amt * L.instant, s.maxHp - p.hp);
+    p.hp += now; p.leeched += now; amt -= amt * L.instant;
+  }
+  p.leech = Math.min(s.maxHp * L.pool, p.leech + amt);
+}
+// the pending leech flows into life at PLAYER.leech.rate of max life per second; full life (or death) ends it
+function updateLeech(p, dt) {
+  if (!(p.leech > 0)) return;
+  const s = p.stats, room = s.maxHp - p.hp;
+  if (room <= 0 || p.dead) { p.leech = 0; return; }
+  const h = Math.min(p.leech, s.maxHp * PLAYER.leech.rate * dt, room);
+  p.hp += h; p.leech -= h; p.leeched += h;
+  if (p.hp >= s.maxHp) p.leech = 0;
 }
 
 // Weapon hit: physical damage + optional mythic portion + on-hit gem effects
@@ -791,7 +820,7 @@ function hitEnemy(e, base, src, o = {}) {
   let dealt = damageEnemy(e, base, o.type || 'phys', o);
   const myth = base * s.mythic[src];
   if (myth > 0) dealt += damageEnemy(e, myth, 'myth', { silent: true, noKb: true, skill: `${o.skill || src}+mythic` });
-  if (s.lifesteal[src] > 0) p.hp = Math.min(s.maxHp, p.hp + dealt * s.lifesteal[src]);
+  leech(e, dealt, s.lifesteal[src]);
   if (s.manaOnHit[src] > 0) p.mana = Math.min(s.maxMana, p.mana + s.manaOnHit[src]);
 }
 
@@ -825,7 +854,7 @@ export function damagePlayer(amount, fromX, fromZ, src, opts = {}) {
 
 // ================================================================ enemies
 export function spawnEnemiesForLevel() {
-  const map = G.map, L = map.L, T = threat(L), biome = biomeFor(L).id;
+  const map = G.map, L = map.L, T = threat(L), keyNames = new Set();
   for (const r of map.rooms) {
     if (r.start || r.boss || r.secret) continue;
     const n = Math.round((r.side ? randi(1, 2) + Math.floor(T * 0.3) : Math.min(10, randi(3, 4) + Math.floor(T * 0.6))) * RUN.diff.count); // side chambers: a few guards + a named elite
@@ -839,11 +868,12 @@ export function spawnEnemiesForLevel() {
     if (r.stairs && !r.enemies.length) r.cleared = true;
     if (r.id === map.keyRoom) {
       const pos = randomRoomSpot(r, 2) || { x: r.cx, z: r.cy };
-      const e = spawnEnemy(Math.random() < 0.5 ? 'warrior' : (T >= 3 ? 'brute' : 'warrior'), pos.x, pos.z, r, biome, L, true);
-      e.keybearer = true;
+      // a named elite with one affix more (ADR 0053); counted with the named elites for the top-level gate
+      makeElite(pos.x, pos.z, r, L, keyNames, Math.random() < 0.5 ? 'warrior' : (T >= 3 ? 'brute' : 'warrior'), { keybearer: true });
+      G.run.eliteTotal = (G.run.eliteTotal || 0) + 1;
     }
   }
-  spawnElites(map); // named elites: one per side chamber, a few roaming (elites.js)
+  spawnElites(map, keyNames); // named elites: one per side chamber, a few roaming (elites.js)
 }
 function crownGuardian(e) {
   e.guardian = true; e.name = `Crowned ${e.name}`;
@@ -992,12 +1022,12 @@ export function spawnEnemy(type, x, z, room, biome, L, elite = false) {
   const tune = SKIN_TUNE[biome]?.[type] || {};
   const rigName = riggedFor(biome, type);
   const model = rigName ? makeRiggedModel(rigName, elite ? 0xffd24a : null) : makeEnemyModel(type, biome, elite ? 0xffd24a : color);
-  const sc = elite ? 1.3 : 1;
+  const sc = elite ? 1.3 : 1; // elite = the keybearer look (gold, key); elites.js sets its size and numbers
   model.group.scale.setScalar(sc);
   const e = {
-    type, def, name: elite ? `Keybearer ${name}` : name, pos: new THREE.Vector3(x, 0, z), r: def.r * sc,
-    hp: Math.round(def.hp * (tune.hp ?? 1) * enemyHpMul(L) * RUN.diff.hp * (elite ? 2.6 : 1)), dmg: def.dmg * (tune.dmg ?? 1) * enemyDmgMul(L) * RUN.diff.dmg * (elite ? 1.2 : 1),
-    speed: def.speed * RUN.diff.speed * rand(0.92, 1.08), room: room ? room.id : -1, active: false, state: 'chase', t: 0, cd: rand(0.4, 1.4),
+    type, def, name, pos: new THREE.Vector3(x, 0, z), r: def.r * sc,
+    hp: Math.round(def.hp * (tune.hp ?? 1) * enemyHpMul(L) * RUN.diff.hp), dmg: def.dmg * (tune.dmg ?? 1) * enemyDmgMul(L) * RUN.diff.dmg,
+    speed: def.speed * SCALING.move * RUN.diff.speed * rand(0.92, 1.08), room: room ? room.id : -1, active: false, state: 'chase', t: 0, cd: rand(0.4, 1.4),
     face: rand(0, Math.PI * 2), model, elite, scale: sc, flash: 0, kbx: 0, kbz: 0, dead: false, deathT: 0, bob: rand(0, 6),
     strafe: Math.random() < 0.5 ? 1 : -1, tpCd: rand(2, 4), bar: null, telegraph: null,
     home: { x, z }, leash: rand(2.2, 4.2), wanderT: rand(0, 2.5), senseT: rand(0, 0.2), alertT: 0, slot: rand(0, Math.PI * 2),
@@ -1031,9 +1061,11 @@ export function damageEnemy(e, amount, type, o = {}) {
   // an elite held in the Hunter's trap is exposed (ADR 0045); trap.js sets and runs down e.exposedT
   const exposed = e.exposedT > 0;
   if (exposed) mult *= 1 + TRAP.eliteBonus;
+  // amethyst in the weapon (ADR 0052): more damage to elites and bosses from every hit and spell
+  if (!o.noMod && G.player?.stats?.eliteDmg && (e.isBoss || toughFoe(e))) mult *= 1 + G.player.stats.eliteDmg;
   const dmg = Math.max(1, Math.round(amount * mult * rand(0.92, 1.08)));
   const lethal = e.hp - dmg <= 0;
-  noteHit(e);
+  noteHit(e); escapeHit(e);
   e.overkill = lethal ? (dmg - Math.max(0, e.hp)) / (e.maxHp || 1) : 0;
   e.hp -= dmg; e.flash = 0.12;
   if (CL.on) logHit(e, dmg, type, o, lethal);
@@ -1066,7 +1098,7 @@ function killEnemy(e) {
   if (CL.on) logEvent({ k: 'kill', id: foeId(e), name: e.name });
   G.run.kills++;
   noteKill(e); // kill streaks (massacre.js)
-  if (!e.isBoss && e.def) gainXp((e.def.xp ?? 4) * xpMul(G.level) * (e.keybearer ? 4 : e.guardian ? 2 : 1) * (e.xpMul ?? 1));
+  if (!e.isBoss && e.def) gainXp((e.def.xp ?? 4) * xpMul(G.level) * (e.guardian ? 2 : 1) * (e.xpMul ?? 1));
   if (e.telegraph) e.telegraph.dead = true;
   if (e.gap) endPressure(e, false);
   const col = new THREE.Color(SKINS[G.biome.id]?.[e.type] ? SKINS[G.biome.id][e.type][1] : 0xffffff).getHex();
@@ -1080,10 +1112,7 @@ function killEnemy(e) {
   if (r < 0.28 * dm.hp) spawnPickup('hp', e.pos.x, e.pos.z);
   else if (r >= 0.28 && r < 0.28 + 0.24 * dm.mana) spawnPickup('mana', e.pos.x, e.pos.z);
   if (Math.random() < 0.09 * dm.item) spawnPickup('item', e.pos.x + rand(-0.4, 0.4), e.pos.z + rand(-0.4, 0.4), rollDrop());
-  if (e.keybearer) {
-    spawnPickup('key', e.pos.x, e.pos.z);
-    spawnPickup('item', e.pos.x + 0.6, e.pos.z, rollDrop());
-  }
+  if (e.keybearer) spawnPickup('key', e.pos.x, e.pos.z); // its items come with the named elite's loot (elites.js)
   if (e.named) onEliteDeath(e);
   const room = G.map.rooms[e.room];
   if (room && !room.cleared && room.enemies.every((x) => x.dead)) roomCleared(room);
@@ -1231,6 +1260,8 @@ function aiStep(e, dt) {
     m.body.position.y = Math.max(0, Math.sin((0.4 - e.alertT) * 16)) * 0.25; // startled hop
     return;
   }
+  // a caster in the hero's sights glides away to safety (pressure.js, ADR 0049)
+  if (e.type === 'caster' && tryEscape(e, d, dt, casterColor(e))) return;
   if (e.state === 'windup') {
     e.t -= dt;
     // telegraph: wobble + lean back
@@ -1315,6 +1346,9 @@ function interruptAttack(e) {
   else dmgNum(e.pos, 'Interrupted', '#ffd860', true);
 }
 
+// the colour of a ranged foe's bolts (and of a caster's escape glide)
+const casterColor = (e) => e.def.kind === 'shade' ? 0x8a4ad0 : G.biome.id === 'hell' ? 0xff7a20 : G.biome.id === 'heaven' ? 0xe27aff : G.biome.id === 'forest' ? 0xa8ff5a : 0x7ac8ff;
+
 function strike(e, d, toP) {
   const p = G.player, def = e.def;
   if (CL.on) logEvent({ k: 'attack', id: foeId(e), what: attackName(e), dist: Math.round(d * 100) / 100 });
@@ -1339,7 +1373,7 @@ function strike(e, d, toP) {
     const tx = p.pos.x + (In.move.x ? stickToWorld(In.move.x, In.move.y).x * p.stats.speed * lead : 0);
     const tz = p.pos.z + (In.move.y ? stickToWorld(In.move.x, In.move.y).z * p.stats.speed * lead : 0);
     const a = dirAngle(tx - e.pos.x, tz - e.pos.z);
-    const color = def.kind === 'shade' ? 0x8a4ad0 : G.biome.id === 'hell' ? 0xff7a20 : G.biome.id === 'heaven' ? 0xe27aff : G.biome.id === 'forest' ? 0xa8ff5a : 0x7ac8ff;
+    const color = casterColor(e);
     // every second cast of a caster is a fan of bolts (pressure.js)
     const vol = volleyFor(e);
     const shots = vol ? vol.shots : 1, by = foeSrc(e, vol ? ATTACK_NAMES.volley : attackName(e));
@@ -1386,13 +1420,11 @@ function explodeBurst(pr) {
   makeNoise(pr.mesh.position.x, pr.mesh.position.z, 8);
   if (!pr.mini) hitCracksAt(pr.mesh.position.x, pr.mesh.position.z, 0.6, 3);
   hitBreakablesAt(pr.mesh.position.x, pr.mesh.position.z, R, pr.mini ? 1 : 2);
-  let dealt = 0;
+  const p = G.player;
   for (const e of G.enemies) {
     if (e.dead) continue;
-    if (Math.hypot(e.pos.x - pr.mesh.position.x, e.pos.z - pr.mesh.position.z) <= R + e.r) dealt += damageEnemy(e, pr.dmg * (pr.mini ? 0.5 : 1), 'myth', { kb: 4, fromX: pr.mesh.position.x, fromZ: pr.mesh.position.z, skill: pr.mini ? 'burst-split' : 'burst' });
+    if (Math.hypot(e.pos.x - pr.mesh.position.x, e.pos.z - pr.mesh.position.z) <= R + e.r) leech(e, damageEnemy(e, pr.dmg * (pr.mini ? 0.5 : 1), 'myth', { kb: 4, fromX: pr.mesh.position.x, fromZ: pr.mesh.position.z, skill: pr.mini ? 'burst-split' : 'burst' }), p.stats.lifesteal.spell);
   }
-  const p = G.player;
-  if (p.stats.lifesteal.spell > 0 && dealt > 0) p.hp = Math.min(p.stats.maxHp, p.hp + dealt * p.stats.lifesteal.spell);
   if (!pr.mini && p.stats.resonant && p.path === 'magic') {
     for (let i = 0; i < 3; i++) {
       const a = pr.a + (i - 1) * 0.9;
@@ -1596,17 +1628,26 @@ export function updatePickups(dt) {
       // gems go to the pouch, which has no limit (ADR 0031)
       if (pk.item.kind !== 'gem' && gearCount(p.bag) >= PLAYER.bagSize) {
         taken = false; if (!pk.warned) { toast('Bag is full — open the inventory to discard'); pk.warned = true; }
-      } else {
-        pickupToast(pk.item); bagAdd(p.bag, pk.item, PLAYER.bagSize);
-        // valuable = the drop announced itself (notable or glorious grade, ADR 0044)
-        sfx((pk.fx?.grade ?? 0) >= 1 && !pk.fx?.quiet ? 'pickValuable' : 'pickItem'); onInventoryChanged();
-      }
+      } else { collectPickup(pk); continue; }
     }
     if (taken) {
       spawnParticles(m.position.x, m.position.y, m.position.z, 8, 0xffffff, { speed: 2, life: 0.3 });
       G.levelGroup.remove(m); G.pickups.splice(i, 1);
     }
   }
+}
+
+// An item pickup goes into the bag (gems into the pouch) and leaves the floor. Also used by the companion
+// (js/companion.js), which fetches gems for the hero.
+export function collectPickup(pk) {
+  const p = G.player, m = pk.mesh;
+  pickupToast(pk.item); bagAdd(p.bag, pk.item, PLAYER.bagSize);
+  // valuable = the drop announced itself (notable or glorious grade, ADR 0044)
+  sfx((pk.fx?.grade ?? 0) >= 1 && !pk.fx?.quiet ? 'pickValuable' : 'pickItem'); onInventoryChanged();
+  spawnParticles(m.position.x, m.position.y, m.position.z, 8, 0xffffff, { speed: 2, life: 0.3 });
+  G.levelGroup.remove(m);
+  const i = G.pickups.indexOf(pk);
+  if (i >= 0) G.pickups.splice(i, 1);
 }
 
 export function dropItem(item) {
@@ -1834,8 +1875,14 @@ function seraphfallBeats(b) {
   const m = b.model, T = b.transT;
   if (!b.trans.tore && T > 1.2) {
     b.trans.tore = true; sfx('wingTear'); G.shake = 0.6;
-    // the torn wings tumble away
-    for (const side of [-1, 1]) {
+    // the torn wings tumble away (the rigged model's own wings come off its back)
+    if (m.rigged) {
+      for (const w of [...m.wings.children]) {
+        const side = w.userData.side;
+        G.levelGroup.attach(w);
+        bossFx(b, w, 2.2, (f, dt) => { f.mesh.position.y = Math.max(0.1, f.mesh.position.y - dt * 3.5); f.mesh.position.x += side * dt * 2.5; f.mesh.rotation.z += side * dt * 2; });
+      }
+    } else for (const side of [-1, 1]) {
       const w = featherMesh(); w.scale.set(2.2, 2.2, 2.2);
       w.position.set(b.pos.x + side * 1.2, 3, b.pos.z - 0.4); w.rotation.set(0.3, side * 1.2, side * 0.6);
       bossFx(b, w, 2.2, (f, dt) => { f.mesh.position.y = Math.max(0.1, f.mesh.position.y - dt * 3.5); f.mesh.position.x += side * dt * 2.5; f.mesh.rotation.z += side * dt * 2; });
@@ -2019,7 +2066,7 @@ export function updateBoss(dt) {
     m.body.rotation.x *= 0.95;
     m.body.rotation.z = Math.sin(b.deathT * 30) * 0.03 * Math.max(0, 1 - b.deathT / 3);
     m.group.position.y = Math.min(1.2, b.deathT * 0.5);
-    animateArchon(m, dt, b.bob, p.pos);
+    animateArchon(m, dt, b.bob, p.pos, b);
     if (Math.random() < 0.7) spawnParticles(b.pos.x + rand(-1, 1), rand(0.5, 3.5), b.pos.z + rand(-1, 1), 3, [0xffffff, 0xfff2a0, 0xffd860], { speed: 2, up: 3, life: 1 });
     if (b.deathT > 3 && m.group.visible) { m.group.visible = false; spawnParticles(b.pos.x, 2, b.pos.z, 120, [0xffffff, 0xfff2a0, 0xffd860], { speed: 9, up: 6, life: 1.6, size: 0.2 }); flashRing(b.pos.x, b.pos.z, 10, 0xfff2a0, 1.2); G.shake = 0.6; }
     if (b.deathT > 3.5 && b.pools) cleanupBossScene(b);
@@ -2038,10 +2085,10 @@ export function updateBoss(dt) {
         : 'He was the most beautiful thing in heaven. Hell did not kill him. It moved in.');
     }
     m.body.position.y = 0.3 + Math.sin(b.bob * 1.5) * 0.15;
-    animateArchon(m, dt, b.bob, p.pos);
+    animateArchon(m, dt, b.bob, p.pos, b);
     return;
   }
-  animateArchon(m, dt, b.bob, p.pos);
+  animateArchon(m, dt, b.bob, p.pos, b);
   // the Seraphfall
   if (b.transT !== undefined) {
     b.transT += dt;
@@ -2258,11 +2305,13 @@ export function updateBoss(dt) {
   m.group.visible = !(b.form === 2 && b.hidden && !inLight(b, b.pos.x, b.pos.z));
   if (b.form === 1) {
     m.body.position.y = 0.3 + Math.sin(b.bob * 1.5) * 0.15;
-    m.wings.rotation.x = Math.sin(b.bob * 3) * 0.12;
-    m.wings.children.forEach((w, i) => { w.rotation.y = (i ? 1 : -1) * (0.35 + Math.sin(b.bob * 3) * 0.15); });
-    m.halo.rotation.z += dt * (ai.phase >= 2 ? 2.6 : 1.2);
+    if (!m.rigged) { // the rigged wings and halo move in animateArchon
+      m.wings.rotation.x = Math.sin(b.bob * 3) * 0.12;
+      m.wings.children.forEach((w, i) => { w.rotation.y = (i ? 1 : -1) * (0.35 + Math.sin(b.bob * 3) * 0.15); });
+      m.halo.rotation.z += dt * (ai.phase >= 2 ? 2.6 : 1.2);
+    }
   } else {
-    m.body.position.y = 0.5 + Math.abs(Math.sin(b.bob * 9)) * 0.08;
+    m.body.position.y = m.rigged ? 0 : 0.5 + Math.abs(Math.sin(b.bob * 9)) * 0.08; // the crawl clips carry the body
   }
   const fl = b.flash > 0;
   if (fl !== b._fl) {

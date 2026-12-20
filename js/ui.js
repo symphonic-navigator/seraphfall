@@ -113,11 +113,17 @@ export function healCall(p = G.player) {
   if (f >= RING.healHint || p.healCd > 0 || p.mana < s.healCost) return '';
   return f < RING.healUrgent ? 'healcall urgent' : 'healcall';
 }
+// where life will be once the pending life steal has flowed in (ADR 0046), as a fraction of max life
+export function leechTo(p) {
+  const s = p.stats;
+  return p.dead ? 0 : Math.min(s.maxHp, p.hp + Math.max(0, p.leech || 0)) / s.maxHp;
+}
 export function updateRing() {
   const p = G.player, el = $('ring'); if (!p || !el || !G.camera) return;
   if (!ringSt.init) {
     ringSt.init = true;
     for (const [k, a] of Object.entries(RING_ARCS)) { const d = arcPath(a); $('tr' + k).setAttribute('d', d); $('ring' + k).setAttribute('d', d); }
+    $('ringHpL').setAttribute('d', arcPath(RING_ARCS.Hp)); // pending life steal, under the life arc
   }
   // place: project the hero's middle, and a point RING.worldR to the camera's right for the radius
   RV.set(p.pos.x, 0.9, p.pos.z);
@@ -129,7 +135,7 @@ export function updateRing() {
   el.style.transform = `translate(${(cx - 60 * sc).toFixed(1)}px,${(cy - 60 * sc).toFixed(1)}px) scale(${sc.toFixed(3)})`;
   el.style.transformOrigin = '0 0';
   const s = p.stats, hpF = p.hp / s.maxHp, n = gearCount(p.bag), max = PLAYER.bagSize;
-  ringFill('Hp', hpF); ringFill('Mp', p.mana / s.maxMana); ringFill('Xp', xpProgress()); ringFill('Bag', n / max);
+  ringFill('HpL', leechTo(p)); ringFill('Hp', hpF); ringFill('Mp', p.mana / s.maxMana); ringFill('Xp', xpProgress()); ringFill('Bag', n / max);
   const held = p.lvl === MAX_CHAR_LEVEL - 1 && p.levelUps === 0 && xpProgress() >= 0.999;
   const cls = [hpF < RING.lowHp && p.hp > 0 ? 'lowhp' : '', n >= max ? 'bagfull' : n >= RING.bagWarn ? 'bagwarn' : '',
     held ? 'held' : '', p.levelUps > 0 ? 'ready' : '', healCall(p)].filter(Boolean).join(' ');
@@ -166,6 +172,7 @@ export function updateHud() {
   const p = G.player; if (!p) return;
   const s = p.stats;
   $('hpFill').style.width = `${Math.max(0, p.hp / s.maxHp * 100)}%`;
+  $('hpLeech').style.width = `${Math.max(0, leechTo(p) * 100)}%`;
   $('hpText').textContent = `${Math.ceil(p.hp)} / ${s.maxHp}`;
   $('mpFill').style.width = `${Math.max(0, p.mana / s.maxMana * 100)}%`;
   $('mpText').textContent = `${Math.floor(p.mana)} / ${s.maxMana}`;
@@ -226,11 +233,11 @@ export function updateHud() {
 export function setLevelLabel(text) { $('lvl').textContent = text; }
 
 const GLYPHS = {
-  pad: { attack: 'A', bow: 'X', spell: 'Y', heal: 'LB', portal: 'RB', dodge: 'B', lock: 'LT', inv: 'View', pause: 'Menu', confirm: 'A', discard: 'X', back: 'B', tabL: 'LB', tabR: 'RB', nav: '✚', lockItem: 'Y' },
-  kb: { attack: 'J', bow: 'K', spell: 'L', heal: 'H', portal: 'T', dodge: 'Space', lock: 'F', inv: 'I', pause: 'Esc', confirm: 'Enter', discard: 'X', back: 'Esc', tabL: 'Q', tabR: 'E', nav: 'Arrows', lockItem: 'R' },
+  pad: { attack: 'A', bow: 'X', spell: 'Y', heal: 'LB', portal: 'RB', dodge: 'B', lock: 'LT', inv: 'View', pause: 'Menu', confirm: 'A', discard: 'X', back: 'B', tabL: 'LB', tabR: 'RB', nav: '✚', lockItem: 'Y', givePet: 'RT', pageL: '◀', pageR: '▶' },
+  kb: { attack: 'J', bow: 'K', spell: 'L', heal: 'H', portal: 'T', dodge: 'Space', lock: 'F', inv: 'I', pause: 'Esc', confirm: 'Enter', discard: 'X', back: 'Esc', tabL: 'Q', tabR: 'E', nav: 'Arrows', lockItem: 'R', givePet: 'G', pageL: '←', pageR: '→' },
 };
 let lastDev = null;
-const GMAP = { confirm: 'attack', discard: 'bow', back: 'dodge', tabL: 'heal', tabR: 'heal', nav: 'heal', portal: 'heal', lock: 'heal', lockItem: 'spell' };
+const GMAP = { confirm: 'attack', discard: 'bow', back: 'dodge', tabL: 'heal', tabR: 'heal', nav: 'heal', portal: 'heal', lock: 'heal', lockItem: 'spell', givePet: 'heal', pageL: 'heal', pageR: 'heal' };
 export function glyph(name) {
   const dev = In.lastDevice === 'pad' ? 'pad' : 'kb';
   return `<span data-glyph="${name}" class="glyph g-${dev === 'pad' ? (GMAP[name] || name) : 'kb'}">${GLYPHS[dev][name]}</span>`;

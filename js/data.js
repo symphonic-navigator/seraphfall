@@ -194,7 +194,9 @@ export function rollEnemyType(L) {
 
 // enemy life and damage on depth L (read through its threat)
 // slopes in SCALING so the Balancing Lab can tune them (js/tuning.js)
-export const SCALING = { hp: 0.38, dmg: 0.30 };
+// move: base move speed of the hero and of every foe (x1.1 since ADR 0047: halls are ~25 % bigger, so walking
+// them must not get tedious). Dodge rolls, gap closers and projectiles keep their own speeds.
+export const SCALING = { hp: 0.38, dmg: 0.30, move: 1.1 };
 export const enemyHpMul = (L) => 1 + SCALING.hp * (threat(L) - 1);
 // damage slope 0.30 (was 0.24; Chris, 2026-12-19, ADR 0022): with eight levels and the Blade's block the game had
 // become too easy; the game should be relatively hard and keep the player engaged. The Archon is not affected.
@@ -283,11 +285,11 @@ export const GEM_STATS = {
   manaHit:   { label: 'mana on hit', unit: '', d: 1 },
   lsteal:    { label: 'life steal', unit: '%', d: 1, plain: true },
   aspd:      { label: 'attack speed', unit: '%', d: 1 },
-  mythic:    { label: 'of hits as bonus mythic damage', unit: '%', d: 1 },
+  eliteDmg:  { label: 'damage to elites and bosses', unit: '%', d: 1 },
   life:      { label: 'max life', unit: '', d: 0 },
   mana:      { label: 'max mana', unit: '', d: 0 },
   regen:     { label: 'life per second', unit: '', d: 1, fixed: true },
-  dodgeCd:   { label: 'dodge cooldown', unit: '%', d: 1, inv: true },
+  rollRec:   { label: 'dodge roll recovery', unit: '%', d: 1 },
   move:      { label: 'move speed', unit: '%', d: 1 },
   sdmg:      { label: 'spell damage', unit: '%', d: 1 },
   manaCost:  { label: 'spell mana cost', unit: '%', d: 1, inv: true },
@@ -305,22 +307,29 @@ export function statDelta(id, d) {
   const shown = st.inv ? -sign : sign;
   return { text: `${shown > 0 ? '+' : shown < 0 ? '-' : '±'}${numText(st, r)}${st.unit} ${st.label}`, sign };
 }
-// exported so the Balancing Lab can tune a gem's numbers (js/tuning.js); computeStats reads them from here
+// exported so the Balancing Lab can tune a gem's numbers (js/tuning.js); computeStats reads them from here.
+// ADR 0052 (Chris, 2026-12-20): amethyst in a weapon is the boss hunter's gem (more damage to elites and bosses,
+// nothing against packs, so ruby stays the clear-speed pick); topaz in armor was split: the dodge roll was cut
+// hard, move speed only gently. Both armor stats add up over all sockets (no compounding): rollRec shortens the
+// roll cooldown to cd / (1 + sum), move adds to speed.
 export const GEM_SPEC = {
   ruby:     { name: 'Ruby', css: '#ff3a52', hex: 0xff3a52,
     w: { wdmg: 10 }, a: { life: 15 }, b: { sdmg: 10 } },
-  sapphire: { name: 'Sapphire', css: '#3a8cff', hex: 0x3a8cff,
-    w: { manaHit: 2 }, a: { mana: 15 }, b: { manaCost: 6 } },
   emerald:  { name: 'Emerald', css: '#2fd67a', hex: 0x2fd67a,
     w: { lsteal: 2 }, a: { regen: 0.6 }, b: { slsteal: 2 } },
   topaz:    { name: 'Topaz', css: '#ffc23a', hex: 0xffc23a,
-    w: { aspd: 8 }, a: { dodgeCd: 10, move: 4 }, b: { manaRegen: 1 } },
+    w: { aspd: 8 }, a: { rollRec: 4.5, move: 3.5 }, b: { manaRegen: 1 } },
   amethyst: { name: 'Amethyst', css: '#c35cff', hex: 0xc35cff,
-    w: { mythic: 15 }, a: { sdmg: 10 }, b: { area: 12 } },
+    w: { eliteDmg: 8 }, a: { sdmg: 10 }, b: { area: 12 } },
+  sapphire: { name: 'Sapphire', css: '#3a8cff', hex: 0x3a8cff,
+    w: { manaHit: 2 }, a: { mana: 15 }, b: { manaCost: 6 } },
 };
 // GEMS[c].stats[k](t) -> { statId: value }; GEMS[c][k](t) -> effect text
-// gem colours in pouch order (the fixed rows of the gem pouch)
+// gem colours in pouch order (the fixed rows of the gem pouch; Chris 2026-12-20: red, green, yellow, violet, blue)
 export const GEM_COLOURS = Object.keys(GEM_SPEC);
+// A legendary pair always names (and shows on top) the colour that comes first in GEM_COLOURS: Ruby-Sapphire,
+// never Sapphire-Ruby (Chris 2026-12-20, ADR 0050). Returns the two colours in that order.
+export const pairOrder = (a, b) => (GEM_COLOURS.indexOf(a) <= GEM_COLOURS.indexOf(b) ? [a, b] : [b, a]);
 export const GEMS = Object.fromEntries(Object.entries(GEM_SPEC).map(([c, g]) => {
   const stats = Object.fromEntries(['w', 'a', 'b'].map((k) => [k, (t) => Object.fromEntries(Object.entries(g[k]).map(([id, per]) => [id, per * t]))]));
   const text = Object.fromEntries(['w', 'a', 'b'].map((k) => [k, (t) => Object.entries(stats[k](t)).map(([id, v]) => statText(id, v)).join(', ')]));
@@ -329,19 +338,20 @@ export const GEMS = Object.fromEntries(Object.entries(GEM_SPEC).map(([c, g]) => 
 
 // Legendary gems (Altar of Chance only): two colours in one stone. Each colour works at 1/sqrt(2) (~71%) of a
 // normal gem of the same tier, so the pair is worth ~1.41 gems: stronger than any single gem, but no two full gems.
-// ADR 0021 (Chris, 2026-12-19): a legendary gem comes at a tier set by the deepest depth reached (`tierAt`:
-// up to depth 4 Chipped, up to 6 Flawless, beyond Perfect) and is then *refined* one tier at a time at the
+// ADR 0021 (Chris, 2026-12-19): a legendary gem comes at a fixed tier (ADR 0050: never below Perfect, `min`) and is then
+// *refined* one tier at a time at the
 // Altar of Sacrifice for dust, up to Seraphic. `refine[t]` = dust to go from tier t to t+1: a rising curve,
 // ~3700 dust from Chipped to Seraphic, so a legendary is an investment you save up for.
 // Past Seraphic the curve keeps doubling (Halcyonic, Empyrean); how far a gem may go depends on the difficulty
 // tier and depth (`DIFFICULTIES[].refineTo`), and harder tiers grant legendaries higher (`legendaryMin`).
 export const LEGENDARY = {
   split: Math.SQRT1_2, dust: 1.5,
-  tierAt: [[4, 1], [6, 2], [Infinity, 3]],
+  // Chris 2026-12-20 (ADR 0050): legendaries are never below Perfect (III); tiers I and II are worth nobody's time
+  min: 3,
   refine: [0, 500, 1050, 2150, 4400, 9000],
 };
 // tier of a legendary gem the altar grants at a depth (of the current difficulty tier)
-export const legendaryTierFor = (L, d = RUN.diff) => Math.max(d.legendaryMin || 1, LEGENDARY.tierAt.find(([x]) => L <= x)[1]);
+export const legendaryTierFor = (L, d = RUN.diff) => Math.max(d.legendaryMin || 1, LEGENDARY.min);
 // highest tier a legendary gem can be refined to right now: by difficulty tier and deepest depth of the run
 export const refineCap = (deepest, d = RUN.diff) => (d.refineTo || [[Infinity, 4]]).find(([x]) => deepest <= x)[1];
 // dust to refine a legendary gem one tier up; 0 = not a legendary, or at the cap (see refineCap)
@@ -404,8 +414,15 @@ export function bagAdd(bag, it, size) {
   if (gearCount(bag) >= size) return false;
   bag.push(it); return true;
 }
-// Saves from before the pouch could hold two stacks of one kind (the old cap of 99): merge them into one
+// Saves from before the pouch could hold two stacks of one kind (the old cap of 99): merge them into one.
+// Older legendaries are brought in line with ADR 0050 first: colours in pair order, tier at least LEGENDARY.min.
 export function mergeGemStacks(bag) {
+  for (const it of bag) {
+    if (it.kind !== 'gem' || !it.gem2) continue;
+    [it.gem, it.gem2] = pairOrder(it.gem, it.gem2);
+    it.t = Math.max(it.t, LEGENDARY.min);
+    it.name = legendaryName(it);
+  }
   for (let i = bag.length - 1; i >= 0; i--) {
     const it = bag[i]; if (it.kind !== 'gem') continue;
     const st = bag.find((b, j) => j < i && b.kind === 'gem' && gemStackKey(b) === gemStackKey(it));
@@ -525,7 +542,7 @@ export function makeGem(il, forceTier) {
 }
 export function makeLegendaryGem(il, t) {
   const keys = Object.keys(GEMS);
-  const gem = pick(keys), gem2 = pick(keys.filter((k) => k !== gem));
+  const [gem, gem2] = pairOrder(...((a) => [a, pick(keys.filter((k) => k !== a))])(pick(keys)));
   const gm = { id: nextId(), kind: 'gem', gem, gem2, legendary: true, t, il };
   gm.name = legendaryName(gm);
   return gm;
@@ -558,6 +575,12 @@ export const PLAYER = {
   novaCost: 18, novaCd: 1.4, novaRadius: 3.2, novaMul: 0.7,
   spellCost: 22, spellBase: 22, spellRadius: 2.3, spellSpeed: 13, spellCd: 0.55, offPathSpell: 0.55,
   healCost: 28, healFrac: 0.35,
+  // life steal (Emerald) as leech, after Path of Exile (Chris, 2026-12-20, ADR 0046): a hit does not heal at once.
+  // What it steals goes into a pool that flows into life at no more than `rate` of max life per second; the pool
+  // holds at most `pool` of max life and empties the moment life is full, so leech never banks healing and a big
+  // burst still hurts. Small foes give `instant` of their leech right away (so you see it work); elites, named
+  // foes, guardians and keybearers give only `elite` of the normal leech, the Archon `boss`.
+  leech: { rate: 0.06, pool: 0.35, instant: 0.2, elite: 0.5, boss: 0.3 },
   // heal cooldown per path: long for the Blade, medium for the Hunter, short for the Mystic
   healCd: { sword: 12, bow: 7, magic: 3 },
   // the Hunter's path bonus (Hunter buff 2026-12-19: was +30% damage and no life, the weakest path by far
