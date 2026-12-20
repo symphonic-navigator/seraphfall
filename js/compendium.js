@@ -7,6 +7,7 @@ import { In } from './input.js';
 import { glyph, show, RING } from './ui.js';
 import { sfx } from './audio.js';
 import { DEV } from './dev.js';
+import { LAVA } from './lava.js';
 import {
   PATHS, HEROES, PLAYER, TRAP, LEVEL_CHOICES, XP_TABLE, MAX_CHAR_LEVEL, THOROUGH, GEMS, GEM_TIERS, GEM_NUMERALS,
   LEGENDARY, WEAPONS, SLOT_KINDS, TOWN, DIFFICULTIES, LUCK, BIOMES, SKINS, SKIN_TUNE, ENEMIES, THREAT_SHIFT, MAX_LEVEL, dropTierFor,
@@ -177,6 +178,7 @@ const CHAPTERS = [
         row('Side chambers', 'Optional rooms off the main path, each guarded by a named elite.'),
         row('Secret rooms', `Hidden behind cracked, crumbling walls. A wall breaks after ${B.crackHp} hits: a sword or arrow hit counts 1, a combo finisher or Cleave 2, a Mythic Burst ${B.crackHp}. Each secret room holds ${B.secretDust[0]}-${B.secretDust[1]} magic dust.`),
         row('Chests', 'Every cleared hall (except the exit) leaves a chest.'),
+        row('Lava', `Many halls of hell hold lava: pools, rivers, and lava pouring over a wall. Nobody can walk through it, but shots fly over it. Knock a foe into it (at ${LAVA.hurlSpeed} m/s or more: Shield Charge and its slam, Cleave, Nova, a Mythic Burst) and it burns at once. Its loot stays on the bank. The Archon never burns.`),
         row('Threat', `Foes fight as if the depth were ${THREAT_SHIFT} deeper than it looks (depth 1 a little less, to ease a fresh hero in): more life and damage, tougher mixes, packs that hunt you. Loot, gems and XP follow the real depth.`),
       ])}
       <h4>Foes per biome</h4>

@@ -5,7 +5,8 @@
 //  - river: a meandering channel running through the hall,
 //  - fall:  lava spilling over the top of a tall back wall into a basin at its foot.
 // LAVA tiles are not walkable (like pillars: heroes and foes path around them) but shots and sight
-// pass over them (passable() in dungeon.js, lighting.js only stops at walls). They never touch the
+// pass over them (passable() in dungeon.js, lighting.js only stops at walls). A foe knocked or hurled
+// into lava burns at once (entities.js intoLava); the hero can never enter it. They never touch the
 // start, stairs, key or boss halls, stay clear of each hall's centre (chests, fallback spawns) and
 // a flood fill rejects any carve that would cut a hall in two.
 //
@@ -30,6 +31,8 @@ export const LAVA = {
   embers: 1.4,        // ember chance per second per feature near the hero
   bubbles: 0.9,       // bursting bubble chance per second per feature near the hero
   near: 15,           // only features this close to the hero send up particles
+  hurlSpeed: 3.5,     // a foe knocked toward lava at least this fast (m/s) burns in it (entities.js intoLava)
+  hurlReach: 0.3,     // how far ahead of its body the lava may lie
 };
 
 // ---------------------------------------------------------------- generation

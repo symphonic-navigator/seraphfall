@@ -29,8 +29,12 @@ fog-of-war patch (lighting.js) must keep working, and a hell depth must stay ful
    fallback spawns, and a flood fill rejects any carve that would make a floor tile unreachable.
 3. **Gameplay: lava blocks walking, not shots or sight.** `walkable()` only accepts FLOOR, so heroes and foes path
    around lava like around pillars; `passable()` (shots, line of fire) and the fog-of-war rays (only walls stop
-   them) let everything fly and see over it. Lava does no damage, nothing can be pushed into it, so there is no
-   new rule to learn yet. Lava damage, or hurling foes into it, is a separate decision for Chris.
+   them) let everything fly and see over it. The hero can never enter it.
+   **Foes knocked into lava burn** (Chris' pick, 2026-12-20): a foe whose knockback carries it toward a lava tile
+   at `LAVA.hurlSpeed` (3.5 m/s) or more dies at once (`intoLava` in entities.js, called from `updateKnock`).
+   Shield Charge, its slam, hurled foes bowling others, Cleave, Nova and the Mystic's burst all qualify; arrows
+   (2.5) do not, the Archon never burns. The foe stays on the bank, so its loot (and a key) stays reachable;
+   the fiery burst plays where it went in. Counts as a kill for the Shield Charge refund.
 4. **Looks without new lights or post-processing.** Basins share one material that samples a per-level data
    texture (R = lava mask, linear filtering gives soft crusted banks; G/B = flow direction per tile: swirl in
    pools, along the channel in rivers, outward from the fall in basins). Black crust plates drift with glowing
@@ -49,7 +53,8 @@ fog-of-war patch (lighting.js) must keep working, and a hell depth must stay ful
 
 ## Consequences
 
-- Hell halls get small obstacles that change routes a little (like pillars); ranged play is unaffected.
+- Hell halls get small obstacles that change routes a little (like pillars); ranged play is unaffected. Halls
+  with lava reward positioning: charge or blast packs into it.
 - Lava placement is part of the seeded generation, so autosave rebuilds the same lava.
 - Costs per frame: one basin shader (12 noise lookups per pixel, only where lava is on screen), one fall shader,
   two waterfall shaders, a handful of particles. No extra lights, no new render passes.
