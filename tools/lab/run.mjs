@@ -136,7 +136,7 @@ for (const sc of scenarios) {
     const res = await page.evaluate(([s, ss]) => window.__lab.runSeeds(s, ss), [spec, seeds]);
     const wins = res.filter((r) => r.outcome === 'victory');
     const avg = (xs, k) => (xs.length ? xs.reduce((a, r) => a + r[k], 0) / xs.length : 0);
-    rows.push({ scenario: sc.name, runs: res.length, won: `${wins.length}/${res.length}`, time: avg(res, 'time').toFixed(1), hpLeftWins: avg(wins, 'hp').toFixed(0), dealt: avg(res, 'dealt').toFixed(0), taken: avg(res, 'taken').toFixed(0), kpm: avg(res, 'kpm').toFixed(1), apm: avg(res, 'apm').toFixed(0), ms: Date.now() - t0 });
+    rows.push({ scenario: sc.name, runs: res.length, won: `${wins.length}/${res.length}`, time: avg(res, 'time').toFixed(1), hpLeftWins: avg(wins, 'hp').toFixed(0), dealt: avg(res, 'dealt').toFixed(0), taken: avg(res, 'taken').toFixed(0), leeched: avg(res, 'leeched').toFixed(0), kpm: avg(res, 'kpm').toFixed(1), apm: avg(res, 'apm').toFixed(0), ms: Date.now() - t0 });
     await writeFile(path.join(opt.out, `${fileName(sc.name)}.seeds.json`), JSON.stringify({ scenario: sc.name, build: sha, spec, results: res }, null, 1));
     continue;
   }

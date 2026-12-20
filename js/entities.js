@@ -55,6 +55,7 @@ export function createPlayer(path, hero = null) {
     bowCd: 0, bowShow: 0, spellCd: 0, healCd: 0, castShow: 0,
     dodgeT: 0, dodgeCd: 0, dodgeDir: { x: 0, z: 1 }, iframes: 0,
     hurtT: 0, dead: false, deadT: 0, walkT: 0, kbx: 0, kbz: 0,
+    leech: 0, leeched: 0, // pending life steal (ADR 0045) and how much leech has healed so far (Lab)
   };
   G.player = p;
   computeStats();
@@ -235,6 +236,7 @@ export function updatePlayer(dt) {
   if (p.parry && !p.blocking) { p.parryT -= dt; if (p.parryT <= 0) p.parry = false; }
   p.dodgeCd -= dt; p.iframes -= dt; p.hurtT -= dt; p.bowShow -= dt; p.castShow -= dt; p.rootT = (p.rootT || 0) - dt;
   p.hp = Math.min(s.maxHp, p.hp + s.regen * dt);
+  updateLeech(p, dt);
   p.mana = Math.min(s.maxMana, p.mana + s.manaRegen * dt);
 
   const mv = stickToWorld(In.move.x, In.move.y);
@@ -775,13 +777,38 @@ function arcaneNova() {
   FX.dust(p.pos.x, p.pos.z, 10, [0x8a7a98, 0x5a5068], 1.6);
   sfx('burst'); G.shake = Math.max(G.shake, 0.25);
   makeNoise(p.pos.x, p.pos.z, 8);
-  let dealt = 0;
   for (const e of G.enemies) {
     if (e.dead) continue;
-    if (Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) <= R + e.r) dealt += damageEnemy(e, dmg, 'myth', { kb: 9, fromX: p.pos.x, fromZ: p.pos.z, skill: 'nova' });
+    if (Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) <= R + e.r) leech(e, damageEnemy(e, dmg, 'myth', { kb: 9, fromX: p.pos.x, fromZ: p.pos.z, skill: 'nova' }), s.lifesteal.spell);
   }
   hitBreakablesAt(p.pos.x, p.pos.z, R, 2);
-  if (s.lifesteal.spell > 0 && dealt > 0) p.hp = Math.min(s.maxHp, p.hp + dealt * s.lifesteal.spell);
+}
+
+// Life steal as leech (ADR 0045, tuning PLAYER.leech): `dealt` damage to foe `e` at `rate` (0.02 = 2 %) steals
+// dealt × rate life. Small foes heal `instant` of it at once; the rest (and everything stolen from elites, at a
+// lower share, and from the Archon) waits in p.leech and flows in over time in updateLeech. At full life there is
+// nothing to steal.
+export function leech(e, dealt, rate) {
+  const p = G.player;
+  if (!(rate > 0) || !(dealt > 0) || !p || p.dead) return;
+  const s = p.stats, L = PLAYER.leech;
+  if (p.hp >= s.maxHp) return;
+  const small = !e.isBoss && !toughFoe(e);
+  let amt = dealt * rate * (e.isBoss ? L.boss : small ? 1 : L.elite);
+  if (small && L.instant > 0) {
+    const now = Math.min(amt * L.instant, s.maxHp - p.hp);
+    p.hp += now; p.leeched += now; amt -= amt * L.instant;
+  }
+  p.leech = Math.min(s.maxHp * L.pool, p.leech + amt);
+}
+// the pending leech flows into life at PLAYER.leech.rate of max life per second; full life (or death) ends it
+function updateLeech(p, dt) {
+  if (!(p.leech > 0)) return;
+  const s = p.stats, room = s.maxHp - p.hp;
+  if (room <= 0 || p.dead) { p.leech = 0; return; }
+  const h = Math.min(p.leech, s.maxHp * PLAYER.leech.rate * dt, room);
+  p.hp += h; p.leech -= h; p.leeched += h;
+  if (p.hp >= s.maxHp) p.leech = 0;
 }
 
 // Weapon hit: physical damage + optional mythic portion + on-hit gem effects
@@ -791,7 +818,7 @@ function hitEnemy(e, base, src, o = {}) {
   let dealt = damageEnemy(e, base, o.type || 'phys', o);
   const myth = base * s.mythic[src];
   if (myth > 0) dealt += damageEnemy(e, myth, 'myth', { silent: true, noKb: true, skill: `${o.skill || src}+mythic` });
-  if (s.lifesteal[src] > 0) p.hp = Math.min(s.maxHp, p.hp + dealt * s.lifesteal[src]);
+  leech(e, dealt, s.lifesteal[src]);
   if (s.manaOnHit[src] > 0) p.mana = Math.min(s.maxMana, p.mana + s.manaOnHit[src]);
 }
 
@@ -1386,13 +1413,11 @@ function explodeBurst(pr) {
   makeNoise(pr.mesh.position.x, pr.mesh.position.z, 8);
   if (!pr.mini) hitCracksAt(pr.mesh.position.x, pr.mesh.position.z, 0.6, 3);
   hitBreakablesAt(pr.mesh.position.x, pr.mesh.position.z, R, pr.mini ? 1 : 2);
-  let dealt = 0;
+  const p = G.player;
   for (const e of G.enemies) {
     if (e.dead) continue;
-    if (Math.hypot(e.pos.x - pr.mesh.position.x, e.pos.z - pr.mesh.position.z) <= R + e.r) dealt += damageEnemy(e, pr.dmg * (pr.mini ? 0.5 : 1), 'myth', { kb: 4, fromX: pr.mesh.position.x, fromZ: pr.mesh.position.z, skill: pr.mini ? 'burst-split' : 'burst' });
+    if (Math.hypot(e.pos.x - pr.mesh.position.x, e.pos.z - pr.mesh.position.z) <= R + e.r) leech(e, damageEnemy(e, pr.dmg * (pr.mini ? 0.5 : 1), 'myth', { kb: 4, fromX: pr.mesh.position.x, fromZ: pr.mesh.position.z, skill: pr.mini ? 'burst-split' : 'burst' }), p.stats.lifesteal.spell);
   }
-  const p = G.player;
-  if (p.stats.lifesteal.spell > 0 && dealt > 0) p.hp = Math.min(p.stats.maxHp, p.hp + dealt * p.stats.lifesteal.spell);
   if (!pr.mini && p.stats.resonant && p.path === 'magic') {
     for (let i = 0; i < 3; i++) {
       const a = pr.a + (i - 1) * 0.9;

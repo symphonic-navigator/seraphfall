@@ -118,6 +118,10 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
 .bar{position:relative;height:20px;border-radius:10px;background:#0009;border:2px solid #ffffff30;overflow:hidden;margin-bottom:6px}
 .bar>div{height:100%;transition:width .15s}
 .bar.hp>div{background:linear-gradient(180deg,#ff7a7a,var(--hp) 50%,#b01020)}
+/* pending life steal (ADR 0045): a light red ghost from the life fill to where leech will take life */
+.bar.hp>#hpLeech{position:absolute;left:0;top:0;width:0;background:linear-gradient(180deg,#ffe0e0,#ff9e9e 55%,#e86a6a);animation:leechGlow .8s ease-in-out infinite alternate}
+#hpFill{position:relative}
+@keyframes leechGlow{from{opacity:.75}to{opacity:1}}@keyframes leechRing{from{stroke-opacity:.75}to{stroke-opacity:1}}
 .bar.mp{height:14px}.bar.mp>div{background:linear-gradient(180deg,#8ac0ff,var(--mp) 50%,#1a4ab0)}
 .bar span{position:absolute;inset:0;font-size:13px;font-weight:800;display:grid;place-items:center;text-shadow:0 1px 2px #000}
 .bar.mp span{font-size:11px}
@@ -227,7 +231,7 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 #ring path{fill:none;stroke-linecap:round}
 #ring .tr{stroke:#000a;stroke-width:7}
 #ring .fl{stroke-width:4.5;transition:stroke-dasharray .15s}
-#ringHp{stroke:var(--hp)}#ringMp{stroke:var(--mp)}#ringXp{stroke:#ffd860}#ringBag{stroke:#e8dcc0}
+#ringHpL{stroke:#ffb8b8;animation:leechRing .8s ease-in-out infinite alternate}#ringHp{stroke:var(--hp)}#ringMp{stroke:var(--mp)}#ringXp{stroke:#ffd860}#ringBag{stroke:#e8dcc0}
 #ring.held #ringXp{stroke:#b89aff}
 #ring.ready #ringXp{filter:drop-shadow(0 0 3px #ffd860)}
 #ring.bagwarn #ringBag{stroke:#ffd24a;filter:drop-shadow(0 0 2px #ffd24a)}
@@ -261,14 +265,14 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 <div id="hud">
   <svg id="ring" viewBox="0 0 120 120" aria-hidden="true">
     <path class="tr" id="trBag"/><path class="tr trHp" id="trHp"/><path class="tr" id="trXp"/><path class="tr" id="trMp"/>
-    <path class="fl" id="ringBag" pathLength="1"/><path class="fl" id="ringHp" pathLength="1"/><path class="fl" id="ringXp" pathLength="1"/><path class="fl" id="ringMp" pathLength="1"/>
+    <path class="fl" id="ringBag" pathLength="1"/><path class="fl" id="ringHpL" pathLength="1"/><path class="fl" id="ringHp" pathLength="1"/><path class="fl" id="ringXp" pathLength="1"/><path class="fl" id="ringMp" pathLength="1"/>
     <text id="ringBagN" x="60" y="2"></text>
     <g class="buff" id="buff0"><rect class="bt" x="30" y="116" width="60" height="5" rx="2"/><rect class="bf" x="30" y="116" width="60" height="5" rx="2"/><text x="28" y="121"></text></g>
     <g class="buff" id="buff1"><rect class="bt" x="30" y="124" width="60" height="5" rx="2"/><rect class="bf" x="30" y="124" width="60" height="5" rx="2"/><text x="28" y="129"></text></g>
   </svg>
   <div id="bars">
     <div class="pathrow"><span id="pathBadge">Blade</span><span id="diffBadge"></span><span id="keySlot" title="Gate key"></span><span id="dust" title="Magic dust">✦ 0</span><span id="eliteCount" title="Named elites slain this run. Slay them all to reach the top level (8)."></span></div>
-    <div class="bar hp"><div id="hpFill"></div><span id="hpText"></span></div>
+    <div class="bar hp"><div id="hpLeech"></div><div id="hpFill"></div><span id="hpText"></span></div>
     <div class="bar mp"><div id="mpFill"></div><span id="mpText"></span></div>
     <div id="xpBar" title="Experience"><div id="xpFill"></div></div>
   </div>
