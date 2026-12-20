@@ -1,26 +1,24 @@
 // Full-screen map overlay (ADR 0064). D-pad down (keyboard N) lays the whole explored depth over the screen,
 // half transparent, with every point of interest and a legend. The game keeps running underneath (Diablo-style):
 // the hero can walk with the map open. Only what the minimap's fog of war has revealed is drawn.
+// It is drawn in the camera's isometric angle, like the 3D view, and it does not scroll: the whole level (its
+// size is bounded) always fits the screen. Open ground that leads on into the unexplored is drawn frayed.
 import { G } from './state.js';
 import { W as MW, H as MH, T } from './dungeon.js';
 import { companionState } from './companion.js';
-import { rimArrowPos } from './ui.js';
 
 export const BIGMAP = {
-  tilePx: 4,        // resolution of the cached floor plan (px per tile)
-  maxScale: 16,     // screen px per tile at most (a small, fresh depth does not blow up to giant tiles)
-  maxTall: 96,      // never zoom out further than this many tiles over the screen height; what lies beyond
-                    // scrolls off the edge, and the way down gets a rim arrow like on the minimap
-  minSpan: 36,      // frame at least this many tiles, so the first hall is not zoomed in absurdly
-  pad: 3,           // tiles of margin around the explored area
-  fitW: 0.84, fitH: 0.78, // share of the screen the map may use
+  tilePx: 6,        // resolution of the cached floor plan (px per tile)
+  pad: 1.5,         // tiles of margin around the level
+  fitW: 0.97, fitH: 0.76, // share of the screen the level may use (the legend and skill bar sit below)
   redraw: 0.25,     // s between floor-plan rebuilds (fog of war changes slowly)
   dim: 'rgba(4,3,8,.42)', // veil over the game so the lines read on any biome
+  fray: { tongues: 3, reach: [0.7, 1.9], steps: 4, alpha: 0.9 }, // frayed edge where open ground leads into the unknown
 };
 
 // colours shared by the markers and the legend
 const C = {
-  floor: 'rgba(222,200,170,.26)', floorDone: 'rgba(255,236,200,.36)', edge: 'rgba(255,226,170,.85)',
+  floor: 'rgba(222,200,170,.26)', floorDone: 'rgba(255,236,200,.36)', edge: 'rgba(255,226,170,.85)', fray: [255, 222, 150],
   lava: 'rgba(255,96,24,.55)', door: '#ffd24a',
   exit: '#6af0ff', exitBoss: '#d040ff', up: '#f0e6c8', portal: '#6ab8ff', chest: '#ffb040',
   item: '#ffffff', key: '#ffd24a', foe: '#ff4a4a', elite: '#d080ff', guardian: '#ff9a2a', uber: '#ffd24a',
@@ -39,25 +37,39 @@ function ensure() {
 }
 
 export function bigmapOpen() { return !!G.bigmap; }
+// for tests: how many frayed edges the last floor plan drew, and the level frame
+export const bigmapStats = () => ({ frays: plan?.dims?.frays ?? null, box: plan?.box ?? null });
 export function toggleBigmap(on = !G.bigmap) { G.bigmap = on; planT = 0; }
 
-// Bounding box of everything revealed, in tiles. Exported for the smoke test.
-export function revealedBox(rev, W, H) {
+// Bounding box of the level's open ground (revealed or not), in tiles: it fixes the frame, so the map never
+// scrolls. The level's size is no secret; only what lies inside is. Exported for the smoke test.
+export function levelBox(grid, W, H, open = walk) {
   let x0 = W, y0 = H, x1 = -1, y1 = -1;
-  for (let y = 0; y < H; y++) { const o = y * W; for (let x = 0; x < W; x++) if (rev[o + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
-  return x1 < 0 ? null : { x0, y0, x1, y1 };
+  for (let y = 0; y < H; y++) { const o = y * W; for (let x = 0; x < W; x++) if (open(grid[o + x])) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+  return x1 < 0 ? { x0: 0, y0: 0, x1: W - 1, y1: H - 1 } : { x0, y0, x1, y1 };
 }
 
-// Where the map sits on a w x h screen: { s (px per tile), ox, oy (screen px of tile 0,0) }. Pure, for tests.
-// The hero stays in the middle of the screen, where the hero stands in the game (Diablo-style), and the
-// zoom fits everything explored around them: the half-span is the farthest revealed edge from the hero.
-export function fitBox(box, w, h, W, H, hx = W / 2, hz = H / 2) {
-  const B = BIGMAP;
-  const { x0, y0, x1, y1 } = box || { x0: 0, y0: 0, x1: W - 1, y1: H - 1 };
-  const hw = Math.max(B.minSpan / 2, hx - x0 + B.pad + 0.5, x1 - hx + B.pad + 0.5);
-  const hh = Math.max(B.minSpan / 2, hz - y0 + B.pad + 0.5, y1 - hz + B.pad + 0.5);
-  const s = Math.max(h / B.maxTall, Math.min(B.maxScale, (w * B.fitW) / (2 * hw), (h * B.fitH) / (2 * hh)));
-  return { s, ox: w / 2 - hx * s, oy: h / 2 - hz * s };
+// Screen directions of one tile along world x and z, as the game camera sees them (orthographic, so exact):
+// the camera's right and up axes from its world matrix. Fallback: the 30 deg yaw / 38 deg pitch of main.js.
+export function isoBasis(cam) {
+  let r, u;
+  if (cam?.matrixWorld) { const e = cam.matrixWorld.elements; r = [e[0], e[1], e[2]]; u = [e[4], e[5], e[6]]; }
+  else { const a = Math.PI / 6, c = Math.cos(a), sn = Math.sin(a), sp = 0.62, cp = 0.78; r = [c, 0, -sn]; u = [-sn * sp, cp, -c * sp]; }
+  return { ex: [r[0], -u[0]], ez: [r[2], -u[2]] }; // screen y grows downwards
+}
+
+// Where the map sits on a w x h screen: tile (x, z) lands at (ox + x*ax + z*bx, oy + x*ay + z*by). Pure, for tests.
+export function isoFit(box, w, h, B0) {
+  const B = BIGMAP, { ex, ez } = B0;
+  const xs = [box.x0 - 0.5 - B.pad, box.x1 + 0.5 + B.pad], zs = [box.y0 - 0.5 - B.pad, box.y1 + 0.5 + B.pad];
+  let mnx = Infinity, mxx = -Infinity, mny = Infinity, mxy = -Infinity;
+  for (const x of xs) for (const z of zs) {
+    const sx = x * ex[0] + z * ez[0], sy = x * ex[1] + z * ez[1];
+    mnx = Math.min(mnx, sx); mxx = Math.max(mxx, sx); mny = Math.min(mny, sy); mxy = Math.max(mxy, sy);
+  }
+  const s = Math.min((w * B.fitW) / (mxx - mnx), (h * B.fitH) / (mxy - mny));
+  const cy = h * 0.06 + (h * B.fitH) / 2; // a little below the depth title
+  return { s, ax: ex[0] * s, ay: ex[1] * s, bx: ez[0] * s, by: ez[1] * s, ox: w / 2 - ((mnx + mxx) / 2) * s, oy: cy - ((mny + mxy) / 2) * s };
 }
 
 const walk = (t) => t === T.FLOOR || t === T.PILLAR || t === T.LAVA;
@@ -80,12 +92,36 @@ function buildPlan() {
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = y * W + x; if (!rev[i] || !walk(g[i])) continue;
     const X = x * P, Y = y * P;
-    if (y === 0 || !walk(g[i - W])) pctx.fillRect(X, Y, P, 1);
-    if (y === H - 1 || !walk(g[i + W])) pctx.fillRect(X, Y + P - 1, P, 1);
-    if (x === 0 || !walk(g[i - 1])) pctx.fillRect(X, Y, 1, P);
-    if (x === W - 1 || !walk(g[i + 1])) pctx.fillRect(X + P - 1, Y, 1, P);
+    if (y === 0 || !walk(g[i - W])) pctx.fillRect(X, Y, P, 2);
+    if (y === H - 1 || !walk(g[i + W])) pctx.fillRect(X, Y + P - 2, P, 2);
+    if (x === 0 || !walk(g[i - 1])) pctx.fillRect(X, Y, 2, P);
+    if (x === W - 1 || !walk(g[i + 1])) pctx.fillRect(X + P - 2, Y, 2, P);
   }
-  return { W, H };
+  // frayed edge: revealed open ground whose neighbour is open ground nobody has seen yet. Ragged tongues of
+  // floor reach into the unknown and fade, so the player sees "there is more this way".
+  const F = BIGMAP.fray, [fr, fg, fb] = C.fray;
+  let frays = 0;
+  const hash = (a, b, c) => { const v = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return v - Math.floor(v); };
+  const DIRS = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+  for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) {
+    const i = y * W + x; if (!rev[i] || !walk(g[i])) continue;
+    DIRS.forEach(([dx, dy], d) => {
+      const j = i + dy * W + dx; if (rev[j] || !walk(g[j])) return;
+      frays++;
+      const w = P / F.tongues;
+      for (let k = 0; k < F.tongues; k++) {
+        const L = P * (F.reach[0] + (F.reach[1] - F.reach[0]) * hash(x, y, d * 8 + k));
+        for (let st = 0; st < F.steps; st++) {
+          const a = F.alpha * (1 - st / F.steps), l0 = (L * st) / F.steps, l1 = (L * (st + 1)) / F.steps;
+          pctx.fillStyle = `rgba(${fr},${fg},${fb},${a.toFixed(3)})`;
+          const along = k * w + 0.5, across = w - 1;
+          if (dy) pctx.fillRect(x * P + along, dy < 0 ? y * P - l1 : (y + 1) * P + l0, across, l1 - l0);
+          else pctx.fillRect(dx < 0 ? x * P - l1 : (x + 1) * P + l0, y * P + along, l1 - l0, across);
+        }
+      }
+    });
+  }
+  return { W, H, frays };
 }
 
 // ---- marker shapes (screen px)
@@ -110,9 +146,8 @@ function keyIcon(x, y, r, col) {
   const draw = () => { ctx.beginPath(); ctx.arc(x - r * 0.5, y, r * 0.45, 0, 7); ctx.moveTo(x - r * 0.05, y); ctx.lineTo(x + r, y); ctx.moveTo(x + r * 0.7, y); ctx.lineTo(x + r * 0.7, y + r * 0.45); ctx.stroke(); };
   draw(); ctx.strokeStyle = col; ctx.lineWidth = r * 0.4; draw(); ctx.restore();
 }
-function hero(x, y, r, a) {
-  const dx = Math.sin(a), dy = Math.cos(a);
-  ctx.save(); ctx.translate(x, y); ctx.rotate(Math.atan2(dy, dx));
+function hero(x, y, r, ang) {
+  ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
   ctx.beginPath(); ctx.moveTo(r * 1.5, 0); ctx.lineTo(-r, r * 0.95); ctx.lineTo(-r * 0.4, 0); ctx.lineTo(-r, -r * 0.95); ctx.closePath();
   ctx.fillStyle = C.hero; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#000'; ctx.stroke(); ctx.restore();
 }
@@ -128,65 +163,64 @@ export function updateBigmap(dt) {
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   const key = G.map;
   planT -= dt;
-  if (!wasOpen || planT <= 0 || planKey !== key) { planT = BIGMAP.redraw; planKey = key; plan.dims = buildPlan(); }
+  if (!wasOpen || planT <= 0 || planKey !== key) {
+    if (planKey !== key) plan.box = levelBox(G.map.grid, MW, MH);
+    planT = BIGMAP.redraw; planKey = key; plan.dims = buildPlan();
+  }
   wasOpen = true;
   const { W, H } = plan.dims, map = G.map, rev = G.revealed, p = G.player, t = performance.now() / 1000;
-  const f = fitBox(revealedBox(rev, W, H), w, h, W, H, p.pos.x, p.pos.z), s = f.s;
-  const X = (x) => f.ox + x * s, Y = (z) => f.oy + z * s;
+  const f = isoFit(plan.box, w, h, isoBasis(G.camera)), s = f.s;
+  // world (x, z) -> screen; markers call X(x, z) and Y(x, z)
+  const X = (x, z) => f.ox + x * f.ax + z * f.bx, Y = (x, z) => f.oy + x * f.ay + z * f.by;
   const seen = (x, z) => { const i = Math.floor(z + 0.5) * W + Math.floor(x + 0.5); return i >= 0 && i < rev.length && rev[i]; };
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
   ctx.fillStyle = BIGMAP.dim; ctx.fillRect(0, 0, w, h);
   ctx.imageSmoothingEnabled = true;
-  // tiles sit centred on integer coordinates (tile x covers x-0.5..x+0.5)
-  ctx.drawImage(plan, X(-0.5), Y(-0.5), W * s, H * s);
+  // tiles sit centred on integer coordinates (tile x covers x-0.5..x+0.5); the plan is sheared into the iso view
+  const P = BIGMAP.tilePx;
+  ctx.setTransform(dpr * f.ax / P, dpr * f.ay / P, dpr * f.bx / P, dpr * f.by / P, dpr * X(-0.5, -0.5), dpr * Y(-0.5, -0.5));
+  ctx.drawImage(plan, 0, 0);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-  const r = Math.max(4, Math.min(9, s * 0.55)), used = new Set();
+  const r = Math.max(4, Math.min(9, s * 0.5)), used = new Set();
+  if (plan.dims.frays) used.add('fray');
   // way down / exit (once seen)
   const sp = map.rooms?.[map.stairs], sd = map.stairsDown;
   if (!map.isTown && sp && rev[Math.floor(sp.cy) * W + Math.floor(sp.cx)]) {
     const mx = sd ? sd.x : sp.cx, mz = sd ? sd.z - 1 : sp.cy, col = map.isBoss ? C.exitBoss : C.exit;
-    ring(X(mx), Y(mz), r * 2.1, col, t); tri(X(mx), Y(mz), r * 1.15, col, true); used.add(map.isBoss ? 'boss' : 'exit');
-    rimArrow(X(mx), Y(mz), X(p.pos.x), Y(p.pos.z), w, h, col, t);
+    ring(X(mx, mz), Y(mx, mz), r * 2.1, col, t); tri(X(mx, mz), Y(mx, mz), r * 1.15, col, true); used.add(map.isBoss ? 'boss' : 'exit');
   }
   const su = map.stairsUp;
-  if (su && !map.isTown) { tri(X(su.x), Y(su.z - 1), r * 1.05, C.up); used.add('up'); }
+  if (su && !map.isTown) { tri(X(su.x, su.z - 1), Y(su.x, su.z - 1), r * 1.05, C.up); used.add('up'); }
   if (map.isTown && G.built?.town) {
     const tw = G.built.town;
-    dot(X(tw.spots.portal[0]), Y(tw.spots.portal[1]), r, C.portal); ring(X(tw.spots.portal[0]), Y(tw.spots.portal[1]), r * 1.8, C.portal, t); used.add('portal');
-    for (const o of tw.interact) { sq(X(o.x), Y(o.z), r * 0.8, C.npc[o.id] || '#c35cff'); label(o.label?.replace(/^(Talk to|Drink from the|Use the|Visit) /i, '') || o.id, X(o.x), Y(o.z) - r * 1.6); }
-  } else if (G.portal && G.portal.level === G.level) { dot(X(G.portal.x), Y(G.portal.z), r, C.portal); ring(X(G.portal.x), Y(G.portal.z), r * 1.8, C.portal, t); used.add('portal'); }
-  for (const ch of G.chests) if (!ch.open && seen(ch.x, ch.z)) { sq(X(ch.x), Y(ch.z), r * 0.7, C.chest); used.add('chest'); }
+    dot(X(tw.spots.portal[0], tw.spots.portal[1]), Y(tw.spots.portal[0], tw.spots.portal[1]), r, C.portal); ring(X(tw.spots.portal[0], tw.spots.portal[1]), Y(tw.spots.portal[0], tw.spots.portal[1]), r * 1.8, C.portal, t); used.add('portal');
+    for (const o of tw.interact) { sq(X(o.x, o.z), Y(o.x, o.z), r * 0.8, C.npc[o.id] || '#c35cff'); label(o.label?.replace(/^(Talk to|Drink from the|Use the|Visit) /i, '') || o.id, X(o.x, o.z), Y(o.x, o.z) - r * 1.6); }
+  } else if (G.portal && G.portal.level === G.level) { dot(X(G.portal.x, G.portal.z), Y(G.portal.x, G.portal.z), r, C.portal); ring(X(G.portal.x, G.portal.z), Y(G.portal.x, G.portal.z), r * 1.8, C.portal, t); used.add('portal'); }
+  for (const ch of G.chests) if (!ch.open && seen(ch.x, ch.z)) { sq(X(ch.x, ch.z), Y(ch.x, ch.z), r * 0.7, C.chest); used.add('chest'); }
   for (const pk of G.pickups) {
-    if (pk.kind === 'key') { keyIcon(X(pk.x), Y(pk.z), r, C.key); used.add('key'); }
-    else if (pk.kind === 'item') { dot(X(pk.x), Y(pk.z), r * 0.42, C.item); used.add('item'); }
+    if (pk.kind === 'key') { keyIcon(X(pk.x, pk.z), Y(pk.x, pk.z), r, C.key); used.add('key'); }
+    else if (pk.kind === 'item') { dot(X(pk.x, pk.z), Y(pk.x, pk.z), r * 0.42, C.item); used.add('item'); }
   }
   // foes on revealed ground: the minimap's rule, at full-map scale
   for (const e of G.enemies) {
     if (e.dead || !seen(e.pos.x, e.pos.z)) continue;
-    const x = X(e.pos.x), y = Y(e.pos.z);
+    const x = X(e.pos.x, e.pos.z), y = Y(e.pos.x, e.pos.z);
     if (e.uber || e.keybearer) { crown(x, y, r * 1.05, C.uber); if (e.keybearer) keyIcon(x + r * 1.3, y + r * 0.9, r * 0.7, C.key); used.add('uber'); }
     else if (e.named) { dot(x, y, r * 0.6, C.elite); used.add('elite'); }
     else if (e.guardian) { dot(x, y, r * 0.5, C.guardian); used.add('guardian'); }
     else { dot(x, y, Math.max(2, r * 0.32), C.foe, false); used.add('foe'); }
   }
-  if (G.boss && !G.boss.dead && G.boss.pos && seen(G.boss.pos.x, G.boss.pos.z)) { crown(X(G.boss.pos.x), Y(G.boss.pos.z), r * 1.5, C.exitBoss); used.add('bossfoe'); }
+  if (G.boss && !G.boss.dead && G.boss.pos && seen(G.boss.pos.x, G.boss.pos.z)) { crown(X(G.boss.pos.x, G.boss.pos.z), Y(G.boss.pos.x, G.boss.pos.z), r * 1.5, C.exitBoss); used.add('bossfoe'); }
   const pet = companionState?.();
-  if (pet && pet.state !== 'away' && pet.x != null) { dot(X(pet.x), Y(pet.z), r * 0.5, C.pet); used.add('pet'); }
-  hero(X(p.pos.x), Y(p.pos.z), r * 1.1, p.face || 0);
+  if (pet && pet.state !== 'away' && pet.x != null) { dot(X(pet.x, pet.z), Y(pet.x, pet.z), r * 0.5, C.pet); used.add('pet'); }
+  const fa = p.face || 0, hdx = Math.sin(fa) * f.ax + Math.cos(fa) * f.bx, hdy = Math.sin(fa) * f.ay + Math.cos(fa) * f.by;
+  hero(X(p.pos.x, p.pos.z), Y(p.pos.x, p.pos.z), r * 1.1, Math.atan2(hdy, hdx));
 
   legend(w, h, used);
 }
 
-// the way down lies off screen: a pulsing arrow on the screen rim points at it
-function rimArrow(tx, ty, fx, fy, w, h, col, t) {
-  const at = rimArrowPos(tx, ty, fx, fy, w, h, 40); if (!at) return;
-  const s = 14;
-  ctx.save(); ctx.translate(at.x, at.y); ctx.rotate(at.a); ctx.globalAlpha = 0.7 + 0.3 * Math.sin(t * 4);
-  ctx.fillStyle = col; ctx.strokeStyle = '#000'; ctx.lineWidth = 2; ctx.lineJoin = 'round';
-  ctx.beginPath(); ctx.moveTo(s, 0); ctx.lineTo(-s * 0.8, s * 0.75); ctx.lineTo(-s * 0.35, 0); ctx.lineTo(-s * 0.8, -s * 0.75); ctx.closePath();
-  ctx.stroke(); ctx.fill(); ctx.restore();
-}
 function label(txt, x, y) {
   ctx.font = '600 12px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
   ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.strokeText(txt, x, y); ctx.fillStyle = '#f4e8d0'; ctx.fillText(txt, x, y);
@@ -206,6 +240,7 @@ const LEGEND = [
   ['foe', 'Foe', (x, y, r) => dot(x, y, r * 0.35, C.foe, false)],
   ['bossfoe', 'Boss', (x, y, r) => crown(x, y, r * 1.2, C.exitBoss)],
   ['pet', 'Companion', (x, y, r) => dot(x, y, r * 0.5, C.pet)],
+  ['fray', 'Unexplored', (x, y, r) => { for (let k = 0; k < 4; k++) { ctx.fillStyle = `rgba(${C.fray},${0.75 - k * 0.12})`; ctx.fillRect(x - r + k * r * 0.5, y - r * 0.5, r * 0.38, r * (0.6 + ((k * 7) % 5) * 0.12)); } }],
 ];
 function legend(w, h, used) {
   const rows = LEGEND.filter(([k]) => used.has(k));

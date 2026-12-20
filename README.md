@@ -106,7 +106,7 @@ The public site is deployed by `.github/workflows/pages.yml` on every push to `m
 | Music volume | via Pause | `,` `.` |
 | Mute all sound (remembered in this browser) | speaker button on the title screen | `M` |
 
-**Full-screen map:** press D-pad down (keyboard `N`) and the explored depth lies half transparent over the screen, Diablo-style, centred on the hero and not rotated, so up on the stick is up on the map. It marks the way down and up, portals, chests, the key, items, Uber Elites, elites, foes and your companion, with a legend of what is on screen; if the way down lies off screen, an arrow on the rim points to it. The game keeps running underneath. Tuning lives in `BIGMAP` (`js/bigmap.js`, see `docs/adr/0064`).
+**Full-screen map:** press D-pad down (keyboard `N`) and the explored depth lies half transparent over the screen, Diablo-style: drawn in the camera's isometric angle and fixed (the whole level always fits, nothing scrolls; the hero's arrow moves on it). Where open ground leads on into the unexplored, the edge is drawn frayed. It marks the way down and up, portals, chests, the key, items, Uber Elites, elites, foes and your companion, with a legend of what is on screen. The game keeps running underneath. Tuning lives in `BIGMAP` (`js/bigmap.js`, see `docs/adr/0064`).
 
 The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means along the corridor.
 

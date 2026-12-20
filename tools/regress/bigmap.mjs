@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Regression: full-screen map (ADR 0064). D-pad down (faked gamepad) and N toggle the overlay in play,
-// it draws the explored depth with the hero and the way down, hides the minimap, and the game keeps running.
+// it draws the explored depth in the camera angle, fixed (the whole level fits), frays open edges into the
+// unexplored, hides the minimap, and the game keeps running.
 //   node tools/regress/bigmap.mjs [shot_dir] [root]   (serves the repo itself; needs playwright, see tools/lab)
 import { createServer } from 'node:http';
 import { readFile, writeFile } from 'node:fs/promises';
@@ -83,11 +84,23 @@ try {
   await page.keyboard.press('Escape'); await page.waitForTimeout(700);
   check(await isOpen(), 'back in play it is open again');
   const geo = await page.evaluate(async () => {
-    const m = await import('./js/bigmap.js');
-    const f = m.fitBox({ x0: 10, y0: 10, x1: 20, y1: 20 }, 1280, 720, 128, 128);
-    return { s: f.s, max: m.BIGMAP.maxScale, box: m.revealedBox(new Uint8Array(16).fill(0), 4, 4) };
+    const m = await import('./js/bigmap.js'), G = window.__G;
+    const B = m.isoBasis(G.camera), box = m.levelBox(G.map.grid, 128, 128), f = m.isoFit(box, 1280, 720, B);
+    // every corner of the level lands on screen: the map never needs to scroll
+    const pts = [[box.x0, box.y0], [box.x1, box.y0], [box.x0, box.y1], [box.x1, box.y1]].map(([x, z]) => [f.ox + x * f.ax + z * f.bx, f.oy + x * f.ay + z * f.by]);
+    const inside = pts.every(([x, y]) => x >= 0 && x <= 1280 && y >= 0 && y <= 720);
+    // iso: world x runs right-and-down or right-and-up on screen, not straight across like a top-down map
+    return { inside, iso: Math.abs(f.ay) > 0.05 * Math.abs(f.ax), stats: m.bigmapStats() };
   });
-  check(geo.s <= geo.max && geo.box === null, 'fitBox caps the zoom, revealedBox is null for an unexplored map');
+  check(geo.inside, 'the whole level fits the screen (no scrolling)');
+  check(geo.iso, 'the map is drawn in the camera angle (isometric)');
+  check(geo.stats.frays > 0, `open ground into the unexplored is frayed (${geo.stats.frays} edges)`);
+  // the frame is fixed: walking does not move the map
+  const o1 = await page.evaluate(async () => { const m = await import('./js/bigmap.js'); return m.isoFit(m.bigmapStats().box, 1280, 720, m.isoBasis(window.__G.camera)).ox; });
+  await page.evaluate(() => { window.__G.player.pos.x += 3; });
+  await page.waitForTimeout(500);
+  const o2 = await page.evaluate(async () => { const m = await import('./js/bigmap.js'); return m.isoFit(m.bigmapStats().box, 1280, 720, m.isoBasis(window.__G.camera)).ox; });
+  check(Math.abs(o1 - o2) < 0.01, 'the map does not scroll with the hero');
 } catch (e) { console.log('FAIL', e.message); fail++; }
 check(errors.length === 0, `no page errors${errors.length ? ': ' + errors.join(' | ') : ''}`);
 await browser.close(); server.close();
