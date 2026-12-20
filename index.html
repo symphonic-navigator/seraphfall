@@ -392,6 +392,33 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 #gemGrid .cell.none{background:#0004;border-style:dashed;border-color:#ffffff14}
 #gemGrid .cell.none .ic{opacity:.14;filter:grayscale(.6);box-shadow:none;outline:none}
 #gemGrid .cell.none.locked{border-color:#9ab8ff55}
+#gemGrid .cell.na{opacity:.38;background:repeating-linear-gradient(135deg,#0006 0 6px,#ffffff06 6px 12px)}
+#gemGrid .cell.na.focus{opacity:.75}
+#gemGrid .ph.na{color:#8a7f6a;opacity:.6}
+#gemGrid.legp{display:block}
+/* gem pouch (ADR 0050): the bag column is a fixed-height column; the grid keeps its natural (fixed per page) height and
+   the detail box takes all the room left, so it never jumps between gems and rarely needs to scroll (no visible bar) */
+#inv.pouch .bagcol{display:flex;flex-direction:column;height:min(calc(100vh - 140px),780px)}
+#inv.pouch .bagcol>h3,#inv.pouch #gemGrid,#inv.pouch #invHints{flex:none}
+#inv.pouch #gemGrid{max-height:none;overflow:visible}
+#inv.pouch #detail{flex:1 1 0;min-height:90px;overflow-y:auto;scrollbar-width:none}
+#inv.pouch #detail::-webkit-scrollbar{display:none}
+#gemGrid .pyr{display:grid;grid-template-columns:minmax(70px,max-content) repeat(var(--n,4),56px);gap:4px;align-items:center}
+#gemGrid .pyh{font-size:12px;font-weight:800;color:#a99878;text-align:center;white-space:nowrap}
+#gemGrid .pyh.row{text-align:right;padding-right:6px}
+#gemGrid .cell.pf{width:56px;height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+#gemGrid .cell.pf .ic{width:20px;height:20px}
+#gemGrid .cell.pf small{font-size:10.5px;line-height:1;font-weight:800;opacity:.85}
+#gemGrid .cell.pf.none .ic{opacity:.3}
+#gemGrid .cell.pf.sel{border-color:#ffd86a;background:#ffd86a14}
+#gemGrid .pstrip{margin-top:6px;padding-top:6px;border-top:1px solid #ffffff18}
+#gemGrid .pyname{display:flex;align-items:center;gap:7px;font-weight:800;font-size:13px;color:#ffd86a;margin-bottom:5px}
+#gemGrid .pyname .ic{width:18px;height:18px}
+#gemGrid .pst{display:grid;grid-template-columns:repeat(var(--tiers,4),46px);gap:5px}
+#gemGrid .pst .cell{width:46px;height:46px}
+.ppages{display:inline-flex;align-items:center;gap:6px;font-size:13px}
+.ppage{padding:3px 10px;border-radius:14px;border:1px solid #ffffff22;font-weight:800;cursor:pointer;opacity:.7;font-family:inherit}
+.ppage.on{background:var(--gold);color:#1a1008;border-color:var(--gold);opacity:1}
 #gemGrid .cell.fuse{border-color:#ffd24a;box-shadow:0 0 0 1px #ffd24a,0 0 14px #ffd24a88,inset 0 0 10px #ffd24a33}
 #gemGrid .cell.fuse.focus{box-shadow:0 0 0 3px var(--gold),0 0 22px #ffd24acc}
 #gemGrid .cell .cnt{font-size:11px;right:4px;top:2px}

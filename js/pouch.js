@@ -1,10 +1,9 @@
 // The gem pouch (ADR 0031): gems have their own inventory tab with no capacity limit, always sorted as a
-// grid: one row per gem kind, one column per tier. The five colours always have a row; every legendary
-// pairing the hero owns (or has locked) gets a row of its own. Locks belong to the grid, not to a stack:
+// grid: one row per gem kind, one column per tier, on two fixed pages (normal colours, legendary pairings). Locks belong to the grid, not to a stack:
 // a cell (kind + tier) or a whole row (kind, every tier) can be locked before the hero owns such a gem,
 // and every gem that lands in a locked cell is locked (it.locked, ADR 0028) on arrival.
 import { G } from './state.js';
-import { GEMS, GEM_COLOURS, GEM_TIERS, RUN, gemKind, gemStackKey } from './data.js';
+import { GEMS, GEM_COLOURS, GEM_TIERS, RUN, LEGENDARY, gemKind, gemStackKey, pairOrder } from './data.js';
 
 const ALL = '*';
 const locks = () => (G.player.gemLocks ||= []);
@@ -14,14 +13,16 @@ export const rowLocked = (kind) => locks().includes(rowLockKey(kind));
 export const cellLocked = (kind, t) => rowLocked(kind) || locks().includes(cellLockKey(kind, t));
 export const gemLocked = (gm) => cellLocked(gemKind(gm), gm.t);
 
-// display name of a gem kind: 'Ruby' or 'Ruby-Topaz'
-export const kindName = (kind) => kind.split('+').map((c) => GEMS[c].name).join('-');
+// the colours of a gem kind in pair order (a kind key sorts them by name; names and icons use GEM_COLOURS order)
+export const kindColours = (kind) => { const c = kind.split('+'); return c.length > 1 ? pairOrder(c[0], c[1]) : c; };
+// display name of a gem kind: 'Ruby' or 'Ruby-Sapphire'
+export const kindName = (kind) => kindColours(kind).map((c) => GEMS[c].name).join('-');
 export const isLegendaryKind = (kind) => kind.includes('+');
 // the name a gem of this kind and tier carries (also for cells the hero doesn't own yet)
 export const cellName = (kind, t) => `${isLegendaryKind(kind) ? 'Legendary ' : ''}${GEM_TIERS[t - 1]} ${kindName(kind)}`;
 // a stand-in gem for icons and texts of an empty cell
 export function ghostGem(kind, t) {
-  const [gem, gem2] = kind.split('+');
+  const [gem, gem2] = kindColours(kind);
   return { kind: 'gem', gem, ...(gem2 ? { gem2, legendary: true } : {}), t, name: cellName(kind, t), ghost: true };
 }
 
@@ -36,23 +37,29 @@ export function syncGemLocks() {
     if (gemLocked(it)) it.locked = true; else delete it.locked;
   }
 }
-// tiers the pouch shows: I-IV always, V and VI from the difficulty tier on where they exist, or when owned
-export function pouchTiers() {
+// The pouch has a fixed layout (ADR 0050, Chris 2026-12-20): nothing appears, moves or vanishes as gems come
+// and go. Two pages: 'normal' (the five colours) and 'legendary' (all ten two-colour pairings). Both always show
+// all their tiers (normal I-VI, legendary III-VI: no legendary is below LEGENDARY.min); a tier the current
+// difficulty can't produce yet is greyed (but can still be locked in advance).
+export const POUCH_PAGES = ['normal', 'legendary'];
+export const POUCH_TIERS = [1, 2, 3, 4, 5, 6];
+export const pouchTiers = (page = 'normal') => (page === 'legendary' ? POUCH_TIERS.filter((t) => t >= LEGENDARY.min) : POUCH_TIERS);
+// every legendary pairing, grouped by its first colour (4 + 3 + 2 + 1): C(5,2) = 10, a pair is two different
+// colours and their order doesn't matter (the key sorts them by name, as gemKind does)
+export const LEGENDARY_KINDS = GEM_COLOURS.flatMap((a, i) => GEM_COLOURS.slice(i + 1).map((b) => [a, b].sort().join('+')));
+export const pageOf = (kind) => (isLegendaryKind(kind) ? 'legendary' : 'normal');
+// rows of a pouch page: fixed, owned or not
+export const pouchRows = (page = 'normal') => (page === 'legendary' ? LEGENDARY_KINDS : GEM_COLOURS);
+// highest tier the current difficulty can bring a gem of this page to: drops and fusion for normal gems,
+// refining for legendaries (Normal: IV, Nightmare: V, Judgement: VI)
+export function pageTopTier(page, d = RUN.diff) {
   let top = 4;
-  for (const [t] of RUN.diff.high || []) top = Math.max(top, t);
-  for (const [, t] of RUN.diff.refineTo || []) top = Math.max(top, t);
-  for (const it of G.player.bag) if (it.kind === 'gem') top = Math.max(top, it.t);
-  return Array.from({ length: top }, (_, i) => i + 1);
+  if (page === 'legendary') for (const [, t] of d.refineTo || []) top = Math.max(top, t);
+  else { for (const [t] of d.high || []) top = Math.max(top, t); top = Math.max(top, d.fuseTo || 0); }
+  return top;
 }
-// rows of the pouch: the five colours, then each legendary pairing owned or locked, in colour order
-export function pouchRows() {
-  const legs = new Set();
-  for (const it of G.player.bag) if (it.kind === 'gem' && it.gem2) legs.add(gemKind(it));
-  for (const k of locks()) { const kind = k.split(':')[0]; if (isLegendaryKind(kind)) legs.add(kind); }
-  const ord = (kind) => kind.split('+').map((c) => GEM_COLOURS.indexOf(c));
-  const sorted = [...legs].sort((a, b) => { const x = ord(a), y = ord(b); return x[0] - y[0] || x[1] - y[1]; });
-  return [...GEM_COLOURS, ...sorted];
-}
+// a cell is greyed while its tier is out of reach on this difficulty and the hero owns no such gem
+export const cellUnavailable = (kind, t) => t > pageTopTier(pageOf(kind)) && !stackAt(kind, t);
 // the bag stack in a cell, or null
 export const stackAt = (kind, t) => G.player.bag.find((it) => it.kind === 'gem' && gemStackKey(it) === cellLockKey(kind, t)) || null;
 // the pouch cell of a bag gem, as a focus key
@@ -64,7 +71,7 @@ export function toggleCellLock(kind, t) {
   let now;
   if (rowLocked(kind)) {
     L.splice(L.indexOf(rowLockKey(kind)), 1);
-    for (const x of pouchTiers()) if (x !== t && !L.includes(cellLockKey(kind, x))) L.push(cellLockKey(kind, x));
+    for (const x of pouchTiers(pageOf(kind))) if (x !== t && !L.includes(cellLockKey(kind, x))) L.push(cellLockKey(kind, x));
     const i = L.indexOf(key); if (i >= 0) L.splice(i, 1);
     now = false;
   } else if (L.includes(key)) { L.splice(L.indexOf(key), 1); now = false; }
