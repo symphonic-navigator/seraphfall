@@ -11,6 +11,7 @@ import { CL, logEvent, foeId } from './combatlog.js';
 import { sfx } from './audio.js';
 import { toast, dmgNum } from './ui.js';
 import { startGlide, GLIDE } from './glide.js';
+import { trialUberMech } from './trialmul.js';
 import { spawnEnemy, spawnPickup, spawnProj, damagePlayer, randomRoomSpot, isThorough, gainXp } from './entities.js';
 
 // ---------------------------------------------------------------- tuning
@@ -30,7 +31,15 @@ export const ELITES = {
   // stairs hall. Everything a named elite gets, multiplied by these, plus extra affixes on top of the depth's count.
   // lifeFloor: an Uber Elite has at least this share of the life a brute Uber Elite would have, so it is never
   // weaker than the hall's named elites
-  uber: { hpMul: 1.3, dmgMul: 1.1, scale: 1.12, xpMul: 10, extraAffixes: 1, bonusItems: 1, lifeFloor: 0.7 },
+  uber: { hpMul: 1.3, dmgMul: 1.1, scale: 1.12, xpMul: 10, extraAffixes: 1, bonusItems: 1, lifeFloor: 0.7,
+    // Phase 2 (Chris, 2026-12-20): below `at` of its life an Uber Elite enrages: moves `speed` x faster, attacks with
+    // `cd` x its cooldown and repeats its opener (charge lane / salvo cone) every `reopen` seconds. on: 1 = in, 0 = off
+    enrage: { on: 1, at: 0.5, speed: 1.3, cd: 0.7, windup: 0.85, reopen: 6 },
+    // Combos: every attack of an Uber Elite (its opener too) is followed by a red circle under the hero that bursts
+    // after `tell` seconds (shorter than the roll's cooldown, so one roll no longer answers everything). r: radius,
+    // dmg: share of the elite's hit. on: 1 = in, 0 = off
+    combo: { on: 1, tell: 0.5, r: 2, dmg: 0.8 },
+  },
 };
 
 export const AFFIXES = {
@@ -180,6 +189,7 @@ export function updateElites(dt) {
       toast(`${e.uber ? 'Uber Elite ' : ''}${e.name}${e.keybearer ? ' (carries the key)' : ''}, ${e.affixes.map((k) => AFFIXES[k].label).join(', ')}`, e.uber ? 'gold' : 'warn');
       sfx('bossRoar');
     }
+    if (e.uber) uberMoves(e, dt);
     if (!e.opened && !(e.alertT > 0)) tryOpener(e, d);
     const A = e.affixes;
     if (A.includes('regenerating')) {
@@ -210,6 +220,43 @@ export function updateElites(dt) {
       }
     }
   }
+}
+
+// ---------------------------------------------------------------- Uber Elites: phase 2 and combos (Chris, 2026-12-20)
+// A trial can switch either off (trialmul.js); otherwise ELITES.uber.enrage.on / combo.on decide.
+function uberMoves(e, dt) {
+  const U = ELITES.uber, tm = trialUberMech();
+  const enrageOn = (tm ? tm.p2 : 1) && U.enrage.on, comboOn = (tm ? tm.co : 1) && U.combo.on;
+  if (enrageOn && !e.enraged && e.hp > 0 && e.hp <= e.maxHp * U.enrage.at) {
+    e.enraged = true; e._reopenT = 1.5;
+    e.speed *= U.enrage.speed;
+    e.def = { ...e.def, cd: e.def.cd * U.enrage.cd, windup: e.def.windup * U.enrage.windup };
+    if (e.eliteRing) e.eliteRing.material.color.setHex(0xff3a2a);
+    flashRing(e.pos.x, e.pos.z, 2.4 * (e.scale || 1), 0xff3a2a, 0.5);
+    toast(`${e.name} is enraged!`, 'warn'); sfx('bossRoar');
+    if (CL.on) logEvent({ k: 'event', id: foeId(e), what: 'Enraged (phase 2)' });
+  }
+  // phase 2: the opener comes again every few seconds
+  if (e.enraged && enrageOn && e.opened && !e.gap) {
+    e._reopenT -= dt;
+    if (e._reopenT <= 0) { e.opened = false; e._reopenT = U.enrage.reopen; }
+  }
+  // combo: an attack (or opener) just ended -> a follow-up circle under the hero
+  const busy = e.state === 'windup' || !!e.gap;
+  if (comboOn && e._wasBusy && !busy && !e.dead && !(e.snareT > 0)) followUp(e);
+  e._wasBusy = busy;
+}
+function followUp(e) {
+  const p = G.player, C = ELITES.uber.combo;
+  if (!p || p.dead || Math.hypot(p.pos.x - e.pos.x, p.pos.z - e.pos.z) > 16) return;
+  const x = p.pos.x, z = p.pos.z;
+  addTelegraph({ shape: 'circle', x, z, r: C.r, dur: C.tell, onFire: () => {
+    flashRing(x, z, C.r, 0xff5a2a, 0.3); sfx('slam');
+    spawnParticles(x, 0.2, z, 10, [0xff7a3a, 0xffd070, 0x8a3a1a], { speed: 3, up: 2, life: 0.4 });
+    const q = G.player;
+    if (q && !q.dead && !e.dead && Math.hypot(q.pos.x - x, q.pos.z - z) <= C.r + q.r) damagePlayer(e.dmg * C.dmg, x, z, foeSrc(e, 'Follow-up'));
+  } });
+  if (CL.on) logEvent({ k: 'attack', id: foeId(e), what: 'Follow-up', dist: Math.round(Math.hypot(p.pos.x - e.pos.x, p.pos.z - e.pos.z) * 100) / 100 });
 }
 
 // Take a named elite's name plate away. Called the moment it dies or is removed: a rigged corpse leaves

@@ -58,7 +58,7 @@ const KNOB_ROWS = [
 // omens that act while the depth is built (spawned foes, extra packs): a change shows on the next (re)start
 const OMEN_ON_BUILD = { frenzy: 1, ironhide: 1, horde: 1 };
 const BAG0 = PLAYER.bagSize; // the bag as the game ships it (16 places)
-const ONE = () => ({ nd: 1, nh: 1, ed: 1, eh: 1, ud: 1, uh: 1, pk: 1, bag: BAG0 });
+const ONE = () => ({ nd: 1, nh: 1, ed: 1, eh: 1, ud: 1, uh: 1, p2: 1, co: 1, pk: 1, bag: BAG0 });
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const r2 = (v) => Math.round(v * 100) / 100;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -85,6 +85,7 @@ function setMults(tier, depth, m) {
   const clean = {};
   for (const { k } of KNOB_ROWS) clean[k] = Math.min(TRIAL.max, Math.max(TRIAL.min, r2(+m[k] || 1)));
   clean.bag = Math.min(64, Math.max(4, Math.round(+m.bag || BAG0)));
+  clean.p2 = m.p2 === 0 ? 0 : 1; clean.co = m.co === 0 ? 0 : 1; // Uber Elite phase 2 / combos on or off
   clean.om = Array.isArray(m.om) ? [...new Set(m.om.filter((k) => MODIFIERS[k]))] : null; // null = rolled as in a run
   load().mults[key(tier, depth)] = clean; persist();
   if (T && T.tier === tier && T.depth === depth) engage();
@@ -416,6 +417,7 @@ function knobRows(tier, depth, live) {
     <td><button data-act="bag" data-d="-4">−4</button><button data-act="bag" data-d="-1">−1</button></td>
     <td class="tv"><input data-k="bag" class="tmul" value="${m.bag}" size="4"><small>${m.bag === BAG0 ? 'as shipped' : `${m.bag > BAG0 ? '+' : ''}${m.bag - BAG0}`}</small></td>
     <td><button data-act="bag" data-d="1">+1</button><button data-act="bag" data-d="4">+4</button></td></tr></table>
+    <div class="tbar"><span>Uber Elites:</span><button data-act="toggle" data-k="p2" class="${m.p2 ? 'on' : ''}">Phase 2 (enrage at half life) ${m.p2 ? 'on' : 'off'}</button><button data-act="toggle" data-k="co" class="${m.co ? 'on' : ''}">Combos (follow-up circle) ${m.co ? 'on' : 'off'}</button></div>
     ${omenRows(m, live)}
     <div class="tbar"><button data-act="reset" title="the values the game ships for this depth">As shipped</button>${depth > 1 ? `<button data-act="copyprev">Copy depth ${depth - 1}</button>` : ''}
     <small class="muted">${live ? 'Applies now: damage at once, every living foe\'s life is rescaled.' : 'Kept for this depth and difficulty.'}</small></div>`;
@@ -558,6 +560,10 @@ function act(a, el) {
     case 'bag': {
       const tt = ui.view === 'setup' ? s : T; if (!tt) return;
       const m = multsFor(tt.tier, tt.depth); m.bag += +d.d; setMults(tt.tier, tt.depth, m); break;
+    }
+    case 'toggle': {
+      const tt = ui.view === 'setup' ? s : T; if (!tt) return;
+      const m = multsFor(tt.tier, tt.depth); m[d.k] = m[d.k] ? 0 : 1; setMults(tt.tier, tt.depth, m); break;
     }
     case 'omen': case 'omenroll': case 'omennone': {
       const tt = ui.view === 'setup' ? s : T; if (!tt) return;

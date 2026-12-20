@@ -135,6 +135,26 @@ try {
   await page.evaluate(() => document.querySelector('#trial [data-act="omenroll"]').click());
   check(await page.evaluate(() => window.__G.mods.join() === (window.__G.modsRolled || []).join() && window.__trial.mults(0, 3).om === null), 'back to the rolled omens');
   await page.evaluate(() => document.querySelector('#trial [data-act="close"]').click());
+  // Uber Elites: phase 2 at half life, follow-up circle after an attack, both switchable per depth
+  const ub = await page.evaluate(async () => {
+    const G = window.__G, p = G.player, gfx = await import('./js/gfx.js');
+    const e = G.enemies.find((f) => f.uber && !f.dead);
+    if (!e) return { none: true };
+    e.active = true; e.pos.x = p.pos.x + 2; e.pos.z = p.pos.z; e.opened = true;
+    const sp = e.speed;
+    e.hp = Math.round(e.maxHp * 0.4);
+    await new Promise((r) => setTimeout(r, 400));
+    const enraged = !!e.enraged && e.speed > sp * 1.2;
+    e._wasBusy = true; e.state = 'chase'; e.gap = null;
+    await new Promise((r) => setTimeout(r, 400));
+    const circle = gfx.telegraphsAt(p.pos.x, p.pos.z, 0.5).length > 0;
+    return { enraged, circle };
+  });
+  check(ub.none || ub.enraged, `an Uber Elite enrages at half life (${JSON.stringify(ub)})`);
+  check(ub.none || ub.circle, 'an Uber Elite attack is followed by a red circle under the hero');
+  await page.evaluate(() => window.__trial.setMults(0, 3, { ...window.__trial.mults(0, 3), p2: 0, co: 0 }));
+  check(await page.evaluate(() => { const m = window.__trial.mults(0, 3); return m.p2 === 0 && m.co === 0; }), 'phase 2 and combos switch off per depth');
+  await page.evaluate(() => window.__trial.setMults(0, 3, { ...window.__trial.mults(0, 3), p2: 1, co: 1 }));
   // depth 1 fresh hero
   await page.evaluate(() => window.__trial.start({ path: 'bow', hero: 'ranger', tier: 0, depth: 1, set: 'default' }));
   await page.waitForFunction(() => window.__G.mode === 'play' && window.__G.level === 1, null, { timeout: 30000 });
