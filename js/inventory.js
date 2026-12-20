@@ -23,13 +23,12 @@ const SLOTS = [
   { key: 'ring2', label: () => 'Ring', x: 80, y: 86 },
 ];
 const GEM_NODES = { off: { x: 15, y: 62 }, main: { x: 85, y: 62 } };
-const SLOT_FILTER = { main: 2, off: 2, armor: 3, ring1: 4, ring2: 4, amulet: 4 };
+// what fits a paper-doll slot: pressing a slot jumps to the first such piece in the bag
+const jewel = (it) => it.kind === 'ring' || it.kind === 'amulet';
+const SLOT_FITS = { main: isWeapon, off: isWeapon, armor: (it) => it.kind === 'armor', ring1: jewel, ring2: jewel, amulet: jewel };
 const FILTERS = [
   { label: 'All', test: () => true },
   { label: 'Upgrades', test: (it) => isBagUpgrade(it) },
-  { label: 'Weapons', test: (it) => isWeapon(it) },
-  { label: 'Armor', test: (it) => it.kind === 'armor' },
-  { label: 'Jewelry', test: (it) => it.kind === 'ring' || it.kind === 'amulet' },
   // the gem pouch (ADR 0031): its own tab, a sorted grid instead of the bag
   { label: 'Gems', pouch: true, test: (it) => it.kind === 'gem' },
 ];
@@ -554,7 +553,18 @@ function lockFocused() {
   else return;
   renderInventory();
 }
-function finish(msg, kind) { computeStats(); if (msg) toast(msg, kind); sfx('confirm'); renderInventory(); }
+function finish(msg, kind, snd = 'confirm') { computeStats(); if (msg) toast(msg, kind); sfx(snd); renderInventory(); }
+// what putting on a piece sounds like: plate for armor and shields, steel for weapons, a chime for jewelry
+const equipSfx = (it) => (it.kind === 'ring' || it.kind === 'amulet' ? 'equipJewel' : it.kind === 'armor' || it.kind === 'shield' ? 'equipArmor' : 'equipWeapon');
+// After equipping, the cursor moves on so an impulsive second press can't swap the old piece straight back:
+// to the next bag upgrade the hero can wear (never the piece that just came off), else onto the slot itself,
+// where a press only browses.
+function equipped(it, slot, old) {
+  const ups = bagUpgrades();
+  const next = matchingBag().find((x) => x !== old && ups.has(x) && canEquip(x, G.player.path));
+  S.focus = next ? `bag:${next.id}` : `slot:${slot}`;
+  finish(`Equipped ${it.name}`, undefined, equipSfx(it));
+}
 
 function useBagItem(it) {
   const p = G.player, e = p.eq;
@@ -565,13 +575,12 @@ function useBagItem(it) {
     const slot = isWeapon(it) ? slotOf(it.kind, p.path) : 'armor';
     const old = e[slot];
     for (let i = 0; i < it.gems.length; i++) if (!it.gems[i] && old.gems[i]) { it.gems[i] = old.gems[i]; old.gems[i] = null; }
-    e[slot] = it; replaceInBag(old); S.focus = `slot:${slot}`;
-    finish(`Equipped ${it.name}`);
+    e[slot] = it; replaceInBag(old); equipped(it, slot, old);
   } else if (it.kind === 'amulet') {
-    const old = e.amulet; e.amulet = it; replaceInBag(old); S.focus = 'slot:amulet'; finish(`Equipped ${it.name}`);
+    const old = e.amulet; e.amulet = it; replaceInBag(old); equipped(it, 'amulet', old);
   } else if (it.kind === 'ring') {
     const free = !e.ring1 ? 'ring1' : !e.ring2 ? 'ring2' : null;
-    if (free) { e[free] = it; p.bag.splice(idx, 1); S.focus = `slot:${free}`; finish(`Equipped ${it.name}`); return; }
+    if (free) { e[free] = it; p.bag.splice(idx, 1); equipped(it, free, null); return; }
     S.mode = 'ring'; S.pending = it;
     // suggest replacing the weaker / off-path ring
     const score = (r) => (r.school === p.path ? 1000 : 0) + r.power;
@@ -609,15 +618,18 @@ function confirmAction() {
     const it = S.pending, idx = p.bag.indexOf(it), old = e[f.slot];
     e[f.slot] = it; p.bag[idx] = old;
     S.mode = 'browse'; S.pending = null;
-    finish(`Equipped ${it.name}`);
+    equipped(it, f.slot, old);
     return;
   }
   if (f.kind === 'bag' && f.item) useBagItem(f.item);
   else if (f.kind === 'gemrow') lockFocused();
   else if (f.kind === 'slot') {
-    S.filter = SLOT_FILTER[f.slot];
-    const first = matchingBag()[0];
-    if (first) S.focus = `bag:${first.id}`; else toast('Nothing in your bag for this slot yet');
+    if (inPouch()) S.filter = 0;
+    // only an upgrade is worth jumping to: a press on the slot right after equipping must never land on the
+    // piece that just came off (two impulsive presses would swap it straight back)
+    const fits = matchingBag().filter(SLOT_FITS[f.slot]), ups = bagUpgrades();
+    const first = fits.find((x) => ups.has(x));
+    if (first) S.focus = `bag:${first.id}`; else toast(fits.length ? 'No upgrade in your bag for this slot' : 'Nothing in your bag for this slot yet');
     sfx('menu'); renderInventory();
   }
 }
