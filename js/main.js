@@ -228,7 +228,7 @@ function ascend() {
   disposeZone(G.townStash); disposeZone(G.dungeonStash);
   if (G.zone === 'town') { disposeLevel(); G.levelGroup = null; G.built = null; }
   G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
-  clearRecap(); resetMassacre(); G.run = { kills: 0, startTime: performance.now(), dust: G.run.dust ?? 0 };
+  clearRecap(); resetMassacre(); G.run = { uberFree: true, kills: 0, startTime: performance.now(), dust: G.run.dust ?? 0 };
   G.deepest = 1; G.fountainUsed = new Set(); G.depths = {};
   $('hud').classList.add('show');
   loadLevel(1);
@@ -246,7 +246,7 @@ function startRun(path, hero = null) {
   disposeZone(G.townStash); disposeZone(G.dungeonStash);
   if (G.zone === 'town') { disposeLevel(); G.levelGroup = null; G.built = null; }
   G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
-  clearRecap(); resetMassacre(); G.run = { kills: 0, startTime: performance.now(), dust: 0 };
+  clearRecap(); resetMassacre(); G.run = { uberFree: true, kills: 0, startTime: performance.now(), dust: 0 };
   G.deepest = 1; G.fountainUsed = new Set(); G.depths = {};
   heroHud(p);
   loadLevel(1);

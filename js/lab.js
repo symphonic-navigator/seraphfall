@@ -289,7 +289,7 @@ export function setupFight(spec, keepSeed = false) {
     depths: {}, deepest: map.L, levelSig: null, levelSeed: seed, depthReset: false, keyHeld: false, boss: null, bossActive: false,
     _bossDark: 0, gaze: 0, _corrK: 0, _bossCleansed: false, map, level: map.L, biome: map.biome, enemies: [], projs: [], pickups: [], chests: [],
     revealed: new Uint8Array(W * H).fill(1), hitstop: 0, shake: 0, time: 0, flow: null, god: false,
-    run: { kills: 0, startTime: 0, dust: 0, eliteTotal: 0, elites: 0 },
+    run: { uberFree: true, kills: 0, startTime: 0, dust: 0, eliteTotal: 0, elites: 0 },
   });
   clearRecap(); clearTelegraphs();
   setModifiers(sit.omens || []);

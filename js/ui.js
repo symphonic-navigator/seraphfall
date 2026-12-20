@@ -6,6 +6,7 @@ import { computeStats, spellDamage, weaponDamage, xpProgress } from './entities.
 import { In } from './input.js';
 import { sfx } from './audio.js';
 import { W, H, T } from './dungeon.js';
+import { countsAsElite } from './elites.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -205,10 +206,10 @@ export function updateHud() {
   }
   $('xpFill').style.width = `${(xpProgress() * 100).toFixed(1)}%`;
   // run-wide count, plus this depth's in brackets (Chris, 2026-12-20): named elites at generation (levelSig)
-  // minus those still alive; Uber Elites count too. Hidden in town and where no level signature exists.
+  // minus those still alive; Uber Elites stay out (they must fall anyway). Hidden in town and where no level signature exists.
   const es = G.run?.elites || 0, et = G.run?.eliteTotal || 0;
   const dt = !G.map?.isTown ? (G.levelSig?.named ?? 0) : 0;
-  let da = 0; if (dt) for (const e of G.enemies) if (e.named && !e.dead) da++;
+  let da = 0; if (dt) for (const e of G.enemies) if (countsAsElite(e) && !e.dead) da++;
   const ds = Math.max(0, dt - da), ek = `${es}/${et}/${ds}/${dt}`;
   if ($('eliteCount').dataset.v !== ek) {
     $('eliteCount').dataset.v = ek;

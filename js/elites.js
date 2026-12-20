@@ -82,6 +82,9 @@ function rollName(biome, used) {
 }
 
 // opts (the Balancing Lab, lab.js): affixes (ids, instead of rolled ones), biome (the skin), name
+// The elite counter (HUD, thoroughness gate) counts the optional named elites only: Uber Elites have to fall
+// on every depth anyway, so they stay out of it (Chris, 2026-12-20).
+export const countsAsElite = (e) => !!e.named && !e.uber;
 // opts.uber: an Uber Elite (ELITES.uber): golden, one affix more; opts.key: it carries the gate key (the keybearer),
 // otherwise it guards the stairs hall with a crown (entities.js)
 export function makeElite(x, z, room, L, used = new Set(), type, opts = {}) {
@@ -226,7 +229,7 @@ export function onEliteDeath(e) {
   spawnPickup('hp', e.pos.x, e.pos.z);
   spawnParticles(e.pos.x, 1, e.pos.z, 40, [0xc070ff, 0xffffff, 0xffd860], { speed: 5, up: 5, life: 1 });
   G.shake = Math.max(G.shake || 0, 0.35);
-  G.run.elites = (G.run.elites || 0) + 1;
+  if (countsAsElite(e)) G.run.elites = (G.run.elites || 0) + 1;
   dmgNum({ x: e.pos.x, z: e.pos.z }, 'Slain!', '#d8a0ff', true);
   toast(`${e.name} has fallen`, 'gold');
   if (isThorough()) {
