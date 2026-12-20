@@ -6,6 +6,7 @@ Small headless Playwright scripts for bugs that came out of playtests. Each serv
 node tools/regress/fuse-cap.mjs   # Mother Wenna's Fuse tab vs the tier cap (ADR 0042)
 node tools/regress/roomy-levels.mjs  # hall sizes, corridor width, stairs, foes, determinism per depth (ADR 0047)
 node tools/regress/fight-recorder.mjs   # dev-mode fight recorder: numbered fights saved to the database (ADR 0048)
+node tools/regress/caster-escape.mjs  # casters glide away when targeted (ADR 0049)
 ```
 
 Playwright comes from `tools/lab` (`pnpm install` there) or a global install (`NODE_PATH=$(npm root -g)`).

@@ -19,7 +19,7 @@ import { BRANCHES } from './branches.js';
 import { BREAK } from './breakables.js';
 import { MASSACRE, streakDust } from './massacre.js';
 import { LOCK } from './lock.js';
-import { PRESSURE, PATIENCE } from './pressure.js';
+import { PRESSURE, PATIENCE, ESCAPE } from './pressure.js';
 import { PETS, COMPANION } from './companion.js';
 
 const $ = (id) => document.getElementById(id);
@@ -208,6 +208,7 @@ const CHAPTERS = [
         row('Swarmers: Pounce', `From ${PRESSURE.pounce.min}-${PRESSURE.pounce.max} m: crouch ${sec(PRESSURE.pounce.tell)}, leap, bite on landing (${pct(PRESSURE.pounce.dmg)} of a hit).`),
         row('Warriors: Rush', `From threat ${PRESSURE.rush.minThreat}: a war cry, then a sprint at ${PRESSURE.rush.speed}x speed until they reach you.`),
         row('Brutes: Leaping Slam', `From threat ${PRESSURE.leap.minThreat}: ${sec(PRESSURE.leap.tell)} wind-up, then they come down as their slam where you stood.`),
+        row('Casters: Escape', `Aim at a caster, lock onto it or hit it for about ${sec(ESCAPE.notice)} and it flickers, then glides ${ESCAPE.min}-${ESCAPE.max} m away from you (never behind a wall). It can do that again after ${ESCAPE.cd[0]}-${ESCAPE.cd[1]} s.`),
         row('Casters: Volley', `From threat ${PRESSURE.volley.minThreat}: every second spell is a fan of ${PRESSURE.volley.shots} bolts (${pct(PRESSURE.volley.dmg)} each).`),
       ])}
       <p class="cx-note">Shades resist physical damage (${pct(ENEMIES.shade.resPhys)}) and take more mythic damage: use spells or amethysts.</p>`;

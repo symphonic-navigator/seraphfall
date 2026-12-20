@@ -363,9 +363,9 @@ function renderResult() {
 <div>Hero ${r.hp} / ${r.maxHp} life, ${r.mana} / ${r.maxMana} mana · killed ${r.kills} of ${r.foes}</div>
 <div>Dealt ${r.dealt} (${r.dps}/s)${r.omenDealt ? ` + omens ${r.omenDealt}` : ''} · taken ${r.taken} (${r.dtps}/s) · healed ${r.healed}</div>
 <div>Clearing ${r.kpm ?? '—'} kills/min · workload ${r.apm ?? '—'} presses/min${L.experiment ? ` · <span class="mixed">⚗ ${esc(L.experiment.name)}</span>` : ''}</div>
-<div>Avoided ${r.avoided} · blocked ${r.blocked} · parried ${r.parried} · casts ${Object.entries(r.casts).map(([k, v]) => `${k} ${v}`).join(', ') || '—'}</div>
-<h4>Foes</h4><table><tr><th>id</th><th>foe</th><th>hit hero</th><th>took</th><th>fell</th></tr>
-${Object.entries(r.byFoe).map(([id, x]) => `<tr><td>${id}</td><td>${esc(foes[id]?.name || '')}</td><td>${x.dealt} (${x.hits})</td><td>${x.taken}</td><td>${x.killedAt ?? '—'}</td></tr>`).join('')}</table>
+<div>Avoided ${r.avoided}${r.escapes ? ` · caster escapes ${r.escapes}` : ''} · blocked ${r.blocked} · parried ${r.parried} · casts ${Object.entries(r.casts).map(([k, v]) => `${k} ${v}`).join(', ') || '—'}</div>
+<h4>Foes</h4><table><tr><th>id</th><th>foe</th><th>hit hero</th><th>took</th><th>escaped</th><th>fell</th></tr>
+${Object.entries(r.byFoe).map(([id, x]) => `<tr><td>${id}</td><td>${esc(foes[id]?.name || '')}</td><td>${x.dealt} (${x.hits})</td><td>${x.taken}</td><td>${x.escapes || '—'}</td><td>${x.killedAt ?? '—'}</td></tr>`).join('')}</table>
 <h4>Hero's skills</h4><table><tr><th>skill</th><th>hits</th><th>damage</th></tr>${Object.entries(r.skills).sort((a, b) => b[1].dmg - a[1].dmg).map(([k, x]) => `<tr><td>${esc(k)}</td><td>${x.hits}</td><td>${x.dmg}</td></tr>`).join('')}</table>
 <div class="row" style="margin-top:6px"><button data-a="logDl">⇩ Combat log JSON</button><button data-a="logCopy">Copy log</button><span class="muted">${L.events.length} events</span></div>`;
   return html;

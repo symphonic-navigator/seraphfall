@@ -24,7 +24,7 @@ import { shotHits } from './screenhit.js';
 import { spawnElites, onEliteDeath } from './elites.js';
 import { hitstop, shake, camKick, onEnemyHit, squashEnemy, killBurst, impactFx, shotLanded, onPlayerHurt, dropGrade, dropFx, updateDropFx, dropLanded, FEEL } from './juice.js';
 import { startGlide, updateGlide, updateAfterimages, GLIDE } from './glide.js';
-import { tryPressure, updatePressure, endPressure, volleyFor, ATTACK_NAMES } from './pressure.js';
+import { tryPressure, updatePressure, endPressure, volleyFor, ATTACK_NAMES, tryEscape, escapeHit } from './pressure.js';
 import { modEnemySpawn, modEnemyKill, modDrops, modDealt, modTaken, modStats } from './modifiers.js';
 import { rollDrop, updateUpgradeMark, pickupToast, tickLuck } from './upgrades.js';
 import { updateLock, lockAngle, noteHit } from './lock.js';
@@ -1060,7 +1060,7 @@ export function damageEnemy(e, amount, type, o = {}) {
   if (exposed) mult *= 1 + TRAP.eliteBonus;
   const dmg = Math.max(1, Math.round(amount * mult * rand(0.92, 1.08)));
   const lethal = e.hp - dmg <= 0;
-  noteHit(e);
+  noteHit(e); escapeHit(e);
   e.overkill = lethal ? (dmg - Math.max(0, e.hp)) / (e.maxHp || 1) : 0;
   e.hp -= dmg; e.flash = 0.12;
   if (CL.on) logHit(e, dmg, type, o, lethal);
@@ -1258,6 +1258,8 @@ function aiStep(e, dt) {
     m.body.position.y = Math.max(0, Math.sin((0.4 - e.alertT) * 16)) * 0.25; // startled hop
     return;
   }
+  // a caster in the hero's sights glides away to safety (pressure.js, ADR 0049)
+  if (e.type === 'caster' && tryEscape(e, d, dt, casterColor(e))) return;
   if (e.state === 'windup') {
     e.t -= dt;
     // telegraph: wobble + lean back
@@ -1342,6 +1344,9 @@ function interruptAttack(e) {
   else dmgNum(e.pos, 'Interrupted', '#ffd860', true);
 }
 
+// the colour of a ranged foe's bolts (and of a caster's escape glide)
+const casterColor = (e) => e.def.kind === 'shade' ? 0x8a4ad0 : G.biome.id === 'hell' ? 0xff7a20 : G.biome.id === 'heaven' ? 0xe27aff : G.biome.id === 'forest' ? 0xa8ff5a : 0x7ac8ff;
+
 function strike(e, d, toP) {
   const p = G.player, def = e.def;
   if (CL.on) logEvent({ k: 'attack', id: foeId(e), what: attackName(e), dist: Math.round(d * 100) / 100 });
@@ -1366,7 +1371,7 @@ function strike(e, d, toP) {
     const tx = p.pos.x + (In.move.x ? stickToWorld(In.move.x, In.move.y).x * p.stats.speed * lead : 0);
     const tz = p.pos.z + (In.move.y ? stickToWorld(In.move.x, In.move.y).z * p.stats.speed * lead : 0);
     const a = dirAngle(tx - e.pos.x, tz - e.pos.z);
-    const color = def.kind === 'shade' ? 0x8a4ad0 : G.biome.id === 'hell' ? 0xff7a20 : G.biome.id === 'heaven' ? 0xe27aff : G.biome.id === 'forest' ? 0xa8ff5a : 0x7ac8ff;
+    const color = casterColor(e);
     // every second cast of a caster is a fan of bolts (pressure.js)
     const vol = volleyFor(e);
     const shots = vol ? vol.shots : 1, by = foeSrc(e, vol ? ATTACK_NAMES.volley : attackName(e));
