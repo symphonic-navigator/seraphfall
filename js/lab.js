@@ -666,7 +666,7 @@ export function catalogue() {
 
 // ---------------------------------------------------------------- examples (always in the library)
 const ex = (path, lvl, L, picks, gemTier = 0) => ({ ...defaultCharacter(path), lvl, picks, gear: typicalGear(path, L, gemTier) });
-// the same hero with emeralds (tier 3) in the weapon and in the quiver or spellbook: life steal builds (ADR 0045)
+// the same hero with emeralds (tier 3) in the weapon and in the quiver or spellbook: life steal builds (ADR 0046)
 const exLeech = (path) => {
   const c = ex(path, 3, 4, { life: 1, might: 1 }, 1), em = (n) => Array.from({ length: n }, () => ({ c: 'emerald', t: 3 }));
   c.gear.main = { ...c.gear.main, gems: em(1) };
@@ -730,7 +730,7 @@ const EXAMPLES = {
         { type: 'warrior', x: 18, z: 9, elite: { affixes: ['mighty', 'regenerating'] } }, { type: 'swarmer', x: 17, z: 13 },
       ],
     },
-    // a long, crowded fight where sustain matters: what life steal is worth (ADR 0045)
+    // a long, crowded fight where sustain matters: what life steal is worth (ADR 0046)
     'Depth 6 hell siege': {
       ...defaultSituation(), arena: { w: 34, h: 24, biome: 'hell', pillars: [[12, 8], [12, 16], [22, 8], [22, 16]] }, depth: 6, hero: { x: 4, z: 12 },
       foes: [

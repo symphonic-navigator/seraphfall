@@ -1,4 +1,4 @@
-# 0045: Animal companions that fetch gems
+# 0054: Animal companions that fetch gems
 
 Date: 2026-12-20. Status: accepted (Chris asked for it on a voice call).
 

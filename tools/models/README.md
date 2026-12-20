@@ -149,7 +149,7 @@ point of the mesh (below 0 = through the floor). References: `rigs/rat_cellar.js
 
 ## Companions (wolf, puma, owl)
 
-Decided in `docs/adr/0045-animal-companions.md`. Rig files `rigs/companion_*.json`, same pipeline as the monsters
+Decided in `docs/adr/0054-animal-companions.md`. Rig files `rigs/companion_*.json`, same pipeline as the monsters
 (Seedream concept, `tripo_h3_1_image_to_3d`, about 13.5 credits each). The three-quarter concepts came out of Tripo
 standing diagonally: find `import_rotate_z` from the principal axis of the body in a top view (the head is the end
 with the higher top).

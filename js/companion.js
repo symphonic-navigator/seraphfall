@@ -1,4 +1,4 @@
-// Seraphfall — animal companions (docs/adr/0045-animal-companions.md).
+// Seraphfall — animal companions (docs/adr/0054-animal-companions.md).
 //
 // Every hero has a pet that follows them through the depths and the town: the Hunter a grey wolf, the Blade
 // a puma, the Mystic a small arcane owl. A pet never fights and nothing fights it. Its one job: it fetches

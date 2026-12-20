@@ -55,7 +55,7 @@ export function createPlayer(path, hero = null) {
     bowCd: 0, bowShow: 0, spellCd: 0, healCd: 0, castShow: 0,
     dodgeT: 0, dodgeCd: 0, dodgeDir: { x: 0, z: 1 }, iframes: 0,
     hurtT: 0, dead: false, deadT: 0, walkT: 0, kbx: 0, kbz: 0,
-    leech: 0, leeched: 0, // pending life steal (ADR 0045) and how much leech has healed so far (Lab)
+    leech: 0, leeched: 0, // pending life steal (ADR 0046) and how much leech has healed so far (Lab)
   };
   G.player = p;
   computeStats();
@@ -786,7 +786,7 @@ function arcaneNova() {
   hitBreakablesAt(p.pos.x, p.pos.z, R, 2);
 }
 
-// Life steal as leech (ADR 0045, tuning PLAYER.leech): `dealt` damage to foe `e` at `rate` (0.02 = 2 %) steals
+// Life steal as leech (ADR 0046, tuning PLAYER.leech): `dealt` damage to foe `e` at `rate` (0.02 = 2 %) steals
 // dealt × rate life. Small foes heal `instant` of it at once; the rest (and everything stolen from elites, at a
 // lower share, and from the Archon) waits in p.leech and flows in over time in updateLeech. At full life there is
 // nothing to steal.

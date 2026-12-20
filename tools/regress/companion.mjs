@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Smoke test: animal companions (ADR 0045). For each path the pet appears next to the hero, fetches a gem
+// Smoke test: animal companions (ADR 0054). For each path the pet appears next to the hero, fetches a gem
 // dropped a few metres away into the pouch, leaves gear on the floor, and settles into idle tricks when the
 // hero stands still.   node tools/regress/companion.mjs [shot_dir]   (serves the repo itself; needs playwright)
 import { createServer } from 'node:http';

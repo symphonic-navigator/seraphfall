@@ -564,7 +564,7 @@ export const PLAYER = {
   novaCost: 18, novaCd: 1.4, novaRadius: 3.2, novaMul: 0.7,
   spellCost: 22, spellBase: 22, spellRadius: 2.3, spellSpeed: 13, spellCd: 0.55, offPathSpell: 0.55,
   healCost: 28, healFrac: 0.35,
-  // life steal (Emerald) as leech, after Path of Exile (Chris, 2026-12-20, ADR 0045): a hit does not heal at once.
+  // life steal (Emerald) as leech, after Path of Exile (Chris, 2026-12-20, ADR 0046): a hit does not heal at once.
   // What it steals goes into a pool that flows into life at no more than `rate` of max life per second; the pool
   // holds at most `pool` of max life and empties the moment life is full, so leech never banks healing and a big
   // burst still hurts. Small foes give `instant` of their leech right away (so you see it work); elites, named

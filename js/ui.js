@@ -113,7 +113,7 @@ export function healCall(p = G.player) {
   if (f >= RING.healHint || p.healCd > 0 || p.mana < s.healCost) return '';
   return f < RING.healUrgent ? 'healcall urgent' : 'healcall';
 }
-// where life will be once the pending life steal has flowed in (ADR 0045), as a fraction of max life
+// where life will be once the pending life steal has flowed in (ADR 0046), as a fraction of max life
 export function leechTo(p) {
   const s = p.stats;
   return p.dead ? 0 : Math.min(s.maxHp, p.hp + Math.max(0, p.leech || 0)) / s.maxHp;
