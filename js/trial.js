@@ -34,6 +34,7 @@ import { In } from './input.js';
 import { show, toast } from './ui.js';
 import { sfx } from './audio.js';
 import { MODIFIERS } from './modifiers.js';
+import { recOn, setRec } from './fightrec.js';
 
 // ---------------------------------------------------------------- constants
 export const TRIAL = {
@@ -534,6 +535,7 @@ function render() {
       <small class="muted">The game is paused. Everything here applies to this run straight away, no restart needed.</small>
       <div class="tsum">Time <b>${fmtTime(G.time - T.t0)}</b> · damage taken <b>${Math.round(T.taken)}</b> · lowest life <b>${Math.round(T.low * 100)} %</b> · heals <b>${T.heals}</b> · foes <b>${(G.run?.kills || 0) - T.kills0}</b></div>`;
   el.innerHTML = `${head}
+    <div class="tbar"><span>Fight recorder for Claude: <b style="color:${recOn() ? '#7fe08a' : '#ff6a6a'}">${recOn() ? 'ON' : 'OFF, fights are not saved'}</b></span><button data-act="rec">${recOn() ? 'Turn off' : 'Turn on'}</button><small class="muted">Shift+F6</small></div>
     <div class="tcols"><div class="tcol">
     <h4>Multipliers: depth ${T.depth} ${r ? '(for the next try)' : ''}</h4>${knobRows(T.tier, T.depth, !r)}
     </div><div class="tcol">${gearPanel(!r)}</div></div>
@@ -561,6 +563,7 @@ function act(a, el) {
       const tt = ui.view === 'setup' ? s : T; if (!tt) return;
       const m = multsFor(tt.tier, tt.depth); m.bag += +d.d; setMults(tt.tier, tt.depth, m); break;
     }
+    case 'rec': setRec(!recOn()); break;
     case 'toggle': {
       const tt = ui.view === 'setup' ? s : T; if (!tt) return;
       const m = multsFor(tt.tier, tt.depth); m[d.k] = m[d.k] ? 0 : 1; setMults(tt.tier, tt.depth, m); break;

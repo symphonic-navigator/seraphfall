@@ -88,7 +88,7 @@ export function initFightRec() {
   try { stored = localStorage.getItem(KEY) ?? '1'; } catch (e) { /* storage unavailable */ }
   if (DEV && stored === '1') setRec(true, true);
   addEventListener('keydown', (e) => {
-    if (!DEV || e.code !== 'F6') return;
+    if (!DEV || e.code !== 'F6' || !e.shiftKey) return; // Shift+F6: a bare F6 sat next to F7 (trial settings) and switched it off by mistake
     e.preventDefault(); setRec(!on);
   });
   window.__rec = {

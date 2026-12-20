@@ -16,7 +16,7 @@ database (`db_query` / `db_get` / `db_list`).
 
 - `js/fightrec.js` reuses the Lab's combat log hooks (`combatlog.js`). While recording, `CL.on` stays true during
   normal play and the recorder drains `CL.events` every frame. The Lab still owns the log while a Lab fight runs.
-- **On by default in dev mode** (ADR 0041), off for players. `F6` or the debug menu row switches it; the choice is
+- **On by default in dev mode** (ADR 0041), off for players. `Shift+F6` (was a bare `F6`, which sat next to the trials' F7 and got hit by mistake) or the debug menu row switches it; the choice is
   kept in localStorage (`seraphfall.fightrec`).
 - A **fight** starts with the first hit, hurt, avoided hit or enemy attack, and ends after 6 s without any of
   them, on death, or when the depth changes. Fights with fewer than 3 hits/hurts are dropped. Casts from the
