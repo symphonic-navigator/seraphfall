@@ -32,6 +32,8 @@ export const LIGHT = {
     // forest (ADR 0011): cold, steady light that breathes instead of flickering
     mushroom:    { color: 0x4affd8, intensity: 12, distance: 7.5, decay: 1.5, steady: true },
     moon:        { color: 0xa8c4ff, intensity: 30, distance: 9, decay: 1.4, steady: true },
+    // hell's lava pools and falls (lava.js, ADR 0043): a deep red glow that breathes
+    lava:        { color: 0xff4810, intensity: 30, distance: 9, decay: 1.4, steady: true },
   },
 };
 
@@ -179,7 +181,7 @@ function computeSight(px, pz) {
   for (let i = 0; i < W * H; i++) if (target[i]) seen[i] = 1;
 }
 
-/** 0..1: how much of the tile under (x, z) the player sees right now. */
+/** 0..1: how much of the tile under (x, z) the player sees right now (also G.sightAt, for modules dungeon.js imports). */
 export function sightAt(x, z) {
   if (!fowActive()) return 1;
   const X = Math.floor(x + 0.5), Z = Math.floor(z + 0.5);
@@ -271,3 +273,4 @@ export function lightingInfo() {
   let n = 0; for (let i = 0; i < W * H; i++) if (lit[i] > 0.5) n++;
   return { sources: sources.length, active: pool.filter((s) => s.src).length, shadowed: pool.slice(0, LIGHT.shadowSlots).filter((s) => s.src).length, visibleTiles: n, fow: fowActive() };
 }
+G.sightAt = sightAt;
