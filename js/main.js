@@ -38,6 +38,7 @@ import { luckState } from './upgrades.js';
 import { newSeed, seedRandom, unseedRandom, tagLevel, saveNow, tickSave, clearSave, suspendSave, loadSave, restorePlayer, restoreDepth, restoreRun, depthRecord, useSlot, liveSlot, leaveSlot } from './save.js';
 import { initSlots, openTitle, handleTitleInput, handleSlotsInput } from './slots.js';
 import { initLab, openLab, labTick, showRunExperiment } from './labui.js';
+import { initCompanions, loadCompanions, updateCompanion, removeCompanion, companionState, petHurry, giveToPet } from './companion.js';
 import { setRunExperiment, runExperiment, experimentSummary } from './tuning.js';
 import { listLib, getLib } from './lab.js';
 import { DEV, initDevToggle } from './dev.js';
@@ -107,6 +108,7 @@ function init() {
   // title menu and save slots (slots.js): Continue, New hero, Save slots
   initSlots({ resume: continueSlot, fresh: (n) => { useSlot(n); goClassSelect(); }, lab: () => openLab() });
   // the Balancing Lab (labui.js, ADR 0028) borrows the level and hero plumbing from here
+  initCompanions(scene);
   initLab({ scene, teardown: teardownRun, applyLighting, heroHud, setDifficulty: (i) => { setDifficulty(i); diffI = i; }, openTitle, ready: () => rigsReady().catch(() => {}) });
   // a reload mid-run (e.g. a new build was published) drops the hero back where they were (save.js): the
   // slot this tab was playing resumes straight away. A fresh visit shows the title with Continue.
@@ -156,6 +158,7 @@ function teardownRun() {
   G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null; G.stairWalk = null;
   if (G.player) scene.remove(G.player.model.group);
   G.player = null;
+  removeCompanion();
 }
 
 // a new hero for the current slot (SAVE.slot): the run in it is over, abandoned or the slot was empty
@@ -801,6 +804,7 @@ function updatePlay(dt) {
   updatePortal(gdt);
   if (G.mode !== 'play') return;
   updatePlayer(gdt);
+  updateCompanion(gdt); // the pet follows and fetches gems (companion.js)
   flowT -= gdt;
   if (flowT <= 0) { flowT = 0.25; computeFlow(p.pos.x, p.pos.z); }
   updateEnemies(gdt);
@@ -1026,6 +1030,10 @@ addEventListener('click', (e) => {
 
 // ---------------------------------------------------------------- debug hooks (for testing)
 window.__dbg = {
+  pet: () => companionState(),
+  petHurry: (s) => petHurry(s),
+  petGive: (i = 0) => { const it = G.player.bag[i]; if (it && giveToPet([it])) G.player.bag.splice(i, 1); return companionState(); },
+  run: (path, hero = null) => startRun(path, hero), // a fresh run on depth 1 with that path ('sword' | 'bow' | 'magic')
   wisp: (go) => (go ? callWisp() : wispInfo()),
   next: () => goToDepth(G.level + 1, 1),
   // the stairs: walk onto them (`down`/`up`), or teleport next to them with `to`
@@ -1110,5 +1118,6 @@ window.__dbg = {
 // props are optional: start after they load, or after 12 s with procedural fallbacks
 const firstRigs = (n) => n.endsWith('_forest'); // depth 1 is the forest
 Promise.race([Promise.all([loadAssets(), loadRigs(undefined, firstRigs)]), new Promise((r) => setTimeout(r, 12000))]).then(init);
+loadCompanions(); // the pets stream in behind, like the later monsters
 const laterRigs = loadRigs(undefined, (n) => !firstRigs(n)); // cellar, hell and heaven monsters load in the background
 HERO_ORDER.forEach((id) => loadHero(id)); // the six rigged heroes stream in while the title screen shows

@@ -62,12 +62,21 @@ bm.to_mesh(body.data); bm.free()
 body.name = cfg['name']
 
 # ---------------------------------------------------------------- 2. armature
-PARENT = {'spine': None, 'spine.001': 'spine', 'spine.002': 'spine.001', 'neck': 'spine.002', 'head': 'neck',
-          'jaw': 'head', 'head_top': 'head'}
-for s in ('L', 'R'):
-    PARENT.update({f'thigh.{s}': 'spine', f'shin.{s}': f'thigh.{s}', f'foot.{s}': f'shin.{s}', f'toe.{s}': f'foot.{s}',
-                   f'upper_arm.{s}': 'spine.002', f'forearm.{s}': f'upper_arm.{s}', f'hand.{s}': f'forearm.{s}',
-                   f'f_toe.{s}': f'hand.{s}'})
+BIRD = cfg.get('skeleton') == 'bird'
+if BIRD:
+    # birds (rig file "skeleton": "bird"): an upright body, no neck, wings on the chest, short legs; the clips come
+    # from anims_bird.py. Bones point up the body (spine), out along the wing's leading edge, down the legs.
+    PARENT = {'spine': None, 'spine.001': 'spine', 'head': 'spine.001', 'head_top': 'head'}
+    for s in ('L', 'R'):
+        PARENT.update({f'upper_arm.{s}': 'spine.001', f'forearm.{s}': f'upper_arm.{s}', f'hand.{s}': f'forearm.{s}',
+                       f'thigh.{s}': 'spine', f'foot.{s}': f'thigh.{s}'})
+else:
+    PARENT = {'spine': None, 'spine.001': 'spine', 'spine.002': 'spine.001', 'neck': 'spine.002', 'head': 'neck',
+              'jaw': 'head', 'head_top': 'head'}
+    for s in ('L', 'R'):
+        PARENT.update({f'thigh.{s}': 'spine', f'shin.{s}': f'thigh.{s}', f'foot.{s}': f'shin.{s}', f'toe.{s}': f'foot.{s}',
+                       f'upper_arm.{s}': 'spine.002', f'forearm.{s}': f'upper_arm.{s}', f'hand.{s}': f'forearm.{s}',
+                       f'f_toe.{s}': f'hand.{s}'})
 tails = sorted(n for n in cfg['bones'] if n.startswith('tail'))
 for i, n in enumerate(tails): PARENT[n] = tails[i - 1] if i else 'spine'
 NODEFORM = {'head_top'}
@@ -236,7 +245,7 @@ for g in body.vertex_groups:
         f = max(0.0, (lr - dd) / (0.4 * lr)); f = f * f * (3 - 2 * f)
         if f <= 0: g.remove([v.index])
         else: g.add([v.index], wg * f, 'REPLACE')
-        give_body(v, wg * (1 - f), only=('spine.001', 'spine.002') if g.name.split('.')[0] in LEGB[:4] else ('spine', 'spine.001'))
+        give_body(v, wg * (1 - f), only=('spine.001',) if BIRD else ('spine.001', 'spine.002') if g.name.split('.')[0] in LEGB[:4] else ('spine', 'spine.001'))
 print('leaked weights removed:', leaks)
 bpy.ops.object.vertex_group_normalize_all(group_select_mode='ALL', lock_active=False)
 # soften the borders of the heat weights and of the cuts above along the mesh edges (Laplacian, rigid parts kept)
@@ -276,7 +285,7 @@ for g in [g for g in body.vertex_groups if g.name not in deform]:
     body.vertex_groups.remove(g)
 
 # ---------------------------------------------------------------- 4. clips
-spec_a = importlib.util.spec_from_file_location('anims_q', os.path.join(HERE, 'anims_quadruped.py'))
+spec_a = importlib.util.spec_from_file_location('anims_q', os.path.join(HERE, 'anims_bird.py' if BIRD else 'anims_quadruped.py'))
 anims = importlib.util.module_from_spec(spec_a); spec_a.loader.exec_module(anims)
 
 

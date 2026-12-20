@@ -20,6 +20,7 @@ import { BREAK } from './breakables.js';
 import { MASSACRE, streakDust } from './massacre.js';
 import { LOCK } from './lock.js';
 import { PRESSURE, PATIENCE } from './pressure.js';
+import { PETS, COMPANION } from './companion.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -89,6 +90,19 @@ const CHAPTERS = [
         <ul>${P.perks.map((x) => `<li>${esc(x)}</li>`).join('')}${extra[k]}
         <li>Heal: ${PLAYER.healCost} mana, restores ${pct(PLAYER.healFrac)} of max life, ${PLAYER.healCd[k]} s cooldown.</li>
         <li>Level-up choices: ${LEVEL_CHOICES[k].map((c) => `<b>${c.name}</b> (${c.text})`).join(', ')}.</li></ul></div>`).join('');
+  } },
+
+  { id: 'companions', title: 'Companions', html() {
+    const p = run();
+    const pet = (k) => `<li><b style="color:${PATHS[k].css}">${PATHS[k].name}</b>: the ${PETS[k].name.toLowerCase()}${youTag(p?.path === k, 'yours')}</li>`;
+    return `<p>Every hero has an animal companion that follows them everywhere, the town included.</p>
+      <ul>${Object.keys(PETS).map(pet).join('')}</ul>
+      <ul><li>Your companion fetches <b>gems</b>: a gem on the floor within ${COMPANION.fetchRange} m of you is picked up and goes straight into your pouch, as if you had walked over it. Gear stays where it fell, so the bag never fills behind your back.</li>
+      <li>Gems you drop yourself are left alone. A gem it can't reach (behind a wall, across lava) is left too; the owl flies, so it reaches more.</li>
+      <li>It never fights, and nothing attacks it. When foes are within ${COMPANION.shy.range} m of you it keeps behind you, away from them, and turns see-through, so you never take it for a foe. It fetches again once the fight is over.</li>
+      <li>If it falls far behind, it finds its way back to your side.</li>
+      <li>Stand still for a moment and it settles beside you.</li>
+      <li><b>Errand:</b> in the inventory, ${g('givePet')} sends your companion to town with everything in your bag that is not an upgrade, not locked and not a gem. It is gone for ${COMPANION.errand.time} s. It only carries: the items wait for you at the Altar of Sacrifice in town (marked 🐾), where you can offer them or take them back. You still have to go to town for that.</li></ul>`;
   } },
 
   { id: 'levels', title: 'Levels & thoroughness', html() {

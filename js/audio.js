@@ -189,6 +189,8 @@ function hiss(freq, q, dur, vol, type = 'bandpass', delay = 0, f1) {
 // ------------------------------------------------------------- sampled SFX (ElevenLabs), synth as fallback
 const SAMPLE_KEYS = ['swing', 'swing3', 'hit', 'hitMyth', 'bow', 'arrowHit', 'spell', 'burst', 'heal', 'dodge', 'hurt',
   'enemyDie', 'enemyShoot', 'slam', 'pickup', 'loot', 'key', 'door', 'chest', 'cleanse', 'stairs', 'bossRoar', 'bossShot',
+  // animal companions (companion.js): the wolf, the puma, the owl
+  'petHowl', 'petYip', 'petPurr', 'petChirp', 'petHoot',
   // the Archon (horror edition)
   'porcelain', 'scream', 'choirInhale', 'crawl', 'wingTear', 'heartbeat', 'thanks',
   // game feel pass: kills, heavy hits, drops by grade
@@ -216,6 +218,7 @@ const SAMPLE_GAIN = {
   killBurst: 0.6, hitHeavy: 0.7, itemLand: 0.45, lootRare: 0.8, lootEpic: 1.0, upgrade: 0.85,
   equipArmor: 0.8, equipWeapon: 0.75, equipJewel: 0.8, pickItem: 0.5, pickValuable: 0.85, fury: 0.85, riposte: 0.9,
   trapSet: 0.6, nomana: 0.7, wisp: 0.6, confirm: 0.6, clear: 0.8, victory: 0.9, die: 1.0,
+  petHowl: 0.45, petYip: 0.45, petPurr: 0.55, petChirp: 0.5, petHoot: 0.45,
   bossShot: 0.35, thanks: 1.4, scream: 0.9, crawl: 0.8, dodge: 0.6, enemyDie: 0.6, loot: 0.6, hurt: 0.8, slam: 0.9, burst: 0.8, spell: 0.7,
 };
 const buffers = {};

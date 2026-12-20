@@ -99,6 +99,8 @@ export function poll(dt) {
   P.discard = padPressed.x || kp('KeyX') || kp('Delete');
   // lock / unlock a bag item (inventory, altar Sacrifice tab): locked items can't be sacrificed or dropped (ADR 0028)
   P.lockItem = padPressed.y || kp('KeyR');
+  // inventory: hand the focused item to the companion, who carries it to town (js/companion.js errand)
+  P.givePet = padPressed.rt || kp('KeyG');
 
   // menu navigation with auto-repeat (dpad, stick, arrows, WASD)
   const up = padHeld.up || my < -0.6 || k('ArrowUp') || k('KeyW');

@@ -1,0 +1,204 @@
+{
+  "name": "companion_wolf",
+  "comment": "The Hunter's wolf companion (js/companion.js). Quadruped rig (rig_q.sh) with the companion clips (sit, lie, tilt, wag, bow, stretch, howl). Landmarks in metres after normalisation: height 1.0 (ears), feet on z=0, facing -Y, the animal's left = +X.",
+  "source": {
+    "concept": "Higgsfield seedream_5_5 job 3406cad4-fd88-44c4-9bab-8993dc4d3698 (companion_wolf_concept.jpg)",
+    "mesh": "Higgsfield tripo_h3_1_image_to_3d job ef73f184-2c73-42a2-bfd8-08b12c98f01b, face_limit 20000, texture_quality detailed",
+    "cost_credits": 13.5
+  },
+  "import_rotate_z": -66,
+  "height": 1.0,
+  "recentre_x": -0.04,
+  "bones": {
+    "spine": [
+      [
+        0,
+        0.28,
+        0.62
+      ],
+      [
+        0,
+        0.05,
+        0.64
+      ]
+    ],
+    "spine.001": [
+      null,
+      [
+        0,
+        -0.18,
+        0.66
+      ]
+    ],
+    "spine.002": [
+      null,
+      [
+        0,
+        -0.42,
+        0.7
+      ]
+    ],
+    "neck": [
+      null,
+      [
+        0,
+        -0.62,
+        0.84
+      ]
+    ],
+    "head": [
+      null,
+      [
+        0,
+        -0.87,
+        0.71
+      ]
+    ],
+    "jaw": [
+      [
+        0,
+        -0.66,
+        0.73
+      ],
+      [
+        0,
+        -0.84,
+        0.67
+      ]
+    ],
+    "head_top": [
+      [
+        0,
+        -0.68,
+        0.92
+      ],
+      [
+        0,
+        -0.68,
+        1.02
+      ]
+    ],
+    "tail": [
+      [
+        0,
+        0.42,
+        0.68
+      ],
+      [
+        0.01,
+        0.52,
+        0.58
+      ]
+    ],
+    "tail.001": [
+      null,
+      [
+        0.02,
+        0.62,
+        0.46
+      ]
+    ],
+    "tail.002": [
+      null,
+      [
+        0.03,
+        0.72,
+        0.35
+      ]
+    ],
+    "tail.003": [
+      null,
+      [
+        0.04,
+        0.81,
+        0.25
+      ]
+    ],
+    "thigh.L": [
+      [
+        0.12,
+        0.27,
+        0.6
+      ],
+      [
+        0.14,
+        0.18,
+        0.4
+      ]
+    ],
+    "shin.L": [
+      null,
+      [
+        0.155,
+        0.38,
+        0.17
+      ]
+    ],
+    "foot.L": [
+      null,
+      [
+        0.165,
+        0.32,
+        0.04
+      ]
+    ],
+    "toe.L": [
+      null,
+      [
+        0.17,
+        0.23,
+        0.015
+      ]
+    ],
+    "upper_arm.L": [
+      [
+        0.1,
+        -0.4,
+        0.62
+      ],
+      [
+        0.12,
+        -0.3,
+        0.4
+      ]
+    ],
+    "forearm.L": [
+      null,
+      [
+        0.125,
+        -0.33,
+        0.1
+      ]
+    ],
+    "hand.L": [
+      null,
+      [
+        0.13,
+        -0.38,
+        0.04
+      ]
+    ],
+    "f_toe.L": [
+      null,
+      [
+        0.135,
+        -0.46,
+        0.015
+      ]
+    ]
+  },
+  "rigid": [],
+  "voxel": 0.012,
+  "anim": {
+    "stride": 0.5,
+    "duty": 0.4,
+    "lift": 0.1,
+    "crouch": 1.0,
+    "companion": true,
+    "howl": true,
+    "sit": {
+      "bz": -0.37
+    },
+    "lie_z": 0.45
+  }
+}

@@ -147,6 +147,26 @@ point of the mesh (below 0 = through the floor). References: `rigs/rat_cellar.js
 - **Landmarks:** render the raw mesh from four sides, then read joints off a side and a top view with a metre grid, and
   check the paws with z-slices of the mesh (the lowest 10 cm, split by side and front/back, give paw and wrist/hock).
 
+## Companions (wolf, puma, owl)
+
+Decided in `docs/adr/0045-animal-companions.md`. Rig files `rigs/companion_*.json`, same pipeline as the monsters
+(Seedream concept, `tripo_h3_1_image_to_3d`, about 13.5 credits each). The three-quarter concepts came out of Tripo
+standing diagonally: find `import_rotate_z` from the principal axis of the body in a top view (the head is the end
+with the higher top).
+
+- **Wolf and puma:** `rig_q.sh`, plus `"companion": true` in `anim`, which adds the pet clips in
+  `anims_quadruped.py` (`companion_clips`): `sit` and `lie` (loops), `tilt`, `wag` (loop), `bow` (play bow),
+  `stretch` (with a yawn), and with `"howl": true` / `"groom": true` the wolf's howl and the cat's paw grooming, both
+  from the sitting pose. Sitting needs the hind hocks on the floor: a paw option `low` lets a target sink below its
+  standing height. `anim.sit` (`bz`, `pitch`, `tail`, ...) and `lie_z` tune the poses per animal.
+- **Owl:** `rig_quadruped.py` with `"skeleton": "bird"` builds a small bird armature (`spine` up the body,
+  `spine.001` chest, `head`, `head_top`, `tail`, `upper_arm` > `forearm` > `hand` along each wing's leading edge,
+  `thigh` > `foot`) and keys `anims_bird.py`: `fly` (16-frame flap), `glide`, `idle` (perched), `hop`, `swivel` (the
+  owl's 150° head turn), `tilt`, `preen`, `ruffle`. The mesh has its wings spread; the clips fold them by turning the
+  upper arm down along the flank and **shrinking** forearm and hand (`anim.fold`), which tucks the flight feathers in
+  instead of crumpling them through the body. A large `limb_radius` keeps the trailing feathers on the wing bones.
+  Run it like `rig_q.sh` does (blender, then `pack.sh`); `preview_quad.py` renders every clip.
+
 ## Heroes (the six player figures)
 
 Decided in `docs/adr/0016-rigged-heroes.md`. Reference: `rigs/hero_warrior.json`.
