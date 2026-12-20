@@ -1103,7 +1103,7 @@ window.__dbg = {
   // jump the music to a few seconds before its loop seam, to hear the crossfade
   seam: (sec = 6) => nearSeam(sec),
   luck: (dry) => { if (dry !== undefined) { G.run.luck ??= { dry: 0, forged: 0 }; G.run.luck.dry = dry; } return luckState(); },
-  legendary: (t = 2) => { const it = makeLegendaryGem(G.deepest || 1, t); bagAdd(G.player.bag, it, 999); renderInventory(); return it; },
+  legendary: (t = 3) => { const it = makeLegendaryGem(G.deepest || 1, t); bagAdd(G.player.bag, it, 999); renderInventory(); return it; },
   renderInventory,
 };
 

@@ -20,7 +20,7 @@
 import { G } from './state.js';
 import {
   BIOMES, ENEMIES, SKINS, PATHS, HEROES, HERO_ORDER, LEVEL_CHOICES, WEAPONS, SLOT_KINDS, GEMS, GEM_TIERS, DIFFICULTIES, RUN,
-  MAX_CHAR_LEVEL, MAX_LEVEL, XP_TABLE, LOOT_CAP, PLAYER, SCHOOL_NAME, MAX_GEM_TIER, makeWeapon, makeArmor, nextId, legendaryName,
+  MAX_CHAR_LEVEL, MAX_LEVEL, XP_TABLE, LOOT_CAP, PLAYER, SCHOOL_NAME, MAX_GEM_TIER, makeWeapon, makeArmor, nextId, legendaryName, pairOrder,
   threat, enemyHpMul, enemyDmgMul, TRAP,
 } from './data.js';
 import { W, H, T, buildLevel, computeFlow, freeAt, lineClear } from './dungeon.js';
@@ -158,7 +158,8 @@ function makeGemItem(g) {
   if (!g || !GEMS[g.c]) return null;
   const t = clampN(g.t, 1, MAX_GEM_TIER, 1) | 0;
   if (g.c2 && GEMS[g.c2] && g.c2 !== g.c) {
-    const gm = { id: nextId(), kind: 'gem', gem: g.c, gem2: g.c2, legendary: true, t, il: 1 };
+    const [gem, gem2] = pairOrder(g.c, g.c2); // ADR 0049: the earlier colour comes first
+    const gm = { id: nextId(), kind: 'gem', gem, gem2, legendary: true, t, il: 1 };
     gm.name = legendaryName(gm); return gm;
   }
   return { id: nextId(), kind: 'gem', gem: g.c, t, il: 1, name: `${GEM_TIERS[t - 1]} ${GEMS[g.c].name}` };

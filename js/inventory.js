@@ -2,8 +2,8 @@
 // items outside the chosen category, spatial d-pad navigation
 // and context-sensitive button hints.
 import { G } from './state.js';
-import { GEMS, PATHS, PLAYER, GEM_NUMERALS, GEM_TIERS, WEAPONS, isWeapon, canEquip, gemPower, gemScore, gemEffect, gemName, gemSwapDelta, LEGENDARY, RUN, XP_TABLE, MAX_CHAR_LEVEL, slotOf, isPassive, isRanged, gemValue, gemUseful, gemParts, deadStat, stackCount, takeOneGem, TOWN, refineCost, gearCount, gemKind, canFuse } from './data.js';
-import { syncGemLocks, pouchRows, pouchTiers, stackAt, cellKeyOf, cellLocked, rowLocked, toggleCellLock, toggleRowLock, kindName, cellName, ghostGem, isLegendaryKind } from './pouch.js';
+import { GEMS, PATHS, PLAYER, GEM_NUMERALS, GEM_TIERS, WEAPONS, isWeapon, canEquip, gemPower, gemScore, gemEffect, gemName, gemSwapDelta, LEGENDARY, RUN, XP_TABLE, MAX_CHAR_LEVEL, slotOf, isPassive, isRanged, gemValue, gemUseful, gemParts, deadStat, stackCount, takeOneGem, TOWN, refineCost, gearCount, gemKind, canFuse, DIFFICULTIES } from './data.js';
+import { syncGemLocks, LEGENDARY_KINDS, kindColours, pouchRows, pouchTiers, stackAt, cellKeyOf, cellLocked, rowLocked, toggleCellLock, toggleRowLock, kindName, cellName, ghostGem, isLegendaryKind, POUCH_PAGES, pageOf, pageTopTier, cellUnavailable } from './pouch.js';
 import { computeStats, spellDamage, weaponDamage, weaponSpeed, dropItem } from './entities.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
@@ -99,7 +99,11 @@ export function socketSwapLines(s, cur, next) {
 const gemStyle = (g) => `--c:${GEMS[g.gem].css};--c2:${GEMS[g.gem2 ?? g.gem].css}`;
 const dps = (it) => it.dmg * (WEAPONS[it.kind]?.spd ?? 1);
 const XP_NEXT = (p) => XP_TABLE[p.lvl];
-const S = { filter: 0, focus: 'slot:armor', mode: 'browse', pending: null };
+const S = { filter: 0, focus: 'slot:armor', mode: 'browse', pending: null, page: 'normal' };
+const PAGE_NAME = { normal: 'Gems', legendary: 'Legendary' };
+// the legendary pairing whose tiers the strip under the pyramid shows (ADR 0049)
+S.pair = null;
+const pairNow = () => S.pair || LEGENDARY_KINDS.find((k) => pouchTiers('legendary').some((t) => stackAt(k, t))) || LEGENDARY_KINDS[0];
 
 const eq = () => G.player.eq;
 const offPath = (it) => ((it.kind === 'ring' || it.kind === 'amulet') && it.school !== G.player.path) || !canEquip(it, G.player.path);
@@ -218,10 +222,27 @@ export function closeInventory() { G.mode = 'play'; $('inv').classList.remove('s
 // The whole bag is always shown; the filter only greys out (and locks) items outside its category.
 const matchingBag = () => gearBag().filter(FILTERS[S.filter].test);
 // the pouch cell to start on: the first stack the hero owns, else the first cell
-function firstPouchKey() {
-  const st = pouchRows().flatMap((k) => pouchTiers().map((t) => stackAt(k, t))).find(Boolean);
-  return st ? cellKeyOf(st) : `gem:${pouchRows()[0]}:1`;
+function firstPouchKey(page = S.page) {
+  if (page === 'legendary') return `gempair:${pairNow()}`;
+  const st = pouchRows(page).flatMap((k) => pouchTiers(page).map((t) => stackAt(k, t))).find(Boolean);
+  return st ? cellKeyOf(st) : `gem:${pouchRows(page)[0]}:${pouchTiers(page)[0]}`;
 }
+// flip the pouch page (D-pad / arrow keys left-right, or a click on a page tab); the focus keeps its tier column
+// and, on the same row number where the new page has one, its row
+function flipPage(dir, to) {
+  const page = to ?? POUCH_PAGES[(POUCH_PAGES.indexOf(S.page) + dir + POUCH_PAGES.length) % POUCH_PAGES.length];
+  if (page === S.page) return;
+  const m = /^gem:([^:]+):(\d+)$/.exec(S.focus);
+  S.page = page;
+  if (page === 'legendary') S.focus = `gempair:${pairNow()}`;
+  else {
+    // back on the Gems page: the pair's first colour, same tier column if there is one
+    const kind = /^gem(?:pair)?:([^:]+)/.exec(S.focus)?.[1], c = kind ? kindColours(kind)[0] : GEM_COLOURS_FIRST();
+    S.focus = `gem:${c}:${m ? +m[2] : 1}`;
+  }
+  sfx('menu'); renderInventory();
+}
+const GEM_COLOURS_FIRST = () => pouchRows('normal')[0];
 // after a filter change: keep the focused item if it still matches, else jump to the first match
 function refocusBag() {
   if (inPouch()) { if (!S.focus.startsWith('gem')) S.focus = firstPouchKey(); return; }
@@ -295,7 +316,11 @@ export function renderInventory() {
   // or, on the Gems tab, the sorted gem pouch
   const test = FILTERS[S.filter].test, ups = bagUpgrades(), gear = gearBag();
   $('bagGrid').hidden = inPouch(); $('gemGrid').hidden = !inPouch();
-  if (inPouch()) renderPouch(ups);
+  if (inPouch()) {
+    const fk = /^gem(?:row|pair)?:([^:]+)/.exec(S.focus)?.[1];
+    if (fk) { S.page = pageOf(fk); if (isLegendaryKind(fk)) S.pair = fk; }
+    if (S.page === 'legendary') renderPyramid(ups); else renderPouch(ups);
+  }
   let cells = '';
   for (let i = 0; i < PLAYER.bagSize && !inPouch(); i++) {
     const it = gear[i];
@@ -309,7 +334,8 @@ export function renderInventory() {
   }
   if (!inPouch()) $('bagGrid').innerHTML = cells;
   $('bagTitle').textContent = inPouch() ? 'Gem pouch' : 'Bag';
-  $('bagCount2').textContent = inPouch() ? 'no limit' : `${gear.length}/${PLAYER.bagSize}`;
+  if (inPouch()) $('bagCount2').innerHTML = `<span class="ppages">${glyph('pageL')}${POUCH_PAGES.map((pg) => `<span class="ppage ${pg === S.page ? 'on' : ''}" data-page="${pg}">${PAGE_NAME[pg]}</span>`).join('')}${glyph('pageR')}</span>`;
+  else $('bagCount2').textContent = `${gear.length}/${PLAYER.bagSize}`;
 
   // stats
   const dr = Math.round(s.armor / (s.armor + 60) * 100);
@@ -331,25 +357,56 @@ export function renderInventory() {
   updateBagBadge();
 }
 
-// The gem pouch (ADR 0031): one row per gem kind (the five colours always, then each legendary pairing owned
-// or locked), one column per tier. A cell holds that kind's one stack; 3+ that Mother Wenna can fuse right now
+// The gem pouch (ADR 0031, fixed pages ADR 0049): one row per gem kind, one column per tier (always I-VI; tiers
+// the difficulty can't produce yet are greyed). Page 'normal' = the five colours, 'legendary' = all ten pairings. A cell holds that kind's one stack; 3+ that Mother Wenna can fuse right now
 // get a golden frame. Row heads lock a whole colour; empty cells can be locked before the first such gem drops.
 function renderPouch(ups) {
-  const tiers = pouchTiers(), lockI = '<i class="lockb" title="Locked: never sacrificed or dropped">🔒</i>';
-  let h = `<div class="ph"></div>${tiers.map((t) => `<div class="ph">${GEM_NUMERALS[t - 1]}</div>`).join('')}`;
-  for (const gk of pouchRows()) {
+  const tiers = pouchTiers(S.page), top = pageTopTier(S.page), lockI = '<i class="lockb" title="Locked: never sacrificed or dropped">🔒</i>';
+  let h = `<div class="ph"></div>${tiers.map((t) => `<div class="ph ${t > top ? 'na' : ''}">${GEM_NUMERALS[t - 1]}</div>`).join('')}`;
+  for (const gk of pouchRows(S.page)) {
     const g0 = ghostGem(gk, 1);
     h += `<div class="prow ${rowLocked(gk) ? 'locked' : ''} ${isLegendaryKind(gk) ? 'leg' : ''}" data-key="gemrow:${gk}"><span class="sock mini full ${g0.gem2 ? 'leg' : ''}" style="${gemStyle(g0)}"></span><span>${esc(kindName(gk))}</span>${rowLocked(gk) ? '<i>🔒</i>' : ''}</div>`;
     for (const t of tiers) {
       const st = stackAt(gk, t), lk = cellLocked(gk, t) ? lockI : '';
-      if (!st) { h += `<div class="cell pc none ${lk ? 'locked' : ''}" data-key="gem:${gk}:${t}">${icon(ghostGem(gk, t))}${lk}</div>`; continue; }
+      if (!st) { h += `<div class="cell pc none ${cellUnavailable(gk, t) ? 'na' : ''} ${lk ? 'locked' : ''}" data-key="gem:${gk}:${t}">${icon(ghostGem(gk, t))}${lk}</div>`; continue; }
       const up = ups.has(st), n = stackCount(st), fuse = canFuse(st, G.deepest);
       h += `<div class="cell pc ${up ? 'up' : ''} ${fuse ? 'fuse' : ''} ${st.locked ? 'locked' : ''}" data-key="gem:${gk}:${t}" title="${esc(st.name)}">${icon(st)}${n > 1 ? `<i class="cnt">×${n}</i>` : ''}${up ? '<i class="upb">▲</i>' : ''}${lk}</div>`;
     }
   }
   const el = $('gemGrid');
+  el.classList.remove('legp');
   el.style.setProperty('--tiers', tiers.length);
   el.innerHTML = h;
+}
+
+// The Legendary page (ADR 0049, Chris' pick "pyramid"): a triangle of colour x colour, one field per pairing
+// (4 + 3 + 2 + 1 = 10) with its count and top tier; under it a strip with the tiers III-VI of the selected pair.
+// Moving onto a field selects that pair; Y on a field locks the whole pair, on a tier cell just that cell.
+function renderPyramid(ups) {
+  const cols = pouchRows('normal'), tiers = pouchTiers('legendary'), top = pageTopTier('legendary'), sel = pairNow();
+  const lockI = '<i class="lockb" title="Locked: never sacrificed or dropped">🔒</i>';
+  let h = `<div class="pyr" style="--n:${cols.length - 1}"><div></div>${cols.slice(1).map((c) => `<div class="pyh">${esc(GEMS[c].name)}</div>`).join('')}`;
+  for (let a = 0; a < cols.length - 1; a++) {
+    h += `<div class="pyh row">${esc(GEMS[cols[a]].name)}</div>`;
+    for (let b = 1; b < cols.length; b++) {
+      if (b <= a) { h += '<div></div>'; continue; }
+      const kind = [cols[a], cols[b]].sort().join('+'), sts = tiers.map((t) => stackAt(kind, t)).filter(Boolean);
+      const n = sts.reduce((x, st) => x + stackCount(st), 0), hi = sts.length ? Math.max(...sts.map((st) => st.t)) : 0;
+      const up = sts.some((st) => ups.has(st)), lk = rowLocked(kind);
+      h += `<div class="cell pf ${n ? '' : 'none'} ${kind === sel ? 'sel' : ''} ${up ? 'up' : ''} ${lk ? 'locked' : ''}" data-key="gempair:${kind}" title="Legendary ${esc(kindName(kind))}">${icon(ghostGem(kind, hi || tiers[0]))}<small>${n ? `×${n} · ${GEM_NUMERALS[hi - 1]}` : '–'}</small>${up ? '<i class="upb">▲</i>' : ''}${lk ? lockI : ''}</div>`;
+    }
+  }
+  h += `</div><div class="pstrip"><div class="pyname">${icon(ghostGem(sel, tiers[0]))} Legendary ${esc(kindName(sel))}</div><div class="pst" style="--tiers:${tiers.length}">`;
+  h += tiers.map((t) => `<div class="ph ${t > top ? 'na' : ''}">${GEM_NUMERALS[t - 1]}</div>`).join('');
+  for (const t of tiers) {
+    const st = stackAt(sel, t), lk = cellLocked(sel, t) ? lockI : '';
+    if (!st) { h += `<div class="cell pc none ${cellUnavailable(sel, t) ? 'na' : ''} ${lk ? 'locked' : ''}" data-key="gem:${sel}:${t}">${icon(ghostGem(sel, t))}${lk}</div>`; continue; }
+    const up = ups.has(st), n = stackCount(st), fuse = canFuse(st, G.deepest);
+    h += `<div class="cell pc ${up ? 'up' : ''} ${fuse ? 'fuse' : ''} ${st.locked ? 'locked' : ''}" data-key="gem:${sel}:${t}" title="${esc(st.name)}">${icon(st)}${n > 1 ? `<i class="cnt">×${n}</i>` : ''}${up ? '<i class="upb">▲</i>' : ''}${lk}</div>`;
+  }
+  const el = $('gemGrid');
+  el.classList.add('legp');
+  el.innerHTML = h + '</div></div>';
 }
 
 function ensureFocus() {
@@ -373,6 +430,7 @@ function focusedThing() {
     return item ? { kind: 'bag', item, cell: { gk, t: +t } } : { kind: 'gemcell', cell: { gk, t: +t } };
   }
   if (k.startsWith('gemrow:')) return { kind: 'gemrow', gk: k.slice(7) };
+  if (k.startsWith('gempair:')) return { kind: 'gemrow', gk: k.slice(8), pair: true };
   return { kind: 'empty' };
 }
 
@@ -451,12 +509,15 @@ function renderDetail() {
   } else if (f.kind === 'bag' && f.item) html = describe(f.item, false) + (f.item.locked ? `<div class="lockline">🔒 Locked: it can't be sacrificed or dropped${f.item.kind === 'gem' ? `, but you can still socket and fuse it${rowLocked(gemKind(f.item)) ? `. Every ${kindName(gemKind(f.item))} is locked` : ''}` : ''}.</div>` : '');
   else if (f.kind === 'gemcell') {
     const { gk, t } = f.cell, lk = cellLocked(gk, t);
-    html = `<h4>${esc(cellName(gk, t))} <small>none yet</small></h4><div class="muted">${f.cell.t > 1 ? `Find one, or have Mother Wenna fuse three of tier ${GEM_NUMERALS[t - 2]}.` : 'Gems drop from enemies and chests, Corvin sells them for dust.'}</div>` +
+    const how = cellUnavailable(gk, t) ? `Not on ${RUN.diff.name}: tier ${GEM_NUMERALS[t - 1]} comes from ${DIFFICULTIES.find((d) => pageTopTier(pageOf(gk), d) >= t)?.name ?? 'a harder difficulty'} on.`
+      : isLegendaryKind(gk) ? (t > LEGENDARY.min ? `Mother Wenna refines a legendary of tier ${GEM_NUMERALS[t - 2]} up to this one, for dust.` : 'Legendary gems come from the Altar of Chance.')
+      : t > 1 ? `Find one, or have Mother Wenna fuse three of tier ${GEM_NUMERALS[t - 2]}.` : 'Gems drop from enemies and chests, Corvin sells them for dust.';
+    html = `<h4>${esc(cellName(gk, t))} <small>none yet</small></h4><div class="muted">${how}</div>` +
       (lk ? `<div class="lockline">🔒 Locked in advance: every ${esc(cellName(gk, t))} you find arrives locked.</div>` : `<div class="muted">Lock it now and every one you find arrives locked.</div>`);
   } else if (f.kind === 'gemrow') {
     const n = G.player.bag.reduce((a, it) => a + (it.kind === 'gem' && gemKind(it) === f.gk ? stackCount(it) : 0), 0);
     html = `<h4>${esc(isLegendaryKind(f.gk) ? `Legendary ${kindName(f.gk)}` : kindName(f.gk))} <small>${n} in the pouch</small></h4>` +
-      (rowLocked(f.gk) ? `<div class="lockline">🔒 The whole colour is locked: every tier, also gems you don't have yet.</div>` : '<div class="muted">Lock the whole colour: every tier, also gems you don\'t have yet, stays safe from sacrifice.</div>');
+      (rowLocked(f.gk) ? `<div class="lockline">🔒 The whole ${isLegendaryKind(f.gk) ? 'pair' : 'colour'} is locked: every tier, also gems you don't have yet.</div>` : `<div class="muted">Lock the whole ${isLegendaryKind(f.gk) ? 'pair' : 'colour'}: every tier, also gems you don't have yet, stays safe from sacrifice.</div>`);
   }
   else if (f.kind === 'slot') html = f.item ? describe(f.item, true) : `<h4>${f.slot.startsWith('ring') ? 'Ring' : 'Amulet'} slot</h4><div class="muted">Empty — press the button below to see what fits.</div>`;
   else if (f.kind === 'sock') {
@@ -478,20 +539,25 @@ function renderHints() {
       if (!it.locked) H.push(['discard', 'Drop on floor']);
       H.push(['lockItem', it.locked ? 'Unlock' : 'Lock']);
     } else if (f.kind === 'gemcell') H.push(['lockItem', cellLocked(f.cell.gk, f.cell.t) ? 'Unlock' : 'Lock in advance']);
-    else if (f.kind === 'gemrow') H.push(['lockItem', rowLocked(f.gk) ? 'Unlock colour' : 'Lock colour']);
+    else if (f.kind === 'gemrow') {
+      const what = isLegendaryKind(f.gk) ? 'pair' : 'colour';
+      if (f.pair) H.push(['confirm', 'Tiers']);
+      H.push(['lockItem', rowLocked(f.gk) ? `Unlock ${what}` : `Lock ${what}`]);
+    }
     else if (f.kind === 'slot') {
       H.push(['confirm', 'Show items for this slot']);
       if (f.item && (f.slot.startsWith('ring') || f.slot === 'amulet')) H.push(['discard', 'Take off']);
     }
+    if (inPouch()) H.push(['pages', S.page === 'normal' ? 'Legendary' : 'Gems']);
     H.push(['tabs', 'Filter'], ['back', 'Close']);
   }
-  $('invHints').innerHTML = H.map(([g, t]) => `<span>${g === 'nav' ? glyph('nav') : g === 'tabs' ? glyph('tabL') + glyph('tabR') : glyph(g)} ${t}</span>`).join('');
+  $('invHints').innerHTML = H.map(([g, t]) => `<span>${g === 'nav' ? glyph('nav') : g === 'tabs' ? glyph('tabL') + glyph('tabR') : g === 'pages' ? glyph('pageL') + glyph('pageR') : glyph(g)} ${t}</span>`).join('');
 }
 
 // ---------------------------------------------------------------- navigation
 function navigable() {
   if (S.mode === 'socket') return [...document.querySelectorAll('#inv [data-key^="sock:"]')];
-  return [...document.querySelectorAll('#inv [data-key^="slot:"], #inv [data-key^="bag:"], #inv [data-key^="empty:"], #inv [data-key^="gem:"], #inv [data-key^="gemrow:"]')];
+  return [...document.querySelectorAll('#inv [data-key^="slot:"], #inv [data-key^="bag:"], #inv [data-key^="empty:"], #inv [data-key^="gem:"], #inv [data-key^="gemrow:"], #inv [data-key^="gempair:"]')];
 }
 const center = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
 function moveFocus(dx, dy) {
@@ -611,6 +677,11 @@ function confirmAction() {
     return;
   }
   if (f.kind === 'bag' && f.item) useBagItem(f.item);
+  else if (f.kind === 'gemrow' && f.pair) {
+    // A on a pyramid field: down into its tier strip, onto the lowest tier the hero owns
+    const ts = pouchTiers('legendary'), t = ts.find((x) => stackAt(f.gk, x)) ?? ts[0];
+    S.focus = `gem:${f.gk}:${t}`; sfx('menu'); renderInventory();
+  }
   else if (f.kind === 'gemrow') lockFocused();
   else if (f.kind === 'slot') {
     if (inPouch()) S.filter = 0;
@@ -641,8 +712,13 @@ function discardAction() {
 export function handleInventoryInput() {
   if (In.nav.up) moveFocus(0, -1);
   if (In.nav.down) moveFocus(0, 1);
-  if (In.nav.left) moveFocus(-1, 0);
-  if (In.nav.right) moveFocus(1, 0);
+  // in the gem pouch, the D-pad / arrow keys left-right flip the page instead; the stick and A/D still move
+  const flips = inPouch() && S.mode === 'browse' && S.focus.startsWith('gem');
+  if (flips && (In.pressed.pageL || In.pressed.pageR)) flipPage(In.pressed.pageR ? 1 : -1);
+  else if (!(flips && In.navHard)) {
+    if (In.nav.left) moveFocus(-1, 0);
+    if (In.nav.right) moveFocus(1, 0);
+  }
   if (S.mode !== 'browse') {
     if (In.pressed.confirm) confirmAction();
     else if (In.pressed.back || In.pressed.inv) { S.mode = 'browse'; S.focus = S.pending.kind === 'gem' ? cellKeyOf(S.pending) : `bag:${S.pending.id}`; S.pending = null; sfx('menu'); renderInventory(); }
@@ -663,6 +739,8 @@ addEventListener('click', (ev) => {
   if (G.mode !== 'inv') return;
   const hint = ev.target.closest('#invHints span');
   if (hint && /Lock|Unlock/.test(hint.textContent)) { lockFocused(); return; }
+  const pg = ev.target.closest('.ppage');
+  if (pg) { flipPage(0, pg.dataset.page); return; }
   const flt = ev.target.closest('.flt');
   if (flt) { S.filter = +flt.dataset.f; refocusBag(); sfx('menu'); renderInventory(); return; }
   const el = ev.target.closest('#inv [data-key]');

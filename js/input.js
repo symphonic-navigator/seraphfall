@@ -99,6 +99,9 @@ export function poll(dt) {
   P.discard = padPressed.x || kp('KeyX') || kp('Delete');
   // lock / unlock a bag item (inventory, altar Sacrifice tab): locked items can't be sacrificed or dropped (ADR 0028)
   P.lockItem = padPressed.y || kp('KeyR');
+  // flip pages (gem pouch, ADR 0049): D-pad left/right or the arrow keys, no auto-repeat
+  P.pageL = padPressed.left || kp('ArrowLeft');
+  P.pageR = padPressed.right || kp('ArrowRight');
 
   // menu navigation with auto-repeat (dpad, stick, arrows, WASD)
   const up = padHeld.up || my < -0.6 || k('ArrowUp') || k('KeyW');
@@ -107,6 +110,8 @@ export function poll(dt) {
   const right = padHeld.right || mx > 0.6 || k('ArrowRight') || k('KeyD');
   const dir = up ? 'up' : down ? 'down' : left ? 'left' : right ? 'right' : null;
   In.nav.up = In.nav.down = In.nav.left = In.nav.right = false;
+  // did this left/right come from the D-pad or the arrow keys (the gem pouch uses those to flip pages)?
+  In.navHard = (dir === 'left' && (padHeld.left || k('ArrowLeft'))) || (dir === 'right' && (padHeld.right || k('ArrowRight')));
   if (dir) {
     if (navRepeat.dir !== dir) { navRepeat.dir = dir; navRepeat.t = 0.38; In.nav[dir] = true; }
     else { navRepeat.t -= dt; if (navRepeat.t <= 0) { navRepeat.t = 0.11; In.nav[dir] = true; } }

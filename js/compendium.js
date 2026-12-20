@@ -123,7 +123,7 @@ const CHAPTERS = [
         row('Off-path loot', 'Items of other paths still drop; sacrifice them at the altar for dust.'),
       ])}
       <p>The inventory filter greys out what you cannot use. Only the best gear upgrade per slot type is marked; every gem counts as an upgrade until all your sockets hold stronger gems. Gem effects your path never uses don't count (see Gems).</p>
-      <p><b>Gem pouch:</b> gems don't take bag places. The Gems tab is a sorted grid with no limit: a row per colour (and one per legendary pairing you own), a column per tier. A golden frame marks three or more that Mother Wenna can fuse right now.</p>
+      <p><b>Gem pouch:</b> gems don't take bag places. The Gems tab is a fixed grid with no limit and two pages, flipped with ${g('pageL')}${g('pageR')}: <b>Gems</b> (a row per colour) and <b>Legendary</b> (a pyramid of all ten pairings, owned or not; the strip below it shows the tiers of the pair you pick). Gems show tiers I–VI, legendaries III–VI; tiers this difficulty can't give you yet are greyed. A golden frame marks three or more that Mother Wenna can fuse right now.</p>
       <p><b>Locking:</b> ${g('lockItem')} locks or unlocks a bag item (🔒). Locked items are never sacrificed, not even by "mark everything", and can't be dropped; locked gems can still be socketed, fused and refined. In the gem pouch a lock belongs to the cell: lock an empty cell and every such gem you find arrives locked; lock a colour's name to lock that colour at every tier.</p>`;
   } },
 
@@ -208,7 +208,7 @@ const CHAPTERS = [
       ])}
       <h4>Stakes</h4>${table(st)}
       <h4>Refining legendary gems</h4>
-      <p>Corvin's gamble grants legendary gems at a tier set by your deepest depth: ${LEGENDARY.tierAt.map(([d, t], i, a) => `${GEM_TIERS[t - 1]} ${i === 0 ? `up to depth ${d}` : d === Infinity ? `beyond depth ${a[i - 1][0]}` : `up to depth ${d}`}`).join(', ')}; on ${DIFFICULTIES.filter((d) => d.legendaryMin > 1).map((d) => `${d.name} at least ${GEM_TIERS[d.legendaryMin - 1]}`).join(', on ')}. Refining with Mother Wenna is the only way up from there, an investment you save for. Seraphic is the top on Normal; ${GEM_TIERS[4]} unlocks from depth 3 of Nightmare, ${GEM_TIERS[5]} from depth 3 of Judgement.</p>
+      <p>Corvin's gamble grants legendary gems at ${GEM_TIERS[LEGENDARY.min - 1]} or better, never lower; on ${DIFFICULTIES.filter((d) => d.legendaryMin > 1).map((d) => `${d.name} at least ${GEM_TIERS[d.legendaryMin - 1]}`).join(', on ')}. Refining with Mother Wenna is the only way up from there, an investment you save for. Seraphic is the top on Normal; ${GEM_TIERS[4]} unlocks from depth 3 of Nightmare, ${GEM_TIERS[5]} from depth 3 of Judgement.</p>
       ${table(GEM_TIERS.slice(1).map((n, i) => row(`${GEM_TIERS[i]} → ${n}`, `${LEGENDARY.refine[i + 1]} dust`)).concat([row(`Chipped → Seraphic`, `${LEGENDARY.refine.slice(0, 4).reduce((a, b) => a + b, 0)} dust in all`)]))}`;
   } },
 
