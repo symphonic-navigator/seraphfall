@@ -215,9 +215,14 @@ export const MAX_CHAR_LEVEL = 8;
 // A thorough hero (all elites slain) faces a stronger Archon, who drops one extra relic rolled like loot
 // from `relicDepth` of the next tier. On Judgement, a thorough win ends in the Apotheosis.
 export const THOROUGH = { bossHp: 1.25, bossDmg: 1.15, relicDepth: 2 };
-// TODO(Chris): the Archon's last whisper after a thorough Judgement win. Chris is writing this line;
-// until then the game shows this placeholder instead of "Thank you".
-export const ARCHON_LAST_WORDS = '[placeholder: the Archon’s last whisper, still to be written]';
+// The Archon's last whisper after a thorough win (Chris, 2026-12-20). Only heroes who left no named elite
+// alive hear it. On Normal and Nightmare it follows the "Thank you"; on Judgement it replaces it and the
+// Apotheosis follows. The Judgement line bridges Seraphfall to Chris' Firsavaai mythos: keep it verbatim.
+export const ARCHON_LAST_WORDS = {
+  default: 'There is so much more.',
+  judgement: 'The symmetry broken... mis... under... stood.',
+};
+export const archonLastWords = (tierId) => ARCHON_LAST_WORDS[tierId] ?? ARCHON_LAST_WORDS.default;
 // One small choice per level-up. Blade gets armor where the others get mana.
 export const LEVEL_CHOICES = {
   sword: [

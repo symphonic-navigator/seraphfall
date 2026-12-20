@@ -4,7 +4,7 @@ import { G } from './state.js';
 import {
   rand, randi, pick, clamp, ENEMIES, SKINS, SKIN_TUNE, rollEnemyType, enemyHpMul, enemyDmgMul, PLAYER, PATHS, GEMS,
   GEM_SPEC, makeWeapon, makeArmor, makeJewel, rollLoot, scaleFor, ITEM_COLOR, biomeFor, foeBiomeFor, MAX_LEVEL, RUN, lootLevel, gemPower, gemParts,
-  WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, ARCHON_LAST_WORDS, relicLevel, DIFFICULTIES, bowSlot, isPassive, isRanged, threat, bagAdd, gearCount,
+  WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, archonLastWords, relicLevel, DIFFICULTIES, bowSlot, isPassive, isRanged, threat, bagAdd, gearCount,
 } from './data.js';
 import { moveCircle, walkable, passable, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, tileAt, W, H, T } from './dungeon.js';
 import { LAVA } from './lava.js';
@@ -1995,8 +1995,13 @@ export function updateBoss(dt) {
       duckMusic(6);
       // the last tier, won thoroughly: a different whisper, and the Apotheosis
       b.apotheosis = b.thorough && !DIFFICULTIES[RUN.tier + 1];
-      if (b.apotheosis) setTimeout(() => showBanner('…', ARCHON_LAST_WORDS), 900);
-      else { setTimeout(() => sfx('thanks'), 900); toast('…', 'boss'); }
+      const whisper = archonLastWords(DIFFICULTIES[RUN.tier]?.id);
+      if (b.apotheosis) setTimeout(() => showBanner('…', whisper), 900);
+      else {
+        setTimeout(() => sfx('thanks'), 900); toast('…', 'boss');
+        // a thorough hero hears one more line after the thanks
+        if (b.thorough) setTimeout(() => showBanner('…', whisper), 2600);
+      }
       if (b.thorough) dropRelic(b);
     }
     if (b.apotheosis) updateApotheosis(b, dt);
