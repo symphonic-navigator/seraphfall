@@ -13,7 +13,7 @@ import { tickFlow } from './flow.js';
 import { updateBranches } from './branches.js';
 import { updateBreakables, registerBreakable } from './breakables.js';
 import { updateTraps } from './trap.js';
-import { updateElites, makeElite } from './elites.js';
+import { updateElites, makeElite, dropPlate } from './elites.js';
 import { loadAssets } from './assets.js';
 import { loadRigs, RIGGED_SKINS } from './rigged.js';
 import { loadArchonParts } from './archon.js';
@@ -594,7 +594,7 @@ function arriveFromBelow() {
     for (let i = G.enemies.length - 1; i >= 0; i--) {
       const e = G.enemies[i];
       if (e.room !== r.id || e.isBoss) continue;
-      e.dead = true; G.levelGroup.remove(e.model.group); if (e.bar) G.levelGroup.remove(e.bar);
+      e.dead = true; G.levelGroup.remove(e.model.group); if (e.bar) G.levelGroup.remove(e.bar); dropPlate(e);
       G.enemies.splice(i, 1);
     }
     r.enemies = []; r.cleared = true; r.visited = true;

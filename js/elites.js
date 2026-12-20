@@ -158,7 +158,7 @@ export function updateElites(dt) {
   if (!p || !G.enemies) return;
   for (const e of G.enemies) {
     if (!e.named) continue;
-    if (e.dead) { if (e.plate) { G.levelGroup.remove(e.plate); e.plate.material.dispose(); e.plate.userData.ownTex.dispose(); e.plate = null; } continue; }
+    if (e.dead) { dropPlate(e); continue; }
     const d = Math.hypot(p.pos.x - e.pos.x, p.pos.z - e.pos.z);
     if (e.plate) {
       e.plate.visible = e.active || d < 11;
@@ -202,9 +202,17 @@ export function updateElites(dt) {
   }
 }
 
+// Take a named elite's name plate away. Called the moment it dies or is removed: a rigged corpse leaves
+// G.enemies in the same frame it dies, before updateElites would see it dead, and the plate stayed hanging.
+export function dropPlate(e) {
+  if (!e.plate) return;
+  G.levelGroup.remove(e.plate); e.plate.material.dispose(); e.plate.userData.ownTex.dispose(); e.plate = null;
+}
+
 // Called from killEnemy for named elites.
 export function onEliteDeath(e) {
   const p = G.player;
+  dropPlate(e);
   if (e.affixes?.includes('volatile')) {
     flashRing(e.pos.x, e.pos.z, 2, 0xffd24a, 0.4);
     for (let i = 0; i < 12; i++) {
