@@ -659,7 +659,7 @@ ${list.map((k) => {
 <td><input type="number" step="any" data-km="${k.id}" data-kind="value" value="${+(+v).toFixed(4)}" class="${m > 1 ? 'up' : m < 1 ? 'down' : ''}"></td>
 <td>${m !== 1 ? `<button data-a="knobReset" data-k="${k.id}" title="back to the shipped number">↺</button>` : ''}</td></tr>`;
   }).join('')}</table>
-<p class="muted">power: every hit the path deals · vigor: its max life · dmg, life, mana: the path bonus · cd: cooldown in seconds (lower is faster) · cost: mana. Foes: hp, dmg, speed, cd and windup per role; SCALING is how much life and damage foes gain per threat step.</p>`;
+<p class="muted">power: every hit the path deals · vigor: its max life · dmg, life, mana: the path bonus · cd: cooldown in seconds (lower is faster) · cost: mana. Foes: hp, dmg, speed, cd and windup per role; SCALING is how much life and damage foes gain per threat step, and SCALING.move the base move speed of hero and foes.</p>`;
 }
 
 // ---- comparing: the bot fights the same situation in several variants, once per seed

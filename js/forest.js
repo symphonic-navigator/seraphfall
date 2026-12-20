@@ -47,11 +47,12 @@ export function shapeOrganicRoom(r, grid, roomId, W, FLOOR, amp = FOREST.roomNoi
   }
 }
 
-/** Extra tiles around a corridor step so paths meander in width like animal trails. */
-export function wobbleOffsets(x, y) {
+/** Extra tiles around a corridor step so paths meander in width like animal trails.
+ *  `lo`/`hi` are the corridor's outermost tile offsets from its centre line (dungeon.js corridorSpan). */
+export function wobbleOffsets(x, y, lo = 0, hi = 1) {
   if (Math.random() > FOREST.corridorWobble) return null;
   const s = Math.sin(x * 0.37 + y * 0.23) + Math.sin(x * 0.11 - y * 0.29);
-  return s > 0 ? [[-1, 0], [0, -1]] : [[2, 0], [0, 2]];
+  return s > 0 ? [[lo - 1, 0], [0, lo - 1]] : [[hi + 1, 0], [0, hi + 1]];
 }
 
 // ---------------------------------------------------------------- cutaway

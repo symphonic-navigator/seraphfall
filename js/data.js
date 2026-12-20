@@ -194,7 +194,9 @@ export function rollEnemyType(L) {
 
 // enemy life and damage on depth L (read through its threat)
 // slopes in SCALING so the Balancing Lab can tune them (js/tuning.js)
-export const SCALING = { hp: 0.38, dmg: 0.30 };
+// move: base move speed of the hero and of every foe (x1.1 since ADR 0047: halls are ~25 % bigger, so walking
+// them must not get tedious). Dodge rolls, gap closers and projectiles keep their own speeds.
+export const SCALING = { hp: 0.38, dmg: 0.30, move: 1.1 };
 export const enemyHpMul = (L) => 1 + SCALING.hp * (threat(L) - 1);
 // damage slope 0.30 (was 0.24; Chris, 2026-12-19, ADR 0022): with eight levels and the Blade's block the game had
 // become too easy; the game should be relatively hard and keep the player engaged. The Archon is not affected.
