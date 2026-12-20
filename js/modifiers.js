@@ -49,9 +49,9 @@ export const MODIFIERS = {
   hoard: { kind: 'boon', name: 'Treasure Hoard', minL: 1, icon: '◆',
     desc: 'Enemies drop items two and a half times as often.' },
 };
-// Glass Cannon's two multipliers (tunable in experiments, ADR 0037). Chris 2026-12-20: keep the huge damage, but
-// at x1.5 taken the foes stopped mattering, so damage taken is half as much again (x2.25).
-export const GLASS = { dealt: 1.5, taken: 2.25 };
+// Glass Cannon's two multipliers (tunable in experiments, ADR 0037). Chris tried taken x2.25 on 2026-12-20 and
+// went back to x1.5: with the general difficulty raised it was far too punishing.
+export const GLASS = { dealt: 1.5, taken: 1.5 };
 const pctMore = (m) => `${Math.round((m - 1) * 100)}%`;
 // pairs that never roll together
 const CLASH = [['bloodless', 'bloodthirst']];
