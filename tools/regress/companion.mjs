@@ -24,14 +24,17 @@ const browser = await chromium.launch({ args: ['--use-gl=swiftshader'] });
 let fail = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fail++; };
 try {
-  for (const want of ['sword', 'bow', 'magic']) {
+  for (const want of (process.env.PATHS || 'sword,bow,magic').split(',')) {
     const page = await browser.newPage({ viewport: { width: 1100, height: 750 } });
     const errors = [];
-    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('pageerror', (e) => { errors.push(e.message); console.log('pageerror', e.message); });
     await page.goto(url + '?nosave&wisp=off');
     await page.waitForFunction(() => window.__G && window.__dbg, null, { timeout: 60000 });
-    for (let i = 0; i < 2; i++) { await page.keyboard.press('Enter'); await page.waitForTimeout(1500); }
-    await page.waitForFunction(() => window.__G.mode === 'play' && window.__G.player, null, { timeout: 60000 });
+    // press Enter until a run is going (the title screen can still be loading on a slow machine)
+    for (let i = 0; i < 40 && !(await page.evaluate(() => window.__G.mode === 'play' && !!window.__G.player)); i++) {
+      await page.keyboard.press('Enter'); await page.waitForTimeout(1500);
+    }
+    await page.waitForFunction(() => window.__G.mode === 'play' && window.__G.player, null, { timeout: 10000 });
     // swap in a hero of the path under test (createPlayer through the debug hook) and clear the room
     await page.evaluate(async (path) => {
       const G = window.__G, ent = await import('./js/entities.js');
@@ -55,7 +58,7 @@ try {
       const [gx, gz] = spot(3.5, 2);
       ent.spawnPickup('item', gx, gz, gem);
     });
-    const got = await page.waitForFunction(() => window.__G.player.bag.some((it) => it === window.__testGem || (it.kind === 'gem' && it.n > 1 && it.gem === window.__testGem.gem)), null, { timeout: 20000 }).then(() => true, () => false);
+    const got = await page.waitForFunction(() => window.__G.player.bag.some((it) => it === window.__testGem || (it.kind === 'gem' && it.n > 1 && it.gem === window.__testGem.gem)), null, { timeout: 30000 }).then(() => true, () => false);
     const pos = await page.evaluate(() => ({ p: window.__G.player.pos.clone(), pet: window.__dbg.pet() }));
     check(got, `${real}: the pet fetched the gem into the pouch (pet ${pos.pet?.state} at ${pos.pet?.x.toFixed(1)},${pos.pet?.z.toFixed(1)})`);
     // stand still: settle and do tricks
@@ -68,6 +71,35 @@ try {
     }
     console.log(`     ${real} clips seen: ${[...seen].join(', ')}`);
     check([...seen].some((c) => !['idle', 'walk', 'fly', 'glide'].includes(c)), `${real}: settles and does something endearing`);
+    // errand (one button in the inventory): everything that is no upgrade, not locked and not a gem goes to town
+    const er = await page.evaluate(async () => {
+      const G = window.__G, data = await import('./js/data.js'), inv = await import('./js/inventory.js');
+      const off = { sword: 'wand', bow: 'wand', magic: 'axe' }[G.player.path];
+      G.player.bag.push(data.makeWeapon(off, 1), data.makeWeapon(off, 2));
+      window.__want = inv.errandItems();
+      return { dust0: G.run.dust, n: window.__want.length };
+    });
+    await page.keyboard.press('KeyI'); await page.waitForTimeout(700);
+    await page.keyboard.press('KeyG'); await page.waitForTimeout(500);
+    await page.keyboard.press('KeyI');
+    await page.waitForTimeout(1500);
+    const away = await page.evaluate(() => window.__dbg.pet());
+    check(away.state === 'away' && !away.visible, `${real}: the pet sets off for town (${away.state})`);
+    await page.evaluate(() => window.__dbg.petHurry(0.5));
+    // SwiftShader runs game time far slower than the clock: wait on the game, not on the clock
+    await page.waitForFunction(() => window.__dbg.pet().state !== 'away', null, { timeout: 40000 }).catch(() => {});
+    const back = await page.evaluate(() => { const p = window.__G.player; return { pet: window.__dbg.pet(), dust: window.__G.run.dust, stashed: window.__want.every((it) => p.stash.includes(it) && !p.bag.includes(it)) }; });
+    check(er.n >= 2 && back.pet.state !== 'away' && back.pet.visible && back.stashed && back.dust === er.dust0, `${real}: back from town, ${er.n} items wait in the town stash, no dust (stashed ${back.stashed}, dust +${back.dust - er.dust0})`);
+    // a fight: an awake foe next to the hero makes the pet step aside and fade
+    await page.evaluate(() => { const G = window.__G, e = G.enemies[0]; if (e) { e.active = true; e.pos.x = G.player.pos.x + 3; e.pos.z = G.player.pos.z; e.frozenT = 99; } });
+    await page.waitForFunction(() => { const s = window.__dbg.pet(); return s.state === 'shy' && s.alpha < 0.5; }, null, { timeout: 40000 }).catch(() => {});
+    const sh = await page.evaluate(() => window.__dbg.pet());
+    if (shots) await page.screenshot({ path: `${shots}/${real}_shy.png` });
+    check(sh.state === 'shy' && sh.alpha < 0.5, `${real}: keeps out of the fight, see-through (${sh.state}, alpha ${sh.alpha.toFixed(2)})`);
+    await page.evaluate(() => { const e = window.__G.enemies[0]; if (e) { e.active = false; e.pos.x += 200; } });
+    await page.waitForFunction(() => window.__dbg.pet().alpha > 0.95, null, { timeout: 60000 }).catch(() => {});
+    const calm = await page.evaluate(() => window.__dbg.pet());
+    check(calm.state !== 'shy' && calm.alpha > 0.95, `${real}: solid again after the fight (alpha ${calm.alpha.toFixed(2)})`);
     check(errors.length === 0, `${real}: no page errors ${errors.slice(0, 3).join(' | ')}`);
     await page.close();
   }

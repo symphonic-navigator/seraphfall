@@ -8,6 +8,7 @@ import { computeStats, spellDamage, weaponDamage, weaponSpeed, dropItem } from '
 import { In } from './input.js';
 import { sfx } from './audio.js';
 import { toast, glyph } from './ui.js';
+import { petErrand, giveToPet } from './companion.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -483,9 +484,12 @@ function renderHints() {
       H.push(['confirm', 'Show items for this slot']);
       if (f.item && (f.slot.startsWith('ring') || f.slot === 'amulet')) H.push(['discard', 'Take off']);
     }
+    const pe = petErrand();
+    if (pe.ok) { const n = errandItems().length; if (n) H.push(['givePet', `${pe.name}: ${n} to town`]); }
+    else if (pe.why) H.push(['note', pe.why]);
     H.push(['tabs', 'Filter'], ['back', 'Close']);
   }
-  $('invHints').innerHTML = H.map(([g, t]) => `<span>${g === 'nav' ? glyph('nav') : g === 'tabs' ? glyph('tabL') + glyph('tabR') : glyph(g)} ${t}</span>`).join('');
+  $('invHints').innerHTML = H.map(([g, t]) => g === 'note' ? `<span class="muted">${t}</span>` : `<span>${g === 'nav' ? glyph('nav') : g === 'tabs' ? glyph('tabL') + glyph('tabR') : glyph(g)} ${t}</span>`).join('');
 }
 
 // ---------------------------------------------------------------- navigation
@@ -623,6 +627,25 @@ function confirmAction() {
   }
 }
 
+// The companion's errand (js/companion.js, Chris 2026-12-20): one button sends everything in the bag that is not
+// an upgrade, not locked and not a gem to town. It waits at the Altar of Sacrifice; nothing is sold or offered.
+export function errandItems() {
+  const ups = bagUpgrades();
+  return G.player.bag.filter((it) => it.kind !== 'gem' && !it.locked && !ups.has(it));
+}
+function givePetAction() {
+  const p = G.player;
+  if (S.mode !== 'browse') return;
+  const pe = petErrand();
+  if (!pe.ok) { if (pe.why) { toast(pe.why); sfx('nomana'); } return; }
+  const items = errandItems();
+  if (!items.length) { toast('Nothing to send: only upgrades, locked items and gems in the bag'); sfx('nomana'); return; }
+  if (!giveToPet(items)) return;
+  for (const it of items) p.bag.splice(p.bag.indexOf(it), 1);
+  refocusBag();
+  finish(`${pe.name} will carry ${items.length} item${items.length > 1 ? 's' : ''} to town`);
+}
+
 function discardAction() {
   const p = G.player, f = focusedThing();
   if (S.mode !== 'browse') return;
@@ -656,6 +679,7 @@ export function handleInventoryInput() {
   if (In.pressed.confirm) confirmAction();
   else if (In.pressed.discard) discardAction();
   else if (In.pressed.lockItem) lockFocused();
+  else if (In.pressed.givePet) givePetAction();
 }
 
 // mouse: click focuses, clicking the focused element acts
@@ -663,6 +687,7 @@ addEventListener('click', (ev) => {
   if (G.mode !== 'inv') return;
   const hint = ev.target.closest('#invHints span');
   if (hint && /Lock|Unlock/.test(hint.textContent)) { lockFocused(); return; }
+  if (hint && / to town/.test(hint.textContent)) { givePetAction(); return; }
   const flt = ev.target.closest('.flt');
   if (flt) { S.filter = +flt.dataset.f; refocusBag(); sfx('menu'); renderInventory(); return; }
   const el = ev.target.closest('#inv [data-key]');

@@ -48,7 +48,7 @@ export function createPlayer(path, hero = null) {
       armor: makeArmor(1, { roll: 1, name: 'Padded Jerkin' }),
       ring1: makeJewel('ring', 1, path), ring2: null, amulet: null,
     },
-    bag: [],
+    bag: [], stash: [], // stash: items the companion carried to town (js/companion.js), offered at the altar
     hp: 100, mana: 60, stats: null,
     lvl: 1, xp: 0, levelUps: 0, picks: { life: 0, might: 0, armor: 0, mana: 0, roll: 0 },
     atkT: 0, atkDur: 0, combo: 0, comboT: 0, hitDone: true,

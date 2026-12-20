@@ -11,7 +11,7 @@ import { toonC, basicC, GEO, part, spawnParticles } from './gfx.js';
 import { texMat } from './textures.js';
 import { getModel } from './assets.js';
 import { makeRiggedModel, hasRig } from './rigged.js';
-import { GEMS, GEM_TIERS, TOWN, PLAYER, RUN, LEGENDARY, dustValue, rollGambleTier, gemTopFor, fuseDepthFor, makeGem, makeLegendaryGem, rand, bagAdd, stackCount, takeOneGem, canFuse, fusedGem, altarGemCap, fuseCap, legendaryTierFor, refineCost, refineTotal, refinedGem, legendaryName, refineCap, refineUnlock } from './data.js';
+import { GEMS, GEM_TIERS, TOWN, PLAYER, RUN, LEGENDARY, dustValue, rollGambleTier, gemTopFor, fuseDepthFor, makeGem, makeLegendaryGem, rand, bagAdd, stackCount, takeOneGem, canFuse, fusedGem, altarGemCap, fuseCap, legendaryTierFor, refineCost, refineTotal, refinedGem, legendaryName, refineCap, refineUnlock, gearCount } from './data.js';
 import { syncGemLocks } from './pouch.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
@@ -306,7 +306,7 @@ function legendaries() {
 function rows() {
   switch (tabId()) {
     case 'chance': return TOWN.stakes;
-    case 'sacrifice': return [{ all: true }, ...G.player.bag];
+    case 'sacrifice': return [{ all: true }, ...G.player.bag, ...(G.player.stash || [])];
     // every full stack shows; one above the depth cap stays as a greyed row that says why (not "no stack of 3")
     case 'fuse': {
       const full = G.player.bag.filter((it) => it.kind === 'gem' && stackCount(it) >= TOWN.fuseCount);
@@ -334,11 +334,13 @@ function renderSacrifice(list) {
   const ups = bagUpgrades();
   const body = list.map((it, i) => {
     if (it.all) return `<div class="arow ${sel(i)}" data-i="${i}"><span class="ic"></span><span class="an">Mark everything except upgrades and locked items</span><span class="av"></span></div>`;
-    const up = ups.has(it);
+    const up = ups.has(it), carried = (G.player.stash || []).includes(it);
+    if (carried) return `<div class="arow ${sel(i)} ${A.marked.has(it) ? 'marked' : ''}" data-i="${i}">${icon(it)}<span class="an">${esc(it.name)}${stackCount(it) > 1 ? ` ×${stackCount(it)}` : ''}<small class="muted">🐾 Brought by your companion</small></span><span class="av">✦ ${dustValue(it)}</span></div>`;
     if (it.locked) return `<div class="arow locked ${sel(i)}" data-i="${i}">${icon(it)}<span class="an">${esc(it.name)}${stackCount(it) > 1 ? ` ×${stackCount(it)}` : ''}<small class="muted">Locked: kept out of every offering</small></span><span class="av">🔒</span></div>`;
     return `<div class="arow ${sel(i)} ${A.marked.has(it) ? 'marked' : ''}" data-i="${i}">${icon(it)}<span class="an">${esc(it.name)}${stackCount(it) > 1 ? ` ×${stackCount(it)}` : ''}${up ? ' <em class="aup">▲ upgrade</em>' : ''}${it.gem2 && refineTotal(it) ? '<small class="muted">Legendary: you can refine it instead (Refine tab)</small>' : ''}</span><span class="av">✦ ${dustValue(it)}</span></div>`;
   }).join('') + (list.length === 1 ? '<div class="muted" style="padding:10px">Your bag is empty. Bring back what the dungeon gives you.</div>' : '');
-  const cur = list[A.i], lk = cur && !cur.all ? `<span>${glyph('lockItem')} ${cur.locked ? 'Unlock' : 'Lock'}</span>` : '';
+  const cur = list[A.i], inStash = cur && (G.player.stash || []).includes(cur);
+  const lk = cur && !cur.all ? `<span>${glyph('lockItem')} ${inStash ? 'Take back' : cur.locked ? 'Unlock' : 'Lock'}</span>` : '';
   const hints = `<span>${glyph('confirm')} Mark</span><span>${glyph('discard')} Sacrifice ${A.marked.size ? `${A.marked.size} for ✦ ${total}` : ''}</span>${lk}`;
   return { body, detail: '', hints };
 }
@@ -445,6 +447,7 @@ function toggleRow() {
     A.marked.clear();
     const ups = bagUpgrades();
     for (const b of G.player.bag) if (!ups.has(b) && !b.locked) A.marked.add(b);
+    for (const b of G.player.stash || []) A.marked.add(b);
   } else if (it.locked) { toast(`${it.name} is locked. Unlock it first`); sfx('nomana'); return; }
   else if (A.marked.has(it)) A.marked.delete(it); else A.marked.add(it);
   sfx('menu'); renderAltar();
@@ -456,7 +459,11 @@ function sacrifice() {
   syncGemLocks();
   for (const it of [...A.marked]) if (it.locked) A.marked.delete(it); // never offer a locked item (ADR 0028)
   if (!A.marked.size) { toast('Every marked item is locked'); return; }
-  for (const it of A.marked) { total += dustValue(it); const i = p.bag.indexOf(it); if (i >= 0) p.bag.splice(i, 1); }
+  for (const it of A.marked) {
+    total += dustValue(it);
+    const i = p.bag.indexOf(it); if (i >= 0) p.bag.splice(i, 1);
+    const j = (p.stash || []).indexOf(it); if (j >= 0) p.stash.splice(j, 1);
+  }
   const n = A.marked.size;
   A.marked.clear();
   G.run.dust += total;
@@ -555,6 +562,12 @@ export function handleAltarInput() {
 // lock / unlock the selected bag item right at the altar (ADR 0028); a locked item leaves the offering
 function lockRow() {
   const it = rows()[A.i]; if (!it || it.all) return;
+  const p = G.player, j = (p.stash || []).indexOf(it);
+  if (j >= 0) { // a piece the companion brought: back into the bag, if there's room
+    if (it.kind !== 'gem' && gearCount(p.bag) >= PLAYER.bagSize) { toast('Bag is full'); sfx('nomana'); return; }
+    p.stash.splice(j, 1); A.marked.delete(it); bagAdd(p.bag, it);
+    onInventoryChanged(); sfx('menu'); renderAltar(); return;
+  }
   toggleLock(it); A.marked.delete(it); renderAltar();
 }
 addEventListener('click', (e) => {
@@ -564,5 +577,5 @@ addEventListener('click', (e) => {
   const r = e.target.closest('#altarList .arow');
   if (r) { A.i = +r.dataset.i; confirmRow(); return; }
   const h = e.target.closest('#altarHints span');
-  if (h) { const t = h.textContent; if (/Sacrifice/.test(t)) sacrifice(); else if (/Lock|Unlock/.test(t)) lockRow(); else if (/Leave/.test(t)) closeAltar(); else if (/Fuse|Refine/.test(t)) confirmRow(); else if (/Tabs/.test(t)) switchTab(1); }
+  if (h) { const t = h.textContent; if (/Sacrifice/.test(t)) sacrifice(); else if (/Lock|Unlock|Take back/.test(t)) lockRow(); else if (/Leave/.test(t)) closeAltar(); else if (/Fuse|Refine/.test(t)) confirmRow(); else if (/Tabs/.test(t)) switchTab(1); }
 });

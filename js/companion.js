@@ -22,6 +22,7 @@ import { prepSkinned } from './rigged.js';
 import { spawnParticles } from './gfx.js';
 import { sfx } from './audio.js';
 import { collectPickup } from './entities.js';
+import { toast } from './ui.js';
 
 export const COMPANION = {
   fetchRange: 9,        // units from the hero: gems farther away are left alone
@@ -31,6 +32,21 @@ export const COMPANION = {
   trickEvery: [3.5, 7], // s between idle tricks
   speedK: 1.18,         // follow speed vs the hero's run speed
   fetchK: 1.45,         // fetch speed vs the hero's run speed
+  // in a fight the pet steps out of the way and turns see-through, so it never reads as a foe (Chris, 2026-12-20)
+  shy: {
+    range: 12,          // an awake foe this close to the hero means: fight
+    calm: 1.5,          // s without a fight before the pet comes back to full colour
+    opacity: 0.3,       // how solid it is while it keeps out of the way
+    fade: 4,            // fade speed (1/s)
+    back: 2.6,          // keeps this far from the hero, on the side away from the foes
+  },
+  // errand: items handed over in the inventory are carried to town (Chris, 2026-12-20). Only carried: they wait
+  // at the priest's Altar of Sacrifice (G.player.stash) and the hero still has to go to town to offer them.
+  // That clears the bag without replacing the town trip. One button in the inventory sends everything that is
+  // not an upgrade, not locked and not a gem (gems live in the unlimited pouch). The pet is gone for `time` s.
+  errand: {
+    time: 60,           // s away
+  },
 };
 
 // Per path: model, game height, the walk clip's ground speed at timeScale 1, the base loop when settled and
@@ -70,6 +86,13 @@ function makePet(path) {
   const inst = SkeletonUtils.clone(t.scene);
   inst.scale.setScalar(t.k);
   group.add(inst);
+  // own copies of the materials (also the shared outline), so the pet can fade on its own
+  const mats = [];
+  inst.traverse((m) => {
+    if (!m.material) return;
+    m.material = Array.isArray(m.material) ? m.material.map((x) => x.clone()) : m.material.clone();
+    for (const x of [m.material].flat()) { x.transparent = true; mats.push({ m: x, base: x.opacity ?? 1 }); }
+  });
   const mixer = new THREE.AnimationMixer(inst);
   const actions = {};
   for (const [n, clip] of Object.entries(t.clips)) {
@@ -84,6 +107,7 @@ function makePet(path) {
     state: 'follow', still: 0, trickT: 2, rest: cfg.rests[0], target: null, stuckT: 0, best: 1e9,
     lastP: p.pos.clone(), trick: null, side: Math.random() < 0.5 ? 1 : -1, perched: false,
     skip: new WeakSet(), route: null, fetchT: 0,
+    mats, alpha: 1, calmT: 99, parcel: [], awayT: 0, carried: 0,
   };
   placeNear(P, true);
   play(P, cfg.fly ? 'fly' : 'idle', 0);
@@ -175,9 +199,63 @@ function turnTo(P, x, z, dt, rate) {
   P.face += a * Math.min(1, dt * rate);
 }
 
-function voice(P, clip) {
+function voice(P, clip, chance = 0.7) {
   const v = P.cfg.voice?.[clip];
-  if (v && Math.random() < 0.7) sfx(v);
+  if (v && Math.random() < chance) sfx(v);
+}
+
+function setAlpha(P, a) {
+  if (a > 0.99) a = 1;
+  if (a === P.alpha) return;
+  P.alpha = a;
+  for (const { m, base } of P.mats) { m.opacity = base * a; m.depthWrite = a > 0.99; }
+}
+// awake foes near the hero; returns their centre, or null when there is no fight
+function threat(o) {
+  let n = 0, x = 0, z = 0;
+  const r = COMPANION.shy.range;
+  for (const e of G.enemies) {
+    if (!e.active || e.dead) continue;
+    if (Math.abs(e.pos.x - o.pos.x) > r || Math.abs(e.pos.z - o.pos.z) > r || Math.hypot(e.pos.x - o.pos.x, e.pos.z - o.pos.z) > r) continue;
+    n++; x += e.pos.x; z += e.pos.z;
+  }
+  return n ? { x: x / n, z: z / n } : null;
+}
+function depart(P) {
+  const n = P.parcel.length, o = P.owner;
+  // into the town stash at once, so an autosave during the trip can't lose anything
+  (o.stash ||= []).push(...P.parcel);
+  P.carried = n;
+  P.parcel = []; P.state = 'away'; P.awayT = COMPANION.errand.time; P.target = null; P.trick = null;
+  spawnParticles(P.pos.x, 0.6, P.pos.z, 22, [0xe8e0ff, 0x9fd0ff], { speed: 2.6, up: 2, life: 0.6, tex: 'smoke' });
+  sfx(P.cfg.voice[Object.keys(P.cfg.voice)[0]] || 'confirm');
+  toast(`${P.cfg.name} sets off for town with ${n} item${n > 1 ? 's' : ''}. Back in about ${Math.round(COMPANION.errand.time)} s`);
+  P.group.visible = false;
+}
+function comeBack(P) {
+  P.state = 'follow'; P.awayT = 0;
+  placeNear(P);
+  P.group.visible = true;
+  voice(P, Object.keys(P.cfg.voice)[0], 1);
+  toast(`${P.cfg.name} is back. ${P.carried} item${P.carried > 1 ? 's wait' : ' waits'} for you at the Altar of Sacrifice in town`);
+  P.carried = 0;
+}
+
+// ---- errand API for the inventory (js/inventory.js)
+// Whether the pet can go now: { ok, why, name }. `why` explains a no for the hint line.
+export function petErrand() {
+  const P = pet;
+  if (!P) return { ok: false, why: null };
+  const name = P.cfg.name;
+  if (P.state === 'away') return { ok: false, why: `${name} is in town (${Math.ceil(P.awayT)} s)`, name };
+  if (P.parcel.length) return { ok: false, why: `${name} is about to leave`, name };
+  return { ok: true, why: null, name };
+}
+// Hands the items over (the caller takes them out of the bag). The pet sets off as soon as the game runs again.
+export function giveToPet(items) {
+  if (!petErrand().ok || !items.length) return false;
+  pet.parcel.push(...items);
+  return true;
 }
 
 export function updateCompanion(dt) {
@@ -186,6 +264,11 @@ export function updateCompanion(dt) {
   if (pet && pet.owner !== o) removeCompanion();
   if (!pet) { if (!templates.has(o.path)) return; pet = makePet(o.path); }
   const P = pet, cfg = P.cfg;
+  if (P.state === 'away') {
+    P.awayT -= dt;
+    if (P.awayT <= 0 && !o.dead) comeBack(P); else return;
+  }
+  if (P.parcel.length) { depart(P); return; }
   P.group.visible = !o.dead || o.deadT < 1;
   // the hero jumped (stairs, portal, new depth, resume): follow at once
   if (o.pos.distanceTo(P.lastP) > 4) placeNear(P, true);
@@ -197,8 +280,13 @@ export function updateCompanion(dt) {
   if (dHero > COMPANION.leash) placeNear(P);
 
   // ---- choose what to do
-  let gem = P.target && G.pickups.includes(P.target) ? P.target : null;
-  if (!gem) { gem = findGem(P); P.fetchT = 0; }
+  const foes = threat(o);
+  P.calmT = foes ? 0 : P.calmT + dt;
+  const shy = P.calmT < COMPANION.shy.calm;
+  const want = shy ? COMPANION.shy.opacity : 1;
+  setAlpha(P, P.alpha + (want - P.alpha) * Math.min(1, dt * COMPANION.shy.fade));
+  let gem = shy ? null : P.target && G.pickups.includes(P.target) ? P.target : null;
+  if (!gem && !shy) { gem = findGem(P); P.fetchT = 0; }
   P.target = gem;
   if (gem && (P.fetchT += dt) > 7) { P.skip.add(gem); P.target = gem = null; } // can't get to it: leave it
   let moved = 0, speed = 0;
@@ -219,6 +307,20 @@ export function updateCompanion(dt) {
       spawnParticles(P.pos.x, 0.7, P.pos.z, 10, 0xfff2c0, { speed: 1.6, life: 0.4, tex: 'flare' });
       voice(P, Object.keys(cfg.voice)[0]);
     }
+  } else if (shy) {
+    // ---- a fight: keep out of the way, behind the hero on the side away from the foes
+    if (P.state !== 'shy') { P.state = 'shy'; P.trick = null; P.perched = false; P.spot = null; }
+    if (foes) { const ax = o.pos.x - foes.x, az = o.pos.z - foes.z, al = Math.hypot(ax, az) || 1; P.away = { x: ax / al, z: az / al }; }
+    const a = P.away || { x: -Math.sin(o.face), z: -Math.cos(o.face) };
+    let tx = o.pos.x + a.x * COMPANION.shy.back, tz = o.pos.z + a.z * COMPANION.shy.back;
+    if (!cfg.fly && !freeAt(tx, tz, 0.25)) { const s = spotBeside(P); tx = s.x; tz = s.z; }
+    const ds = Math.hypot(tx - P.pos.x, tz - P.pos.z);
+    if (ds > 0.4) { speed = run * (ds > 3 ? COMPANION.fetchK : COMPANION.speedK); moved = walkTowards(P, tx, tz, speed, dt); }
+    else turnTo(P, o.pos.x - P.pos.x, o.pos.z - P.pos.z, dt, 4);
+    if (cfg.fly) P.y += (cfg.fly.hover + 0.8 - P.y) * Math.min(1, dt * 3); // the owl keeps high
+    if (dHero < P.best - 0.2) { P.best = dHero; P.stuckT = 0; } else if (dHero > 4) P.stuckT += dt;
+    if (dHero < 3) P.best = dHero;
+    if (P.stuckT > COMPANION.stuck) placeNear(P);
   } else if (P.still > COMPANION.settleAfter && dHero < 3.2) {
     // ---- settled beside the resting hero: face them, do tricks
     if (P.state !== 'settle') { P.state = 'settle'; P.trickT = 1.2; P.trick = null; P.rest = cfg.rests[(Math.random() * cfg.rests.length) | 0]; }
@@ -280,4 +382,7 @@ export function removeCompanion() {
   pet = null;
 }
 // debug / tests
-export const companionState = () => pet && { path: pet.path, state: pet.state, clip: pet.cur, trick: pet.trick, x: pet.pos.x, z: pet.pos.z, y: pet.y };
+export const companionState = () => pet && { path: pet.path, state: pet.state, clip: pet.cur, trick: pet.trick, x: pet.pos.x, z: pet.pos.z, y: pet.y,
+  alpha: pet.alpha, awayT: pet.awayT, parcel: pet.parcel.length, visible: pet.group.visible };
+// debug: shorten the current errand
+export const petHurry = (s = 1) => { if (pet?.state === 'away') pet.awayT = Math.min(pet.awayT, s); };
