@@ -152,6 +152,14 @@ try {
   await page.evaluate(() => { localStorage.removeItem('seraphfall.slot.2'); window.__save.use(2); window.__dbg.run('bow', 'archer'); });
   await page.waitForFunction(() => window.__G.mode === 'play' && window.__G.player && window.__G.level === 1, null, { timeout: 30000 });
   await page.waitForTimeout(300);
+  // the shipped depth tuning (DEPTH_TUNE) acts in a normal run: Normal depth 1 = Chris' approved values
+  const ship = await page.evaluate(async () => {
+    const tm = await import('./js/trialmul.js');
+    const foes = window.__G.enemies.filter((e) => !e.dead && !e.isBoss);
+    const n = foes.find((e) => !tm.trialElite(e));
+    return { on: tm.TM.on, nd: tm.TM.ship?.nd, pk: tm.TM.ship?.pk, fit: n?._trialHp, mul: tm.trialDmgMul(n) };
+  });
+  check(!ship.on && ship.nd === 1.1 && ship.pk === 1.1 && ship.fit === 1.05 && ship.mul === 1.1, `a normal run uses the shipped depth-1 tuning (${JSON.stringify(ship)})`);
   await page.keyboard.press('F7');
   await page.waitForTimeout(300);
   const snapTxt = await page.evaluate(() => document.getElementById('trial').innerText);

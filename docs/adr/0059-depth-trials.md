@@ -33,6 +33,10 @@ this number bigger" but not "does this depth feel crisp". His plan:
    (re)start), `bag` (PLAYER.bagSize, live) and `om` omens (null = rolled as in a run, else a fixed list).
    `rollModifiers` always rolls first (same random draws, kept as `G.modsRolled`) and then takes the trial's list;
    mid-run changes go through the host's `omens()` (setModifiers + applyLighting, so Lights Out takes hold).
+   **Folding in:** approved values go into `DEPTH_TUNE` in `trialmul.js` (absolute multipliers per tier and depth
+   on top of data.js). Normal runs use them (`TM.ship`, set when a depth is built or entered; Lab fights excluded);
+   a trial starts from them for any depth Chris has not tuned, and *As shipped* resets to them. First entry:
+   Normal depth 1 (2026-12-20) nd 1.10, nh 1.05, ed 1.05, eh 1.05, pk 1.10.
 3. **Gear sets** are Lab character specs. The default set for depth d (`defaultSet`): character level from the XP
    plan at the end of depth d-1 (Normal 1,1,2,3,4,5,5,5; Nightmare and Judgement carry on), level-up picks in a
    fixed order, weapon / off hand / armor at item level d-1 (+ the tier's shift) with good rolls (1.12, jewels 1.1),

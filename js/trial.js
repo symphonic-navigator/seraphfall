@@ -22,7 +22,7 @@
 // that just felt wrong can be replayed as a trial. A trial never touches the save slots; a reload during a trial
 // starts it again from the depth's start.
 import { G } from './state.js';
-import { TM, trialFitHp } from './trialmul.js';
+import { TM, trialFitHp, shipFor } from './trialmul.js';
 import {
   PATHS, PLAYER, HEROES, HERO_ORDER, DIFFICULTIES, RUN, MAX_LEVEL, MAX_GEM_TIER, SLOT_KINDS, GEMS, GEM_TIERS, LEVEL_CHOICES, XP_TABLE, dropTierFor,
 } from './data.js';
@@ -78,7 +78,8 @@ function load() {
   return data;
 }
 function persist() { try { localStorage.setItem(TRIAL.store, JSON.stringify(data)); } catch (e) { console.warn('[trial] not saved', e); } }
-export function multsFor(tier, depth) { return { ...ONE(), ...(load().mults[key(tier, depth)] || {}) }; }
+// a depth's trial values: what Chris set, else what the game ships for it (DEPTH_TUNE), else 1
+export function multsFor(tier, depth) { return { ...ONE(), ...shipFor(tier, depth), ...(load().mults[key(tier, depth)] || {}) }; }
 function setMults(tier, depth, m) {
   const clean = {};
   for (const { k } of KNOB_ROWS) clean[k] = Math.min(TRIAL.max, Math.max(TRIAL.min, r2(+m[k] || 1)));
@@ -254,6 +255,7 @@ function begin(s) {
 }
 // called by main.js at the end of loadLevel for every new (not revisited) depth
 export function trialDepthStart(L, opts = {}) {
+  TM.ship = G.lab ? null : shipFor(RUN.tier, L); // also for a kept depth revisited (no new spawn)
   const p = G.player;
   if (!p || G.lab || opts.revisit) return;
   if (T) {
@@ -279,7 +281,11 @@ export function trialDepthStart(L, opts = {}) {
 }
 // per frame while playing (main.js updatePlay)
 export function trialTick() {
-  if (!T || T.ended) return;
+  if (!T) { // a normal run: new foes get the depth's shipped life tuning (DEPTH_TUNE)
+    if (TM.ship && !G.lab) for (const e of G.enemies) if (!e.dead && e._trialHp === undefined) trialFitHp(e);
+    return;
+  }
+  if (T.ended) return;
   const p = G.player; if (!p) return;
   T.low = Math.min(T.low, Math.max(0, p.hp) / (p.stats.maxHp || 1));
   if (p.healCd > T.healCd + 0.01) T.heals++;
@@ -410,7 +416,7 @@ function knobRows(tier, depth, live) {
     <td class="tv"><input data-k="bag" class="tmul" value="${m.bag}" size="4"><small>${m.bag === BAG0 ? 'as shipped' : `${m.bag > BAG0 ? '+' : ''}${m.bag - BAG0}`}</small></td>
     <td><button data-act="bag" data-d="1">+1</button><button data-act="bag" data-d="4">+4</button></td></tr></table>
     ${omenRows(m, live)}
-    <div class="tbar"><button data-act="reset">All ×1</button>${depth > 1 ? `<button data-act="copyprev">Copy depth ${depth - 1}</button>` : ''}
+    <div class="tbar"><button data-act="reset" title="the values the game ships for this depth">As shipped</button>${depth > 1 ? `<button data-act="copyprev">Copy depth ${depth - 1}</button>` : ''}
     <small class="muted">${live ? 'Applies now: damage at once, every living foe\'s life is rescaled.' : 'Kept for this depth and difficulty.'}</small></div>`;
 }
 // omens (level modifiers) of this depth: rolled as in a run, or a fixed choice (none is a choice too)
@@ -564,7 +570,7 @@ function act(a, el) {
       }
       setMults(tt.tier, tt.depth, m); break;
     }
-    case 'reset': { const tt = ui.view === 'setup' ? s : T; if (tt) setMults(tt.tier, tt.depth, ONE()); break; }
+    case 'reset': { const tt = ui.view === 'setup' ? s : T; if (tt) setMults(tt.tier, tt.depth, { ...ONE(), ...shipFor(tt.tier, tt.depth) }); break; }
     case 'copyprev': { const tt = ui.view === 'setup' ? s : T; if (tt) setMults(tt.tier, tt.depth, multsFor(tt.tier, tt.depth - 1)); break; }
     case 'saveset': {
       const name = ($('trialSetName')?.value || '').trim();

@@ -5,7 +5,15 @@
 //   nd  damage dealt by normal foes        nh  life of normal foes
 //   ed  damage dealt by elites (named elites and Uber Elites)   eh  life of elites
 // The Archon is left out: it has its own BOSS knobs in the Balancing Lab (tuning.js).
-export const TM = { on: false, m: { nd: 1, nh: 1, ed: 1, eh: 1, pk: 1, om: null }, taken: 0, tag: null }; // taken: hero damage since the last frame; tag: for the fight recorder
+// The depth tuning the game ships, folded in from Chris' Depth Trials (absolute, on top of the base numbers in
+// data.js; a depth not listed plays at 1). Index: difficulty tier (0 Normal, 1 Nightmare, 2 Judgement), then depth.
+//   2026-12-20: Normal depth 1 approved by Chris ("knackig, aber nicht übertrieben", not cleared every try).
+export const DEPTH_TUNE = {
+  0: { 1: { nd: 1.10, nh: 1.05, ed: 1.05, eh: 1.05, pk: 1.10 } },
+};
+export const shipFor = (tier, depth) => ({ nd: 1, nh: 1, ed: 1, eh: 1, pk: 1, ...(DEPTH_TUNE[tier]?.[depth] || {}) });
+
+export const TM = { on: false, m: { nd: 1, nh: 1, ed: 1, eh: 1, pk: 1, om: null }, taken: 0, tag: null, ship: null }; // ship: the shipped tuning of the depth in play (null in the Lab); taken: hero damage since the last frame; tag: for the fight recorder
 
 // a named elite, an Uber Elite (keybearer, crowned stairs guardian) or a gold elite
 export const trialElite = (e) => !!(e && !e.isBoss && (e.named || e.elite || e.keybearer || e.guardian || e.uber));
@@ -14,17 +22,21 @@ export const trialElite = (e) => !!(e && !e.isBoss && (e.named || e.elite || e.k
 export const trialOmens = () => (TM.on && Array.isArray(TM.m.om) ? TM.m.om : null);
 
 // pack size: how many foes each hall gets when a depth is built (spawnEnemiesForLevel)
-export const trialPack = () => (TM.on ? TM.m.pk ?? 1 : 1);
+// the multipliers in force: a trial's own, else the depth's shipped tuning
+const cur = () => (TM.on ? TM.m : TM.ship);
+export const trialPack = () => cur()?.pk ?? 1;
 
 // damage a foe deals to the hero: multiplier from its source (damagePlayer's src.e); no foe = a normal foe's
 export function trialDmgMul(e) {
-  if (!TM.on || e?.isBoss) return 1;
-  return trialElite(e) ? TM.m.ed : TM.m.nd;
+  const m = cur();
+  if (!m || e?.isBoss) return 1;
+  return (trialElite(e) ? m.ed : m.nd) ?? 1;
 }
 // life multiplier a foe should carry right now
 export function trialHpMul(e) {
-  if (!TM.on || !e || e.isBoss) return 1;
-  return trialElite(e) ? TM.m.eh : TM.m.nh;
+  const m = cur();
+  if (!m || !e || e.isBoss) return 1;
+  return (trialElite(e) ? m.eh : m.nh) ?? 1;
 }
 // bring a foe's life to the multiplier in force (on spawn, and again when the multipliers change mid-depth):
 // life and max life scale together, so a wounded foe stays as wounded as it was

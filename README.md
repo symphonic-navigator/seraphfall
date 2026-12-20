@@ -266,6 +266,8 @@ to tune how hard it is (`docs/adr/0059`):
    the next (re)start), the **bag size** (places for gear, at once) and the depth's **omens**: rolled as in a run,
    none, or a fixed set you click together (Frenzy, Ironhide and The Horde act while the depth is built, so they
    show on the next (re)start; all others apply at once).
+   Values Chris approves are shipped in `DEPTH_TUNE` (`js/trialmul.js`) and act in every normal run; a trial starts
+   from them (*As shipped*).
 3. *Start*. The depth plays as usual; a badge shows the multipliers. `F7` or Pause → *Trial settings* opens the panel: turn the knobs live
    (damage at once, every living foe's life is rescaled), replay from the start, end and record.
 4. The stairs down end the trial as *cleared*, a death as *died* (no permadeath). Rate it (too easy / crisp / too
