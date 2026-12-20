@@ -22,8 +22,8 @@ Two mechanics for Uber Elites only (keybearer and crowned guardian), chosen by C
    hit. The tell is shorter than the roll's cooldown: after rolling out of the main attack the hero has to walk
    out of the follow-up.
 
-Both are on as shipped (`on: 1`) and are Lab experiment knobs. Depth Trials switch them per tier and depth (p2 / co
-toggles) and add two multipliers for Uber Elites only (`ud` / `uh`, on top of the elite knobs).
+Both are on as shipped (`on: 1`) and are Lab experiment knobs. Depth Trials add two multipliers for Uber Elites
+only (`ud` / `uh`, on top of the elite knobs).
 
 ## Consequences
 
@@ -42,3 +42,15 @@ roll's i-frames, so it takes moving as well as rolling. Shipped `on: 0` until Ch
 switch it per depth (`bs`, on by default in trials). Fight logs record `Bolt stream` attacks.
 Chris approved it for Normal depth 3 after fight #347 (the shade Uber now landed 8 hits for 232 damage; hero down to
 50 of 145): a depth's shipped tuning turns it on with `bs: 1` in `DEPTH_TUNE`, `stream.on` stays 0 elsewhere.
+
+## Addendum: all on for good, and reinforcements (2026-12-20, Chris after fight #347)
+
+Chris: phase 2, combos and the bolt stream stay on everywhere ("das bleibt jetzt auch so"); the trial toggles
+(p2 / co / bs) and the per-depth `bs` flag are gone, `ELITES.uber.*.on` remain as Lab experiment knobs.
+
+**Reinforcements** (`ELITES.uber.summon`): an Uber Elite (once engaged) with no living foe within `alone` (10 m) for
+`wait` (3 s) calls for aid: a toast, a violet glow, and `count` (3) violet circles around it; after `tell` (1.5 s)
+foes of the depth (`rollEnemyType`) rise there, unless it died first. It calls again every `cd` (14 s) while it
+stays alone, so a long Uber fight keeps getting company. Summoned foes give `xp` (25 %) of their XP and drop no
+items (orbs yes), so the call cannot be farmed. Depth Trials scale the count per depth with the knob `sm`
+(0 = none); `DEPTH_TUNE` can carry `sm` too. Fight logs record `Calls for aid (n)`.

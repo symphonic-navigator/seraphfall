@@ -152,10 +152,7 @@ try {
   });
   check(ub.none || ub.enraged, `an Uber Elite enrages at half life (${JSON.stringify(ub)})`);
   check(ub.none || ub.circle, 'an Uber Elite attack is followed by a red circle under the hero');
-  await page.evaluate(() => window.__trial.setMults(0, 3, { ...window.__trial.mults(0, 3), p2: 0, co: 0 }));
-  check(await page.evaluate(() => { const m = window.__trial.mults(0, 3); return m.p2 === 0 && m.co === 0; }), 'phase 2 and combos switch off per depth');
-  await page.evaluate(() => window.__trial.setMults(0, 3, { ...window.__trial.mults(0, 3), p2: 1, co: 1 }));
-  // bolt stream: a bolt-casting Uber Elite follows its bolt with faster ones; off per depth = none
+  // bolt stream: a bolt-casting Uber Elite follows its bolt with faster ones (always on)
   const bs = await page.evaluate(async () => {
     const G = window.__G, el = await import('./js/elites.js');
     const e = G.enemies.find((f) => f.uber && !f.dead);
@@ -169,15 +166,31 @@ try {
       for (const q of G.projs) if (q.by?.what === 'Bolt stream') seen.add(q);
       await new Promise((r) => requestAnimationFrame(r));
     }
-    const on = seen.size;
-    window.__trial.setMults(0, 3, { ...window.__trial.mults(0, 3), bs: 0 });
-    e._stream = null; el.uberStream(e);
-    const off = e._stream === null;
-    window.__trial.setMults(0, 3, { ...window.__trial.mults(0, 3), bs: 1 });
     G.player.iframes = 0;
-    return { queued, on, off, max: el.ELITES.uber.stream.extra };
+    return { queued, on: seen.size, max: el.ELITES.uber.stream.extra };
   });
-  check(bs.none || (bs.queued === bs.max && bs.on >= 1 && bs.off), `an Uber Elite's bolt is followed by a bolt stream, switchable per depth (${JSON.stringify(bs)})`);
+  check(bs.none || (bs.queued === bs.max && bs.on >= 1), `an Uber Elite's bolt is followed by a bolt stream (${JSON.stringify(bs)})`);
+  // reinforcements: an Uber Elite left alone calls for aid; the trial knob sets how many (0 = none)
+  const aid = await page.evaluate(async () => {
+    const G = window.__G, el = await import('./js/elites.js'), S = el.ELITES.uber.summon;
+    const e = G.enemies.find((f) => f.uber && !f.dead);
+    if (!e) return { none: true };
+    for (const f of G.enemies) if (f !== e && Math.hypot(f.pos.x - e.pos.x, f.pos.z - e.pos.z) < 14) { f.dead = true; f.hp = 0; }
+    const wait = S.wait, tell = S.tell; S.wait = 0.05; S.tell = 0.1;
+    e.active = true; e._aidT = 0; e._aloneT = 0; G.player.iframes = 99;
+    const n0 = G.enemies.filter((f) => f.summoned).length;
+    for (let i = 0; i < 300 && G.enemies.filter((f) => f.summoned).length === n0; i++) await new Promise((r) => requestAnimationFrame(r));
+    const got = G.enemies.filter((f) => f.summoned).length - n0;
+    window.__trial.setMults(0, 3, { ...window.__trial.mults(0, 3), sm: 0 });
+    for (const f of G.enemies) if (f.summoned) { f.dead = true; f.hp = 0; }
+    e._aidT = 0; e._aloneT = 0;
+    for (let i = 0; i < 60; i++) await new Promise((r) => requestAnimationFrame(r));
+    const off = G.enemies.filter((f) => f.summoned && !f.dead).length;
+    window.__trial.setMults(0, 3, { ...window.__trial.mults(0, 3), sm: 1 });
+    S.wait = wait; S.tell = tell; G.player.iframes = 0;
+    return { got, off, sm0: window.__trial.mults(0, 3).sm };
+  });
+  check(aid.none || (aid.got >= 1 && aid.off === 0), `an Uber Elite left alone calls for aid; knob 0 = none (${JSON.stringify(aid)})`);
   // gems: give now (F7) and bring on every (re)start
   await page.evaluate(() => window.__trial.panel());
   await page.waitForTimeout(200);

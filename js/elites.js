@@ -11,9 +11,9 @@ import { CL, logEvent, foeId } from './combatlog.js';
 import { sfx } from './audio.js';
 import { toast, dmgNum } from './ui.js';
 import { startGlide, GLIDE } from './glide.js';
-import { trialUberMech, TM } from './trialmul.js';
+import { trialSummon } from './trialmul.js';
 import { In, stickToWorld } from './input.js';
-import { spawnEnemy, spawnPickup, spawnProj, damagePlayer, randomRoomSpot, isThorough, gainXp } from './entities.js';
+import { spawnEnemy, spawnPickup, spawnProj, damagePlayer, randomRoomSpot, isThorough, gainXp, alertEnemy } from './entities.js';
 
 // ---------------------------------------------------------------- tuning
 export const ELITES = {
@@ -44,9 +44,14 @@ export const ELITES = {
     // every single slow bolt): a bolt-casting Uber Elite (shade or caster) follows each bolt with `extra` faster
     // bolts, `gap` seconds apart, aimed where the hero is heading. The stream outlasts one roll's i-frames, so it
     // takes moving, not just rolling. speed: x the foe's bolt speed, homing: turn rate (rad/s), dmg: share of its hit.
-    // on: 0 = off in normal runs unless the depth's shipped tuning says bs: 1 (trialmul.js DEPTH_TUNE; Normal depth 3 on);
-    // Depth Trials switch it per depth
-    stream: { on: 0, extra: 2, gap: 0.3, speed: 1.6, homing: 1.5, dmg: 0.7 },
+    // on: 1 = in (Chris, 2026-12-20: phase 2, combos and bolt stream stay on for good)
+    stream: { on: 1, extra: 2, gap: 0.3, speed: 1.6, homing: 1.5, dmg: 0.7 },
+    // Reinforcements (Chris, 2026-12-20, after fight #347): an Uber Elite with no allies left within `alone` m for
+    // `wait` seconds calls for aid: it raises a glow, `count` violet circles mark where foes of the depth will rise,
+    // and after `tell` seconds they come (unless it dies first). Again every `cd` seconds while it stays alone.
+    // Summoned foes give `xp` of their XP and drop no items (orbs yes), so the call cannot be farmed.
+    // Depth Trials scale the count per depth (knob sm, 0 = none). on: 1 = in, 0 = off
+    summon: { on: 1, alone: 10, wait: 3, tell: 1.5, count: 3, cd: 14, xp: 0.25, ring: 2.5 },
   },
 };
 
@@ -231,10 +236,10 @@ export function updateElites(dt) {
 }
 
 // ---------------------------------------------------------------- Uber Elites: phase 2 and combos (Chris, 2026-12-20)
-// A trial can switch either off (trialmul.js); otherwise ELITES.uber.enrage.on / combo.on decide.
+// ELITES.uber.enrage.on / combo.on / stream.on / summon.on switch them (Lab experiments); all on as shipped.
 function uberMoves(e, dt) {
-  const U = ELITES.uber, tm = trialUberMech();
-  const enrageOn = (tm ? tm.p2 : 1) && U.enrage.on, comboOn = (tm ? tm.co : 1) && U.combo.on;
+  const U = ELITES.uber;
+  const enrageOn = U.enrage.on, comboOn = U.combo.on;
   if (enrageOn && !e.enraged && e.hp > 0 && e.hp <= e.maxHp * U.enrage.at) {
     e.enraged = true; e._reopenT = 1.5;
     e.speed *= U.enrage.speed;
@@ -253,6 +258,7 @@ function uberMoves(e, dt) {
   const busy = e.state === 'windup' || !!e.gap;
   if (comboOn && e._wasBusy && !busy && !e.dead && !(e.snareT > 0)) followUp(e);
   e._wasBusy = busy;
+  callForAid(e, dt);
   // bolt stream: the queued follow-up bolts
   if (e._stream) {
     e._stream.t -= dt;
@@ -265,10 +271,41 @@ function uberMoves(e, dt) {
 
 // Called from strike() after a bolt-casting Uber Elite's bolt: queue the stream (if it is on).
 export function uberStream(e) {
-  const S = ELITES.uber.stream, tm = trialUberMech();
-  if (!e.uber || !(tm ? tm.bs : (TM.ship?.bs ?? S.on)) || S.extra < 1) return; // a trial's toggle, else the depth's shipped tuning
+  const S = ELITES.uber.stream;
+  if (!e.uber || !S.on || S.extra < 1) return;
   e._stream = { n: Math.round(S.extra), t: S.gap };
 }
+// Reinforcements: alone too long -> a ritual, then foes of the depth rise around it (ELITES.uber.summon)
+function callForAid(e, dt) {
+  const S = ELITES.uber.summon, n = Math.round(S.count * trialSummon());
+  if (!S.on || n < 1 || e.dead) return;
+  if (e._aidT > 0) { e._aidT -= dt; return; } // ritual running or cooling down
+  const near = G.enemies.some((f) => f !== e && !f.dead && Math.hypot(f.pos.x - e.pos.x, f.pos.z - e.pos.z) < S.alone);
+  e._aloneT = near ? 0 : (e._aloneT || 0) + dt;
+  if (e._aloneT < S.wait) return;
+  e._aloneT = 0; e._aidT = S.cd;
+  const spots = [];
+  for (let t = 0; t < n * 10 && spots.length < n; t++) {
+    const a = rand(0, Math.PI * 2), r = rand(1.8, 3.4) * (e.scale || 1);
+    const x = e.pos.x + Math.sin(a) * r, z = e.pos.z + Math.cos(a) * r;
+    if (freeAt(x, z, 0.45) && lineClear(e.pos.x, e.pos.z, x, z) && spots.every((q) => Math.hypot(q.x - x, q.z - z) > 1.1)) spots.push({ x, z });
+  }
+  if (!spots.length) return;
+  toast(`${e.name} calls for aid!`, 'warn'); sfx('choirInhale');
+  flashRing(e.pos.x, e.pos.z, S.ring * (e.scale || 1), 0xb070ff, S.tell);
+  spawnParticles(e.pos.x, 1.2, e.pos.z, 24, [0xb070ff, 0xe0c0ff, 0x401060], { speed: 2.5, up: 4, life: S.tell });
+  if (CL.on) logEvent({ k: 'event', id: foeId(e), what: `Calls for aid (${spots.length})` });
+  const room = G.map.rooms[e.room] || null;
+  for (const q of spots) addTelegraph({ shape: 'circle', x: q.x, z: q.z, r: 0.7, dur: S.tell, color: 0xb070ff, onFire: () => {
+    if (e.dead || G.mode !== 'play') return;
+    const f = spawnEnemy(rollEnemyType(G.level), q.x, q.z, room, G.biome.id, G.level);
+    f.summoned = true; f.xpMul = (f.xpMul ?? 1) * S.xp;
+    spawnParticles(q.x, 0.4, q.z, 16, [0xb070ff, 0x2a0a40, 0xe0c0ff], { speed: 3, up: 3, life: 0.5 });
+    alertEnemy(f, false, 0.1);
+    if (CL.on && CL.onNewFoe) CL.onNewFoe(f);
+  } });
+}
+
 // lead: aim where the hero is heading (alternating with a bolt at where they stand, so a straight run and a
 // sudden stop are both covered)
 function streamBolt(e, lead) {

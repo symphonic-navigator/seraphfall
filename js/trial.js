@@ -56,11 +56,12 @@ const KNOB_ROWS = [
   { k: 'ed', label: 'Elites + Uber Elites · damage' }, { k: 'eh', label: 'Elites + Uber Elites · life' },
   { k: 'ud', label: 'Uber Elites only · damage', note: 'on top of the elite knob' }, { k: 'uh', label: 'Uber Elites only · life', note: 'on top of the elite knob' },
   { k: 'pk', label: 'Pack size · foes per hall', note: 'on the next (re)start' },
+  { k: 'sm', label: 'Uber Elite reinforcements', note: 'x 3 foes per call for aid (0.34 = 1, 0.67 = 2); 0 = none' },
 ];
 // omens that act while the depth is built (spawned foes, extra packs): a change shows on the next (re)start
 const OMEN_ON_BUILD = { frenzy: 1, ironhide: 1, horde: 1 };
 const BAG0 = PLAYER.bagSize; // the bag as the game ships it (16 places)
-const ONE = () => ({ nd: 1, nh: 1, ed: 1, eh: 1, ud: 1, uh: 1, p2: 1, co: 1, bs: 1, pk: 1, bag: BAG0 });
+const ONE = () => ({ nd: 1, nh: 1, ed: 1, eh: 1, ud: 1, uh: 1, pk: 1, sm: 1, bag: BAG0 });
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const r2 = (v) => Math.round(v * 100) / 100;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -85,9 +86,8 @@ function persist() { try { localStorage.setItem(TRIAL.store, JSON.stringify(data
 export function multsFor(tier, depth) { return { ...ONE(), ...shipFor(tier, depth), ...(load().mults[key(tier, depth)] || {}) }; }
 function setMults(tier, depth, m) {
   const clean = {};
-  for (const { k } of KNOB_ROWS) clean[k] = Math.min(TRIAL.max, Math.max(TRIAL.min, r2(+m[k] || 1)));
+  for (const { k } of KNOB_ROWS) clean[k] = k === 'sm' && +m[k] === 0 ? 0 : Math.min(TRIAL.max, Math.max(TRIAL.min, r2(+m[k] || 1)));
   clean.bag = Math.min(64, Math.max(4, Math.round(+m.bag || BAG0)));
-  clean.p2 = m.p2 === 0 ? 0 : 1; clean.co = m.co === 0 ? 0 : 1; clean.bs = m.bs === 0 ? 0 : 1; // Uber Elite phase 2 / combos / bolt stream on or off
   clean.om = Array.isArray(m.om) ? [...new Set(m.om.filter((k) => MODIFIERS[k]))] : null; // null = rolled as in a run
   load().mults[key(tier, depth)] = clean; persist();
   if (T && T.tier === tier && T.depth === depth) engage();
@@ -366,7 +366,7 @@ export function tuningTable() {
   for (const [k, m] of Object.entries(load().mults)) {
     const [tier, depth] = k.split(':').map(Number);
     const name = DIFFICULTIES[tier]?.name || tier;
-    (out[name] ||= {})[depth] = { normal: { dmg: m.nd, life: m.nh }, elite: { dmg: m.ed, life: m.eh }, uber: { dmg: m.ud ?? 1, life: m.uh ?? 1 }, pack: m.pk ?? 1, bag: m.bag ?? BAG0, omens: Array.isArray(m.om) ? m.om : 'rolled' };
+    (out[name] ||= {})[depth] = { normal: { dmg: m.nd, life: m.nh }, elite: { dmg: m.ed, life: m.eh }, uber: { dmg: m.ud ?? 1, life: m.uh ?? 1 }, pack: m.pk ?? 1, reinforcements: m.sm ?? 1, bag: m.bag ?? BAG0, omens: Array.isArray(m.om) ? m.om : 'rolled' };
   }
   return out;
 }
@@ -420,7 +420,7 @@ function knobRows(tier, depth, live) {
     <td><button data-act="bag" data-d="-4">−4</button><button data-act="bag" data-d="-1">−1</button></td>
     <td class="tv"><input data-k="bag" class="tmul" value="${m.bag}" size="4"><small>${m.bag === BAG0 ? 'as shipped' : `${m.bag > BAG0 ? '+' : ''}${m.bag - BAG0}`}</small></td>
     <td><button data-act="bag" data-d="1">+1</button><button data-act="bag" data-d="4">+4</button></td></tr></table>
-    <div class="tbar"><span>Uber Elites:</span><button data-act="toggle" data-k="p2" class="${m.p2 ? 'on' : ''}">Phase 2 (enrage at half life) ${m.p2 ? 'on' : 'off'}</button><button data-act="toggle" data-k="co" class="${m.co ? 'on' : ''}">Combos (follow-up circle) ${m.co ? 'on' : 'off'}</button><button data-act="toggle" data-k="bs" class="${m.bs ? 'on' : ''}">Bolt stream (casters, shades) ${m.bs ? 'on' : 'off'}</button></div>
+    <p class="muted">Uber Elites always enrage at half life (phase 2), follow each attack with a red circle (combo), stream their bolts (casters, shades) and call for aid when left alone.</p>
     ${omenRows(m, live)}
     <div class="tbar"><button data-act="reset" title="the values the game ships for this depth">As shipped</button>${depth > 1 ? `<button data-act="copyprev">Copy depth ${depth - 1}</button>` : ''}
     <small class="muted">${live ? 'Applies now: damage at once, every living foe\'s life is rescaled.' : 'Kept for this depth and difficulty.'}</small></div>`;
@@ -610,10 +610,6 @@ function act(a, el) {
       const g = readGemPick(); persist();
       if (G.player) { giveGems(G.player, g); toast(`${gemLabel(g)} in your pouch`, 'gold'); sfx('pickValuable'); }
       break;
-    }
-    case 'toggle': {
-      const tt = ui.view === 'setup' ? s : T; if (!tt) return;
-      const m = multsFor(tt.tier, tt.depth); m[d.k] = m[d.k] ? 0 : 1; setMults(tt.tier, tt.depth, m); break;
     }
     case 'omen': case 'omenroll': case 'omennone': {
       const tt = ui.view === 'setup' ? s : T; if (!tt) return;

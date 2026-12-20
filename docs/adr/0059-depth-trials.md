@@ -38,7 +38,8 @@ this number bigger" but not "does this depth feel crisp". His plan:
    a trial starts from them for any depth Chris has not tuned, and *As shipped* resets to them. First entry:
    Normal depth 1 (2026-12-20) nd 1.10, nh 1.05, ed 1.05, eh 1.05, pk 1.10; depth 2 nd 1.15, nh 1.05, ed 1, eh 1,
    ud 1.50, uh 1.50, pk 1.25; depth 3 (after fight #347) nd 1.35, nh 1.10, ed 1.15, eh 1.60, ud 1, uh 0.75, pk 1.25
-   and `bs: 1` (the Uber Elite bolt stream, ADR 0062, on for this depth in normal runs).
+   (phase 2, combos and bolt stream are on everywhere since then; their trial toggles are gone, ADR 0062). Knob
+   `sm` scales an Uber Elite's reinforcements per depth (0 = none).
 3. **Gear sets** are Lab character specs. The default set for depth d (`defaultSet`): character level from the XP
    plan at the end of depth d-1 (Normal 1,1,2,3,4,5,5,5; Nightmare and Judgement carry on), level-up picks in a
    fixed order, weapon / off hand / armor at item level d-1 (+ the tier's shift) with good rolls (1.12, jewels 1.1),
