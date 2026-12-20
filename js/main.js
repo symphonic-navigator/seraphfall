@@ -521,7 +521,7 @@ function loadLevel(L, seed = newSeed(), opts = {}) {
   showBanner(name, (L === MAX_LEVEL ? `Depth ${L} — the final trial` : `Depth ${L} of ${MAX_LEVEL}`) + diffTag() + (omens ? `  ·  ${omens}` : ''));
   if (!opts.revisit) {
     modDescriptions().forEach((m, i) => setTimeout(() => toast(m.text, m.kind === 'boon' ? 'gold' : 'warn'), 3400 + i * 900));
-    if (L === 1) setTimeout(() => toast('Find the Keybearer, take the key, open the sealed gate.'), 1800);
+    if (L === 1) setTimeout(() => toast('Find the Uber Elite who carries the key, take it, open the sealed gate.'), 1800);
     if (b.id === 'heaven' && L === 7) setTimeout(() => toast('Heaven lies corrupted. Clear each hall to cleanse it.', 'gold'), 1800);
   }
   updateMinimap(0, true);

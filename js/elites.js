@@ -17,11 +17,11 @@ export const ELITES = {
   affixes: (L) => biomeTier(threat(L)) + 1, // follows the threat, not the look (see THREAT_SHIFT)
   roaming: (L) => { const T = threat(L); return T < 2 ? 0 : T < 5 ? 1 : 2; }, // elites in the main halls besides the side chambers
   loot: [1, 2], // items, rolled one depth deeper than the current one
-  // Keybearers (ADR 0053): the named elite that carries the gate key, almost a mini-boss. Everything a named
-  // elite gets, multiplied by these, plus extra affixes on top of the depth's elite count.
-  // lifeFloor: a warrior keybearer has at least this share of the life a brute keybearer would have, so the
-  // key never sits on a foe weaker than the hall's named elites
-  keybearer: { hpMul: 1.3, dmgMul: 1.1, scale: 1.12, xpMul: 10, extraAffixes: 1, bonusItems: 1, lifeFloor: 0.7 },
+  // Uber Elites (ADR 0053, 0056): almost mini-bosses, two per depth: the keybearer and the crowned guardian of the
+  // stairs hall. Everything a named elite gets, multiplied by these, plus extra affixes on top of the depth's count.
+  // lifeFloor: an Uber Elite has at least this share of the life a brute Uber Elite would have, so it is never
+  // weaker than the hall's named elites
+  uber: { hpMul: 1.3, dmgMul: 1.1, scale: 1.12, xpMul: 10, extraAffixes: 1, bonusItems: 1, lifeFloor: 0.7 },
 };
 
 export const AFFIXES = {
@@ -82,15 +82,16 @@ function rollName(biome, used) {
 }
 
 // opts (the Balancing Lab, lab.js): affixes (ids, instead of rolled ones), biome (the skin), name
-// opts.keybearer: the depth's keybearer (ELITES.keybearer): golden, carries the key, one affix more
+// opts.uber: an Uber Elite (ELITES.uber): golden, one affix more; opts.key: it carries the gate key (the keybearer),
+// otherwise it guards the stairs hall with a crown (entities.js)
 export function makeElite(x, z, room, L, used = new Set(), type, opts = {}) {
   const biome = opts.biome || biomeFor(L).id;
-  const kb = opts.keybearer ? ELITES.keybearer : null;
+  const kb = opts.uber ? ELITES.uber : null;
   type = type || (() => { let t = rollEnemyType(L); if (t === 'swarmer' && Math.random() < 0.6) t = rollEnemyType(L); return t; })();
-  const e = spawnEnemy(type, x, z, room, biome, L, !!kb);
+  const e = spawnEnemy(type, x, z, room, biome, L, kb ? (opts.key ? 'key' : true) : false);
   const kind = e.name;
   e.named = true; e.kind = kind; e.name = opts.name || rollName(biome, used);
-  if (kb) e.keybearer = true;
+  if (kb) { e.uber = true; if (opts.key) e.keybearer = true; }
   e.scale = ELITES.scale * (kb?.scale ?? 1); e.model.group.scale.setScalar(e.scale); e.r = e.def.r * e.scale;
   e.hp = e.maxHp = Math.round(e.hp * ELITES.hpMul * (kb?.hpMul ?? 1));
   if (kb) e.hp = e.maxHp = Math.max(e.hp, Math.round(ENEMIES.brute.hp * enemyHpMul(L) * RUN.diff.hp * ELITES.hpMul * kb.hpMul * kb.lifeFloor));
@@ -109,7 +110,7 @@ export function makeElite(x, z, room, L, used = new Set(), type, opts = {}) {
     const aura = new THREE.Mesh(GEO.circle, basicC(0xff7a1a, 0.16, true)); aura.scale.setScalar(SEAR_R / e.scale); aura.position.y = 0.03;
     e.model.group.add(aura); e.aura = aura;
   }
-  e.plate = makePlate(e.name, `${kb ? `Keybearer ${kind}` : kind} · ${keys.map((k) => AFFIXES[k].label).join(' · ')}`, col, kb ? '#ffe9a8' : '#f0d8ff');
+  e.plate = makePlate(e.name, `${kb ? `Uber Elite · ${kind}` : kind} · ${keys.map((k) => AFFIXES[k].label).join(' · ')}`, col, kb ? '#ffe9a8' : '#f0d8ff');
   e.plate.visible = false;
   G.levelGroup.add(e.plate);
   // the key floats above the name plate, the same size in the world whatever the scale
@@ -131,9 +132,9 @@ export function makeElite(x, z, room, L, used = new Set(), type, opts = {}) {
 const KEY_GOLD = 0xffd24a;
 const plateY = (e) => (e.type === 'brute' ? 2.3 : 1.85) * e.scale + 0.55;
 
-// name plate: canvas sprite, drawn on top of everything. A long line shrinks to fit (keybearers have 3-4 affixes)
+// name plate: canvas sprite, drawn on top of everything. A long line shrinks to fit (Uber Elites have 3-4 affixes)
 function makePlate(name, sub, color, nameColor = '#f0d8ff') {
-  const cv = document.createElement('canvas'); cv.width = 640; cv.height = 112; // wide enough for a keybearer's line
+  const cv = document.createElement('canvas'); cv.width = 640; cv.height = 112; // wide enough for an Uber Elite's line
   const c = cv.getContext('2d');
   c.textAlign = 'center'; c.textBaseline = 'middle';
   const fit = (text, px) => { c.font = `600 ${px}px Georgia, "Times New Roman", serif`; const w = c.measureText(text).width; if (w > 624) c.font = `600 ${Math.floor(px * 624 / w)}px Georgia, "Times New Roman", serif`; };
@@ -167,7 +168,7 @@ export function updateElites(dt) {
     if (!e.active) continue;
     if (!e.announced) {
       e.announced = true;
-      toast(`${e.keybearer ? 'Keybearer ' : ''}${e.name}, ${e.affixes.map((k) => AFFIXES[k].label).join(', ')}`, e.keybearer ? 'gold' : 'warn');
+      toast(`${e.uber ? 'Uber Elite ' : ''}${e.name}${e.keybearer ? ' (carries the key)' : ''}, ${e.affixes.map((k) => AFFIXES[k].label).join(', ')}`, e.uber ? 'gold' : 'warn');
       sfx('bossRoar');
     }
     const A = e.affixes;
@@ -212,7 +213,7 @@ export function onEliteDeath(e) {
     }
     sfx('burst');
   }
-  const n = randi(...ELITES.loot) + (e.keybearer ? Math.round(ELITES.keybearer.bonusItems) : 0);
+  const n = randi(...ELITES.loot) + (e.uber ? Math.round(ELITES.uber.bonusItems) : 0);
   for (let i = 0; i < n; i++) spawnPickup('item', e.pos.x + rand(-0.7, 0.7), e.pos.z + rand(-0.7, 0.7), rollLoot(lootLevel(G.level) + 1, p.path));
   spawnPickup('hp', e.pos.x, e.pos.z);
   spawnParticles(e.pos.x, 1, e.pos.z, 40, [0xc070ff, 0xffffff, 0xffd860], { speed: 5, up: 5, life: 1 });

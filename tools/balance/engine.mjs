@@ -455,8 +455,8 @@ function record(e, stats) {
   const d = stats.depth[G.level];
   d.kills++;
   // the XP this kill is worth, also past the level cap (same formula as killEnemy)
-  if (e.def && !e.isBoss) d.xpRaw += (e.def.xp ?? 4) * xpMul(G.level) * (e.guardian ? 2 : 1) * (e.xpMul ?? 1);
-  const key = e.keybearer ? 'keybearer' : e.named ? 'elite' : e.type;
+  if (e.def && !e.isBoss) d.xpRaw += (e.def.xp ?? 4) * xpMul(G.level) * (e.guardian && !e.named ? 2 : 1) * (e.xpMul ?? 1);
+  const key = e.uber ? 'uber' : e.named ? 'elite' : e.type;
   const ttk = e._t0 != null ? stats.t - e._t0 : 0;
   (d.ttk[key] ||= []).push(ttk);
   (d.htk[key] ||= []).push(e._hits || 0);
