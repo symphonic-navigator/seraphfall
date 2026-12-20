@@ -36,7 +36,8 @@ this number bigger" but not "does this depth feel crisp". His plan:
    **Folding in:** approved values go into `DEPTH_TUNE` in `trialmul.js` (absolute multipliers per tier and depth
    on top of data.js). Normal runs use them (`TM.ship`, set when a depth is built or entered; Lab fights excluded);
    a trial starts from them for any depth Chris has not tuned, and *As shipped* resets to them. First entry:
-   Normal depth 1 (2026-12-20) nd 1.10, nh 1.05, ed 1.05, eh 1.05, pk 1.10.
+   Normal depth 1 (2026-12-20) nd 1.10, nh 1.05, ed 1.05, eh 1.05, pk 1.10; depth 2 nd 1.15, nh 1.05, ed 1, eh 1,
+   ud 1.50, uh 1.50, pk 1.25.
 3. **Gear sets** are Lab character specs. The default set for depth d (`defaultSet`): character level from the XP
    plan at the end of depth d-1 (Normal 1,1,2,3,4,5,5,5; Nightmare and Judgement carry on), level-up picks in a
    fixed order, weapon / off hand / armor at item level d-1 (+ the tier's shift) with good rolls (1.12, jewels 1.1),

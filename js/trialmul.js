@@ -7,9 +7,12 @@
 // The Archon is left out: it has its own BOSS knobs in the Balancing Lab (tuning.js).
 // The depth tuning the game ships, folded in from Chris' Depth Trials (absolute, on top of the base numbers in
 // data.js; a depth not listed plays at 1). Index: difficulty tier (0 Normal, 1 Nightmare, 2 Judgement), then depth.
-//   2026-12-20: Normal depth 1 approved by Chris ("knackig, aber nicht übertrieben", not cleared every try).
+//   2026-12-20: Normal depth 1 approved by Chris ("knackig, aber nicht übertrieben", not cleared every try), depth 2 too.
 export const DEPTH_TUNE = {
-  0: { 1: { nd: 1.10, nh: 1.05, ed: 1.05, eh: 1.05, pk: 1.10 } },
+  0: {
+    1: { nd: 1.10, nh: 1.05, ed: 1.05, eh: 1.05, pk: 1.10 },
+    2: { nd: 1.15, nh: 1.05, ed: 1.00, eh: 1.00, ud: 1.50, uh: 1.50, pk: 1.25 }, // 2026-12-20: "echt gut", Uber phase 2 + combos on
+  },
 };
 export const shipFor = (tier, depth) => ({ nd: 1, nh: 1, ed: 1, eh: 1, ud: 1, uh: 1, pk: 1, ...(DEPTH_TUNE[tier]?.[depth] || {}) });
 
