@@ -265,14 +265,14 @@ export function updatePlayer(dt) {
     p.rootT = 0; // a dodge roll breaks a grasping hand's hold
     p.guardHeld = false; p.blocking = false; // and lowers the shield (no charge)
     p.dodgeDir = d; p.dodgeT = PLAYER.dodgeTime; p.iframes = PLAYER.iframes; p.dodgeCd = s.dodgeCd;
-    // the Hunter's Fury (ADR 0038): remember which red warnings the roll starts in
-    if (p.path === 'bow') { p.rollFrom = telegraphsAt(p.pos.x, p.pos.z, p.r * 0.5); p.rollFromT = PLAYER.dodgeTime + 0.15; }
+    // the Hunter's Fury (ADR 0038): every red warning the hero stood in a moment ago or stands in now counts
+    if (p.path === 'bow') { p.rollFrom = new Set([...(p.redSeen?.keys() ?? []), ...telegraphsAt(p.pos.x, p.pos.z, p.r)]); p.rollFromT = PLAYER.dodgeTime + PLAYER.fury.after; }
     p.atkT = 0; p.face = dirAngle(d.x, d.z);
     if (CL.on) logCast('dodge', p);
     sfx('dodge');
     spawnParticles(p.pos.x, 0.2, p.pos.z, 8, 0xd8ccb8, { speed: 2, up: 1, life: 0.4 });
   }
-  if (p.rollFrom?.length) checkFury(dt);
+  if (p.path === 'bow') { if (p.rollFrom) checkFury(dt); else noteRed(); }
   if (p.dodgeT > 0) {
     p.dodgeT -= dt;
     const k = PLAYER.dodgeSpeed * (p.path === 'bow' ? PLAYER.hunter.dodge : 1) * (0.5 + p.dodgeT / PLAYER.dodgeTime * 0.8);
@@ -669,15 +669,25 @@ function breakRed(e) {
   chargeRefund('interrupt', e);
 }
 
-// ---- the Hunter's Fury (ADR 0038): a roll that starts inside a red warning and leaves it before it fires
+// ---- the Hunter's Fury (ADR 0038): rolling out of a red warning before it fires. It's enough to roll out:
+// a warning counts if the hero stood in it up to PLAYER.fury.grace s before the roll, stands in it as the roll
+// starts, or it appears under the hero during the roll; the roll (plus `after` s) must carry the hero out
+// while it is still live. Warnings that vanish because the foe died or was interrupted don't count.
+function noteRed() {
+  const p = G.player, now = G.time, grace = PLAYER.fury.grace;
+  const seen = p.redSeen || (p.redSeen = new Map());
+  for (const t of telegraphsAt(p.pos.x, p.pos.z, p.r)) seen.set(t, now);
+  for (const [t, at] of seen) if (now - at > grace || t.dead || t.t >= t.dur) seen.delete(t);
+}
 function checkFury(dt) {
   const p = G.player;
   p.rollFromT -= dt;
+  for (const t of telegraphsAt(p.pos.x, p.pos.z, p.r)) p.rollFrom.add(t); // a warning laid under the rolling hero
   for (const t of p.rollFrom) {
-    if (t.dead) continue; // the foe died or was interrupted: nothing to escape
+    if (t.dead || t.t >= t.dur) { p.rollFrom.delete(t); continue; } // gone or fired: nothing left to escape
     if (!telegraphCovers(t, p.pos.x, p.pos.z, p.r * 0.5)) {
       const F = PLAYER.fury;
-      p.furyT = F.t; p.rollFrom = null;
+      p.furyT = F.t; p.rollFrom = null; p.redSeen?.clear();
       dmgNum(p.pos, 'Fury!', '#ff5a3a', true);
       flashRing(p.pos.x, p.pos.z, 1.3, 0xff4a2a, 0.3);
       spawnParticles(p.pos.x, 1, p.pos.z, 14, [0xff4a2a, 0xffb070, 0xffffff], { tex: 'spark', speed: 5, up: 2, life: 0.35, size: 0.08 });
@@ -686,8 +696,7 @@ function checkFury(dt) {
       return;
     }
   }
-  p.rollFrom = p.rollFrom.filter((t) => !t.dead && t.t < t.dur);
-  if (p.rollFromT <= 0) p.rollFrom = null;
+  if (p.rollFromT <= 0) { p.rollFrom = null; p.redSeen?.clear(); }
 }
 // weapon damage bonus from timed buffs: Momentum (Blade, after a charge) and Fury (Hunter)
 function buffMul() {
