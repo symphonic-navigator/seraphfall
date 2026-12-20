@@ -148,7 +148,13 @@ export function updateRing() {
   // the quick upgrade key rides along (D-pad up / U puts them on without opening the bag, ADR 0062)
   const ut = un > 0 ? `+${un} ${In.lastDevice === 'pad' ? '▲' : 'U'}` : '', gt = gn > 0 ? `◆+${gn}` : '';
   if (ue && ue.textContent !== ut) { ue.textContent = ut; ue.classList.toggle('on', un > 0); }
-  if (ge && ge.textContent !== gt) { ge.textContent = gt; ge.classList.toggle('on', gn > 0); ge.setAttribute('x', un > 0 ? 93 + 7 * ut.length + 3 : 93); }
+  if (ge && ge.textContent !== gt) { ge.textContent = gt; ge.classList.toggle('on', gn > 0); }
+  // the gem "+N" sits right of the gold one: placed whenever the gold text changes, not only the gem text (a quick
+  // upgrade changes the gold count alone, which left the gem one on top of it); measured, as ▲ and U differ in width
+  if (ge && ue && ringSt.ut !== ut) {
+    ringSt.ut = ut;
+    ge.setAttribute('x', un > 0 ? Math.round(93 + (ue.getComputedTextLength?.() || 7 * ut.length) + 5) : 93);
+  }
   updateBuffBars(p);
 }
 

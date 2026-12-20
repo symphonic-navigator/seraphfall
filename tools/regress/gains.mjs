@@ -90,6 +90,31 @@ try {
   if (shots) await page.screenshot({ path: `${shots}/gains-quick.png` });
   await page.waitForTimeout(2700);
 
+  // 2b) HUD: the violet gem "+N" stays right of the gold item "+N" when only the item count changes (Chris' bug)
+  check((await setup()) === 3, 'three item upgrades for the HUD check');
+  await page.evaluate(async () => {
+    const d = await import('./js/data.js'), inv = await import('./js/inventory.js'), p = window.__G.player;
+    p.bag.push({ ...d.makeGem(3, 2), gem: 'ruby', name: 'ruby', n: 2 }); inv.onInventoryChanged();
+  });
+  await page.waitForTimeout(400);
+  const boxes = () => page.evaluate(() => {
+    const r = (id) => { const e = document.getElementById(id); const b = e.getBoundingClientRect(); return { l: b.left, r: b.right, t: e.textContent }; };
+    return { up: r('ringUpN'), gem: r('ringGemN') };
+  });
+  const b1 = await boxes();
+  check(b1.up.t && b1.gem.t && b1.gem.l >= b1.up.r - 1, `gem +N right of item +N (${b1.up.t} | ${b1.gem.t})`);
+  // one item upgrade put on by hand: the gold count changes, the gem count doesn't
+  await page.evaluate(async () => { const inv = await import('./js/inventory.js'), p = window.__G.player; const r = p.bag.find((x) => x.kind === 'ring');
+    p.bag.splice(p.bag.indexOf(r), 1); inv.onInventoryChanged(); });
+  await page.waitForTimeout(400);
+  const b2 = await boxes();
+  check(b2.gem.l >= b2.up.r - 1 && b2.up.t !== b1.up.t, `still side by side after the item count changed (${b2.up.t} | ${b2.gem.t})`);
+  await page.keyboard.press('KeyU'); await page.waitForTimeout(600);
+  const b3 = await boxes();
+  check(!b3.up.t && Math.abs(b3.gem.l - b1.up.l) < 3, `gem +N moves back to the start once the items are on (${b3.gem.t})`);
+  await page.waitForTimeout(2500);
+  await page.evaluate(async () => { const p = window.__G.player; p.bag = p.bag.filter((x) => x.kind !== 'gem'); (await import('./js/inventory.js')).onInventoryChanged(); });
+
   // 3) nothing to upgrade: a toast, nothing rises
   await page.keyboard.press('KeyU'); await page.waitForTimeout(400);
   check((await floaters()).length === 0, 'no upgrades: nothing rises');
