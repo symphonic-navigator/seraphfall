@@ -24,7 +24,7 @@ from the player.
   upgrades if there are some) and the "no" sound. The HUD's gold "+N" shows its key (`▲` on the pad, `U` on the
   keyboard). The d-pad had no use in play before.
 - **What is shown** (`STATS` in `js/gains.js`, in this order): Resonance gained, DPS, Life, Armor, Life steal, Spell
-  life steal, Life / s, Attack speed, vs elites, Mythic damage, Mana, Mana / s, Mana on hit, Mana cost, Spell area,
+  life steal, Life / s, Crit chance, Crit damage (once crits land, ADR 0060), Attack speed, vs elites, Mythic damage, Mana, Mana / s, Mana on hit, Mana cost, Spell area,
   Move speed, Roll cooldown. Tiny changes are left out. Losses are shown too, in red, after the gains. At most 7
   lines; more are summed up as "+N more".
 - **How it looks**: DOM floaters (Web Animations, so they don't depend on the game loop). They rise from below the
