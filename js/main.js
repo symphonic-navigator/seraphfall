@@ -13,7 +13,7 @@ import { tickFlow } from './flow.js';
 import { updateBranches } from './branches.js';
 import { updateBreakables, registerBreakable } from './breakables.js';
 import { updateTraps } from './trap.js';
-import { updateElites, makeElite } from './elites.js';
+import { updateElites, makeElite, dropPlate } from './elites.js';
 import { loadAssets } from './assets.js';
 import { loadRigs, RIGGED_SKINS } from './rigged.js';
 import { loadArchonParts } from './archon.js';
@@ -521,7 +521,7 @@ function loadLevel(L, seed = newSeed(), opts = {}) {
   showBanner(name, (L === MAX_LEVEL ? `Depth ${L} — the final trial` : `Depth ${L} of ${MAX_LEVEL}`) + diffTag() + (omens ? `  ·  ${omens}` : ''));
   if (!opts.revisit) {
     modDescriptions().forEach((m, i) => setTimeout(() => toast(m.text, m.kind === 'boon' ? 'gold' : 'warn'), 3400 + i * 900));
-    if (L === 1) setTimeout(() => toast('Find the Keybearer, take the key, open the sealed gate.'), 1800);
+    if (L === 1) setTimeout(() => toast('Find the Uber Elite who carries the key, take it, open the sealed gate.'), 1800);
     if (b.id === 'heaven' && L === 7) setTimeout(() => toast('Heaven lies corrupted. Clear each hall to cleanse it.', 'gold'), 1800);
   }
   updateMinimap(0, true);
@@ -594,7 +594,7 @@ function arriveFromBelow() {
     for (let i = G.enemies.length - 1; i >= 0; i--) {
       const e = G.enemies[i];
       if (e.room !== r.id || e.isBoss) continue;
-      e.dead = true; G.levelGroup.remove(e.model.group); if (e.bar) G.levelGroup.remove(e.bar);
+      e.dead = true; G.levelGroup.remove(e.model.group); if (e.bar) G.levelGroup.remove(e.bar); dropPlate(e);
       G.enemies.splice(i, 1);
     }
     r.enemies = []; r.cleared = true; r.visited = true;

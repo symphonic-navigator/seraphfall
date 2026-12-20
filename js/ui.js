@@ -301,7 +301,7 @@ export function updateMinimap(dt, force) {
   else if (G.portal && G.portal.level === G.level) { c.fillStyle = '#6ab8ff'; c.beginPath(); c.arc(G.portal.x * S, G.portal.z * S, 3, 0, 7); c.fill(); }
   for (const ch of G.chests) if (!ch.open) { c.fillStyle = '#ffb040'; c.fillRect(ch.x * S - 2, ch.z * S - 2, 4, 4); }
   for (const pk of G.pickups) if (pk.kind === 'key' || pk.kind === 'item') { c.fillStyle = pk.kind === 'key' ? '#ffd24a' : '#ffffff'; c.fillRect(pk.x * S - 1.5, pk.z * S - 1.5, 3, 3); }
-  for (const e of G.enemies) if (!e.dead && rev[Math.floor(e.pos.z + 0.5) * W + Math.floor(e.pos.x + 0.5)]) { c.fillStyle = e.keybearer ? '#ffd24a' : e.named ? '#d080ff' : e.guardian ? '#ff9a2a' : '#ff4a4a'; c.fillRect(e.pos.x * S - 1.5, e.pos.z * S - 1.5, 3, 3); }
+  for (const e of G.enemies) if (!e.dead && rev[Math.floor(e.pos.z + 0.5) * W + Math.floor(e.pos.x + 0.5)]) { c.fillStyle = e.uber ? '#ffd24a' : e.named ? '#d080ff' : e.guardian ? '#ff9a2a' : '#ff4a4a'; c.fillRect(e.pos.x * S - 1.5, e.pos.z * S - 1.5, 3, 3); }
   c.fillStyle = '#ffffff'; c.strokeStyle = '#000'; c.lineWidth = 1.5;
   c.beginPath(); c.arc(p.pos.x * S, p.pos.z * S, 3.5, 0, 7); c.fill(); c.stroke();
   c.restore();

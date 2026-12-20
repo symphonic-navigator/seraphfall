@@ -868,15 +868,21 @@ export function spawnEnemiesForLevel() {
     if (r.stairs && !r.enemies.length) r.cleared = true;
     if (r.id === map.keyRoom) {
       const pos = randomRoomSpot(r, 2) || { x: r.cx, z: r.cy };
-      // a named elite with one affix more (ADR 0053); counted with the named elites for the top-level gate
-      makeElite(pos.x, pos.z, r, L, keyNames, Math.random() < 0.5 ? 'warrior' : (T >= 3 ? 'brute' : 'warrior'), { keybearer: true });
+      // the keybearer: an Uber Elite with the key (ADR 0053); counted with the named elites for the top-level gate
+      makeElite(pos.x, pos.z, r, L, keyNames, Math.random() < 0.5 ? 'warrior' : (T >= 3 ? 'brute' : 'warrior'), { uber: true, key: true });
+      G.run.eliteTotal = (G.run.eliteTotal || 0) + 1;
+    }
+    // the stairs hall's second Uber Elite: a crowned guardian, so the way down opens only once it falls (ADR 0056)
+    if (r.stairs && !r.boss) {
+      const pos = randomRoomSpot(r, 2) || { x: r.cx, z: r.cy };
+      crownGuardian(makeElite(pos.x, pos.z, r, L, keyNames, undefined, { uber: true }));
       G.run.eliteTotal = (G.run.eliteTotal || 0) + 1;
     }
   }
   spawnElites(map, keyNames); // named elites: one per side chamber, a few roaming (elites.js)
 }
 function crownGuardian(e) {
-  e.guardian = true; e.name = `Crowned ${e.name}`;
+  e.guardian = true; if (!e.named) e.name = `Crowned ${e.name}`;
   const [y, z, s] = CROWN_AT[e.type] || [1.5, 0, 1];
   const c = makeCrown(); c.position.set(0, y, z); c.scale.setScalar(s);
   if (!crownRigged(e.model, c)) e.model.body.add(c);
@@ -1022,7 +1028,7 @@ export function spawnEnemy(type, x, z, room, biome, L, elite = false) {
   const tune = SKIN_TUNE[biome]?.[type] || {};
   const rigName = riggedFor(biome, type);
   const model = rigName ? makeRiggedModel(rigName, elite ? 0xffd24a : null) : makeEnemyModel(type, biome, elite ? 0xffd24a : color);
-  const sc = elite ? 1.3 : 1; // elite = the keybearer look (gold, key); elites.js sets its size and numbers
+  const sc = elite ? 1.3 : 1; // elite = the Uber Elite look (gold; 'key' adds the key); elites.js sets its size and numbers
   model.group.scale.setScalar(sc);
   const e = {
     type, def, name, pos: new THREE.Vector3(x, 0, z), r: def.r * sc,
@@ -1035,7 +1041,7 @@ export function spawnEnemy(type, x, z, room, biome, L, elite = false) {
   modEnemySpawn(e);
   e.maxHp = e.hp;
   model.group.position.copy(e.pos);
-  if (elite) { const k = keyModel(0.55) || makeKeyMesh(); k.position.y = 2.6; k.scale.setScalar(1.6); model.group.add(k); e.keyMesh = k; }
+  if (elite === 'key') { const k = keyModel(0.55) || makeKeyMesh(); k.position.y = 2.6; k.scale.setScalar(1.6); model.group.add(k); e.keyMesh = k; }
   G.levelGroup.add(model.group);
   G.enemies.push(e);
   if (room) room.enemies.push(e);
@@ -1098,7 +1104,7 @@ function killEnemy(e) {
   if (CL.on) logEvent({ k: 'kill', id: foeId(e), name: e.name });
   G.run.kills++;
   noteKill(e); // kill streaks (massacre.js)
-  if (!e.isBoss && e.def) gainXp((e.def.xp ?? 4) * xpMul(G.level) * (e.guardian ? 2 : 1) * (e.xpMul ?? 1));
+  if (!e.isBoss && e.def) gainXp((e.def.xp ?? 4) * xpMul(G.level) * (e.guardian && !e.named ? 2 : 1) * (e.xpMul ?? 1));
   if (e.telegraph) e.telegraph.dead = true;
   if (e.gap) endPressure(e, false);
   const col = new THREE.Color(SKINS[G.biome.id]?.[e.type] ? SKINS[G.biome.id][e.type][1] : 0xffffff).getHex();
@@ -1718,7 +1724,7 @@ export function updateDoors(dt) {
       if (G.keyHeld) {
         map.doorsOpen = true; G.keyHeld = false; sfx('door'); toast('The gate opens…', 'gold');
         G.shake = 0.3;
-      } else if (!G._doorHintT || G.time - G._doorHintT > 4) { G._doorHintT = G.time; toast('Sealed. A Keybearer guards the key somewhere on this floor.'); }
+      } else if (!G._doorHintT || G.time - G._doorHintT > 4) { G._doorHintT = G.time; toast('Sealed. An Uber Elite carries the key somewhere on this floor.'); }
     }
   }
   for (const d of G.doors) {
