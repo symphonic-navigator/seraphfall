@@ -9,6 +9,7 @@ node tools/regress/fight-recorder.mjs   # dev-mode fight recorder: numbered figh
 node tools/regress/caster-escape.mjs  # casters glide away when targeted (ADR 0049)
 node tools/regress/gearsim.mjs 5 3   # gear sheet + gem study for all three paths (depth-5 gear, Perfect gems), ADR 0051
 node tools/regress/gem-pouch.mjs  # fixed gem pouch pages, pyramid, colour order (ADR 0050)
+node tools/regress/hpgraph.mjs    # life graph statistics: min, drop, taken/gained, pauses (ADR 0063); plain Node, no browser
 ```
 
 Playwright comes from `tools/lab` (`pnpm install` there) or a global install (`NODE_PATH=$(npm root -g)`).

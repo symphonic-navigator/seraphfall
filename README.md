@@ -102,6 +102,7 @@ The public site is deployed by `.github/workflows/pages.yml` on every push to `m
 | Debug menu (dev mode only) | via Pause | F2 |
 | FPS counter (frame times, draw calls, shadow lights; dev mode only) | via debug menu | F3 (or `?fps`, which works for anyone) |
 | Shadows on/off (for comparing performance; dev mode only) | via debug menu | F4 |
+| Life graph (life over time, min/max, drops; dev mode only) | via debug menu | F8 |
 | Music volume | via Pause | `,` `.` |
 | Mute all sound (remembered in this browser) | speaker button on the title screen | `M` |
 
@@ -260,6 +261,14 @@ site) and this browser remembers it; `?dev=0` switches it off again. Typing `dev
 too (handy where the URL can't carry a query, like the Claude artifact). It is not a secret, just out of the way.
 URL test switches (`?lab`, `?fps`, `?mods`, `?nosave`, `?fow`, `?torches`, `?tex`) and the console hooks
 (`window.__dbg`, `__lab`, `__save`, `__G`) work with or without it.
+
+**Life graph** ([ADR 0063](docs/adr/0063-life-graph.md)): `F8` in dev mode (or the debug menu row) shows a small
+chart in the bottom-right corner with the hero's life over the last 15 s to 5 min (click the window label to
+cycle): falling stretches red, rising stretches green, the lowest point dotted with a dashed line. Below it: now,
+min (and when), max, biggest drop (peak to low), biggest rise, and since the last reset play time, lowest life,
+damage taken and life gained (total and per second), biggest single hit and deaths. Only play time counts;
+menus and pauses are left out. A new run, hero or Depth Trial starts it over; *Reset* does it by hand.
+`window.__hpgraph.stats(seconds)` gives the same numbers; `node tools/regress/hpgraph.mjs` checks them.
 
 **Fight recorder** ([ADR 0048](docs/adr/0048-fight-recorder-for-claude.md)): in dev mode every fight is recorded
 (hits, casts, damage taken and from whom, life/mana every second, kills, button presses) and saved to the
