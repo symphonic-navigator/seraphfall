@@ -260,11 +260,11 @@ function begin(s) {
 export function trialDepthStart(L, opts = {}) {
   TM.ship = G.lab ? null : shipFor(RUN.tier, L); // also for a kept depth revisited (no new spawn)
   const p = G.player;
-  if (!p || G.lab || opts.revisit) return;
-  if (T) {
+  if (!p || G.lab) return;
+  if (T) { // also on a kept depth walked into again: the trial follows the hero to it
     // a trial that goes on to the next depth with the same hero: that depth is now the trial
     if (T.depth !== L) {
-      T.depth = L; T.ch = characterFromHero(p); T.ch.from = T.setLabel = `Carried on from depth ${L - 1}`; T.setId = 'carried';
+      const from = T.depth; T.depth = L; T.ch = characterFromHero(p); T.ch.from = T.setLabel = `Carried on from depth ${from}`; T.setId = 'carried';
       load().seeds[key(T.tier, L)] = G.levelSeed;
       data.current = { path: T.path, hero: T.hero, tier: T.tier, depth: L, seed: G.levelSeed, set: 'carried', setLabel: T.setLabel, ch: T.ch };
       persist();
