@@ -400,7 +400,7 @@ export function buildLevel(map) {
   };
   const islands = !!biome.islands && !map.isTown;
   const heaven = islands ? buildHeavenLevel(map, group, mats, floors, W, T) : null;
-  // some walls broke: they leave the wall lists here and dressing.js builds them (ADR 0057)
+  // some walls broke: they leave the wall lists here and dressing.js builds them (ADR 0058)
   const broken = pickBrokenWalls(map, biome, walls, g);
   if (!islands) for (let r = 0; r < nReg; r++) {
     inst(tileGeo, mats[r].floor, floors[r], true);
@@ -508,7 +508,7 @@ export function buildLevel(map) {
     doors.push({ x, z: y, group: gate, open: 0 });
   }
 
-  // wall hangings, broken floors and walls, standing props (dressing.js, ADR 0057); nothing on stairs,
+  // wall hangings, broken floors and walls, standing props (dressing.js, ADR 0058); nothing on stairs,
   // the start mark, the portal or a gate
   const nearStairs = (x, y) => [stairs.down, stairs.up].some((sd) => sd && Math.abs(x - sd.x) < 1.6 && y > sd.z - 3.2 && y < sd.z + 1.4);
   const startX = Math.floor(st.cx), startY = Math.floor(st.cy);

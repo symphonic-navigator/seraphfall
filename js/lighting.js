@@ -200,7 +200,7 @@ export function sightAt(x, z) {
 const breathe = (s, t) => 0.88 + Math.sin(t * 1.1 + s.phase) * 0.1;
 const flick = (s, t) => 0.82 + Math.sin(t * 9.1 + s.phase) * 0.07 + Math.sin(t * 23.7 + s.phase * 1.7) * 0.05 + Math.sin(t * 3.3 + s.phase * 0.3) * 0.06;
 
-// Strong flicker (Chris, 2026-12-20, ADR 0057): in biomes with `flicker` (the cellars) flames swing much
+// Strong flicker (Chris, 2026-12-20, ADR 0058): in biomes with `flicker` (the cellars) flames swing much
 // harder and now and then gutter, a dip of up to half their light for a moment, each flame on its own.
 export const FLICKER = { swing: 1.6, gutter: 0.55, gutterAt: 0.7, rate: 4.2, min: 0.25, jitter: 0.07 };
 const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };

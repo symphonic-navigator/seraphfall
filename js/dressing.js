@@ -1,4 +1,4 @@
-// Dungeon dressing (ADR 0057): what makes a hall look lived in and long abandoned.
+// Dungeon dressing (ADR 0058): what makes a hall look lived in and long abandoned.
 //
 //  - Wall hangings: painted decals (tools/decals/make_decals.py) on the tall walls the camera sees.
 //    Three sets, and every hall picks one of them so a room reads as one place:

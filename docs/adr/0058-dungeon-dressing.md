@@ -1,4 +1,4 @@
-# ADR 0057: Dungeon dressing: wall hangings, broken floors and walls, standing props, stronger flicker
+# ADR 0058: Dungeon dressing: wall hangings, broken floors and walls, standing props, stronger flicker
 
 - Status: accepted
 - Date: 2026-12-20

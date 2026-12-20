@@ -136,7 +136,7 @@ const HALO_FRAG = /* glsl */`
 const QUAD = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
 // The shader turns the quad to the camera around its anchor and lets it breathe, so its real extent is
 // about one quad size around the anchor in any direction: bounds that wide let three cull fires out of
-// view (ADR 0057; before, every flame of the depth was drawn every frame, ~300 draw calls in the cellars).
+// view (ADR 0058; before, every flame of the depth was drawn every frame, ~300 draw calls in the cellars).
 QUAD.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.5, 0), 1.4);
 
 const mats = new Map();

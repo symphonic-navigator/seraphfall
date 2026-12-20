@@ -71,7 +71,7 @@ export const BIOMES = {
     // darker and scarier (Chris, 2026-12-19): ambient, hero light and wall lights all turned down
     bg: 0x120d09, hemiSky: 0xffe2b8, hemiGround: 0x3a2818, hemiI: 0.13,
     sun: 0xffd6a0, sunI: 0.17, plight: 0xffaa55, plightI: 14, lightK: 0.65,
-    // flames swing hard and sometimes gutter (lighting.js FLICKER, Chris 2026-12-20, ADR 0057)
+    // flames swing hard and sometimes gutter (lighting.js FLICKER, Chris 2026-12-20, ADR 0058)
     flicker: 1,
     accent: 0xffa040, bars: 0x55555f, music: 'cellar',
     // textured look: variants in assets/textures/<biome>/, tints multiply the texture
