@@ -685,7 +685,7 @@ const EXAMPLES = {
       ...defaultSituation(), arena: { w: 26, h: 18, biome: 'forest', pillars: [] }, depth: 1, hero: { x: 4, z: 9 },
       foes: [{ type: 'swarmer', x: 17, z: 6 }, { type: 'swarmer', x: 18, z: 12 }, { type: 'warrior', x: 20, z: 9 }, { type: 'caster', x: 23, z: 5 }],
     },
-    // Chris' case (2026-12-20, ADR 0046): a fresh Hunter shoots the casters first, then kites the elite
+    // Chris' case (2026-12-20, ADR 0049): a fresh Hunter shoots the casters first, then kites the elite
     'Depth 2 casters and elite': {
       ...defaultSituation(), arena: { w: 28, h: 20, biome: 'hell', pillars: [[14, 6], [14, 13]] }, depth: 2, hero: { x: 4, z: 10 },
       foes: [{ type: 'warrior', x: 19, z: 10, elite: { affixes: ['mighty'] } }, { type: 'caster', x: 23, z: 5 }, { type: 'caster', x: 24, z: 15 }, { type: 'swarmer', x: 18, z: 7 }],

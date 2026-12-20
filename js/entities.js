@@ -1221,7 +1221,7 @@ function aiStep(e, dt) {
     m.body.position.y = Math.max(0, Math.sin((0.4 - e.alertT) * 16)) * 0.25; // startled hop
     return;
   }
-  // a caster in the hero's sights glides away to safety (pressure.js, ADR 0046)
+  // a caster in the hero's sights glides away to safety (pressure.js, ADR 0049)
   if (e.type === 'caster' && tryEscape(e, d, dt, casterColor(e))) return;
   if (e.state === 'windup') {
     e.t -= dt;

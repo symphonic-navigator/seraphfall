@@ -1,4 +1,4 @@
-# ADR 0046: Casters escape when the hero targets them
+# ADR 0049: Casters escape when the hero targets them
 
 - Status: accepted
 - Date: 2026-12-20

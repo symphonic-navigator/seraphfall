@@ -144,7 +144,7 @@ export function volleyFor(e) {
   return e.casts % V.every === 0 ? V : null;
 }
 
-// ---------------------------------------------------------------- escape (Chris, 2026-12-20, ADR 0046)
+// ---------------------------------------------------------------- escape (Chris, 2026-12-20, ADR 0049)
 // Casters used to be free kills: the hero shot them first and then kited the rest. Now a caster that the hero
 // targets (locks on, aims at while attacking, or hits) builds up "focus"; once it reaches `notice` seconds the
 // caster glides away (the shades' ghost glide, with its flicker and landing ring as the tell) to a free spot

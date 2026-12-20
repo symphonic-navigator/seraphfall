@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Regression: casters escape when targeted (ADR 0046). A caster hit twice glides away, lands on
+// Regression: casters escape when targeted (ADR 0049). A caster hit twice glides away, lands on
 // free floor farther from the hero and in the hero's sight, and can't escape again during its cooldown.
 //   node tools/regress/caster-escape.mjs     (serves the repo itself; needs playwright, see tools/lab)
 import { createServer } from 'node:http';
