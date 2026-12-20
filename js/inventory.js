@@ -285,8 +285,7 @@ export function renderInventory() {
     const it = e[sl.key];
     const armorSocks = sl.key === 'armor'
       ? `<div class="asock">${e.armor.gems.map((g, i) => gemDiamond(g, `sock:armor:${i}`, isTarget('sock:') ? 'target' : '')).join('')}</div>` : '';
-    const ringTarget = S.mode === 'ring' && (sl.key === 'ring1' || sl.key === 'ring2') ? 'target' : '';
-    return `<div class="slot ${sl.big ? 'big' : ''} ${it ? '' : 'emptyslot'} ${it && offPath(it) ? 'off' : ''} ${ringTarget}" data-key="slot:${sl.key}" style="left:${sl.x}%;top:${sl.y}%">
+    return `<div class="slot ${sl.big ? 'big' : ''} ${it ? '' : 'emptyslot'} ${it && offPath(it) ? 'off' : ''}" data-key="slot:${sl.key}" style="left:${sl.x}%;top:${sl.y}%">
       <div class="tile">${it ? icon(it, true) : ''}<b class="stat">${mainStat(it)}</b>${armorSocks}</div>
       <div class="cap">${sl.label()}</div></div>`;
   }).join('') + Object.entries(GEM_NODES).map(([k, n]) =>
@@ -449,9 +448,6 @@ function renderDetail() {
         `<div class="gdelta">${ds.length ? ds.map((x) => `<div class="${deltaCls(x)}">${x.sign > 0 ? '▲' : '▼'} ${esc(x.text)}${x.dead ? ' (no use to you)' : ''}</div>`).join('') : '<div class="muted">No change</div>'}</div>` +
         `<div>${powerLine(f.gem, g)}</div>`;
     }
-  } else if (S.mode === 'ring') {
-    const it = S.pending;
-    if (f.kind === 'slot' && f.item) html = `<h4>Replace ${esc(f.item.name)}?</h4><div>${esc(it.name)} <b>+${it.power}%</b> ${delta(it.power, f.item.power, '%')}</div><div class="muted">The old ring goes back into your bag.</div>`;
   } else if (f.kind === 'bag' && f.item) html = describe(f.item, false) + (f.item.locked ? `<div class="lockline">🔒 Locked: it can't be sacrificed or dropped${f.item.kind === 'gem' ? `, but you can still socket and fuse it${rowLocked(gemKind(f.item)) ? `. Every ${kindName(gemKind(f.item))} is locked` : ''}` : ''}.</div>` : '');
   else if (f.kind === 'gemcell') {
     const { gk, t } = f.cell, lk = cellLocked(gk, t);
@@ -475,7 +471,6 @@ function renderHints() {
   const f = focusedThing();
   const H = [];
   if (S.mode === 'socket') { H.push(['nav', 'Choose socket'], ['confirm', 'Socket here'], ['back', 'Cancel']); }
-  else if (S.mode === 'ring') { H.push(['nav', 'Choose ring'], ['confirm', 'Replace'], ['back', 'Cancel']); }
   else {
     if (f.kind === 'bag' && f.item) {
       const it = f.item;
@@ -496,7 +491,6 @@ function renderHints() {
 // ---------------------------------------------------------------- navigation
 function navigable() {
   if (S.mode === 'socket') return [...document.querySelectorAll('#inv [data-key^="sock:"]')];
-  if (S.mode === 'ring') return [...document.querySelectorAll('#inv [data-key="slot:ring1"], #inv [data-key="slot:ring2"]')];
   return [...document.querySelectorAll('#inv [data-key^="slot:"], #inv [data-key^="bag:"], #inv [data-key^="empty:"], #inv [data-key^="gem:"], #inv [data-key^="gemrow:"]')];
 }
 const center = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
@@ -559,11 +553,11 @@ const equipSfx = (it) => (it.kind === 'ring' || it.kind === 'amulet' ? 'equipJew
 // After equipping, the cursor moves on so an impulsive second press can't swap the old piece straight back:
 // to the next bag upgrade the hero can wear (never the piece that just came off), else onto the slot itself,
 // where a press only browses.
-function equipped(it, slot, old) {
+function equipped(it, slot, old, note = '') {
   const ups = bagUpgrades();
   const next = matchingBag().find((x) => x !== old && ups.has(x) && canEquip(x, G.player.path));
   S.focus = next ? `bag:${next.id}` : `slot:${slot}`;
-  finish(`Equipped ${it.name}`, undefined, equipSfx(it));
+  finish(`Equipped ${it.name}${note}`, undefined, equipSfx(it));
 }
 
 function useBagItem(it) {
@@ -581,11 +575,14 @@ function useBagItem(it) {
   } else if (it.kind === 'ring') {
     const free = !e.ring1 ? 'ring1' : !e.ring2 ? 'ring2' : null;
     if (free) { e[free] = it; p.bag.splice(idx, 1); equipped(it, free, null); return; }
-    S.mode = 'ring'; S.pending = it;
-    // suggest replacing the weaker / off-path ring
-    const score = (r) => (r.school === p.path ? 1000 : 0) + r.power;
-    S.focus = score(e.ring1) <= score(e.ring2) ? 'slot:ring1' : 'slot:ring2';
-    sfx('menu'); renderInventory();
+    // Two rings worn: the weaker one goes, no question asked (Chris, 2026-12-20). A ring of the hero's own path
+    // always beats an off-path one (full effect, Resonance); otherwise the lower power is weaker, and on a tie
+    // the left ring goes.
+    const r1 = e.ring1, r2 = e.ring2, own1 = r1.school === p.path, own2 = r2.school === p.path;
+    const slot = own1 !== own2 ? (own1 ? 'ring2' : 'ring1') : r1.power <= r2.power ? 'ring1' : 'ring2';
+    const old = e[slot];
+    e[slot] = it; p.bag[idx] = old;
+    equipped(it, slot, old, `, replacing the weaker ${old.name} (+${old.power}%)`);
   } else if (it.kind === 'gem') {
     S.mode = 'socket'; S.pending = it;
     // suggest the socket where it adds the most of what the path can use (an empty socket beats a dead gem);
@@ -611,14 +608,6 @@ function confirmAction() {
     S.mode = 'browse'; S.pending = null;
     S.focus = cellKeyOf(st);
     finish(`Socketed ${g.name}`, 'gem');
-    return;
-  }
-  if (S.mode === 'ring') {
-    if (f.kind !== 'slot') return;
-    const it = S.pending, idx = p.bag.indexOf(it), old = e[f.slot];
-    e[f.slot] = it; p.bag[idx] = old;
-    S.mode = 'browse'; S.pending = null;
-    equipped(it, f.slot, old);
     return;
   }
   if (f.kind === 'bag' && f.item) useBagItem(f.item);
