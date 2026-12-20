@@ -242,7 +242,9 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 #ring.bagwarn #ringBagN,#ring.bagfull #ringBagN{opacity:1}
 /* upgrades ready ("+N", ADR 0061): gold, glowing, next to the bag arc */
 #ringUpN{text-anchor:start!important;fill:#ffd860!important;font-size:11px!important;filter:drop-shadow(0 0 2px #ffb000)}
-#ring #ringUpN.on{opacity:1}
+#ringGemN{text-anchor:start!important;fill:#d6a8ff!important;font-size:11px!important;filter:drop-shadow(0 0 2px #a040ff)}
+#ring #ringUpN.on,#ring #ringGemN.on{opacity:1}
+#bagCount .upn.gem{color:#d6a8ff;text-shadow:0 0 6px #a040ff}
 #bagCount .upn{color:#ffd860;font-weight:800;margin-left:6px;text-shadow:0 0 6px #ffb000}
 .flt.glow{opacity:1;border-color:var(--gold);color:var(--gold2);box-shadow:0 0 8px #f2c048aa,inset 0 0 6px #f2c04855;animation:fltGlow 1.4s ease-in-out infinite}
 .flt.glow.on{color:#1a1008}
@@ -275,6 +277,7 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
     <path class="fl" id="ringBag" pathLength="1"/><path class="fl" id="ringHpL" pathLength="1"/><path class="fl" id="ringHp" pathLength="1"/><path class="fl" id="ringXp" pathLength="1"/><path class="fl" id="ringMp" pathLength="1"/>
     <text id="ringBagN" x="60" y="2"></text>
     <text id="ringUpN" x="93" y="15"></text>
+    <text id="ringGemN" x="93" y="15"></text>
     <g class="buff" id="buff0"><rect class="bt" x="30" y="116" width="60" height="5" rx="2"/><rect class="bf" x="30" y="116" width="60" height="5" rx="2"/><text x="28" y="121"></text></g>
     <g class="buff" id="buff1"><rect class="bt" x="30" y="124" width="60" height="5" rx="2"/><rect class="bf" x="30" y="124" width="60" height="5" rx="2"/><text x="28" y="129"></text></g>
   </svg>

@@ -143,8 +143,11 @@ export function updateRing() {
   const bt = `${n}/${max}`;
   if ($('ringBagN').textContent !== bt) $('ringBagN').textContent = bt;
   // "+N": how many upgrades "Upgrade all" would put on right now (inventory.js sets G.upgradesN, ADR 0061)
-  const un = G.upgradesN || 0, ut = un > 0 ? `+${un}` : '', ue = $('ringUpN');
+  // gold "+N" = item upgrades (LT puts them on), violet "◆+N" to its right = gem upgrades (socketed by hand)
+  const un = G.upgradesN || 0, gn = G.gemUpgradesN || 0, ue = $('ringUpN'), ge = $('ringGemN');
+  const ut = un > 0 ? `+${un}` : '', gt = gn > 0 ? `◆+${gn}` : '';
   if (ue && ue.textContent !== ut) { ue.textContent = ut; ue.classList.toggle('on', un > 0); }
+  if (ge && ge.textContent !== gt) { ge.textContent = gt; ge.classList.toggle('on', gn > 0); ge.setAttribute('x', un > 0 ? 93 + 7 * ut.length + 3 : 93); }
   updateBuffBars(p);
 }
 

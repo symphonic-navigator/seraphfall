@@ -212,9 +212,9 @@ export function deltaLine(it) {
 // ---------------------------------------------------------------- open / close
 export function onInventoryChanged() { syncGemLocks(); if (G.mode === 'inv') renderInventory(); updateBagBadge(); }
 export function updateBagBadge() {
-  const p = G.player, n = p ? upgradeCount() : 0;
-  G.upgradesN = n; // the hero ring's "+N" (ui.js updateRing)
-  $('bagCount').innerHTML = p ? `${gearCount(p.bag)}/${PLAYER.bagSize}${n ? `<span class="upn" title="Upgrades ready: Upgrade all puts them on">+${n}</span>` : ''}` : '';
+  const p = G.player, n = p ? upgradeCount() : 0, gn = p ? gemUpgradeCount() : 0;
+  G.upgradesN = n; G.gemUpgradesN = gn; // the hero ring's "+N" and gem "+N" (ui.js updateRing)
+  $('bagCount').innerHTML = p ? `${gearCount(p.bag)}/${PLAYER.bagSize}${n ? `<span class="upn" title="Item upgrades: Upgrade all puts them on">+${n}</span>` : ''}${gn ? `<span class="upn gem" title="Gem upgrades: socket them yourself">◆+${gn}</span>` : ''}` : '';
 }
 
 export function openInventory() {
@@ -313,7 +313,8 @@ export function renderInventory() {
     const n = f.pouch ? p.bag.reduce((a, it) => a + (it.kind === 'gem' ? stackCount(it) : 0), 0) : gearBag().filter(f.test).length;
     // the Upgrades pill glows gold while there is anything to upgrade (ADR 0061): never hide what the player can do
     // (it follows what LT would do, like the HUD's "+N": a locked upgrade keeps its ▲ but doesn't light the pill)
-    const glow = f.label === 'Upgrades' && upgradeCount() > 0;
+    // Chris, 2026-12-20: Upgrades glows for item upgrades only, Gems for gem upgrades; locked ones never count
+    const glow = f.pouch ? gemUpgradeCount() > 0 : f.label === 'Upgrades' && upgradeCount() > 0;
     return `<span class="flt ${i === S.filter ? 'on' : ''} ${glow ? 'glow' : ''}" data-f="${i}">${f.label}<small>${n}</small></span>`;
   }).join('') + glyph('tabR');
 
@@ -573,6 +574,8 @@ function renderHints() {
     }
     const un = upgradeCount();
     if (un) H.push(['upgradeAll', `Upgrade all (${un})`]);
+    const gn = gemUpgradeCount();
+    if (gn) H.push(['note', `◆ ${gn} gem upgrade${gn > 1 ? 's' : ''}: socket by hand`]);
     const pe = petErrand();
     if (pe.ok) { const n = errandItems().length; if (n) H.push(['givePet', `${pe.name}: ${n} to town`]); }
     else if (pe.why) H.push(['note', pe.why]);
@@ -735,7 +738,9 @@ export function errandItems() {
   return G.player.bag.filter((it) => it.kind !== 'gem' && !it.locked && !ups.has(it));
 }
 // can the companion take something to town right now?
-const errandReady = () => petErrand().ok && errandItems().length > 0;
+// is there still junk in the bag (gear that is no upgrade, not locked)? Then the inventory stays open after LT,
+// also while the pet is away (Chris, 2026-12-20 playtest: it closed on him with the wolf in town)
+const junkLeft = () => errandItems().length > 0;
 function givePetAction() {
   const p = G.player;
   if (S.mode !== 'browse') return;
@@ -766,13 +771,13 @@ function givePetAction() {
 //          value (gemValue); a socket filled by the plan is not overwritten again (that would destroy a gem for
 //          nothing)
 // Returns { gear: [{ it, slot }], gems: [{ st, k, i }] }; upgradeCount() = how many moves that is.
-export function planUpgrades() {
+export function planUpgrades(withGear = true) {
   const p = G.player, out = { gear: [], gems: [] };
   if (!p?.eq) return out;
   const e = p.eq, path = p.path, v = { ...e };
   const socks = {}; for (const k of ['main', 'off', 'armor']) socks[k] = [...(e[k]?.gems ?? [])];
   const best = new Map();
-  for (const it of p.bag) {
+  for (const it of withGear ? p.bag : []) {
     if (it.kind === 'gem' || it.kind === 'ring' || it.locked) continue;
     const g = upgradeGain(it); if (!(g > 0)) continue;
     const k = upgradeGroup(it), cur = best.get(k);
@@ -783,7 +788,7 @@ export function planUpgrades() {
     if (it.gems && socks[slot]) { const old = socks[slot]; socks[slot] = it.gems.map((g, i) => g || old[i] || null); }
     v[slot] = it; out.gear.push({ it, slot });
   }
-  const rings = p.bag.filter((it) => it.kind === 'ring' && !it.locked && it.school === path && canEquip(it, path)).sort((a, b) => b.power - a.power);
+  const rings = (withGear ? p.bag : []).filter((it) => it.kind === 'ring' && !it.locked && it.school === path && canEquip(it, path)).sort((a, b) => b.power - a.power);
   for (const it of rings) {
     const slot = ringSlot(v, path), cur = v[slot], worth = cur && cur.school === path ? cur.power : 0;
     if (cur && !(it.power > worth)) break;
@@ -809,15 +814,19 @@ export function planUpgrades() {
   }
   return out;
 }
-export const upgradeCount = () => { const pl = planUpgrades(); return pl.gear.length + pl.gems.length; };
+// Upgrade all puts on gear only (Chris, 2026-12-20: gems are socketed by hand, at least in this iteration).
+// The gem part of the plan only counts: the HUD's gem "+N" and the glowing Gems tab.
+export const upgradeCount = () => planUpgrades().gear.length;
+// (on the sockets as they are now, not after Upgrade all)
+export const gemUpgradeCount = () => planUpgrades(false).gems.length;
 
 function upgradeAllAction() {
   const p = G.player, e = p.eq;
   if (S.mode !== 'browse') return;
   const plan = planUpgrades();
-  if (!plan.gear.length && !plan.gems.length) {
+  if (!plan.gear.length) {
     // nothing to upgrade and nothing for the pet either: LT just closes
-    if (!errandReady()) { closeInventory(); return; }
+    if (!junkLeft()) { closeInventory(); return; }
     toast('No upgrades to put on'); sfx('nomana'); return;
   }
   // what the pet could carry before: the pieces that come off now don't keep the inventory open (Chris' example:
@@ -825,19 +834,12 @@ function upgradeAllAction() {
   const before = new Set(errandItems());
   const names = [];
   for (const { it, slot } of plan.gear) { equipItem(it, slot); names.push(it.name); }
-  for (const { st, k, i } of plan.gems) {
-    const g = takeOneGem(p.bag, st);
-    delete g.locked;
-    e[k].gems[i] = g;
-  }
   computeStats();
-  const n = plan.gear.length + plan.gems.length, gems = plan.gems.length;
-  const what = [...names, ...(gems ? [`${gems} gem${gems > 1 ? 's' : ''}`] : [])];
-  toast(`Upgraded ${n}: ${what.join(', ')}`);
-  sfx(plan.gear.length ? equipSfx(plan.gear[0].it) : 'confirm');
+  toast(`Upgraded ${names.length}: ${names.join(', ')}`);
+  sfx(equipSfx(plan.gear[0].it));
   onInventoryChanged();
-  // Close rule (ADR 0061): there were non-upgrades the pet can carry -> stay open for RT; else we're done
-  if (petErrand().ok && errandItems().some((it) => before.has(it))) { refocusBag(); renderInventory(); } else closeInventory();
+  // Close rule (ADR 0061): there were non-upgrades (whether or not the pet is here) -> stay open; else we're done
+  if (errandItems().some((it) => before.has(it))) { refocusBag(); renderInventory(); } else closeInventory();
 }
 
 function discardAction() {

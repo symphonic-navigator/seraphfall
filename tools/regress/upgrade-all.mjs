@@ -64,20 +64,23 @@ try {
     if (what.includes('extra')) p.bag.push(W.xbow, W.r3); // look like upgrades, but aren't the best pick
     if (what.includes('junk')) { W.junk = [d.makeWeapon('wand', 2), d.makeWeapon('axe', 2)]; p.bag.push(...W.junk); }
     inv.onInventoryChanged();
-    return { n: inv.upgradeCount(), plan: inv.planUpgrades() };
+    return { n: inv.upgradeCount(), gn: inv.gemUpgradeCount(), plan: inv.planUpgrades() };
   }, what);
-  const state = () => page.evaluate(() => ({ mode: window.__G.mode, upN: window.__G.upgradesN, ring: document.getElementById('ringUpN')?.textContent,
-    glow: !!document.querySelector('.flt.glow'), hint: document.getElementById('invHints')?.textContent || '' }));
+  const state = () => page.evaluate(() => ({ mode: window.__G.mode, upN: window.__G.upgradesN, gemN: window.__G.gemUpgradesN,
+    ring: document.getElementById('ringUpN')?.textContent, gemRing: document.getElementById('ringGemN')?.textContent,
+    glow: !!document.querySelector('.flt.glow[data-f="1"]'), gemGlow: !!document.querySelector('.flt.glow[data-f="2"]'),
+    hint: document.getElementById('invHints')?.textContent || '' }));
   const openInv = async () => { await page.keyboard.press('KeyI'); await page.waitForTimeout(500); };
 
   // 1) upgrades + non-upgrades
   const s1 = await setup(['up', 'junk', 'extra']);
   const st1 = await state();
   console.log(`     plan: ${s1.plan.gear.length} gear, ${s1.plan.gems.length} gems`);
-  check(s1.n >= 5 && st1.upN === s1.n && st1.ring === `+${s1.n}`, `HUD shows +${s1.n} next to the bag arc (${st1.ring})`);
+  check(s1.n === 4 && st1.upN === 4 && st1.ring === '+4', `HUD shows +4 item upgrades next to the bag arc (${st1.ring})`);
+  check(s1.gn >= 1 && st1.gemRing === `◆+${s1.gn}`, `HUD shows the gem upgrades on their own (${st1.gemRing})`);
   await openInv();
   const st1b = await state();
-  check(st1b.mode === 'inv' && st1b.glow, 'the Upgrades pill glows');
+  check(st1b.mode === 'inv' && st1b.glow && st1b.gemGlow, 'the Upgrades and the Gems pills glow');
   check(/Upgrade all/.test(st1b.hint), `hint row offers Upgrade all (${st1b.hint})`);
   await page.keyboard.press('KeyU'); await page.waitForTimeout(400);
   const r1 = await page.evaluate(async () => {
@@ -85,16 +88,24 @@ try {
     const gems = ['main', 'off', 'armor'].flatMap((k) => e[k].gems).filter((g) => g && g.gem === 'ruby').length;
     return { mode: G.mode, bow: e.main === W.bow, armor: e.armor === W.armor, locked: G.player.bag.includes(W.lockedArmor),
       rings: [e.ring1, e.ring2].includes(W.r1) && [e.ring1, e.ring2].includes(W.r2), r3: G.player.bag.includes(W.r3), gems,
-      left: inv.upgradeCount(), upN: G.upgradesN, glow: !!document.querySelector('.flt.glow') };
+      left: inv.upgradeCount(), upN: G.upgradesN, glow: !!document.querySelector('.flt.glow[data-f="1"]'),
+      gemLeft: inv.gemUpgradeCount(), gemGlow: !!document.querySelector('.flt.glow[data-f="2"]') };
   });
   check(r1.bow && r1.armor, 'LT: best bow and armor on');
   check(r1.locked, 'LT: the locked armor stays in the bag');
   check(r1.rings && r1.r3, 'LT: the two best rings on, the weak one left');
-  check(r1.gems >= 1, `LT: ruby gems socketed (${r1.gems})`);
-  check(r1.left === 0 && r1.upN === 0 && !r1.glow, 'LT: nothing left to upgrade, +N and glow gone');
+  check(r1.gems === 0 && r1.gemLeft > 0 && r1.gemGlow, `LT leaves the gems alone, they still count (${r1.gemLeft}) and the Gems pill glows`);
+  check(r1.left === 0 && r1.upN === 0 && !r1.glow, 'LT: no item upgrade left, +N and Upgrades glow gone');
   check(r1.mode === 'inv', 'LT with non-upgrades left: the inventory stays open');
   await page.keyboard.press('KeyG'); await page.waitForTimeout(400);
   check(await page.evaluate(() => window.__G.mode === 'play'), 'then RT sends the rest and closes');
+  // 1b) the pet is in town now (Chris' playtest): upgrades + junk, LT still keeps the inventory open
+  await page.waitForTimeout(1500);
+  check(await page.evaluate(() => window.__dbg.pet()?.state === 'away'), 'the pet is away');
+  await setup(['up', 'junk']); await openInv();
+  await page.keyboard.press('KeyU'); await page.waitForTimeout(400);
+  check(await page.evaluate(() => window.__G.mode === 'inv'), 'pet away: LT with junk left keeps the inventory open');
+  await page.keyboard.press('KeyI'); await page.waitForTimeout(400);
   await page.evaluate(() => window.__dbg.petHurry(0.1)); await page.waitForTimeout(2500);
   await page.waitForFunction(() => window.__dbg.pet()?.state !== 'away', null, { timeout: 60000 }).catch(() => {});
 
@@ -112,6 +123,18 @@ try {
   check(await page.evaluate(() => window.__G.mode === 'play'), 'then LT puts them on and closes');
   await page.evaluate(() => window.__dbg.petHurry(0.1)); await page.waitForTimeout(2500);
   await page.waitForFunction(() => window.__dbg.pet()?.state !== 'away', null, { timeout: 60000 }).catch(() => {});
+
+  // 3b) locked upgrades don't count anywhere (Chris): a locked better armor and a locked gem stack
+  const lk = await page.evaluate(async () => {
+    const G = window.__G, d = await import('./js/data.js'), inv = await import('./js/inventory.js'), p = G.player;
+    p.bag.length = 0;
+    const a = d.makeArmor(9, { roll: 1.1 }); a.locked = true;
+    const g = { ...d.makeGem(3, 3), gem: 'ruby', name: 'ruby', locked: true };
+    p.bag.push(a, g); inv.onInventoryChanged();
+    return { n: inv.upgradeCount(), gn: inv.gemUpgradeCount(), ring: document.getElementById('ringUpN').textContent + document.getElementById('ringGemN').textContent };
+  });
+  await page.waitForTimeout(300);
+  check(lk.n === 0 && lk.gn === 0, `locked upgrades are not counted (${lk.n}/${lk.gn})`);
 
   // 4) only non-upgrades: RT closes; nothing at all: LT closes too
   await setup(['junk']); await openInv();
