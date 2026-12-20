@@ -1074,7 +1074,7 @@ export function damageEnemy(e, amount, type, o = {}) {
   e.hp -= dmg; e.flash = 0.12;
   e.lastCrit = crit;
   if (CL.on) logHit(e, dmg, type, { ...o, crit }, lethal);
-  if (!o.silent && crit) { critNum(e.pos, dmg, type === 'myth' ? '#e7a6ff' : '#ffe14a', lethal); critHitFx(e); if (exposed) exposedHitFx(e); }
+  if (!o.silent && crit) { critNum(e.pos, dmg, type === 'myth' ? '#e7a6ff' : '#ffe14a', lethal); critHitFx(e); sfx('crit'); if (exposed) exposedHitFx(e); }
   else if (!o.silent && exposed) { dmgNum(e.pos, `${dmg}`, '#9dffb0', true, lethal ? 'kill' : 'exposed'); exposedHitFx(e); }
   else if (!o.silent) dmgNum(e.pos, `${dmg}`, type === 'myth' ? '#d88aff' : '#fff2c8', dmg >= 40 || o.big, lethal && !e.isBoss ? 'kill' : mult < 0.7 ? 'resist' : mult > 1.2 ? 'weak' : '');
   else if (!o.quiet) dmgNum(e.pos, `${dmg}`, '#d88aff', false); // quiet: no number at all (lava burns)
