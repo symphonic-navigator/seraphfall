@@ -21,11 +21,11 @@ export const ELITES = {
   affixes: (L) => biomeTier(threat(L)) + 1, // follows the threat, not the look (see THREAT_SHIFT)
   roaming: (L) => { const T = threat(L); return T < 2 ? 0 : T < 5 ? 1 : 2; }, // elites in the main halls besides the side chambers
   loot: [1, 2], // items, rolled one depth deeper than the current one
-  // Legendary drop (Chris, 2026-12-20, ADR 0065): the chance a named elite drops a legendary gem on top of its loot.
-  // ~50 named elites a run x 3 % + 16 Uber Elites x 9 % (ELITES.uber.legendary) = ~3 legendaries per difficulty
+  // Legendary drop (Chris, 2026-12-20, ADR 0065; 3 % lowered to 2 % the same evening): the chance a named elite drops a legendary gem on top of its loot.
+  // ~50 named elites a run x 2 % + 16 Uber Elites x 9 % (ELITES.uber.legendary) = ~2.4 legendaries per difficulty
   // tier on average, besides Corvin's gamble. Same tier rule as the gamble (legendaryTierFor). None on a depth that
   // was reset (LOOT_CAP) and none in Lab fights (keeps their seeded numbers).
-  legendary: 0.03,
+  legendary: 0.02,
   // a named elite caster's salvo on every cast: shots bolts, spread apart, each with dmg x its hit (1 shot = off)
   salvo: { shots: 1, spread: 0.22, dmg: 0.6 },
   // The opener (Chris, 2026-12-20, ADR 0059): a named elite acts the moment it notices the hero, before the hero can

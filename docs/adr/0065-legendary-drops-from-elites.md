@@ -14,11 +14,11 @@ On death, a named elite drops a legendary gem on top of its normal loot with a c
 
 | Knob | Value | Who |
 |---|---:|---|
-| `ELITES.legendary` | 0.03 | named elites (side chambers, roaming), ~50 a run |
+| `ELITES.legendary` | 0.02 | named elites (side chambers, roaming), ~50 a run |
 | `ELITES.uber.legendary` | 0.09 | Uber Elites (keybearer + crowned stairs guardian), 16 a run |
 
-That is about 50 × 3 % + 16 × 9 % ≈ 2.9 legendaries per difficulty tier on average, besides the gamble: rare,
-but most runs see one or more.
+That is about 50 × 2 % + 16 × 9 % ≈ 2.4 legendaries per difficulty tier on average, besides the gamble: rare,
+but most runs see one or more. (Chris first set named elites to 3 % and lowered it to 2 % the same evening.)
 
 - The tier follows the gamble's rule (`legendaryTierFor`): Perfect on Normal and Nightmare, Seraphic on
   Judgement. The colour pair is random (`makeLegendaryGem`), as with Corvin.

@@ -51,8 +51,8 @@ try {
     return out;
   });
   check(res.knobs.every((g) => g === 'Elites'), `both chances are Lab knobs (${res.knobs})`);
-  check(res.base.n === 0.03 && res.base.u === 0.09, 'shipped chances: named 3 %, Uber 9 %');
-  check(res.chanceNamed === 0.03 && res.chanceUber === 0.09, 'eliteLegendaryChance picks the right knob');
+  check(res.base.n === 0.02 && res.base.u === 0.09, 'shipped chances: named 2 %, Uber 9 %');
+  check(res.chanceNamed === 0.02 && res.chanceUber === 0.09, 'eliteLegendaryChance picks the right knob');
   check(res.namedAlways === 1 && res.uberNever === 0, 'named elite uses ELITES.legendary');
   check(res.uberAlways === 1 && res.namedNever === 0, 'Uber Elite uses ELITES.uber.legendary');
   check(res.tier === res.tierWant && res.tier >= 3, `legendary tier follows legendaryTierFor (${res.tier})`);
