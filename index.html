@@ -391,7 +391,9 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 #gemGrid .cell.na{opacity:.38;background:repeating-linear-gradient(135deg,#0006 0 6px,#ffffff06 6px 12px)}
 #gemGrid .cell.na.focus{opacity:.75}
 #gemGrid .ph.na{color:#8a7f6a;opacity:.6}
-#gemGrid.legp{display:block;max-height:min(52vh,460px)}
+#gemGrid.legp{display:block}
+#inv.pouch #gemGrid{height:min(46vh,420px);max-height:none;align-content:start}
+#inv.pouch #detail{height:min(24vh,210px);min-height:0;overflow-y:auto}
 #gemGrid .pyr{display:grid;grid-template-columns:minmax(70px,max-content) repeat(var(--n,4),56px);gap:4px;align-items:center}
 #gemGrid .pyh{font-size:12px;font-weight:800;color:#a99878;text-align:center;white-space:nowrap}
 #gemGrid .pyh.row{text-align:right;padding-right:6px}

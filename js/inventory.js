@@ -316,6 +316,8 @@ export function renderInventory() {
   // or, on the Gems tab, the sorted gem pouch
   const test = FILTERS[S.filter].test, ups = bagUpgrades(), gear = gearBag();
   $('bagGrid').hidden = inPouch(); $('gemGrid').hidden = !inPouch();
+  // the pouch keeps a fixed layout (ADR 0050): grid and detail panel have fixed heights, nothing jumps between gems
+  $('inv').classList.toggle('pouch', inPouch());
   if (inPouch()) {
     const fk = /^gem(?:row|pair)?:([^:]+)/.exec(S.focus)?.[1];
     if (fk) { S.page = pageOf(fk); if (isLegendaryKind(fk)) S.pair = fk; }
