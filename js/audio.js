@@ -192,7 +192,7 @@ const SAMPLE_KEYS = ['swing', 'swing3', 'hit', 'hitMyth', 'bow', 'arrowHit', 'sp
   // animal companions (companion.js): the wolf, the puma, the owl
   'petHowl', 'petYip', 'petPurr', 'petChirp', 'petHoot',
   // the Archon (horror edition)
-  'porcelain', 'scream', 'choirInhale', 'crawl', 'wingTear', 'heartbeat', 'thanks',
+  'porcelain', 'scream', 'choirInhale', 'crawl', 'wingTear', 'heartbeat', 'thanks', 'lastWords', 'lastWordsJudgement',
   // game feel pass: kills, heavy hits, drops by grade
   'killBurst', 'hitHeavy', 'itemLand', 'lootRare', 'lootEpic',
   // upgrade signals: a drop that beats what you wear
@@ -219,7 +219,7 @@ const SAMPLE_GAIN = {
   equipArmor: 0.8, equipWeapon: 0.75, equipJewel: 0.8, pickItem: 0.5, pickValuable: 0.85, fury: 0.85, riposte: 0.9,
   trapSet: 0.6, nomana: 0.7, wisp: 0.6, confirm: 0.6, clear: 0.8, victory: 0.9, die: 1.0,
   petHowl: 0.45, petYip: 0.45, petPurr: 0.55, petChirp: 0.5, petHoot: 0.45,
-  bossShot: 0.35, thanks: 1.4, scream: 0.9, crawl: 0.8, dodge: 0.6, enemyDie: 0.6, loot: 0.6, hurt: 0.8, slam: 0.9, burst: 0.8, spell: 0.7,
+  bossShot: 0.35, thanks: 1.4, lastWords: 1.4, lastWordsJudgement: 1.4, scream: 0.9, crawl: 0.8, dodge: 0.6, enemyDie: 0.6, loot: 0.6, hurt: 0.8, slam: 0.9, burst: 0.8, spell: 0.7,
 };
 const buffers = {};
 let samplesRequested = false;
@@ -232,10 +232,11 @@ function loadSamples() {
       .catch(() => { /* keep synth fallback for this key */ });
   }
 }
+const VOICE_LINES = new Set(['thanks', 'lastWords', 'lastWordsJudgement']); // spoken lines keep their pitch
 function playSample(name) {
   const b = buffers[name]; if (!b) return false;
   const src = ctx.createBufferSource(); src.buffer = b;
-  src.playbackRate.value = name === 'thanks' ? 1 : 0.93 + Math.random() * 0.14;
+  src.playbackRate.value = VOICE_LINES.has(name) ? 1 : 0.93 + Math.random() * 0.14;
   const g = ctx.createGain(); g.gain.value = SAMPLE_GAIN[name] ?? 0.75;
   src.connect(g); g.connect(sfxBus); src.start();
   return true;
