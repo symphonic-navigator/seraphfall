@@ -101,7 +101,7 @@ const dps = (it) => it.dmg * (WEAPONS[it.kind]?.spd ?? 1);
 const XP_NEXT = (p) => XP_TABLE[p.lvl];
 const S = { filter: 0, focus: 'slot:armor', mode: 'browse', pending: null, page: 'normal' };
 const PAGE_NAME = { normal: 'Gems', legendary: 'Legendary' };
-// the legendary pairing whose tiers the strip under the pyramid shows (ADR 0049)
+// the legendary pairing whose tiers the strip under the pyramid shows (ADR 0050)
 S.pair = null;
 const pairNow = () => S.pair || LEGENDARY_KINDS.find((k) => pouchTiers('legendary').some((t) => stackAt(k, t))) || LEGENDARY_KINDS[0];
 
@@ -357,7 +357,7 @@ export function renderInventory() {
   updateBagBadge();
 }
 
-// The gem pouch (ADR 0031, fixed pages ADR 0049): one row per gem kind, one column per tier (always I-VI; tiers
+// The gem pouch (ADR 0031, fixed pages ADR 0050): one row per gem kind, one column per tier (always I-VI; tiers
 // the difficulty can't produce yet are greyed). Page 'normal' = the five colours, 'legendary' = all ten pairings. A cell holds that kind's one stack; 3+ that Mother Wenna can fuse right now
 // get a golden frame. Row heads lock a whole colour; empty cells can be locked before the first such gem drops.
 function renderPouch(ups) {
@@ -379,7 +379,7 @@ function renderPouch(ups) {
   el.innerHTML = h;
 }
 
-// The Legendary page (ADR 0049, Chris' pick "pyramid"): a triangle of colour x colour, one field per pairing
+// The Legendary page (ADR 0050, Chris' pick "pyramid"): a triangle of colour x colour, one field per pairing
 // (4 + 3 + 2 + 1 = 10) with its count and top tier; under it a strip with the tiers III-VI of the selected pair.
 // Moving onto a field selects that pair; Y on a field locks the whole pair, on a tier cell just that cell.
 function renderPyramid(ups) {

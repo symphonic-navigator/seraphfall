@@ -37,7 +37,7 @@ export function syncGemLocks() {
     if (gemLocked(it)) it.locked = true; else delete it.locked;
   }
 }
-// The pouch has a fixed layout (ADR 0049, Chris 2026-12-20): nothing appears, moves or vanishes as gems come
+// The pouch has a fixed layout (ADR 0050, Chris 2026-12-20): nothing appears, moves or vanishes as gems come
 // and go. Two pages: 'normal' (the five colours) and 'legendary' (all ten two-colour pairings). Both always show
 // all their tiers (normal I-VI, legendary III-VI: no legendary is below LEGENDARY.min); a tier the current
 // difficulty can't produce yet is greyed (but can still be locked in advance).

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Regression: the gem pouch keeps a fixed layout (ADR 0049, Chris 2026-12-20). Normal page = 5 colours x tiers
+// Regression: the gem pouch keeps a fixed layout (ADR 0050, Chris 2026-12-20). Normal page = 5 colours x tiers
 // I-VI with tiers out of reach greyed, Legendary page = all 10 pairings; D-pad/arrows left-right flip pages,
 // A/D move; getting or losing a legendary never moves a row.
 //   node tools/regress/gem-pouch.mjs          (serves the repo itself; needs playwright, see tools/lab)
@@ -62,7 +62,7 @@ try {
     G.player.bag = G.player.bag.filter((it) => it.kind !== 'gem');
     G.player.bag.push({ id: 990001, kind: 'gem', gem: 'ruby', t: 2, il: 5, n: 2, name: 'Flawless Ruby' });
     for (const [a, b, t] of legs) G.player.bag.push(Object.assign(data.makeLegendaryGem(5, t), { gem: a, gem2: b }));
-    data.mergeGemStacks(G.player.bag); // as a save load does: pair order and the III floor (ADR 0049)
+    data.mergeGemStacks(G.player.bag); // as a save load does: pair order and the III floor (ADR 0050)
     inv.onInventoryChanged();
   }, [diff, legs]);
 

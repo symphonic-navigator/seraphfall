@@ -322,7 +322,7 @@ export const GEM_SPEC = {
 // gem colours in pouch order (the fixed rows of the gem pouch; Chris 2026-12-20: red, green, yellow, violet, blue)
 export const GEM_COLOURS = Object.keys(GEM_SPEC);
 // A legendary pair always names (and shows on top) the colour that comes first in GEM_COLOURS: Ruby-Sapphire,
-// never Sapphire-Ruby (Chris 2026-12-20, ADR 0049). Returns the two colours in that order.
+// never Sapphire-Ruby (Chris 2026-12-20, ADR 0050). Returns the two colours in that order.
 export const pairOrder = (a, b) => (GEM_COLOURS.indexOf(a) <= GEM_COLOURS.indexOf(b) ? [a, b] : [b, a]);
 export const GEMS = Object.fromEntries(Object.entries(GEM_SPEC).map(([c, g]) => {
   const stats = Object.fromEntries(['w', 'a', 'b'].map((k) => [k, (t) => Object.fromEntries(Object.entries(g[k]).map(([id, per]) => [id, per * t]))]));
@@ -332,7 +332,7 @@ export const GEMS = Object.fromEntries(Object.entries(GEM_SPEC).map(([c, g]) => 
 
 // Legendary gems (Altar of Chance only): two colours in one stone. Each colour works at 1/sqrt(2) (~71%) of a
 // normal gem of the same tier, so the pair is worth ~1.41 gems: stronger than any single gem, but no two full gems.
-// ADR 0021 (Chris, 2026-12-19): a legendary gem comes at a fixed tier (ADR 0049: never below Perfect, `min`) and is then
+// ADR 0021 (Chris, 2026-12-19): a legendary gem comes at a fixed tier (ADR 0050: never below Perfect, `min`) and is then
 // *refined* one tier at a time at the
 // Altar of Sacrifice for dust, up to Seraphic. `refine[t]` = dust to go from tier t to t+1: a rising curve,
 // ~3700 dust from Chipped to Seraphic, so a legendary is an investment you save up for.
@@ -340,7 +340,7 @@ export const GEMS = Object.fromEntries(Object.entries(GEM_SPEC).map(([c, g]) => 
 // tier and depth (`DIFFICULTIES[].refineTo`), and harder tiers grant legendaries higher (`legendaryMin`).
 export const LEGENDARY = {
   split: Math.SQRT1_2, dust: 1.5,
-  // Chris 2026-12-20 (ADR 0049): legendaries are never below Perfect (III); tiers I and II are worth nobody's time
+  // Chris 2026-12-20 (ADR 0050): legendaries are never below Perfect (III); tiers I and II are worth nobody's time
   min: 3,
   refine: [0, 500, 1050, 2150, 4400, 9000],
 };
@@ -409,7 +409,7 @@ export function bagAdd(bag, it, size) {
   bag.push(it); return true;
 }
 // Saves from before the pouch could hold two stacks of one kind (the old cap of 99): merge them into one.
-// Older legendaries are brought in line with ADR 0049 first: colours in pair order, tier at least LEGENDARY.min.
+// Older legendaries are brought in line with ADR 0050 first: colours in pair order, tier at least LEGENDARY.min.
 export function mergeGemStacks(bag) {
   for (const it of bag) {
     if (it.kind !== 'gem' || !it.gem2) continue;

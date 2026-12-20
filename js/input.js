@@ -99,7 +99,7 @@ export function poll(dt) {
   P.discard = padPressed.x || kp('KeyX') || kp('Delete');
   // lock / unlock a bag item (inventory, altar Sacrifice tab): locked items can't be sacrificed or dropped (ADR 0028)
   P.lockItem = padPressed.y || kp('KeyR');
-  // flip pages (gem pouch, ADR 0049): D-pad left/right or the arrow keys, no auto-repeat
+  // flip pages (gem pouch, ADR 0050): D-pad left/right or the arrow keys, no auto-repeat
   P.pageL = padPressed.left || kp('ArrowLeft');
   P.pageR = padPressed.right || kp('ArrowRight');
 
