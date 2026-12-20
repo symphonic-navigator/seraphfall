@@ -101,6 +101,8 @@ export function poll(dt) {
   P.lockItem = padPressed.y || kp('KeyR');
   // inventory: hand the focused item to the companion, who carries it to town (js/companion.js errand)
   P.givePet = padPressed.rt || kp('KeyG');
+  // inventory: "Upgrade all" puts on every upgrade at once, the best set for every slot and socket (ADR 0061)
+  P.upgradeAll = padPressed.lt || kp('KeyU');
   // flip pages (gem pouch, ADR 0050): D-pad left/right or the arrow keys, no auto-repeat
   P.pageL = padPressed.left || kp('ArrowLeft');
   P.pageR = padPressed.right || kp('ArrowRight');
