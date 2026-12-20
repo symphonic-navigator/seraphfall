@@ -692,7 +692,7 @@ function checkFury(dt) {
       dmgNum(p.pos, 'Fury!', '#ff5a3a', true);
       flashRing(p.pos.x, p.pos.z, 1.3, 0xff4a2a, 0.3);
       spawnParticles(p.pos.x, 1, p.pos.z, 14, [0xff4a2a, 0xffb070, 0xffffff], { tex: 'spark', speed: 5, up: 2, life: 0.35, size: 0.08 });
-      sfx('hitHeavy');
+      sfx('fury');
       if (CL.on) logEvent({ k: 'fury' });
       return;
     }
@@ -745,7 +745,7 @@ function shieldGuard(fx, fz, ranged) {
     dmgNum(p.pos, 'Parry!', '#ffd860', true);
     spawnParticles(sx, 1, sz, 14, [0xffe08a, 0xffffff], { tex: 'spark', speed: 7, up: 2, life: 0.35, size: 0.09 });
     flashRing(sx, sz, 1.1, 0xffe08a, 0.3);
-    hitstop(FEEL.stopFinisher); sfx('hitHeavy'); sfx('hit');
+    hitstop(FEEL.stopFinisher); sfx('hitHeavy'); sfx('riposte'); // Riposte is ready (its buff bar appears)
     return 0;
   }
   if (p.mana < B.mana) {
@@ -1586,7 +1586,11 @@ export function updatePickups(dt) {
       // gems go to the pouch, which has no limit (ADR 0031)
       if (pk.item.kind !== 'gem' && gearCount(p.bag) >= PLAYER.bagSize) {
         taken = false; if (!pk.warned) { toast('Bag is full — open the inventory to discard'); pk.warned = true; }
-      } else { pickupToast(pk.item); bagAdd(p.bag, pk.item, PLAYER.bagSize); sfx('pickup'); onInventoryChanged(); }
+      } else {
+        pickupToast(pk.item); bagAdd(p.bag, pk.item, PLAYER.bagSize);
+        // valuable = the drop announced itself (notable or glorious grade, ADR 0044)
+        sfx((pk.fx?.grade ?? 0) >= 1 && !pk.fx?.quiet ? 'pickValuable' : 'pickItem'); onInventoryChanged();
+      }
     }
     if (taken) {
       spawnParticles(m.position.x, m.position.y, m.position.z, 8, 0xffffff, { speed: 2, life: 0.3 });
