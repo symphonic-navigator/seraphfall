@@ -3,7 +3,7 @@
 // multiplier on the number as the game ships it, so "+20 %" stays +20 % when the base number changes later.
 //
 // KNOBS lists every number an experiment can touch: the heroes' path bonuses and skills (PLAYER, TRAP), the
-// weapon bases, the gems (GEM_SPEC), the foes (ENEMIES, SKIN_TUNE, SCALING, PRESSURE), the elites (ELITES)
+// weapon bases, the gems (GEM_SPEC), the foes (ENEMIES, SKIN_TUNE, SCALING, PRESSURE, ESCAPE), the elites (ELITES)
 // and the Archon (BOSS). Each knob is a path into one of those tables. useExperiment() writes base x multiplier
 // into the tables and recomputes the hero; clearing it writes the shipped numbers back. Only one experiment is
 // in force at a time: a lab fight brings its character's own and puts the run's back when it ends.
@@ -12,14 +12,14 @@
 import { G } from './state.js';
 import { PLAYER, TRAP, ENEMIES, WEAPONS, GEM_SPEC, SCALING, SKIN_TUNE } from './data.js';
 import { ELITES } from './elites.js';
-import { PRESSURE } from './pressure.js';
+import { PRESSURE, ESCAPE } from './pressure.js';
 import { BOSS, computeStats } from './entities.js';
 
-const TABLES = { PLAYER, TRAP, ENEMIES, WEAPONS, GEM_SPEC, SCALING, SKIN_TUNE, ELITES, PRESSURE, BOSS };
+const TABLES = { PLAYER, TRAP, ENEMIES, WEAPONS, GEM_SPEC, SCALING, SKIN_TUNE, ELITES, PRESSURE, ESCAPE, BOSS };
 // counts that must stay whole numbers
 const WHOLE = new Set(['arrows', 'max', 'shots', 'every', 'hands', 'pools', 'sockets', 'mana', 'life', 'spellCost', 'healCost', 'cost', 'novaCost', 'baseHp', 'baseMana']);
 // numbers that are not balance (left out of the knob list)
-const SKIP = new Set(['PLAYER.bagSize', 'ENEMIES.*.r', 'ENEMIES.*.xp', 'ELITES.scale', 'ELITES.xpMul', 'PRESSURE.*.minThreat', 'BOSS.transform', 'WEAPONS.*.sockets']);
+const SKIP = new Set(['PLAYER.bagSize', 'ENEMIES.*.r', 'ENEMIES.*.xp', 'ELITES.scale', 'ELITES.xpMul', 'PRESSURE.*.minThreat', 'ESCAPE.minThreat', 'BOSS.transform', 'WEAPONS.*.sockets']);
 const skipped = (id) => SKIP.has(id) || SKIP.has(id.replace(/^(\w+)\.(\w+)\./, '$1.*.'));
 
 // a group per hero path and for the foes, for the editor
@@ -29,7 +29,7 @@ function groupOf(id) {
   if (t === 'GEM_SPEC') return 'Gems';
   if (t === 'WEAPONS') return { sword: 'Blade', axe: 'Blade', bow: 'Hunter', crossbow: 'Hunter', wand: 'Mystic' }[a] || 'Heroes';
   if (t === 'ENEMIES' || t === 'SKIN_TUNE' || t === 'SCALING') return 'Foes';
-  if (t === 'PRESSURE') return 'Foe moves';
+  if (t === 'PRESSURE' || t === 'ESCAPE') return 'Foe moves';
   if (t === 'ELITES') return 'Elites';
   if (t === 'BOSS') return 'Archon';
   if (['blade', 'cleave', 'charge', 'chargeX', 'block', 'swordTime', 'swordRange', 'swordArc', 'axeTime'].includes(a) || id === 'PLAYER.healCd.sword') return 'Blade';

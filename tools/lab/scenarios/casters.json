@@ -1,0 +1,7 @@
+{
+  "scenarios": [
+    { "name": "blade-L1-vs-d2-casters", "character": "Blade L1 starter", "situation": "Depth 2 casters and elite", "seed": 1 },
+    { "name": "hunter-L1-vs-d2-casters", "character": "Hunter L1 starter", "situation": "Depth 2 casters and elite", "seed": 1 },
+    { "name": "mystic-L1-vs-d2-casters", "character": "Mystic L1 starter", "situation": "Depth 2 casters and elite", "seed": 1 }
+  ]
+}

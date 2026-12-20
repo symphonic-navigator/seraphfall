@@ -6,6 +6,7 @@
 //   rush    warriors: a short war cry, then a sprint at twice their speed until they reach the hero
 //   leap    brutes: a long wind-up, then a jump that comes down as their slam where the hero stood
 //   volley  casters: every second cast is a fan of bolts (the middle one aims at the hero)
+//   escape  casters: once the hero has them in their sights for a moment, they glide away to safety (ESCAPE)
 //
 // A foe only uses its move once it has chased the hero for `PATIENCE` seconds without getting into reach. A hero
 // who walks up and fights (the Blade) resets that clock all the time; one who keeps backing off fills it.
@@ -15,10 +16,12 @@
 // so depth 1 only meets the pounce.
 import { G } from './state.js';
 import { rand, threat } from './data.js';
-import { lineClear, freeAt, moveCircle } from './dungeon.js';
+import { lineClear, freeAt, moveCircle, roomAt } from './dungeon.js';
 import { addTelegraph, flashRing, spawnParticles } from './gfx.js';
 import { sfx } from './audio.js';
 import { foeSrc } from './recap.js';
+import { startGlide } from './glide.js';
+import { CL, logEvent, foeId } from './combatlog.js';
 
 // ---------------------------------------------------------------- tuning
 // min/max: distance to the hero at which the move may start. tell: seconds of warning. air: seconds in flight.
@@ -139,4 +142,77 @@ export function volleyFor(e) {
   e.casts = (e.casts || 0) + 1;
   const V = PRESSURE.volley;
   return e.casts % V.every === 0 ? V : null;
+}
+
+// ---------------------------------------------------------------- escape (Chris, 2026-12-20, ADR 0046)
+// Casters used to be free kills: the hero shot them first and then kited the rest. Now a caster that the hero
+// targets (locks on, aims at while attacking, or hits) builds up "focus"; once it reaches `notice` seconds the
+// caster glides away (the shades' ghost glide, with its flicker and landing ring as the tell) to a free spot
+// farther from the hero, then waits `cd` seconds before it can escape again.
+// The landing spot must be floor (no lava, walls, doors or stairs), in the caster's own room when it stands in
+// one, reachable in a straight line from the caster, and in the hero's line of sight, so it never hides
+// behind a wall or ends up somewhere the hero can't follow.
+//   notice   seconds of being targeted before the escape
+//   hitFocus focus seconds a landed hit adds on top
+//   forget   focus seconds lost per second while not targeted
+//   cone     half-angle (rad) of the hero's aim that counts as "aiming at it", reach: up to this distance
+//   min/max  length of the glide; away: the landing spot is at least this far from the hero
+//   tell     seconds of flicker before the glide; cd: seconds until the next escape (rolled in the range)
+//   guardR/W of the free spots it prefers the one far from the hero and close to its fighters: each fighter
+//            within guardR m of the spot counts as guardW m of extra distance
+export const ESCAPE = { notice: 0.5, hitFocus: 0.25, forget: 0.6, cone: 0.2, reach: 15, min: 4.5, max: 7.5, away: 6, tell: 0.3, cd: [6, 8.5], guardR: 3, guardW: 2, minThreat: 0 };
+
+const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
+
+// is the hero targeting this foe right now?
+function targeted(e, d) {
+  const p = G.player;
+  if (p.lock === e) return true;
+  if (d > ESCAPE.reach) return false;
+  const attacking = p.atkT > 0 || p.bowShow > 0 || p.castShow > 0;
+  if (!attacking) return false;
+  return Math.abs(angDiff(Math.atan2(e.pos.x - p.pos.x, e.pos.z - p.pos.z), p.face)) < ESCAPE.cone && lineClear(p.pos.x, p.pos.z, e.pos.x, e.pos.z);
+}
+
+// a landed hit on a caster (entities.js damageEnemy)
+export function escapeHit(e) {
+  if (e.type === 'caster' && !e.isBoss) e.focus = (e.focus || 0) + ESCAPE.hitFocus;
+}
+
+// Called from the AI every frame for casters. Returns true if the caster started its escape.
+export function tryEscape(e, d, dt, color) {
+  if (e.type !== 'caster' || e.isBoss || threat(G.level) < ESCAPE.minThreat) return false;
+  e.escCd = (e.escCd || 0) - dt;
+  const aimed = targeted(e, d);
+  e.focus = (e.focus || 0) + (aimed ? dt : 0);
+  // not targeted: focus drains (after the check, so the hit that tipped it over still counts)
+  const drain = () => { if (!aimed) e.focus = Math.max(0, e.focus - ESCAPE.forget * dt); return false; };
+  if (e.escCd > 0 || e.focus < ESCAPE.notice || e.state === 'windup' || e.glide || e.gap || e.snareT > 0) return drain();
+  const p = G.player, here = roomAt(e.pos.x, e.pos.z);
+  const away = Math.atan2(e.pos.x - p.pos.x, e.pos.z - p.pos.z);
+  let best = null, bs = -1e9;
+  for (let t = 0; t < 16; t++) {
+    // away from the hero, wider to the sides on later tries
+    const a = away + (t < 6 ? rand(-0.6, 0.6) : rand(-1.6, 1.6)), r = rand(ESCAPE.min, ESCAPE.max);
+    const nx = e.pos.x + Math.sin(a) * r, nz = e.pos.z + Math.cos(a) * r;
+    const dh = Math.hypot(nx - p.pos.x, nz - p.pos.z);
+    if (dh < Math.max(ESCAPE.away, d)) continue;
+    if (!freeAt(nx, nz, 0.5) || (here >= 0 && roomAt(nx, nz) !== here)) continue;
+    if (!lineClear(e.pos.x, e.pos.z, nx, nz) || !lineClear(p.pos.x, p.pos.z, nx, nz)) continue;
+    // safety is behind its friends: count the fighters (not other casters) near the spot
+    let guards = 0;
+    for (const o of G.enemies) if (o !== e && !o.dead && o.type !== 'caster' && Math.hypot(o.pos.x - nx, o.pos.z - nz) < ESCAPE.guardR) guards++;
+    const sc = dh + guards * ESCAPE.guardW;
+    if (sc > bs) { bs = sc; best = { nx, nz }; }
+  }
+  if (best) {
+    const { nx, nz } = best;
+    startGlide(e, nx, nz, { flicker: ESCAPE.tell, color });
+    e.escCd = rand(ESCAPE.cd[0], ESCAPE.cd[1]); e.focus = 0;
+    e.state = 'chase'; e.t = 0;
+    if (CL.on) logEvent({ k: 'escape', id: foeId(e), dist: Math.round(Math.hypot(nx - e.pos.x, nz - e.pos.z) * 100) / 100 });
+    return true;
+  }
+  e.escCd = 0.5; // nowhere to go: try again in a moment
+  return drain();
 }

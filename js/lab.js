@@ -426,10 +426,10 @@ export function abortFight() {
 function summarize() {
   const ev = CL.events, p = G.player;
   const foes = {};
-  const foe = (id) => (foes[id] ??= { dealt: 0, hits: 0, taken: 0, hitsTaken: 0, avoided: 0, killedAt: null });
+  const foe = (id) => (foes[id] ??= { dealt: 0, hits: 0, taken: 0, hitsTaken: 0, avoided: 0, escapes: 0, killedAt: null });
   for (const f of F.foes0) foe(f.id);
   const skills = {}, casts = {};
-  let dealt = 0, taken = 0, avoided = 0, blocked = 0, parried = 0, healed = 0, omenDealt = 0;
+  let dealt = 0, taken = 0, avoided = 0, escapes = 0, blocked = 0, parried = 0, healed = 0, omenDealt = 0;
   for (const e of ev) {
     if (e.k === 'hit') {
       const f = foe(e.to);
@@ -439,6 +439,7 @@ function summarize() {
       taken += e.dmg; if (e.blocked) blocked++; if (e.parry) parried++;
       if (e.from) { const f = foe(e.from); f.dealt += e.dmg; f.hits++; }
     } else if (e.k === 'avoid') { avoided++; if (e.from) foe(e.from).avoided++; }
+    else if (e.k === 'escape') { escapes++; foe(e.id).escapes++; }
     else if (e.k === 'kill') { if (foes[e.id]) foes[e.id].killedAt = e.t; }
     else if (e.k === 'cast') { casts[e.skill] = (casts[e.skill] || 0) + 1; if (e.amt && e.skill !== 'orb-mana') healed += e.amt; }
   }
@@ -448,7 +449,7 @@ function summarize() {
     kills: Object.values(foes).filter((f) => f.killedAt !== null).length, foes: Object.keys(foes).length,
     left: G.enemies.filter((e) => !e.dead).map((e) => ({ id: foeId(e), hp: Math.round(e.hp), maxHp: Math.round(e.maxHp) })),
     dealt: Math.round(dealt), taken: Math.round(taken), omenDealt: Math.round(omenDealt), healed: Math.round(healed),
-    dps: time ? r2(dealt / time) : 0, dtps: time ? r2(taken / time) : 0, avoided, blocked, parried, casts, skills, byFoe: foes,
+    dps: time ? r2(dealt / time) : 0, dtps: time ? r2(taken / time) : 0, avoided, escapes, blocked, parried, casts, skills, byFoe: foes,
     // clearing speed (foes slain per minute) and workload (button presses per minute)
     kpm: time ? r2(Object.values(foes).filter((f) => f.killedAt !== null).length / time * 60) : 0,
     actions: F.actions, apm: time ? r2(F.actions / time * 60) : 0,
@@ -683,6 +684,11 @@ const EXAMPLES = {
     'Depth 1 forest pack': {
       ...defaultSituation(), arena: { w: 26, h: 18, biome: 'forest', pillars: [] }, depth: 1, hero: { x: 4, z: 9 },
       foes: [{ type: 'swarmer', x: 17, z: 6 }, { type: 'swarmer', x: 18, z: 12 }, { type: 'warrior', x: 20, z: 9 }, { type: 'caster', x: 23, z: 5 }],
+    },
+    // Chris' case (2026-12-20, ADR 0046): a fresh Hunter shoots the casters first, then kites the elite
+    'Depth 2 casters and elite': {
+      ...defaultSituation(), arena: { w: 28, h: 20, biome: 'hell', pillars: [[14, 6], [14, 13]] }, depth: 2, hero: { x: 4, z: 10 },
+      foes: [{ type: 'warrior', x: 19, z: 10, elite: { affixes: ['mighty'] } }, { type: 'caster', x: 23, z: 5 }, { type: 'caster', x: 24, z: 15 }, { type: 'swarmer', x: 18, z: 7 }],
     },
     'Depth 3 cellar elite': {
       ...defaultSituation(), arena: { w: 28, h: 20, biome: 'cellar', pillars: [[14, 6], [14, 13]] }, depth: 3, hero: { x: 4, z: 10 },
