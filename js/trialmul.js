@@ -11,11 +11,13 @@
 export const DEPTH_TUNE = {
   0: { 1: { nd: 1.10, nh: 1.05, ed: 1.05, eh: 1.05, pk: 1.10 } },
 };
-export const shipFor = (tier, depth) => ({ nd: 1, nh: 1, ed: 1, eh: 1, pk: 1, ...(DEPTH_TUNE[tier]?.[depth] || {}) });
+export const shipFor = (tier, depth) => ({ nd: 1, nh: 1, ed: 1, eh: 1, ud: 1, uh: 1, pk: 1, ...(DEPTH_TUNE[tier]?.[depth] || {}) });
 
-export const TM = { on: false, m: { nd: 1, nh: 1, ed: 1, eh: 1, pk: 1, om: null }, taken: 0, tag: null, ship: null }; // ship: the shipped tuning of the depth in play (null in the Lab); taken: hero damage since the last frame; tag: for the fight recorder
+export const TM = { on: false, m: { nd: 1, nh: 1, ed: 1, eh: 1, ud: 1, uh: 1, pk: 1, om: null }, taken: 0, tag: null, ship: null }; // ship: the shipped tuning of the depth in play (null in the Lab); taken: hero damage since the last frame; tag: for the fight recorder
 
 // a named elite, an Uber Elite (keybearer, crowned stairs guardian) or a gold elite
+// an Uber Elite (keybearer or crowned stairs guardian): ud / uh multiply on top of the elite knobs
+export const trialUber = (e) => !!(e && !e.isBoss && (e.uber || e.keybearer || e.guardian));
 export const trialElite = (e) => !!(e && !e.isBoss && (e.named || e.elite || e.keybearer || e.guardian || e.uber));
 
 // omens (level modifiers) the trial fixes for this depth: null = rolled as the game does (modifiers.js rollModifiers)
@@ -30,13 +32,13 @@ export const trialPack = () => cur()?.pk ?? 1;
 export function trialDmgMul(e) {
   const m = cur();
   if (!m || e?.isBoss) return 1;
-  return (trialElite(e) ? m.ed : m.nd) ?? 1;
+  return trialElite(e) ? (m.ed ?? 1) * (trialUber(e) ? m.ud ?? 1 : 1) : m.nd ?? 1;
 }
 // life multiplier a foe should carry right now
 export function trialHpMul(e) {
   const m = cur();
   if (!m || !e || e.isBoss) return 1;
-  return (trialElite(e) ? m.eh : m.nh) ?? 1;
+  return trialElite(e) ? (m.eh ?? 1) * (trialUber(e) ? m.uh ?? 1 : 1) : m.nh ?? 1;
 }
 // bring a foe's life to the multiplier in force (on spawn, and again when the multipliers change mid-depth):
 // life and max life scale together, so a wounded foe stays as wounded as it was

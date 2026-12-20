@@ -52,12 +52,13 @@ export const TRIAL = {
 const KNOB_ROWS = [
   { k: 'nd', label: 'Normal foes · damage' }, { k: 'nh', label: 'Normal foes · life' },
   { k: 'ed', label: 'Elites + Uber Elites · damage' }, { k: 'eh', label: 'Elites + Uber Elites · life' },
+  { k: 'ud', label: 'Uber Elites only · damage', note: 'on top of the elite knob' }, { k: 'uh', label: 'Uber Elites only · life', note: 'on top of the elite knob' },
   { k: 'pk', label: 'Pack size · foes per hall', note: 'on the next (re)start' },
 ];
 // omens that act while the depth is built (spawned foes, extra packs): a change shows on the next (re)start
 const OMEN_ON_BUILD = { frenzy: 1, ironhide: 1, horde: 1 };
 const BAG0 = PLAYER.bagSize; // the bag as the game ships it (16 places)
-const ONE = () => ({ nd: 1, nh: 1, ed: 1, eh: 1, pk: 1, bag: BAG0 });
+const ONE = () => ({ nd: 1, nh: 1, ed: 1, eh: 1, ud: 1, uh: 1, pk: 1, bag: BAG0 });
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const r2 = (v) => Math.round(v * 100) / 100;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -361,7 +362,7 @@ export function tuningTable() {
   for (const [k, m] of Object.entries(load().mults)) {
     const [tier, depth] = k.split(':').map(Number);
     const name = DIFFICULTIES[tier]?.name || tier;
-    (out[name] ||= {})[depth] = { normal: { dmg: m.nd, life: m.nh }, elite: { dmg: m.ed, life: m.eh }, pack: m.pk ?? 1, bag: m.bag ?? BAG0, omens: Array.isArray(m.om) ? m.om : 'rolled' };
+    (out[name] ||= {})[depth] = { normal: { dmg: m.nd, life: m.nh }, elite: { dmg: m.ed, life: m.eh }, uber: { dmg: m.ud ?? 1, life: m.uh ?? 1 }, pack: m.pk ?? 1, bag: m.bag ?? BAG0, omens: Array.isArray(m.om) ? m.om : 'rolled' };
   }
   return out;
 }
@@ -448,9 +449,9 @@ function tableHtml(tier) {
   const rows = [];
   for (let d = 1; d <= MAX_LEVEL; d++) {
     const m = multsFor(tier, d), n = load().results.filter((r) => r.tierI === tier && r.depth === d).length;
-    rows.push(`<tr class="${d === load().setup.depth ? 'cur' : ''}" data-act="depth" data-d="${d}"><td>${d}</td><td>${mulTxt(m.nd)}</td><td>${mulTxt(m.nh)}</td><td>${mulTxt(m.ed)}</td><td>${mulTxt(m.eh)}</td><td>${mulTxt(m.pk)}</td><td>${m.bag}</td><td title="${Array.isArray(m.om) ? esc(m.om.map((k) => MODIFIERS[k].name).join(', ') || 'none') : 'rolled'}">${Array.isArray(m.om) ? (m.om.map((k) => MODIFIERS[k].icon).join(' ') || '–') : '🎲'}</td><td>${n || ''}</td></tr>`);
+    rows.push(`<tr class="${d === load().setup.depth ? 'cur' : ''}" data-act="depth" data-d="${d}"><td>${d}</td><td>${mulTxt(m.nd)}</td><td>${mulTxt(m.nh)}</td><td>${mulTxt(m.ed)}</td><td>${mulTxt(m.eh)}</td><td>${mulTxt(m.ud)}</td><td>${mulTxt(m.uh)}</td><td>${mulTxt(m.pk)}</td><td>${m.bag}</td><td title="${Array.isArray(m.om) ? esc(m.om.map((k) => MODIFIERS[k].name).join(', ') || 'none') : 'rolled'}">${Array.isArray(m.om) ? (m.om.map((k) => MODIFIERS[k].icon).join(' ') || '–') : '🎲'}</td><td>${n || ''}</td></tr>`);
   }
-  return `<table class="ttab"><tr><th>Depth</th><th>Foe dmg</th><th>Foe life</th><th>Elite dmg</th><th>Elite life</th><th>Pack</th><th>Bag</th><th>Omens</th><th>Trials</th></tr>${rows.join('')}</table>
+  return `<table class="ttab"><tr><th>Depth</th><th>Foe dmg</th><th>Foe life</th><th>Elite dmg</th><th>Elite life</th><th>Uber dmg</th><th>Uber life</th><th>Pack</th><th>Bag</th><th>Omens</th><th>Trials</th></tr>${rows.join('')}</table>
     <div class="tbar"><button data-act="export">Copy table (JSON)</button><button data-act="push">Save table for Claude</button></div>`;
 }
 function sheetHtml(ch) {
