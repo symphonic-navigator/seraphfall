@@ -156,16 +156,20 @@ export function modEnemyKill(e) {
   if (hasMod('volatile')) volatileBurst(e);
 }
 
+// Volatile Dead's death burst (tunable in experiments, ADR 0037): damage before the depth's damage scaling, a
+// brute's bigger burst, the radius, and how much harder the blast hits the dead foe's friends than the hero
+export const VOLATILE = { dmg: 13, brute: 1.4, r: 2.2, rBrute: 3, foes: 1.6 };
+
 function volatileBurst(e) {
-  const x = e.pos.x, z = e.pos.z, r = e.type === 'brute' ? 3 : 2.2;
-  const dmg = 13 * enemyDmgMul(G.level) * (e.type === 'brute' ? 1.4 : 1);
+  const V = VOLATILE, x = e.pos.x, z = e.pos.z, r = e.type === 'brute' ? V.rBrute : V.r;
+  const dmg = V.dmg * enemyDmgMul(G.level) * (e.type === 'brute' ? V.brute : 1);
   addTelegraph({
     shape: 'circle', x, z, r, dur: 0.75, color: 0xff7a1a,
-    onFire: () => blast(x, z, r, dmg, [0xff9a30, 0xffe070, 0xff3a10], 0xffa040, foeSrc(e, 'Death burst (Volatile omen)')),
+    onFire: () => blast(x, z, r, dmg, [0xff9a30, 0xffe070, 0xff3a10], 0xffa040, foeSrc(e, 'Death burst (Volatile omen)'), V.foes),
   });
 }
 
-function blast(x, z, r, dmg, colors, ring, src) {
+function blast(x, z, r, dmg, colors, ring, src, foeMul = 1.6) {
   if (G.zone === 'town') return;
   spawnParticles(x, 0.5, z, 36, colors, { speed: 7, up: 4, life: 0.6 });
   flashRing(x, z, r, ring, 0.4);
@@ -174,7 +178,7 @@ function blast(x, z, r, dmg, colors, ring, src) {
   if (!p.dead && Math.hypot(p.pos.x - x, p.pos.z - z) <= r + p.r * 0.5) damagePlayer(dmg, x, z, src);
   for (const o of [...G.enemies]) {
     if (o.dead || o.isBoss) continue;
-    if (Math.hypot(o.pos.x - x, o.pos.z - z) <= r + o.r) damageEnemy(o, dmg * 1.6, 'myth', { kb: 5, fromX: x, fromZ: z, noMod: true, by: 'omen', skill: src?.what || 'blast' });
+    if (Math.hypot(o.pos.x - x, o.pos.z - z) <= r + o.r) damageEnemy(o, dmg * foeMul, 'myth', { kb: 5, fromX: x, fromZ: z, noMod: true, by: 'omen', skill: src?.what || 'blast' });
   }
 }
 
