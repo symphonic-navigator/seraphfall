@@ -11,7 +11,7 @@ import { toonC, basicC, GEO, part, spawnParticles } from './gfx.js';
 import { texMat } from './textures.js';
 import { getModel } from './assets.js';
 import { makeRiggedModel, hasRig } from './rigged.js';
-import { GEMS, GEM_TIERS, TOWN, PLAYER, RUN, LEGENDARY, dustValue, rollGambleTier, dropTierFor, makeGem, makeLegendaryGem, rand, bagAdd, stackCount, takeOneGem, canFuse, fusedGem, altarGemCap, legendaryTierFor, refineCost, refineTotal, refinedGem, legendaryName, refineCap, refineUnlock } from './data.js';
+import { GEMS, GEM_TIERS, TOWN, PLAYER, RUN, LEGENDARY, dustValue, rollGambleTier, gemTopFor, fuseDepthFor, makeGem, makeLegendaryGem, rand, bagAdd, stackCount, takeOneGem, canFuse, fusedGem, altarGemCap, fuseCap, legendaryTierFor, refineCost, refineTotal, refinedGem, legendaryName, refineCap, refineUnlock } from './data.js';
 import { syncGemLocks } from './pouch.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
@@ -307,14 +307,18 @@ function rows() {
   switch (tabId()) {
     case 'chance': return TOWN.stakes;
     case 'sacrifice': return [{ all: true }, ...G.player.bag];
-    case 'fuse': return G.player.bag.filter((it) => canFuse(it, G.deepest)).map((it) => ({ fuse: it }));
+    // every full stack shows; one above the depth cap stays as a greyed row that says why (not "no stack of 3")
+    case 'fuse': {
+      const full = G.player.bag.filter((it) => it.kind === 'gem' && stackCount(it) >= TOWN.fuseCount);
+      return [...full.filter((it) => canFuse(it, G.deepest)), ...full.filter((it) => !canFuse(it, G.deepest))].map((it) => ({ fuse: it, capped: !canFuse(it, G.deepest) }));
+    }
     default: return legendaries();
   }
 }
 
 const pct = (v) => (v >= 0.1 ? `${Math.round(v * 100)}%` : `${(v * 100).toFixed(1).replace(/\.0$/, '')}%`);
 export function stakeOdds(stake, deepest) {
-  const top = dropTierFor(deepest), cap = altarGemCap(deepest);
+  const top = gemTopFor(deepest), cap = altarGemCap(deepest);
   const out = [];
   if (cap > top && stake.capChance > 0) out.push([cap, stake.capChance]);
   const lower = Math.max(1, top - 1);
@@ -340,23 +344,31 @@ function renderSacrifice(list) {
 }
 
 function renderFuse(list, dust) {
-  const cap = altarGemCap(G.deepest);
+  const cap = fuseCap(G.deepest);
   let body = list.map((r, i) => {
     const st = r.fuse, cost = TOWN.fuse[st.t], to = fusedGem(st);
+    if (r.capped) return `<div class="arow fuse capped ${sel(i)}" data-i="${i}">${icon(st)}<span class="an">${esc(st.name)} ×${stackCount(st)}<small>${fuseCapReason(st)}</small></span><span class="av">—</span></div>`;
     return `<div class="arow fuse ${sel(i)} ${dust < cost ? 'poor' : ''}" data-i="${i}">${icon(st)}<span class="an">${TOWN.fuseCount} × ${esc(st.name)} → <b>${esc(to.name)}</b><small>you hold ${stackCount(st)}</small></span><span class="av">✦ ${cost}</span></div>`;
   }).join('');
   if (!list.length) body = `<div class="muted" style="padding:10px">No gem you carry comes in a stack of ${TOWN.fuseCount}. Identical gems (same colour and tier) stack in your bag.</div>`;
-  body += `<div class="muted anote">Costs: ${[1, 2, 3].map((t) => `${GEM_TIERS[t - 1]} → ${GEM_TIERS[t]} ✦ ${TOWN.fuse[t]}`).join(' · ')}. She fuses up to ${GEM_TIERS[cap - 1]} at your depth (${G.deepest}).</div>`;
+  body += `<div class="muted anote">Costs: ${Array.from({ length: cap - 1 }, (_, i) => i + 1).map((t) => `${GEM_TIERS[t - 1]} → ${GEM_TIERS[t]} ✦ ${TOWN.fuse[t]}`).join(' · ')}. ${RUN.diff.fuseTo ? `On ${RUN.diff.name} she fuses up to ${GEM_TIERS[cap - 1]} at any depth.` : `She fuses up to ${GEM_TIERS[cap - 1]} at your deepest depth (${G.deepest}).`}</div>`;
   const r = list[A.i];
   let detail = '';
-  if (r) {
+  if (r && r.capped) detail = `<h4>${esc(r.fuse.name)} ×${stackCount(r.fuse)}</h4><div class="muted">${fuseCapReason(r.fuse)}</div>`;
+  else if (r) {
     const to = fusedGem(r.fuse);
     detail = `<h4>${esc(to.name)} <small>from ${TOWN.fuseCount} × ${esc(r.fuse.name)}</small></h4>` + lines(socketCompareLines(to, 'If the fused gem were socketed, per socket:'));
   } else if (A.last) detail = `<div class="alast t${A.last.t}">${icon(A.last, true)} ${esc(A.last.name)}</div>`;
-  const hints = r ? `<span>${glyph('confirm')} Fuse for ✦ ${TOWN.fuse[r.fuse.t]}</span>` : '';
+  const hints = r && !r.capped ? `<span>${glyph('confirm')} Fuse for ✦ ${TOWN.fuse[r.fuse.t]}</span>` : '';
   return { body, detail, hints };
 }
 
+// why a full stack can't be fused right now: the tier cap of the deepest depth (ADR 0019)
+function fuseCapReason(st) {
+  const to = GEM_TIERS[st.t], at = fuseDepthFor(st.t);
+  if (at == null) return `${GEM_TIERS[st.t - 1]} is as high as she fuses on ${RUN.diff.name}. Only refining or the deep dungeon give more.`;
+  return `Not yet: she fuses up to ${GEM_TIERS[fuseCap(G.deepest) - 1]} at your deepest depth (${G.deepest}). Reach depth ${at} on ${RUN.diff.name} to fuse into ${to}.`;
+}
 // why a legendary gem can't be refined further right now
 function refineLock(gm) {
   const u = refineUnlock(gm.t);
@@ -458,7 +470,8 @@ function sacrifice() {
 // Rows: bag stacks with canFuse(it, G.deepest); cost TOWN.fuse[it.t]; result fusedGem(it).
 export function fuseStack(st) {
   const p = G.player, cost = TOWN.fuse[st.t];
-  if (!canFuse(st, G.deepest) || !p.bag.includes(st)) return;
+  if (!p.bag.includes(st)) return;
+  if (!canFuse(st, G.deepest)) { if (st.kind === 'gem' && stackCount(st) >= TOWN.fuseCount) toast(fuseCapReason(st)); sfx('menu'); return; }
   if (G.run.dust < cost) { toast(`You need ✦ ${cost} magic dust for that`); sfx('menu'); return; }
   G.run.dust -= cost;
   const n = stackCount(st) - TOWN.fuseCount;
@@ -510,7 +523,7 @@ function gamble() {
   const p = G.player;
   if (bagAdd(p.bag, gem, PLAYER.bagSize)) onInventoryChanged();
   else { dropItem(gem); toast('Your bag is full: the gem lies at your feet'); }
-  const top = dropTierFor(G.deepest);
+  const top = gemTopFor(G.deepest);
   const lucky = (!leg && t > top) || leg;
   toast(`${who()} grants: ${gem.name}${lucky ? '!' : ''}`, lucky ? 'gold' : 'gem');
   sfx(lucky ? 'victory' : 'loot');

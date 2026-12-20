@@ -26,13 +26,13 @@ export const MAX_LEVEL = 8;
 //             of the run; Halcyonic from Nightmare depth 3, Empyrean from Judgement depth 3
 export const DIFFICULTIES = [
   { id: 'normal', name: 'Normal', css: '#e8dcc0', hp: 1, dmg: 1, speed: 1, count: 1, bossHp: 1, il: 0, seraphic: 0, awaken: 0,
-    high: [], legendaryMin: 1, refineTo: [[Infinity, 4]],
+    high: [], legendaryMin: 1, refineTo: [[Infinity, 4]], fuseTo: 0,
     blurb: 'The first descent.' },
   { id: 'nightmare', name: 'Nightmare', css: '#c35cff', hp: 2.3, dmg: 1.6, speed: 1.08, count: 1.2, bossHp: 2.4, il: 1, seraphic: 0.12, awaken: 1,
-    high: [[5, { base: 0.01, perDepth: 0.005 }]], legendaryMin: 3, refineTo: [[2, 4], [Infinity, 5]],
+    high: [[5, { base: 0.01, perDepth: 0.005 }]], legendaryMin: 3, refineTo: [[2, 4], [Infinity, 5]], fuseTo: 5,
     blurb: 'Stronger, faster, more numerous foes. Better loot. Seraphic gems drop in heaven and awaken; the first Halcyonic gems appear.' },
   { id: 'judgement', name: 'Judgement', css: '#ff5a3a', hp: 4.2, dmg: 2.3, speed: 1.15, count: 1.4, bossHp: 4.5, il: 2, seraphic: 0.25, awaken: 2,
-    high: [[6, { base: 0.01, perDepth: 0.005 }], [5, { base: 0.03, perDepth: 0.01 }]], legendaryMin: 4, refineTo: [[2, 5], [Infinity, 6]],
+    high: [[6, { base: 0.01, perDepth: 0.005 }], [5, { base: 0.03, perDepth: 0.01 }]], legendaryMin: 4, refineTo: [[2, 5], [Infinity, 6]], fuseTo: 6,
     blurb: 'The last trial. Everything hits like the Archon. Seraphic gems blaze at full power; Empyrean gems wait in the deep.' },
 ];
 // the tier of the current run (set by main.js when a run starts or ascends)
@@ -645,7 +645,9 @@ export const TOWN = {
   // Gem fusion at the Altar of Sacrifice, Fuse tab (Chris, 2026-12-19): three identical gems of tier t become one of tier t+1,
   // for fuse[t] dust. Deterministic, so a fusion into the top tier costs more than the Grand offering's gamble.
   // Capped like the altar's gifts: never above one tier beyond the best gem of your deepest depth.
-  fuse: [0, 30, 130, 340],
+  // Nightmare and Judgement (DIFFICULTIES[].fuseTo, Chris 2026-12-20): Mother Wenna fuses up to tier V / VI from
+  // depth 1 on, whatever the depth; the two extra steps cost fuse[4] / fuse[5].
+  fuse: [0, 30, 130, 340, 900, 2400],
   fuseCount: 3,
   stakes: [
     { name: 'Small offering', cost: 40, capChance: 0, topChance: 0.25, legendary: 0.03 },
@@ -658,10 +660,20 @@ export function dustValue(it) {
   const d = TOWN.dust[it.kind]; if (!d) return 0;
   return Math.round(d[0] + d[1] * (it.il || 1));
 }
+// best gem tier the dungeon drops at the deepest depth reached this run, on the current difficulty tier
+// (item level, not the raw depth: after ascending, Nightmare depth 2 already drops Perfect gems)
+export const gemTopFor = (deepest) => dropTierFor(lootLevel(deepest));
 // highest tier the Altar of Chance grants or the Altar of Sacrifice fuses, given the deepest depth reached this run
-export const altarGemCap = (deepest) => Math.min(MAX_ALTAR_TIER, dropTierFor(deepest) + 1);
+export const altarGemCap = (deepest) => Math.min(MAX_ALTAR_TIER, gemTopFor(deepest) + 1);
+// first depth of this run at which a stack of tier t may be fused (null: never, t is at the altar ceiling)
+export function fuseDepthFor(t) {
+  for (let L = 1; L <= 99; L++) if (fuseCap(L) > t) return L;
+  return null;
+}
+// highest tier Mother Wenna fuses into: the altar cap on Normal, a fixed tier on Nightmare (V) and Judgement (VI)
+export const fuseCap = (deepest) => Math.max(altarGemCap(deepest), RUN.diff.fuseTo || 0);
 // can this bag stack be fused right now? (enough gems, below the cap)
-export const canFuse = (it, deepest) => it.kind === 'gem' && stackCount(it) >= TOWN.fuseCount && it.t < altarGemCap(deepest);
+export const canFuse = (it, deepest) => it.kind === 'gem' && stackCount(it) >= TOWN.fuseCount && it.t < fuseCap(deepest);
 // the gem three of `st` fuse into: same colour(s), one tier higher
 export function fusedGem(st) {
   const t = st.t + 1;
@@ -670,7 +682,7 @@ export function fusedGem(st) {
 }
 // Roll a gem tier for a stake. `deepest` = deepest depth reached this run.
 export function rollGambleTier(stake, deepest) {
-  const top = dropTierFor(deepest);
+  const top = gemTopFor(deepest);
   const cap = altarGemCap(deepest);
   const r = Math.random();
   if (r < stake.capChance) return cap;
