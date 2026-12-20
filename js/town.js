@@ -5,13 +5,14 @@
 // with his parrot (dust -> a random gem; the window kind is still called 'chance').
 import * as THREE from 'three';
 import { makeFire } from './fire.js';
+import { makeBiomePortal, portalTheme } from './portal.js';
 import { G } from './state.js';
 import { W, H, T, buildLevel, makeTorch } from './dungeon.js';
 import { toonC, basicC, GEO, part, spawnParticles } from './gfx.js';
 import { texMat } from './textures.js';
 import { getModel } from './assets.js';
 import { makeRiggedModel, hasRig } from './rigged.js';
-import { GEMS, GEM_TIERS, TOWN, PLAYER, RUN, LEGENDARY, dustValue, rollGambleTier, gemTopFor, fuseDepthFor, makeGem, makeLegendaryGem, rand, bagAdd, stackCount, takeOneGem, canFuse, fusedGem, altarGemCap, fuseCap, legendaryTierFor, refineCost, refineTotal, refinedGem, legendaryName, refineCap, refineUnlock, gearCount } from './data.js';
+import { biomeFor, GEMS, GEM_TIERS, TOWN, PLAYER, RUN, LEGENDARY, dustValue, rollGambleTier, gemTopFor, fuseDepthFor, makeGem, makeLegendaryGem, rand, bagAdd, stackCount, takeOneGem, canFuse, fusedGem, altarGemCap, fuseCap, legendaryTierFor, refineCost, refineTotal, refinedGem, legendaryName, refineCap, refineUnlock, gearCount } from './data.js';
 import { syncGemLocks } from './pouch.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
@@ -116,14 +117,18 @@ function makeCampfire() {
   g.userData.flame = f;
   return g;
 }
-export function makeTownPortal() {
-  const g = new THREE.Group();
-  const ring = new THREE.Mesh(GEO.torus, basicC(0x6ab8ff)); ring.position.y = 1.2; g.add(ring);
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(0.95, 32), basicC(0x9ad0ff, 0.55, true)); disc.position.y = 1.2; g.add(disc);
-  const base = new THREE.Mesh(GEO.ring, basicC(0x6ab8ff, 0.8, true)); base.scale.setScalar(1.2); base.position.y = 0.03; g.add(base);
-  g.rotation.y = Math.PI / 4;
-  g.userData.glow = base; g.userData.ring = ring; g.userData.portal = true;
-  return g;
+// the return portal wears the theme of the depth it leads back to (portal.js); themeTownPortal swaps it on arrival
+export function makeTownPortal(biome = biomeFor(G.level || 1)) {
+  return makeBiomePortal(biome);
+}
+export function themeTownPortal(biome) {
+  const tw = G.built?.town; if (!tw) return;
+  const key = portalTheme(biome);
+  if (tw.portal?.userData.portal === key) return;
+  const { group, decor } = G.built;
+  if (tw.portal) { group.remove(tw.portal); const k = decor.indexOf(tw.portal); if (k >= 0) decor.splice(k, 1); }
+  const m = makeTownPortal(biome); m.position.set(SPOTS.portal[0], 0, SPOTS.portal[1]);
+  group.add(m); decor.push(m); tw.portal = m;
 }
 function makeTree(x, z) {
   const g = new THREE.Group();

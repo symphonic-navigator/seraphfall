@@ -19,6 +19,8 @@ import { loadRigs, RIGGED_SKINS } from './rigged.js';
 import { loadHero } from './heroes.js';
 import { updateFire } from './fire.js';
 import { initLighting, updateLighting, lightingInfo, LIGHT, sightAt } from './lighting.js';
+import { portalColors, setPortalSight, makeBiomePortal } from './portal.js';
+setPortalSight(sightAt);
 const _fp = new THREE.Vector3();
 import { initWeather, updateWeather, skyInfo, setTimeOfDay, setWeather, forceStrike, weatherKinds, timeLabel, currentWeather } from './weather.js';
 import { initWisp, updateWisp, callWisp, wispInfo } from './wisp.js';
@@ -31,7 +33,7 @@ import {
 } from './entities.js';
 import { walkable } from './dungeon.js';
 import { poll, In, CAM_YAW } from './input.js';
-import { generateTown, buildTown, townArrival, makeTownPortal, useFountain, fountainUsed, animateTown, openAltar, openNpc, handleAltarInput } from './town.js';
+import { generateTown, buildTown, townArrival, makeTownPortal, themeTownPortal, useFountain, fountainUsed, animateTown, openAltar, openNpc, handleAltarInput } from './town.js';
 import { rollModifiers, populateModifiers, applyModifierEnv, updateModifiers, modSummary, modDescriptions, setModifiers } from './modifiers.js';
 import { applyCameraFeel, updateSplats, PREFS, cycleShakePref } from './juice.js';
 import { luckState } from './upgrades.js';
@@ -365,6 +367,7 @@ function enterTown() {
     scene.add(G.levelGroup);
   }
   G.townStash = null; G.zone = 'town';
+  themeTownPortal(biomeFor(G.level)); // the way back looks like the depth it leads to
   applyLighting(G.biome);
   const a = townArrival(); placePlayer(a.x, a.z);
   G.portalArmed = false;
@@ -393,16 +396,17 @@ function zoneTravel(fn) {
 // the town portal of this depth at a spot (also used to put a saved one back)
 function openPortalAt(x, z) {
   if (G.portal) G.levelGroup.remove(G.portal.mesh);
-  const m = makeTownPortal(); m.position.set(x, 0, z);
+  const m = makeTownPortal(G.biome); m.position.set(x, 0, z);
   G.levelGroup.add(m); G.built.decor.push(m);
   G.portal = { x, z, mesh: m, level: G.level };
 }
 function openPortalHere() {
   const p = G.player;
   openPortalAt(p.pos.x, p.pos.z);
-  FX.rise(p.pos.x, p.pos.z, [0x6ab8ff, 0xffffff, 0xb8e0ff], 30, 1.2);
-  spawnParticles(p.pos.x, 1.2, p.pos.z, 1, 0x6ab8ff, { tex: 'flare', speed: 0, up: 0, life: 0.5, size: 1.2, spread: 0 });
-  spawnParticles(p.pos.x, 0.06, p.pos.z, 1, 0x6ab8ff, { tex: 'rune', speed: 0, up: 0, life: 1.0, size: 1.6, spread: 0 });
+  const c = portalColors(G.biome);
+  FX.rise(p.pos.x, p.pos.z, c, 30, 1.2);
+  spawnParticles(p.pos.x, 1.2, p.pos.z, 1, c[0], { tex: 'flare', speed: 0, up: 0, life: 0.5, size: 1.2, spread: 0 });
+  spawnParticles(p.pos.x, 0.06, p.pos.z, 1, c[0], { tex: 'rune', speed: 0, up: 0, life: 1.0, size: 1.6, spread: 0 });
 }
 function portalBlocked() {
   const p = G.player;
@@ -426,7 +430,7 @@ function updatePortal(dt) {
     if (moved || p.hp < c.hp || p.dead || portalBlocked()) { G.channel = null; toast('Portal interrupted'); }
     else {
       c.t += dt;
-      if (Math.random() < 0.6) spawnParticles(p.pos.x + (Math.random() - 0.5) * 1.6, 0.1, p.pos.z + (Math.random() - 0.5) * 1.6, 1, [0x6ab8ff, 0xffffff], { tex: 'ember', speed: 0.3, up: 3, grav: -1, life: 0.7, size: 0.08 });
+      if (Math.random() < 0.6) spawnParticles(p.pos.x + (Math.random() - 0.5) * 1.6, 0.1, p.pos.z + (Math.random() - 0.5) * 1.6, 1, portalColors(G.biome), { tex: 'ember', speed: 0.3, up: 3, grav: -1, life: 0.7, size: 0.08 });
       if (c.t >= TOWN.portalChannel) { openPortalHere(); zoneTravel(enterTown); }
     }
   }
@@ -1059,6 +1063,13 @@ window.__dbg = {
   },
   loot: (n = 6) => { for (let i = 0; i < n; i++) spawnPickup('item', G.player.pos.x + 1, G.player.pos.z, rollLoot(lootLevel(G.level), G.player.path)); },
   goto: (L) => { loadLevel(L); G.mode = 'play'; },
+  // all five portal themes in a row behind the hero (portal.js), for a look at them side by side
+  portals: () => ['forest', 'roots', 'cellar', 'hell', 'heaven'].map((k, i) => {
+    const b = k === 'roots' ? biomeFor(2) : { id: k };
+    const m = makeBiomePortal(b); const p = G.player.pos;
+    m.position.set(p.x + (i - 2) * 3.2, 0, p.z - 3.5); G.levelGroup.add(m); G.built.decor.push(m);
+    return m;
+  }),
   town: () => { if (!G.map.isTown) { openPortalHere(); zoneTravel(enterTown); } },
   dust: (n = 500) => { G.run.dust += n; },
   xp: (n = 500) => gainXp(n),
