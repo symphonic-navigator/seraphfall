@@ -187,6 +187,16 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
 #diffSel .blurb{font-family:inherit;font-size:13px;opacity:.75;margin-top:4px;font-family:system-ui,sans-serif}
 #win .choices{display:flex;flex-direction:column;gap:8px;margin-top:6px}
 #win .unlock{display:block;margin-top:10px;font-family:system-ui,sans-serif;font-size:15px;max-width:640px;margin-left:auto;margin-right:auto}
+#streak{position:fixed;left:50%;top:13%;transform:translateX(-50%);z-index:12;pointer-events:none;text-align:center;opacity:0;transition:opacity .25s;font-family:Cinzel,serif}
+#streak.show{opacity:1}
+#streak .sn{display:block;font-size:40px;line-height:1;color:#e8dcc8;text-shadow:0 0 12px #000,0 3px 8px #000}
+#streak .st{display:block;font-size:14px;letter-spacing:.12em;text-transform:uppercase;color:#bfb2a0;text-shadow:0 2px 6px #000;margin-top:2px}
+#streak.paid .sn{color:var(--gold2);text-shadow:0 0 18px #f2c04877,0 3px 8px #000}
+#streak.paid .st{color:#e6b8ff}
+#streak .sb{width:120px;height:4px;margin:5px auto 0;background:#0008;border-radius:2px;overflow:hidden}
+#streak .sb i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#c8a0ff,#ffe9a0)}
+#streak.up .sn{animation:streakUp .5s ease-out}
+@keyframes streakUp{0%{transform:scale(1.6)}100%{transform:scale(1)}}
 #toasts{position:fixed;left:50%;bottom:104px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:6px;z-index:15;pointer-events:none;width:min(640px,92vw)}
 .toast{background:var(--panel);border:1px solid #ffffff22;padding:7px 16px;border-radius:20px;font-weight:700;font-size:15px;animation:tin .25s ease-out;transition:opacity .5s,transform .5s;text-align:center}
 .toast.warn{border-color:#ff6a4a;color:#ffc0b0}
@@ -280,6 +290,7 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
   <div id="invHint"><span data-glyph="inv" class="glyph g-inv">View</span> Inventory <span id="bagCount">0/16</span></div>
 </div>
 <div id="toasts"></div>
+<div id="streak"><b class="sn">0</b><span class="st"></span><div class="sb"><i></i></div></div>
 <div id="nums"></div>
 <div id="lootLabels"></div>
 <div id="banner"><h2></h2><p></p></div>

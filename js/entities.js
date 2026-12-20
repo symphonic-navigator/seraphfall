@@ -30,6 +30,7 @@ import { rollDrop, updateUpgradeMark, pickupToast, tickLuck } from './upgrades.j
 import { updateLock, lockAngle, noteHit } from './lock.js';
 import { noteHurt, foeSrc, attackName } from './recap.js';
 import { CL, logHit, logHurt, logCast, logEvent, foeId } from './combatlog.js';
+import { noteKill } from './massacre.js';
 
 const V = new THREE.Vector3();
 const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
@@ -1054,6 +1055,7 @@ function killEnemy(e) {
   e.dead = true; e.deathT = 0;
   if (CL.on) logEvent({ k: 'kill', id: foeId(e), name: e.name });
   G.run.kills++;
+  noteKill(e); // kill streaks (massacre.js)
   if (!e.isBoss && e.def) gainXp((e.def.xp ?? 4) * xpMul(G.level) * (e.keybearer ? 4 : e.guardian ? 2 : 1) * (e.xpMul ?? 1));
   if (e.telegraph) e.telegraph.dead = true;
   if (e.gap) endPressure(e, false);
@@ -2152,7 +2154,7 @@ export function updateBoss(dt) {
           const a = b.face + rand(-0.8, 0.8), x = b.pos.x + Math.sin(a) * 1.8, z = b.pos.z + Math.cos(a) * 1.8;
           if (!freeAt(x, z, 0.4)) continue;
           const e = spawnEnemy(i === 0 ? 'warrior' : 'swarmer', x, z, null, 'heaven', G.level);
-          e.active = true; e.room = b.room; e.xpMul = 0.3;
+          e.active = true; e.room = b.room; e.xpMul = 0.3; e.summoned = true;
           spawnParticles(x, 1.5, z, 16, [0x5a0c14, 0xd8d0c4], { speed: 2, up: 2 });
         }
       }
