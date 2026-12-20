@@ -80,11 +80,17 @@ try {
       return { dust0: G.run.dust, n: window.__want.length };
     });
     await page.keyboard.press('KeyI'); await page.waitForTimeout(700);
+    const paused = await page.evaluate(() => { const e = document.getElementById('invPaused'); return !!e && e.style.display !== 'none'; });
+    check(paused, `${real}: the inventory says the game is paused`);
     await page.keyboard.press('KeyG'); await page.waitForTimeout(500);
     await page.keyboard.press('KeyI');
     await page.waitForTimeout(1500);
     const away = await page.evaluate(() => window.__dbg.pet());
     check(away.state === 'away' && !away.visible, `${real}: the pet sets off for town (${away.state})`);
+    const chip = await page.evaluate(() => { const c = document.getElementById('petAway'); return c && c.style.display !== 'none' ? c.textContent : ''; });
+    if (shots) await page.screenshot({ path: `${shots}/${real}_away.png` });
+    const bar = await page.evaluate(() => parseFloat(document.querySelector('#petAway .pb')?.style.width));
+    check(/in town \d+:\d\d/.test(chip) && bar > 50, `${real}: a countdown with a bar shows while it's away ("${chip}", bar ${bar}%)`);
     await page.evaluate(() => window.__dbg.petHurry(0.5));
     // SwiftShader runs game time far slower than the clock: wait on the game, not on the clock
     await page.waitForFunction(() => window.__dbg.pet().state !== 'away', null, { timeout: 40000 }).catch(() => {});

@@ -31,6 +31,8 @@ animal should do small, endearing idle things. Models, rigging and animation wer
   a puff and is gone for `COMPANION.errand.time` (60 s); the items go into `G.player.stash` at once (saved with the
   hero, so an autosave mid-trip loses nothing). The pet only carries: no dust, no selling. The stash shows up in the
   priest's Sacrifice tab (marked 🐾, included in "mark everything"), where an item can also be taken back into the bag.
+  While it is away a line under the life, mana and XP bars counts down ("🐺 Wolf in town 0:42") over a shrinking
+  bar; the inventory shows "Paused" under its window, since the countdown (and the whole world) stands still there.
   This clears the bag on deep Judgement runs without replacing the town trip, which Chris wants kept as a pacing beat.
 - **Movement:** walkers go straight when the way is clear, otherwise along `findPath` to the gem (paths over 18 tiles
   are skipped) or down the hero's flow field when following. A gem it can't reach within 7 s is left. If it is more

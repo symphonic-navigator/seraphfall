@@ -212,9 +212,20 @@ export function openInventory() {
   syncGemLocks();
   if (inPouch()) S.focus = firstPouchKey();
   else { const first = matchingBag()[0]; S.focus = first ? `bag:${first.id}` : 'slot:armor'; }
-  $('inv').classList.add('show'); renderInventory(); sfx('menu');
+  $('inv').classList.add('show'); pausedTag(true); renderInventory(); sfx('menu');
 }
-export function closeInventory() { G.mode = 'play'; $('inv').classList.remove('show'); sfx('menu'); }
+export function closeInventory() { G.mode = 'play'; $('inv').classList.remove('show'); pausedTag(false); sfx('menu'); }
+// "Paused" under the inventory window (Chris, 2026-12-20): the world stands still while it is open, e.g. the
+// companion's countdown. Built here, so index.html needs no markup.
+function pausedTag(on) {
+  let el = document.getElementById('invPaused');
+  if (!el && on) {
+    el = document.createElement('div'); el.id = 'invPaused'; el.textContent = '⏸ Paused';
+    el.style.cssText = 'position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:23;pointer-events:none;font-weight:800;font-size:14px;letter-spacing:.2em;text-transform:uppercase;color:#cfc6e6;text-shadow:0 1px 3px #000';
+    document.body.appendChild(el);
+  }
+  if (el) el.style.display = on ? '' : 'none';
+}
 
 // The whole bag is always shown; the filter only greys out (and locks) items outside its category.
 const matchingBag = () => gearBag().filter(FILTERS[S.filter].test);

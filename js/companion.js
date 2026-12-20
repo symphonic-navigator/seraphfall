@@ -52,11 +52,11 @@ export const COMPANION = {
 // Per path: model, game height, the walk clip's ground speed at timeScale 1, the base loop when settled and
 // the tricks it picks from. `fly`: the owl (hover height above the floor, perched drop of the feet).
 export const PETS = {
-  bow: { name: 'Wolf', file: 'companion_wolf', height: 1.0, walkSpeed: 1.79, maxRate: 3.4, r: 0.32,
+  bow: { name: 'Wolf', icon: '🐺', file: 'companion_wolf', height: 1.0, walkSpeed: 1.79, maxRate: 3.4, r: 0.32,
     rests: ['sit', 'sit', 'lie'], tricks: ['tilt', 'wag', 'bow', 'stretch', 'howl'], voice: { howl: 'petHowl', wag: 'petYip', bow: 'petYip' } },
-  sword: { name: 'Puma', file: 'companion_puma', height: 0.95, walkSpeed: 1.79, maxRate: 3.4, r: 0.32,
+  sword: { name: 'Puma', icon: '🐆', file: 'companion_puma', height: 0.95, walkSpeed: 1.79, maxRate: 3.4, r: 0.32,
     rests: ['sit', 'lie', 'lie'], tricks: ['groom', 'stretch', 'tilt', 'groom', 'bow'], voice: { groom: 'petPurr', lie: 'petPurr', tilt: 'petChirp' } },
-  magic: { name: 'Owl', file: 'companion_owl', height: 1.1, fly: { hover: 2.0, perchDrop: 0.15 }, r: 0.3,
+  magic: { name: 'Owl', icon: '🦉', file: 'companion_owl', height: 1.1, fly: { hover: 2.0, perchDrop: 0.15 }, r: 0.3,
     rests: ['idle'], tricks: ['swivel', 'tilt', 'preen', 'ruffle', 'hop', 'swivel'], voice: { swivel: 'petHoot', ruffle: 'petHoot' } },
 };
 // clips that start from sitting go back to sitting when they end; the others go back to the rest loop
@@ -204,6 +204,30 @@ function voice(P, clip, chance = 0.7) {
   if (v && Math.random() < chance) sfx(v);
 }
 
+// HUD line top left, under the life, mana and XP bars, while the pet is away (Chris, 2026-12-20): "🐺 Wolf in town 0:42"
+// over a bar that shrinks to the return. Built here, so index.html needs no markup.
+let chip = null, chipTxt = '', chipW = -1;
+function showChip(P) {
+  if (!chip) {
+    const bars = document.getElementById('bars'); if (!bars) return;
+    chip = document.createElement('div'); chip.id = 'petAway';
+    chip.style.cssText = 'display:none;margin-top:6px;white-space:nowrap';
+    chip.innerHTML = '<span class="pt" style="font-weight:700;font-size:13px;color:#d8e8ff;text-shadow:0 0 6px #5a8cff,0 1px 2px #000"></span>'
+      + '<span style="display:block;height:4px;margin-top:2px;border-radius:2px;background:#ffffff26;overflow:hidden"><span class="pb" style="display:block;height:100%;width:100%;background:linear-gradient(90deg,#6aa8ff,#bfe0ff);box-shadow:0 0 6px #6aa8ff"></span></span>';
+    bars.appendChild(chip);
+  }
+  const away = P && P.state === 'away';
+  const t = away ? Math.max(0, Math.ceil(P.awayT)) : -1;
+  const txt = away ? `${P.cfg.icon} ${P.cfg.name} in town ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : '';
+  if (txt !== chipTxt) {
+    chipTxt = txt; chip.querySelector('.pt').textContent = txt; chip.style.display = txt ? 'block' : 'none';
+    chip.title = txt ? 'Carrying your spare gear to the Altar of Sacrifice in town' : '';
+  }
+  const w = away ? Math.round(1000 * Math.max(0, P.awayT) / COMPANION.errand.time) / 10 : -1;
+  if (w !== chipW) { chipW = w; if (w >= 0) chip.querySelector('.pb').style.width = `${w}%`; }
+}
+let lastZone = null;
+
 function setAlpha(P, a) {
   if (a > 0.99) a = 1;
   if (a === P.alpha) return;
@@ -229,7 +253,7 @@ function depart(P) {
   P.parcel = []; P.state = 'away'; P.awayT = COMPANION.errand.time; P.target = null; P.trick = null;
   spawnParticles(P.pos.x, 0.6, P.pos.z, 22, [0xe8e0ff, 0x9fd0ff], { speed: 2.6, up: 2, life: 0.6, tex: 'smoke' });
   sfx(P.cfg.voice[Object.keys(P.cfg.voice)[0]] || 'confirm');
-  toast(`${P.cfg.name} sets off for town with ${n} item${n > 1 ? 's' : ''}. Back in about ${Math.round(COMPANION.errand.time)} s`);
+  toast(`${P.cfg.name} carries ${n} item${n > 1 ? 's' : ''} to town. They will wait at the Altar of Sacrifice (no dust until you offer them)`);
   P.group.visible = false;
 }
 function comeBack(P) {
@@ -264,6 +288,13 @@ export function updateCompanion(dt) {
   if (pet && pet.owner !== o) removeCompanion();
   if (!pet) { if (!templates.has(o.path)) return; pet = makePet(o.path); }
   const P = pet, cfg = P.cfg;
+  showChip(P);
+  // arriving in town with gear the pet brought: say where it waits
+  if (G.zone !== lastZone) {
+    lastZone = G.zone;
+    const n = o.stash?.length || 0;
+    if (G.zone === 'town' && n) toast(`🐾 ${n} item${n > 1 ? 's' : ''} from ${cfg.name} wait${n > 1 ? '' : 's'} at the Altar of Sacrifice`);
+  }
   if (P.state === 'away') {
     P.awayT -= dt;
     if (P.awayT <= 0 && !o.dead) comeBack(P); else return;
@@ -378,6 +409,7 @@ export function updateCompanion(dt) {
 const rand = (a, b) => a + Math.random() * (b - a);
 
 export function removeCompanion() {
+  showChip(null);
   if (pet) { pet.group.parent?.remove(pet.group); pet.mixer.stopAllAction(); }
   pet = null;
 }
