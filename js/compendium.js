@@ -11,7 +11,7 @@ import { LAVA } from './lava.js';
 import {
   PATHS, HEROES, PLAYER, TRAP, LEVEL_CHOICES, XP_TABLE, MAX_CHAR_LEVEL, THOROUGH, GEMS, GEM_TIERS, GEM_NUMERALS,
   LEGENDARY, WEAPONS, SLOT_KINDS, TOWN, DIFFICULTIES, LUCK, BIOMES, SKINS, SKIN_TUNE, ENEMIES, THREAT_SHIFT, MAX_LEVEL, dropTierFor,
-  dustValue, unlockedTier, RUN,
+  dustValue, unlockedTier, RUN, GEM_SPEC,
 } from './data.js';
 import { MODIFIERS, modName } from './modifiers.js';
 import { AFFIXES, ELITES } from './elites.js';
@@ -134,6 +134,7 @@ const CHAPTERS = [
       ${table(tiers)}
       <p>Effects at tier I:</p>
       <table class="cx-t cx-gems"><tr><th></th><th>Weapon / quiver</th><th>Armor</th><th>Spellbook</th></tr>${fx}</table>
+      <p>In a weapon, <b style="color:${GEMS.ruby.css}">Ruby</b> raises every hit and is the pick for clearing packs; <b style="color:${GEMS.amethyst.css}">Amethyst</b> adds nothing against packs but hits elites, keybearers, guardians and bosses much harder: the boss hunter's gem, for every path. The armor effects of <b style="color:${GEMS.topaz.css}">Topaz</b> add up over all your sockets (armor and shield) instead of multiplying: three tier III topazes roll about ${Math.round(GEM_SPEC.topaz.a.rollRec * 9)} % more often and run ${Math.round(GEM_SPEC.topaz.a.move * 9)} % faster.</p>
       <h4>Seraphic and legendary gems</h4>
       <p><b>Seraphic</b> (IV) gems come from Corvin Saltgrave's gamble once you reach heaven. On Nightmare and Judgement they also drop deep in the dungeon and <b>awaken</b>: they count as ${DIFFICULTIES.slice(1).map((d) => `tier ${4 + d.awaken} on ${d.name}`).join(', ')}.</p>
       <p><b>Legendary</b> gems (Corvin's gamble only) hold two colours, each at ${pct(LEGENDARY.split)} of a normal gem of that tier: stronger than one gem, weaker than two. They come at a tier set by your depth and grow by <b>refining</b> them for dust with Mother Wenna, up to Seraphic (see Town). They give ${LEGENDARY.dust}x dust when sacrificed.</p>
@@ -194,7 +195,7 @@ const CHAPTERS = [
         row('Brutes: Leaping Slam', `From threat ${PRESSURE.leap.minThreat}: ${sec(PRESSURE.leap.tell)} wind-up, then they come down as their slam where you stood.`),
         row('Casters: Volley', `From threat ${PRESSURE.volley.minThreat}: every second spell is a fan of ${PRESSURE.volley.shots} bolts (${pct(PRESSURE.volley.dmg)} each).`),
       ])}
-      <p class="cx-note">Shades resist physical damage (${pct(ENEMIES.shade.resPhys)}) and take more mythic damage: use spells or amethysts.</p>`;
+      <p class="cx-note">Shades resist physical damage (${pct(ENEMIES.shade.resPhys)}) and take more mythic damage: use spells.</p>`;
   } },
 
   { id: 'town', title: 'Town', html() {

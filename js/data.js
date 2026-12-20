@@ -283,11 +283,11 @@ export const GEM_STATS = {
   manaHit:   { label: 'mana on hit', unit: '', d: 1 },
   lsteal:    { label: 'life steal', unit: '%', d: 1, plain: true },
   aspd:      { label: 'attack speed', unit: '%', d: 1 },
-  mythic:    { label: 'of hits as bonus mythic damage', unit: '%', d: 1 },
+  eliteDmg:  { label: 'damage to elites and bosses', unit: '%', d: 1 },
   life:      { label: 'max life', unit: '', d: 0 },
   mana:      { label: 'max mana', unit: '', d: 0 },
   regen:     { label: 'life per second', unit: '', d: 1, fixed: true },
-  dodgeCd:   { label: 'dodge cooldown', unit: '%', d: 1, inv: true },
+  rollRec:   { label: 'dodge roll recovery', unit: '%', d: 1 },
   move:      { label: 'move speed', unit: '%', d: 1 },
   sdmg:      { label: 'spell damage', unit: '%', d: 1 },
   manaCost:  { label: 'spell mana cost', unit: '%', d: 1, inv: true },
@@ -305,7 +305,11 @@ export function statDelta(id, d) {
   const shown = st.inv ? -sign : sign;
   return { text: `${shown > 0 ? '+' : shown < 0 ? '-' : '±'}${numText(st, r)}${st.unit} ${st.label}`, sign };
 }
-// exported so the Balancing Lab can tune a gem's numbers (js/tuning.js); computeStats reads them from here
+// exported so the Balancing Lab can tune a gem's numbers (js/tuning.js); computeStats reads them from here.
+// ADR 0052 (Chris, 2026-12-20): amethyst in a weapon is the boss hunter's gem (more damage to elites and bosses,
+// nothing against packs, so ruby stays the clear-speed pick); topaz in armor was split: the dodge roll was cut
+// hard, move speed only gently. Both armor stats add up over all sockets (no compounding): rollRec shortens the
+// roll cooldown to cd / (1 + sum), move adds to speed.
 export const GEM_SPEC = {
   ruby:     { name: 'Ruby', css: '#ff3a52', hex: 0xff3a52,
     w: { wdmg: 10 }, a: { life: 15 }, b: { sdmg: 10 } },
@@ -314,9 +318,9 @@ export const GEM_SPEC = {
   emerald:  { name: 'Emerald', css: '#2fd67a', hex: 0x2fd67a,
     w: { lsteal: 2 }, a: { regen: 0.6 }, b: { slsteal: 2 } },
   topaz:    { name: 'Topaz', css: '#ffc23a', hex: 0xffc23a,
-    w: { aspd: 8 }, a: { dodgeCd: 10, move: 4 }, b: { manaRegen: 1 } },
+    w: { aspd: 8 }, a: { rollRec: 4.5, move: 3.5 }, b: { manaRegen: 1 } },
   amethyst: { name: 'Amethyst', css: '#c35cff', hex: 0xc35cff,
-    w: { mythic: 15 }, a: { sdmg: 10 }, b: { area: 12 } },
+    w: { eliteDmg: 8 }, a: { sdmg: 10 }, b: { area: 12 } },
 };
 // GEMS[c].stats[k](t) -> { statId: value }; GEMS[c][k](t) -> effect text
 // gem colours in pouch order (the fixed rows of the gem pouch)

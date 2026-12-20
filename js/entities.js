@@ -72,12 +72,12 @@ function gemStat(s, id, v, ws) {
     case 'manaHit': s.manaOnHit[ws] += v; break;
     case 'lsteal': s.lifesteal[ws] += v / 100; break;
     case 'aspd': s.atkSpd[ws] += v / 100; break;
-    case 'mythic': s.mythic[ws] += v / 100; break;
+    case 'eliteDmg': s.eliteDmg += v / 100; break;
     case 'life': s.maxHp += Math.round(v); break;
     case 'mana': s.maxMana += Math.round(v); break;
     case 'regen': s.regen += v; break;
-    case 'dodgeCd': s.dodgeCd *= 1 - v / 100; break;
-    case 'move': s.speed *= 1 + v / 100; break;
+    case 'rollRec': s.rollRec += v / 100; break;
+    case 'move': s.moveGem += v / 100; break;
     case 'sdmg': s.mul.magic += v / 100; break;
     case 'manaCost': s.costMul *= 1 - v / 100; break;
     case 'slsteal': s.lifesteal.spell += v / 100; break;
@@ -102,7 +102,7 @@ export function computeStats() {
     mul: { main: 1, off: 1, magic: 1 }, atkSpd: { main: 1, off: 1 },
     lifesteal: { main: 0, off: 0, spell: 0 }, manaOnHit: { main: 0, off: 0 }, mythic: { main: 0, off: 0 },
     resonance: 0, resonant: false, pierce: 0, spellCost: PLAYER.spellCost, healCost: PLAYER.healCost,
-    spellArea: 1, costMul: 1,
+    spellArea: 1, costMul: 1, eliteDmg: 0, rollRec: 0, moveGem: 0,
   };
   if (p.path === 'sword') { const b = PLAYER.blade; s.mul.main += b.dmg; s.atkSpd.main += b.atkSpd; s.maxHp += b.life; }
   if (p.path === 'bow') { const h = PLAYER.hunter; s.mul.main += h.bowDmg; s.atkSpd.main += h.bowSpd; s.maxHp += h.life; s.pierce = 1; s.dodgeCd *= h.dodgeCd * (1 - h.roll) ** (pk.roll || 0); }
@@ -134,6 +134,8 @@ export function computeStats() {
   }
   s.resonance = match;
   if (match === 3) { s.resonant = true; s.mul[schoolMul(p.path, p.path)] += 0.25; }
+  // topaz in armor and shield (ADR 0052): every socket adds to one sum, no compounding
+  s.dodgeCd /= 1 + s.rollRec; s.speed *= 1 + s.moveGem;
   modStats(s);
   const vigor = pathTune(p.path).vigor; if (vigor !== 1) s.maxHp = Math.round(s.maxHp * vigor);
   s.spellCost = Math.round(s.spellCost * s.costMul);
@@ -1031,6 +1033,8 @@ export function damageEnemy(e, amount, type, o = {}) {
   // an elite held in the Hunter's trap is exposed (ADR 0045); trap.js sets and runs down e.exposedT
   const exposed = e.exposedT > 0;
   if (exposed) mult *= 1 + TRAP.eliteBonus;
+  // amethyst in the weapon (ADR 0052): more damage to elites and bosses from every hit and spell
+  if (!o.noMod && G.player?.stats?.eliteDmg && (e.isBoss || toughFoe(e))) mult *= 1 + G.player.stats.eliteDmg;
   const dmg = Math.max(1, Math.round(amount * mult * rand(0.92, 1.08)));
   const lethal = e.hp - dmg <= 0;
   noteHit(e);

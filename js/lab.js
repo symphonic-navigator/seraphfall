@@ -140,7 +140,7 @@ export function defaultCharacter(path = 'sword') {
 export function typicalGear(path, L, gemTier = 0) {
   const g = defaultCharacter(path).gear, il = Math.max(1, L | 0);
   const gemsFor = (n, c) => (gemTier ? Array.from({ length: n }, () => ({ c, t: gemTier })) : []);
-  const wc = { sword: 'ruby', bow: 'ruby', magic: 'amethyst' }[path], ac = 'ruby';
+  const wc = { sword: 'ruby', bow: 'ruby', magic: 'sapphire' }[path], ac = 'ruby';
   g.main = { ...g.main, il, roll: 1.04, gems: gemsFor(1, wc) };
   g.off = { ...g.off, il, roll: 1.04, gems: gemsFor(2, 'ruby') };
   g.armor = { il, roll: 1.04, gems: gemsFor(3, ac) };
