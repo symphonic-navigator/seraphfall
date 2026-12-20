@@ -204,10 +204,15 @@ export function updateHud() {
     $('pathBadge').textContent = `${heroName(p)} · Lv ${p.lvl}`;
   }
   $('xpFill').style.width = `${(xpProgress() * 100).toFixed(1)}%`;
-  const es = G.run?.elites || 0, et = G.run?.eliteTotal || 0, ek = `${es}/${et}`;
+  // run-wide count, plus this depth's in brackets (Chris, 2026-12-20): named elites at generation (levelSig)
+  // minus those still alive; Uber Elites count too. Hidden in town and where no level signature exists.
+  const es = G.run?.elites || 0, et = G.run?.eliteTotal || 0;
+  const dt = !G.map?.isTown ? (G.levelSig?.named ?? 0) : 0;
+  let da = 0; if (dt) for (const e of G.enemies) if (e.named && !e.dead) da++;
+  const ds = Math.max(0, dt - da), ek = `${es}/${et}/${ds}/${dt}`;
   if ($('eliteCount').dataset.v !== ek) {
     $('eliteCount').dataset.v = ek;
-    $('eliteCount').textContent = et ? `☠ Elites: ${es} of ${et}` : '';
+    $('eliteCount').textContent = et ? `☠ Elites: ${es} of ${et}${dt ? ` (${ds} of ${dt})` : ''}` : '';
     $('eliteCount').classList.toggle('all', et > 0 && es >= et);
   }
   $('xpBar').classList.toggle('held', p.lvl === MAX_CHAR_LEVEL - 1 && p.levelUps === 0 && xpProgress() >= 0.999);
