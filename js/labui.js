@@ -308,7 +308,7 @@ ${sheetHtml()}`;
 }
 
 // ---------------------------------------------------------------- gear simulator (js/gearsim.js, ADR 0051)
-const targetSelect = () => `<select id="simTarget">${Object.entries(SIM_TARGETS).map(([k, t]) => opt(k, `${t.name}${k === 'neutral' ? '' : ` (phys ×${+t.phys.toFixed(2)}, mythic ×${t.myth})`}`, k === ui.simTarget)).join('')}</select>`;
+const targetSelect = () => `<select id="simTarget">${Object.entries(SIM_TARGETS).map(([k, t]) => opt(k, `${t.name}${k === 'neutral' || t.elite ? '' : ` (phys ×${+t.phys.toFixed(2)}, mythic ×${t.myth})`}`, k === ui.simTarget)).join('')}</select>`;
 function sheetHtml() {
   let sh;
   try { sh = gearSheet(ui.ch, { target: ui.simTarget }); } catch (e) { return `<p class="curse">Gear sheet: ${esc(e.message || e)}</p>`; }
@@ -326,7 +326,7 @@ ${row('Effective life', `<b>${sh.ehp}</b>`, 'life / (1 - armor reduction)')}
 ${row('Sustain', `${sh.sustain} life/s (regen ${sh.regen}, life steal ${sh.steal}) · heal ${sh.heal} every ${sh.healCd} s for ${sh.healCost} mana`)}
 ${row('Mana', `${sh.mana} · income ${sh.manaIn}/s (regen ${sh.manaRegen}${sh.manaOnHit ? `, ${sh.manaOnHit} per hit` : ''})${sh.manaSpare > 0.05 ? ` · ${sh.manaSpare}/s spare` : ''}`)}
 ${row('Speed · roll', `${sh.speed} m/s · roll every ${sh.dodgeCd} s`)}
-${row('Multipliers', `weapon ×${sh.mul.weapon} · magic ×${sh.mul.magic} · attack speed ×${sh.atkSpd}${sh.mythic ? ` · mythic +${Math.round(sh.mythic * 100)} %` : ''}${sh.lifesteal ? ` · life steal ${Math.round(sh.lifesteal * 100)} %` : ''}${sh.spellSteal ? ` · spell steal ${Math.round(sh.spellSteal * 100)} %` : ''} · Resonance ${sh.resonance}/3`)}
+${row('Multipliers', `weapon ×${sh.mul.weapon} · magic ×${sh.mul.magic} · attack speed ×${sh.atkSpd}${sh.mythic ? ` · mythic +${Math.round(sh.mythic * 100)} %` : ''}${sh.eliteDmg ? ` · vs elites/bosses +${Math.round(sh.eliteDmg * 100)} %` : ''}${sh.lifesteal ? ` · life steal ${Math.round(sh.lifesteal * 100)} %` : ''}${sh.spellSteal ? ` · spell steal ${Math.round(sh.spellSteal * 100)} %` : ''} · Resonance ${sh.resonance}/3`)}
 </table>
 <p class="muted">${sh.notes.map(esc).join(' ')} Mana from drops and orbs is not counted.</p>`;
 }

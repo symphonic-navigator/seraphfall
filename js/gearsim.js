@@ -60,7 +60,9 @@ function withHero(ch, fn) {
 function kitOf(p, tgt) {
   const s = p.stats, power = pathTune(p.path).power;
   // a weapon hit: physical (wand bolts: mythic) + the mythic share from amethysts, against the target's resistances
-  const myth = p.path === 'magic' ? tgt.myth * (1 + (s.mythic.main || 0)) : tgt.phys + (s.mythic.main || 0) * tgt.myth;
+  // an elite or boss target takes the amethyst bonus (ADR 0052) from every hit and spell
+  const eb = tgt.elite ? 1 + (s.eliteDmg || 0) : 1;
+  const myth = eb * (p.path === 'magic' ? tgt.myth * (1 + (s.mythic.main || 0)) : tgt.phys + (s.mythic.main || 0) * tgt.myth);
   const W = weaponDamage('main') * power;
   const out = { basic: null, skills: [], alpha: 0, alphaName: '', notes: [] };
   if (p.path === 'sword') {
@@ -88,7 +90,7 @@ function kitOf(p, tgt) {
   } else {
     const iv = PLAYER.boltCd / s.atkSpd.main;
     out.basic = { name: 'Wand bolts', dps: W * myth / iv, hitsPerSec: 1 / iv, hit: W * myth, detail: `${r1(W * myth)} every ${r2(iv)} s` };
-    const S = spellDamage() * power * tgt.myth;
+    const S = spellDamage() * power * tgt.myth * eb;
     const split = s.resonant ? 0.5 : 0; // Resonance: the burst splits into 3 at half damage, one of them on the same target
     out.skills.push({ id: 'burst', name: `Burst${split ? ' (+1 split on one target)' : ''}`, dmg: S * (1 + split), cd: PLAYER.mystic.spellCd, cost: s.spellCost, time: 0, hits: 0, src: 'spell',
       pack: S * (1 + (s.resonant ? 1.5 : 0)) });
@@ -133,6 +135,7 @@ function rotation(p, kit) {
 // the whole sheet of a character spec
 // targets to measure against: neutral, or one of the foe types with its resistances (ENEMIES resPhys / myth)
 export const SIM_TARGETS = { neutral: { name: 'Neutral target', phys: 1, myth: 1 },
+  elite: { name: 'Elite or boss (neutral)', phys: 1, myth: 1, elite: true },
   ...Object.fromEntries(Object.entries(ENEMIES).map(([k, e]) => [k, { name: k[0].toUpperCase() + k.slice(1), phys: 1 - (e.resPhys || 0), myth: e.myth ?? 1 }])) };
 // the whole sheet of a character spec; o.target: a SIM_TARGETS key
 export function gearSheet(ch, o = {}) {
@@ -158,7 +161,7 @@ export function gearSheet(ch, o = {}) {
       speed: r2(s.speed), dodgeCd: r2(s.dodgeCd),
       mul: { weapon: r2(s.mul.main), magic: r2(s.mul.magic) }, atkSpd: r2(s.atkSpd.main), mythic: r2(s.mythic.main || 0),
       lifesteal: r2(s.lifesteal.main || 0), spellSteal: r2(s.lifesteal.spell || 0), spellArea: r2(s.spellArea), costMul: r2(s.costMul),
-      resonance: s.resonance, power: pathTune(p.path).power, target: tgt.name, notes: kit.notes,
+      eliteDmg: r2(s.eliteDmg || 0), resonance: s.resonance, power: pathTune(p.path).power, target: tgt.name, notes: kit.notes,
     };
   });
 }

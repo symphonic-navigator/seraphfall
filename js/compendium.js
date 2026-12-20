@@ -11,7 +11,7 @@ import { LAVA } from './lava.js';
 import {
   PATHS, HEROES, PLAYER, TRAP, LEVEL_CHOICES, XP_TABLE, MAX_CHAR_LEVEL, THOROUGH, GEMS, GEM_TIERS, GEM_NUMERALS,
   LEGENDARY, WEAPONS, SLOT_KINDS, TOWN, DIFFICULTIES, LUCK, BIOMES, SKINS, SKIN_TUNE, ENEMIES, THREAT_SHIFT, MAX_LEVEL, dropTierFor,
-  dustValue, unlockedTier, RUN,
+  dustValue, unlockedTier, RUN, GEM_SPEC,
 } from './data.js';
 import { MODIFIERS, modName } from './modifiers.js';
 import { AFFIXES, ELITES } from './elites.js';
@@ -148,6 +148,7 @@ const CHAPTERS = [
       ${table(tiers)}
       <p>Effects at tier I:</p>
       <table class="cx-t cx-gems"><tr><th></th><th>Weapon / quiver</th><th>Armor</th><th>Spellbook</th></tr>${fx}</table>
+      <p>In a weapon, <b style="color:${GEMS.ruby.css}">Ruby</b> raises every hit and is the pick for clearing packs; <b style="color:${GEMS.amethyst.css}">Amethyst</b> adds nothing against packs but hits elites, keybearers, guardians and bosses much harder: the boss hunter's gem, for every path. The armor effects of <b style="color:${GEMS.topaz.css}">Topaz</b> add up over all your sockets (armor and shield) instead of multiplying: three tier III topazes roll about ${Math.round(GEM_SPEC.topaz.a.rollRec * 9)} % more often and run ${Math.round(GEM_SPEC.topaz.a.move * 9)} % faster.</p>
       <h4>Life steal</h4>
       <p><b style="color:${GEMS.emerald.css}">Emerald</b> life steal works like leech: a hit steals its share of the damage, but most of it does not heal at once. It flows into your life at up to ${pct(PLAYER.leech.rate)} of your max life per second; the health bar and the life arc show in light red where your life is heading. Small foes give ${pct(PLAYER.leech.instant)} of it right away. Elites, named foes, guardians and keybearers give only ${pct(PLAYER.leech.elite)} of the usual amount, the Archon ${pct(PLAYER.leech.boss)}. At most ${pct(PLAYER.leech.pool)} of your max life can be waiting, and once your life is full, whatever was still waiting is gone: life steal keeps you going through a fight, but a big hit still hurts.</p>
       <h4>Seraphic and legendary gems</h4>
@@ -211,7 +212,7 @@ const CHAPTERS = [
         row('Casters: Escape', `Aim at a caster, lock onto it or hit it for about ${sec(ESCAPE.notice)} and it flickers, then glides ${ESCAPE.min}-${ESCAPE.max} m away from you (never behind a wall). It can do that again after ${ESCAPE.cd[0]}-${ESCAPE.cd[1]} s.`),
         row('Casters: Volley', `From threat ${PRESSURE.volley.minThreat}: every second spell is a fan of ${PRESSURE.volley.shots} bolts (${pct(PRESSURE.volley.dmg)} each).`),
       ])}
-      <p class="cx-note">Shades resist physical damage (${pct(ENEMIES.shade.resPhys)}) and take more mythic damage: use spells or amethysts.</p>`;
+      <p class="cx-note">Shades resist physical damage (${pct(ENEMIES.shade.resPhys)}) and take more mythic damage: use spells.</p>`;
   } },
 
   { id: 'town', title: 'Town', html() {
