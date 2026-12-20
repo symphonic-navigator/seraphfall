@@ -1586,17 +1586,26 @@ export function updatePickups(dt) {
       // gems go to the pouch, which has no limit (ADR 0031)
       if (pk.item.kind !== 'gem' && gearCount(p.bag) >= PLAYER.bagSize) {
         taken = false; if (!pk.warned) { toast('Bag is full — open the inventory to discard'); pk.warned = true; }
-      } else {
-        pickupToast(pk.item); bagAdd(p.bag, pk.item, PLAYER.bagSize);
-        // valuable = the drop announced itself (notable or glorious grade, ADR 0044)
-        sfx((pk.fx?.grade ?? 0) >= 1 && !pk.fx?.quiet ? 'pickValuable' : 'pickItem'); onInventoryChanged();
-      }
+      } else { collectPickup(pk); continue; }
     }
     if (taken) {
       spawnParticles(m.position.x, m.position.y, m.position.z, 8, 0xffffff, { speed: 2, life: 0.3 });
       G.levelGroup.remove(m); G.pickups.splice(i, 1);
     }
   }
+}
+
+// An item pickup goes into the bag (gems into the pouch) and leaves the floor. Also used by the companion
+// (js/companion.js), which fetches gems for the hero.
+export function collectPickup(pk) {
+  const p = G.player, m = pk.mesh;
+  pickupToast(pk.item); bagAdd(p.bag, pk.item, PLAYER.bagSize);
+  // valuable = the drop announced itself (notable or glorious grade, ADR 0044)
+  sfx((pk.fx?.grade ?? 0) >= 1 && !pk.fx?.quiet ? 'pickValuable' : 'pickItem'); onInventoryChanged();
+  spawnParticles(m.position.x, m.position.y, m.position.z, 8, 0xffffff, { speed: 2, life: 0.3 });
+  G.levelGroup.remove(m);
+  const i = G.pickups.indexOf(pk);
+  if (i >= 0) G.pickups.splice(i, 1);
 }
 
 export function dropItem(item) {

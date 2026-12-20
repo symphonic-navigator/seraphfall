@@ -79,7 +79,7 @@ class Body:
             tg = L['ankle'] + Vector((0, o.get('dy', 0), o.get('dz', 0)))
             tb = pose[p] @ self.rinv[p] @ (L['ankle'] + Vector((o.get('bdx', 0), o.get('bdy', 0), o.get('bdz', 0))))
             T = tg.lerp(tb, w)
-            T.z = max(T.z, L['ankle'].z)    # a paw never sinks below its standing height
+            if not o.get('low'): T.z = max(T.z, L['ankle'].z)    # a paw never sinks below its standing height (unless sitting)
             a, b = L['a'], L['b']
             dv = T - hip
             d = min(max(dv.length, abs(a - b) + 1e-4), (a + b) * 0.9995)
@@ -144,7 +144,7 @@ def make(body, p):
     legs = {}
     for k in LEGS:
         legs[k] = {f: g(f'{k}_{f}') * (U if f in ('dy', 'dz', 'bdx', 'bdy', 'bdz') else 1)
-                   for f in ('dy', 'dz', 'w', 'bdx', 'bdy', 'bdz', 'foot', 'toe', 'footz')}
+                   for f in ('dy', 'dz', 'w', 'bdx', 'bdy', 'bdz', 'foot', 'toe', 'footz', 'low')}
     return {'root': Vector((g('bx'), g('by'), g('bz'))) * U, 'rot': R, 'legs': legs}
 
 
@@ -274,4 +274,107 @@ def build(rig, cfg, floor_z=None):
         drop += z / U
         clip('death', 36, lambda f: blend(death_keys(drop), f))
         print('death drop %.3f U (floor was %.3f)' % (drop, z))
+    if cfg.get('companion'): companion_clips(clip, body, cfg, nt)
     return clips
+
+
+# ------------------------------------------------------------------ companion clips (js/companion.js)
+# Pets need no attack, hit or death but a few endearing idles for when the hero stands still: they sit, lie
+# down, tilt the head, bow to play, stretch and yawn; the wolf howls, the cat grooms. All keyed in the same
+# pose language as above. `sit`, `lie` and `wag` loop; the rest play once and blend back to idle or sit.
+def companion_clips(clip, body, cfg, nt):
+    U = body.U
+    hock = {k: body.leg[k]['ankle'].z / U for k in ('HL', 'HR')}
+    sk = cfg.get('sit', {})
+
+    def wagging(p, f, amp=22, rate=4, lift=24):
+        p['tail'] = p.get('tail', 0) + lift
+        for i in range(nt): p['tz%d' % i] = amp * math.sin(2 * math.pi * rate * f / 30 - 0.6 * i)
+        return p
+
+    def sitpose():
+        p = {'pitch': sk.get('pitch', -34), 'bz': sk.get('bz', -0.40), 'by': sk.get('by', 0.10), 's1': -4, 's2': -6,
+             'neck': sk.get('neck', 20), 'head': sk.get('head', 16), 'tail': sk.get('tail', 34),
+             **legs_of(('FL', 'FR'), dy=sk.get('fdy', 0.16)),
+             **{f'{k}_dz': -hock[k] for k in ('HL', 'HR')}, **legs_of(('HL', 'HR'), dy=sk.get('hdy', 0.02), low=1,
+                                                                         foot=sk.get('hfoot', -62), toe=10)}
+        for i in range(nt): p['tz%d' % i] = 18 + 6 * i     # the tail curls round the haunch
+        return p
+    SIT = sitpose()
+
+    def breathe(p, f, n=60, depth=1.0):
+        tw = 2 * math.pi * f / n
+        p = dict(p)
+        p['s1'] = p.get('s1', 0) + 1.5 * depth * math.sin(2 * tw)
+        p['bz'] = p.get('bz', 0) + 0.008 * depth * math.sin(2 * tw)
+        return p
+
+    # sit (2 s loop): breathing, a slow look around, the tail tip sweeps the floor
+    def sit(f):
+        tw = 2 * math.pi * f / 60
+        p = breathe(SIT, f)
+        p['headz'] = 12 * math.sin(tw); p['heady'] = 5 * math.sin(tw)
+        for i in range(nt): p['tz%d' % i] = SIT['tz%d' % i] + (8 * math.sin(tw * 2 - i) if i >= nt - 2 else 0)
+        return p
+    clip('sit', 60, sit)
+
+    # lie (3 s loop): down on the belly, front paws stretched out, head up, slow breath, the tail flicks
+    LIE = {'bz': -(1 - cfg.get('lie_z', 0.42)), 'by': 0.02, 'pitch': 2, 'neck': 10, 'head': 4, 'tail': 10,
+           **legs_of(('FL', 'FR'), dy=-0.34, w=0.0), **legs_all(low=1),
+           **{f'{k}_dz': -hock[k] for k in ('HL', 'HR')}, **legs_of(('HL', 'HR'), dy=0.12, foot=-70),
+           **legs_of(('FL', 'FR'), foot=-60, toe=-10)}
+    for i in range(nt): LIE['tz%d' % i] = 14 + 4 * i
+
+    def lie(f):
+        tw = 2 * math.pi * f / 90
+        p = breathe(LIE, f, 90, 1.6)
+        p['headz'] = 8 * math.sin(tw); p['heady'] = -6 * math.sin(tw)
+        flick = math.sin(math.pi * (f - 55) / 20) if 55 < f < 75 else 0
+        p['tz%d' % (nt - 1)] = LIE['tz%d' % (nt - 1)] + 30 * flick
+        return p
+    clip('lie', 90, lie)
+
+    # tilt (2 s): the curious head tilt, one way, a pause, the other way
+    TL = {'heady': 26, 'headz': 6, 'neck': 6, 'head': -4}
+    TR = {'heady': -26, 'headz': -6, 'neck': 6, 'head': -4}
+    tk = [(0, {}), (8, TL), (24, TL), (32, TR), (48, TR), (60, {})]
+    clip('tilt', 60, lambda f: wagging(blend(tk, f), f, amp=10, rate=2, lift=8))
+
+    # wag (1 s loop): standing happy, tail up and going, a little wiggle of the hips
+    def wag(f):
+        tw = 2 * math.pi * f / 30
+        p = {'yaw': 4 * math.sin(2 * tw), 's1z': -3 * math.sin(2 * tw), 'neck': -6, 'head': -6, 'jaw': 10 * (0.5 + 0.5 * math.sin(4 * tw)),
+             'headz': 4 * math.sin(tw)}
+        return wagging(p, f, amp=26, rate=2, lift=30)
+    clip('wag', 30, wag)
+
+    # bow (2 s): the play bow, chest down, rump up, front paws out, tail wagging, two little bounces
+    BOW = {'pitch': 22, 'bz': -0.16, 'by': -0.10, 's2': 6, 'neck': -24, 'head': -16, 'jaw': 14,
+           **legs_of(('FL', 'FR'), dy=-0.34, low=1, foot=-55), **legs_of(('HL', 'HR'), dy=0.02)}
+    UP = {**BOW, 'bz': -0.08, 'pitch': 16}
+    bk = [(0, {}), (12, BOW), (20, UP), (26, BOW), (34, UP), (40, BOW), (48, BOW), (60, {})]
+    clip('bow', 60, lambda f: wagging(blend(bk, f), f, amp=26, rate=2.5, lift=36))
+
+    # stretch (2.5 s): reach far forward and down, a big yawn, a shake of the head, back up
+    ST = {'pitch': 18, 'bz': -0.12, 'by': 0.08, 's2': 8, 'neck': -10, 'head': -12, 'tail': 30,
+          **legs_of(('FL', 'FR'), dy=-0.42, low=1, foot=-60, toe=-10), **legs_of(('HL', 'HR'), dy=0.04)}
+    YAWN = {**ST, 'neck': -26, 'head': -34, 'jaw': cfg.get('jaw', 40) * 1.2}
+    sk_ = [(0, {}), (16, ST), (28, YAWN), (44, YAWN), (52, ST), (58, {'headz': 14, 'heady': 18}), (62, {'headz': -14, 'heady': -18}),
+           (66, {'headz': 8, 'heady': 10}), (75, {})]
+    clip('stretch', 75, lambda f: blend(sk_, f))
+
+    if cfg.get('howl'):
+        # howl (3 s, from sit): the head goes up, the jaw opens, held, a little waver, back down
+        H = {**SIT, 'neck': -30, 'head': -24, 'jaw': 22}
+        Hw = {**H, 'jaw': 30, 'head': -28}
+        hk = [(0, SIT), (14, H), (30, Hw), (50, H), (66, Hw), (78, SIT), (90, SIT)]
+        clip('howl', 90, lambda f: dict(blend(hk, f), headz=3 * math.sin(f * 0.9)))
+    if cfg.get('groom'):
+        # groom (3 s, from sit): a front paw comes up to the mouth, the head licks it, then wipes over the face
+        PAW = {**SIT, 'neck': 30, 'head': 20, 'headz': 18, 'heady': 10,
+               'FL_w': 1, 'FL_bdx': 0.02, 'FL_bdy': -0.30, 'FL_bdz': 0.45, 'FL_foot': 60, 'FL_low': 1}
+        LICK = {**PAW, 'jaw': 14, 'head': 28}
+        WIPE = {**PAW, 'FL_bdz': 0.62, 'FL_bdy': -0.38, 'head': 10, 'headz': 26}
+        gk = [(0, SIT), (12, PAW), (18, LICK), (24, PAW), (30, LICK), (36, PAW), (42, LICK), (52, WIPE), (60, PAW), (66, WIPE),
+              (78, SIT), (90, SIT)]
+        clip('groom', 90, lambda f: blend(gk, f))

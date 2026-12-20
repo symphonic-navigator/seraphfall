@@ -1,0 +1,129 @@
+{
+  "name": "companion_owl",
+  "comment": "The Mystic's owl companion (js/companion.js). Bird rig (rig_q.sh with \"skeleton\": \"bird\", clips from anims_bird.py). Landmarks in metres after normalisation: height 1.0 (wing tips; head top 0.87, feet 0.16, tail tip 0), facing -Y, the bird's left = +X. The mesh is the spread-wing pose of the concept; the clips fold the wings.",
+  "source": {
+    "concept": "Higgsfield seedream_5_5 job b2a458ca-83e5-452a-b473-1a87b81644a9 (companion_owl_concept.jpg)",
+    "mesh": "Higgsfield tripo_h3_1_image_to_3d job dbcaabf6-a044-46fe-a485-5d09ca29bcdd, face_limit 20000, texture_quality detailed",
+    "cost_credits": 13.5
+  },
+  "skeleton": "bird",
+  "import_rotate_z": -90,
+  "height": 1.0,
+  "bones": {
+    "spine": [
+      [
+        0,
+        -0.1,
+        0.28
+      ],
+      [
+        0,
+        -0.11,
+        0.46
+      ]
+    ],
+    "spine.001": [
+      null,
+      [
+        0,
+        -0.12,
+        0.6
+      ]
+    ],
+    "head": [
+      null,
+      [
+        0,
+        -0.12,
+        0.86
+      ]
+    ],
+    "head_top": [
+      [
+        0,
+        -0.12,
+        0.86
+      ],
+      [
+        0,
+        -0.12,
+        0.96
+      ]
+    ],
+    "tail": [
+      [
+        0,
+        0.02,
+        0.24
+      ],
+      [
+        0,
+        0.06,
+        0.02
+      ]
+    ],
+    "upper_arm.L": [
+      [
+        0.14,
+        0.0,
+        0.62
+      ],
+      [
+        0.36,
+        0.11,
+        0.8
+      ]
+    ],
+    "forearm.L": [
+      null,
+      [
+        0.58,
+        0.22,
+        0.89
+      ]
+    ],
+    "hand.L": [
+      null,
+      [
+        0.86,
+        0.33,
+        0.93
+      ]
+    ],
+    "thigh.L": [
+      [
+        0.06,
+        -0.1,
+        0.3
+      ],
+      [
+        0.06,
+        -0.14,
+        0.2
+      ]
+    ],
+    "foot.L": [
+      null,
+      [
+        0.06,
+        -0.2,
+        0.16
+      ]
+    ]
+  },
+  "rigid": [],
+  "voxel": 0.01,
+  "limb_radius": 2.0,
+  "anim": {
+    "fold": {
+      "down": 112,
+      "back": 18,
+      "roll": 10,
+      "fore": 0.32,
+      "hand": 0.4,
+      "fdown": 30,
+      "fback": 45,
+      "hback": 20
+    }
+  }
+}
