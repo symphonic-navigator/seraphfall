@@ -23,13 +23,12 @@ const SLOTS = [
   { key: 'ring2', label: () => 'Ring', x: 80, y: 86 },
 ];
 const GEM_NODES = { off: { x: 15, y: 62 }, main: { x: 85, y: 62 } };
-const SLOT_FILTER = { main: 2, off: 2, armor: 3, ring1: 4, ring2: 4, amulet: 4 };
+// what fits a paper-doll slot: pressing a slot jumps to the first such piece in the bag
+const jewel = (it) => it.kind === 'ring' || it.kind === 'amulet';
+const SLOT_FITS = { main: isWeapon, off: isWeapon, armor: (it) => it.kind === 'armor', ring1: jewel, ring2: jewel, amulet: jewel };
 const FILTERS = [
   { label: 'All', test: () => true },
   { label: 'Upgrades', test: (it) => isBagUpgrade(it) },
-  { label: 'Weapons', test: (it) => isWeapon(it) },
-  { label: 'Armor', test: (it) => it.kind === 'armor' },
-  { label: 'Jewelry', test: (it) => it.kind === 'ring' || it.kind === 'amulet' },
   // the gem pouch (ADR 0031): its own tab, a sorted grid instead of the bag
   { label: 'Gems', pouch: true, test: (it) => it.kind === 'gem' },
 ];
@@ -615,8 +614,8 @@ function confirmAction() {
   if (f.kind === 'bag' && f.item) useBagItem(f.item);
   else if (f.kind === 'gemrow') lockFocused();
   else if (f.kind === 'slot') {
-    S.filter = SLOT_FILTER[f.slot];
-    const first = matchingBag()[0];
+    if (inPouch()) S.filter = 0;
+    const first = matchingBag().find(SLOT_FITS[f.slot]);
     if (first) S.focus = `bag:${first.id}`; else toast('Nothing in your bag for this slot yet');
     sfx('menu'); renderInventory();
   }
