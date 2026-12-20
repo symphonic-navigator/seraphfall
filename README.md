@@ -259,7 +259,7 @@ to tune how hard it is (`docs/adr/0059`):
 
 1. Pick hero (the Hunter is the reference class), difficulty, depth and a **gear set**: the depth's default (the
    best gear realistically reachable by the end of the depth before: level, rolls, rings, amulet, gems in the
-   colours the gear simulator rates best), a named set (the Lab's character library), or a snapshot your last dev
+   colours the gear simulator rates best; on Normal the gem tiers of the 80 % gem model, `TRIAL.gems`), a named set (the Lab's character library), or a snapshot your last dev
    run took when it entered that depth.
 2. Set the depth's **four multipliers**: damage and life of normal foes, damage and life of elites + Uber Elites
    (the Archon is left out). They are kept per difficulty and depth, with the **pack size** (foes per hall, on
@@ -277,6 +277,16 @@ Results (time, damage taken, lowest life, heals, kills, multipliers, verdict) ar
 the artifact database (`trials`) for Claude; *Save table for Claude* stores the whole tuning table. Trials never
 touch the save slots; a reload restarts the trial from the depth's start.
 `node tools/regress/depth-trials.mjs` checks it headless.
+
+### Difficulty curve (depths 4-8)
+
+Normal depths 4-8 ship values derived from Chris' approved depths 1-3 (`docs/adr/0067`, `tools/curve/`): trash
+dies about 13 % faster per depth from depth 3 on (hell brings the Rambo feeling back), named elites and Uber
+Elites take about as long as on depths 1-3, a hit hurts as much as on depth 3, packs grow to x1.5 by depth 8. The
+yardstick is a Hunter with a fairly good gem set: a gem-economy model (`tools/curve/gemset.py`) of a player who
+makes 80 % of the keep / fuse calls right gives the gem tiers per depth, which the Depth Trials' default sets now
+use on Normal. Life multipliers were fitted with Balancing Lab bot fights; `DEPTH_TUNE` ships them about 5 % harder,
+`DEPTH_CURVE` keeps the raw fit (trial panel: *Curve proposal*). Chris retunes each depth after playing it.
 
 ## Debugging
 
