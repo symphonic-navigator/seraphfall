@@ -9,6 +9,7 @@ import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN, LEVEL_CHOICES, makeWeapon, 
 import { STAIRS } from './stairs.js';
 import { generate, buildLevel, computeFlow, roomAt, W, H, makeCrate, makeBarrel } from './dungeon.js';
 import { forgetSurface, tickTextures } from './textures.js';
+import { tickFlow } from './flow.js';
 import { updateBranches } from './branches.js';
 import { updateBreakables, registerBreakable } from './breakables.js';
 import { updateTraps } from './trap.js';
@@ -649,6 +650,8 @@ function applyAtmosphere(clean) {
 function updateCorruption(dt) {
   const b = G.biome; if (b.id !== 'heaven') return;
   const map = G.map, mats = G.built.mats, c = b.corrupt;
+  // every hall cleared: the waterfalls turn holy (waterfall.js)
+  if (G.built.holyWater?.news) { G.built.holyWater.news = false; toast('The waters of heaven run holy', 'gold'); }
   let cleared = 0;
   for (const r of map.rooms) {
     if (r.cleared) cleared++;
@@ -788,6 +791,7 @@ function updatePlay(dt) {
   if (G.hitstop > 0) { G.hitstop -= dt; gdt = dt * 0.15; }
   G.time += gdt;
   tickTextures(G.time);
+  tickFlow(G.time); // lava and waterfalls (flow.js)
   const inTown = G.map.isTown;
   if (inTown && townInteract()) In.pressed.attack = false;
   if (!inTown) $('prompt').classList.remove('show');
@@ -1074,6 +1078,11 @@ window.__dbg = {
       G.levelGroup.add(m); registerBreakable(G.built.breakables ||= [], kind, m, m.position.x, m.position.z);
     }
   },
+  // hell's lava features (lava.js): list them, or stand next to number i
+  lava: (i) => { const L = (G.map.lava || []).map((f) => ({ kind: f.kind, tiles: f.tiles.size, x: f.light[0], z: f.light[1] })); if (i != null && L[i]) placePlayer(L[i].x + (G.map.lava[i].fall ? 0 : 3), L[i].z + 3); return L; },
+  falls: (i) => { const F = G.map.falls || []; if (i != null && F[i]) placePlayer(F[i].x, F[i].z); return F; },
+  // heaven: clear every hall at once (turns the waterfalls holy, waterfall.js)
+  clearAll: () => { for (const e of [...G.enemies]) if (!e.dead && !e.isBoss) damageEnemy(e, 99999, 'myth'); for (const r of G.map.rooms) { r.cleared = true; r.visited = true; } },
   secrets: () => (G.map.cracks || []).map((c) => ({ x: c.tiles[0][0], z: c.tiles[0][1], broken: c.broken, room: c.room })),
   branches: () => G.map.rooms.filter((r) => r.branch).map((r) => ({ id: r.id, kind: r.branch, x: r.cx, z: r.cy })),
   // model showcase: a chest and one of every pickup around the player, none collected until you walk off

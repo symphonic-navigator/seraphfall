@@ -270,6 +270,7 @@ export function updateMinimap(dt, force) {
       const rid = map.roomId[i];
       c.fillStyle = map.doorSet.has(i) && !map.doorsOpen ? '#ffd24a' : rid >= 0 && map.rooms[rid].cleared ? 'rgba(255,240,210,.75)' : 'rgba(200,180,160,.55)';
     } else if (t === T.WALL) c.fillStyle = 'rgba(70,55,45,.8)';
+    else if (t === T.LAVA) c.fillStyle = 'rgba(255,96,24,.85)';
     else continue;
     c.fillRect(x * S, y * S, S + 0.2, S + 0.2);
   }

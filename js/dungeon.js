@@ -12,10 +12,12 @@ import { registerBreakable } from './breakables.js';
 import { shapeOrganicRoom, wobbleOffsets, buildForestDecor, makeForestPillar } from './forest.js';
 import { placeStairs, shaftTiles, makeStairsDown, makeStairsUp } from './stairs.js';
 import { HEAVEN, buildHeavenLevel, buildHeavenDecor } from './heaven.js';
+import { carveLava, buildLava } from './lava.js';
+import { buildWaterfalls } from './waterfall.js';
 
 // 128 x 128 tiles: four times the area of the original 64 x 64 depths.
 export const W = 128, H = 128;
-export const T = { VOID: 0, FLOOR: 1, WALL: 2, PILLAR: 3 };
+export const T = { VOID: 0, FLOOR: 1, WALL: 2, PILLAR: 3, LAVA: 4 }; // LAVA: hell's molten pools (lava.js)
 
 // ---------------------------------------------------------------- generation
 export function generate(L) {
@@ -183,6 +185,7 @@ function tryGenerate(L) {
   rooms[stairs].stairs = true;
   const map = { L, W, H, grid, roomId, rooms, start, stairs, keyRoom, doorTiles, doorSet, isBoss };
   carveBranches(map); // optional side chambers and secret rooms (js/branches.js)
+  if (!isBoss && biomeFor(L).id === 'hell') carveLava(map, T); // pools, rivers and falls of lava (js/lava.js)
   return map;
 }
 
@@ -201,12 +204,12 @@ export function walkable(x, z) {
   if (G.map.blockSet?.has(i)) return false; // the flight of a staircase (stairs.js)
   return true;
 }
-// like walkable, but shots and sight pass over the stair shafts
+// like walkable, but shots and sight pass over the stair shafts and over lava
 export function passable(x, z) {
   const tx = Math.floor(x + 0.5), tz = Math.floor(z + 0.5);
   if (tx < 0 || tz < 0 || tx >= W || tz >= H) return false;
   const i = tz * W + tx;
-  if (G.map.grid[i] !== T.FLOOR) return false;
+  if (G.map.grid[i] !== T.FLOOR && G.map.grid[i] !== T.LAVA) return false;
   return !(G.map.doorSet.has(i) && !G.map.doorsOpen);
 }
 export function roomAt(x, z) {
@@ -421,6 +424,7 @@ export function buildLevel(map) {
       group.add(m);
     }
     // the abyss below the level is drawn by backdrop.js
+    buildLava(map, group, decor); // molten pools, rivers and falls (lava.js)
     // braziers
     for (const r of map.rooms) if (!r.start) { const b = makeBrazier(); b.position.set(r.x + 0.6, 0, r.y + 0.6); group.add(b); decor.push(b); }
   } else if (biome.id === 'forest') {
@@ -430,6 +434,7 @@ export function buildLevel(map) {
   } else {
     // the sky below the level is drawn by backdrop.js; heaven's floating paths add rings, clouds and rifts
     if (islands) buildHeavenDecor(map, group, decor, mats, floors, W, T, heaven); // animates its own clouds
+    if (islands) buildWaterfalls(map, group, decor, floors, W, T); // turn holy once every hall is cleared
     // golden braziers
     for (const r of map.rooms) if (!r.start) { const b = makeBrazier(true); b.position.set(r.x + 0.6, 0, r.y + 0.6); group.add(b); decor.push(b); }
   }
