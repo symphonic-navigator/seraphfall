@@ -30,7 +30,7 @@ from the player.
 - **How it looks**: DOM floaters (Web Animations, so they don't depend on the game loop). They rise from below the
   hero one after another (0.14 s apart), pop in large and settle, each stops in its own row of a short column above
   the hero (first line on top), then swells, flares and blurs away while sparks fly out of it, with a short glassy
-  pop (`gainPop`, synth). One line lives 1.5 s; seven lines are all gone after about 2.3 s.
+  pop (`sfx/gainPop.mp3`, ElevenLabs take 1 of 3, Chris' pick; synth fallback). One line lives 1.5 s; seven lines are all gone after about 2.3 s.
 
 ## Consequences
 
