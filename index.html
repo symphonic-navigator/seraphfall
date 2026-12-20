@@ -460,6 +460,7 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 #debugList [data-step]{padding:0 6px}
 #debug .menu{max-height:100%;display:flex;flex-direction:column;width:min(560px,100%)}
 #debugList{overflow:auto;min-height:0}
+html:not(.dev) .devOnly{display:none}
 #debugList [data-step]:hover{color:var(--gold2)}
 #cxPage{flex:1;overflow:auto;padding:0 8px 12px 4px;font-size:15px;line-height:1.45}
 #cxPage h3{font-family:Cinzel,serif;color:var(--gold2);font-size:22px;margin:2px 0 8px}
@@ -526,7 +527,7 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
     <div class="opt" id="volSfx">Effects</div>
     <div class="opt" id="optShake">Screen shake</div>
     <div class="opt">Compendium (all rules)</div>
-    <div class="opt">Debug menu (F2)</div>
+    <div class="opt devOnly">Debug menu (F2)</div>
     <div class="opt">Save and quit to title</div>
     <div class="opt">Abandon run</div>
     <div class="muted" style="font-size:13px;margin-top:6px">Keyboard anytime: , and . change music volume · M mutes all sound</div>

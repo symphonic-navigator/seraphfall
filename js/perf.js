@@ -1,8 +1,9 @@
 // Seraphfall — performance overlay: FPS, frame times, draw calls, triangles and shadow lights.
 // F3 (or ?fps in the URL) toggles it, F4 switches all shadows off and on for comparison.
-// The choice is kept in this browser.
+// The keys and the remembered choice belong to dev mode (dev.js, ADR 0041); ?fps works for anyone.
 import { G } from './state.js';
 import { lightingInfo } from './lighting.js';
+import { DEV } from './dev.js';
 
 const KEY = 'seraphfall.fps';
 let on = false, el = null;
@@ -37,8 +38,10 @@ export function toggleShadows() {
 
 export function initPerf() {
   let saved = false; try { saved = localStorage.getItem(KEY) === '1'; } catch (e) { /* storage unavailable */ }
-  setPerfOverlay(saved || new URLSearchParams(location.search).has('fps'));
+  const asked = new URLSearchParams(location.search).has('fps');
+  if (DEV || asked) setPerfOverlay((DEV && saved) || asked);
   addEventListener('keydown', (e) => {
+    if (!DEV) return;
     if (e.code === 'F3') { e.preventDefault(); setPerfOverlay(!on); }
     if (e.code === 'F4') { e.preventDefault(); toggleShadows(); }
   });
