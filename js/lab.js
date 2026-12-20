@@ -190,16 +190,26 @@ export function characterFromSave(sp) {
   for (const k of GEAR_SLOTS) gear[k] = sp.eq?.[k] ? { item: clone(sp.eq[k]) } : null;
   return { path: sp.path, hero: sp.hero || HERO_ORDER.find((h) => HEROES[h].path === sp.path), lvl: sp.lvl || 1, picks: { ...(sp.picks || {}) }, life: 1, mana: 1, gear };
 }
-function applyCharacter(p, ch) {
-  p.lvl = clampN(ch.lvl, 1, MAX_CHAR_LEVEL, 1) | 0;
-  p.xp = XP_TABLE[p.lvl - 1]; p.levelUps = 0;
-  p.picks = { life: 0, might: 0, armor: 0, mana: 0, roll: 0 };
-  for (const [k, v] of Object.entries(ch.picks || {})) if (k in p.picks) p.picks[k] = clampN(v, 0, 20, 0) | 0;
-  const g = ch.gear || {};
+// a character spec's level, level-up picks and equipment as real game items (nothing on screen changes);
+// `eq` (optional) is the hero's current equipment, kept for a weapon or armor slot the spec leaves empty.
+// The gear simulator (js/gearsim.js) builds its heroes with this too.
+export function characterKit(ch, path = ch.path, eq = {}) {
+  const lvl = clampN(ch.lvl, 1, MAX_CHAR_LEVEL, 1) | 0;
+  const picks = { life: 0, might: 0, armor: 0, mana: 0, roll: 0 };
+  for (const [k, v] of Object.entries(ch.picks || {})) if (k in picks) picks[k] = clampN(v, 0, 20, 0) | 0;
+  const g = ch.gear || {}, out = { ...eq };
   for (const k of GEAR_SLOTS) {
-    const it = buildItem(k, g[k], p.path);
-    if (it || (k !== 'main' && k !== 'off' && k !== 'armor')) p.eq[k] = it;
+    const it = buildItem(k, g[k], path);
+    if (it || (k !== 'main' && k !== 'off' && k !== 'armor')) out[k] = it;
   }
+  return { lvl, picks, eq: out };
+}
+function applyCharacter(p, ch) {
+  const kit = characterKit(ch, p.path, p.eq);
+  p.lvl = kit.lvl;
+  p.xp = XP_TABLE[p.lvl - 1]; p.levelUps = 0;
+  p.picks = kit.picks;
+  Object.assign(p.eq, kit.eq);
   p.bag = [];
   computeStats(); setHeroWeapons();
   p.hp = Math.max(1, Math.round(p.stats.maxHp * clampN(ch.life, 0.01, 1, 1)));

@@ -173,7 +173,8 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `js/lab.js`, `js/labui.js`, `js/combatlog.js` | The Balancing Lab: one exact, seeded fight (hero, arena, foes, elites, omens), the bot that plays it, the combat log, the editor and `window.__lab`; see `docs/adr/0035` |
 | `js/fightrec.js` | Dev-mode fight recorder: real fights, numbered, saved to the artifact database for Claude; see `docs/adr/0048` |
 | `js/tuning.js` | Experiments: every tunable number (`KNOBS`), putting an experiment in force and back (`useExperiment`), the run's experiment; see `docs/adr/0037` |
-| `tools/regress/` | Browser regression checks (`node tools/regress/<name>.mjs`): fuse cap, companions |
+| `tools/regress/` | Browser regression checks (`node tools/regress/<name>.mjs`): fuse cap, companions, levels, fight recorder, caster escape, gear sim |
+| `js/gearsim.js` | Gear simulator: a Lab character's DPS, alpha strike, effective life, sustain and mana worked out from the game's own numbers, and the gem study (every colour per socket, per path); see `docs/adr/0051` |
 | `tools/lab/` | Headless Lab runner: replays saved scenarios in Chromium and diffs them against baselines (`node run.mjs`), see its README |
 
 ## Balance simulation
@@ -199,6 +200,14 @@ The Lab sets up **one fight exactly** and lets you, or a bot, play it. Open it f
   the foes wake at once or on sight, and the foes on the map: click to place, drag to move, right-click to remove,
   pillars and the hero's spot too. Any foe can be a named elite with hand-picked affixes or an **elite template**
   (right), the Keybearer (a named elite with one affix more; with "named elite" ticked too it keeps the picked affixes), or tougher or weaker (life and damage multipliers).
+- **Gear sheet** (under the gear): what the character's gear adds up to, worked out from the game's own numbers
+  without a fight: rotation DPS on one target (basic attack plus skills on cooldown as far as the mana lasts),
+  basic-attack DPS, alpha strike, every skill's hit and uses per minute, life, armor, effective life, sustain,
+  mana income, speed and roll cooldown, against a neutral target or any foe type's resistances.
+- **💎 Gem study**: every gem colour (and, if wanted, every legendary pair) of one tier in each socket group
+  (weapon, off hand, armor), against that piece left empty: DPS, alpha strike, effective life, life/s, mana/s,
+  rolls and speed. For the character as built or for all three paths at the same level and item level.
+  `node tools/regress/gearsim.mjs [depth] [tier]` prints it in the terminal.
 - Characters, situations and elite templates are saved, loaded and deleted **separately**, so one enemy group can
   be fought by every class. The library can be exported and imported as JSON.
 - **Fight it yourself**, **Watch the bot**, **Bot, instant** or **Bot × N seeds**. Every fight runs on a fixed
