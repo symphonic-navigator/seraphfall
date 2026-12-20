@@ -97,6 +97,7 @@ The public site is deployed by `.github/workflows/pages.yml` on every push to `m
 | Switch locked target | Right stick flick left / right | Arrow left / right |
 | Town portal | RB | T |
 | Inventory | View | I / Tab |
+| Full-screen map (toggle; the game keeps running) | D-pad down | N |
 | Pause | Menu | Esc |
 | Compendium (every rule of the game) | via Pause | via Pause |
 | Debug menu (dev mode only) | via Pause | F2 |
@@ -104,6 +105,8 @@ The public site is deployed by `.github/workflows/pages.yml` on every push to `m
 | Shadows on/off (for comparing performance; dev mode only) | via debug menu | F4 |
 | Music volume | via Pause | `,` `.` |
 | Mute all sound (remembered in this browser) | speaker button on the title screen | `M` |
+
+**Full-screen map:** press D-pad down (keyboard `N`) and the explored depth lies half transparent over the screen, Diablo-style, centred on the hero and not rotated, so up on the stick is up on the map. It marks the way down and up, portals, chests, the key, items, Uber Elites, elites, foes and your companion, with a legend of what is on screen; if the way down lies off screen, an arrow on the rim points to it. The game keeps running underneath. Tuning lives in `BIGMAP` (`js/bigmap.js`, see `docs/adr/0063`).
 
 The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means along the corridor.
 
@@ -175,7 +178,7 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `js/lab.js`, `js/labui.js`, `js/combatlog.js` | The Balancing Lab: one exact, seeded fight (hero, arena, foes, elites, omens), the bot that plays it, the combat log, the editor and `window.__lab`; see `docs/adr/0035` |
 | `js/fightrec.js` | Dev-mode fight recorder: real fights, numbered, saved to the artifact database for Claude; see `docs/adr/0048` |
 | `js/tuning.js` | Experiments: every tunable number (`KNOBS`), putting an experiment in force and back (`useExperiment`), the run's experiment; see `docs/adr/0037` |
-| `tools/regress/` | Browser regression checks (`node tools/regress/<name>.mjs`): fuse cap, companions, levels, fight recorder, caster escape, gear sim |
+| `tools/regress/` | Browser regression checks (`node tools/regress/<name>.mjs`): fuse cap, companions, levels, fight recorder, caster escape, gear sim, full-screen map |
 | `js/gearsim.js` | Gear simulator: a Lab character's DPS, alpha strike, effective life, sustain and mana worked out from the game's own numbers, and the gem study (every colour per socket, per path); see `docs/adr/0051` |
 | `tools/lab/` | Headless Lab runner: replays saved scenarios in Chromium and diffs them against baselines (`node run.mjs`), see its README |
 

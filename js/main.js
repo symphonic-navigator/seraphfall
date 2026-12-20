@@ -53,6 +53,7 @@ import {
   openInventory, handleInventoryInput, show, classSel, renderClassSel, pauseSel, renderPause, renderRunStats,
   renderInventory, setInventoryRenderer, glyph,
 } from './ui.js';
+import { updateBigmap, toggleBigmap } from './bigmap.js';
 
 const $ = (id) => document.getElementById(id);
 let renderer, scene, camera;
@@ -753,6 +754,7 @@ function loop(now) {
     updateVisuals(dt);
     updateHud();
   }
+  updateBigmap(dt); // full-screen map overlay, D-pad down (ADR 0063)
   updateWeather(dt, G.mode === 'play' && !G.lab && !!G.map); // after updateVisuals: it steers the town's sun
   updateNums(G.mode === 'play' || G.mode === 'transition' ? dt : 0);
   tickSave();
@@ -800,6 +802,7 @@ function updatePlay(dt) {
   if (In.pressed.debug) { openDebug(); return; }
   if (In.pressed.pause) { G.mode = 'pause'; pauseSel.i = 0; renderPause(); show('pause'); sfx('menu'); return; }
   if (In.pressed.inv && !p.dead) { openInventory(); return; }
+  if (In.pressed.map) { toggleBigmap(); sfx('menu'); }
   let gdt = dt;
   if (G.hitstop > 0) { G.hitstop -= dt; gdt = dt * 0.15; }
   G.time += gdt;
