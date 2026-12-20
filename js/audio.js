@@ -206,13 +206,15 @@ const SAMPLE_KEYS = ['swing', 'swing3', 'hit', 'hitMyth', 'bow', 'arrowHit', 'sp
   // inventory: putting gear on (armor and shields, weapons, rings and amulets)
   'equipArmor', 'equipWeapon', 'equipJewel',
   // picking loot up: plain gear and gems vs notable/glorious drops (ADR 0044)
-  'pickItem', 'pickValuable'];
+  'pickItem', 'pickValuable',
+  // buffs kicking in: the Hunter's Fury and the Blade's Riposte (perfect block)
+  'fury', 'riposte'];
 // per-key gain so frequent sounds don't dominate
 const SAMPLE_GAIN = {
   hit: 0.55, hitMyth: 0.5, pickup: 0.45, arrowHit: 0.5, swing: 0.7, swing3: 0.85, bow: 0.65, enemyShoot: 0.45,
   ghostFlicker: 0.45, ghostGlide: 0.55, woodHit: 0.6, woodBreak: 0.7, dustChime: 0.55,
   killBurst: 0.6, hitHeavy: 0.7, itemLand: 0.45, lootRare: 0.8, lootEpic: 1.0, upgrade: 0.85,
-  equipArmor: 0.8, equipWeapon: 0.75, equipJewel: 0.8, pickItem: 0.5, pickValuable: 0.85,
+  equipArmor: 0.8, equipWeapon: 0.75, equipJewel: 0.8, pickItem: 0.5, pickValuable: 0.85, fury: 0.85, riposte: 0.9,
   trapSet: 0.6, nomana: 0.7, wisp: 0.6, confirm: 0.6, clear: 0.8, victory: 0.9, die: 1.0,
   bossShot: 0.35, thanks: 1.4, scream: 0.9, crawl: 0.8, dodge: 0.6, enemyDie: 0.6, loot: 0.6, hurt: 0.8, slam: 0.9, burst: 0.8, spell: 0.7,
 };
@@ -263,6 +265,8 @@ export function sfx(name) {
     case 'enemyShoot': tone('triangle', 700, 300, 0.18, 0.1); break;
     case 'slam': tone('sine', 90, 30, 0.5, 0.55); hiss(400, 0.5, 0.5, 0.5, 'lowpass', 0, 80); break;
     case 'pickup': tone('sine', 880, 1320, 0.12, 0.15); break;
+    case 'fury': hiss(600, 1, 0.4, 0.25); tone('sawtooth', 70, 140, 0.5, 0.25); break;
+    case 'riposte': [1568, 2093, 3136].forEach((f, i) => tone('sine', f, f, 0.6, 0.09, i * 0.03)); break;
     case 'pickItem': tone('triangle', 520, 700, 0.1, 0.14); break;
     case 'pickValuable': [784, 1175, 1568].forEach((f, i) => tone('sine', f, f, 0.35, 0.1, i * 0.05)); break;
     case 'woodHit': tone('triangle', 150, 90, 0.09, 0.3); hiss(900, 1.2, 0.08, 0.35, 'bandpass'); break;

@@ -691,7 +691,7 @@ function checkFury(dt) {
       dmgNum(p.pos, 'Fury!', '#ff5a3a', true);
       flashRing(p.pos.x, p.pos.z, 1.3, 0xff4a2a, 0.3);
       spawnParticles(p.pos.x, 1, p.pos.z, 14, [0xff4a2a, 0xffb070, 0xffffff], { tex: 'spark', speed: 5, up: 2, life: 0.35, size: 0.08 });
-      sfx('hitHeavy');
+      sfx('fury');
       if (CL.on) logEvent({ k: 'fury' });
       return;
     }
@@ -744,7 +744,7 @@ function shieldGuard(fx, fz, ranged) {
     dmgNum(p.pos, 'Parry!', '#ffd860', true);
     spawnParticles(sx, 1, sz, 14, [0xffe08a, 0xffffff], { tex: 'spark', speed: 7, up: 2, life: 0.35, size: 0.09 });
     flashRing(sx, sz, 1.1, 0xffe08a, 0.3);
-    hitstop(FEEL.stopFinisher); sfx('hitHeavy'); sfx('hit');
+    hitstop(FEEL.stopFinisher); sfx('hitHeavy'); sfx('riposte'); // Riposte is ready (its buff bar appears)
     return 0;
   }
   if (p.mana < B.mana) {

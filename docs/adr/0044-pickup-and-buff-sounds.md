@@ -1,4 +1,4 @@
-# ADR 0044: Pickup sounds for normal and valuable loot
+# ADR 0044: Pickup sounds for normal and valuable loot, and buff sounds for Fury and Riposte
 
 - Status: accepted
 - Date: 2026-12-20
@@ -23,6 +23,13 @@ use, so taking a piece of gear felt no different from walking over an orb.
    sound you saw and heard on the floor, and the rule is not duplicated.
 3. Orbs (life, mana) and magic dust keep the old `pickup` blip; the key keeps `key`.
 4. Both keys have synth fallbacks in `audio.js` like every other sample.
+5. Chris (same call): the Hunter's **Fury** and the Blade's **Riposte** (the buff after a perfect block) get their
+   own sounds too, played the moment the buff starts, i.e. when its bar appears under the hero ring:
+   - `fury`: a fiery ignition with a war-drum hit and a snarling swell (~1.1 s, gain 0.85), replaces the generic
+     `hitHeavy` in `checkFury`.
+   - `riposte`: a bright steel ring with a golden resonance (~1 s, gain 0.9), on the perfect block; the
+     `hitHeavy` impact stays underneath, the generic `hit` is replaced. The riposte blow itself keeps its usual hit sounds.
+   Takes in `sfx-candidates/fury_N.mp3` and `riposte_N.mp3`; take 1 used for both.
 
 ## Consequences
 
