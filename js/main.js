@@ -42,6 +42,7 @@ import { setRunExperiment, runExperiment, experimentSummary } from './tuning.js'
 import { listLib, getLib } from './lab.js';
 import { DEV, initDevToggle } from './dev.js';
 import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioState, VOL, setVol, MUSIC_TRACKS, currentTrack, trackPos, nearSeam } from './audio.js';
+import { updateMassacre, endMassacre, resetMassacre } from './massacre.js';
 import {
   updateHud, updateNums, clearNums, toast, showBanner, setLevelLabel, updateGlyphs, updateMinimap,
   openInventory, handleInventoryInput, show, classSel, renderClassSel, pauseSel, renderPause, renderRunStats,
@@ -219,7 +220,7 @@ function ascend() {
   disposeZone(G.townStash); disposeZone(G.dungeonStash);
   if (G.zone === 'town') { disposeLevel(); G.levelGroup = null; G.built = null; }
   G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
-  clearRecap(); G.run = { kills: 0, startTime: performance.now(), dust: G.run.dust ?? 0 };
+  clearRecap(); resetMassacre(); G.run = { kills: 0, startTime: performance.now(), dust: G.run.dust ?? 0 };
   G.deepest = 1; G.fountainUsed = new Set(); G.depths = {};
   $('hud').classList.add('show');
   loadLevel(1);
@@ -237,7 +238,7 @@ function startRun(path, hero = null) {
   disposeZone(G.townStash); disposeZone(G.dungeonStash);
   if (G.zone === 'town') { disposeLevel(); G.levelGroup = null; G.built = null; }
   G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
-  clearRecap(); G.run = { kills: 0, startTime: performance.now(), dust: 0 };
+  clearRecap(); resetMassacre(); G.run = { kills: 0, startTime: performance.now(), dust: 0 };
   G.deepest = 1; G.fountainUsed = new Set(); G.depths = {};
   heroHud(p);
   loadLevel(1);
@@ -265,7 +266,7 @@ function resumeRun(slot) {
     restorePlayer(p, s.player);
     scene.add(p.model.group);
     G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
-    clearRecap(); G.run = { kills: 0, startTime: performance.now(), dust: 0 };
+    clearRecap(); resetMassacre(); G.run = { kills: 0, startTime: performance.now(), dust: 0 };
     G.deepest = s.deepest || s.level; G.fountainUsed = new Set(s.fountain || []);
     G.depths = s.depths && typeof s.depths === 'object' ? s.depths : {};
     heroHud(p);
@@ -348,6 +349,7 @@ function placePlayer(x, z) {
 }
 
 function enterTown() {
+  endMassacre();
   G.dungeonStash = stashZone();
   if (G.townStash) restoreZone(G.townStash);
   else {
@@ -457,6 +459,7 @@ const levelLabel = () => `Depth ${G.level} · ${G.map.isBoss ? 'The Archon’s S
 // opts.revisit: the hero has been on this depth before (no first-visit hints);
 // opts.reset: the depth was forgotten and rebuilt (no top-end loot there, see LOOT_CAP and ADR 0012)
 function loadLevel(L, seed = newSeed(), opts = {}) {
+  endMassacre(); // a streak that already earned its dust pays out before the depth changes
   if (G.zone === 'town') {
     // leaving the town for a different depth: drop the town (it is rebuilt on the next visit)
     disposeLevel(); G.levelGroup = null; G.built = null;
@@ -807,6 +810,7 @@ function updatePlay(dt) {
   updatePickups(gdt);
   updateChests(gdt);
   updateBreakables(gdt);
+  updateMassacre(gdt);
   updateTraps(gdt);
   updateDoors(gdt);
   updateBranches(gdt);
