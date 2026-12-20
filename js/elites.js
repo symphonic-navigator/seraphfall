@@ -17,6 +17,8 @@ export const ELITES = {
   affixes: (L) => biomeTier(threat(L)) + 1, // follows the threat, not the look (see THREAT_SHIFT)
   roaming: (L) => { const T = threat(L); return T < 2 ? 0 : T < 5 ? 1 : 2; }, // elites in the main halls besides the side chambers
   loot: [1, 2], // items, rolled one depth deeper than the current one
+  // a named elite caster's salvo on every cast: shots bolts, spread apart, each with dmg x its hit (1 shot = off)
+  salvo: { shots: 1, spread: 0.22, dmg: 0.6 },
   // Keybearers (ADR 0053): the named elite that carries the gate key, almost a mini-boss. Everything a named
   // elite gets, multiplied by these, plus extra affixes on top of the depth's elite count.
   // lifeFloor: a warrior keybearer has at least this share of the life a brute keybearer would have, so the

@@ -21,7 +21,7 @@ import { dmgNum, toast, onInventoryChanged, showBanner } from './ui.js';
 import { hitCracksArc, hitCracksAt } from './branches.js';
 import { hitBreakablesArc, hitBreakablesAt, hitBreakablesShot } from './breakables.js';
 import { shotHits } from './screenhit.js';
-import { spawnElites, onEliteDeath, makeElite } from './elites.js';
+import { spawnElites, onEliteDeath, makeElite, ELITES } from './elites.js';
 import { hitstop, shake, camKick, onEnemyHit, squashEnemy, killBurst, impactFx, shotLanded, onPlayerHurt, dropGrade, dropFx, updateDropFx, dropLanded, FEEL } from './juice.js';
 import { startGlide, updateGlide, updateAfterimages, GLIDE } from './glide.js';
 import { tryPressure, updatePressure, endPressure, volleyFor, ATTACK_NAMES, tryEscape, escapeHit } from './pressure.js';
@@ -378,7 +378,8 @@ export function updatePlayer(dt) {
       p.mana -= Math.round(ms.cost * s.costMul);
       if (CL.on) logCast('multishot', p);
       p.face = a;
-      for (let i = 0; i < n; i++) fireArrow(a + (i - (n - 1) / 2) * (ms.spread * 2 / (ms.arrows - 1)) * (n > ms.arrows ? 0.75 : 1), 'main', ms.dmg);
+      const volley = { hits: new Map() }; // arrows of one fan that hit the same foe again deal ms.repeat x less each
+      for (let i = 0; i < n; i++) fireArrow(a + (i - (n - 1) / 2) * (ms.spread * 2 / (ms.arrows - 1)) * (n > ms.arrows ? 0.75 : 1), 'main', ms.dmg, volley);
       p.multiCd = ms.cd / s.atkSpd.main; p.bowShow = 0.35;
       heroAct(p, p.eq.main.kind === 'crossbow' ? 'aim' : 'shoot');
       sfx('bow');
@@ -763,9 +764,9 @@ function shieldGuard(fx, fz, ranged) {
   return k * (1 - B.reduce);
 }
 
-function fireArrow(a, slot = 'off', mul = 1) {
+function fireArrow(a, slot = 'off', mul = 1, volley = null) {
   const p = G.player;
-  spawnProj({ kind: 'arrow', owner: 'p', x: p.pos.x + Math.sin(a) * 0.5, z: p.pos.z + Math.cos(a) * 0.5, a, speed: PLAYER.arrowSpeed, dmg: weaponDamage(slot) * mul, type: 'phys', life: 0.9, r: 0.22, pierce: p.stats.pierce, src: slot });
+  spawnProj({ kind: 'arrow', owner: 'p', x: p.pos.x + Math.sin(a) * 0.5, z: p.pos.z + Math.cos(a) * 0.5, a, speed: PLAYER.arrowSpeed, dmg: weaponDamage(slot) * mul, type: 'phys', life: 0.9, r: 0.22, pierce: p.stats.pierce, src: slot, ...(volley ? { volley, skill: 'multishot' } : {}) });
 }
 
 // Mystic spellbook: a ring of force around the player that hurls enemies back
@@ -1375,7 +1376,8 @@ function strike(e, d, toP) {
     const a = dirAngle(tx - e.pos.x, tz - e.pos.z);
     const color = casterColor(e);
     // every second cast of a caster is a fan of bolts (pressure.js)
-    const vol = volleyFor(e);
+    // a named elite caster fires a salvo on every cast (ELITES.salvo; one bolt as shipped, more in experiments)
+    const vol = volleyFor(e) || (e.affixes && ELITES.salvo.shots > 1 ? ELITES.salvo : null);
     const shots = vol ? vol.shots : 1, by = foeSrc(e, vol ? ATTACK_NAMES.volley : attackName(e));
     for (let i = 0; i < shots; i++) {
       const ai = a + (i - (shots - 1) / 2) * (vol ? vol.spread : 0);
@@ -1475,8 +1477,10 @@ export function updateProjs(dt) {
           if (hit) {
             if (pr.kind === 'burst') { dead = true; break; }
             pr.hit.add(e);
-            if (pr.src) hitEnemy(e, pr.dmg, pr.src, { kb: 2.5, fromX: nx - pr.vx, fromZ: nz - pr.vz, type: pr.type, skill: pr.kind });
-            else damageEnemy(e, pr.dmg, pr.type, { kb: 2.5, fromX: nx - pr.vx, fromZ: nz - pr.vz, skill: pr.kind });
+            let dmg = pr.dmg;
+            if (pr.volley) { const n = pr.volley.hits.get(e) || 0; dmg *= PLAYER.multishot.repeat ** n; pr.volley.hits.set(e, n + 1); }
+            if (pr.src) hitEnemy(e, dmg, pr.src, { kb: 2.5, fromX: nx - pr.vx, fromZ: nz - pr.vz, type: pr.type, skill: pr.skill || pr.kind });
+            else damageEnemy(e, dmg, pr.type, { kb: 2.5, fromX: nx - pr.vx, fromZ: nz - pr.vz, skill: pr.skill || pr.kind });
             shotLanded(pr.vx, pr.vz, e.lastHeavy);
             if (pr.pierce-- <= 0) { dead = true; break; }
           }
