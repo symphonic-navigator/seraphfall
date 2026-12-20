@@ -15,8 +15,9 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.glb': 'model/gltf-binary', '.mp3': 'audio/mpeg' };
 const server = createServer(async (req, res) => {
   const p = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/\/$/, '/index.html'));
-  try { res.writeHead(200, { 'content-type': types[path.extname(p)] || 'application/octet-stream' }); res.end(await readFile(p)); }
-  catch { res.writeHead(404); res.end(); }
+  let body;
+  try { body = await readFile(p); } catch { res.writeHead(404); res.end(); return; }
+  res.writeHead(200, { 'content-type': types[path.extname(p)] || 'application/octet-stream' }); res.end(body);
 }).listen(0);
 const url = `http://localhost:${server.address().port}/`;
 
