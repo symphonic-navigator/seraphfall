@@ -11,7 +11,7 @@ import { CL, logEvent, foeId } from './combatlog.js';
 import { sfx } from './audio.js';
 import { toast, dmgNum } from './ui.js';
 import { startGlide, GLIDE } from './glide.js';
-import { trialUberMech } from './trialmul.js';
+import { trialUberMech, TM } from './trialmul.js';
 import { In, stickToWorld } from './input.js';
 import { spawnEnemy, spawnPickup, spawnProj, damagePlayer, randomRoomSpot, isThorough, gainXp } from './entities.js';
 
@@ -44,7 +44,8 @@ export const ELITES = {
     // every single slow bolt): a bolt-casting Uber Elite (shade or caster) follows each bolt with `extra` faster
     // bolts, `gap` seconds apart, aimed where the hero is heading. The stream outlasts one roll's i-frames, so it
     // takes moving, not just rolling. speed: x the foe's bolt speed, homing: turn rate (rad/s), dmg: share of its hit.
-    // on: 0 = not in normal runs yet (Depth Trials switch it per depth until Chris approves it)
+    // on: 0 = off in normal runs unless the depth's shipped tuning says bs: 1 (trialmul.js DEPTH_TUNE; Normal depth 3 on);
+    // Depth Trials switch it per depth
     stream: { on: 0, extra: 2, gap: 0.3, speed: 1.6, homing: 1.5, dmg: 0.7 },
   },
 };
@@ -265,7 +266,7 @@ function uberMoves(e, dt) {
 // Called from strike() after a bolt-casting Uber Elite's bolt: queue the stream (if it is on).
 export function uberStream(e) {
   const S = ELITES.uber.stream, tm = trialUberMech();
-  if (!e.uber || !(tm ? tm.bs : S.on) || S.extra < 1) return;
+  if (!e.uber || !(tm ? tm.bs : (TM.ship?.bs ?? S.on)) || S.extra < 1) return; // a trial's toggle, else the depth's shipped tuning
   e._stream = { n: Math.round(S.extra), t: S.gap };
 }
 // lead: aim where the hero is heading (alternating with a bolt at where they stand, so a straight run and a

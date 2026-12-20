@@ -40,3 +40,5 @@ simply walking. So a bolt-casting Uber Elite (shade or caster) now follows each 
 The bolts alternate between leading the hero's movement and aiming at where they stand. The stream outlasts one
 roll's i-frames, so it takes moving as well as rolling. Shipped `on: 0` until Chris approves it; Depth Trials
 switch it per depth (`bs`, on by default in trials). Fight logs record `Bolt stream` attacks.
+Chris approved it for Normal depth 3 after fight #347 (the shade Uber now landed 8 hits for 232 damage; hero down to
+50 of 145): a depth's shipped tuning turns it on with `bs: 1` in `DEPTH_TUNE`, `stream.on` stays 0 elsewhere.
