@@ -249,6 +249,8 @@ export function sfx(name) {
   last[name] = now;
   if (playSample(name)) return;
   switch (name) {
+    // upgrade gain floater bursting (gains.js): a bright little pop with a glassy tail
+    case 'gainPop': tone('sine', 1500, 2900, 0.07, 0.09); tone('triangle', 2400, 3600, 0.12, 0.04, 0.02); hiss(7000, 2.5, 0.06, 0.08); break;
     case 'swing': hiss(1800, 0.8, 0.14, 0.35, 'bandpass', 0, 600); break;
     case 'swing3': hiss(1400, 0.7, 0.22, 0.5, 'bandpass', 0, 300); tone('sawtooth', 160, 60, 0.18, 0.12); break;
     case 'hit': tone('square', 180, 70, 0.08, 0.22); hiss(2500, 1.5, 0.06, 0.3); break;

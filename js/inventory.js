@@ -1,6 +1,7 @@
 // Gamepad-first inventory: a paper doll with sockets, a bag grid whose filter greys out (rather than hides)
 // items outside the chosen category, spatial d-pad navigation
 // and context-sensitive button hints.
+import { gainSnapshot, popGains } from './gains.js';
 import { G } from './state.js';
 import { GEMS, PATHS, PLAYER, GEM_NUMERALS, GEM_TIERS, WEAPONS, isWeapon, canEquip, gemPower, gemScore, gemEffect, gemName, gemSwapDelta, LEGENDARY, RUN, XP_TABLE, MAX_CHAR_LEVEL, slotOf, isPassive, isRanged, gemValue, gemUseful, gemParts, deadStat, stackCount, takeOneGem, TOWN, refineCost, gearCount, gemKind, canFuse, DIFFICULTIES } from './data.js';
 import { syncGemLocks, LEGENDARY_KINDS, kindColours, pouchRows, pouchTiers, stackAt, cellKeyOf, cellLocked, rowLocked, toggleCellLock, toggleRowLock, kindName, cellName, ghostGem, isLegendaryKind, POUCH_PAGES, pageOf, pageTopTier, cellUnavailable } from './pouch.js';
@@ -219,12 +220,17 @@ export function updateBagBadge() {
 
 export function openInventory() {
   G.mode = 'inv'; S.mode = 'browse'; S.pending = null;
+  S.gainsFrom = gainSnapshot(); // what the hero had on when it opened: the gain floaters on close (js/gains.js)
   syncGemLocks();
   if (inPouch()) S.focus = firstPouchKey();
   else { const first = matchingBag()[0]; S.focus = first ? `bag:${first.id}` : 'slot:armor'; }
   $('inv').classList.add('show'); pausedTag(true); renderInventory(); sfx('menu');
 }
-export function closeInventory() { G.mode = 'play'; $('inv').classList.remove('show'); pausedTag(false); sfx('menu'); }
+export function closeInventory() {
+  G.mode = 'play'; $('inv').classList.remove('show'); pausedTag(false); sfx('menu');
+  // everything that changed while it was open rises over the hero and bursts (ADR 0062)
+  const from = S.gainsFrom; S.gainsFrom = null; popGains(from);
+}
 // "Paused" under the inventory window (Chris, 2026-12-20): the world stands still while it is open, e.g. the
 // companion's countdown. Built here, so index.html needs no markup.
 function pausedTag(on) {
@@ -840,6 +846,22 @@ function upgradeAllAction() {
   onInventoryChanged();
   // Close rule (ADR 0061): there were non-upgrades (whether or not the pet is here) -> stay open; else we're done
   if (errandItems().some((it) => before.has(it))) { refocusBag(); renderInventory(); } else closeInventory();
+}
+
+// Quick upgrade (Chris, 2026-12-20): D-pad up / U in play puts on the same item upgrades as Upgrade all, without
+// opening the inventory, and the gains pop at once (ADR 0062). Gems stay hand-socketed, as in Upgrade all.
+export function quickUpgrade() {
+  const p = G.player;
+  if (!p || p.dead) return false;
+  const plan = planUpgrades();
+  if (!plan.gear.length) { toast(gemUpgradeCount() ? 'No item upgrades. Gem upgrades: socket them in the inventory' : 'No upgrades in your bag'); sfx('nomana'); return false; }
+  const from = gainSnapshot();
+  for (const { it, slot } of plan.gear) equipItem(it, slot);
+  computeStats();
+  sfx(equipSfx(plan.gear[0].it));
+  onInventoryChanged();
+  if (!popGains(from)) toast(`Upgraded ${plan.gear.length}: ${plan.gear.map((g) => g.it.name).join(', ')}`);
+  return true;
 }
 
 function discardAction() {

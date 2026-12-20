@@ -51,7 +51,7 @@ import { updateMassacre, endMassacre, resetMassacre } from './massacre.js';
 import {
   updateHud, updateNums, clearNums, toast, showBanner, setLevelLabel, updateGlyphs, updateMinimap,
   openInventory, handleInventoryInput, show, classSel, renderClassSel, pauseSel, renderPause, renderRunStats,
-  renderInventory, setInventoryRenderer, glyph,
+  renderInventory, setInventoryRenderer, glyph, quickUpgrade,
 } from './ui.js';
 
 const $ = (id) => document.getElementById(id);
@@ -800,6 +800,7 @@ function updatePlay(dt) {
   if (In.pressed.debug) { openDebug(); return; }
   if (In.pressed.pause) { G.mode = 'pause'; pauseSel.i = 0; renderPause(); show('pause'); sfx('menu'); return; }
   if (In.pressed.inv && !p.dead) { openInventory(); return; }
+  if (In.pressed.quickUpgrade && !p.dead) quickUpgrade(); // D-pad up / U (inventory.js, ADR 0062)
   let gdt = dt;
   if (G.hitstop > 0) { G.hitstop -= dt; gdt = dt * 0.15; }
   G.time += gdt;

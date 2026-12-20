@@ -76,7 +76,7 @@ try {
   const s1 = await setup(['up', 'junk', 'extra']);
   const st1 = await state();
   console.log(`     plan: ${s1.plan.gear.length} gear, ${s1.plan.gems.length} gems`);
-  check(s1.n === 4 && st1.upN === 4 && st1.ring === '+4', `HUD shows +4 item upgrades next to the bag arc (${st1.ring})`);
+  check(s1.n === 4 && st1.upN === 4 && st1.ring === '+4 U', `HUD shows +4 item upgrades and the quick key next to the bag arc (${st1.ring})`);
   check(s1.gn >= 1 && st1.gemRing === `◆+${s1.gn}`, `HUD shows the gem upgrades on their own (${st1.gemRing})`);
   await openInv();
   const st1b = await state();
