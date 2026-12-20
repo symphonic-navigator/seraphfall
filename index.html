@@ -51,6 +51,31 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
 .titleMenu .opt{font-size:22px;color:var(--gold);background:#000000a0}
 .titleMenu .opt small,.sslot small{display:block;font-family:inherit;font-weight:400;font-size:14px;opacity:.8;margin-top:2px}
 #slots{background:linear-gradient(180deg,#120c24ee,#1a0a12ee)}
+/* achievements (ADR 0066) */
+#ach{background:linear-gradient(180deg,#120c24f4,#1a0a12f4)}
+#ach .menu{width:min(980px,100%);max-height:100%;display:flex;flex-direction:column}
+#ach h2{color:var(--gold2);margin-bottom:4px}
+#achHead{color:var(--ink);font-size:16px}#achHead b{color:var(--gold2);font-size:22px}
+.achBar{height:6px;border-radius:3px;background:#ffffff1a;margin:6px auto 4px;width:min(420px,80%);overflow:hidden}.achBar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--gold2))}
+#achNext{font-size:14px;color:#d8cfbf;margin-bottom:8px}#achNext b{color:var(--gold2);font-weight:600}
+#achList{overflow-y:auto;flex:1;min-height:0;text-align:left;padding:0 6px 6px;scrollbar-width:thin}
+.achGroup h3{font-family:Cinzel,serif;color:var(--gold);margin:14px 0 2px;font-size:18px}.achGroup h3 .muted{font-size:14px}
+.achGroup .small{font-size:13px;margin-bottom:6px}
+.achGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:6px}.achGrid.depth{grid-template-columns:repeat(auto-fill,minmax(205px,1fr))}
+.ach{display:flex;gap:10px;align-items:center;padding:7px 9px;border:1px solid #ffffff1c;border-radius:8px;background:#00000066;cursor:pointer}
+.ach b{color:var(--ink);font-size:15px}.ach small{display:block;font-size:12px;opacity:.78;line-height:1.3}
+.ach small.when{opacity:.6;margin-top:2px}.ach.got small.when{color:var(--gold2);opacity:.9}
+.ach.miss{opacity:.5;filter:grayscale(.85)}.ach.miss.sel{opacity:.85;filter:grayscale(.4)}
+.ach.got{border-color:#f2c04866;background:linear-gradient(90deg,#f2c0481c,#00000066)}
+.ach.sel{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold),0 0 10px #f2c04866}
+.ach .wipNote{color:#ffb86a}
+.ai{flex:none;width:38px;height:38px;display:flex;align-items:center;justify-content:center;font-family:Cinzel,serif;font-weight:700}
+.ai.rank{border-radius:50%;border:2px solid var(--c);color:var(--c);font-size:15px;background:#00000080}
+.ai.gem{width:26px;height:26px;margin:6px;transform:rotate(45deg);background:linear-gradient(135deg,var(--a) 50%,var(--b) 50%);border:1px solid #ffffffaa;box-shadow:0 0 8px #ffffff44}
+.ai.crest{clip-path:polygon(50% 0,100% 18%,92% 70%,50% 100%,8% 70%,0 18%);background:var(--t);color:#120c18;font-size:18px}
+.ai.sun{border-radius:50%;background:radial-gradient(circle,#fff8d8 0 30%,#ffd86a 45%,#ffb02a00 72%);box-shadow:0 0 14px #ffe9a8}
+.ach.got .ai.sun{animation:pulse 2s ease-in-out infinite}
+.toast.ach{border-color:var(--gold);color:var(--gold2);font-family:Cinzel,serif;font-size:17px;background:linear-gradient(90deg,#3a2a0ae0,#140e04e0);box-shadow:0 0 14px #f2c04866}
 #slots .menu{width:min(640px,100%)}
 #slots h2{color:var(--gold2);margin-bottom:4px}
 #slotList{display:flex;flex-direction:column;gap:8px;margin:14px 0}
@@ -92,6 +117,16 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
     <div id="slotNote"></div>
     <div id="slotList"></div>
     <div class="hint"><span data-glyph="confirm" class="glyph g-attack">A</span> play · <span data-glyph="discard" class="glyph g-bow">X</span> abandon run · <span id="slotsBack"><span data-glyph="back" class="glyph g-dodge">B</span> back</span></div>
+  </div>
+</div>
+
+<div id="ach" class="screen">
+  <div class="menu">
+    <h2>Achievements</h2>
+    <div id="achHead"></div>
+    <div id="achNext"></div>
+    <div id="achList"></div>
+    <div class="hint"><span data-glyph="nav" class="glyph g-dodge">✥</span> browse · <span id="achBack"><span data-glyph="back" class="glyph g-dodge">B</span> back</span></div>
   </div>
 </div>
 

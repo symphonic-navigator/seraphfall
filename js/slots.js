@@ -13,6 +13,7 @@ import { sfx } from './audio.js';
 import { DEV } from './dev.js';
 import { show, fmtTime, glyph } from './ui.js';
 import { G } from './state.js';
+import { openAch, achSummary } from './achievements.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -59,7 +60,7 @@ function ago(t) {
 
 // ---------------------------------------------------------------- title
 export function openTitle() {
-  for (const id of ['slots', 'classSel', 'dead', 'win', 'pause', 'inv']) show(id, false);
+  for (const id of ['slots', 'ach', 'classSel', 'dead', 'win', 'pause', 'inv']) show(id, false);
   $('hud').classList.remove('show');
   const last = latestSlot();
   title.opts = [];
@@ -69,6 +70,7 @@ export function openTitle() {
   }
   title.opts.push({ label: 'New hero', sub: '', run: newHero });
   title.opts.push({ label: 'Save slots', sub: `${listSlots().filter((x) => x.s).length} of ${SAVE.slots} in use`, run: () => openSlots() });
+  title.opts.push({ label: 'Achievements', sub: `${achSummary()} earned`, run: () => openAch() });
   if (cb.lab && DEV) title.opts.push({ label: 'Balancing Lab', sub: 'Set up a fight, play it or let the bot, read the combat log', run: () => { show('title', false); cb.lab(); } });
   title.i = 0;
   G.mode = 'title'; show('title'); renderTitle();
