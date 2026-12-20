@@ -6,7 +6,8 @@ import {
   GEM_SPEC, makeWeapon, makeArmor, makeJewel, rollLoot, scaleFor, ITEM_COLOR, biomeFor, foeBiomeFor, MAX_LEVEL, RUN, lootLevel, gemPower, gemParts,
   WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, ARCHON_LAST_WORDS, relicLevel, DIFFICULTIES, bowSlot, isPassive, isRanged, threat, bagAdd, gearCount,
 } from './data.js';
-import { moveCircle, walkable, passable, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, W, H, T } from './dungeon.js';
+import { moveCircle, walkable, passable, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, tileAt, W, H, T } from './dungeon.js';
+import { LAVA } from './lava.js';
 import { GEO, part, toonC, basicC, spawnParticles, addTelegraph, flashRing, slashArc, FX, telegraphsAt, telegraphCovers } from './gfx.js';
 import { placeTrap } from './trap.js';
 import { makeRiggedHero, heroReady, heroAct, updateHeroRig, ensureHeroModel } from './heroes.js';
@@ -598,6 +599,7 @@ function chargeRefund(why, e) {
 // Knockback for one foe. A hurled foe flies on time-based drag; slamming into a wall or another foe hurts.
 function updateKnock(e, dt) {
   if (e.glide) return;
+  if (intoLava(e)) return;
   const h = e.hurl;
   if (!h) {
     if (Math.abs(e.kbx) + Math.abs(e.kbz) > 0.05) { moveCircle(e, e.kbx * dt, e.kbz * dt); e.kbx *= 0.84; e.kbz *= 0.84; }
@@ -630,6 +632,25 @@ function updateKnock(e, dt) {
     e.kbx *= 1 - H.pass; e.kbz *= 1 - H.pass;
     break;
   }
+}
+// Hell's lava (ADR 0043, Chris 2026-12-20): a foe knocked or hurled into it at speed burns at once.
+// The foe itself stays on the bank (so its loot stays reachable); the burst plays where it went in.
+function intoLava(e) {
+  if (e.dead || e.isBoss || !G.map?.lava?.length) return false;
+  const v = Math.hypot(e.kbx, e.kbz);
+  if (v < LAVA.hurlSpeed) return false;
+  const reach = Math.min(e.r * 0.8, 0.42) + LAVA.hurlReach;
+  const lx = e.pos.x + (e.kbx / v) * reach, lz = e.pos.z + (e.kbz / v) * reach;
+  if (tileAt(lx, lz) !== T.LAVA) return false;
+  e.kbx = 0; e.kbz = 0; e.hurl = null;
+  dmgNum(e.pos, 'Burned!', '#ff7a2a', true);
+  damageEnemy(e, e.hp * 20 + 99999, 'phys', { skill: 'lava', noKb: true, noMod: true, silent: true, quiet: true });
+  if (e.dead) chargeRefund('kill', e);
+  spawnParticles(lx, 0.1, lz, 26, [0xffd060, 0xff6a18, 0xff3a08], { glow: true, speed: 4, up: 5, grav: 9, life: 0.7, size: 0.1 });
+  spawnParticles(lx, 0.1, lz, 10, [0x2a1a14, 0x4a2a1a], { speed: 1, up: 2.5, grav: -0.4, life: 1.4, size: 0.25 });
+  flashRing(lx, lz, 1.3, 0xff6a18, 0.35);
+  shake(0.2); sfx('burst');
+  return true;
 }
 function impactFoe(e, dmg, fx, fz) {
   if (e.dead) return;
@@ -1004,7 +1025,7 @@ export function damageEnemy(e, amount, type, o = {}) {
   e.hp -= dmg; e.flash = 0.12;
   if (CL.on) logHit(e, dmg, type, o, lethal);
   if (!o.silent) dmgNum(e.pos, `${dmg}`, type === 'myth' ? '#d88aff' : '#fff2c8', dmg >= 40 || o.big, lethal && !e.isBoss ? 'kill' : mult < 0.7 ? 'resist' : mult > 1.2 ? 'weak' : '');
-  else dmgNum(e.pos, `${dmg}`, '#d88aff', false);
+  else if (!o.quiet) dmgNum(e.pos, `${dmg}`, '#d88aff', false); // quiet: no number at all (lava burns)
   sfx(type === 'myth' ? 'hitMyth' : 'hit');
   onEnemyHit(e, o);
   // a landed hit can break a red-telegraphed wind-up (ADR 0034); the myth share rides along silently, so it doesn't roll twice
