@@ -388,7 +388,7 @@ function renderSit() {
   ${[['place', 'place foe'], ['pillar', 'pillar'], ['hero', 'hero']].map(([k, l]) => `<label><input type="radio" name="labTool" data-f="tool" value="${k}" ${ui.tool === k ? 'checked' : ''}> ${l}</label>`).join('')}
   <select id="labPlaceType">${Object.keys(ENEMIES).map((t) => opt(t, `${t} (${SKINS[ui.placeSkin || a.biome]?.[t]?.[0] || t})`, t === ui.placeType)).join('')}</select>
   <select id="labPlaceSkin">${opt('', 'arena skin', !ui.placeSkin)}${cat.biomes.map((b) => opt(b, `${b} skin`, b === ui.placeSkin)).join('')}</select>
-  <select id="labPlaceElite">${opt('', 'normal', !ui.placeElite)}${opt('*', 'elite (pick affixes)', ui.placeElite === '*')}${opt('!', 'keybearer', ui.placeElite === '!')}${listLib('elites').map((n) => opt(`t:${n}`, `elite: ${n}`, ui.placeElite === `t:${n}`)).join('')}</select></div>
+  <select id="labPlaceElite">${opt('', 'normal', !ui.placeElite)}${opt('*', 'elite (pick affixes)', ui.placeElite === '*')}${opt('!', 'Uber Elite (key)', ui.placeElite === '!')}${listLib('elites').map((n) => opt(`t:${n}`, `elite: ${n}`, ui.placeElite === `t:${n}`)).join('')}</select></div>
 <canvas id="labMap" height="360"></canvas>
 <div class="muted" style="margin:4px 0">Drag to move · right-click or Delete removes · ${s.foes.length} foes${sel ? ` · selected #${ui.sel + 1}` : ''}</div>
 <table><tr><th>#</th><th>foe</th><th>at</th><th></th></tr>${s.foes.map((f, i) => `<tr style="${i === ui.sel ? 'background:#f2c04822' : ''}"><td><a href="#" data-a="pick" data-i="${i}">${i + 1}</a></td><td>${esc(foeLabel(f))}</td><td>${(+f.x).toFixed(1)}, ${(+f.z).toFixed(1)}</td><td><button data-a="delFoe" data-i="${i}">✕</button></td></tr>`).join('')}</table>`;
@@ -396,7 +396,7 @@ function renderSit() {
 }
 function foeLabel(f) {
   const skin = f.skin || ui.sit.arena.biome, name = SKINS[skin]?.[f.type]?.[0] || f.type;
-  const el = f.elite ? (f.elite.template ? ` · elite “${f.elite.template}”` : ` · elite ${(f.elite.affixes || []).map((k) => AFFIXES[k]?.label || k).join('/')}`) : f.keybearer ? ' · keybearer' : '';
+  const el = f.elite ? (f.elite.template ? ` · elite “${f.elite.template}”` : ` · elite ${(f.elite.affixes || []).map((k) => AFFIXES[k]?.label || k).join('/')}`) : f.keybearer ? ' · Uber Elite' : '';
   const mul = (f.hp && f.hp !== 1 ? ` · life×${f.hp}` : '') + (f.dmg && f.dmg !== 1 ? ` · dmg×${f.dmg}` : '') + (f.depth ? ` · depth ${f.depth}` : '');
   return `${name}${el}${mul}`;
 }
@@ -412,7 +412,7 @@ function renderSide() {
   <label title="Blank: the situation's depth">Depth <select data-e="depth">${opt('', 'same', !f.depth)}${Array.from({ length: MAX_LEVEL }, (_, i) => opt(i + 1, i + 1, i + 1 === +f.depth)).join('')}</select></label></div>
 <div class="row"><label>Life × <input type="number" data-e="hp" min="0.05" max="50" step="0.05" value="${f.hp ?? 1}"></label>
   <label>Damage × <input type="number" data-e="dmg" min="0.05" max="50" step="0.05" value="${f.dmg ?? 1}"></label>
-  <label title="A named elite with one affix more and the key. With 'named elite' ticked it keeps the affixes you pick."><input type="checkbox" data-e="keybearer" ${f.keybearer ? 'checked' : ''}> keybearer</label></div>
+  <label title="Uber Elite: a named elite with one affix more, carrying the key. With 'named elite' ticked it keeps the affixes you pick."><input type="checkbox" data-e="keybearer" ${f.keybearer ? 'checked' : ''}> Uber Elite</label></div>
 <div class="row"><label><input type="checkbox" data-e="elite" ${f.elite ? 'checked' : ''}> named elite</label>
   ${f.elite ? `<label>Template <select data-e="template">${opt('', '— own affixes', !f.elite.template)}${listLib('elites').map((n) => opt(n, n, n === f.elite.template)).join('')}</select></label>
   <label>Name <input class="name" data-e="name" placeholder="random" value="${esc(f.elite.name || '')}"></label>` : ''}</div>

@@ -16,6 +16,7 @@ import { G } from './state.js';
 import { RUN, bumpId, isRanged, makeWeapon, mergeGemStacks } from './data.js';
 import { syncGemLocks } from './pouch.js';
 import { computeStats, setHeroWeapons, spawnChest, spawnPickup } from './entities.js';
+import { dropPlate } from './elites.js';
 
 // Save slots (ADR 0018): each slot holds exactly one run, overwritten as it goes, so several heroes can be on
 // their way at once. Death, victory and abandoning end the slot's run and empty it (permadeath).
@@ -257,6 +258,7 @@ export function restoreDepth(s) {
       e.dead = true;
       G.levelGroup.remove(e.model.group);
       if (e.bar) G.levelGroup.remove(e.bar);
+      dropPlate(e);
       G.enemies.splice(i, 1);
       const room = map.rooms[e.room];
       if (room) room.enemies = room.enemies.filter((x) => x !== e);
