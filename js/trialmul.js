@@ -26,8 +26,8 @@ export const trialElite = (e) => !!(e && !e.isBoss && (e.named || e.elite || e.k
 // omens (level modifiers) the trial fixes for this depth: null = rolled as the game does (modifiers.js rollModifiers)
 export const trialOmens = () => (TM.on && Array.isArray(TM.m.om) ? TM.m.om : null);
 
-// the Uber Elite mechanics a trial switches (p2: phase 2, co: combos; 1 = on); null outside a trial
-export const trialUberMech = () => (TM.on ? { p2: TM.m.p2 ?? 1, co: TM.m.co ?? 1 } : null);
+// the Uber Elite mechanics a trial switches (p2: phase 2, co: combos, bs: bolt stream; 1 = on); null outside a trial
+export const trialUberMech = () => (TM.on ? { p2: TM.m.p2 ?? 1, co: TM.m.co ?? 1, bs: TM.m.bs ?? 1 } : null);
 
 // pack size: how many foes each hall gets when a depth is built (spawnEnemiesForLevel)
 // the multipliers in force: a trial's own, else the depth's shipped tuning

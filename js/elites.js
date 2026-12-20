@@ -12,6 +12,7 @@ import { sfx } from './audio.js';
 import { toast, dmgNum } from './ui.js';
 import { startGlide, GLIDE } from './glide.js';
 import { trialUberMech } from './trialmul.js';
+import { In, stickToWorld } from './input.js';
 import { spawnEnemy, spawnPickup, spawnProj, damagePlayer, randomRoomSpot, isThorough, gainXp } from './entities.js';
 
 // ---------------------------------------------------------------- tuning
@@ -39,6 +40,12 @@ export const ELITES = {
     // after `tell` seconds (shorter than the roll's cooldown, so one roll no longer answers everything). r: radius,
     // dmg: share of the elite's hit. on: 1 = in, 0 = off
     combo: { on: 1, tell: 0.5, r: 2, dmg: 0.8 },
+    // Bolt stream (Chris, 2026-12-20, after fight #278: a shade Uber Elite landed 2 of 17 attacks, one roll beat
+    // every single slow bolt): a bolt-casting Uber Elite (shade or caster) follows each bolt with `extra` faster
+    // bolts, `gap` seconds apart, aimed where the hero is heading. The stream outlasts one roll's i-frames, so it
+    // takes moving, not just rolling. speed: x the foe's bolt speed, homing: turn rate (rad/s), dmg: share of its hit.
+    // on: 0 = not in normal runs yet (Depth Trials switch it per depth until Chris approves it)
+    stream: { on: 0, extra: 2, gap: 0.3, speed: 1.6, homing: 1.5, dmg: 0.7 },
   },
 };
 
@@ -245,6 +252,36 @@ function uberMoves(e, dt) {
   const busy = e.state === 'windup' || !!e.gap;
   if (comboOn && e._wasBusy && !busy && !e.dead && !(e.snareT > 0)) followUp(e);
   e._wasBusy = busy;
+  // bolt stream: the queued follow-up bolts
+  if (e._stream) {
+    e._stream.t -= dt;
+    if (e._stream.t <= 0) {
+      if (e.dead || e.snareT > 0) e._stream = null;
+      else { streamBolt(e, e._stream.n % 2 === 0); if (--e._stream.n <= 0) e._stream = null; else e._stream.t = U.stream.gap; }
+    }
+  }
+}
+
+// Called from strike() after a bolt-casting Uber Elite's bolt: queue the stream (if it is on).
+export function uberStream(e) {
+  const S = ELITES.uber.stream, tm = trialUberMech();
+  if (!e.uber || !(tm ? tm.bs : S.on) || S.extra < 1) return;
+  e._stream = { n: Math.round(S.extra), t: S.gap };
+}
+// lead: aim where the hero is heading (alternating with a bolt at where they stand, so a straight run and a
+// sudden stop are both covered)
+function streamBolt(e, lead) {
+  const p = G.player, S = ELITES.uber.stream, def = e.def;
+  if (!p || p.dead) return;
+  const mv = In.move.x || In.move.y ? stickToWorld(In.move.x, In.move.y) : { x: 0, z: 0 }, sp = p.stats?.speed || 0;
+  const v = { x: mv.x * sp, z: mv.z * sp }, d = Math.hypot(p.pos.x - e.pos.x, p.pos.z - e.pos.z);
+  const fly = lead ? d / ((def.projSpeed || 6) * S.speed) : 0;
+  const a = Math.atan2(p.pos.x + (v.x || 0) * fly - e.pos.x, p.pos.z + (v.z || 0) * fly - e.pos.z);
+  spawnProj({ kind: 'bolt', owner: 'e', x: e.pos.x + Math.sin(a) * 0.5, z: e.pos.z + Math.cos(a) * 0.5, a,
+    speed: (def.projSpeed || 6) * S.speed, dmg: e.dmg * S.dmg, life: 2.5, r: 0.25, color: 0xc070ff, homing: S.homing, by: foeSrc(e, 'Bolt stream') });
+  flashRing(e.pos.x, e.pos.z, 0.9 * (e.scale || 1), 0xc070ff, 0.2);
+  sfx('enemyShoot');
+  if (CL.on) logEvent({ k: 'attack', id: foeId(e), what: 'Bolt stream', dist: Math.round(d * 100) / 100 });
 }
 function followUp(e) {
   const p = G.player, C = ELITES.uber.combo;

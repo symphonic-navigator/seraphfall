@@ -22,7 +22,7 @@ import { dmgNum, toast, onInventoryChanged, showBanner } from './ui.js';
 import { hitCracksArc, hitCracksAt } from './branches.js';
 import { hitBreakablesArc, hitBreakablesAt, hitBreakablesShot } from './breakables.js';
 import { shotHits } from './screenhit.js';
-import { spawnElites, onEliteDeath, makeElite, ELITES } from './elites.js';
+import { spawnElites, onEliteDeath, makeElite, ELITES, uberStream } from './elites.js';
 import { hitstop, shake, camKick, onEnemyHit, squashEnemy, killBurst, impactFx, shotLanded, onPlayerHurt, dropGrade, dropFx, updateDropFx, dropLanded, FEEL } from './juice.js';
 import { startGlide, updateGlide, updateAfterimages, GLIDE } from './glide.js';
 import { tryPressure, updatePressure, endPressure, volleyFor, ATTACK_NAMES, tryEscape, escapeHit } from './pressure.js';
@@ -1393,6 +1393,7 @@ function strike(e, d, toP) {
       const ai = a + (i - (shots - 1) / 2) * (vol ? vol.spread : 0);
       spawnProj({ kind: 'bolt', owner: 'e', x: e.pos.x + Math.sin(ai) * 0.5, z: e.pos.z + Math.cos(ai) * 0.5, a: ai, speed: def.projSpeed, dmg: e.dmg * (vol ? vol.dmg : 1), life: 3, r: 0.25, color, homing: def.kind === 'shade' ? 0.8 : 0, by });
     }
+    if (e.uber) uberStream(e); // Uber Elites: faster follow-up bolts (ELITES.uber.stream)
     sfx('enemyShoot');
   }
 }

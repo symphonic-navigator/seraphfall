@@ -30,3 +30,13 @@ toggles) and add two multipliers for Uber Elites only (`ud` / `uh`, on top of th
 - Uber fights last longer in phase 2 and ask for movement, not only one roll per tell.
 - Fight logs record `Enraged (phase 2)` and `Follow-up` attacks.
 - Named elites are unchanged; if they also feel too weak, space-denying affixes are the next step.
+
+## Addendum: bolt stream (2026-12-20, after fight #278)
+
+In #278 a shade Uber Elite (Dunmoor) started 17 attacks and landed 2. The Hunter's roll cooldown with three
+topazes was 0.4 s against 0.3 s of i-frames, and a shade's single bolt (5.8 m/s) is beaten by one roll or by
+simply walking. So a bolt-casting Uber Elite (shade or caster) now follows each bolt with a **bolt stream**
+(`ELITES.uber.stream`): `extra` (2) more bolts, `gap` (0.3 s) apart, `speed` x1.6, homing 1.5 rad/s, `dmg` 70 %.
+The bolts alternate between leading the hero's movement and aiming at where they stand. The stream outlasts one
+roll's i-frames, so it takes moving as well as rolling. Shipped `on: 0` until Chris approves it; Depth Trials
+switch it per depth (`bs`, on by default in trials). Fight logs record `Bolt stream` attacks.

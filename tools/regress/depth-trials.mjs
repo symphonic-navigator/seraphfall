@@ -155,6 +155,29 @@ try {
   await page.evaluate(() => window.__trial.setMults(0, 3, { ...window.__trial.mults(0, 3), p2: 0, co: 0 }));
   check(await page.evaluate(() => { const m = window.__trial.mults(0, 3); return m.p2 === 0 && m.co === 0; }), 'phase 2 and combos switch off per depth');
   await page.evaluate(() => window.__trial.setMults(0, 3, { ...window.__trial.mults(0, 3), p2: 1, co: 1 }));
+  // bolt stream: a bolt-casting Uber Elite follows its bolt with faster ones; off per depth = none
+  const bs = await page.evaluate(async () => {
+    const G = window.__G, el = await import('./js/elites.js');
+    const e = G.enemies.find((f) => f.uber && !f.dead);
+    if (!e) return { none: true };
+    G.player.iframes = 99;
+    e.state = 'chase'; e.gap = null; e._stream = null;
+    e.active = true; e.pos.x = G.player.pos.x + 4; e.pos.z = G.player.pos.z;
+    el.uberStream(e);
+    const queued = e._stream ? e._stream.n : 0, seen = new Set();
+    for (let i = 0; i < 200 && (e._stream || i < 5); i++) {
+      for (const q of G.projs) if (q.by?.what === 'Bolt stream') seen.add(q);
+      await new Promise((r) => requestAnimationFrame(r));
+    }
+    const on = seen.size;
+    window.__trial.setMults(0, 3, { ...window.__trial.mults(0, 3), bs: 0 });
+    e._stream = null; el.uberStream(e);
+    const off = e._stream === null;
+    window.__trial.setMults(0, 3, { ...window.__trial.mults(0, 3), bs: 1 });
+    G.player.iframes = 0;
+    return { queued, on, off, max: el.ELITES.uber.stream.extra };
+  });
+  check(bs.none || (bs.queued === bs.max && bs.on >= 1 && bs.off), `an Uber Elite's bolt is followed by a bolt stream, switchable per depth (${JSON.stringify(bs)})`);
   // gems: give now (F7) and bring on every (re)start
   await page.evaluate(() => window.__trial.panel());
   await page.waitForTimeout(200);
