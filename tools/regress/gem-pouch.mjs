@@ -33,7 +33,8 @@ try {
   for (let i = 0; i < 40 && !(await page.evaluate(() => window.__G.mode === 'play' && !!window.__G.player)); i++) { await page.keyboard.press('Enter'); await page.waitForTimeout(1500); }
 
 
-  const press = async (k, n = 1) => { for (let i = 0; i < n; i++) { await page.keyboard.press(k); await page.waitForTimeout(120); } };
+  // hold each key for a few frames: menu movement reads held keys, so an instant press can fall between two frames
+  const press = async (k, n = 1) => { for (let i = 0; i < n; i++) { await page.keyboard.down(k); await page.waitForTimeout(80); await page.keyboard.up(k); await page.waitForTimeout(120); } };
   const grid = () => page.evaluate(() => {
     const el = document.querySelector('#gemGrid');
     return {
