@@ -589,9 +589,11 @@ export const PLAYER = {
     refund: { kill: 1.5, interrupt: 2 },
     after: { t: 2.5, dmg: 0.25, guard: 0.25 },
   },
-  // the Hunter's Fury (Chris, 2026-12-19, ADR 0038): standing inside a red warning and rolling out of it before it
-  // fires makes the Hunter furious for `t` s: `dmg` more weapon damage
-  fury: { t: 1.2, dmg: 0.4 },
+  // the Hunter's Fury (Chris, 2026-12-19, ADR 0038): rolling out of a red warning before it fires makes the Hunter
+  // furious for `t` s: `dmg` more weapon damage. Rolling out is enough (Chris, 2026-12-20): a warning counts if the
+  // hero stood in it up to `grace` s before the roll, or it covers the hero during the roll; the hero must be out
+  // of it by the end of the roll plus `after` s
+  fury: { t: 1.2, dmg: 0.4, grace: 0.4, after: 0.2 },
   // the Blade's shield (ADR 0020): Y raises a block at once; let go within `tap` s and it was a Shield Charge.
   // Holding blocks hits from the front (within `arc` rad of where the hero faces): `reduce` of the damage is
   // stopped for `mana` per blocked hit (no mana: the guard breaks for `breakT` s). A hit inside the first
