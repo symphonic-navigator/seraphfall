@@ -8,7 +8,7 @@ import {
 } from './data.js';
 import { moveCircle, walkable, passable, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, tileAt, W, H, T } from './dungeon.js';
 import { LAVA } from './lava.js';
-import { TM, trialDmgMul } from './trialmul.js';
+import { TM, trialDmgMul, trialPack } from './trialmul.js';
 import { GEO, part, toonC, basicC, spawnParticles, addTelegraph, flashRing, slashArc, FX, telegraphsAt, telegraphCovers } from './gfx.js';
 import { placeTrap } from './trap.js';
 import { makeRiggedHero, heroReady, heroAct, updateHeroRig, ensureHeroModel } from './heroes.js';
@@ -860,7 +860,7 @@ export function spawnEnemiesForLevel() {
   const map = G.map, L = map.L, T = threat(L), keyNames = new Set();
   for (const r of map.rooms) {
     if (r.start || r.boss || r.secret) continue;
-    const n = Math.round((r.side ? randi(1, 2) + Math.floor(T * 0.3) : Math.min(10, randi(3, 4) + Math.floor(T * 0.6))) * RUN.diff.count); // side chambers: a few guards + a named elite
+    const n = Math.round((r.side ? randi(1, 2) + Math.floor(T * 0.3) : Math.min(10, randi(3, 4) + Math.floor(T * 0.6))) * RUN.diff.count * trialPack()); // side chambers: a few guards + a named elite
     for (let i = 0; i < n; i++) {
       const pos = randomRoomSpot(r, 1.5);
       if (!pos) continue;

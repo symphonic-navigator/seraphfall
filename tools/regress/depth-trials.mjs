@@ -114,11 +114,21 @@ try {
   await page.waitForTimeout(300);
   const after = await page.evaluate(() => ({ mode: window.__G.mode, seed: window.__G.levelSeed, x: window.__G.player.pos.x, foes: window.__G.enemies.filter((e) => !e.dead).length, m: window.__trial.state().mults.nd }));
   check(after.mode === 'play' && after.seed === before.seed && Math.abs(after.x - before.x) < 0.5 && after.foes === before.foes && after.m === 1.2, 'settings changed mid-run without a restart (same depth, place, foes)');
+  // pack size (on the next start) and bag size (live)
+  const packA = await page.evaluate(() => window.__G.enemies.filter((e) => !e.dead).length);
+  await page.evaluate(async () => { const data = await import('./js/data.js'); window.__trial.setMults(0, 3, { ...window.__trial.mults(0, 3), pk: 2, bag: 24 }); window.__bag = data.PLAYER.bagSize; });
+  check(await page.evaluate(() => window.__bag === 24), 'bag size applies at once (24)');
+  await page.evaluate(() => window.__trial.replay(false));
+  await page.waitForFunction(() => window.__G.mode === 'play' && window.__G.level === 3, null, { timeout: 30000 });
+  const packB = await page.evaluate(() => window.__G.enemies.filter((e) => !e.dead).length);
+  check(packB > packA * 1.4, `pack size x2 on the restart (${packA} -> ${packB} foes)`);
+  await page.evaluate(() => window.__trial.setMults(0, 3, { ...window.__trial.mults(0, 3), pk: 1, bag: 16 }));
   // depth 1 fresh hero
   await page.evaluate(() => window.__trial.start({ path: 'bow', hero: 'ranger', tier: 0, depth: 1, set: 'default' }));
   await page.waitForFunction(() => window.__G.mode === 'play' && window.__G.level === 1, null, { timeout: 30000 });
   const f = await page.evaluate(() => ({ lvl: window.__G.player.lvl, name: window.__G.player.eq.main.name, hero: window.__G.player.hero }));
   check(f.lvl === 1 && /Worn Shortbow/.test(f.name) && f.hero === 'ranger', `depth 1: fresh Ranger with starting gear (${f.name})`);
+  if (shots) { await page.keyboard.press('F7'); await page.waitForTimeout(300); await page.screenshot({ path: `${shots}/trial-panel2.png` }); await page.keyboard.press('F7'); }
   // a reload during a trial starts it again from the depth's start
   await page.reload();
   await page.waitForFunction(() => window.__G && window.__G.mode === 'play' && window.__G.trial && window.__G.level === 1, null, { timeout: 90000 }).catch(() => {});

@@ -24,7 +24,7 @@
 import { G } from './state.js';
 import { TM, trialFitHp } from './trialmul.js';
 import {
-  PATHS, HEROES, HERO_ORDER, DIFFICULTIES, RUN, MAX_LEVEL, MAX_GEM_TIER, SLOT_KINDS, GEMS, GEM_TIERS, LEVEL_CHOICES, XP_TABLE, dropTierFor,
+  PATHS, PLAYER, HEROES, HERO_ORDER, DIFFICULTIES, RUN, MAX_LEVEL, MAX_GEM_TIER, SLOT_KINDS, GEMS, GEM_TIERS, LEVEL_CHOICES, XP_TABLE, dropTierFor,
 } from './data.js';
 import { characterFromHero, characterKit, defaultCharacter, listLib, getLib, putLib } from './lab.js';
 import { gearSheet, SIM_COLOURS } from './gearsim.js';
@@ -51,8 +51,10 @@ export const TRIAL = {
 const KNOB_ROWS = [
   { k: 'nd', label: 'Normal foes · damage' }, { k: 'nh', label: 'Normal foes · life' },
   { k: 'ed', label: 'Elites + Uber Elites · damage' }, { k: 'eh', label: 'Elites + Uber Elites · life' },
+  { k: 'pk', label: 'Pack size · foes per hall', note: 'on the next (re)start' },
 ];
-const ONE = () => ({ nd: 1, nh: 1, ed: 1, eh: 1 });
+const BAG0 = PLAYER.bagSize; // the bag as the game ships it (16 places)
+const ONE = () => ({ nd: 1, nh: 1, ed: 1, eh: 1, pk: 1, bag: BAG0 });
 const clone = (o) => JSON.parse(JSON.stringify(o));
 const r2 = (v) => Math.round(v * 100) / 100;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -77,6 +79,7 @@ export function multsFor(tier, depth) { return { ...ONE(), ...(load().mults[key(
 function setMults(tier, depth, m) {
   const clean = {};
   for (const { k } of KNOB_ROWS) clean[k] = Math.min(TRIAL.max, Math.max(TRIAL.min, r2(+m[k] || 1)));
+  clean.bag = Math.min(64, Math.max(4, Math.round(+m.bag || BAG0)));
   load().mults[key(tier, depth)] = clean; persist();
   if (T && T.tier === tier && T.depth === depth) engage();
   return clean;
@@ -207,8 +210,9 @@ function pauseRows(on) {
 }
 function engage() {
   pauseRows(!!T);
-  if (!T) { TM.on = false; TM.tag = null; return; }
+  if (!T) { TM.on = false; TM.tag = null; PLAYER.bagSize = BAG0; return; }
   TM.on = true; TM.m = multsFor(T.tier, T.depth);
+  PLAYER.bagSize = TM.m.bag; // bag size: live (the HUD ring and inventory read it every time)
   TM.tag = { depth: T.depth, tier: DIFFICULTIES[T.tier].name, set: T.setLabel, mults: { ...TM.m } };
   badge();
 }
@@ -337,7 +341,7 @@ export function tuningTable() {
   for (const [k, m] of Object.entries(load().mults)) {
     const [tier, depth] = k.split(':').map(Number);
     const name = DIFFICULTIES[tier]?.name || tier;
-    (out[name] ||= {})[depth] = { normal: { dmg: m.nd, life: m.nh }, elite: { dmg: m.ed, life: m.eh } };
+    (out[name] ||= {})[depth] = { normal: { dmg: m.nd, life: m.nh }, elite: { dmg: m.ed, life: m.eh }, pack: m.pk ?? 1, bag: m.bag ?? BAG0 };
   }
   return out;
 }
@@ -383,10 +387,14 @@ export function handleTrialInput() {
 
 function knobRows(tier, depth, live) {
   const m = multsFor(tier, depth);
-  return `<table class="tknobs">${KNOB_ROWS.map(({ k, label }) => `<tr><td>${label}</td>
+  return `<table class="tknobs">${KNOB_ROWS.map(({ k, label, note }) => `<tr><td>${label}${note ? `<br><small class="muted">${note}</small>` : ''}</td>
     <td><button data-act="mul" data-k="${k}" data-d="-0.1">−10</button><button data-act="mul" data-k="${k}" data-d="-0.05">−5</button></td>
     <td class="tv"><input data-k="${k}" class="tmul" value="${m[k].toFixed(2)}" size="4"><small>${pctTxt(m[k])}</small></td>
-    <td><button data-act="mul" data-k="${k}" data-d="0.05">+5</button><button data-act="mul" data-k="${k}" data-d="0.1">+10</button><button data-act="mul" data-k="${k}" data-d="0.25">+25</button></td></tr>`).join('')}</table>
+    <td><button data-act="mul" data-k="${k}" data-d="0.05">+5</button><button data-act="mul" data-k="${k}" data-d="0.1">+10</button><button data-act="mul" data-k="${k}" data-d="0.25">+25</button></td></tr>`).join('')}
+    <tr><td>Bag size · places for gear<br><small class="muted">applies at once (shipped: ${BAG0})</small></td>
+    <td><button data-act="bag" data-d="-4">−4</button><button data-act="bag" data-d="-1">−1</button></td>
+    <td class="tv"><input data-k="bag" class="tmul" value="${m.bag}" size="4"><small>${m.bag === BAG0 ? 'as shipped' : `${m.bag > BAG0 ? '+' : ''}${m.bag - BAG0}`}</small></td>
+    <td><button data-act="bag" data-d="1">+1</button><button data-act="bag" data-d="4">+4</button></td></tr></table>
     <div class="tbar"><button data-act="reset">All ×1</button>${depth > 1 ? `<button data-act="copyprev">Copy depth ${depth - 1}</button>` : ''}
     <small class="muted">${live ? 'Applies now: damage at once, every living foe\'s life is rescaled.' : 'Kept for this depth and difficulty.'}</small></div>`;
 }
@@ -404,9 +412,9 @@ function tableHtml(tier) {
   const rows = [];
   for (let d = 1; d <= MAX_LEVEL; d++) {
     const m = multsFor(tier, d), n = load().results.filter((r) => r.tierI === tier && r.depth === d).length;
-    rows.push(`<tr class="${d === load().setup.depth ? 'cur' : ''}" data-act="depth" data-d="${d}"><td>${d}</td><td>${mulTxt(m.nd)}</td><td>${mulTxt(m.nh)}</td><td>${mulTxt(m.ed)}</td><td>${mulTxt(m.eh)}</td><td>${n || ''}</td></tr>`);
+    rows.push(`<tr class="${d === load().setup.depth ? 'cur' : ''}" data-act="depth" data-d="${d}"><td>${d}</td><td>${mulTxt(m.nd)}</td><td>${mulTxt(m.nh)}</td><td>${mulTxt(m.ed)}</td><td>${mulTxt(m.eh)}</td><td>${mulTxt(m.pk)}</td><td>${m.bag}</td><td>${n || ''}</td></tr>`);
   }
-  return `<table class="ttab"><tr><th>Depth</th><th>Foe dmg</th><th>Foe life</th><th>Elite dmg</th><th>Elite life</th><th>Trials</th></tr>${rows.join('')}</table>
+  return `<table class="ttab"><tr><th>Depth</th><th>Foe dmg</th><th>Foe life</th><th>Elite dmg</th><th>Elite life</th><th>Pack</th><th>Bag</th><th>Trials</th></tr>${rows.join('')}</table>
     <div class="tbar"><button data-act="export">Copy table (JSON)</button><button data-act="push">Save table for Claude</button></div>`;
 }
 function sheetHtml(ch) {
@@ -510,6 +518,10 @@ function act(a, el) {
       const tt = ui.view === 'setup' ? s : T; if (!tt) return;
       const m = multsFor(tt.tier, tt.depth); m[d.k] = r2(m[d.k] + +d.d); setMults(tt.tier, tt.depth, m); break;
     }
+    case 'bag': {
+      const tt = ui.view === 'setup' ? s : T; if (!tt) return;
+      const m = multsFor(tt.tier, tt.depth); m.bag += +d.d; setMults(tt.tier, tt.depth, m); break;
+    }
     case 'reset': { const tt = ui.view === 'setup' ? s : T; if (tt) setMults(tt.tier, tt.depth, ONE()); break; }
     case 'copyprev': { const tt = ui.view === 'setup' ? s : T; if (tt) setMults(tt.tier, tt.depth, multsFor(tt.tier, tt.depth - 1)); break; }
     case 'saveset': {
@@ -526,7 +538,7 @@ function act(a, el) {
     case 'replay': replay(false); sfx('confirm'); return;
     case 'replaynew': replay(true); sfx('confirm'); return;
     case 'giveup': finish('given up'); return;
-    case 'next': if (T) { T.ended = null; closeUi(); G.mode = 'play'; host.descend(); } return;
+    case 'next': if (T) { T.ended = null; closeUi(); G.mode = 'play'; TM.m = multsFor(T.tier, T.depth + 1); host.descend(); } return;
     case 'nextdefault': if (T) { const n = { path: T.path, hero: T.hero, tier: T.tier, depth: T.depth + 1, set: 'default' }; Object.assign(s, { ...n }); persist(); begin(n); } return;
     case 'fromsnap': {
       const p = G.player, snap = p && load().snaps[`${p.path}:${RUN.tier}:${G.level}`]; if (!snap) return;
