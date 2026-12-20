@@ -48,8 +48,8 @@ function sockets() {
   return out;
 }
 // what a gem does in a given slot: weapon, armor or spellbook
-// quiver gems work like bow gems, shield gems like armor gems
-const sockKind = (slot) => (slot === 'armor' || G.player.eq[slot]?.kind === 'shield' ? 'a' : G.player.eq[slot]?.kind === 'tome' ? 'b' : 'w');
+// quiver gems work like bow gems; shield gems like armor gems, except amethyst (crit damage there, ADR 0060)
+const sockKind = (slot) => (slot === 'armor' ? 'a' : G.player.eq[slot]?.kind === 'shield' ? 's' : G.player.eq[slot]?.kind === 'tome' ? 'b' : 'w');
 const gemText = (g, slot) => gemEffect(g, sockKind(slot));
 // does any colour of this gem do something for the hero's path in this socket kind?
 const gemUsefulIn = (g, k) => gemParts(g).some(([c]) => gemUseful(G.player.path, c, k));
@@ -361,6 +361,7 @@ export function renderInventory() {
     <div class="wide lvlrow"><span>Level ${p.lvl}${p.lvl >= MAX_CHAR_LEVEL ? ' (max)' : ''}</span><b>${p.lvl >= MAX_CHAR_LEVEL ? `${p.xp} XP` : `${p.xp} / ${XP_NEXT(p)} XP`}</b></div>
     <div><span>Life</span><b>${s.maxHp}</b></div><div><span>Mana</span><b>${s.maxMana}</b></div><div><span>Armor</span><b>${s.armor} <small>${dr}%</small></b></div>
     <div><span>${mainName}</span><b>${Math.round(hit)} <small>${Math.round(hit * weaponSpeed('main') / (e.main.kind === 'wand' ? PLAYER.boltCd : isRanged(e.main.kind) ? PLAYER.bowCd : PLAYER.swordTime))}/s</small></b></div>${offCell}${p.path === 'magic' ? `<div><span>Burst</span><b>${Math.round(spellDamage())}</b></div>` : p.path === 'sword' ? `<div><span>Charge</span><b>${Math.round(weaponDamage('main') * PLAYER.charge.dmg)}</b></div>` : ''}
+    <div class="wide crit"><span>Critical hit</span><b>${+(Math.min(1, s.critChance) * 100).toFixed(1)}% <small>× ${+s.critMul.toFixed(2)} damage</small></b></div>
     <div class="wide res ${s.resonant ? 'on' : ''}"><span>Resonance of ${esc(PATHS[p.path].name)}</span><b>${s.resonance}/3${s.resonant ? ' — active' : ''}</b></div>`;
 
   ensureFocus();
@@ -492,7 +493,9 @@ function describe(it, equipped) {
     // effects the path never uses are greyed out (they still work, they just aren't worth a socket)
     const eff = (k) => (gemUsefulIn(it, k) ? `<b>${gemEffect(it, k)}</b>` : `<span class="muted">${gemEffect(it, k)} (no use to you)</span>`);
     L.push(`In a ${p.path === 'magic' ? 'wand' : p.path === 'bow' ? 'bow or quiver' : 'weapon'}: ${eff('w')}`);
-    L.push(`In armor${p.path === 'sword' ? ' or a shield' : ''}: ${eff('a')}`);
+    const shieldSame = gemEffect(it, 's') === gemEffect(it, 'a');
+    L.push(`In armor${p.path === 'sword' && shieldSame ? ' or a shield' : ''}: ${eff('a')}`);
+    if (p.path === 'sword' && !shieldSame) L.push(`In a shield: ${eff('s')}`);
     if (p.path === 'magic') L.push(`In a spellbook: ${eff('b')}`);
     if (!equipped) { const dl = deltaLine(it); if (dl.text) L.push(`<span class="${dl.cls}">${esc(dl.text)}</span>`); }
     if (!equipped) L.push(...socketCompareLines(it));

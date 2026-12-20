@@ -29,6 +29,8 @@ export const SOCKET_GROUPS = [
   { id: 'armor', label: 'Armor', n: 3 },
 ];
 const pathTune = (path) => (path === 'sword' ? PLAYER.blade : path === 'bow' ? PLAYER.hunter : PLAYER.mystic);
+// what crits add to damage on average (ADR 0060); a chance above 100 % can't crit more than every hit
+export const critAvg = (s) => 1 + Math.min(1, s.critChance || 0) * ((s.critMul || 1) - 1);
 const r1 = (v) => Math.round(v * 10) / 10;
 const r2 = (v) => Math.round(v * 100) / 100;
 
@@ -59,9 +61,9 @@ function withHero(ch, fn) {
 // `tgt`: what the target takes from physical and mythic damage ({ phys: 1 - resPhys, myth }, 1 and 1 = neutral)
 function kitOf(p, tgt) {
   const s = p.stats, power = pathTune(p.path).power;
-  // a weapon hit: physical (wand bolts: mythic) + the mythic share from amethysts, against the target's resistances
-  // an elite or boss target takes the amethyst bonus (ADR 0052) from every hit and spell
-  const eb = tgt.elite ? 1 + (s.eliteDmg || 0) : 1;
+  // a weapon hit: physical (wand bolts: mythic) + the mythic share, against the target's resistances
+  // critical hits (ADR 0060) as their average: every hit and spell gains chance x (multiplier - 1)
+  const eb = critAvg(s);
   const myth = eb * (p.path === 'magic' ? tgt.myth * (1 + (s.mythic.main || 0)) : tgt.phys + (s.mythic.main || 0) * tgt.myth);
   const W = weaponDamage('main') * power;
   const out = { basic: null, skills: [], alpha: 0, alphaName: '', notes: [] };
@@ -135,7 +137,6 @@ function rotation(p, kit) {
 // the whole sheet of a character spec
 // targets to measure against: neutral, or one of the foe types with its resistances (ENEMIES resPhys / myth)
 export const SIM_TARGETS = { neutral: { name: 'Neutral target', phys: 1, myth: 1 },
-  elite: { name: 'Elite or boss (neutral)', phys: 1, myth: 1, elite: true },
   ...Object.fromEntries(Object.entries(ENEMIES).map(([k, e]) => [k, { name: k[0].toUpperCase() + k.slice(1), phys: 1 - (e.resPhys || 0), myth: e.myth ?? 1 }])) };
 // the whole sheet of a character spec; o.target: a SIM_TARGETS key
 export function gearSheet(ch, o = {}) {
@@ -148,7 +149,9 @@ export function gearSheet(ch, o = {}) {
     return {
       path: p.path, pathName: PATHS[p.path].name, lvl: p.lvl,
       dps: r1(rot.dps), basicDps: r1(kit.basic.dps), basic: { ...kit.basic, dps: r1(kit.basic.dps), hit: r1(kit.basic.hit), hitsPerSec: r2(kit.basic.hitsPerSec) },
-      alpha: r1(kit.alpha), alphaName: kit.alphaName,
+      // alpha strike without and with a crit (kit numbers carry the crit average, taken out again here)
+      alpha: r1(kit.alpha / critAvg(s)), critAlpha: r1(kit.alpha / critAvg(s) * s.critMul), alphaName: kit.alphaName,
+      critChance: r2(Math.min(1, s.critChance)), critMul: r2(s.critMul), critAvg: r2(critAvg(s)),
       skills: kit.skills.map((k) => {
         const part = rot.parts.find((x) => x.id === k.id);
         return { id: k.id, name: k.name, hit: r1(k.dmg), pack: k.pack ? r1(k.pack) : undefined, cd: r2(k.cd), cost: k.cost, perMin: r1(part.perMin), dps: r1(part.dps), onCd: part.onCd, skip: part.skip };
@@ -161,7 +164,7 @@ export function gearSheet(ch, o = {}) {
       speed: r2(s.speed), dodgeCd: r2(s.dodgeCd),
       mul: { weapon: r2(s.mul.main), magic: r2(s.mul.magic) }, atkSpd: r2(s.atkSpd.main), mythic: r2(s.mythic.main || 0),
       lifesteal: r2(s.lifesteal.main || 0), spellSteal: r2(s.lifesteal.spell || 0), spellArea: r2(s.spellArea), costMul: r2(s.costMul),
-      eliteDmg: r2(s.eliteDmg || 0), resonance: s.resonance, power: pathTune(p.path).power, target: tgt.name, notes: kit.notes,
+      resonance: s.resonance, power: pathTune(p.path).power, target: tgt.name, notes: kit.notes,
     };
   });
 }

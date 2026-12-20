@@ -276,7 +276,8 @@ export const MAX_GEM_TIER = 6;
 export const MAX_ALTAR_TIER = 4;
 // best gem tier the dungeon itself can drop at a depth
 export const dropTierFor = (L) => biomeTier(L) + 1;
-// What a gem colour gives per slot kind ('w' weapon, 'a' armor, 'b' spellbook), as structured stats so the
+// What a gem colour gives per slot kind ('w' weapon or quiver, 'a' armor, 'b' spellbook, 's' shield), as structured
+// stats so the
 // inventory can add them up and compare two gems stat by stat. `GEMS[c].w(t)` etc. still return the effect text.
 // GEM_STATS: label, unit, d = decimals, fixed = always show the decimals, inv = shown with a minus (a reduction
 // that helps), plain = no sign in the effect text.
@@ -285,7 +286,8 @@ export const GEM_STATS = {
   manaHit:   { label: 'mana on hit', unit: '', d: 1 },
   lsteal:    { label: 'life steal', unit: '%', d: 1, plain: true },
   aspd:      { label: 'attack speed', unit: '%', d: 1 },
-  eliteDmg:  { label: 'damage to elites and bosses', unit: '%', d: 1 },
+  critDmg:   { label: 'critical hit damage', unit: '%', d: 1 },
+  critChance: { label: 'critical hit chance', unit: '%', d: 1 },
   life:      { label: 'max life', unit: '', d: 0 },
   mana:      { label: 'max mana', unit: '', d: 0 },
   regen:     { label: 'life per second', unit: '', d: 1, fixed: true },
@@ -308,9 +310,12 @@ export function statDelta(id, d) {
   return { text: `${shown > 0 ? '+' : shown < 0 ? '-' : '±'}${numText(st, r)}${st.unit} ${st.label}`, sign };
 }
 // exported so the Balancing Lab can tune a gem's numbers (js/tuning.js); computeStats reads them from here.
-// ADR 0052 (Chris, 2026-12-20): amethyst in a weapon is the boss hunter's gem (more damage to elites and bosses,
-// nothing against packs, so ruby stays the clear-speed pick); topaz in armor was split: the dodge roll was cut
-// hard, move speed only gently. Both armor stats add up over all sockets (no compounding): rollRec shortens the
+// A colour without its own `s` (shield) works there as in armor ('a').
+// ADR 0060 (Chris, 2026-12-20): amethyst is the critical hit gem. In anything on the weapon side (weapon, quiver,
+// shield, spellbook) it raises the crit multiplier (`critDmg`, % added to PLAYER.crit.mul), in body armor the crit
+// chance (`critChance`, percentage points added to PLAYER.crit.chance). One alone does little; both together make
+// the build. It replaced ADR 0052's damage-vs-elites bonus, so no gem works against only some foes any more.
+// ADR 0052: topaz in armor was split: the dodge roll was cut hard, move speed only gently. Both armor stats add up over all sockets (no compounding): rollRec shortens the
 // roll cooldown to cd / (1 + sum), move adds to speed.
 export const GEM_SPEC = {
   ruby:     { name: 'Ruby', css: '#ff3a52', hex: 0xff3a52,
@@ -320,10 +325,13 @@ export const GEM_SPEC = {
   topaz:    { name: 'Topaz', css: '#ffc23a', hex: 0xffc23a,
     w: { aspd: 8 }, a: { rollRec: 4.5, move: 3.5 }, b: { manaRegen: 1 } },
   amethyst: { name: 'Amethyst', css: '#c35cff', hex: 0xc35cff,
-    w: { eliteDmg: 8 }, a: { sdmg: 10 }, b: { area: 12 } },
+    w: { critDmg: 20 }, a: { critChance: 2 }, b: { critDmg: 20 }, s: { critDmg: 20 } },
   sapphire: { name: 'Sapphire', css: '#3a8cff', hex: 0x3a8cff,
     w: { manaHit: 2 }, a: { mana: 15 }, b: { manaCost: 6 } },
 };
+// socket kinds, and what one colour gives in one of them (a shield falls back to armor)
+export const GEM_KINDS = ['w', 'a', 'b', 's'];
+export const gemSpec = (c, k) => GEM_SPEC[c][k] ?? (k === 's' ? GEM_SPEC[c].a : {});
 // GEMS[c].stats[k](t) -> { statId: value }; GEMS[c][k](t) -> effect text
 // gem colours in pouch order (the fixed rows of the gem pouch; Chris 2026-12-20: red, green, yellow, violet, blue)
 export const GEM_COLOURS = Object.keys(GEM_SPEC);
@@ -331,8 +339,8 @@ export const GEM_COLOURS = Object.keys(GEM_SPEC);
 // never Sapphire-Ruby (Chris 2026-12-20, ADR 0050). Returns the two colours in that order.
 export const pairOrder = (a, b) => (GEM_COLOURS.indexOf(a) <= GEM_COLOURS.indexOf(b) ? [a, b] : [b, a]);
 export const GEMS = Object.fromEntries(Object.entries(GEM_SPEC).map(([c, g]) => {
-  const stats = Object.fromEntries(['w', 'a', 'b'].map((k) => [k, (t) => Object.fromEntries(Object.entries(g[k]).map(([id, per]) => [id, per * t]))]));
-  const text = Object.fromEntries(['w', 'a', 'b'].map((k) => [k, (t) => Object.entries(stats[k](t)).map(([id, v]) => statText(id, v)).join(', ')]));
+  const stats = Object.fromEntries(GEM_KINDS.map((k) => [k, (t) => Object.fromEntries(Object.entries(gemSpec(c, k)).map(([id, per]) => [id, per * t]))]));
+  const text = Object.fromEntries(GEM_KINDS.map((k) => [k, (t) => Object.entries(stats[k](t)).map(([id, v]) => statText(id, v)).join(', ')]));
   return [c, { name: g.name, css: g.css, hex: g.hex, stats, ...text }];
 }));
 
@@ -377,20 +385,20 @@ export const gemParts = (gm) => (gm.gem2
   : [[gm.gem, gemPower(gm)]]);
 // one number to compare gems by: total power over its colours
 export const gemScore = (gm) => (gm ? gemParts(gm).reduce((s, [, t]) => s + t, 0) : 0);
-// effect text of a gem in a slot kind: 'w' weapon, 'a' armor, 'b' spellbook
+// effect text of a gem in a slot kind: 'w' weapon, 'a' armor, 'b' spellbook, 's' shield
 export const gemEffect = (gm, k) => gemParts(gm).map(([c, t]) => GEMS[c][k](t)).join(', ');
 // Gem effects a path never uses (Chris, 2026-12-19): Blade and Hunter don't need mana and cast no spells, the
-// Mystic's wand bolts ignore weapon damage. Keyed by socket kind: 'w' weapon (and quiver), 'a' armor (and
-// shield), 'b' spellbook. Such a gem still works in the socket, it just doesn't count as an upgrade.
+// Mystic's wand bolts ignore weapon damage. Keyed by socket kind: 'w' weapon (and quiver), 'a' armor, 's' shield,
+// 'b' spellbook. Such a gem still works in the socket, it just doesn't count as an upgrade.
 export const DEAD_GEMS = {
-  sword: { w: ['sapphire'], a: ['sapphire', 'amethyst'] },
-  bow: { w: ['sapphire'], a: ['sapphire', 'amethyst'] },
+  sword: { w: ['sapphire'], a: ['sapphire'], s: ['sapphire'] },
+  bow: { w: ['sapphire'], a: ['sapphire'] },
   magic: { w: ['ruby'] },
 };
 export const gemUseful = (path, colour, k) => !DEAD_GEMS[path]?.[k]?.includes(colour);
 // a gem's power in one socket kind, counting only the colours the path can use there
 // a stat (GEM_STATS id) the path never uses in that socket kind: every colour giving it there is dead
-export const deadStat = (path, k, id) => Object.entries(GEM_SPEC).every(([c, g]) => !(id in g[k]) || !gemUseful(path, c, k));
+export const deadStat = (path, k, id) => GEM_COLOURS.every((c) => !(id in gemSpec(c, k)) || !gemUseful(path, c, k));
 export const gemValue = (gm, path, k) => (gm ? gemParts(gm).reduce((s, [c, t]) => s + (gemUseful(path, c, k) ? t : 0), 0) : 0);
 
 // Identical gems stack in the bag (Chris, 2026-12-19): same colour(s) and tier share one stack, `n` counts them.
@@ -575,6 +583,9 @@ export const PLAYER = {
   novaCost: 18, novaCd: 1.4, novaRadius: 3.2, novaMul: 0.7,
   spellCost: 22, spellBase: 22, spellRadius: 2.3, spellSpeed: 13, spellCd: 0.55, offPathSpell: 0.55,
   healCost: 28, healFrac: 0.35,
+  // critical hits (Chris, 2026-12-20, ADR 0060): every hero hit and spell rolls `chance` (a natural 20 on a d20) to
+  // deal `mul` x damage. Amethyst raises both: in armor the chance, on the weapon side the multiplier.
+  crit: { chance: 0.05, mul: 1.15 },
   // life steal (Emerald) as leech, after Path of Exile (Chris, 2026-12-20, ADR 0046): a hit does not heal at once.
   // What it steals goes into a pool that flows into life at no more than `rate` of max life per second; the pool
   // holds at most `pool` of max life and empties the moment life is full, so leech never banks healing and a big

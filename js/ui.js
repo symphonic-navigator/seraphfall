@@ -22,17 +22,68 @@ export function dmgNum(pos, text, color, big = false, tag = '') {
   nums.push({ el, x: pos.x + (Math.random() - 0.5) * 0.6, y: 1.8, z: pos.z + (Math.random() - 0.5) * 0.6, t: 0 });
   if (nums.length > 60) { const n = nums.shift(); n.el.remove(); }
 }
+// A critical hit (ADR 0060): an extra-big golden number that pops in, shoots up, slows, swells and bursts into
+// sparks. Timings in CRIT_NUM; the shards are plain DOM stars flying out in screen space.
+export const CRIT_NUM = { life: 0.95, burst: 0.68, rise: 4.4, shards: 10, shardLife: 0.42, shardDist: 70 };
+export function critNum(pos, dmg, color, lethal = false) {
+  const el = document.createElement('div');
+  el.className = 'num crit' + (lethal ? ' critkill' : '');
+  el.textContent = `${dmg}!`;
+  el.style.color = color;
+  $('nums').appendChild(el);
+  nums.push({ el, x: pos.x + (Math.random() - 0.5) * 0.3, y: 2.0, z: pos.z + (Math.random() - 0.5) * 0.3, t: 0, crit: true, color, burst: false, sx: 0, sy: 0 });
+  if (nums.length > 60) { const n = nums.shift(); n.el.remove(); }
+}
+const shards = [];
+function burstShards(n) {
+  const C = CRIT_NUM;
+  for (let i = 0; i < C.shards; i++) {
+    const el = document.createElement('div');
+    el.className = 'critshard';
+    el.textContent = i % 3 ? '✦' : '✧';
+    el.style.color = i % 2 ? n.color : '#fff6d0';
+    $('nums').appendChild(el);
+    const a = (i / C.shards) * Math.PI * 2 + Math.random() * 0.5, d = C.shardDist * (0.7 + Math.random() * 0.6);
+    shards.push({ el, x: n.sx, y: n.sy, dx: Math.cos(a) * d, dy: Math.sin(a) * d - 12, t: 0, spin: (Math.random() - 0.5) * 540 });
+  }
+}
 export function updateNums(dt) {
   const w = innerWidth, h = innerHeight;
   for (let i = nums.length - 1; i >= 0; i--) {
-    const n = nums[i]; n.t += dt; n.y += dt * 1.4;
+    const n = nums[i]; n.t += dt;
+    if (n.crit) {
+      const C = CRIT_NUM, life = n.t / C.life;
+      if (n.t > C.life) { n.el.remove(); nums.splice(i, 1); continue; }
+      // fast launch that eases off, like a thrown coin
+      n.y += dt * C.rise * Math.max(0.15, 1 - n.t / C.burst);
+      V.set(n.x, n.y, n.z).project(G.camera);
+      n.sx = (V.x * 0.5 + 0.5) * w; n.sy = (-V.y * 0.5 + 0.5) * h;
+      let sc, op = 1, blur = 0;
+      if (n.t < 0.12) sc = 2.4 - n.t / 0.12 * 1.2; // slam in big
+      else if (n.t < C.burst) sc = 1.2 + Math.sin((n.t - 0.12) * 18) * 0.05 * (1 - life) + (n.t - 0.12) * 0.25; // throb and swell
+      else { const k = (n.t - C.burst) / (C.life - C.burst); sc = 1.35 + k * 1.4; op = 1 - k; blur = k * 6; } // burst
+      if (n.t >= C.burst && !n.burst) { n.burst = true; burstShards(n); }
+      n.el.style.transform = `translate(${n.sx}px, ${n.sy}px) translate(-50%,-50%) scale(${sc})`;
+      n.el.style.opacity = op;
+      n.el.style.filter = blur ? `blur(${blur}px) brightness(${1 + blur * 0.3})` : '';
+      continue;
+    }
+    n.y += dt * 1.4;
     if (n.t > 0.9) { n.el.remove(); nums.splice(i, 1); continue; }
     V.set(n.x, n.y, n.z).project(G.camera);
     n.el.style.transform = `translate(${(V.x * 0.5 + 0.5) * w}px, ${(-V.y * 0.5 + 0.5) * h}px) translate(-50%,-50%) scale(${n.t < 0.1 ? 1.4 - n.t * 4 : 1})`;
     n.el.style.opacity = n.t > 0.6 ? (0.9 - n.t) / 0.3 : 1;
   }
+  for (let i = shards.length - 1; i >= 0; i--) {
+    const s = shards[i]; s.t += dt;
+    const k = s.t / CRIT_NUM.shardLife;
+    if (k >= 1) { s.el.remove(); shards.splice(i, 1); continue; }
+    const e = 1 - (1 - k) * (1 - k); // ease out
+    s.el.style.transform = `translate(${s.x + s.dx * e}px, ${s.y + s.dy * e + 40 * k * k}px) translate(-50%,-50%) rotate(${s.spin * k}deg) scale(${1.3 - k * 0.8})`;
+    s.el.style.opacity = 1 - k * k;
+  }
 }
-export function clearNums() { for (const n of nums) n.el.remove(); nums.length = 0; }
+export function clearNums() { for (const n of [...nums, ...shards]) n.el.remove(); nums.length = 0; shards.length = 0; }
 
 // ---------------------------------------------------------------- toasts
 export function toast(msg, kind = '') {
