@@ -10,6 +10,7 @@ import { SAVE, listSlots, latestSlot, firstEmptySlot, clearSave } from './save.j
 import { DIFFICULTIES, MAX_LEVEL, heroName, PATHS } from './data.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
+import { DEV } from './dev.js';
 import { show, fmtTime, glyph } from './ui.js';
 import { G } from './state.js';
 
@@ -68,7 +69,7 @@ export function openTitle() {
   }
   title.opts.push({ label: 'New hero', sub: '', run: newHero });
   title.opts.push({ label: 'Save slots', sub: `${listSlots().filter((x) => x.s).length} of ${SAVE.slots} in use`, run: () => openSlots() });
-  if (cb.lab) title.opts.push({ label: 'Balancing Lab', sub: 'Set up a fight, play it or let the bot, read the combat log', run: () => { show('title', false); cb.lab(); } });
+  if (cb.lab && DEV) title.opts.push({ label: 'Balancing Lab', sub: 'Set up a fight, play it or let the bot, read the combat log', run: () => { show('title', false); cb.lab(); } });
   title.i = 0;
   G.mode = 'title'; show('title'); renderTitle();
 }

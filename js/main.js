@@ -39,6 +39,7 @@ import { initSlots, openTitle, handleTitleInput, handleSlotsInput } from './slot
 import { initLab, openLab, labTick, showRunExperiment } from './labui.js';
 import { setRunExperiment, runExperiment, experimentSummary } from './tuning.js';
 import { listLib, getLib } from './lab.js';
+import { DEV } from './dev.js';
 import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioState, VOL, setVol, MUSIC_TRACKS, currentTrack, trackPos, nearSeam } from './audio.js';
 import {
   updateHud, updateNums, clearNums, toast, showBanner, setLevelLabel, updateGlyphs, updateMinimap,
@@ -708,8 +709,8 @@ function loop(now) {
     case 'inv': handleInventoryInput(); break;
     case 'levelup': handleLevelUp(); break;
     case 'pause':
-      if (In.nav.up) { pauseSel.i = (pauseSel.i + 7) % 8; disarmAbandon(); renderPause(); sfx('menu'); }
-      if (In.nav.down) { pauseSel.i = (pauseSel.i + 1) % 8; disarmAbandon(); renderPause(); sfx('menu'); }
+      if (In.nav.up) { pauseStep(-1); disarmAbandon(); renderPause(); sfx('menu'); }
+      if (In.nav.down) { pauseStep(1); disarmAbandon(); renderPause(); sfx('menu'); }
       if ((In.nav.left || In.nav.right) && pauseSel.i === 3) { cycleShakePref(); renderVolumes(); sfx('menu'); }
       if ((In.nav.left || In.nav.right) && (pauseSel.i === 1 || pauseSel.i === 2)) {
         const k = pauseSel.i === 1 ? 'music' : 'sfx';
@@ -756,6 +757,8 @@ function renderVolumes() {
   $('volSfx').innerHTML = `Effects ◀ ${bar(VOL.sfx)} ▶`;
   $('optShake').textContent = `Screen shake ◀ ${PREFS.shake >= 1 ? 'Full' : PREFS.shake > 0 ? 'Half' : 'Off'} ▶`;
 }
+// row 5 (debug menu) exists only in dev mode (dev.js, ADR 0041); the cursor steps over it otherwise
+function pauseStep(d) { do pauseSel.i = (pauseSel.i + d + 8) % 8; while (pauseSel.i === 5 && !DEV); }
 function disarmAbandon() { const el = document.querySelectorAll('#pause .opt')[7]; if (el?.dataset.armed) { delete el.dataset.armed; el.textContent = 'Abandon run'; } }
 function pauseConfirm() {
   if (pauseSel.i !== 7) disarmAbandon();
@@ -967,6 +970,7 @@ function renderDebug() {
   $('debugList').querySelector('.sel')?.scrollIntoView({ block: 'nearest' }); // the list scrolls when it is taller than the screen
 }
 function openDebug() {
+  if (!DEV) return;
   if (!G.player || !G.map) return;
   dbg.depth = G.level; dbg.diff = RUN.tier; G.mode = 'debug'; show('debug'); renderDebug(); sfx('menu');
 }

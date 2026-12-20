@@ -95,9 +95,9 @@ The public site is deployed by `.github/workflows/pages.yml` on every push to `m
 | Inventory | View | I / Tab |
 | Pause | Menu | Esc |
 | Compendium (every rule of the game) | via Pause | via Pause |
-| Debug menu | via Pause | F2 |
-| FPS counter (frame times, draw calls, shadow lights) | via debug menu | F3 (or `?fps`) |
-| Shadows on/off (for comparing performance) | via debug menu | F4 |
+| Debug menu (dev mode only) | via Pause | F2 |
+| FPS counter (frame times, draw calls, shadow lights; dev mode only) | via debug menu | F3 (or `?fps`, which works for anyone) |
+| Shadows on/off (for comparing performance; dev mode only) | via debug menu | F4 |
 | Music volume | via Pause | `,` `.` |
 | Mute all sound (remembered in this browser) | speaker button on the title screen | `M` |
 
@@ -180,7 +180,8 @@ cd tools/balance && pnpm install && pnpm all   # writes out/report.md
 ## Balancing Lab
 
 The Lab sets up **one fight exactly** and lets you, or a bot, play it. Open it from the title screen
-(*Balancing Lab*), from the debug menu (`F2`, saves and leaves the run) or with `?lab` in the URL.
+(*Balancing Lab*, dev mode only), from the debug menu (`F2`, saves and leaves the run) or with `?lab` in the URL
+(works without dev mode, so `tools/lab` needs no flag).
 
 - **Character** (left): path, hero, level and level-up picks, starting life and mana, and the full gear with item
   level, roll and gems per slot (or *Typical gear for depth*, or a hero taken from a save slot).
@@ -229,6 +230,13 @@ node run.mjs --experiment "Mystic +20 % power" --compare --seeds 10   # with and
 ```
 
 ## Debugging
+
+**Dev mode** ([ADR 0041](docs/adr/0041-dev-mode-flag.md)): the debug menu (`F2` and its Pause entry), the
+*Balancing Lab* entry on the title screen and the `F3` / `F4` perf keys only appear in dev mode, so players
+aren't spoiled. Open the game once with `?dev=1` (for example `index.html?dev=1` or `/play/?dev=1` on the public
+site) and this browser remembers it; `?dev=0` switches it off again. It is not a secret, just out of the way.
+URL test switches (`?lab`, `?fps`, `?mods`, `?nosave`, `?fow`, `?torches`, `?tex`) and the console hooks
+(`window.__dbg`, `__lab`, `__save`, `__G`) work with or without it.
 
 `F2` opens the debug menu: a music player (◀ ▶ picks one of the seven tracks, Enter plays it from the start or stops it, a clock shows the position; closing the menu brings back the scene's music), restore life, god mode, gain 500 XP, jump to any depth, give key, spawn loot, give 500 magic dust, open a town portal, kill all enemies, reroll the depth's omens, set the town's time of day and weather (Enter on the weather row strikes lightning), reveal the map, drop a loot showcase (one plain, one notable and one glorious drop), give a legendary gem, fast-forward the bad-luck timer, switch the difficulty tier, count every elite as slain, wound the Archon to 1 life, a monster showcase (every rigged enemy around you, standing still), the Balancing Lab, its experimental builds, and *Experiment for this run* (◀ ▶ picks a saved experiment, Enter puts it in force for this run). In the console, `window.__dbg` (`god()`, `goto(n)`, `xp(n)`, `loot()`, `killRoom()`, `key()`, `tp(x, z)`, `town()`, `dust(n)`, `mods('volatile', 'darkness')`, `elite()` (named elite next to you), `skeleton()` (a rigged skeleton that attacks; `skeleton(true)` stands still for a look), `monster('hell', 'caster')` (any rigged monster by biome and archetype; a third argument `true` makes it stand still), `zoo()` (every rigged monster around you), `wraith()` (a wraith that glides right away), `sky('chain')` / `sky('wing')` (a giant shadow drifts through hell), `weather()` / `weather(0.5, 'storm')` (read or set the town's time of day and weather), `bolt()` (a lightning strike in town), `secrets()` and `branches()` (where they are), `drops()` for the loot showcase, `legendary(t)` for a legendary gem of tier t, `luck()` / `luck(seconds)` to read or set the bad-luck timer, `seam()` to jump the music to six seconds before its loop seam (`seam(n)` for n seconds), `crates(n)` for a ring of breakable crates and barrels, `props()` for a chest and one of every pickup around you, `arena()` to stand at the Archon's door, `down()` / `up()` to take the stairs, `toStairs('down' | 'up')` to stand next to them, `depths()` for the depths walked so far, `diff(i)` to set the tier, `thorough()` to count every elite as slain, `win()` for the win screen), `window.__save` (`now()`, `load()`, `clear()`) and `window.__G` (game state) are available.
 

@@ -1,5 +1,6 @@
 // Unified gamepad + keyboard input. Gamepad is the primary device.
 // Call poll() once per frame, then read `In`.
+import { DEV } from './dev.js';
 
 const keys = new Set();
 const keysPressed = new Set();
@@ -7,7 +8,7 @@ const keysPressed = new Set();
 const typing = (e) => !!e.target?.closest?.('input, textarea, select');
 addEventListener('keydown', (e) => {
   if (typing(e)) return;
-  if (['Tab', 'F2', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
+  if (['Tab', ...(DEV ? ['F2'] : []), 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
   if (!keys.has(e.code)) keysPressed.add(e.code);
   keys.add(e.code);
   In.lastDevice = 'kb';
@@ -84,7 +85,7 @@ export function poll(dt) {
   P.spell = padPressed.y || kp('KeyL');
   P.heal = padPressed.lb || kp('KeyH') || kp('KeyQ');
   P.inv = padPressed.back || kp('KeyI') || kp('Tab');
-  P.debug = kp('F2');
+  P.debug = DEV && kp('F2'); // dev mode only (dev.js, ADR 0041)
   P.volDown = kp('Comma') || kp('NumpadSubtract');
   P.volUp = kp('Period') || kp('NumpadAdd');
   P.mute = kp('KeyM');
