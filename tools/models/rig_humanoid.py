@@ -148,6 +148,21 @@ if cfg.get('smooth'):
     # "hard" capsules (a held weapon) are bound again after smoothing so they stay perfectly rigid
     for r in cfg.get('rigid', []):
         if r.get('hard'): bind_rigid(r)
+# optional cap: bones matching a pattern lose their weight on vertices farther than `radius` from the bone
+# (a hand weight that leaked onto the robe hem stretches a 0.7 m spike in the cast);
+# "strip_far": [{"bones": "DEF-(upper_arm|forearm|hand)", "radius": 0.16}]
+if cfg.get('strip_far'):
+    import re
+    for sf in cfg['strip_far']:
+        pat = re.compile(sf['bones']); n = 0
+        for g in body.vertex_groups:
+            if not pat.match(g.name) or g.name not in rig.data.bones: continue
+            bb = rig.data.bones[g.name]
+            a, b = rig.matrix_world @ bb.head_local, rig.matrix_world @ bb.tail_local
+            far = [v.index for v in body.data.vertices
+                   if any(x.group == g.index for x in v.groups) and seg_dist(v.co, a, b) > sf['radius']]
+            g.remove(far); n += len(far)
+        print('strip_far', sf['bones'], n, 'weights dropped')
 bpy.ops.object.vertex_group_limit_total(group_select_mode='ALL', limit=4)
 bpy.ops.object.vertex_group_normalize_all(group_select_mode='ALL', lock_active=False)
 # vertices the transfer missed (tiny loose bits) copy the weights of their nearest weighted neighbour;

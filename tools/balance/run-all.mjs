@@ -13,7 +13,7 @@ const jobs = [];
 let seed = 1;
 const add = (path, skill, extra = [], runs = RUNS, tag = '') => jobs.push(['--path', path, '--skill', skill, '--runs', String(runs), '--seed', String(seed++), ...extra, '--out', `${OUT}/${path}-${skill}${tag}.json`]);
 for (const path of ['sword', 'bow', 'magic']) {
-  for (const skill of ['novice', 'average', 'expert']) add(path, skill);
+  for (const skill of ['novice', 'average', 'expert', 'afk']) add(path, skill);
   add(path, 'average', ['--route', 'rush'], Math.round(RUNS / 2), '-rush');
   add(path, 'average', ['--loot', 'upgrades'], Math.round(RUNS / 2), '-uploot');
   add(path, 'average', ['--ascend'], Math.round(RUNS / 3), '-ascend');
