@@ -190,7 +190,7 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `js/lab.js`, `js/labui.js`, `js/combatlog.js` | The Balancing Lab: one exact, seeded fight (hero, arena, foes, elites, omens), the bot that plays it, the combat log, the editor and `window.__lab`; see `docs/adr/0035` |
 | `js/fightrec.js` | Dev-mode fight recorder: real fights, numbered, saved to the artifact database for Claude; see `docs/adr/0048` |
 | `js/tuning.js` | Experiments: every tunable number (`KNOBS`), putting an experiment in force and back (`useExperiment`), the run's experiment; see `docs/adr/0037` |
-| `tools/regress/` | Browser regression checks (`node tools/regress/<name>.mjs`): fuse cap, companions, levels, fight recorder, caster escape, gear sim, full-screen map |
+| `tools/regress/` | Browser regression checks (`node tools/regress/<name>.mjs`): fuse cap, companions, levels, stair gates, fight recorder, caster escape, gear sim, full-screen map |
 | `js/trial.js`, `js/trialmul.js` | Depth Trials: play one depth for real with a gear set, tune four foe multipliers per depth (damage and life of normal foes and of elites), replay from the same start; see `docs/adr/0059` |
 | `js/gearsim.js` | Gear simulator: a Lab character's DPS, alpha strike, effective life, sustain and mana worked out from the game's own numbers, and the gem study (every colour per socket, per path); see `docs/adr/0051` |
 | `tools/lab/` | Headless Lab runner: replays saved scenarios in Chromium and diffs them against baselines (`node run.mjs`), see its README |
