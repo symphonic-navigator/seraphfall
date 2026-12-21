@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { G } from './state.js';
 import {
   rand, randi, pick, clamp, ENEMIES, SKINS, SKIN_TUNE, rollEnemyType, enemyHpMul, enemyDmgMul, PLAYER, PATHS, GEMS,
-  GEM_SPEC, makeWeapon, makeArmor, makeJewel, rollLoot, scaleFor, ITEM_COLOR, biomeFor, foeBiomeFor, MAX_LEVEL, RUN, lootLevel, gemPower, gemParts,
+  GEM_SPEC, gemSpec, makeWeapon, makeArmor, makeJewel, rollLoot, scaleFor, ITEM_COLOR, biomeFor, foeBiomeFor, MAX_LEVEL, RUN, lootLevel, gemPower, gemParts,
   WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, archonLastWords, relicLevel, DIFFICULTIES, TRAP, bowSlot, isPassive, isRanged, threat, bagAdd, gearCount, SCALING,
 } from './data.js';
 import { moveCircle, walkable, passable, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, tileAt, W, H, T } from './dungeon.js';
@@ -18,7 +18,7 @@ import { In, stickToWorld } from './input.js';
 import { sfx, setTrack, duckMusic } from './audio.js';
 import { makeArchonModel, animateArchon, fallArchon, mendArchon } from './archon.js';
 import { getModel, getTinted } from './assets.js';
-import { dmgNum, toast, onInventoryChanged, showBanner } from './ui.js';
+import { dmgNum, critNum, toast, onInventoryChanged, showBanner } from './ui.js';
 import { hitCracksArc, hitCracksAt } from './branches.js';
 import { hitBreakablesArc, hitBreakablesAt, hitBreakablesShot } from './breakables.js';
 import { shotHits } from './screenhit.js';
@@ -67,7 +67,7 @@ export function createPlayer(path, hero = null) {
   return p;
 }
 
-// Every gem number comes from GEM_SPEC (data.js): w = in a weapon or quiver, a = in armor or the shield,
+// Every gem number comes from GEM_SPEC (data.js): w = in a weapon or quiver, a = in armor, s = in the shield (falls back to a),
 // b = in the spellbook. `ws` is the damage multiplier a weapon gem feeds.
 function gemStat(s, id, v, ws) {
   switch (id) {
@@ -75,7 +75,8 @@ function gemStat(s, id, v, ws) {
     case 'manaHit': s.manaOnHit[ws] += v; break;
     case 'lsteal': s.lifesteal[ws] += v / 100; break;
     case 'aspd': s.atkSpd[ws] += v / 100; break;
-    case 'eliteDmg': s.eliteDmg += v / 100; break;
+    case 'critDmg': s.critMul += v / 100; break;
+    case 'critChance': s.critChance += v / 100; break;
     case 'life': s.maxHp += Math.round(v); break;
     case 'mana': s.maxMana += Math.round(v); break;
     case 'regen': s.regen += v; break;
@@ -89,9 +90,9 @@ function gemStat(s, id, v, ws) {
   }
 }
 function socketGems(s, gems, k, ws) {
-  for (const gm of gems) for (const [c, t] of gm ? gemParts(gm) : []) for (const [id, per] of Object.entries(GEM_SPEC[c][k])) gemStat(s, id, per * t, ws);
+  for (const gm of gems) for (const [c, t] of gm ? gemParts(gm) : []) for (const [id, per] of Object.entries(gemSpec(c, k))) gemStat(s, id, per * t, ws);
 }
-// gems in body armor (and in the Blade's shield)
+// gems in body armor (the Blade's shield uses 's', which falls back to armor except for amethyst, ADR 0060)
 const armorGems = (s, gems) => socketGems(s, gems, 'a');
 // the path's own tuning block in PLAYER (power, vigor ...)
 const pathTune = (path) => (path === 'sword' ? PLAYER.blade : path === 'bow' ? PLAYER.hunter : PLAYER.mystic);
@@ -105,7 +106,8 @@ export function computeStats() {
     mul: { main: 1, off: 1, magic: 1 }, atkSpd: { main: 1, off: 1 },
     lifesteal: { main: 0, off: 0, spell: 0 }, manaOnHit: { main: 0, off: 0 }, mythic: { main: 0, off: 0 },
     resonance: 0, resonant: false, pierce: 0, spellCost: PLAYER.spellCost, healCost: PLAYER.healCost,
-    spellArea: 1, costMul: 1, eliteDmg: 0, rollRec: 0, moveGem: 0,
+    spellArea: 1, costMul: 1, rollRec: 0, moveGem: 0,
+    critChance: PLAYER.crit.chance, critMul: PLAYER.crit.mul,
   };
   if (p.path === 'sword') { const b = PLAYER.blade; s.mul.main += b.dmg; s.atkSpd.main += b.atkSpd; s.maxHp += b.life; }
   if (p.path === 'bow') { const h = PLAYER.hunter; s.mul.main += h.bowDmg; s.atkSpd.main += h.bowSpd; s.maxHp += h.life; s.pierce = 1; s.dodgeCd *= h.dodgeCd * (1 - h.roll) ** (pk.roll || 0); }
@@ -116,7 +118,7 @@ export function computeStats() {
   for (const w of ['main', 'off']) {
     const it = eq[w]; if (!it) continue;
     // the shield (Blade off hand): armor, and its gems work like gems in body armor
-    if (it.kind === 'shield') { s.armor += it.armor || 0; armorGems(s, it.gems); continue; }
+    if (it.kind === 'shield') { s.armor += it.armor || 0; socketGems(s, it.gems, 's'); continue; }
     if (it.kind === 'tome') {
       s.mul.magic += it.power / 100;
       socketGems(s, it.gems, 'b');
@@ -822,7 +824,7 @@ function hitEnemy(e, base, src, o = {}) {
   base *= buffMul();
   let dealt = damageEnemy(e, base, o.type || 'phys', o);
   const myth = base * s.mythic[src];
-  if (myth > 0) dealt += damageEnemy(e, myth, 'myth', { silent: true, noKb: true, skill: `${o.skill || src}+mythic` });
+  if (myth > 0) dealt += damageEnemy(e, myth, 'myth', { silent: true, noKb: true, crit: !!e.lastCrit, skill: `${o.skill || src}+mythic` });
   leech(e, dealt, s.lifesteal[src]);
   if (s.manaOnHit[src] > 0) p.mana = Math.min(s.maxMana, p.mana + s.manaOnHit[src]);
 }
@@ -1073,15 +1075,19 @@ export function damageEnemy(e, amount, type, o = {}) {
   // an elite held in the Hunter's trap is exposed (ADR 0045); trap.js sets and runs down e.exposedT
   const exposed = e.exposedT > 0;
   if (exposed) mult *= 1 + TRAP.eliteBonus;
-  // amethyst in the weapon (ADR 0052): more damage to elites and bosses from every hit and spell
-  if (!o.noMod && G.player?.stats?.eliteDmg && (e.isBoss || toughFoe(e))) mult *= 1 + G.player.stats.eliteDmg;
+  // critical hit (ADR 0060): every hero hit and spell rolls the crit chance; a share that rides along with a hit
+  // (the mythic part) passes the main hit's roll in o.crit, so one blow never crits half
+  const crit = !o.noMod && G.player?.stats ? (o.crit ?? Math.random() < G.player.stats.critChance) : false;
+  if (crit) mult *= G.player.stats.critMul;
   const dmg = Math.max(1, Math.round(amount * mult * rand(0.92, 1.08)));
   const lethal = e.hp - dmg <= 0;
   noteHit(e); escapeHit(e);
   e.overkill = lethal ? (dmg - Math.max(0, e.hp)) / (e.maxHp || 1) : 0;
   e.hp -= dmg; e.flash = 0.12;
-  if (CL.on) logHit(e, dmg, type, o, lethal);
-  if (!o.silent && exposed) { dmgNum(e.pos, `${dmg}`, '#9dffb0', true, lethal ? 'kill' : 'exposed'); exposedHitFx(e); }
+  e.lastCrit = crit;
+  if (CL.on) logHit(e, dmg, type, { ...o, crit }, lethal);
+  if (!o.silent && crit) { critNum(e.pos, dmg, type === 'myth' ? '#e7a6ff' : '#ffe14a', lethal); critHitFx(e); sfx('crit'); if (exposed) exposedHitFx(e); }
+  else if (!o.silent && exposed) { dmgNum(e.pos, `${dmg}`, '#9dffb0', true, lethal ? 'kill' : 'exposed'); exposedHitFx(e); }
   else if (!o.silent) dmgNum(e.pos, `${dmg}`, type === 'myth' ? '#d88aff' : '#fff2c8', dmg >= 40 || o.big, lethal && !e.isBoss ? 'kill' : mult < 0.7 ? 'resist' : mult > 1.2 ? 'weak' : '');
   else if (!o.quiet) dmgNum(e.pos, `${dmg}`, '#d88aff', false); // quiet: no number at all (lava burns)
   sfx(type === 'myth' ? 'hitMyth' : 'hit');
@@ -1089,7 +1095,7 @@ export function damageEnemy(e, amount, type, o = {}) {
   // a landed hit can break a red-telegraphed wind-up (ADR 0034); the myth share rides along silently, so it doesn't roll twice
   if (!o.silent && e.state === 'windup' && e.telegraph && !lethal && rollInterrupt(e)) interruptAttack(e);
   // sparks fly away from the attacker; big hits get a shock ring and a deeper squash (juice.js)
-  if (!o.silent) e.lastHeavy = impactFx(e, dmg, type, o.big);
+  if (!o.silent) e.lastHeavy = impactFx(e, dmg, type, o.big || crit);
   if (!o.noKb && o.kb && !e.isBoss && e.type !== 'brute') {
     const dx = e.pos.x - o.fromX, dz = e.pos.z - o.fromZ, l = Math.hypot(dx, dz) || 1;
     e.kbx += dx / l * o.kb; e.kbz += dz / l * o.kb;
@@ -1097,6 +1103,12 @@ export function damageEnemy(e, amount, type, o = {}) {
   if (!e.active && !e.isBoss) { alertEnemy(e, true, 0.15); if (e.room >= 0) activateRoom(e.room); }
   if (e.hp <= 0 && !(e.onLethal && e.onLethal())) killEnemy(e);
   return dmg;
+}
+
+// a critical hit (ADR 0060): a golden star burst on the foe, under the big number
+function critHitFx(e) {
+  spawnParticles(e.pos.x, 0.9, e.pos.z, 8, [0xffe14a, 0xff9a2a, 0xfff6d0], { tex: 'star', speed: 4.2, up: 2.8, life: 0.38 });
+  spawnParticles(e.pos.x, 0.9, e.pos.z, 1, 0xffd860, { tex: 'flare', speed: 0, up: 0, life: 0.2, size: 1.4 + (e.r || 0.5), spread: 0 });
 }
 
 // a hit on a trap-exposed elite: green-gold shards burst out of the jaws so the +damage reads at a glance
