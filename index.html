@@ -475,6 +475,23 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 #inv.pouch #gemGrid{max-height:none;overflow:visible}
 #inv.pouch #detail{flex:1 1 0;min-height:90px;overflow-y:auto;scrollbar-width:none}
 #inv.pouch #detail::-webkit-scrollbar{display:none}
+/* Chris, 2026-12-21: the pouch moves up beside the tabs (when the header has room there, inventory.js liftPouch)
+   and its cells get a little smaller, so the per-socket comparison below has room */
+#inv.pouch.lift .bagcol{margin-top:var(--lift,0px);height:min(calc(100vh - 140px - var(--lift,0px)),calc(780px - var(--lift,0px)))}
+#inv.pouch #gemGrid{gap:4px;grid-template-columns:minmax(84px,max-content) repeat(var(--tiers,4),44px)}
+#inv.pouch #gemGrid .cell{width:44px;height:44px;border-radius:10px}
+#inv.pouch #gemGrid .prow{padding:2px 8px}
+#inv.pouch #detail{margin-top:8px;padding:8px 12px}
+#inv.pouch #invHints{margin-top:8px;padding-top:7px;gap:6px 16px}
+/* what each tier of a colour / pair gives, for the tiers seen so far */
+#detail .tiertab{border-collapse:collapse;font-size:13.5px;margin:4px 0 6px}
+#detail .tiertab th,#detail .tiertab td{padding:2px 8px 2px 0;text-align:left;vertical-align:top;white-space:nowrap}
+#detail .tiertab th{color:#cdbf9f;font-weight:800}
+#detail .tiertab th.t{font:800 12px Cinzel,serif;color:var(--gold);text-align:right;min-width:44px}
+#detail .tiertab td:not(.st){text-align:right;font-weight:800}
+#detail .tiertab td.st{color:#d8d0c0;white-space:normal}
+#detail .tiertab tr.first>*{border-top:1px solid #ffffff14;padding-top:4px}
+#detail .tiertab tr.dead td{opacity:.45}#detail .tiertab tr.dead i{font-style:normal}
 #gemGrid .pyr{display:grid;grid-template-columns:minmax(70px,max-content) repeat(var(--n,4),56px);gap:4px;align-items:center}
 #gemGrid .pyh{font-size:12px;font-weight:800;color:#a99878;text-align:center;white-space:nowrap}
 #gemGrid .pyh.row{text-align:right;padding-right:6px}

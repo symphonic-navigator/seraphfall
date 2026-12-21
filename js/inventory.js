@@ -3,14 +3,14 @@
 // and context-sensitive button hints.
 import { gainSnapshot, popGains } from './gains.js';
 import { G } from './state.js';
-import { GEMS, PATHS, PLAYER, GEM_NUMERALS, GEM_TIERS, WEAPONS, isWeapon, canEquip, gemPower, gemScore, gemEffect, gemName, gemSwapDelta, LEGENDARY, RUN, XP_TABLE, MAX_CHAR_LEVEL, slotOf, isPassive, isRanged, gemValue, gemUseful, gemParts, deadStat, gemStats, GEM_STATS, stackCount, takeOneGem, TOWN, refineCost, gearCount, gemKind, canFuse, DIFFICULTIES } from './data.js';
+import { GEMS, PATHS, PLAYER, GEM_NUMERALS, GEM_TIERS, WEAPONS, isWeapon, canEquip, gemPower, gemScore, gemEffect, gemName, gemSwapDelta, LEGENDARY, RUN, XP_TABLE, MAX_CHAR_LEVEL, slotOf, isPassive, isRanged, gemValue, gemUseful, gemParts, deadStat, gemStats, GEM_STATS, statText, stackCount, takeOneGem, TOWN, refineCost, gearCount, gemKind, canFuse, DIFFICULTIES, JEWEL, JEWEL_SLOTS, jewelSockKind } from './data.js';
 import { syncGemLocks, LEGENDARY_KINDS, kindColours, pouchRows, pouchTiers, stackAt, cellKeyOf, cellLocked, rowLocked, toggleCellLock, toggleRowLock, trashOn, cellTrashed, kindName, cellName, ghostGem, isLegendaryKind, POUCH_PAGES, pageOf, pageTopTier, cellUnavailable } from './pouch.js';
 import { computeStats, spellDamage, weaponDamage, weaponSpeed, dropItem } from './entities.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
 import { toast, glyph } from './ui.js';
 import { petErrand, giveToPet } from './companion.js';
-import { newUpgrades, markUpgrades, newGems, markGems, gemTotals } from './seen.js';
+import { newUpgrades, markUpgrades, newGems, markGems, gemTotals, noteEverSeen, everTiers } from './seen.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -219,6 +219,7 @@ export function updateBagBadge() {
   // the hero ring's "+N" (item upgrades), violet "◆+N" (new gems) and gold "★+N" (new legendaries) (ui.js updateRing).
   // Chris, 2026-12-21: the gem counts are what arrived since the Gems tab was last looked at, and reset there (ADR 0068)
   G.upgradesN = n; G.newGemsN = ng.n; G.newLegN = ng.leg;
+  if (p) noteEverSeen(p);
   $('bagCount').innerHTML = p ? `${gearCount(p.bag)}/${PLAYER.bagSize}${n ? `<span class="upn" title="Item upgrades: Upgrade all puts them on">+${n}</span>` : ''}${ng.n ? `<span class="upn gem" title="New gems since you last looked at the Gems tab">◆+${ng.n}</span>` : ''}${ng.leg ? `<span class="upn leg" title="New legendary gems since you last looked at the Gems tab">★+${ng.leg}</span>` : ''}` : '';
 }
 
@@ -423,6 +424,19 @@ export function renderInventory() {
   renderDetail();
   renderHints();
   updateBagBadge();
+  liftPouch();
+}
+// The pouch moves up beside the filter tabs when the header has room on the right (Chris, 2026-12-21: the gem
+// comparison below the pouch was cut off). Measured, so a narrow window where the tabs reach over keeps the old layout.
+function liftPouch() {
+  const inv = $('inv'), col = document.querySelector('#inv .bagcol'), head = document.querySelector('#inv .invhead'), tabs = $('filters');
+  if (!inv || !col || !head || !tabs) return;
+  inv.classList.remove('lift'); inv.style.removeProperty('--lift');
+  if (!inPouch()) return;
+  const c = col.getBoundingClientRect(), t = tabs.getBoundingClientRect(), h = head.getBoundingClientRect();
+  if (!c.width || t.right + 12 > c.left) return; // tabs reach into the pouch column (narrow window, one column)
+  inv.style.setProperty('--lift', `${-Math.round(c.top - h.top)}px`);
+  inv.classList.add('lift');
 }
 
 // The gem pouch (ADR 0031, fixed pages ADR 0050): one row per gem kind, one column per tier (always I-VI; tiers
@@ -592,8 +606,7 @@ function renderDetail() {
   } else if (f.kind === 'gemrow') {
     const n = G.player.bag.reduce((a, it) => a + (it.kind === 'gem' && gemKind(it) === f.gk ? stackCount(it) : 0), 0);
     html = `<h4>${esc(isLegendaryKind(f.gk) ? `Legendary ${kindName(f.gk)}` : kindName(f.gk))} <small>${n} in the pouch</small></h4>` +
-      // owned = in the pouch or socketed (Chris socketed his first Ruby-Emerald right away)
-      (f.pair && (n || ['main', 'off', 'armor'].some((k) => G.player.eq[k]?.gems?.some((g) => g && gemKind(g) === f.gk))) ? pairEffects(f.gk) : '') +
+      tierTable(f.gk) +
       (rowLocked(f.gk) ? `<div class="lockline">🔒 The whole ${isLegendaryKind(f.gk) ? 'pair' : 'colour'} is locked: every tier, also gems you don't have yet.</div>` : `<div class="muted">Lock the whole ${isLegendaryKind(f.gk) ? 'pair' : 'colour'}: every tier, also gems you don't have yet, stays safe from sacrifice.</div>${pouchTiers('normal').some((t) => cellTrashed(f.gk, t)) ? TRASH_LINE : ''}`);
   }
   else if (f.kind === 'slot') html = f.item ? describe(f.item, true) : `<h4>${f.slot.startsWith('ring') ? 'Ring' : 'Amulet'} slot</h4><div class="muted">Empty — press the button below to see what fits.</div>`;
@@ -605,25 +618,27 @@ function renderDetail() {
   $('detail').innerHTML = html;
 }
 
-// What a legendary pair does, without numbers (Chris, 2026-12-21): on a pyramid field the hero owns, one line per
-// kind of socket the hero has ("Bow, Quiver: raises weapon damage and life steal"), so the tiers below don't have to
-// be visited one by one. Stats the hero's path never uses there are greyed out.
-function pairEffects(gk) {
-  const g = ghostGem(gk, LEGENDARY.min), groups = new Map();
+// What each tier of a colour (or legendary pair) gives, for every tier the hero has ever held (Chris, 2026-12-21):
+// rows = socket kind and stat, columns = tiers seen. Stats the hero's path never uses there are greyed out.
+function tierTable(gk) {
+  const ts = everTiers(G.player, gk);
+  if (!ts.length) return `<div class="muted">You haven't found one yet: once you have, this shows what each tier gives.</div>`;
+  const groups = new Map();
   for (const s of sockets()) {
-    const k = sockKind(s.k), name = s.label.replace(/ [IV]+$/, '');
+    const k = sockKind(s.k), name = s.label.replace(/ [IV]+$/, '').replace(/^(Left|Right) ring$/, 'Ring');
     if (!groups.has(k)) groups.set(k, []);
     if (!groups.get(k).includes(name)) groups.get(k).push(name);
   }
-  const and = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0] ?? '');
-  const lines = [...groups].map(([k, names]) => {
-    const ids = Object.keys(gemStats(g, k)), live = ids.filter((id) => !deadStat(G.player.path, k, id)), dead = ids.filter((id) => !live.includes(id));
-    const lbl = (id) => GEM_STATS[id]?.label ?? id;
-    const say = (xs) => [['raises', xs.filter((id) => !GEM_STATS[id]?.inv)], ['lowers', xs.filter((id) => GEM_STATS[id]?.inv)]]
-      .filter(([, ys]) => ys.length).map(([v, ys]) => `${v} ${and(ys.map(lbl))}`).join('; ');
-    return `<div><span class="muted">${esc(names.join(', '))}:</span> ${live.length ? `<b>${esc(say(live))}</b>` : '<span class="muted">nothing your path uses</span>'}${dead.length ? ` <span class="muted">(${esc(say(dead))}: no use)</span>` : ''}</div>`;
-  });
-  return `<div class="paireff">${lines.join('')}</div><div class="muted">Pick a tier below for the numbers.</div>`;
+  const num = (id, v) => { const t = statText(id, v), lb = GEM_STATS[id]?.label ?? ''; return t.endsWith(lb) ? t.slice(0, t.length - lb.length).trim() : t; };
+  let rows = '';
+  for (const [k, names] of groups) {
+    const per = ts.map((t) => gemStats(ghostGem(gk, t), k)), ids = [...new Set(per.flatMap((o) => Object.keys(o)))];
+    ids.forEach((id, i) => {
+      const dead = deadStat(G.player.path, k, id);
+      rows += `<tr class="${dead ? 'dead' : ''} ${i ? '' : 'first'}"><th>${i ? '' : esc(names.join(', '))}</th><td class="st">${esc(GEM_STATS[id]?.label ?? id)}${dead ? ' <i>(no use)</i>' : ''}</td>${per.map((o) => `<td>${id in o ? esc(num(id, o[id])) : '–'}</td>`).join('')}</tr>`;
+    });
+  }
+  return `<table class="tiertab"><tr><th></th><th></th>${ts.map((t) => `<th class="t">${GEM_NUMERALS[t - 1]}</th>`).join('')}</tr>${rows}</table>`;
 }
 
 function renderHints() {
