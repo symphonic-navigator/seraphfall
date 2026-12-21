@@ -3,7 +3,7 @@
 // and context-sensitive button hints.
 import { gainSnapshot, popGains } from './gains.js';
 import { G } from './state.js';
-import { GEMS, PATHS, PLAYER, GEM_NUMERALS, GEM_TIERS, WEAPONS, isWeapon, canEquip, gemPower, gemScore, gemEffect, gemName, gemSwapDelta, LEGENDARY, RUN, XP_TABLE, MAX_CHAR_LEVEL, slotOf, isPassive, isRanged, gemValue, gemUseful, gemParts, deadStat, stackCount, takeOneGem, TOWN, refineCost, gearCount, gemKind, canFuse, DIFFICULTIES } from './data.js';
+import { GEMS, PATHS, PLAYER, GEM_NUMERALS, GEM_TIERS, WEAPONS, isWeapon, canEquip, gemPower, gemScore, gemEffect, gemName, gemSwapDelta, LEGENDARY, RUN, XP_TABLE, MAX_CHAR_LEVEL, slotOf, isPassive, isRanged, gemValue, gemUseful, gemParts, deadStat, gemStats, GEM_STATS, stackCount, takeOneGem, TOWN, refineCost, gearCount, gemKind, canFuse, DIFFICULTIES } from './data.js';
 import { syncGemLocks, LEGENDARY_KINDS, kindColours, pouchRows, pouchTiers, stackAt, cellKeyOf, cellLocked, rowLocked, toggleCellLock, toggleRowLock, kindName, cellName, ghostGem, isLegendaryKind, POUCH_PAGES, pageOf, pageTopTier, cellUnavailable } from './pouch.js';
 import { computeStats, spellDamage, weaponDamage, weaponSpeed, dropItem } from './entities.js';
 import { In } from './input.js';
@@ -214,9 +214,11 @@ export function deltaLine(it) {
 // ---------------------------------------------------------------- open / close
 export function onInventoryChanged() { syncGemLocks(); if (G.mode === 'inv') renderInventory(); updateBagBadge(); }
 export function updateBagBadge() {
-  const p = G.player, n = p ? upgradeCount() : 0, gn = p ? gemUpgradeCount() : 0;
-  G.upgradesN = n; G.gemUpgradesN = gn; // the hero ring's "+N" and gem "+N" (ui.js updateRing)
-  $('bagCount').innerHTML = p ? `${gearCount(p.bag)}/${PLAYER.bagSize}${n ? `<span class="upn" title="Item upgrades: Upgrade all puts them on">+${n}</span>` : ''}${gn ? `<span class="upn gem" title="Gem upgrades: socket them yourself">◆+${gn}</span>` : ''}` : '';
+  const p = G.player, n = p ? upgradeCount() : 0, ng = p ? newGems(p, 'gems') : { n: 0, leg: 0 };
+  // the hero ring's "+N" (item upgrades), violet "◆+N" (new gems) and gold "★+N" (new legendaries) (ui.js updateRing).
+  // Chris, 2026-12-21: the gem counts are what arrived since the Gems tab was last looked at, and reset there (ADR 0068)
+  G.upgradesN = n; G.newGemsN = ng.n; G.newLegN = ng.leg;
+  $('bagCount').innerHTML = p ? `${gearCount(p.bag)}/${PLAYER.bagSize}${n ? `<span class="upn" title="Item upgrades: Upgrade all puts them on">+${n}</span>` : ''}${ng.n ? `<span class="upn gem" title="New gems since you last looked at the Gems tab">◆+${ng.n}</span>` : ''}${ng.leg ? `<span class="upn leg" title="New legendary gems since you last looked at the Gems tab">★+${ng.leg}</span>` : ''}` : '';
 }
 
 export function openInventory() {
@@ -582,6 +584,8 @@ function renderDetail() {
   } else if (f.kind === 'gemrow') {
     const n = G.player.bag.reduce((a, it) => a + (it.kind === 'gem' && gemKind(it) === f.gk ? stackCount(it) : 0), 0);
     html = `<h4>${esc(isLegendaryKind(f.gk) ? `Legendary ${kindName(f.gk)}` : kindName(f.gk))} <small>${n} in the pouch</small></h4>` +
+      // owned = in the pouch or socketed (Chris socketed his first Ruby-Emerald right away)
+      (f.pair && (n || ['main', 'off', 'armor'].some((k) => G.player.eq[k]?.gems?.some((g) => g && gemKind(g) === f.gk))) ? pairEffects(f.gk) : '') +
       (rowLocked(f.gk) ? `<div class="lockline">🔒 The whole ${isLegendaryKind(f.gk) ? 'pair' : 'colour'} is locked: every tier, also gems you don't have yet.</div>` : `<div class="muted">Lock the whole ${isLegendaryKind(f.gk) ? 'pair' : 'colour'}: every tier, also gems you don't have yet, stays safe from sacrifice.</div>`);
   }
   else if (f.kind === 'slot') html = f.item ? describe(f.item, true) : `<h4>${f.slot.startsWith('ring') ? 'Ring' : 'Amulet'} slot</h4><div class="muted">Empty — press the button below to see what fits.</div>`;
@@ -591,6 +595,27 @@ function renderDetail() {
   }
   else if (f.kind === 'empty') html = '<div class="muted">Empty bag slot. Loot drops from enemies and chests.</div>';
   $('detail').innerHTML = html;
+}
+
+// What a legendary pair does, without numbers (Chris, 2026-12-21): on a pyramid field the hero owns, one line per
+// kind of socket the hero has ("Bow, Quiver: raises weapon damage and life steal"), so the tiers below don't have to
+// be visited one by one. Stats the hero's path never uses there are greyed out.
+function pairEffects(gk) {
+  const g = ghostGem(gk, LEGENDARY.min), groups = new Map();
+  for (const s of sockets()) {
+    const k = sockKind(s.k), name = s.label.replace(/ [IV]+$/, '');
+    if (!groups.has(k)) groups.set(k, []);
+    if (!groups.get(k).includes(name)) groups.get(k).push(name);
+  }
+  const and = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0] ?? '');
+  const lines = [...groups].map(([k, names]) => {
+    const ids = Object.keys(gemStats(g, k)), live = ids.filter((id) => !deadStat(G.player.path, k, id)), dead = ids.filter((id) => !live.includes(id));
+    const lbl = (id) => GEM_STATS[id]?.label ?? id;
+    const say = (xs) => [['raises', xs.filter((id) => !GEM_STATS[id]?.inv)], ['lowers', xs.filter((id) => GEM_STATS[id]?.inv)]]
+      .filter(([, ys]) => ys.length).map(([v, ys]) => `${v} ${and(ys.map(lbl))}`).join('; ');
+    return `<div><span class="muted">${esc(names.join(', '))}:</span> ${live.length ? `<b>${esc(say(live))}</b>` : '<span class="muted">nothing your path uses</span>'}${dead.length ? ` <span class="muted">(${esc(say(dead))}: no use)</span>` : ''}</div>`;
+  });
+  return `<div class="paireff">${lines.join('')}</div><div class="muted">Pick a tier below for the numbers.</div>`;
 }
 
 function renderHints() {

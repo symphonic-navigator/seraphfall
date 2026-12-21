@@ -144,11 +144,15 @@ export function updateRing() {
   if ($('ringBagN').textContent !== bt) $('ringBagN').textContent = bt;
   // "+N": how many upgrades "Upgrade all" would put on right now (inventory.js sets G.upgradesN, ADR 0061)
   // gold "+N" = item upgrades (LT puts them on), violet "◆+N" to its right = gem upgrades (socketed by hand)
-  const un = G.upgradesN || 0, gn = G.gemUpgradesN || 0, ue = $('ringUpN'), ge = $('ringGemN');
+  // violet "◆+N" = new gems, gold "★+N" = new legendaries since the Gems tab was last looked at (ADR 0068)
+  const un = G.upgradesN || 0, gn = (G.newGemsN || 0) + (G.newLegN || 0), ue = $('ringUpN'), ge = $('ringGemN');
   // the quick upgrade key rides along (D-pad up / U puts them on without opening the bag, ADR 0062)
-  const ut = un > 0 ? `+${un} ${In.lastDevice === 'pad' ? '▲' : 'U'}` : '', gt = gn > 0 ? `◆+${gn}` : '';
+  const ut = un > 0 ? `+${un} ${In.lastDevice === 'pad' ? '▲' : 'U'}` : '', gt = gn > 0 ? `${G.newGemsN ? `◆+${G.newGemsN}` : ''}${G.newGemsN && G.newLegN ? ' ' : ''}${G.newLegN ? `★+${G.newLegN}` : ''}` : '';
   if (ue && ue.textContent !== ut) { ue.textContent = ut; ue.classList.toggle('on', un > 0); }
-  if (ge && ge.textContent !== gt) { ge.textContent = gt; ge.classList.toggle('on', gn > 0); }
+  if (ge && ringSt.gt !== gt) {
+    ringSt.gt = gt; ge.classList.toggle('on', gn > 0);
+    ge.innerHTML = gt.replace(/★\+\d+/, (m) => `<tspan class="lg">${m}</tspan>`);
+  }
   // the gem "+N" sits right of the gold one: placed whenever the gold text changes, not only the gem text (a quick
   // upgrade changes the gold count alone, which left the gem one on top of it); measured, as ▲ and U differ in width
   if (ge && ue && ringSt.ut !== ut) {
