@@ -6,6 +6,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { G } from './state.js';
 import { addTelegraph, spawnParticles } from './gfx.js';
 import { sfx } from './audio.js';
+import { loView } from './lod.js';
 
 // ---------------------------------------------------------------- tuning
 export const GLIDE = {
@@ -142,6 +143,7 @@ function cloneBody(src, rigged) {
     // outline hulls and anything riding a bone (crowns, orbs, halos) stay out of the veil
     if (o.material?.side === THREE.BackSide || (rigged && !o.isSkinnedMesh)) { o.visible = false; return; }
     if (o.isSkinnedMesh && !bones) bones = o.skeleton.bones;
+    if (o.isSkinnedMesh) o.geometry = loView(o.geometry); // a veil of blurs needs no full detail (lod.js, ADR 0083)
     meshes.push(o);
   });
   const nodes = []; if (!rigged) c.traverse((o) => nodes.push(o));

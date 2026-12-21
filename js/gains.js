@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { G } from './state.js';
 import { sfx } from './audio.js';
+import { stageW, stageH } from './view.js';
 
 export const GAINS = {
   rise: 1.5,     // s, one floater from appearing to its burst being gone
@@ -99,9 +100,9 @@ const V = new THREE.Vector3();
 // the hero's spot on the screen (chest height); the middle of the screen if there is no camera yet
 function heroScreen() {
   const p = G.player;
-  if (!p?.pos || !G.camera) return { x: innerWidth / 2, y: innerHeight / 2 };
+  if (!p?.pos || !G.camera) return { x: stageW() / 2, y: stageH() / 2 };
   V.set(p.pos.x, 1.2, p.pos.z).project(G.camera);
-  return { x: (V.x * 0.5 + 0.5) * innerWidth, y: (-V.y * 0.5 + 0.5) * innerHeight };
+  return { x: (V.x * 0.5 + 0.5) * stageW(), y: (-V.y * 0.5 + 0.5) * stageH() };
 }
 
 function sparks(box, x, y, col, n) {

@@ -119,7 +119,7 @@ function snapshot() {
   return {
     v: SAVE.version, t: Date.now(),
     tier: RUN.tier, level: G.level, seed: G.levelSeed, sig: G.levelSig,
-    deepest: G.deepest, fountain: [...(G.fountainUsed || [])], keyHeld: !!G.keyHeld, mods: G.mods || [],
+    deepest: G.deepest, fountain: [...(G.fountainUsed || [])], keyHeld: !!G.keyHeld, mods: G.mods || [], modNew: G.modNew || null,
     inTown, portal: G.portal && G.portal.level === G.level ? { x: r2(G.portal.x), z: r2(G.portal.z) } : null,
     reset: !!G.depthReset, depths,
     run,
@@ -144,6 +144,7 @@ function depthChanges(Z, map) {
     drops: Z.pickups.map((pk) => [pk.kind, r2(pk.x), r2(pk.z), pk.item ?? null]),
     crates: (Z.built?.breakables || []).map((b) => (b.broken ? 1 : 0)).join(''),
     cracks: (map.cracks || []).map((c) => (c.broken ? 1 : 0)).join(''),
+    pillars: (map.pillars || []).map((p) => p.state | 0).join(''), // waypoint pillars: 0 unseen, 1 seen, 2 awake (ADR 0084)
   };
 }
 // The record of the current depth, kept in G.depths when the hero takes the stairs (main.js). restoreDepth
@@ -151,7 +152,7 @@ function depthChanges(Z, map) {
 export function depthRecord() {
   if (!G.map || G.map.isTown || !G.levelSig) return null;
   return {
-    seed: G.levelSeed, sig: G.levelSig, keyHeld: !!G.keyHeld, mods: G.mods || [], reset: !!G.depthReset,
+    seed: G.levelSeed, sig: G.levelSig, keyHeld: !!G.keyHeld, mods: G.mods || [], modNew: G.modNew || null, reset: !!G.depthReset,
     portal: G.portal && G.portal.level === G.level ? { x: r2(G.portal.x), z: r2(G.portal.z) } : null,
     depth: depthChanges(G, G.map),
   };
@@ -277,6 +278,8 @@ export function restoreDepth(s) {
     map.doorsOpen = true;
     for (const door of G.doors) { door.open = 1; door.group.position.y = -1.6; }
   }
+  // waypoint pillars already seen or awake (elite pillars also wake by themselves once their elite is gone)
+  [...(d.pillars || '')].forEach((c, i) => { const p = map.pillars?.[i]; if (p) p.state = Math.max(p.state | 0, +c || 0); });
   // crates and barrels already smashed
   const br = G.built?.breakables || [];
   [...(d.crates || '')].forEach((c, i) => { const b = br[i]; if (c === '1' && b && !b.broken) { b.broken = true; b.mesh.parent?.remove(b.mesh); } });

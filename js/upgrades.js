@@ -9,9 +9,10 @@
 import * as THREE from 'three';
 import { G } from './state.js';
 import { LUCK, GEMS, PATHS, rand, pick, lootLevel, rollLoot, makeWeapon, makeArmor, makeJewel, SLOT_KINDS, LOOT_CAP } from './data.js';
-import { isUpgrade, compareItem, deltaLine } from './inventory.js';
+import { isUpgrade, compareItem, deltaLine, icon } from './inventory.js';
 import { sfx } from './audio.js';
 import { toast } from './ui.js';
+import { stageW, stageH } from './view.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const UP_GREEN = 0x6dff8a;
@@ -86,7 +87,8 @@ function nameColor(it) {
 }
 function labelHtml(pk) {
   const it = pk.item, dl = deltaLine(it);
-  return `<b style="color:${nameColor(it)}">${pk.isUp ? '<i>▲</i> ' : ''}${esc(it.name)}</b>${dl.text ? `<span class="${dl.cls}">${esc(dl.text)}</span>` : ''}`;
+  // icon on the left, spanning both lines (name, delta) on the right (Chris 2026-12-21, ADR 0081)
+  return `${icon(it)}<div class="lt"><b style="color:${nameColor(it)}">${pk.isUp ? '<i>▲</i> ' : ''}${esc(it.name)}</b>${dl.text ? `<span class="${dl.cls}">${esc(dl.text)}</span>` : ''}</div>`;
 }
 function updateLabels() {
   const p = G.player, el = labelBox();
@@ -104,13 +106,13 @@ function updateLabels() {
   }
   const keep = new Set(want.map((w) => w[1]));
   for (const [pk, e] of labels) if (!keep.has(pk)) { e.remove(); labels.delete(pk); }
-  const w = innerWidth, h = innerHeight, placed = [];
+  const w = stageW(), h = stageH(), placed = [];
   for (const [d, pk] of want) {
     let e = labels.get(pk);
     if (!e) { e = document.createElement('div'); e.className = 'llab'; el.appendChild(e); labels.set(pk, e); }
     // the text changes when you equip something else, so rebuild it when the comparison changes
     const key = `${pk.isUp ? 1 : 0}|${p.eq.main.id}|${p.eq.off.id}|${p.eq.armor.id}|${p.eq.ring1?.id}|${p.eq.ring2?.id}|${p.eq.amulet?.id}|${p.stats?.maxHp}`;
-    if (e.dataset.k !== key) { e.dataset.k = key; e.innerHTML = labelHtml(pk); e.classList.toggle('isup', !!pk.isUp); }
+    if (e.dataset.k !== key) { e.dataset.k = key; e.innerHTML = labelHtml(pk); e.classList.toggle('isup', !!pk.isUp); e.dataset.g = pk.fx?.grade ?? 0; }
     const m = pk.mesh.position;
     V.set(m.x, m.y + (pk.isUp ? 1.75 : 1.05), m.z).project(G.camera);
     // nearest label keeps its spot; the others step up until they no longer overlap

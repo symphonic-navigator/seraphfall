@@ -590,6 +590,16 @@ export function makeGem(il, forceTier) {
   const gem = pick(Object.keys(GEMS));
   return { id: nextId(), kind: 'gem', gem, t, il, name: `${GEM_TIERS[t - 1]} ${GEMS[gem].name}` };
 }
+// The best gem tier a dungeon drop at item level `il` can be right now (mirrors makeGem): the depth's own top tier,
+// Seraphic where it can replace a Perfect gem, the harder tiers' rare high tiers, one less on reset depths.
+// Drives the medium light beam over a top-tier gem (juice.js dropGrade, ADR 0081).
+export function gemTopTier(il) {
+  if (LOOT_CAP.il) return Math.max(1, dropTierFor(il) - 1);
+  let t = dropTierFor(il);
+  if (t === 3 && il - ilShift() >= 5 && RUN.diff.seraphic > 0) t = 4;
+  for (const [ht] of RUN.diff.high || []) t = Math.max(t, ht);
+  return t;
+}
 export function makeLegendaryGem(il, t) {
   const keys = Object.keys(GEMS);
   const [gem, gem2] = pairOrder(...((a) => [a, pick(keys.filter((k) => k !== a))])(pick(keys)));
