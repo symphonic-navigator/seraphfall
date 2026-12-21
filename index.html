@@ -258,10 +258,15 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
 .toast.out{opacity:0;transform:translateY(-10px)}
 .toast.up{border-color:#46c06a;color:#b8ffc8}
 #lootLabels{position:fixed;inset:0;pointer-events:none;z-index:6}
-.llab{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;gap:1px;padding:3px 9px 4px;border-radius:8px;background:#0b0805cc;border:1px solid #ffffff1c;white-space:nowrap;font-size:12px;line-height:1.25;will-change:transform}
-.llab b{font-weight:700;font-size:12.5px}.llab b i{font-style:normal;color:#6dff8a}
-.llab span{font-weight:700;font-size:12px}
+.llab{position:absolute;left:0;top:0;display:flex;flex-direction:row;align-items:center;gap:calc(8px * var(--ui,1));padding:calc(4px * var(--ui,1)) calc(12px * var(--ui,1)) calc(4px * var(--ui,1)) calc(7px * var(--ui,1));border-radius:9px;background:#0b0805d9;border:1px solid #ffffff22;white-space:nowrap;font-size:calc(16px * var(--ui,1));line-height:1.25;will-change:transform;text-shadow:0 1px 2px #000}
+.llab .lt{display:flex;flex-direction:column;align-items:flex-start;gap:1px}
+.llab .ic,.llab span.ic.gem.svg,.llab .ic.pic{width:2.6em;height:2.6em;flex:none}
 .llab.isup{border-color:#46c06aaa;box-shadow:0 0 10px #46c06a55}
+.llab[data-g="1"]{border-color:#ffffff40}
+.llab[data-g="2"]{border-color:#ffe9a0aa;box-shadow:0 0 12px #ffe9a055}
+.llab[data-g="3"]{border-color:#ffd86a;box-shadow:0 0 16px #ffd86a88,inset 0 0 8px #ffd86a33}
+.llab b{font-weight:700;font-size:1.06em}.llab b i{font-style:normal;color:#6dff8a}
+.llab .lt span{font-weight:700;font-size:.94em}
 @keyframes tin{from{opacity:0;transform:translateY(10px)}}
 #nums{position:fixed;inset:0;pointer-events:none;z-index:9;overflow:hidden}
 .num{position:absolute;left:0;top:0;font:800 18px 'Alegreya Sans',sans-serif;text-shadow:0 2px 0 #000,0 0 6px #000;white-space:nowrap}
@@ -428,6 +433,13 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 .ic.big{width:34px;height:34px}
 .ic.gem{background:var(--c);transform:rotate(45deg) scale(.75);border-radius:4px;box-shadow:0 0 10px var(--c)}
 .ic.gem.t2{transform:rotate(45deg) scale(.88)}.ic.gem.t3{transform:rotate(45deg) scale(1);box-shadow:0 0 16px var(--c)}.ic.gem.t4{transform:rotate(45deg) scale(1.08);box-shadow:0 0 10px #fff,0 0 22px var(--c);outline:2px solid #fff8}.ic.gem.t5{transform:rotate(45deg) scale(1.12);box-shadow:0 0 12px #9ae8ff,0 0 24px var(--c);outline:2px solid #bff4ffcc}.ic.gem.t6{transform:rotate(45deg) scale(1.16);box-shadow:0 0 14px #ffd860,0 0 28px var(--c);outline:2px solid #ffe9a8}
+/* faceted SVG gems (js/gemart.js, ADR 0081): the picture carries cut, colour and tier, so the CSS diamond look is off */
+span.ic.gem.svg{background:none;transform:none;box-shadow:none;outline:none;border-radius:0;width:28px;height:28px}
+span.ic.gem.svg.big{width:40px;height:40px}
+span.ic.gem.svg svg{width:100%;height:100%;display:block;overflow:visible}
+.gemsvg{filter:drop-shadow(0 2px 2px #000a)}.gemsvg.t3{filter:drop-shadow(0 2px 2px #000a) drop-shadow(0 0 3px #fff4)}
+.gemsvg.t4{filter:drop-shadow(0 0 5px #fff6)}.gemsvg.t5{filter:drop-shadow(0 0 6px #bff4ffaa)}.gemsvg.t6{filter:drop-shadow(0 0 8px #ffd860cc)}
+#gemGrid .cell span.ic.gem.svg{width:30px;height:30px}
 .ic.sword{background:linear-gradient(135deg,transparent 42%,#dfe6ee 43% 57%,transparent 58%)}
 .ic.bow{border:4px solid #c89a5a;border-left-color:transparent;border-radius:50%;background:none}
 .ic.axe{background:linear-gradient(135deg,transparent 46%,#8a5a34 47% 55%,transparent 56%),radial-gradient(circle at 70% 30%,#d8dde4 0 32%,transparent 33%)}

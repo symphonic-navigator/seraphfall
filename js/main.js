@@ -5,7 +5,7 @@ import { G } from './state.js';
 import { openCompendium, handleCompendiumInput, initCompendium } from './compendium.js';
 import { animateBleed } from './bleed.js';
 import { initBackdrop, resizeBackdrop, updateBackdrop, forceShadow } from './backdrop.js';
-import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN, LEVEL_CHOICES, makeWeapon, makeArmor, makeJewel, makeGem, makeLegendaryGem, bagAdd, DIFFICULTIES, RUN, unlockedTier, unlockTier, lootLevel, HERO_ORDER, heroName, LOOT_CAP } from './data.js';
+import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN, LEVEL_CHOICES, makeWeapon, makeArmor, makeJewel, makeGem, makeLegendaryGem, gemTopTier, bagAdd, DIFFICULTIES, RUN, unlockedTier, unlockTier, lootLevel, HERO_ORDER, heroName, LOOT_CAP } from './data.js';
 import { STAIRS } from './stairs.js';
 import { generate, buildLevel, computeFlow, roomAt, W, H, makeCrate, makeBarrel } from './dungeon.js';
 import { forgetSurface, tickTextures } from './textures.js';
@@ -1120,12 +1120,14 @@ window.__dbg = {
   key: () => { G.keyHeld = true; },
   god: () => { G.player.stats.maxHp = 99999; G.player.hp = 99999; },
   killRoom: () => { for (const e of [...G.enemies]) if (!e.dead && !e.isBoss) damageEnemy(e, 99999, 'myth'); },
-  // one drop of each grade (see juice.js dropGrade): a plain gem, an upgrade weapon, a Seraphic gem
+  // one drop of each grade (see juice.js dropGrade, ADR 0081): a plain gem, a notable upgrade weapon, a top-tier gem
+  // and a top-roll upgrade (medium beam), a legendary gem (full beam)
   drops: () => {
     const p = G.player.pos, L = lootLevel(G.level);
-    const main = G.player.eq.main, up = makeWeapon(main.kind, L, { roll: 1.05 });
-    up.dmg = Math.max(up.dmg, Math.round(main.dmg * 1.3));
-    [makeGem(L, 1), up, makeGem(L, 4)].forEach((it, i) => setTimeout(() => spawnPickup('item', p.x + 1.5, p.z - 1.5 + i * 1.5, it), i * 700));
+    const main = G.player.eq.main, up = makeWeapon(main.kind, L, { roll: 1.0 }), best = makeWeapon(main.kind, L, { roll: 1.18 });
+    up.dmg = Math.max(up.dmg, Math.round(main.dmg * 1.3)); best.dmg = Math.max(best.dmg, Math.round(main.dmg * 1.3));
+    [makeGem(L, 1), up, makeGem(L, gemTopTier(L)), best, makeLegendaryGem(L, Math.max(1, gemTopTier(L)))]
+      .forEach((it, i) => setTimeout(() => spawnPickup('item', p.x + 4, p.z - 3 + i * 1.5, it), i * 700));
   },
   loot: (n = 6) => { for (let i = 0; i < n; i++) spawnPickup('item', G.player.pos.x + 1, G.player.pos.z, rollLoot(lootLevel(G.level), G.player.path)); },
   goto: (L, seed) => { loadLevel(L, seed ?? newSeed()); G.mode = 'play'; },

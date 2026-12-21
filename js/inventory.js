@@ -7,6 +7,7 @@ import { GEMS, PATHS, PLAYER, GEM_NUMERALS, GEM_TIERS, WEAPONS, isWeapon, canEqu
 import { syncGemLocks, LEGENDARY_KINDS, kindColours, pouchRows, pouchTiers, stackAt, cellKeyOf, cellLocked, rowLocked, toggleCellLock, toggleRowLock, trashOn, cellTrashed, kindName, cellName, ghostGem, isLegendaryKind, POUCH_PAGES, pageOf, pageTopTier, cellUnavailable } from './pouch.js';
 import { computeStats, spellDamage, weaponDamage, weaponSpeed, dropItem } from './entities.js';
 import { In } from './input.js';
+import { gemSvg } from './gemart.js';
 import { sfx } from './audio.js';
 import { toast, glyph } from './ui.js';
 import { petErrand, giveToPet } from './companion.js';
@@ -286,7 +287,8 @@ function refocusBag() {
 // ---------------------------------------------------------------- rendering
 export function icon(it, big) {
   if (!it) return '';
-  if (it.kind === 'gem') return `<span class="ic gem t${it.t}${it.gem2 ? ' leg' : ''}${big ? ' big' : ''}" style="${gemStyle(it)}"></span>`;
+  // gems: faceted SVG per colour cut and tier (js/gemart.js, ADR 0081)
+  if (it.kind === 'gem') return `<span class="ic gem svg t${it.t}${it.gem2 ? ' leg' : ''}${big ? ' big' : ''}" style="${gemStyle(it)}">${gemSvg(it)}</span>`;
   const src = ICON_ART[it.kind]?.(it);
   if (src) return `<span class="ic pic ${it.kind}${big ? ' big' : ''}" style="background-image:url(assets/icons/${src}.webp)"></span>`;
   return `<span class="ic ${it.kind}${big ? ' big' : ''}"></span>`;
