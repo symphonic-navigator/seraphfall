@@ -36,7 +36,7 @@ import { walkable } from './dungeon.js';
 import { poll, In, CAM_YAW, CONTROLS, CONTROL_NAMES, cycleControlPreset } from './input.js';
 import { updateMouse } from './mouse.js';
 import { generateTown, buildTown, townArrival, makeTownPortal, themeTownPortal, useFountain, fountainUsed, animateTown, openAltar, openNpc, handleAltarInput } from './town.js';
-import { rollModifiers, populateModifiers, applyModifierEnv, updateModifiers, modSummary, modDescriptions, setModifiers } from './modifiers.js';
+import { rollModifiers, populateModifiers, applyModifierEnv, updateModifiers, modSummary, modDescriptions, setModifiers, setOmenRelight } from './modifiers.js';
 import { applyCameraFeel, updateSplats, PREFS, cycleShakePref } from './juice.js';
 import { luckState } from './upgrades.js';
 import { newSeed, seedRandom, unseedRandom, tagLevel, saveNow, tickSave, clearSave, suspendSave, loadSave, restorePlayer, restoreDepth, restoreRun, depthRecord, useSlot, liveSlot, leaveSlot } from './save.js';
@@ -127,6 +127,7 @@ function init() {
   // a reload mid-run (e.g. a new build was published) drops the hero back where they were (save.js): the
   // slot this tab was playing resumes straight away. A fresh visit shows the title with Continue.
   // Depth Trials (trial.js, ADR 0059): a reload during a trial starts it again from the depth's start
+  setOmenRelight(() => applyLighting(G.biome)); // an omen stirred by the key mid-depth (ADR 0082)
   initTrial({ begin: beginTrial, teardown: teardownRun, openTitle, leaveRun: () => { saveNow(); leaveSlot(); }, descend: () => zoneTravel(() => goToDepth(G.level + 1, 1)), omens: (ids) => { setModifiers(ids); applyLighting(G.biome); } });
   const live = liveSlot();
   const wantLab = /[?&]lab\b/.test(location.search); // ?lab opens the Balancing Lab straight away
@@ -318,7 +319,7 @@ function resumeRun(slot) {
     restoreRun(s, exact);
     G.deepest = Math.max(G.deepest, s.deepest || 1);
     if (exact) {
-      if (Array.isArray(s.mods)) { setModifiers(s.mods); applyLighting(G.biome); }
+      if (Array.isArray(s.mods)) { setModifiers(s.mods, s.modNew); applyLighting(G.biome); }
       if (s.portal) openPortalAt(s.portal.x, s.portal.z);
       if (walkable(s.player.x, s.player.z)) placePlayer(s.player.x, s.player.z);
       else placeAtEntrance();
@@ -611,7 +612,7 @@ function goToDepth(L, dir) {
     loadLevel(L, rec.seed, { revisit: true, reset: !!rec.reset });
     const exact = restoreDepth(rec);
     if (exact) {
-      if (Array.isArray(rec.mods)) { setModifiers(rec.mods); applyLighting(G.biome); }
+      if (Array.isArray(rec.mods)) { setModifiers(rec.mods, rec.modNew); applyLighting(G.biome); }
       if (rec.portal) openPortalAt(rec.portal.x, rec.portal.z);
     }
     G.run.eliteTotal = eliteTotal; // its named elites were counted on the first visit
