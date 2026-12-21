@@ -1076,7 +1076,7 @@ window.__dbg = {
     [makeGem(L, 1), up, makeGem(L, 4)].forEach((it, i) => setTimeout(() => spawnPickup('item', p.x + 1.5, p.z - 1.5 + i * 1.5, it), i * 700));
   },
   loot: (n = 6) => { for (let i = 0; i < n; i++) spawnPickup('item', G.player.pos.x + 1, G.player.pos.z, rollLoot(lootLevel(G.level), G.player.path)); },
-  goto: (L) => { loadLevel(L); G.mode = 'play'; },
+  goto: (L, seed) => { loadLevel(L, seed ?? newSeed()); G.mode = 'play'; },
   // all five portal themes in a row behind the hero (portal.js), for a look at them side by side
   portals: () => ['forest', 'roots', 'cellar', 'hell', 'heaven'].map((k, i) => {
     const b = k === 'roots' ? biomeFor(2) : { id: k };

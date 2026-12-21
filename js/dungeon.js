@@ -10,6 +10,7 @@ import { carveBranches, buildCracks } from './branches.js';
 import { getModel } from './assets.js';
 import { addBleed } from './bleed.js';
 import { registerBreakable } from './breakables.js';
+import { pickBrokenWalls, buildDressing } from './dressing.js';
 import { shapeOrganicRoom, wobbleOffsets, buildForestDecor, makeForestPillar } from './forest.js';
 import { placeStairs, shaftTiles, makeStairsDown, makeStairsUp } from './stairs.js';
 import { HEAVEN, buildHeavenLevel, buildHeavenDecor } from './heaven.js';
@@ -399,6 +400,8 @@ export function buildLevel(map) {
   };
   const islands = !!biome.islands && !map.isTown;
   const heaven = islands ? buildHeavenLevel(map, group, mats, floors, W, T) : null;
+  // some walls broke: they leave the wall lists here and dressing.js builds them (ADR 0058)
+  const broken = pickBrokenWalls(map, biome, walls, g);
   if (!islands) for (let r = 0; r < nReg; r++) {
     inst(tileGeo, mats[r].floor, floors[r], true);
     inst(wallGeo, mats[r].wall, walls[r], false);
@@ -504,6 +507,15 @@ export function buildLevel(map) {
     group.add(gate);
     doors.push({ x, z: y, group: gate, open: 0 });
   }
+
+  // wall hangings, broken floors and walls, standing props (dressing.js, ADR 0058); nothing on stairs,
+  // the start mark, the portal or a gate
+  const nearStairs = (x, y) => [stairs.down, stairs.up].some((sd) => sd && Math.abs(x - sd.x) < 1.6 && y > sd.z - 3.2 && y < sd.z + 1.4);
+  const startX = Math.floor(st.cx), startY = Math.floor(st.cy);
+  const blocked = (x, y) => nearStairs(x, y) || shaft.has(y * W + x)
+    || (Math.abs(x - startX) < 2 && Math.abs(y - startY) < 2) || (Math.abs(x - stairsPos.x) < 2 && Math.abs(y - stairsPos.z) < 2)
+    || map.doorTiles.some(([dx, dy]) => Math.abs(dx - x) < 2 && Math.abs(dy - y) < 2);
+  buildDressing(map, biome, group, decor, breakables, walls, mats, broken, blocked);
 
   return { group, mats, nReg, decor, doors, stairsPos, stairsDown, stairsUp, biome, cloudMat, breakables };
 }
