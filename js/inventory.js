@@ -726,8 +726,8 @@ function givePetAction() {
   if (!items.length) { toast('Nothing to send: only upgrades, locked items and gems in the bag'); sfx('nomana'); return; }
   if (!giveToPet(items)) return;
   for (const it of items) p.bag.splice(p.bag.indexOf(it), 1);
-  refocusBag();
-  finish(`${pe.name} will carry ${items.length} item${items.length > 1 ? 's' : ''} to town`);
+  // that is almost always why the inventory was opened: close it, the pet sets off at once (Chris, 2026-12-20)
+  computeStats(); onInventoryChanged(); closeInventory();
 }
 
 function discardAction() {

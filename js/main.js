@@ -41,7 +41,7 @@ import { luckState } from './upgrades.js';
 import { newSeed, seedRandom, unseedRandom, tagLevel, saveNow, tickSave, clearSave, suspendSave, loadSave, restorePlayer, restoreDepth, restoreRun, depthRecord, useSlot, liveSlot, leaveSlot } from './save.js';
 import { initSlots, openTitle, handleTitleInput, handleSlotsInput } from './slots.js';
 import { initLab, openLab, labTick, showRunExperiment } from './labui.js';
-import { initCompanions, loadCompanions, updateCompanion, removeCompanion, companionState, petHurry, giveToPet } from './companion.js';
+import { initCompanions, loadCompanions, updateCompanion, removeCompanion, companionState, petHurry, giveToPet, petForget } from './companion.js';
 import { setRunExperiment, runExperiment, experimentSummary } from './tuning.js';
 import { listLib, getLib } from './lab.js';
 import { DEV, initDevToggle } from './dev.js';
@@ -1042,6 +1042,7 @@ addEventListener('click', (e) => {
 window.__dbg = {
   pet: () => companionState(),
   petHurry: (s) => petHurry(s),
+  petForget: () => petForget(),
   petGive: (i = 0) => { const it = G.player.bag[i]; if (it && giveToPet([it])) G.player.bag.splice(i, 1); return companionState(); },
   run: (path, hero = null) => startRun(path, hero), // a fresh run on depth 1 with that path ('sword' | 'bow' | 'magic')
   wisp: (go) => (go ? callWisp() : wispInfo()),

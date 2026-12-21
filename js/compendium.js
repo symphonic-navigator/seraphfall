@@ -100,9 +100,10 @@ const CHAPTERS = [
       <ul><li>Your companion fetches <b>gems</b>: a gem on the floor within ${COMPANION.fetchRange} m of you is picked up and goes straight into your pouch, as if you had walked over it. Gear stays where it fell, so the bag never fills behind your back.</li>
       <li>Gems you drop yourself are left alone. A gem it can't reach (behind a wall, across lava) is left too; the owl flies, so it reaches more.</li>
       <li>It never fights, and nothing attacks it. When foes are within ${COMPANION.shy.range} m of you it keeps behind you, away from them, and turns see-through, so you never take it for a foe. It fetches again once the fight is over.</li>
+      <li>It has a nose for secrets: in a room with a crumbling wall it runs to the wall and gives tongue (the wolf barks, the puma chirps, the owl hoots). Break the wall to find the hidden chamber.</li>
       <li>If it falls far behind, it finds its way back to your side.</li>
       <li>Stand still for a moment and it settles beside you.</li>
-      <li><b>Errand:</b> in the inventory, ${g('givePet')} sends your companion to town with everything in your bag that is not an upgrade, not locked and not a gem. It is gone for ${COMPANION.errand.time} s. It only carries: the items wait for you at the Altar of Sacrifice in town (marked 🐾), where you can offer them or take them back. You still have to go to town for that.</li></ul>`;
+      <li><b>Errand:</b> in the inventory, ${g('givePet')} sends your companion to town with everything in your bag that is not an upgrade, not locked and not a gem. The inventory closes and it is gone for ${COMPANION.errand.time} s. It only carries: the items wait for you at the Altar of Sacrifice in town (marked 🐾), where you can offer them or take them back. You still have to go to town for that.</li></ul>`;
   } },
 
   { id: 'levels', title: 'Levels & thoroughness', html() {
