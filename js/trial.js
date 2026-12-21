@@ -22,7 +22,7 @@
 // that just felt wrong can be replayed as a trial. A trial never touches the save slots; a reload during a trial
 // starts it again from the depth's start.
 import { G } from './state.js';
-import { TM, trialFitHp, shipFor } from './trialmul.js';
+import { TM, trialFitHp, shipFor, proposedFor, curveFor } from './trialmul.js';
 import {
   PATHS, PLAYER, HEROES, HERO_ORDER, DIFFICULTIES, RUN, MAX_LEVEL, MAX_GEM_TIER, SLOT_KINDS, GEMS, GEM_TIERS, LEVEL_CHOICES, XP_TABLE, dropTierFor,
   LEGENDARY, pairOrder, legendaryName, nextId, bagAdd,
@@ -42,7 +42,7 @@ export const TRIAL = {
   store: 'seraphfall.trial',     // localStorage: multipliers, setup, seeds, snapshots, results
   live: 'seraphfall.trial.live', // sessionStorage: a trial is being played in this tab (a reload restarts it)
   collection: 'trials',          // artifact database collection for results and the tuning table
-  min: 0.25, max: 6,             // multiplier range
+  min: 0.25, max: 10,            // multiplier range (ADR 0067: the curve's elite life reaches x6.75)
   keepResults: 300,              // results kept in this browser
   // character level a hero could have by the end of the depth before (index = depth - 1), per difficulty tier;
   // XP_TABLE's plan: level 2 in depth 3 ... 5 in depth 6 on Normal, 6-7 on Nightmare, 8 on Judgement
@@ -50,6 +50,20 @@ export const TRIAL = {
   roll: 1.12, jewelRoll: 1.1,    // "best realistically": good rolls, not perfect ones (drops roll 0.9-1.18)
   // level-up picks in order, per path
   picks: { sword: ['might', 'life', 'armor'], bow: ['might', 'life', 'roll'], magic: ['might', 'mana', 'life'] },
+  // Gem tiers per socket a fairly good player carries into each Normal depth (index = depth - 1; 0 = empty socket):
+  // tools/curve/gemset.py (ADR 0067), the median of 20,000 simulated runs where the player keeps the gear
+  // simulator's colours and gets 80 % of the keep / sacrifice / fuse calls right, fusing by the Rule of Three up to
+  // the altar's cap (II on depths 1-2, III on 3-6, IV on 7-8). The colours still come from the gear simulator.
+  gems: [
+    null,
+    { main: [2], off: [2, 1], armor: [2, 1, 0] },
+    { main: [2], off: [2, 2], armor: [2, 2, 1] },
+    { main: [3], off: [3, 2], armor: [3, 2, 1] },
+    { main: [3], off: [3, 3], armor: [3, 3, 2] },
+    { main: [3], off: [3, 3], armor: [3, 3, 3] },
+    { main: [3], off: [3, 3], armor: [3, 3, 3] },
+    { main: [4], off: [4, 4], armor: [4, 4, 4] },
+  ],
 };
 const KNOB_ROWS = [
   { k: 'nd', label: 'Normal foes · damage' }, { k: 'nh', label: 'Normal foes · life' },
@@ -82,8 +96,9 @@ function load() {
   return data;
 }
 function persist() { try { localStorage.setItem(TRIAL.store, JSON.stringify(data)); } catch (e) { console.warn('[trial] not saved', e); } }
-// a depth's trial values: what Chris set, else what the game ships for it (DEPTH_TUNE), else 1
-export function multsFor(tier, depth) { return { ...ONE(), ...shipFor(tier, depth), ...(load().mults[key(tier, depth)] || {}) }; }
+// a depth's trial values: what Chris set, else what the game ships for it (DEPTH_TUNE), else the difficulty
+// curve's proposal (DEPTH_CURVE, ADR 0067), else 1
+export function multsFor(tier, depth) { return { ...ONE(), ...proposedFor(tier, depth), ...(load().mults[key(tier, depth)] || {}) }; }
 function setMults(tier, depth, m) {
   const clean = {};
   for (const { k } of KNOB_ROWS) clean[k] = k === 'sm' && +m[k] === 0 ? 0 : Math.min(TRIAL.max, Math.max(TRIAL.min, r2(+m[k] || 1)));
@@ -151,9 +166,11 @@ export function defaultSet(path, depth, tier = 0) {
     } catch (e) { console.warn('[trial] gem choice failed', e); }
     studyCache.set(ck, best);
   }
-  const fill = (n, c) => (c ? Array.from({ length: n }, () => ({ c, t })) : []);
-  ch.gear.main.gems = fill(1, best.main); ch.gear.off.gems = fill(2, best.off); ch.gear.armor.gems = fill(3, best.armor);
-  ch.from = `Default for depth ${depth}: end of depth ${depth - 1}`;
+  // tiers: the 80 % gem model on Normal (TRIAL.gems), else the best tier the depth before drops, in every socket
+  const tiers = tier === 0 ? TRIAL.gems[depth - 1] : null;
+  const fill = (g, n, c) => (c ? Array.from({ length: n }, (_, i) => ({ c, t: tiers ? tiers[g][i] : t })).filter((x) => x.t > 0) : []);
+  ch.gear.main.gems = fill('main', 1, best.main); ch.gear.off.gems = fill('off', 2, best.off); ch.gear.armor.gems = fill('armor', 3, best.armor);
+  ch.from = `Default for depth ${depth}: end of depth ${depth - 1}${tiers ? ', 80 % gem set' : ''}`;
   return ch;
 }
 // the sets to choose from for a path / tier / depth: [{ id, label, ch }]
@@ -423,7 +440,7 @@ function knobRows(tier, depth, live) {
     <td><button data-act="bag" data-d="1">+1</button><button data-act="bag" data-d="4">+4</button></td></tr></table>
     <p class="muted">Uber Elites always enrage at half life (phase 2), follow each attack with a red circle (combo), stream their bolts (casters, shades) and call for aid when left alone.</p>
     ${omenRows(m, live)}
-    <div class="tbar"><button data-act="reset" title="the values the game ships for this depth">As shipped</button>${depth > 1 ? `<button data-act="copyprev">Copy depth ${depth - 1}</button>` : ''}
+    <div class="tbar"><button data-act="reset" title="the values the game ships for this depth">As shipped</button>${curveFor(tier, depth) ? `<button data-act="curve" title="the difficulty curve's proposal for this depth (ADR 0067)">Curve proposal</button>` : ''}${depth > 1 ? `<button data-act="copyprev">Copy depth ${depth - 1}</button>` : ''}
     <small class="muted">${live ? 'Applies now: damage at once, every living foe\'s life is rescaled.' : 'Kept for this depth and difficulty.'}</small></div>`;
 }
 // omens (level modifiers) of this depth: rolled as in a run, or a fixed choice (none is a choice too)
@@ -625,6 +642,7 @@ function act(a, el) {
       setMults(tt.tier, tt.depth, m); break;
     }
     case 'reset': { const tt = ui.view === 'setup' ? s : T; if (tt) setMults(tt.tier, tt.depth, { ...ONE(), ...shipFor(tt.tier, tt.depth) }); break; }
+    case 'curve': { const tt = ui.view === 'setup' ? s : T; if (tt) setMults(tt.tier, tt.depth, { ...ONE(), ...shipFor(tt.tier, tt.depth), ...(curveFor(tt.tier, tt.depth) || {}) }); break; }
     case 'copyprev': { const tt = ui.view === 'setup' ? s : T; if (tt) setMults(tt.tier, tt.depth, multsFor(tt.tier, tt.depth - 1)); break; }
     case 'saveset': {
       const name = ($('trialSetName')?.value || '').trim();
