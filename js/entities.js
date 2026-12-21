@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { G } from './state.js';
 import {
   rand, randi, pick, clamp, ENEMIES, SKINS, SKIN_TUNE, rollEnemyType, enemyHpMul, enemyDmgMul, PLAYER, PATHS, GEMS,
-  GEM_SPEC, gemSpec, makeWeapon, makeArmor, makeJewel, rollLoot, scaleFor, ITEM_COLOR, biomeFor, foeBiomeFor, MAX_LEVEL, RUN, lootLevel, gemPower, gemParts,
+  GEM_SPEC, gemSpec, JEWEL, JEWEL_SLOTS, jewelSockKind, makeWeapon, makeArmor, makeJewel, rollLoot, scaleFor, ITEM_COLOR, biomeFor, foeBiomeFor, MAX_LEVEL, RUN, lootLevel, gemPower, gemParts,
   WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, archonLastWords, archonLastWordsVoice, ARCHON_FADE, relicLevel, DIFFICULTIES, TRAP, bowSlot, isPassive, isRanged, threat, bagAdd, gearCount, SCALING,
 } from './data.js';
 import { moveCircle, walkable, passable, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, tileAt, W, H, T } from './dungeon.js';
@@ -32,6 +32,7 @@ import { updateLock, lockAngle, noteHit } from './lock.js';
 import { noteHurt, foeSrc, attackName } from './recap.js';
 import { CL, logHit, logHurt, logCast, logEvent, foeId } from './combatlog.js';
 import { noteKill } from './massacre.js';
+import { rollRes, rollTriple, noteProc, tickRes, resStrength, RES_HEX, RES_COLORS, RES_NAMES } from './resonance.js';
 import { legendaryFly } from './legendfx.js';
 
 const V = new THREE.Vector3();
@@ -87,6 +88,17 @@ function gemStat(s, id, v, ws) {
     case 'slsteal': s.lifesteal.spell += v / 100; break;
     case 'manaRegen': s.manaRegen += v; break;
     case 'area': s.spellArea += v / 100; break;
+    // jewellery (ADR 0077): collected in s.j, scaled per foe when they apply (jewelShare)
+    case 'jDmg': s.j.dmg += v / 100; break;
+    case 'jPass': s.j.pass += v / 100; break;
+    case 'jLifeKill': s.j.lifeKill += v; break;
+    case 'jWind': s.j.wind += v / 100; break;
+    case 'jRush': s.j.rush += v / 100; break;
+    case 'jRoll': s.j.roll += v / 100; break;
+    case 'jCritDmg': s.j.critMul += v / 100; break;
+    case 'jCritChance': s.j.critChance += v / 100; break;
+    case 'jCdKill': s.j.cdKill += v; break;
+    case 'jCdReset': s.j.cdReset += v / 100; break;
   }
 }
 function socketGems(s, gems, k, ws) {
@@ -105,9 +117,11 @@ export function computeStats() {
     regen: 0, manaRegen: PLAYER.manaRegen, speed: PLAYER.speed * SCALING.move, dodgeCd: PLAYER.dodgeCd,
     mul: { main: 1, off: 1, magic: 1 }, atkSpd: { main: 1, off: 1 },
     lifesteal: { main: 0, off: 0, spell: 0 }, manaOnHit: { main: 0, off: 0 }, mythic: { main: 0, off: 0 },
-    resonance: 0, resonant: false, pierce: 0, spellCost: PLAYER.spellCost, healCost: PLAYER.healCost,
+    resonance: 0, resonant: false, resStrength: 0, pierce: 0, spellCost: PLAYER.spellCost, healCost: PLAYER.healCost,
     spellArea: 1, costMul: 1, rollRec: 0, moveGem: 0,
     critChance: PLAYER.crit.chance, critMul: PLAYER.crit.mul,
+    // jewellery gems (ADR 0077): only while resonant; the amulet says how much, the rings how often
+    j: { dmg: 0, pass: 0, lifeKill: 0, wind: 0, rush: 0, roll: 0, critMul: 0, critChance: 0, cdKill: 0, cdReset: 0 },
   };
   if (p.path === 'sword') { const b = PLAYER.blade; s.mul.main += b.dmg; s.atkSpd.main += b.atkSpd; s.maxHp += b.life; }
   if (p.path === 'bow') { const h = PLAYER.hunter; s.mul.main += h.bowDmg; s.atkSpd.main += h.bowSpd; s.maxHp += h.life; s.pierce = 1; s.dodgeCd *= h.dodgeCd * (1 - h.roll) ** (pk.roll || 0); }
@@ -138,7 +152,12 @@ export function computeStats() {
     s.mul[schoolMul(j.school, p.path)] += (j.power / 100) * f;
   }
   s.resonance = match;
-  if (match === 3) { s.resonant = true; s.mul[schoolMul(p.path, p.path)] += 0.25; }
+  s.resStrength = match === 3 ? resStrength(eq, p.path) : 0; // Resonance procs (ADR 0076, resonance.js)
+  if (match === 3) {
+    s.resonant = true; s.mul[schoolMul(p.path, p.path)] += 0.25;
+    // the jewellery sockets open with Resonance; below it their gems stay silent (ADR 0077)
+    for (const k of JEWEL_SLOTS) if (eq[k]?.gems) socketGems(s, eq[k].gems, jewelSockKind(k));
+  }
   // topaz in armor and shield (ADR 0052): every socket adds to one sum, no compounding
   s.dodgeCd /= 1 + s.rollRec; s.speed *= 1 + s.moveGem;
   modStats(s);
@@ -188,7 +207,7 @@ export function gainXp(n) {
   }
   while (p.lvl + p.levelUps < top && p.xp >= XP_TABLE[p.lvl + p.levelUps]) {
     p.levelUps++;
-    sfx('cleanse'); toast(`Level up! You reached level ${p.lvl + p.levelUps}`, 'gold');
+    sfx('cleanse'); toast(`Level up! You reached level ${p.lvl + p.levelUps}${G.inCombat ? ' (choose once the fight is over)' : ''}`, 'gold');
     FX.rise(p.pos.x, p.pos.z, [0xffd860, 0xffffff, 0xfff2a0], 36, 1.2);
     spawnParticles(p.pos.x, 1.1, p.pos.z, 1, 0xfff2a0, { tex: 'flare', speed: 0, up: 0, life: 0.6, size: 1.1, spread: 0 });
     spawnParticles(p.pos.x, 0.06, p.pos.z, 1, 0xffd860, { tex: 'rune', speed: 0, up: 0, life: 1.2, size: 1.5, spread: 0 });
@@ -237,7 +256,8 @@ export function updatePlayer(dt) {
   // timers
   p.atkT -= dt; p.comboT -= dt; p.bowCd -= dt; p.multiCd = (p.multiCd || 0) - dt; p.spellCd -= dt; p.healCd -= dt; p.novaCd = (p.novaCd || 0) - dt;
   p.cleaveCd = (p.cleaveCd || 0) - dt; p.chargeCd = (p.chargeCd || 0) - dt; p.guardBreakT = (p.guardBreakT || 0) - dt;
-  p.momentumT = (p.momentumT || 0) - dt; p.furyT = (p.furyT || 0) - dt; // timed buffs (ADR 0038), shown as shrinking bars on the hero ring
+  p.jRushT = (p.jRushT || 0) - dt; // Topaz amulet: the after-kill dash (ADR 0077)
+  p.momentumT = (p.momentumT || 0) - dt; p.furyT = (p.furyT || 0) - dt; tickRes(p, dt); // timed buffs (ADR 0038), shown as shrinking bars on the hero ring
   // a perfect block's riposte waits while the shield is up and for parryWin s after it comes down
   if (p.parry && !p.blocking) { p.parryT -= dt; if (p.parryT <= 0) p.parry = false; }
   p.dodgeCd -= dt; p.iframes -= dt; p.hurtT -= dt; p.bowShow -= dt; p.castShow -= dt; p.rootT = (p.rootT || 0) - dt;
@@ -371,15 +391,16 @@ export function updatePlayer(dt) {
       const a = aimAt(14, 0.75);
       p.face = a;
       fireArrow(a, bs);
-      if (s.resonant && p.path === 'bow') { fireArrow(a - 0.2, bs); fireArrow(a + 0.2, bs); }
+      // Resonance Triple Shot (ADR 0076): a flat chance with a full set; the side arrows roll their own procs
+      if (rollTriple(s, p.path)) { const T = PLAYER.resonance.triple; fireArrow(a - T.spread, bs); fireArrow(a + T.spread, bs); resProc('triple'); }
       p.bowCd = PLAYER.bowCd / weaponSpeed(bs); p.bowShow = 0.35;
       heroAct(p, p.eq[bs].kind === 'crossbow' ? 'aim' : 'shoot');
       sfx('bow');
     }
-    // ---- Multishot (the Hunter's X): a fan of weaker arrows; Resonance adds two more
+    // ---- Multishot (the Hunter's X): a fan of weaker arrows (each rolls the Resonance procs like any arrow)
     if (archer && In.pressed.bow && (p.multiCd || 0) <= 0 && p.atkT <= 0 && p.mana < Math.round(PLAYER.multishot.cost * s.costMul)) { sfx('nomana'); toast('Not enough mana'); }
     else if (archer && In.pressed.bow && (p.multiCd || 0) <= 0 && p.atkT <= 0) {
-      const ms = PLAYER.multishot, a = aimAt(12, 1.0), n = ms.arrows + (s.resonant ? 2 : 0);
+      const ms = PLAYER.multishot, a = aimAt(12, 1.0), n = ms.arrows;
       p.mana -= Math.round(ms.cost * s.costMul);
       if (CL.on) logCast('multishot', p);
       p.face = a;
@@ -424,7 +445,7 @@ export function updatePlayer(dt) {
       else { sfx('nomana'); toast('Not enough mana'); }
     }
     // ---- move
-    let sp = s.speed * (p.atkT > 0 ? 0.35 : 1) * (p.bowShow > 0 ? 0.6 : 1);
+    let sp = s.speed * (p.atkT > 0 ? 0.35 : 1) * (p.bowShow > 0 ? 0.6 : 1) * (p.jRushT > 0 ? 1 + p.jRush : 1);
     if (p.blocking) sp *= PLAYER.block.move;
     if (p.rootT > 0) sp = 0;
     if (mvLen > 0.05) { moveCircle(p, mv.x * sp * dt, mv.z * sp * dt); p.walkT += dt * mvLen * 11; }
@@ -770,8 +791,60 @@ function shieldGuard(fx, fz, ranged) {
 }
 
 function fireArrow(a, slot = 'off', mul = 1, volley = null) {
+  const p = G.player, res = rollRes(p.stats, p.path); // Resonance procs (ADR 0076): rolled once per arrow
+  const pr = spawnProj({ kind: 'arrow', owner: 'p', x: p.pos.x + Math.sin(a) * 0.5, z: p.pos.z + Math.cos(a) * 0.5, a, speed: PLAYER.arrowSpeed, dmg: weaponDamage(slot) * mul, type: 'phys', life: 0.9, r: 0.22, pierce: p.stats.pierce, src: slot, ...(volley ? { volley, skill: 'multishot' } : {}) });
+  if (res) { pr.res = res; pr.resHits = 0; if (res.pierce) pr.pierce = 99; }
+}
+
+// ---- Resonance procs (ADR 0076): the effects themselves; numbers in PLAYER.resonance, chances in resonance.js
+// a proc's callout: the big name over the hero on the first proc of a streak, the ring bar on every one
+function resProc(k) {
   const p = G.player;
-  spawnProj({ kind: 'arrow', owner: 'p', x: p.pos.x + Math.sin(a) * 0.5, z: p.pos.z + Math.cos(a) * 0.5, a, speed: PLAYER.arrowSpeed, dmg: weaponDamage(slot) * mul, type: 'phys', life: 0.9, r: 0.22, pierce: p.stats.pierce, src: slot, ...(volley ? { volley, skill: 'multishot' } : {}) });
+  if (noteProc(p, k)) dmgNum(p.pos, `${RES_NAMES[k]}!`, RES_COLORS[k], true);
+  if (CL.on) logEvent({ k: 'resonance', what: k });
+}
+// a jagged arc of sparks from (x1, z1) to (x2, z2)
+function arcFx(x1, z1, x2, z2, color) {
+  const n = Math.max(4, Math.round(Math.hypot(x2 - x1, z2 - z1) * 2.2)), nx = -(z2 - z1), nz = x2 - x1, l = Math.hypot(nx, nz) || 1;
+  for (let i = 0; i <= n; i++) {
+    const f = i / n, j = i === 0 || i === n ? 0 : rand(-0.35, 0.35);
+    spawnParticles(x1 + (x2 - x1) * f + nx / l * j, 0.9 + rand(-0.15, 0.15), z1 + (z2 - z1) * f + nz / l * j, 2, [color, 0xffffff], { tex: 'spark', speed: 0.6, up: 0.2, life: 0.22, size: 0.09 });
+  }
+}
+// Chain: from the first foe hit the arrow arcs on to the nearest foes it has not hit yet
+function resChain(e, pr) {
+  const C = PLAYER.resonance.chain;
+  let from = e, n = 0;
+  for (let j = 0; j < C.jumps; j++) {
+    let best = null, bd = C.range;
+    for (const o of G.enemies) {
+      if (o.dead || pr.hit.has(o)) continue;
+      const d = Math.hypot(o.pos.x - from.pos.x, o.pos.z - from.pos.z);
+      if (d < bd) { bd = d; best = o; }
+    }
+    if (!best) break;
+    pr.hit.add(best);
+    arcFx(from.pos.x, from.pos.z, best.pos.x, best.pos.z, RES_HEX.chain);
+    hitEnemy(best, pr.dmg * C.dmg, pr.src || 'main', { kb: 1.5, fromX: from.pos.x, fromZ: from.pos.z, type: pr.type, skill: 'res-chain' });
+    from = best; n++;
+  }
+  if (n) { sfx('resChain'); resProc('chain'); }
+}
+// Detonation: the arrow explodes on its first foe, more damage to it and a blast around it
+function resDetonate(e, pr) {
+  const D = PLAYER.resonance.detonate, x = e.pos.x, z = e.pos.z;
+  flashRing(x, z, D.radius, RES_HEX.detonate, 0.35);
+  FX.blast(x, 0.8, z, [RES_HEX.detonate, 0xffd27a, 0xffffff], 1.1);
+  spawnParticles(x, 0.06, z, 1, RES_HEX.detonate, { tex: 'rune', speed: 0, up: 0, life: 0.4, size: D.radius * 0.8, spread: 0, grow: 1.4 });
+  G.shake = Math.max(G.shake, 0.14);
+  sfx('resDetonate');
+  if (!e.dead) hitEnemy(e, pr.dmg * D.bonus, pr.src || 'main', { noKb: true, type: pr.type, skill: 'res-detonate' });
+  for (const o of G.enemies) {
+    if (o.dead || o === e) continue;
+    if (Math.hypot(o.pos.x - x, o.pos.z - z) <= D.radius + o.r) hitEnemy(o, pr.dmg * D.splash, pr.src || 'main', { kb: 5, fromX: x, fromZ: z, type: pr.type, skill: 'res-detonate' });
+  }
+  hitBreakablesAt(x, z, D.radius, 1);
+  resProc('detonate');
 }
 
 // Mystic spellbook: a ring of force around the player that hurls enemies back
@@ -828,6 +901,20 @@ function hitEnemy(e, base, src, o = {}) {
   if (myth > 0) dealt += damageEnemy(e, myth, 'myth', { silent: true, noKb: true, crit: !!e.lastCrit, skill: `${o.skill || src}+mythic` });
   leech(e, dealt, s.lifesteal[src]);
   if (s.manaOnHit[src] > 0) p.mana = Math.min(s.maxMana, p.mana + s.manaOnHit[src]);
+  // Ruby rings (ADR 0077): the hit may carry on to the nearest other foe close by (never chains further)
+  if (!o.carried && s.j.pass > 0 && Math.random() < s.j.pass * jewelShare(e)) carryHit(e, base, src, o);
+}
+function carryHit(e, base, src, o) {
+  let best = null, bd = JEWEL.carryRange;
+  for (const x of G.enemies) {
+    if (x === e || x.dead || x.invuln) continue;
+    const d = Math.hypot(x.pos.x - e.pos.x, x.pos.z - e.pos.z);
+    if (d < bd) { bd = d; best = x; }
+  }
+  if (!best) return;
+  spawnParticles(e.pos.x, 0.9, e.pos.z, 6, [0xff3a52, 0xffd0d8], { speed: 2.5, up: 1, life: 0.25, size: 0.06 });
+  spawnParticles(best.pos.x, 0.9, best.pos.z, 6, [0xff3a52, 0xffffff], { tex: 'star', speed: 2.8, up: 1.5, life: 0.3 });
+  hitEnemy(best, base / buffMul(), src, { ...o, carried: true, kb: 0, skill: `${o.skill || src}+carry` });
 }
 
 // `src` names who hurt the player and with what, for the death recap (recap.js foeSrc)
@@ -846,7 +933,7 @@ export function damagePlayer(amount, fromX, fromZ, src, opts = {}) {
   amount *= modTaken() * guard * (p.momentumT > 0 ? 1 - PLAYER.chargeX.after.guard : 1);
   const dr = p.stats.armor / (p.stats.armor + 60);
   const dmg = Math.max(1, Math.round(amount * (1 - dr)));
-  p.hp -= dmg; p.hurtT = 0.2; p.iframes = 0.45;
+  p.hp -= dmg; p.hurtT = 0.2; p.iframes = 0.45; p.lastHurtT = G.time;
   if (TM.on) TM.taken += dmg;
   if (CL.on) logHurt(src, amount, dmg, { ...(blocked ? { blocked: true } : guard < 1 ? { shield: true } : {}), ...(opts.ranged ? { ranged: true } : {}) }, p);
   dmgNum(p.pos, `-${dmg}`, '#ff5a5a', dmg > 20);
@@ -1076,8 +1163,11 @@ export function damageEnemy(e, amount, type, o = {}) {
   if (exposed) mult *= 1 + TRAP.eliteBonus;
   // critical hit (ADR 0060): every hero hit and spell rolls the crit chance; a share that rides along with a hit
   // (the mythic part) passes the main hit's roll in o.crit, so one blow never crits half
-  const crit = !o.noMod && G.player?.stats ? (o.crit ?? Math.random() < G.player.stats.critChance) : false;
-  if (crit) mult *= G.player.stats.critMul;
+  // jewellery (ADR 0077): full against normal foes, a third against the tough ones
+  const js = !o.noMod && G.player?.stats?.j, jsh = js ? jewelShare(e) : 0;
+  if (js) mult *= 1 + js.dmg * jsh;
+  const crit = !o.noMod && G.player?.stats ? (o.crit ?? Math.random() < G.player.stats.critChance + (js ? js.critChance * jsh : 0)) : false;
+  if (crit) mult *= G.player.stats.critMul + (js ? js.critMul * jsh : 0);
   const dmg = Math.max(1, Math.round(amount * mult * rand(0.92, 1.08)));
   const lethal = e.hp - dmg <= 0;
   noteHit(e); escapeHit(e);
@@ -1104,6 +1194,10 @@ export function damageEnemy(e, amount, type, o = {}) {
   return dmg;
 }
 
+// how much of the jewellery gems works on this foe (ADR 0077): all of it on normal foes, JEWEL.eliteShare on named
+// elites, Uber Elites, guardians and bosses
+export const jewelShare = (e) => (e.isBoss || toughFoe(e) ? JEWEL.eliteShare : 1);
+
 // a critical hit (ADR 0060): a golden star burst on the foe, under the big number
 function critHitFx(e) {
   spawnParticles(e.pos.x, 0.9, e.pos.z, 8, [0xffe14a, 0xff9a2a, 0xfff6d0], { tex: 'star', speed: 4.2, up: 2.8, life: 0.38 });
@@ -1121,6 +1215,7 @@ function killEnemy(e) {
   if (CL.on) logEvent({ k: 'kill', id: foeId(e), name: e.name });
   G.run.kills++;
   noteKill(e); // kill streaks (massacre.js)
+  if (!e.isBoss) jewelKill(e);
   if (!e.isBoss && e.def) gainXp((e.def.xp ?? 4) * xpMul(G.level) * (e.guardian && !e.named ? 2 : 1) * (e.xpMul ?? 1));
   if (e.telegraph) e.telegraph.dead = true;
   if (e.gap) endPressure(e, false);
@@ -1139,6 +1234,30 @@ function killEnemy(e) {
   if (e.named) onEliteDeath(e);
   const room = G.map.rooms[e.room];
   if (room && !room.cleared && room.enemies.every((x) => x.dead)) roomCleared(room);
+}
+
+// jewellery kill effects (ADR 0077): Emerald heals, Topaz speeds up or frees the roll, Sapphire eases cooldowns
+function jewelKill(e) {
+  const p = G.player, j = p?.stats?.j;
+  if (!j || p.dead || !p.stats.resonant) return;
+  const sh = jewelShare(e), s = p.stats;
+  if (j.lifeKill > 0) p.hp = Math.min(s.maxHp, p.hp + j.lifeKill * sh);
+  if (j.wind > 0 && Math.random() < j.wind * sh) {
+    const h = Math.round(s.maxHp * JEWEL.windHeal);
+    p.hp = Math.min(s.maxHp, p.hp + h);
+    dmgNum(p.pos, `+${h}`, '#7dffa0', false);
+    spawnParticles(p.pos.x, 0.9, p.pos.z, 8, [0x7dffa0, 0x2fd67a], { speed: 1.5, up: 2.5, life: 0.5, size: 0.07 });
+  }
+  if (j.rush > 0) { p.jRushT = JEWEL.rushT; p.jRush = j.rush * sh; }
+  if (j.roll > 0 && p.dodgeCd > 0 && Math.random() < j.roll * sh) {
+    p.dodgeCd = 0;
+    spawnParticles(p.pos.x, 0.2, p.pos.z, 8, [0xffc23a, 0xfff2b0], { speed: 2.5, up: 1.2, life: 0.35, size: 0.06 });
+  }
+  if (j.cdKill > 0) for (const k of JEWEL.cds) if (p[k] > 0) p[k] = Math.max(0, p[k] - j.cdKill * sh);
+  if (j.cdReset > 0 && Math.random() < j.cdReset * sh) {
+    const k = JEWEL.cds.filter((c) => p[c] > 0).sort((a, b) => p[a] - p[b])[0];
+    if (k) { p[k] = 0; spawnParticles(p.pos.x, 1.2, p.pos.z, 8, [0x3a8cff, 0xbfe0ff], { tex: 'star', speed: 2.2, up: 2, life: 0.4 }); }
+  }
 }
 
 export function activateRoom(id) {
@@ -1482,6 +1601,7 @@ export function updateProjs(dt) {
     if (pr.kind === 'burst') FX.trail(nx, 0.85, nz, Math.random() < 0.5 ? 0xc35cff : 0xff9aff, pr.mini ? 0.2 : 0.32);
     if (pr.kind === 'bolt' || pr.kind === 'orb' || pr.kind === 'wandbolt') pr.mesh.rotation.y += dt * 8;
     if (pr.kind === 'wandbolt') FX.trail(nx, 0.85, nz, 0xb88aff, 0.2);
+    if (pr.res) FX.trail(nx, 0.85, nz, RES_HEX[pr.res.detonate ? 'detonate' : pr.res.chain ? 'chain' : 'pierce'], 0.22); // a Resonance arrow glows
     else if (pr.owner === 'e' && pr.kind === 'bolt' && Math.random() < 0.7) FX.trail(nx, 0.85, nz, pr.color ?? 0xff40ff, 0.3);
     // player shots splinter crates and barrels; arrows and bolts stop in the wood, waves cut through
     // the player's shots hit what they overlap on screen, whatever the height (screenhit.js), swept from
@@ -1505,6 +1625,13 @@ export function updateProjs(dt) {
             if (pr.src) hitEnemy(e, dmg, pr.src, { kb: 2.5, fromX: nx - pr.vx, fromZ: nz - pr.vz, type: pr.type, skill: pr.skill || pr.kind });
             else damageEnemy(e, dmg, pr.type, { kb: 2.5, fromX: nx - pr.vx, fromZ: nz - pr.vz, skill: pr.skill || pr.kind });
             shotLanded(pr.vx, pr.vz, e.lastHeavy);
+            if (pr.res) {
+              pr.resHits++;
+              if (pr.resHits === 1 && pr.res.detonate) resDetonate(e, pr);
+              if (pr.resHits === 1 && pr.res.chain) resChain(e, pr);
+              // Pierce shows once it carries the arrow past the foes it would have stopped in
+              if (pr.res.pierce && pr.resHits === (p.stats.pierce || 0) + 2) { sfx('resPierce'); resProc('pierce'); spawnParticles(e.pos.x, 0.9, e.pos.z, 10, [RES_HEX.pierce, 0xffffff], { tex: 'spark', speed: 5, up: 0.6, life: 0.25, size: 0.08 }); }
+            }
             if (pr.pierce-- <= 0) { dead = true; break; }
           }
         }

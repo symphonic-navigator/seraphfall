@@ -177,7 +177,7 @@ function buildItem(slot, s, path) {
   if (slot === 'armor') return socket(makeArmor(il, { roll, name: `Armor (lab, il ${il})` }), s.gems);
   const kind = slot === 'amulet' ? 'amulet' : 'ring', school = SCHOOL_NAME[s.school] ? s.school : path;
   const power = Math.max(1, Math.round((kind === 'ring' ? 6 + 2.5 * il : 10 + 4 * il) * roll));
-  return { id: nextId(), kind, il, school, power, name: `${kind === 'ring' ? 'Ring' : 'Amulet'} of ${SCHOOL_NAME[school]} (lab)` };
+  return { id: nextId(), kind, il, school, power, gems: [null], name: `${kind === 'ring' ? 'Ring' : 'Amulet'} of ${SCHOOL_NAME[school]} (lab)` };
 }
 // a hero (the live G.player) to a character spec: gear is kept as raw items
 export function characterFromHero(p, name) {

@@ -206,6 +206,10 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
 .sk .glyph{position:relative;z-index:1}
 .glyph{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 6px;border-radius:13px;font:800 13px 'Alegreya Sans',sans-serif;color:#fff;background:#555;box-shadow:inset 0 -2px 0 #0005;vertical-align:middle}
 .g-attack{background:#3aa84a}.g-dodge{background:#d23a3a}.g-bow{background:#2a6ad8}.g-spell{background:#d8a020}.g-heal,.g-inv,.g-pause{background:#5a5a6a;border-radius:8px}
+/* PlayStation glyphs (ADR 0079): dark caps with the symbol in its Sony colour */
+body[data-pad=ps] .g-attack,body[data-pad=ps] .g-dodge,body[data-pad=ps] .g-bow,body[data-pad=ps] .g-spell{background:#1d1f2c;box-shadow:inset 0 -2px 0 #0008,0 0 0 1px #ffffff30;font-size:15px}
+body[data-pad=ps] .g-bow,body[data-pad=ps] .g-dodge{font-size:20px;line-height:1}
+body[data-pad=ps] .g-attack{color:#7aa8ff}body[data-pad=ps] .g-dodge{color:#ff6a78}body[data-pad=ps] .g-bow{color:#f08ad0}body[data-pad=ps] .g-spell{color:#45d6b0}
 .g-kb{background:#3a3550;border-radius:6px;box-shadow:inset 0 -2px 0 #0007,0 0 0 1px #ffffff30}
 #dust{font-weight:800;font-size:14px;color:#e8d0ff;text-shadow:0 0 8px #c35cff,0 1px 2px #000}
 #prompt{position:absolute;left:50%;bottom:104px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);padding:7px 16px;border-radius:20px;font-weight:800;display:none;white-space:nowrap}
@@ -339,6 +343,7 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
     <text id="ringGemN" x="93" y="15"></text>
     <g class="buff" id="buff0"><rect class="bt" x="30" y="116" width="60" height="5" rx="2"/><rect class="bf" x="30" y="116" width="60" height="5" rx="2"/><text x="28" y="121"></text></g>
     <g class="buff" id="buff1"><rect class="bt" x="30" y="124" width="60" height="5" rx="2"/><rect class="bf" x="30" y="124" width="60" height="5" rx="2"/><text x="28" y="129"></text></g>
+    <g class="buff" id="buff2"><rect class="bt" x="30" y="132" width="60" height="5" rx="2"/><rect class="bf" x="30" y="132" width="60" height="5" rx="2"/><text x="28" y="137"></text></g>
   </svg>
   <div id="bars">
     <div class="pathrow"><span id="pathBadge">Blade</span><span id="diffBadge"></span><span id="keySlot" title="Gate key"><svg viewBox="0 0 16 28" aria-hidden="true"><defs><linearGradient id="keyGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset=".45" stop-color="#ffd24a"/><stop offset="1" stop-color="#b8860b"/></linearGradient></defs><path fill-rule="evenodd" d="M8 0.5a5 5 0 1 1 0 10a5 5 0 1 1 0-10zM8 3a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5z"/><rect x="6.8" y="10" width="2.4" height="17.5" rx=".6"/><rect x="9" y="19.5" width="4.5" height="2.2" rx=".4"/><rect x="9" y="24.2" width="3.5" height="2.2" rx=".4"/></svg></span><span id="dust" title="Magic dust">✦ 0</span><span id="eliteCount" title="Named elites slain this run. Slay them all to reach the top level (8)."></span></div>
@@ -402,6 +407,8 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 .sockline{display:inline-flex;align-items:center;gap:6px}.sockline i{font:800 11px Cinzel,serif;font-style:normal;color:#fff;background:var(--c);border-radius:4px;padding:1px 5px;box-shadow:0 0 6px var(--c)}
 #stats .lvlrow{color:var(--gold2)}
 .sock.target{border-color:var(--gold);animation:pulse 1s ease-in-out infinite}
+.sock.jlock{cursor:default;opacity:.7;filter:grayscale(.85);border-style:dashed}.sock.jlock:not(.full){border-color:#ffffff40;box-shadow:none}.sock.jlock i{font-size:9px}
+.asock.jsock{bottom:auto;top:5px;left:5px;right:auto;justify-content:flex-start}.sockline.silent{opacity:.55;filter:grayscale(.7)}
 .focus.sock,.sock.focus{outline:3px solid #fff;outline-offset:3px;animation:none}
 .slot.focus .tile,.cell.focus{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold),0 0 22px #f2c04877;background:#f2c04818}
 .slot.target .tile{border-color:var(--gold);animation:pulse 1s ease-in-out infinite}
@@ -487,6 +494,23 @@ span.ic.gem.svg svg{width:100%;height:100%;display:block;overflow:visible}
 #inv.pouch #gemGrid{max-height:none;overflow:visible}
 #inv.pouch #detail{flex:1 1 0;min-height:90px;overflow-y:auto;scrollbar-width:none}
 #inv.pouch #detail::-webkit-scrollbar{display:none}
+/* Chris, 2026-12-21: the pouch moves up beside the tabs (when the header has room there, inventory.js liftPouch)
+   and its cells get a little smaller, so the per-socket comparison below has room */
+#inv.pouch.lift .bagcol{margin-top:var(--lift,0px);height:min(calc(100vh - 140px - var(--lift,0px)),calc(780px - var(--lift,0px)))}
+#inv.pouch #gemGrid{gap:4px;grid-template-columns:minmax(84px,max-content) repeat(var(--tiers,4),44px)}
+#inv.pouch #gemGrid .cell{width:44px;height:44px;border-radius:10px}
+#inv.pouch #gemGrid .prow{padding:2px 8px}
+#inv.pouch #detail{margin-top:8px;padding:8px 12px}
+#inv.pouch #invHints{margin-top:8px;padding-top:7px;gap:6px 16px}
+/* what each tier of a colour / pair gives, for the tiers seen so far */
+#detail .tiertab{border-collapse:collapse;font-size:13.5px;margin:4px 0 6px}
+#detail .tiertab th,#detail .tiertab td{padding:2px 8px 2px 0;text-align:left;vertical-align:top;white-space:nowrap}
+#detail .tiertab th{color:#cdbf9f;font-weight:800}
+#detail .tiertab th.t{font:800 12px Cinzel,serif;color:var(--gold);text-align:right;min-width:44px}
+#detail .tiertab td:not(.st){text-align:right;font-weight:800}
+#detail .tiertab td.st{color:#d8d0c0;white-space:normal}
+#detail .tiertab tr.first>*{border-top:1px solid #ffffff14;padding-top:4px}
+#detail .tiertab tr.dead td{opacity:.45}#detail .tiertab tr.dead i{font-style:normal}
 #gemGrid .pyr{display:grid;grid-template-columns:minmax(70px,max-content) repeat(var(--n,4),56px);gap:4px;align-items:center}
 #gemGrid .pyh{font-size:12px;font-weight:800;color:#a99878;text-align:center;white-space:nowrap}
 #gemGrid .pyh.row{text-align:right;padding-right:6px}
@@ -690,7 +714,7 @@ html:not(.dev) .devOnly{display:none}
     <div class="controls">
       <span class="ctlNotPad" style="grid-column:1/-1"><b>Keyboard and mouse (<span class="ctlName"></span>, F9 or the Controls row switches):</b> <span class="ctlWasd">WASD moves, the hero aims at the cursor.</span><span class="ctlClick">Left click on the floor walks there (hold to follow the cursor), on a foe attacks it; Shift + left click attacks in place; WASD moves too.</span><span class="ctlKeys">Keyboard only: WASD moves, the arrow keys aim.</span></span>
       <span><span data-glyph="attack" class="glyph g-attack">A</span></span><span>Blade: sword or axe (3-hit combo, hold to keep swinging) · Hunter: shoot (hold) · Mystic: wand bolts (hold)</span>
-      <span><span data-glyph="bow" class="glyph g-bow">X</span><span class="ctlPad"> / RT</span></span><span>Blade: Cleave · Hunter: Multishot · Mystic: Arcane Nova</span>
+      <span><span data-glyph="bow" class="glyph g-bow">X</span><span class="ctlPad"> / <span data-glyph="rt" class="glyph g-heal">RT</span></span></span><span>Blade: Cleave · Hunter: Multishot · Mystic: Arcane Nova</span>
       <span><span data-glyph="spell" class="glyph g-spell">Y</span></span><span>Blade: Shield Charge (hold: block) · Hunter: snare trap · Mystic: Mythic Burst</span>
       <span><span data-glyph="heal" class="glyph g-heal">LB</span></span><span>Heal (cooldown: Blade 12 s, Hunter 7 s, Mystic 3 s)</span>
       <span><span data-glyph="dodge" class="glyph g-dodge">B</span></span><span>Dodge roll (invulnerable)<span class="ctlMouse">, toward the cursor when you stand still</span></span>

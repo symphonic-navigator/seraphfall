@@ -8,6 +8,7 @@ node tools/regress/roomy-levels.mjs  # hall sizes, corridor width, stairs, foes,
 node tools/regress/stair-gates.mjs  # one gate per entrance of the stairs hall, never a row of gates along a corridor
 node tools/regress/fight-recorder.mjs   # dev-mode fight recorder: numbered fights saved to the database (ADR 0048)
 node tools/regress/caster-escape.mjs  # casters glide away when targeted (ADR 0049)
+node tools/regress/levelup-calm.mjs   # level-up choice waits until the fight is over (ADR 0075)
 node tools/regress/gearsim.mjs 5 3   # gear sheet + gem study for all three paths (depth-5 gear, Perfect gems), ADR 0051
 node tools/regress/gem-pouch.mjs  # fixed gem pouch pages, pyramid, colour order (ADR 0050)
 node tools/regress/upgrade-all.mjs  # Upgrade all (LT/U), close rules with the pet errand, HUD +N, glowing pill (ADR 0061)
@@ -24,6 +25,9 @@ node tools/regress/loot-labels.mjs  # ground labels with icons, faceted SVG gems
 node tools/regress/new-loot.mjs  # "+N since you last looked", Gems n/legendary count, legendary sweep (ADR 0068)
 node tools/regress/throwaway.mjs  # throwaway gems once a Gems-page lock exists, never legendaries (ADR 0070)
 node tools/regress/pickup-reach.mjs  # loot glides in from 2.8 m, full bag, dropped items stay (ADR 0071)
+node --import ./tools/balance/register.mjs tools/regress/smart-loot.mjs  # smart loot odds per path, no browser (ADR 0078)
+node tools/regress/ps-glyphs.mjs  # PlayStation glyphs from the pad id, back to Xbox on an Xbox pad (ADR 0079)
+node tools/regress/jewel-sockets.mjs  # jewellery sockets open at Resonance 3/3, amulet = how much, rings = how often (ADR 0077)
 ```
 
 Playwright comes from `tools/lab` (`pnpm install` there) or a global install (`NODE_PATH=$(npm root -g)`).

@@ -89,12 +89,20 @@ try {
   // an owned pair's field says what it does, without numbers (Chris, 2026-12-21)
   // (a click on the focused field opens its tiers, so move away first)
   await click('#gemGrid .cell.pf[data-key="gempair:emerald+topaz"]');
-  check(await page.evaluate(() => !document.querySelector('#detail .paireff')), 'a pair not owned shows none');
+  check(await page.evaluate(() => !document.querySelector('#detail .tiertab')), 'a pair never found shows no tier table');
   await click('#gemGrid .cell.pf[data-key="gempair:amethyst+ruby"]'); await page.waitForTimeout(400);
-  const eff = await page.evaluate(() => document.querySelector('#detail .paireff')?.textContent ?? '');
-  console.log('     pair effects:', eff);
-  check(/raises/.test(eff) && !/\d/.test(eff), 'owned pair lists its effects without numbers');
+  const eff = await page.evaluate(() => [...document.querySelectorAll('#detail .tiertab th.t')].map((x) => x.textContent).join(','));
+  check(eff === 'III', `owned pair: tier table for the tiers seen (${eff})`);
   if (process.env.SHOT_PAIR) await page.screenshot({ path: process.env.SHOT_PAIR });
+  // a ruby II seen once and gone again still shows in the Ruby row's table (Chris, 2026-12-21)
+  await page.evaluate(async () => { const d = await import('./js/data.js'), inv = await import('./js/inventory.js'), p = window.__G.player;
+    const g = d.makeGem(3, 2); g.gem = 'ruby'; d.bagAdd(p.bag, g, 99); inv.onInventoryChanged();
+    p.bag.splice(p.bag.findIndex((x) => x.kind === 'gem' && x.gem === 'ruby' && !x.gem2 && x.t === 2), 1); inv.onInventoryChanged(); });
+  await click('.ppage[data-page="normal"]'); await page.waitForTimeout(300);
+  await click('#gemGrid [data-key="gemrow:ruby"]'); await page.waitForTimeout(400);
+  const rt = await page.evaluate(() => [...document.querySelectorAll('#detail .tiertab th.t')].map((x) => x.textContent).join(','));
+  check(rt === 'I,II', `Ruby row: table for tiers I and II, II no longer owned (${rt})`);
+  check(await page.evaluate(() => document.getElementById('inv').classList.contains('lift')), 'the pouch moves up beside the tabs on a wide window');
   await click('#filters .flt[data-f="0"]'); // the inventory opens on the tab it was closed on
   await page.evaluate(async () => (await import('./js/inventory.js')).closeInventory());
 

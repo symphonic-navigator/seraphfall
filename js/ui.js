@@ -8,6 +8,7 @@ import { In, CONTROLS, CONTROL_NAMES } from './input.js';
 import { sfx } from './audio.js';
 import { W, H, T } from './dungeon.js';
 import { countsAsElite } from './elites.js';
+import { resBuffs, RES_COLORS } from './resonance.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -223,17 +224,21 @@ function activeBuffs(p) {
   if (p.parry) L.push(['riposte', p.blocking ? 1 : p.parryT / PLAYER.block.parryWin]);
   if (p.momentumT > 0) L.push(['momentum', p.momentumT / PLAYER.chargeX.after.t]);
   if (p.furyT > 0) L.push(['fury', p.furyT / PLAYER.fury.t]);
+  // Resonance procs (ADR 0076): a bar per effect that just fired, labelled "Chain ×3" when it repeats
+  for (const [k, f, label] of resBuffs(p)) L.push([k, f, label, RES_COLORS[k]]);
   return L;
 }
 function updateBuffBars(p) {
   const L = activeBuffs(p);
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < 3; i++) {
     const g = $('buff' + i); if (!g) continue;
     const b = L[i], st = ringSt['b' + i] || (ringSt['b' + i] = {});
     const on = !!b && !p.dead;
     if (on !== st.on) { st.on = on; g.classList.toggle('on', on); }
     if (!on) continue;
-    if (st.k !== b[0]) { st.k = b[0]; const [name, col] = BUFF_LOOK[b[0]]; g.style.setProperty('--bc', col); g.querySelector('text').textContent = name; }
+    const [name, col] = BUFF_LOOK[b[0]] || [b[2], b[3]], label = b[2] || name;
+    if (st.k !== b[0]) { st.k = b[0]; g.style.setProperty('--bc', col); }
+    if (st.label !== label) { st.label = label; g.querySelector('text').textContent = label; }
     g.querySelector('.bf').setAttribute('width', (60 * Math.max(0, Math.min(1, b[1]))).toFixed(2));
   }
 }
@@ -331,16 +336,19 @@ export function setLevelLabel(text) { $('lvl').textContent = text; }
 
 // glyph sets: the pad, keyboard + mouse (presets 'wasd' and 'click') and keyboard only ('keys'), ADR 0072
 const GLYPHS = {
-  pad: { attack: 'A', bow: 'X', spell: 'Y', heal: 'LB', portal: 'RB', dodge: 'B', lock: 'LT', inv: 'View', pause: 'Menu', confirm: 'A', discard: 'X', back: 'B', tabL: 'LB', tabR: 'RB', nav: '✚', lockItem: 'Y', givePet: 'RT', upgradeAll: '▲', quickUpgrade: '▲', pageL: '◀', pageR: '▶', map: '▼', interact: 'A' },
-  kb: { attack: 'LMB', bow: 'RMB', spell: '1', heal: 'Q', portal: 'T', dodge: 'Space', lock: 'MMB', inv: 'I', pause: 'Esc', confirm: 'Enter', discard: 'X', back: 'Esc', tabL: 'Q', tabR: 'E', nav: 'Arrows', lockItem: 'R', givePet: 'G', upgradeAll: 'U', quickUpgrade: 'U', pageL: '←', pageR: '→', map: 'Tab', interact: 'F' },
-  keys: { attack: 'J', bow: 'K', spell: 'L', heal: 'Q', portal: 'T', dodge: 'Space', lock: 'F', inv: 'I', pause: 'Esc', confirm: 'Enter', discard: 'X', back: 'Esc', tabL: 'Q', tabR: 'E', nav: 'Arrows', lockItem: 'R', givePet: 'G', upgradeAll: 'U', quickUpgrade: 'U', pageL: '←', pageR: '→', map: 'Tab', interact: 'J' },
+  pad: { attack: 'A', bow: 'X', spell: 'Y', heal: 'LB', portal: 'RB', dodge: 'B', lock: 'LT', inv: 'View', pause: 'Menu', confirm: 'A', discard: 'X', back: 'B', tabL: 'LB', tabR: 'RB', nav: '✚', lockItem: 'Y', givePet: 'RT', upgradeAll: '▲', quickUpgrade: '▲', pageL: '◀', pageR: '▶', map: '▼', interact: 'A', rt: 'RT' },
+  // PlayStation (DualSense / DualShock, picked by the pad's id in input.js, ADR 0079): same buttons, Sony names
+  ps: { attack: '✕', bow: '□', spell: '△', heal: 'L1', portal: 'R1', dodge: '○', lock: 'L2', inv: 'Create', pause: 'Options', confirm: '✕', discard: '□', back: '○', tabL: 'L1', tabR: 'R1', nav: '✚', lockItem: '△', givePet: 'R2', upgradeAll: '▲', quickUpgrade: '▲', pageL: '◀', pageR: '▶', map: '▼', interact: '✕', rt: 'R2' },
+  kb: { attack: 'LMB', bow: 'RMB', spell: '1', heal: 'Q', portal: 'T', dodge: 'Space', lock: 'MMB', inv: 'I', pause: 'Esc', confirm: 'Enter', discard: 'X', back: 'Esc', tabL: 'Q', tabR: 'E', nav: 'Arrows', lockItem: 'R', givePet: 'G', upgradeAll: 'U', quickUpgrade: 'U', pageL: '←', pageR: '→', map: 'Tab', interact: 'F', rt: 'RT' },
+  keys: { attack: 'J', bow: 'K', spell: 'L', heal: 'Q', portal: 'T', dodge: 'Space', lock: 'F', inv: 'I', pause: 'Esc', confirm: 'Enter', discard: 'X', back: 'Esc', tabL: 'Q', tabR: 'E', nav: 'Arrows', lockItem: 'R', givePet: 'G', upgradeAll: 'U', quickUpgrade: 'U', pageL: '←', pageR: '→', map: 'Tab', interact: 'J', rt: 'RT' },
 };
 let lastDev = null;
-const GMAP = { confirm: 'attack', discard: 'bow', back: 'dodge', tabL: 'heal', tabR: 'heal', nav: 'heal', portal: 'heal', lock: 'heal', lockItem: 'spell', givePet: 'heal', upgradeAll: 'heal', quickUpgrade: 'heal', pageL: 'heal', pageR: 'heal', map: 'heal', interact: 'attack' };
-const glyphSet = () => In.lastDevice === 'pad' ? 'pad' : CONTROLS.preset === 'keys' ? 'keys' : 'kb';
+const GMAP = { confirm: 'attack', discard: 'bow', back: 'dodge', tabL: 'heal', tabR: 'heal', nav: 'heal', portal: 'heal', lock: 'heal', lockItem: 'spell', givePet: 'heal', upgradeAll: 'heal', quickUpgrade: 'heal', pageL: 'heal', pageR: 'heal', map: 'heal', interact: 'attack', rt: 'heal' };
+const glyphSet = () => In.lastDevice === 'pad' ? (In.padType === 'ps' ? 'ps' : 'pad') : CONTROLS.preset === 'keys' ? 'keys' : 'kb';
+const isPadSet = (set) => set === 'pad' || set === 'ps';
 export function glyph(name) {
   const dev = glyphSet();
-  return `<span data-glyph="${name}" class="glyph g-${dev === 'pad' ? (GMAP[name] || name) : 'kb'}">${GLYPHS[dev][name]}</span>`;
+  return `<span data-glyph="${name}" class="glyph g-${isPadSet(dev) ? (GMAP[name] || name) : 'kb'}">${GLYPHS[dev][name]}</span>`;
 }
 let renderInventoryLazy = () => {};
 export function setInventoryRenderer(fn) { renderInventoryLazy = fn; }
@@ -350,9 +358,10 @@ export function updateGlyphs() {
   lastDev = key;
   if (G.mode === 'inv') renderInventoryLazy();
   const g = GLYPHS[set];
-  document.querySelectorAll('[data-glyph]').forEach((el) => { el.textContent = g[el.dataset.glyph]; el.className = 'glyph g-' + (set === 'pad' ? (GMAP[el.dataset.glyph] || el.dataset.glyph) : 'kb'); });
-  document.body.dataset.device = set === 'pad' ? 'pad' : 'kb';
-  document.body.dataset.controls = set === 'pad' ? 'pad' : CONTROLS.preset;
+  document.querySelectorAll('[data-glyph]').forEach((el) => { el.textContent = g[el.dataset.glyph]; el.className = 'glyph g-' + (isPadSet(set) ? (GMAP[el.dataset.glyph] || el.dataset.glyph) : 'kb'); });
+  document.body.dataset.device = isPadSet(set) ? 'pad' : 'kb';
+  document.body.dataset.pad = In.padType; // PlayStation glyph colours (index.html)
+  document.body.dataset.controls = isPadSet(set) ? 'pad' : CONTROLS.preset;
   document.querySelectorAll('.ctlName').forEach((el) => { el.textContent = CONTROL_NAMES[CONTROLS.preset]; });
 }
 

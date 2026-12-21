@@ -13,7 +13,7 @@
 // signature no longer matches: the hero keeps everything they carry and starts that depth afresh.
 // The Archon fight itself is not saved: on the boss depth the Archon starts over.
 import { G } from './state.js';
-import { RUN, bumpId, isRanged, makeWeapon, mergeGemStacks } from './data.js';
+import { RUN, bumpId, isRanged, makeWeapon, mergeGemStacks, ensureJewelSocket } from './data.js';
 import { syncGemLocks } from './pouch.js';
 import { seenForSave, seenFromSave } from './seen.js';
 import { computeStats, setHeroWeapons, spawnChest, spawnPickup } from './entities.js';
@@ -223,6 +223,8 @@ export function restorePlayer(p, sp) {
   p.gemLocks = Array.isArray(sp.gemLocks) ? sp.gemLocks.filter((k) => typeof k === 'string') : [];
   p.seen = seenFromSave(sp.seen); // "+N since you last looked" (ADR 0068)
   syncGemLocks();
+  // rings and amulets saved before their socket (ADR 0077) get it now
+  Object.values(p.eq).forEach(ensureJewelSocket); p.bag.forEach(ensureJewelSocket); p.stash.forEach(ensureJewelSocket);
   // item ids must stay unique: new loot continues after the highest saved id
   let top = 0;
   const seen = (it) => { if (it && typeof it.id === 'number') top = Math.max(top, it.id); };
