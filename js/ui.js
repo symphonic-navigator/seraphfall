@@ -142,6 +142,12 @@ export function updateRing() {
   if (cls !== ringSt.cls) { ringSt.cls = cls; el.setAttribute('class', cls); }
   const bt = `${n}/${max}`;
   if ($('ringBagN').textContent !== bt) $('ringBagN').textContent = bt;
+  // "+N": how many upgrades "Upgrade all" would put on right now (inventory.js sets G.upgradesN, ADR 0061)
+  // gold "+N" = item upgrades (LT puts them on), violet "◆+N" to its right = gem upgrades (socketed by hand)
+  const un = G.upgradesN || 0, gn = G.gemUpgradesN || 0, ue = $('ringUpN'), ge = $('ringGemN');
+  const ut = un > 0 ? `+${un}` : '', gt = gn > 0 ? `◆+${gn}` : '';
+  if (ue && ue.textContent !== ut) { ue.textContent = ut; ue.classList.toggle('on', un > 0); }
+  if (ge && ge.textContent !== gt) { ge.textContent = gt; ge.classList.toggle('on', gn > 0); ge.setAttribute('x', un > 0 ? 93 + 7 * ut.length + 3 : 93); }
   updateBuffBars(p);
 }
 
@@ -233,11 +239,11 @@ export function updateHud() {
 export function setLevelLabel(text) { $('lvl').textContent = text; }
 
 const GLYPHS = {
-  pad: { attack: 'A', bow: 'X', spell: 'Y', heal: 'LB', portal: 'RB', dodge: 'B', lock: 'LT', inv: 'View', pause: 'Menu', confirm: 'A', discard: 'X', back: 'B', tabL: 'LB', tabR: 'RB', nav: '✚', lockItem: 'Y', givePet: 'RT', pageL: '◀', pageR: '▶' },
-  kb: { attack: 'J', bow: 'K', spell: 'L', heal: 'H', portal: 'T', dodge: 'Space', lock: 'F', inv: 'I', pause: 'Esc', confirm: 'Enter', discard: 'X', back: 'Esc', tabL: 'Q', tabR: 'E', nav: 'Arrows', lockItem: 'R', givePet: 'G', pageL: '←', pageR: '→' },
+  pad: { attack: 'A', bow: 'X', spell: 'Y', heal: 'LB', portal: 'RB', dodge: 'B', lock: 'LT', inv: 'View', pause: 'Menu', confirm: 'A', discard: 'X', back: 'B', tabL: 'LB', tabR: 'RB', nav: '✚', lockItem: 'Y', givePet: 'RT', upgradeAll: 'LT', pageL: '◀', pageR: '▶' },
+  kb: { attack: 'J', bow: 'K', spell: 'L', heal: 'H', portal: 'T', dodge: 'Space', lock: 'F', inv: 'I', pause: 'Esc', confirm: 'Enter', discard: 'X', back: 'Esc', tabL: 'Q', tabR: 'E', nav: 'Arrows', lockItem: 'R', givePet: 'G', upgradeAll: 'U', pageL: '←', pageR: '→' },
 };
 let lastDev = null;
-const GMAP = { confirm: 'attack', discard: 'bow', back: 'dodge', tabL: 'heal', tabR: 'heal', nav: 'heal', portal: 'heal', lock: 'heal', lockItem: 'spell', givePet: 'heal', pageL: 'heal', pageR: 'heal' };
+const GMAP = { confirm: 'attack', discard: 'bow', back: 'dodge', tabL: 'heal', tabR: 'heal', nav: 'heal', portal: 'heal', lock: 'heal', lockItem: 'spell', givePet: 'heal', upgradeAll: 'heal', pageL: 'heal', pageR: 'heal' };
 export function glyph(name) {
   const dev = In.lastDevice === 'pad' ? 'pad' : 'kb';
   return `<span data-glyph="${name}" class="glyph g-${dev === 'pad' ? (GMAP[name] || name) : 'kb'}">${GLYPHS[dev][name]}</span>`;

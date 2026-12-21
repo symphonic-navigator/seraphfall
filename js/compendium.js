@@ -103,7 +103,7 @@ const CHAPTERS = [
       <li>It has a nose for secrets: in a room with a crumbling wall it runs to the wall and gives tongue (the wolf barks, the puma chirps, the owl hoots). Break the wall to find the hidden chamber.</li>
       <li>If it falls far behind, it finds its way back to your side.</li>
       <li>Stand still for a moment and it settles beside you.</li>
-      <li><b>Errand:</b> in the inventory, ${g('givePet')} sends your companion to town with everything in your bag that is not an upgrade, not locked and not a gem. The inventory closes and it is gone for ${COMPANION.errand.time} s. It only carries: the items wait for you at the Altar of Sacrifice in town (marked 🐾), where you can offer them or take them back. You still have to go to town for that.</li></ul>`;
+      <li><b>Errand:</b> in the inventory, ${g('givePet')} sends your companion to town with everything in your bag that is not an upgrade, not locked and not a gem. The inventory closes (unless upgrades are still waiting) and it is gone for ${COMPANION.errand.time} s. It only carries: the items wait for you at the Altar of Sacrifice in town (marked 🐾), where you can offer them or take them back. You still have to go to town for that.</li></ul>`;
   } },
 
   { id: 'levels', title: 'Levels & thoroughness', html() {
@@ -167,6 +167,7 @@ const CHAPTERS = [
     return `<p>Enemies drop life and mana orbs and sometimes items; chests open on touch; named elites drop 1-2 items rolled one depth deeper.</p>
       ${table([
         row('<span class="cx-up">▼</span> Green arrow', 'Hops above a drop that would be an upgrade for you right now. Re-checked live, so it disappears once you wear something better.'),
+        row('Upgrade all', `${g('upgradeAll')} in the inventory puts on every item upgrade at once: the best piece per slot and the two best rings. Gems you socket yourself. Locked items stay as they are and don't count. While there is an item upgrade, the Upgrades tab glows and a gold +N sits next to the bag arc around your hero; gem upgrades light the Gems tab and show as a violet ◆+N beside it. The inventory closes by itself once nothing is left to do.`),
         row('Ground labels', `Items within ${LUCK.labelRange} m show their name and a green/red difference to your gear (at most ${LUCK.labelMax} at once).`),
         row('Bad-luck protection', `If no real upgrade for your path (gear, not gems, at least ${pct(LUCK.minGain)} better) has dropped for ${LUCK.softAfter} s, the odds rise; after ${LUCK.hardAfter} s the next item drop is guaranteed to be one. Only time in the dungeon counts.`),
         row('Crates and barrels', `Break in one hit; ${pct(BREAK.dustChance)} hold a pinch of magic dust.`),

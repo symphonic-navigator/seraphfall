@@ -76,6 +76,8 @@ try {
     const er = await page.evaluate(async () => {
       const G = window.__G, data = await import('./js/data.js'), inv = await import('./js/inventory.js');
       const off = { sword: 'wand', bow: 'wand', magic: 'axe' }[G.player.path];
+      // no upgrades left in the bag (the fetched gem is one): with upgrades waiting RT keeps the inventory open (ADR 0061)
+      for (const it of [...G.player.bag]) if (it.kind === 'gem' || inv.isBagUpgrade(it)) G.player.bag.splice(G.player.bag.indexOf(it), 1);
       G.player.bag.push(data.makeWeapon(off, 1), data.makeWeapon(off, 2));
       window.__want = inv.errandItems();
       return { dust0: G.run.dust, n: window.__want.length };

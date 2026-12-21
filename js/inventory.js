@@ -49,7 +49,9 @@ function sockets() {
 }
 // what a gem does in a given slot: weapon, armor or spellbook
 // quiver gems work like bow gems, shield gems like armor gems
-const sockKind = (slot) => (slot === 'armor' || G.player.eq[slot]?.kind === 'shield' ? 'a' : G.player.eq[slot]?.kind === 'tome' ? 'b' : 'w');
+// `eq` may be a planned copy (planUpgrades)
+const sockKindIn = (eq, slot) => (slot === 'armor' || eq[slot]?.kind === 'shield' ? 'a' : eq[slot]?.kind === 'tome' ? 'b' : 'w');
+const sockKind = (slot) => sockKindIn(G.player.eq, slot);
 const gemText = (g, slot) => gemEffect(g, sockKind(slot));
 // does any colour of this gem do something for the hero's path in this socket kind?
 const gemUsefulIn = (g, k) => gemParts(g).some(([c]) => gemUseful(G.player.path, c, k));
@@ -209,7 +211,11 @@ export function deltaLine(it) {
 
 // ---------------------------------------------------------------- open / close
 export function onInventoryChanged() { syncGemLocks(); if (G.mode === 'inv') renderInventory(); updateBagBadge(); }
-export function updateBagBadge() { const p = G.player; $('bagCount').textContent = p ? `${gearCount(p.bag)}/${PLAYER.bagSize}` : ''; }
+export function updateBagBadge() {
+  const p = G.player, n = p ? upgradeCount() : 0, gn = p ? gemUpgradeCount() : 0;
+  G.upgradesN = n; G.gemUpgradesN = gn; // the hero ring's "+N" and gem "+N" (ui.js updateRing)
+  $('bagCount').innerHTML = p ? `${gearCount(p.bag)}/${PLAYER.bagSize}${n ? `<span class="upn" title="Item upgrades: Upgrade all puts them on">+${n}</span>` : ''}${gn ? `<span class="upn gem" title="Gem upgrades: socket them yourself">◆+${gn}</span>` : ''}` : '';
+}
 
 export function openInventory() {
   G.mode = 'inv'; S.mode = 'browse'; S.pending = null;
@@ -305,7 +311,11 @@ export function renderInventory() {
   // filter tabs
   $('filters').innerHTML = glyph('tabL') + FILTERS.map((f, i) => {
     const n = f.pouch ? p.bag.reduce((a, it) => a + (it.kind === 'gem' ? stackCount(it) : 0), 0) : gearBag().filter(f.test).length;
-    return `<span class="flt ${i === S.filter ? 'on' : ''}" data-f="${i}">${f.label}<small>${n}</small></span>`;
+    // the Upgrades pill glows gold while there is anything to upgrade (ADR 0061): never hide what the player can do
+    // (it follows what LT would do, like the HUD's "+N": a locked upgrade keeps its ▲ but doesn't light the pill)
+    // Chris, 2026-12-20: Upgrades glows for item upgrades only, Gems for gem upgrades; locked ones never count
+    const glow = f.pouch ? gemUpgradeCount() > 0 : f.label === 'Upgrades' && upgradeCount() > 0;
+    return `<span class="flt ${i === S.filter ? 'on' : ''} ${glow ? 'glow' : ''}" data-f="${i}">${f.label}<small>${n}</small></span>`;
   }).join('') + glyph('tabR');
 
   // paper doll
@@ -562,6 +572,10 @@ function renderHints() {
       H.push(['confirm', 'Show items for this slot']);
       if (f.item && (f.slot.startsWith('ring') || f.slot === 'amulet')) H.push(['discard', 'Take off']);
     }
+    const un = upgradeCount();
+    if (un) H.push(['upgradeAll', `Upgrade all (${un})`]);
+    const gn = gemUpgradeCount();
+    if (gn) H.push(['note', `◆ ${gn} gem upgrade${gn > 1 ? 's' : ''}: socket by hand`]);
     const pe = petErrand();
     if (pe.ok) { const n = errandItems().length; if (n) H.push(['givePet', `${pe.name}: ${n} to town`]); }
     else if (pe.why) H.push(['note', pe.why]);
@@ -643,30 +657,34 @@ function equipped(it, slot, old, note = '') {
   finish(`Equipped ${it.name}${note}`, undefined, equipSfx(it));
 }
 
+// Which ring slot a new ring goes into: a free one first (left before right). Two rings worn: the weaker one goes,
+// no question asked (Chris, 2026-12-20). A ring of the hero's own path always beats an off-path one (full effect,
+// Resonance); otherwise the lower power is weaker, and on a tie the left ring goes. `eq` may be a planned copy.
+function ringSlot(eq, path) {
+  if (!eq.ring1) return 'ring1';
+  if (!eq.ring2) return 'ring2';
+  const r1 = eq.ring1, r2 = eq.ring2, own1 = r1.school === path, own2 = r2.school === path;
+  return own1 !== own2 ? (own1 ? 'ring2' : 'ring1') : r1.power <= r2.power ? 'ring1' : 'ring2';
+}
+// Put a bag piece of gear on (no sound, no toast): the old piece takes its bag place, socketed gems move over into
+// the new piece's empty sockets. Returns { slot, old }.
+function equipItem(it, slot) {
+  const p = G.player, e = p.eq, idx = p.bag.indexOf(it);
+  slot ??= isWeapon(it) ? slotOf(it.kind, p.path) : it.kind === 'ring' ? ringSlot(e, p.path) : it.kind;
+  const old = e[slot];
+  if (it.gems && old?.gems) for (let i = 0; i < it.gems.length; i++) if (!it.gems[i] && old.gems[i]) { it.gems[i] = old.gems[i]; old.gems[i] = null; }
+  e[slot] = it;
+  if (old) p.bag[idx] = old; else p.bag.splice(idx, 1);
+  return { slot, old };
+}
+
 function useBagItem(it) {
   const p = G.player, e = p.eq;
-  const idx = p.bag.indexOf(it);
-  const replaceInBag = (old) => { if (old) p.bag[idx] = old; else p.bag.splice(idx, 1); };
   if (!canEquip(it, p.path)) { toast(`${PATHS[p.path].name}s can't use a ${KIND_NAME[it.kind].toLowerCase()}`); sfx('nomana'); return; }
-  if (isWeapon(it) || it.kind === 'armor') {
-    const slot = isWeapon(it) ? slotOf(it.kind, p.path) : 'armor';
-    const old = e[slot];
-    for (let i = 0; i < it.gems.length; i++) if (!it.gems[i] && old.gems[i]) { it.gems[i] = old.gems[i]; old.gems[i] = null; }
-    e[slot] = it; replaceInBag(old); equipped(it, slot, old);
-  } else if (it.kind === 'amulet') {
-    const old = e.amulet; e.amulet = it; replaceInBag(old); equipped(it, 'amulet', old);
-  } else if (it.kind === 'ring') {
-    const free = !e.ring1 ? 'ring1' : !e.ring2 ? 'ring2' : null;
-    if (free) { e[free] = it; p.bag.splice(idx, 1); equipped(it, free, null); return; }
-    // Two rings worn: the weaker one goes, no question asked (Chris, 2026-12-20). A ring of the hero's own path
-    // always beats an off-path one (full effect, Resonance); otherwise the lower power is weaker, and on a tie
-    // the left ring goes.
-    const r1 = e.ring1, r2 = e.ring2, own1 = r1.school === p.path, own2 = r2.school === p.path;
-    const slot = own1 !== own2 ? (own1 ? 'ring2' : 'ring1') : r1.power <= r2.power ? 'ring1' : 'ring2';
-    const old = e[slot];
-    e[slot] = it; p.bag[idx] = old;
-    equipped(it, slot, old, `, replacing the weaker ${old.name} (+${old.power}%)`);
-  } else if (it.kind === 'gem') {
+  if (it.kind !== 'gem') {
+    const { slot, old } = equipItem(it);
+    equipped(it, slot, old, it.kind === 'ring' && old ? `, replacing the weaker ${old.name} (+${old.power}%)` : '');
+  } else {
     S.mode = 'socket'; S.pending = it;
     // suggest the socket where it adds the most of what the path can use (an empty socket beats a dead gem);
     // if it helps nowhere, the weakest socket
@@ -713,21 +731,115 @@ function confirmAction() {
 
 // The companion's errand (js/companion.js, Chris 2026-12-20): one button sends everything in the bag that is not
 // an upgrade, not locked and not a gem to town. It waits at the Altar of Sacrifice; nothing is sold or offered.
+// Nor anything "Upgrade all" would put on (a second ring, or the best unlocked armor when a locked one is better).
 export function errandItems() {
   const ups = bagUpgrades();
+  for (const { it } of planUpgrades().gear) ups.add(it);
   return G.player.bag.filter((it) => it.kind !== 'gem' && !it.locked && !ups.has(it));
 }
+// can the companion take something to town right now?
+// is there still junk in the bag (gear that is no upgrade, not locked)? Then the inventory stays open after LT,
+// also while the pet is away (Chris, 2026-12-20 playtest: it closed on him with the wolf in town)
+const junkLeft = () => errandItems().length > 0;
 function givePetAction() {
   const p = G.player;
   if (S.mode !== 'browse') return;
   const pe = petErrand();
   if (!pe.ok) { if (pe.why) { toast(pe.why); sfx('nomana'); } return; }
   const items = errandItems();
-  if (!items.length) { toast('Nothing to send: only upgrades, locked items and gems in the bag'); sfx('nomana'); return; }
+  if (!items.length) {
+    // nothing left to do here at all: RT just closes (ADR 0061)
+    if (!upgradeCount()) { closeInventory(); return; }
+    toast('Nothing to send: only upgrades, locked items and gems in the bag'); sfx('nomana'); return;
+  }
   if (!giveToPet(items)) return;
   for (const it of items) p.bag.splice(p.bag.indexOf(it), 1);
-  // that is almost always why the inventory was opened: close it, the pet sets off at once (Chris, 2026-12-20)
-  computeStats(); onInventoryChanged(); closeInventory();
+  computeStats(); onInventoryChanged();
+  // Close rule (Chris, 2026-12-20, ADR 0061): RT and LT close the inventory once there is nothing left to do.
+  // Upgrades still waiting: stay open for LT; otherwise close, the pet sets off at once.
+  if (upgradeCount()) { toast(`${pe.name} will carry ${items.length} item${items.length > 1 ? 's' : ''} to town`); sfx('confirm'); refocusBag(); renderInventory(); }
+  else closeInventory();
+}
+
+// ---------------------------------------------------------------- upgrade all (ADR 0061)
+// Chris, 2026-12-20: LT / U puts on every upgrade at once, the best set for every slot and socket. Locked bag items
+// and locked gem stacks are left alone (a lock means "keep this as it is": a gem stack saved for Mother Wenna's
+// fusion must not be socketed away). The plan is pure, so the HUD's "+N" and the pill glow use the same numbers.
+//   gear:  per hand / armor / amulet the best unlocked upgrade (bagUpgrades' pick); rings: the best own-path rings,
+//          strongest first, each replacing the slot ringSlot() would give up, until none beats it
+//   gems:  greedy on the planned sockets: again and again the (stack, socket) pair that adds the most usable gem
+//          value (gemValue); a socket filled by the plan is not overwritten again (that would destroy a gem for
+//          nothing)
+// Returns { gear: [{ it, slot }], gems: [{ st, k, i }] }; upgradeCount() = how many moves that is.
+export function planUpgrades(withGear = true) {
+  const p = G.player, out = { gear: [], gems: [] };
+  if (!p?.eq) return out;
+  const e = p.eq, path = p.path, v = { ...e };
+  const socks = {}; for (const k of ['main', 'off', 'armor']) socks[k] = [...(e[k]?.gems ?? [])];
+  const best = new Map();
+  for (const it of withGear ? p.bag : []) {
+    if (it.kind === 'gem' || it.kind === 'ring' || it.locked) continue;
+    const g = upgradeGain(it); if (!(g > 0)) continue;
+    const k = upgradeGroup(it), cur = best.get(k);
+    if (!cur || g > cur.g) best.set(k, { it, g });
+  }
+  for (const { it } of best.values()) {
+    const slot = isWeapon(it) ? slotOf(it.kind, path) : it.kind;
+    if (it.gems && socks[slot]) { const old = socks[slot]; socks[slot] = it.gems.map((g, i) => g || old[i] || null); }
+    v[slot] = it; out.gear.push({ it, slot });
+  }
+  const rings = (withGear ? p.bag : []).filter((it) => it.kind === 'ring' && !it.locked && it.school === path && canEquip(it, path)).sort((a, b) => b.power - a.power);
+  for (const it of rings) {
+    const slot = ringSlot(v, path), cur = v[slot], worth = cur && cur.school === path ? cur.power : 0;
+    if (cur && !(it.power > worth)) break;
+    v[slot] = it; out.gear.push({ it, slot });
+  }
+  const kindOf = (slot) => sockKindIn(v, slot);
+  const holes = [];
+  for (const k of ['main', 'off', 'armor']) socks[k].forEach((g, i) => { const sk = kindOf(k); holes.push({ k, i, sk, val: gemValue(g, path, sk), done: false }); });
+  const stacks = p.bag.filter((it) => it.kind === 'gem' && !it.locked).map((st) => ({ st, n: stackCount(st) }));
+  for (;;) {
+    let pick = null, gain = 1e-9;
+    for (const s of stacks) {
+      if (s.n <= 0) continue;
+      for (const h of holes) {
+        if (h.done) continue;
+        const d = gemValue(s.st, path, h.sk) - h.val;
+        if (d > gain) { gain = d; pick = { s, h }; }
+      }
+    }
+    if (!pick) break;
+    pick.s.n--; pick.h.done = true; pick.h.val += gain;
+    out.gems.push({ st: pick.s.st, k: pick.h.k, i: pick.h.i });
+  }
+  return out;
+}
+// Upgrade all puts on gear only (Chris, 2026-12-20: gems are socketed by hand, at least in this iteration).
+// The gem part of the plan only counts: the HUD's gem "+N" and the glowing Gems tab.
+export const upgradeCount = () => planUpgrades().gear.length;
+// (on the sockets as they are now, not after Upgrade all)
+export const gemUpgradeCount = () => planUpgrades(false).gems.length;
+
+function upgradeAllAction() {
+  const p = G.player, e = p.eq;
+  if (S.mode !== 'browse') return;
+  const plan = planUpgrades();
+  if (!plan.gear.length) {
+    // nothing to upgrade and nothing for the pet either: LT just closes
+    if (!junkLeft()) { closeInventory(); return; }
+    toast('No upgrades to put on'); sfx('nomana'); return;
+  }
+  // what the pet could carry before: the pieces that come off now don't keep the inventory open (Chris' example:
+  // only upgrades in the bag -> LT closes, although the replaced pieces are in the bag afterwards)
+  const before = new Set(errandItems());
+  const names = [];
+  for (const { it, slot } of plan.gear) { equipItem(it, slot); names.push(it.name); }
+  computeStats();
+  toast(`Upgraded ${names.length}: ${names.join(', ')}`);
+  sfx(equipSfx(plan.gear[0].it));
+  onInventoryChanged();
+  // Close rule (ADR 0061): there were non-upgrades (whether or not the pet is here) -> stay open; else we're done
+  if (errandItems().some((it) => before.has(it))) { refocusBag(); renderInventory(); } else closeInventory();
 }
 
 function discardAction() {
@@ -769,6 +881,7 @@ export function handleInventoryInput() {
   else if (In.pressed.discard) discardAction();
   else if (In.pressed.lockItem) lockFocused();
   else if (In.pressed.givePet) givePetAction();
+  else if (In.pressed.upgradeAll) upgradeAllAction();
 }
 
 // mouse: click focuses, clicking the focused element acts
@@ -777,6 +890,7 @@ addEventListener('click', (ev) => {
   const hint = ev.target.closest('#invHints span');
   if (hint && /Lock|Unlock/.test(hint.textContent)) { lockFocused(); return; }
   if (hint && / to town/.test(hint.textContent)) { givePetAction(); return; }
+  if (hint && /Upgrade all/.test(hint.textContent)) { upgradeAllAction(); return; }
   const pg = ev.target.closest('.ppage');
   if (pg) { flipPage(0, pg.dataset.page); return; }
   const flt = ev.target.closest('.flt');
