@@ -168,6 +168,7 @@ const CHAPTERS = [
       ${table([
         row('<span class="cx-up">▼</span> Green arrow', 'Hops above a drop that would be an upgrade for you right now. Re-checked live, so it disappears once you wear something better.'),
         row('Upgrade all', `${g('upgradeAll')} in the inventory puts on every item upgrade at once: the best piece per slot and the two best rings. Gems you socket yourself. Locked items stay as they are and don't count. While there is an item upgrade, the Upgrades tab glows and a gold +N sits next to the bag arc around your hero; gem upgrades light the Gems tab and show as a violet ◆+N beside it. The inventory closes by itself once nothing is left to do.`),
+        row('Quick upgrade', `${g('quickUpgrade')} outside the inventory does the same without opening it. Whatever your gear gained (or lost) rises over your hero and bursts: right away after a quick upgrade, and when you close the inventory after changing your gear there.`),
         row('Ground labels', `Items within ${LUCK.labelRange} m show their name and a green/red difference to your gear (at most ${LUCK.labelMax} at once).`),
         row('Bad-luck protection', `If no real upgrade for your path (gear, not gems, at least ${pct(LUCK.minGain)} better) has dropped for ${LUCK.softAfter} s, the odds rise; after ${LUCK.hardAfter} s the next item drop is guaranteed to be one. Only time in the dungeon counts.`),
         row('Crates and barrels', `Break in one hit; ${pct(BREAK.dustChance)} hold a pinch of magic dust.`),

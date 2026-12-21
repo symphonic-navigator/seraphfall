@@ -197,6 +197,8 @@ const SAMPLE_KEYS = ['swing', 'swing3', 'hit', 'hitMyth', 'bow', 'arrowHit', 'sp
   'killBurst', 'hitHeavy', 'itemLand', 'lootRare', 'lootEpic',
   // upgrade signals: a drop that beats what you wear
   'upgrade',
+  // upgrade gain floater bursting (gains.js, ADR 0062): Chris' pick, take 1
+  'gainPop',
   // ghost glide (wraiths, Blinking elites)
   'ghostFlicker', 'ghostGlide',
   // breakable crates / barrels and the magic dust they sometimes hold
@@ -215,7 +217,7 @@ const SAMPLE_KEYS = ['swing', 'swing3', 'hit', 'hitMyth', 'bow', 'arrowHit', 'sp
 const SAMPLE_GAIN = {
   hit: 0.55, hitMyth: 0.5, pickup: 0.45, arrowHit: 0.5, swing: 0.7, swing3: 0.85, bow: 0.65, enemyShoot: 0.45,
   ghostFlicker: 0.45, ghostGlide: 0.55, woodHit: 0.6, woodBreak: 0.7, dustChime: 0.55,
-  killBurst: 0.6, hitHeavy: 0.7, itemLand: 0.45, lootRare: 0.8, lootEpic: 1.0, upgrade: 0.85,
+  killBurst: 0.6, hitHeavy: 0.7, itemLand: 0.45, lootRare: 0.8, lootEpic: 1.0, upgrade: 0.85, gainPop: 0.5,
   equipArmor: 0.8, equipWeapon: 0.75, equipJewel: 0.8, pickItem: 0.5, pickValuable: 0.85, fury: 0.85, riposte: 0.9,
   trapSet: 0.6, nomana: 0.7, wisp: 0.6, confirm: 0.6, clear: 0.8, victory: 0.9, die: 1.0,
   petHowl: 0.45, petYip: 0.45, petPurr: 0.55, petChirp: 0.5, petHoot: 0.45,
@@ -249,6 +251,8 @@ export function sfx(name) {
   last[name] = now;
   if (playSample(name)) return;
   switch (name) {
+    // upgrade gain floater bursting (gains.js): synth fallback until sfx/gainPop.mp3 has loaded
+    case 'gainPop': tone('sine', 1500, 2900, 0.07, 0.09); tone('triangle', 2400, 3600, 0.12, 0.04, 0.02); hiss(7000, 2.5, 0.06, 0.08); break;
     case 'swing': hiss(1800, 0.8, 0.14, 0.35, 'bandpass', 0, 600); break;
     case 'swing3': hiss(1400, 0.7, 0.22, 0.5, 'bandpass', 0, 300); tone('sawtooth', 160, 60, 0.18, 0.12); break;
     case 'hit': tone('square', 180, 70, 0.08, 0.22); hiss(2500, 1.5, 0.06, 0.3); break;

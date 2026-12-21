@@ -145,9 +145,16 @@ export function updateRing() {
   // "+N": how many upgrades "Upgrade all" would put on right now (inventory.js sets G.upgradesN, ADR 0061)
   // gold "+N" = item upgrades (LT puts them on), violet "◆+N" to its right = gem upgrades (socketed by hand)
   const un = G.upgradesN || 0, gn = G.gemUpgradesN || 0, ue = $('ringUpN'), ge = $('ringGemN');
-  const ut = un > 0 ? `+${un}` : '', gt = gn > 0 ? `◆+${gn}` : '';
+  // the quick upgrade key rides along (D-pad up / U puts them on without opening the bag, ADR 0062)
+  const ut = un > 0 ? `+${un} ${In.lastDevice === 'pad' ? '▲' : 'U'}` : '', gt = gn > 0 ? `◆+${gn}` : '';
   if (ue && ue.textContent !== ut) { ue.textContent = ut; ue.classList.toggle('on', un > 0); }
-  if (ge && ge.textContent !== gt) { ge.textContent = gt; ge.classList.toggle('on', gn > 0); ge.setAttribute('x', un > 0 ? 93 + 7 * ut.length + 3 : 93); }
+  if (ge && ge.textContent !== gt) { ge.textContent = gt; ge.classList.toggle('on', gn > 0); }
+  // the gem "+N" sits right of the gold one: placed whenever the gold text changes, not only the gem text (a quick
+  // upgrade changes the gold count alone, which left the gem one on top of it); measured, as ▲ and U differ in width
+  if (ge && ue && ringSt.ut !== ut) {
+    ringSt.ut = ut;
+    ge.setAttribute('x', un > 0 ? Math.round(93 + (ue.getComputedTextLength?.() || 7 * ut.length) + 5) : 93);
+  }
   updateBuffBars(p);
 }
 
@@ -239,11 +246,11 @@ export function updateHud() {
 export function setLevelLabel(text) { $('lvl').textContent = text; }
 
 const GLYPHS = {
-  pad: { attack: 'A', bow: 'X', spell: 'Y', heal: 'LB', portal: 'RB', dodge: 'B', lock: 'LT', inv: 'View', pause: 'Menu', confirm: 'A', discard: 'X', back: 'B', tabL: 'LB', tabR: 'RB', nav: '✚', lockItem: 'Y', givePet: 'RT', upgradeAll: 'LT', pageL: '◀', pageR: '▶' },
-  kb: { attack: 'J', bow: 'K', spell: 'L', heal: 'H', portal: 'T', dodge: 'Space', lock: 'F', inv: 'I', pause: 'Esc', confirm: 'Enter', discard: 'X', back: 'Esc', tabL: 'Q', tabR: 'E', nav: 'Arrows', lockItem: 'R', givePet: 'G', upgradeAll: 'U', pageL: '←', pageR: '→' },
+  pad: { attack: 'A', bow: 'X', spell: 'Y', heal: 'LB', portal: 'RB', dodge: 'B', lock: 'LT', inv: 'View', pause: 'Menu', confirm: 'A', discard: 'X', back: 'B', tabL: 'LB', tabR: 'RB', nav: '✚', lockItem: 'Y', givePet: 'RT', upgradeAll: 'LT', quickUpgrade: '▲', pageL: '◀', pageR: '▶' },
+  kb: { attack: 'J', bow: 'K', spell: 'L', heal: 'H', portal: 'T', dodge: 'Space', lock: 'F', inv: 'I', pause: 'Esc', confirm: 'Enter', discard: 'X', back: 'Esc', tabL: 'Q', tabR: 'E', nav: 'Arrows', lockItem: 'R', givePet: 'G', upgradeAll: 'U', quickUpgrade: 'U', pageL: '←', pageR: '→' },
 };
 let lastDev = null;
-const GMAP = { confirm: 'attack', discard: 'bow', back: 'dodge', tabL: 'heal', tabR: 'heal', nav: 'heal', portal: 'heal', lock: 'heal', lockItem: 'spell', givePet: 'heal', upgradeAll: 'heal', pageL: 'heal', pageR: 'heal' };
+const GMAP = { confirm: 'attack', discard: 'bow', back: 'dodge', tabL: 'heal', tabR: 'heal', nav: 'heal', portal: 'heal', lock: 'heal', lockItem: 'spell', givePet: 'heal', upgradeAll: 'heal', quickUpgrade: 'heal', pageL: 'heal', pageR: 'heal' };
 export function glyph(name) {
   const dev = In.lastDevice === 'pad' ? 'pad' : 'kb';
   return `<span data-glyph="${name}" class="glyph g-${dev === 'pad' ? (GMAP[name] || name) : 'kb'}">${GLYPHS[dev][name]}</span>`;
@@ -333,7 +340,7 @@ function exitArrow(c, tx, ty, fx, fy, col) {
 }
 
 // ---------------------------------------------------------------- inventory (see inventory.js)
-export { openInventory, closeInventory, handleInventoryInput, onInventoryChanged, renderInventory } from './inventory.js';
+export { openInventory, closeInventory, handleInventoryInput, onInventoryChanged, renderInventory, quickUpgrade } from './inventory.js';
 
 // ---------------------------------------------------------------- menus
 export function show(id, on = true) { $(id).classList.toggle('show', on); }

@@ -103,6 +103,8 @@ export function poll(dt) {
   P.givePet = padPressed.rt || kp('KeyG');
   // inventory: "Upgrade all" puts on every upgrade at once, the best set for every slot and socket (ADR 0061)
   P.upgradeAll = padPressed.lt || kp('KeyU');
+  // in play: quick upgrade, the same item upgrades without opening the inventory, gains pop at once (ADR 0062)
+  P.quickUpgrade = padPressed.up || kp('KeyU');
   // flip pages (gem pouch, ADR 0050): D-pad left/right or the arrow keys, no auto-repeat
   P.pageL = padPressed.left || kp('ArrowLeft');
   P.pageR = padPressed.right || kp('ArrowRight');
