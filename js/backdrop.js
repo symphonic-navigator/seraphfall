@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { G } from './state.js';
 import { W, H } from './dungeon.js';
 import { skyState } from './weather.js';
+import { stageW, stageH } from './view.js';
 
 // ---------------------------------------------------------------- tuning
 export const BACKDROP = {
@@ -325,7 +326,7 @@ export function initBackdrop(renderer, scene) {
 export function resizeBackdrop(renderer) {
   if (!rt) return;
   const s = BACKDROP.scale * Math.min(devicePixelRatio, 1.5);
-  rt.setSize(Math.max(4, Math.round(innerWidth * s)), Math.max(4, Math.round(innerHeight * s)));
+  rt.setSize(Math.max(4, Math.round(stageW() * s)), Math.max(4, Math.round(stageH() * s)));
   renderer.setRenderTarget(null);
 }
 
