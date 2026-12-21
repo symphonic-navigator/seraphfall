@@ -84,7 +84,7 @@ The public site is deployed by `.github/workflows/pages.yml` on every push to `m
 
 ## Controls
 
-| Action | Gamepad (Xbox layout) | Keyboard + mouse (default) | Keyboard only |
+| Action | Gamepad (Xbox layout; a PlayStation pad shows ✕ ○ □ △, L1/R1, L2/R2) | Keyboard + mouse (default) | Keyboard only |
 |---|---|---|---|
 | Move | Left stick | WASD (or click on the floor in the "Click to move" preset) | WASD |
 | Aim | Right stick | Mouse cursor (hover a foe to target it) | Arrow keys |
@@ -109,7 +109,7 @@ The public site is deployed by `.github/workflows/pages.yml` on every push to `m
 | Music volume | via Pause | `,` `.` | `,` `.` |
 | Mute all sound (remembered in this browser) | speaker button on the title screen | Ctrl + M | Ctrl + M |
 
-**Keyboard and mouse** follow Diablo IV and offer both styles that Path of Exile 2 offers (`docs/adr/0072`). Three presets, picked under *Pause → Controls* or cycled with F9 and remembered in this browser: **WASD + mouse** (default: WASD moves, the cursor aims, left click is the primary attack), **Click to move** (a left click on the floor walks there, on a foe attacks it, on an NPC talks; Shift + click attacks in place; WASD still works and cancels the walk) and **Keyboard only** (the old J / K / L layout). Hover a foe to aim at it (white ring); the middle button pins it like LT. Right click in the inventory equips, like in Diablo. The on-screen key hints follow the preset (`js/input.js`, `js/mouse.js`).
+**Keyboard and mouse** follow Diablo IV and offer both styles that Path of Exile 2 offers (`docs/adr/0072`). Three presets, picked under *Pause → Controls* or cycled with F9 and remembered in this browser: **WASD + mouse** (default: WASD moves, the cursor aims, left click is the primary attack), **Click to move** (a left click on the floor walks there, on a foe attacks it, on an NPC talks; Shift + click attacks in place; WASD still works and cancels the walk) and **Keyboard only** (the old J / K / L layout). Hover a foe to aim at it (white ring); the middle button pins it like LT. Right click in the inventory equips, like in Diablo. The on-screen key hints follow the preset (`js/input.js`, `js/mouse.js`). A PlayStation pad (DualSense, DualShock) is recognised by its id and the hints switch to its symbols by themselves (`docs/adr/0074`).
 
 The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means along the corridor.
 

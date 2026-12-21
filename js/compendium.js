@@ -60,7 +60,7 @@ const CHAPTERS = [
         row(g('pause'), 'Pause menu, settings and this Compendium.'),
       ])}
       <p><b>The hero ring</b> around your hero: <b style="color:var(--hp)">life</b> on the right and <b style="color:var(--mp)">mana</b> on the left (both fill from the bottom up), <b style="color:#ffd860">experience</b> below and the <b>bag</b> above (${PLAYER.bagSize} places for gear; gems go to the pouch, which has no limit). The bag arc turns <b style="color:#ffd24a">yellow</b> at ${RING.bagWarn} items and <b style="color:#ff3b30">red</b> when the bag is full; below ${pct(RING.lowHp)} life the life arc pulses red. Short buffs (Riposte, Momentum, Fury) show as bars under the ring that shrink as they run out. Exact numbers stay in the top-left corner.</p>
-      <p class="cx-note">Without the lock, attacks go where the right stick points, else a light aim assist picks the nearest enemy in the direction you move. On the pad, RT fires the same skill as X.</p>
+      <p class="cx-note">Without the lock, attacks go where the right stick points, else a light aim assist picks the nearest enemy in the direction you move. On the pad, RT (PlayStation: R2) fires the same skill as X (□). A PlayStation pad (DualSense, DualShock) is recognised by itself and shows its own symbols: ✕ ○ □ △, L1 / R1, L2.</p>
       <p><b>Keyboard and mouse</b> follow Diablo. Three presets, switched in the pause menu (Controls) or with F9:</p>
       ${table([
         row('WASD + mouse', 'WASD moves, the hero aims at the cursor. Left click: primary attack, right click: the X skill, 1: the Y skill, Q: heal, Space: dodge (toward the cursor when you stand), T: town portal.'),

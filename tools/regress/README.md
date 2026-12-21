@@ -11,6 +11,7 @@ node tools/regress/gearsim.mjs 5 3   # gear sheet + gem study for all three path
 node tools/regress/gem-pouch.mjs  # fixed gem pouch pages, pyramid, colour order (ADR 0050)
 node tools/regress/upgrade-all.mjs  # Upgrade all (LT/U), close rules with the pet errand, HUD +N, glowing pill (ADR 0061)
 node tools/regress/controls.mjs  # keyboard + mouse presets, click-to-move, right-click equip, Blade hold combo (ADR 0072)
+node tools/regress/ps-glyphs.mjs  # PlayStation glyphs from the pad id, back to Xbox on an Xbox pad (ADR 0074)
 ```
 
 Playwright comes from `tools/lab` (`pnpm install` there) or a global install (`NODE_PATH=$(npm root -g)`).
