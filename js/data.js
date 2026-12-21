@@ -547,13 +547,28 @@ export function makeLegendaryGem(il, t) {
   gm.name = legendaryName(gm);
   return gm;
 }
+// Smart loot (Chris, 2026-12-21, ADR 0074): a dropped weapon kind or ring/amulet school of your own class is
+// `own` times as likely as one of another class. Gems and armor are class-neutral and never weighted.
+// weapon 7.2 / jewel 4.7 keep the odds rollLoot had before (Hunter: 81 % own weapons, 70 % own-school jewelry).
+export const SMART_LOOT = { weapon: 7.2, jewel: 4.7 };
+const ownPick = (all, mine, w) => {
+  let r = Math.random() * all.reduce((s, k) => s + (mine.includes(k) ? w : 1), 0);
+  for (const k of all) if ((r -= mine.includes(k) ? w : 1) < 0) return k;
+  return all[all.length - 1];
+};
+// chance that a dropped weapon / ring or amulet is for `path` (the Lab and the README quote these)
+export const smartLootOdds = (path) => {
+  const kinds = Object.keys(WEAPONS), mine = [...SLOT_KINDS.main[path], ...SLOT_KINDS.off[path]];
+  const w = SMART_LOOT.weapon * mine.length, j = SMART_LOOT.jewel;
+  return { weapon: w / (w + kinds.length - mine.length), jewel: j / (j + 2) };
+};
 export function rollLoot(il, path) {
   if (LOOT_CAP.il) il = Math.min(il, LOOT_CAP.il);
   const r = Math.random();
-  const school = () => (Math.random() < 0.55 ? path : pick(['sword', 'bow', 'magic']));
+  const school = () => ownPick(['sword', 'bow', 'magic'], [path], SMART_LOOT.jewel);
   const yours = [...SLOT_KINDS.main[path], ...SLOT_KINDS.off[path]];
   if (r < 0.40) return makeGem(il);
-  if (r < 0.70) return makeWeapon(Math.random() < 0.7 ? pick(yours) : pick(Object.keys(WEAPONS)), il);
+  if (r < 0.70) return makeWeapon(ownPick(Object.keys(WEAPONS), yours, SMART_LOOT.weapon), il);
   if (r < 0.83) return makeArmor(il);
   if (r < 0.94) return makeJewel('ring', il, school());
   return makeJewel('amulet', il, school());
