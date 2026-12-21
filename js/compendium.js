@@ -139,7 +139,8 @@ const CHAPTERS = [
       ])}
       <p>The inventory filter greys out what you cannot use. Only the best gear upgrade per slot type is marked; every gem counts as an upgrade until all your sockets hold stronger gems. Gem effects your path never uses don't count (see Gems).</p>
       <p><b>Gem pouch:</b> gems don't take bag places. The Gems tab is a fixed grid with no limit and two pages, flipped with ${g('pageL')}${g('pageR')}: <b>Gems</b> (a row per colour) and <b>Legendary</b> (a pyramid of all ten pairings, owned or not; the strip below it shows the tiers of the pair you pick). Gems show tiers I–VI, legendaries III–VI; tiers this difficulty can't give you yet are greyed. A golden frame marks three or more that Mother Wenna can fuse right now.</p>
-      <p><b>Locking:</b> ${g('lockItem')} locks or unlocks a bag item (🔒). Locked items are never sacrificed, not even by "mark everything", and can't be dropped; locked gems can still be socketed, fused and refined. In the gem pouch a lock belongs to the cell: lock an empty cell and every such gem you find arrives locked; lock a colour's name to lock that colour at every tier.</p>`;
+      <p><b>Locking:</b> ${g('lockItem')} locks or unlocks a bag item (🔒). Locked items are never sacrificed, not even by "mark everything", and can't be dropped; locked gems can still be socketed, fused and refined. In the gem pouch a lock belongs to the cell: lock an empty cell and every such gem you find arrives locked; lock a colour's name to lock that colour at every tier.</p>
+      <p><b>Throwaway (🗑):</b> as soon as you lock anything on the Gems page, every unlocked normal gem becomes throwaway. Throwaway gems never count as upgrades, and the Altar of Sacrifice marks them for you: whatever you offer, they go along (unmark one there to keep it this time). No lock on the Gems page, no throwaway. Legendary gems are never throwaway, whatever you lock.</p>`;
   } },
 
   { id: 'gems', title: 'Gems', html() {
