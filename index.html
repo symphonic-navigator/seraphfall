@@ -150,6 +150,15 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
 .sk.nomana{border-color:#3a8cff88}.sk.nomana::before{background:#1c4cff55}.sk.nomana .glyph,.sk.nomana b{filter:grayscale(1) brightness(.8)}
 .sk.blocked .glyph,.sk.blocked b{filter:grayscale(1) brightness(.6)}.sk.blocked{border-color:#ffffff18}
 .sk.on{border-color:#ff3b30;box-shadow:0 0 12px #ff3b3088}
+/* trap reminder: amber blink while an elite is near and the trap is ready */
+.sk.hint{animation:skHint .8s ease-in-out infinite}
+@keyframes skHint{0%,100%{border-color:#ffb020;box-shadow:0 0 6px #ffb02066}50%{border-color:#fff2b0;box-shadow:0 0 0 2px #ffd24a,0 0 24px 6px #ffb020cc;filter:brightness(1.35)}}
+/* map open: lit; upgrade waiting: soft gold glow and the count */
+#skMap.on{border-color:var(--gold);box-shadow:0 0 12px #f2c04888}
+#skUpg.glow{border-color:var(--gold2);animation:skGlow 1.6s ease-in-out infinite}
+@keyframes skGlow{0%,100%{box-shadow:0 0 8px #f2c04866}50%{box-shadow:0 0 18px 4px #ffd860bb;filter:brightness(1.25)}}
+#skUpgN{position:absolute;right:4px;top:2px;z-index:3;font:800 12px 'Alegreya Sans',sans-serif;font-style:normal;color:#ffe9a0;text-shadow:0 1px 2px #000,0 0 4px #000}
+#skUpg:not(.glow) .glyph,#skUpg:not(.glow) b{opacity:.55}
 /* ready flash when a cooldown finishes */
 .sk.ready{animation:skReady .45s ease-out}
 @keyframes skReady{0%{filter:brightness(2.2);box-shadow:0 0 0 2px #fff,0 0 22px 6px #fffc}100%{filter:brightness(1);box-shadow:0 0 0 0 #fff0,0 0 0 0 #fff0}}
@@ -300,6 +309,8 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
     <div class="sk" id="skDodge"><span data-glyph="dodge" class="glyph g-dodge">B</span><b>Dodge</b></div>
     <div class="sk" id="skPortal"><span data-glyph="portal" class="glyph g-heal">RB</span><b>Portal</b></div>
     <div class="sk" id="skLock"><span data-glyph="lock" class="glyph g-heal">LT</span><b>Lock</b></div>
+    <div class="sk" id="skMap"><span data-glyph="map" class="glyph g-heal">▼</span><b>Map</b></div>
+    <div class="sk" id="skUpg"><span data-glyph="quickUpgrade" class="glyph g-heal">▲</span><b>Upgrade</b><i id="skUpgN"></i></div>
   </div>
   <div id="prompt"></div>
   <div id="channel"><div class="cn">Opening a town portal…</div><div class="cb"><div id="channelFill"></div></div></div>

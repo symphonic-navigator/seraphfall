@@ -641,6 +641,7 @@ export const PLAYER = {
 export const TRAP = {
   cost: 18,        // mana
   cd: 6,           // seconds between traps
+  hintRange: 16,   // HUD: the trap slot blinks while a named elite or Uber Elite within this reach (m) is awake and the trap is ready
   max: 2,          // traps on the ground at once (the oldest goes when you set a third)
   arm: 0.5,        // seconds before it bites
   radius: 0.85,    // trigger reach around the trap

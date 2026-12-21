@@ -181,6 +181,20 @@ function updateBuffBars(p) {
   }
 }
 
+// toggles a class only when it changes (updateHud runs every frame)
+function setCls(id, cls, on) { const el = $(id); if (el && el.classList.contains(cls) !== on) el.classList.toggle(cls, on); }
+// a named elite or Uber Elite (e.named covers both) is awake within TRAP.hintRange and the trap can be set right now
+export function trapHint(p) {
+  if (!p || p.dead || G.map?.isTown || (p.trapCd || 0) > 0 || p.mana < TRAP.cost) return false;
+  const r2 = (TRAP.hintRange ?? 16) ** 2;
+  for (const e of G.enemies || []) {
+    if (!e.named || e.dead || !e.active) continue;
+    const dx = e.pos.x - p.pos.x, dz = e.pos.z - p.pos.z;
+    if (dx * dx + dz * dz <= r2) return true;
+  }
+  return false;
+}
+
 export function updateHud() {
   const p = G.player; if (!p) return;
   const s = p.stats;
@@ -203,10 +217,18 @@ export function updateHud() {
   if (hunter) cdSlot('skSpell', p.trapCd, { nomana: p.mana < TRAP.cost });
   else if (blade) cdSlot('skSpell', p.chargeCd, { nomana: p.mana < s.chargeCost });
   else cdSlot('skSpell', p.spellCd, { nomana: p.mana < s.spellCost });
+  // trap reminder (Chris 2026-12-21): the trap slot blinks while an elite or Uber Elite is awake nearby and the trap is ready
+  setCls('skSpell', 'hint', hunter && trapHint(p));
   cdSlot('skHeal', p.healCd, { nomana: p.mana < s.healCost });
   cdSlot('skDodge', p.dodgeCd);
   cdSlot('skPortal', 0, { blocked: !G.channel && !!G.portalWhy, chan: G.channel ? G.channel.t / TOWN.portalChannel : -1 });
   $('skLock').classList.toggle('on', !!p.lock);
+  // D-pad down = map (lit while open), D-pad up = quick upgrade (glows while an item upgrade waits; ADR 0064/0062)
+  setCls('skMap', 'on', !!G.bigmap);
+  const upN = G.upgradesN || 0;
+  setCls('skUpg', 'glow', upN > 0 && !p.dead);
+  const ub = $('skUpgN'), ut = upN > 0 ? `+${upN}` : '';
+  if (ub && ub.textContent !== ut) ub.textContent = ut;
   const names = { sword: 'Sword', axe: 'Axe', wand: 'Wand', bow: 'Bow', crossbow: 'Crossbow', tome: 'Nova', quiver: 'Multishot', shield: 'Cleave' };
   const lbl = `${p.eq.main.kind}|${p.eq.off.kind}|${p.lvl}`;
   if ($('skSword').dataset.k !== lbl) {
@@ -246,7 +268,7 @@ export function updateHud() {
 export function setLevelLabel(text) { $('lvl').textContent = text; }
 
 const GLYPHS = {
-  pad: { attack: 'A', bow: 'X', spell: 'Y', heal: 'LB', portal: 'RB', dodge: 'B', lock: 'LT', inv: 'View', pause: 'Menu', confirm: 'A', discard: 'X', back: 'B', tabL: 'LB', tabR: 'RB', nav: '✚', lockItem: 'Y', givePet: 'RT', upgradeAll: 'LT', quickUpgrade: '▲', pageL: '◀', pageR: '▶', map: '▼' },
+  pad: { attack: 'A', bow: 'X', spell: 'Y', heal: 'LB', portal: 'RB', dodge: 'B', lock: 'LT', inv: 'View', pause: 'Menu', confirm: 'A', discard: 'X', back: 'B', tabL: 'LB', tabR: 'RB', nav: '✚', lockItem: 'Y', givePet: 'RT', upgradeAll: '▲', quickUpgrade: '▲', pageL: '◀', pageR: '▶', map: '▼' },
   kb: { attack: 'J', bow: 'K', spell: 'L', heal: 'H', portal: 'T', dodge: 'Space', lock: 'F', inv: 'I', pause: 'Esc', confirm: 'Enter', discard: 'X', back: 'Esc', tabL: 'Q', tabR: 'E', nav: 'Arrows', lockItem: 'R', givePet: 'G', upgradeAll: 'U', quickUpgrade: 'U', pageL: '←', pageR: '→', map: 'N' },
 };
 let lastDev = null;

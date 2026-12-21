@@ -861,13 +861,14 @@ export const upgradeCount = () => planUpgrades().gear.length;
 // (on the sockets as they are now, not after Upgrade all)
 export const gemUpgradeCount = () => planUpgrades(false).gems.length;
 
-function upgradeAllAction() {
+function upgradeAllAction(soft = false) {
   const p = G.player, e = p.eq;
   if (S.mode !== 'browse') return;
   const plan = planUpgrades();
   if (!plan.gear.length) {
-    // nothing to upgrade and nothing for the pet either: LT just closes
-    if (!junkLeft()) { closeInventory(); return; }
+    // nothing to upgrade and nothing for the pet either: LT / U just close. D-pad up doesn't (it used to move the
+    // focus up, so a habit press must not shut the bag); it only says there is nothing
+    if (!junkLeft() && !soft) { closeInventory(); return; }
     toast('No upgrades to put on'); sfx('nomana'); return;
   }
   // what the pet could carry before: the pieces that come off now don't keep the inventory open (Chris' example:
@@ -915,7 +916,8 @@ function discardAction() {
 }
 
 export function handleInventoryInput() {
-  if (In.nav.up) moveFocus(0, -1);
+  // D-pad up = Upgrade all here, as in play (quick upgrade); the stick and arrow keys still move up
+  if (In.nav.up && !In.navPadUp) moveFocus(0, -1);
   if (In.nav.down) moveFocus(0, 1);
   // in the gem pouch, the D-pad / arrow keys left-right flip the page instead; the stick and A/D still move
   const flips = inPouch() && S.mode === 'browse' && S.focus.startsWith('gem');
@@ -938,7 +940,7 @@ export function handleInventoryInput() {
   else if (In.pressed.discard) discardAction();
   else if (In.pressed.lockItem) lockFocused();
   else if (In.pressed.givePet) givePetAction();
-  else if (In.pressed.upgradeAll) upgradeAllAction();
+  else if (In.pressed.upgradeAll) upgradeAllAction(In.pressed.padUp && !In.pressed.upgradeAllHard);
 }
 
 // mouse: click focuses, clicking the focused element acts

@@ -104,7 +104,9 @@ export function poll(dt) {
   // inventory: hand the focused item to the companion, who carries it to town (js/companion.js errand)
   P.givePet = padPressed.rt || kp('KeyG');
   // inventory: "Upgrade all" puts on every upgrade at once, the best set for every slot and socket (ADR 0061)
-  P.upgradeAll = padPressed.lt || kp('KeyU');
+  // D-pad up does it too, the same button as the quick upgrade in play (Chris 2026-12-21: one meaning everywhere)
+  P.upgradeAll = padPressed.up || padPressed.lt || kp('KeyU');
+  P.padUp = !!padPressed.up; P.upgradeAllHard = !!(padPressed.lt || kp('KeyU')); // so the inventory can tell a D-pad up from LT/U (it doesn't close the bag on an empty one)
   // in play: quick upgrade, the same item upgrades without opening the inventory, gains pop at once (ADR 0062)
   P.quickUpgrade = padPressed.up || kp('KeyU');
   // flip pages (gem pouch, ADR 0050): D-pad left/right or the arrow keys, no auto-repeat
@@ -119,6 +121,8 @@ export function poll(dt) {
   const dir = up ? 'up' : down ? 'down' : left ? 'left' : right ? 'right' : null;
   In.nav.up = In.nav.down = In.nav.left = In.nav.right = false;
   // did this left/right come from the D-pad or the arrow keys (the gem pouch uses those to flip pages)?
+  // did this up come from the D-pad (the inventory uses it for Upgrade all, so it doesn't move the focus there)?
+  In.navPadUp = dir === 'up' && !!padHeld.up && !(my < -0.6);
   In.navHard = (dir === 'left' && (padHeld.left || k('ArrowLeft'))) || (dir === 'right' && (padHeld.right || k('ArrowRight')));
   if (dir) {
     if (navRepeat.dir !== dir) { navRepeat.dir = dir; navRepeat.t = 0.38; In.nav[dir] = true; }
