@@ -19,6 +19,7 @@ import { loadRigs, RIGGED_SKINS } from './rigged.js';
 import { loadArchonParts } from './archon.js';
 import { loadHero } from './heroes.js';
 import { updateFire } from './fire.js';
+import { initResScale, updateResScale, gpuBegin, gpuEnd, cycleResMode, resModeLabel } from './resscale.js';
 import { initLighting, updateLighting, lightingInfo, LIGHT, sightAt } from './lighting.js';
 import { portalColors, setPortalSight, makeBiomePortal } from './portal.js';
 setPortalSight(sightAt);
@@ -69,7 +70,7 @@ const HERO_LIGHT_OFF = new THREE.Vector3(CAM_OFF.x, 0, CAM_OFF.z).normalize().mu
 
 function init() {
   renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  initResScale(renderer); // pixel ratio, adaptive below full resolution when the GPU can't keep up (resscale.js, ADR 0083)
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   scene = new THREE.Scene();
@@ -800,8 +801,11 @@ function loop(now) {
   updateWeather(dt, G.mode === 'play' && !G.lab && !!G.map); // after updateVisuals: it steers the town's sun
   updateNums(G.mode === 'play' || G.mode === 'transition' ? dt : 0);
   tickSave();
+  gpuBegin(); // GPU time of the sky and the scene, for the adaptive resolution (resscale.js)
   updateBackdrop(renderer, camera, camTarget, dt);
   renderer.render(scene, camera);
+  gpuEnd();
+  updateResScale(rawDt);
   updatePerf(rawDt);
   achTick(rawDt); // achievements: depth reached, legendary gems (once a second, real runs only)
 }
@@ -1054,6 +1058,7 @@ const DBG_ROWS = [
   { label: () => `FPS counter: ${perfOverlayOn() ? 'ON' : 'off'}  (F3)`, run: () => setPerfOverlay(!perfOverlayOn()) },
   { label: () => `Life graph: ${hpGraphOn() ? 'ON' : 'off'}  (F8)`, run: () => setHpGraph(!hpGraphOn()) },
   { label: () => `Shadows: ${G.renderer.shadowMap.enabled ? 'ON' : 'off'}  (F4)`, run: () => toggleShadows() },
+  { label: () => `Render resolution: ${resModeLabel()}  (Enter: Auto, 100 %, 85 %, 70 %)`, run: () => cycleResMode() },
   { label: () => `Town time  ◀ ${timeLabel()} ▶  (3 h steps)`, run: () => setTimeOfDay(skyInfo().tod + 0.125), lr: 'tod' },
   { label: () => `Town weather  ◀ ${currentWeather()} ▶  (Enter: lightning)`, run: () => forceStrike(), lr: 'weather' },
   { label: () => 'Reveal whole map', run: () => { G.revealed.fill(1); updateMinimap(0, true); } },

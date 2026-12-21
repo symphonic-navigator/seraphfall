@@ -44,7 +44,23 @@ export const LIGHT = {
   },
 };
 
+// Shadow scheduling (ADR 0083). A cube shadow is six renders of every caster around the light, so
+// redrawing three of them plus the sun every frame was most of the frame. Torches don't move: their
+// shadow map only has to be redrawn while something that moves (the hero, a foe) is near the flame,
+// then at half rate (the two shadowed torches take turns), and once in a while for opened chests and
+// broken crates. The weak sun of the cellars and hell redraws every other frame. ?shadows=every
+// restores the old every-frame behaviour for comparison.
+export const SHADOWS = {
+  torchEvery: 2,     // frames between redraws of a torch shadow while something moves near it (on the frames the hero light skips)
+  moverPad: 1.5,     // a mover this far outside the light's reach still counts (its shadow is long)
+  refresh: 0.6,      // seconds: a torch shadow is redrawn at least this often while lit (chests, crates)
+  dimSun: 0.35,      // suns weaker than this redraw their shadow only every sunEvery frames
+  sunEvery: 2,
+  heroEvery: 2,      // the hero's own light: every other frame (its map moves with the hero, so it never goes stale by more than one frame)
+};
+
 const params = new URLSearchParams(location.search);
+const SHADOW_EVERY = params.get('shadows') === 'every';
 const FOW_OFF = params.get('fow') === 'off';
 const LIGHTS_OFF = params.get('torches') === 'off';
 
@@ -107,7 +123,7 @@ export function initLighting(scene) {
   if (G.plight) {
     G.plight.castShadow = true;
     G.plight.shadow.mapSize.set(LIGHT.shadowMap, LIGHT.shadowMap);
-    G.plight.shadow.camera.near = 0.15; G.plight.shadow.camera.far = 16;
+    G.plight.shadow.camera.near = 0.15; G.plight.shadow.camera.far = G.plight.distance + 0.5; // nothing past its reach is lit, so nothing there needs a shadow
     G.plight.shadow.bias = -0.003; G.plight.shadow.normalBias = 0.03;
   }
   for (let i = 0; i < LIGHT.pool; i++) {
@@ -159,7 +175,7 @@ function resetLevel() {
   if (!fowActive()) lit.fill(1);
   for (let i = 0; i < W * H; i++) { visData[i * 4] = lit[i] * 255; visData[i * 4 + 1] = seen[i] * 255; }
   visTex.needsUpdate = true;
-  for (const s of pool) { s.src = null; s.light.intensity = 0; }
+  for (const s of pool) { s.src = null; s.drawn = null; s.light.intensity = 0; }
   collectSources();
 }
 
@@ -265,6 +281,7 @@ export function updateLighting(dt) {
   }
   const rest = chosen.filter((src) => !shadowSlots.some((s) => s.src === src));
   plain.forEach((s, i) => { s.src = rest[i] || null; });
+  scheduleShadows(dt, shadowSlots);
   for (const s of pool) {
     const l = s.light, src = s.src;
     if (!src) { l.intensity = 0; continue; }
@@ -275,6 +292,44 @@ export function updateLighting(dt) {
     l.position.set(src.x + Math.sin(t * 5.3 + src.phase) * jit, src.y + Math.sin(t * 7.9 + src.phase) * jit * 0.5, src.z + Math.cos(t * 4.7 + src.phase) * jit);
     l.intensity = k.intensity * (k.steady ? breathe(src, t) : fk ? strongFlick(src, t, fk) : flick(src, t)) * src._vis * dimK;
   }
+}
+
+// ---------------------------------------------------------------- shadow scheduling
+let frameN = 0;
+const moverNear = (x, z, r) => {
+  const p = G.player.pos;
+  if (Math.hypot(p.x - x, p.z - z) < r + 2) return true; // the hero, and the pet at the hero's heels
+  for (const e of G.enemies) {
+    if (!e.model || !e.model.group.visible) continue;
+    if (Math.hypot(e.pos.x - x, e.pos.z - z) < r + (e.scale || 1)) return true;
+  }
+  return false;
+};
+function scheduleShadows(dt, shadowSlots) {
+  frameN++;
+  const sun = G.sun?.shadow, hero = G.plight?.shadow;
+  if (SHADOW_EVERY) {
+    if (sun) sun.autoUpdate = true;
+    if (hero) hero.autoUpdate = true;
+    for (const s of shadowSlots) s.light.shadow.autoUpdate = true;
+    return;
+  }
+  // even frames: the hero's light (and a dim sun), odd frames: the torches, so the work is spread evenly
+  if (hero) { hero.autoUpdate = false; hero.needsUpdate = frameN % SHADOWS.heroEvery === 0; }
+  if (sun) { sun.autoUpdate = false; sun.needsUpdate = G.sun.intensity >= SHADOWS.dimSun || frameN % SHADOWS.sunEvery === 0; }
+  const torchTurn = SHADOWS.torchEvery === 1 || frameN % SHADOWS.torchEvery === 1;
+  shadowSlots.forEach((s) => {
+    const sh = s.light.shadow; sh.autoUpdate = false;
+    s.age = (s.age ?? 0) + dt;
+    if (!s.src) { s.drawn = null; return; }
+    const k = LIGHT.kinds[s.src.kind] || LIGHT.kinds.torch;
+    const near = moverNear(s.src.x, s.src.z, k.distance + SHADOWS.moverPad);
+    let need = s.drawn !== s.src || s.age >= SHADOWS.refresh;
+    // a mover near the flame: redraw at the shared half rate, and once more after it has left
+    if (!need && (near || s.wasNear)) need = torchTurn;
+    s.wasNear = near;
+    if (need) { sh.needsUpdate = true; s.drawn = s.src; s.age = 0; }
+  });
 }
 
 // enemies in the dark are hidden (the shader would only draw them as black shapes anyway)

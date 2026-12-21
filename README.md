@@ -109,7 +109,7 @@ The public site is deployed by `.github/workflows/pages.yml` on every push to `m
 | Switch controls preset | | F9 or Pause → Controls | F9 |
 | Compendium (every rule of the game) | via Pause | via Pause | via Pause |
 | Debug menu (dev mode only) | via Pause | F2 | F2 |
-| FPS counter (frame times, draw calls, shadow lights; dev mode only) | via debug menu | F3 (or `?fps`, which works for anyone) | F3 |
+| FPS counter (frame times, GPU time, render scale, draw calls, shadow lights; dev mode only) | via debug menu | F3 (or `?fps`, which works for anyone) | F3 |
 | Shadows on/off (for comparing performance; dev mode only) | via debug menu | F4 | F4 |
 | Life graph (life over time, min/max, drops; dev mode only) | via debug menu | F8 | F8 |
 | Music volume | via Pause | `,` `.` | `,` `.` |
@@ -167,7 +167,9 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `js/flow.js` | Shared flowing-liquid shader (flow-mapped noise, lava colour ramp) and ribbon geometry |
 | `js/lava.js` | Hell's lava: carves pools, rivers and wall falls into the grid (`T.LAVA`), builds the molten surfaces, lights and embers |
 | `js/waterfall.js` | Heaven's springs and waterfalls off the island rims; they turn holy once every hall is cleared |
-| `js/perf.js` | Performance overlay: FPS, frame times, draw calls, triangles, shadow lights; shadows on/off |
+| `js/perf.js` | Performance overlay: FPS, frame times, draw calls, triangles, shadow lights, render scale and GPU time; shadows on/off |
+| `js/resscale.js` | Adaptive render resolution: drops below full resolution when the GPU misses the refresh (timer queries), `?res=auto\|full\|0.8` (`docs/adr/0083`) |
+| `js/lod.js` | Low-poly stand-ins (20 %) for rigged models: shadow passes, outline hulls, glide afterimages (`js/vendor/meshopt_simplifier.js`, MIT; `docs/adr/0083`) |
 | `js/lighting.js` | Torch light pool with shadows, the hero's light, line-of-sight darkness (visibility map + global shader patch) |
 | `js/portal.js` | Animated biome-themed portals: vortex shader, themed frames (leaves, roots, masonry, inferno, wings), particles and light (`makeBiomePortal`) |
 | `js/particles.js` | Textured particles: procedurally painted sprite atlas, three instanced billboard layers (solid, soft, additive), composed effects `FX` |
@@ -199,6 +201,7 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `tools/regress/` | Browser regression checks (`node tools/regress/<name>.mjs`): fuse cap, companions, levels, stair gates, fight recorder, caster escape, gear sim, full-screen map |
 | `js/trial.js`, `js/trialmul.js` | Depth Trials: play one depth for real with a gear set, tune four foe multipliers per depth (damage and life of normal foes and of elites), replay from the same start; see `docs/adr/0059` |
 | `js/gearsim.js` | Gear simulator: a Lab character's DPS, alpha strike, effective life, sustain and mana worked out from the game's own numbers, and the gem study (every colour per socket, per path); see `docs/adr/0051` |
+| `tools/perf/` | Frame-cost benchmark (`node tools/perf/bench.mjs [depth] [seed] [--profile] [--q=lod=off]`: draw calls, triangles per pass and light, JS time) and fixed-scene screenshots for before/after looks (`shots.mjs`), see `docs/adr/0083` |
 | `tools/lab/` | Headless Lab runner: replays saved scenarios in Chromium and diffs them against baselines (`node run.mjs`), see its README |
 
 ## Balance simulation
@@ -317,7 +320,7 @@ aren't spoiled. Open the game once with `?dev=1` (for example `index.html?dev=1`
 site) and this browser remembers it; `?dev=0` switches it off again. Typing `dev` on the title screen toggles it
 too (handy where the URL can't carry a query, like the Claude artifact). It is not a secret, just out of the way.
 Dev mode also opens the Blade and the Mystic on the hero screen and lets their saved runs be resumed (ADR 0057).
-URL test switches (`?lab`, `?fps`, `?mods`, `?nosave`, `?fow`, `?torches`, `?tex`) and the console hooks
+URL test switches (`?lab`, `?fps`, `?mods`, `?nosave`, `?fow`, `?torches`, `?tex`, `?res`, `?lod=off`, `?shadows=every`) and the console hooks
 (`window.__dbg`, `__lab`, `__save`, `__G`) work with or without it.
 
 **Life graph** ([ADR 0063](docs/adr/0063-life-graph.md)): `F8` in dev mode (or the debug menu row) shows a small

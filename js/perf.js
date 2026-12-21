@@ -4,6 +4,7 @@
 import { G } from './state.js';
 import { lightingInfo } from './lighting.js';
 import { DEV } from './dev.js';
+import { resInfo } from './resscale.js';
 
 const KEY = 'seraphfall.fps';
 let on = false, el = null;
@@ -60,6 +61,7 @@ export function updatePerf(rawDt) {
       `${shown.fps.toFixed(0).padStart(3)} FPS   ${shown.avg.toFixed(1)} ms  (worst ${shown.worst.toFixed(1)} ms)\n` +
       `draw calls ${info.calls}   triangles ${(info.triangles / 1000).toFixed(0)}k\n` +
       `shadows ${r.shadowMap.enabled ? 'on' : 'OFF'}` + (li ? `   torch lights ${li.active}, ${li.shadowed} with shadow + hero` : '') + '\n' +
-      `${w}×${h} px @ ${px}x   F3 hide · F4 shadows`;
+      `${w}×${h} px @ ${px}x   resolution ${Math.round(resInfo.scale * 100)}% (${resInfo.mode})\n` +
+      `GPU ${resInfo.gpuMs != null ? resInfo.gpuMs.toFixed(1) + ' ms' : resInfo.timer ? '…' : 'n/a'}   budget ${resInfo.refMs.toFixed(1)} ms   F3 hide · F4 shadows`;
   }
 }
