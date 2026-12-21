@@ -206,6 +206,10 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
 .sk .glyph{position:relative;z-index:1}
 .glyph{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 6px;border-radius:13px;font:800 13px 'Alegreya Sans',sans-serif;color:#fff;background:#555;box-shadow:inset 0 -2px 0 #0005;vertical-align:middle}
 .g-attack{background:#3aa84a}.g-dodge{background:#d23a3a}.g-bow{background:#2a6ad8}.g-spell{background:#d8a020}.g-heal,.g-inv,.g-pause{background:#5a5a6a;border-radius:8px}
+/* PlayStation glyphs (ADR 0079): dark caps with the symbol in its Sony colour */
+body[data-pad=ps] .g-attack,body[data-pad=ps] .g-dodge,body[data-pad=ps] .g-bow,body[data-pad=ps] .g-spell{background:#1d1f2c;box-shadow:inset 0 -2px 0 #0008,0 0 0 1px #ffffff30;font-size:15px}
+body[data-pad=ps] .g-bow,body[data-pad=ps] .g-dodge{font-size:20px;line-height:1}
+body[data-pad=ps] .g-attack{color:#7aa8ff}body[data-pad=ps] .g-dodge{color:#ff6a78}body[data-pad=ps] .g-bow{color:#f08ad0}body[data-pad=ps] .g-spell{color:#45d6b0}
 .g-kb{background:#3a3550;border-radius:6px;box-shadow:inset 0 -2px 0 #0007,0 0 0 1px #ffffff30}
 #dust{font-weight:800;font-size:14px;color:#e8d0ff;text-shadow:0 0 8px #c35cff,0 1px 2px #000}
 #prompt{position:absolute;left:50%;bottom:104px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);padding:7px 16px;border-radius:20px;font-weight:800;display:none;white-space:nowrap}
@@ -698,7 +702,7 @@ html:not(.dev) .devOnly{display:none}
     <div class="controls">
       <span class="ctlNotPad" style="grid-column:1/-1"><b>Keyboard and mouse (<span class="ctlName"></span>, F9 or the Controls row switches):</b> <span class="ctlWasd">WASD moves, the hero aims at the cursor.</span><span class="ctlClick">Left click on the floor walks there (hold to follow the cursor), on a foe attacks it; Shift + left click attacks in place; WASD moves too.</span><span class="ctlKeys">Keyboard only: WASD moves, the arrow keys aim.</span></span>
       <span><span data-glyph="attack" class="glyph g-attack">A</span></span><span>Blade: sword or axe (3-hit combo, hold to keep swinging) · Hunter: shoot (hold) · Mystic: wand bolts (hold)</span>
-      <span><span data-glyph="bow" class="glyph g-bow">X</span><span class="ctlPad"> / RT</span></span><span>Blade: Cleave · Hunter: Multishot · Mystic: Arcane Nova</span>
+      <span><span data-glyph="bow" class="glyph g-bow">X</span><span class="ctlPad"> / <span data-glyph="rt" class="glyph g-heal">RT</span></span></span><span>Blade: Cleave · Hunter: Multishot · Mystic: Arcane Nova</span>
       <span><span data-glyph="spell" class="glyph g-spell">Y</span></span><span>Blade: Shield Charge (hold: block) · Hunter: snare trap · Mystic: Mythic Burst</span>
       <span><span data-glyph="heal" class="glyph g-heal">LB</span></span><span>Heal (cooldown: Blade 12 s, Hunter 7 s, Mystic 3 s)</span>
       <span><span data-glyph="dodge" class="glyph g-dodge">B</span></span><span>Dodge roll (invulnerable)<span class="ctlMouse">, toward the cursor when you stand still</span></span>
