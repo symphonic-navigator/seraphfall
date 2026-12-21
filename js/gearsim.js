@@ -19,6 +19,7 @@ import { PLAYER, PATHS, GEM_SPEC, HERO_ORDER, HEROES, ENEMIES } from './data.js'
 import { computeStats, weaponDamage, spellDamage, mainSwingTime, weaponSpeed } from './entities.js';
 import { characterKit, resolveExperiment } from './lab.js';
 import { useExperiment, currentExperiment } from './tuning.js';
+import { resChances, RES_PROCS, RES_NAMES } from './resonance.js';
 
 // colour order everywhere (Chris, 2026-12-20): red, green, yellow, violet, blue
 export const SIM_COLOURS = ['ruby', 'emerald', 'topaz', 'amethyst', 'sapphire'].filter((c) => GEM_SPEC[c]);
@@ -82,11 +83,16 @@ function kitOf(p, tgt) {
     out.notes.push('Riposte (perfect block, x1.5) and hurled foes hitting walls are left out.');
   } else if (p.path === 'bow') {
     const iv = PLAYER.bowCd / weaponSpeed('main');
-    out.basic = { name: p.eq.main.kind === 'crossbow' ? 'Crossbow bolts' : 'Arrows', dps: W * myth / iv, hitsPerSec: 1 / iv, hit: W * myth,
-      detail: `${r1(W * myth)} every ${r2(iv)} s${s.resonant ? ' (+2 side arrows from Resonance, not on one target)' : ''}` };
+    // Resonance procs (ADR 0076) as their average: only Detonation adds to one target (its bonus on the arrow's foe)
+    const rc = resChances(s, p.path), det = 1 + rc.detonate * PLAYER.resonance.detonate.bonus;
+    const procs = RES_PROCS.filter((k) => rc[k] > 0).map((k) => `${RES_NAMES[k]} ${Math.round(rc[k] * 100)} %`).join(', ');
+    out.basic = { name: p.eq.main.kind === 'crossbow' ? 'Crossbow bolts' : 'Arrows', dps: W * myth * det / iv, hitsPerSec: 1 / iv, hit: W * myth,
+      detail: `${r1(W * myth)} every ${r2(iv)} s${procs ? ` (Resonance procs: ${procs})` : ''}` };
     const ms = PLAYER.multishot;
-    out.skills.push({ id: 'multishot', name: 'Multishot (1 arrow on one target)', dmg: W * ms.dmg * myth, cd: ms.cd / s.atkSpd.main, cost: Math.round(ms.cost * s.costMul), time: 0, hits: 1, src: 'main',
-      pack: W * ms.dmg * myth * (ms.arrows + (s.resonant ? 2 : 0)) });
+    out.skills.push({ id: 'multishot', name: 'Multishot (1 arrow on one target)', dmg: W * ms.dmg * myth * det, cd: ms.cd / s.atkSpd.main, cost: Math.round(ms.cost * s.costMul), time: 0, hits: 1, src: 'main',
+      pack: W * ms.dmg * myth * det * ms.arrows });
+    if (procs) out.notes.push('Pierce and Chain add nothing on one target; Detonation is counted at its average.');
+    if (s.resonant) out.notes.push(`Triple Shot (${Math.round(PLAYER.resonance.triple.chance * 100)} % of shots fire two more arrows to the sides) only adds in a pack and is left out.`);
     out.alpha = W * myth; out.alphaName = p.eq.main.kind === 'crossbow' ? 'crossbow bolt' : 'arrow';
     out.notes.push(`Fury (+${Math.round(PLAYER.fury.dmg * 100)} % for ${PLAYER.fury.t} s after rolling out of a red attack) and the trap's +32 % on held elites are left out.`);
   } else {

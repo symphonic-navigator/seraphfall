@@ -8,6 +8,7 @@ import { In, CONTROLS, CONTROL_NAMES } from './input.js';
 import { sfx } from './audio.js';
 import { W, H, T } from './dungeon.js';
 import { countsAsElite } from './elites.js';
+import { resBuffs, RES_COLORS } from './resonance.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -223,17 +224,21 @@ function activeBuffs(p) {
   if (p.parry) L.push(['riposte', p.blocking ? 1 : p.parryT / PLAYER.block.parryWin]);
   if (p.momentumT > 0) L.push(['momentum', p.momentumT / PLAYER.chargeX.after.t]);
   if (p.furyT > 0) L.push(['fury', p.furyT / PLAYER.fury.t]);
+  // Resonance procs (ADR 0076): a bar per effect that just fired, labelled "Chain ×3" when it repeats
+  for (const [k, f, label] of resBuffs(p)) L.push([k, f, label, RES_COLORS[k]]);
   return L;
 }
 function updateBuffBars(p) {
   const L = activeBuffs(p);
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < 3; i++) {
     const g = $('buff' + i); if (!g) continue;
     const b = L[i], st = ringSt['b' + i] || (ringSt['b' + i] = {});
     const on = !!b && !p.dead;
     if (on !== st.on) { st.on = on; g.classList.toggle('on', on); }
     if (!on) continue;
-    if (st.k !== b[0]) { st.k = b[0]; const [name, col] = BUFF_LOOK[b[0]]; g.style.setProperty('--bc', col); g.querySelector('text').textContent = name; }
+    const [name, col] = BUFF_LOOK[b[0]] || [b[2], b[3]], label = b[2] || name;
+    if (st.k !== b[0]) { st.k = b[0]; g.style.setProperty('--bc', col); }
+    if (st.label !== label) { st.label = label; g.querySelector('text').textContent = label; }
     g.querySelector('.bf').setAttribute('width', (60 * Math.max(0, Math.min(1, b[1]))).toFixed(2));
   }
 }
