@@ -1,4 +1,4 @@
-# 0074: Smart loot as one knob per item family
+# 0078: Smart loot as one knob per item family
 
 Date: 2026-12-21. Status: accepted (Chris asked for it on a voice call; on 2026-12-21 he chose to keep the existing strength).
 

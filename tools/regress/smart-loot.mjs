@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Regression: smart loot (ADR 0074). Own-class weapon kinds and ring/amulet schools are SMART_LOOT times as
+// Regression: smart loot (ADR 0078). Own-class weapon kinds and ring/amulet schools are SMART_LOOT times as
 // likely as other classes'; gems and armor stay class-neutral (Chris: gems are not part of smart loot).
 //   node --import ./tools/balance/register.mjs tools/regress/smart-loot.mjs   (from the repo root, no browser)
 import path from 'node:path';

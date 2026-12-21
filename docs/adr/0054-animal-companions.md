@@ -45,6 +45,15 @@ animal should do small, endearing idle things. Models, rigging and animation wer
   quadruped rig and new companion clips, the owl with a new bird armature (`"skeleton": "bird"`) and `anims_bird.py`,
   whose wing fold shrinks forearm and hand. See `tools/models/README.md`.
 
+- **Secret walls** (Chris, 2026-12-20, "das Pet könnte anschlagen"). When the hero is in the parent room of an
+  unbroken crumbling wall (`map.cracks`, js/branches.js) or within `COMPANION.sniff.near` (7 m) of it, and there is no
+  fight and no gem to fetch, the pet runs to the floor in front of the wall, faces it and plays `sniff.clip` with its
+  voice (wolf tilt + yip, puma tilt + chirp, owl lands + swivel + hoot) and a glint, for `sniff.time` (2.6 s). The
+  first time per wall a toast says "Wolf sniffs at the wall…". It reminds again after `sniff.again` (25 s) while the
+  hero stays there. A soft hint on top of the dust trickle, not a map marker.
+- **Errand closes the inventory** (Chris, 2026-12-20): pressing the errand button is almost always why the inventory
+  was opened, so it closes at once and the pet leaves.
+
 ## Consequences
 
 - Picking up gems needs less walking; loot pacing for gear is unchanged.

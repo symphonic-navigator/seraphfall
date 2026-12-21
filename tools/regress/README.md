@@ -5,11 +5,25 @@ Small headless Playwright scripts for bugs that came out of playtests. Each serv
 ```sh
 node tools/regress/fuse-cap.mjs   # Mother Wenna's Fuse tab vs the tier cap (ADR 0042)
 node tools/regress/roomy-levels.mjs  # hall sizes, corridor width, stairs, foes, determinism per depth (ADR 0047)
+node tools/regress/stair-gates.mjs  # one gate per entrance of the stairs hall, never a row of gates along a corridor
 node tools/regress/fight-recorder.mjs   # dev-mode fight recorder: numbered fights saved to the database (ADR 0048)
 node tools/regress/caster-escape.mjs  # casters glide away when targeted (ADR 0049)
 node tools/regress/gearsim.mjs 5 3   # gear sheet + gem study for all three paths (depth-5 gear, Perfect gems), ADR 0051
 node tools/regress/gem-pouch.mjs  # fixed gem pouch pages, pyramid, colour order (ADR 0050)
-node --import ./tools/balance/register.mjs tools/regress/smart-loot.mjs  # smart loot odds per path, no browser (ADR 0074)
+node tools/regress/upgrade-all.mjs  # Upgrade all (LT/U), close rules with the pet errand, HUD +N, glowing pill (ADR 0061)
+node tools/regress/bigmap.mjs [shot_dir]  # full-screen map: D-pad down / N toggle, drawing, game keeps running (ADR 0064)
+node tools/regress/hud-hints.mjs [shot_dir]  # skill bar: trap blink near elites, Map/Upgrade slots, D-pad up = Upgrade all in the inventory
+node tools/regress/elite-legendary.mjs  # named elites 2 % / Uber Elites 9 % legendary drops, none on reset depths or in the Lab (ADR 0065)
+node tools/regress/depth-trials.mjs  # Depth Trials: default sets, foe multipliers, replay, outcomes, slots untouched (ADR 0059)
+node tools/regress/hpgraph.mjs    # life graph statistics: min, drop, taken/gained, pauses (ADR 0063); plain Node, no browser
+node tools/regress/controls.mjs  # keyboard + mouse presets, click-to-move, right-click equip, Blade hold combo (ADR 0072)
+node tools/regress/companion.mjs [shot_dir]  # animal companions: pet appears, fetches gems, leaves gear, idle tricks (ADR 0054)
+node tools/regress/gains.mjs  # upgrade gain floaters on close + quick upgrade on D-pad up / U (ADR 0062)
+node tools/regress/achievements.mjs  # achievements: earned in real runs only, survive a reload, title page (ADR 0066)
+node tools/regress/new-loot.mjs  # "+N since you last looked", Gems n/legendary count, legendary sweep (ADR 0068)
+node tools/regress/throwaway.mjs  # throwaway gems once a Gems-page lock exists, never legendaries (ADR 0070)
+node tools/regress/pickup-reach.mjs  # loot glides in from 2.8 m, full bag, dropped items stay (ADR 0071)
+node --import ./tools/balance/register.mjs tools/regress/smart-loot.mjs  # smart loot odds per path, no browser (ADR 0078)
 ```
 
 Playwright comes from `tools/lab` (`pnpm install` there) or a global install (`NODE_PATH=$(npm root -g)`).

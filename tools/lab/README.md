@@ -21,6 +21,10 @@ It exits with 1 when a fight differs from its baseline, a determinism check fail
 
 ## Scenario files
 
+`scenarios/combat10.json` rebuilds a real fight from the fight recorder (ADR 0048): Chris' Ranger with his gear
+from combat #10, depth 2 forest, two elites in a pack, Volatile Dead. It runs as shipped and with the elite
+proposals (elite life x6, Volatile death bursts half as strong against foes, knob `VOLATILE.foes`).
+
 A scenario file is a JSON list of fights (or one fight). Each fight names a character and a situation, either
 by their name in the Lab's library (the built-in examples always exist) or as the full JSON the Lab exports:
 

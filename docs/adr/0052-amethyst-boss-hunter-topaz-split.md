@@ -1,6 +1,6 @@
 # ADR 0052: Amethyst becomes the boss hunter's gem, topaz armor split and cut
 
-- Status: accepted
+- Status: accepted; the amethyst part is superseded by ADR 0060 (critical hits)
 - Date: 2026-12-20
 - Context: gear and gem simulator (ADR 0051), gem comparison (PR #51), dead gems (ADR 0019), trap exposes elites (ADR 0045)
 

@@ -16,7 +16,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { G } from './state.js';
-import { freeAt, flowStep, findPath } from './dungeon.js';
+import { freeAt, flowStep, findPath, roomAt } from './dungeon.js';
 import { parseGlb } from './assets.js';
 import { prepSkinned } from './rigged.js';
 import { spawnParticles } from './gfx.js';
@@ -47,16 +47,24 @@ export const COMPANION = {
   errand: {
     time: 60,           // s away
   },
+  // secret walls (Chris, 2026-12-20): in the room in front of an unbroken crumbling wall the pet runs to it, faces
+  // it and gives tongue (wolf barks, puma chirps, owl hoots), with a glint over its head
+  sniff: {
+    near: 7,            // or this close to the wall, also from a corridor
+    time: 2.6,          // s it stands at the wall
+    again: 25,          // s before it reminds you again while you're still in that room
+    off: false,         // tests switch it off while they watch other things
+  },
 };
 
 // Per path: model, game height, the walk clip's ground speed at timeScale 1, the base loop when settled and
 // the tricks it picks from. `fly`: the owl (hover height above the floor, perched drop of the feet).
 export const PETS = {
-  bow: { name: 'Wolf', icon: '🐺', file: 'companion_wolf', height: 1.0, walkSpeed: 1.79, maxRate: 3.4, r: 0.32,
+  bow: { name: 'Wolf', icon: '🐺', sniff: { clip: 'tilt', voice: 'petYip' }, file: 'companion_wolf', height: 1.0, walkSpeed: 1.79, maxRate: 3.4, r: 0.32,
     rests: ['sit', 'sit', 'lie'], tricks: ['tilt', 'wag', 'bow', 'stretch', 'howl'], voice: { howl: 'petHowl', wag: 'petYip', bow: 'petYip' } },
-  sword: { name: 'Puma', icon: '🐆', file: 'companion_puma', height: 0.95, walkSpeed: 1.79, maxRate: 3.4, r: 0.32,
+  sword: { name: 'Puma', icon: '🐆', sniff: { clip: 'tilt', voice: 'petChirp' }, file: 'companion_puma', height: 0.95, walkSpeed: 1.79, maxRate: 3.4, r: 0.32,
     rests: ['sit', 'lie', 'lie'], tricks: ['groom', 'stretch', 'tilt', 'groom', 'bow'], voice: { groom: 'petPurr', lie: 'petPurr', tilt: 'petChirp' } },
-  magic: { name: 'Owl', icon: '🦉', file: 'companion_owl', height: 1.1, fly: { hover: 2.0, perchDrop: 0.15 }, r: 0.3,
+  magic: { name: 'Owl', icon: '🦉', sniff: { clip: 'swivel', voice: 'petHoot' }, file: 'companion_owl', height: 1.1, fly: { hover: 2.0, perchDrop: 0.15 }, r: 0.3,
     rests: ['idle'], tricks: ['swivel', 'tilt', 'preen', 'ruffle', 'hop', 'swivel'], voice: { swivel: 'petHoot', ruffle: 'petHoot' } },
 };
 // clips that start from sitting go back to sitting when they end; the others go back to the rest loop
@@ -108,6 +116,7 @@ function makePet(path) {
     lastP: p.pos.clone(), trick: null, side: Math.random() < 0.5 ? 1 : -1, perched: false,
     skip: new WeakSet(), route: null, fetchT: 0,
     mats, alpha: 1, calmT: 99, parcel: [], awayT: 0, carried: 0,
+    sniffT: 0, sniffAt: null, sniffed: new Map(), // crack -> time of its last alert
   };
   placeNear(P, true);
   play(P, cfg.fly ? 'fly' : 'idle', 0);
@@ -228,6 +237,32 @@ function showChip(P) {
 }
 let lastZone = null;
 
+// an unbroken crumbling wall of the room the hero stands in (or close by) that the pet hasn't pointed at lately
+function startSniff(P) {
+  if (P.state === 'away' || P.calmT < COMPANION.shy.calm) return null;
+  const c = secretNear(P); if (!c) return null;
+  P.sniffed.set(c, G.time);
+  const [x, z] = c.tiles[(c.tiles.length / 2) | 0];
+  const fx = x - c.dir[0] * 1.0, fz = z - c.dir[1] * 1.0; // the floor in front of the wall
+  if (!P.cfg.fly && !findPath(P.pos.x, P.pos.z, fx, fz)) return null;
+  P.state = 'sniff'; P.trick = null; P.perched = false; P.spot = null;
+  return { c, x: fx, z: fz, wx: x, wz: z, there: false, n: 0 };
+}
+function secretNear(P) {
+  const o = P.owner, cracks = G.map?.cracks;
+  if (!cracks?.length || G.zone === 'town' || COMPANION.sniff.off) return null;
+  const here = roomAt(o.pos.x, o.pos.z);
+  for (const c of cracks) {
+    if (c.broken) continue;
+    const [x, z] = c.tiles[0];
+    if (c.parent !== here && Math.hypot(o.pos.x - x, o.pos.z - z) > COMPANION.sniff.near) continue;
+    const last = P.sniffed.get(c);
+    if (last !== undefined && G.time - last < COMPANION.sniff.again) continue;
+    return c;
+  }
+  return null;
+}
+
 function setAlpha(P, a) {
   if (a > 0.99) a = 1;
   if (a === P.alpha) return;
@@ -338,6 +373,26 @@ export function updateCompanion(dt) {
       spawnParticles(P.pos.x, 0.7, P.pos.z, 10, 0xfff2c0, { speed: 1.6, life: 0.4, tex: 'flare' });
       voice(P, Object.keys(cfg.voice)[0]);
     }
+  } else if (!shy && (P.sniffAt || (P.sniffAt = startSniff(P)))) {
+    // ---- a secret wall: run to it, face it, give tongue
+    const s = P.sniffAt;
+    const ds = Math.hypot(s.x - P.pos.x, s.z - P.pos.z);
+    if (ds > 0.35 && !s.there) { speed = run * COMPANION.fetchK; moved = walkTowards(P, s.x, s.z, speed, dt); }
+    else {
+      if (!s.there) {
+        s.there = true; P.sniffT = COMPANION.sniff.time;
+        if (cfg.sniff?.clip && P.actions[cfg.sniff.clip] && !cfg.fly) { P.trick = cfg.sniff.clip; play(P, cfg.sniff.clip, 0.2); }
+        else if (cfg.fly) s.clipLater = true; // the owl lands first
+        if (cfg.sniff?.voice) sfx(cfg.sniff.voice);
+        spawnParticles(P.pos.x, 1.0 + P.y + cfg.height * 0.6, P.pos.z, 6, [0xfff2a0, 0xffffff], { tex: 'flare', speed: 0.6, up: 1.5, life: 0.7, size: 0.3 });
+        if (!s.c.told) { s.c.told = true; toast(`${cfg.icon} ${cfg.name} sniffs at the wall…`); }
+      }
+      turnTo(P, s.wx - P.pos.x, s.wz - P.pos.z, dt, 8);
+      if (s.clipLater && P.perched) { s.clipLater = false; P.trick = cfg.sniff.clip; play(P, cfg.sniff.clip, 0.2); }
+      if (cfg.fly && !P.perched) { P.y += (0 - P.y) * Math.min(1, dt * 5); if (P.y < 0.05) { P.y = 0; P.perched = true; } }
+      if ((P.sniffT -= dt) <= 0 || s.c.broken) { P.sniffAt = null; P.trick = null; }
+    }
+    if (++s.n > 600) P.sniffAt = null; // never gets there: give up
   } else if (shy) {
     // ---- a fight: keep out of the way, behind the hero on the side away from the foes
     if (P.state !== 'shy') { P.state = 'shy'; P.trick = null; P.perched = false; P.spot = null; }
@@ -393,10 +448,10 @@ export function updateCompanion(dt) {
   // ---- clip
   const gs = moved / Math.max(dt, 1e-4);
   if (cfg.fly) {
-    if (P.perched && P.state === 'settle') { if (!P.trick) play(P, 'idle', 0.35); }
+    if (P.perched && (P.state === 'settle' || P.state === 'sniff')) { if (!P.trick) play(P, 'idle', 0.35); }
     else play(P, gs > 1.2 || P.y < cfg.fly.hover * 0.8 ? 'fly' : 'glide', 0.3, gs > 3 ? 1.25 : 1);
   } else if (gs > 0.3) play(P, 'walk', 0.2, THREE.MathUtils.clamp(gs / cfg.walkSpeed, 0.6, cfg.maxRate));
-  else if (P.state === 'settle') { if (!P.trick) play(P, P.rest, 0.5); }
+  else if (P.state === 'settle' || P.state === 'sniff') { if (!P.trick) play(P, P.state === 'sniff' ? 'idle' : P.rest, 0.5); }
   else play(P, 'idle', 0.3);
   P.mixer.update(dt);
 
@@ -416,5 +471,7 @@ export function removeCompanion() {
 // debug / tests
 export const companionState = () => pet && { path: pet.path, state: pet.state, clip: pet.cur, trick: pet.trick, x: pet.pos.x, z: pet.pos.z, y: pet.y,
   alpha: pet.alpha, awayT: pet.awayT, parcel: pet.parcel.length, visible: pet.group.visible };
+// debug / tests: forget which secret walls were pointed out
+export const petForget = () => { pet?.sniffed.clear(); if (pet) pet.sniffAt = null; };
 // debug: shorten the current errand
 export const petHurry = (s = 1) => { if (pet?.state === 'away') pet.awayT = Math.min(pet.awayT, s); };
