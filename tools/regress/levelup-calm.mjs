@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Smoke test: the level-up choice waits until the fight is over (ADR 0073). With an alerted foe next to the
+// Smoke test: the level-up choice waits until the fight is over (ADR 0075). With an alerted foe next to the
 // hero, XP for a level-up must not open the choice; once the foe is dead and a short calm has passed, it opens.
 // A hit taken just now also counts as combat.   node tools/regress/levelup-calm.mjs   (serves the repo; needs playwright)
 import { createServer } from 'node:http';

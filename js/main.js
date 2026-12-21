@@ -835,7 +835,7 @@ function updatePlay(dt) {
   // stairs up and down
   const map = G.map;
   updateStairs(gdt);
-  // pending level-up: pause for the choice, but only once the fight is over (ADR 0073)
+  // pending level-up: pause for the choice, but only once the fight is over (ADR 0075)
   updateCombatCalm(gdt);
   if (p.levelUps > 0 && !p.dead && G.mode === 'play' && G.calmT >= LEVELUP.calm) { openLevelUp(); return; }
   // death / victory

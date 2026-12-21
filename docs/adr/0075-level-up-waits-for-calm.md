@@ -1,4 +1,4 @@
-# 0073: The level-up choice waits until the fight is over
+# 0075: The level-up choice waits until the fight is over
 
 Date: 2026-12-21. Status: accepted (Chris asked for it on a voice call).
 
