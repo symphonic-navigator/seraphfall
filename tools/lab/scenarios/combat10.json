@@ -1,0 +1,454 @@
+{
+ "scenarios": [
+  {
+   "name": "ranger-combat10-as-shipped",
+   "character": {
+    "path": "bow",
+    "hero": "ranger",
+    "lvl": 1,
+    "picks": {
+     "armor": 0,
+     "life": 0,
+     "mana": 0,
+     "might": 0,
+     "roll": 0
+    },
+    "life": 1,
+    "mana": 1,
+    "gear": {
+     "amulet": {
+      "item": {
+       "id": 1441,
+       "il": 2,
+       "kind": "amulet",
+       "name": "Amulet of the Hunt",
+       "power": 18,
+       "school": "bow"
+      }
+     },
+     "armor": {
+      "item": {
+       "armor": 16,
+       "gems": [
+        null,
+        null,
+        null
+       ],
+       "id": 1376,
+       "il": 2,
+       "kind": "armor",
+       "name": "Sturdy Iron Cuirass"
+      }
+     },
+     "main": {
+      "item": {
+       "dmg": 15,
+       "gems": [
+        null
+       ],
+       "id": 1421,
+       "il": 2,
+       "kind": "bow",
+       "name": "Runed Iron Warbow"
+      }
+     },
+     "off": {
+      "item": {
+       "gems": [
+        null,
+        null
+       ],
+       "id": 1293,
+       "il": 2,
+       "kind": "quiver",
+       "name": "Brutal Iron Quiver",
+       "power": 14
+      }
+     },
+     "ring1": {
+      "item": {
+       "id": 1389,
+       "il": 2,
+       "kind": "ring",
+       "name": "Ring of the Hunt",
+       "power": 12,
+       "school": "bow"
+      }
+     },
+     "ring2": {
+      "item": {
+       "id": 1375,
+       "il": 2,
+       "kind": "ring",
+       "name": "Ring of the Hunt",
+       "power": 10,
+       "school": "bow"
+      }
+     }
+    },
+    "from": "combat #10 (2026-12-20)"
+   },
+   "situation": {
+    "arena": {
+     "w": 30,
+     "h": 20,
+     "biome": "forest",
+     "pillars": []
+    },
+    "depth": 2,
+    "tier": 0,
+    "omens": [
+     "volatile",
+     "darkness"
+    ],
+    "wake": "all",
+    "drops": true,
+    "hero": {
+     "x": 4,
+     "z": 10
+    },
+    "foes": [
+     {
+      "type": "caster",
+      "x": 10,
+      "z": 8
+     },
+     {
+      "type": "warrior",
+      "x": 10,
+      "z": 12
+     },
+     {
+      "type": "caster",
+      "x": 14,
+      "z": 5
+     },
+     {
+      "type": "warrior",
+      "x": 15,
+      "z": 11
+     },
+     {
+      "type": "swarmer",
+      "x": 16,
+      "z": 14
+     },
+     {
+      "type": "swarmer",
+      "x": 18,
+      "z": 7
+     },
+     {
+      "type": "swarmer",
+      "x": 19,
+      "z": 15
+     },
+     {
+      "type": "swarmer",
+      "x": 20,
+      "z": 9
+     },
+     {
+      "type": "warrior",
+      "x": 21,
+      "z": 12
+     },
+     {
+      "type": "warrior",
+      "x": 22,
+      "z": 6
+     },
+     {
+      "type": "warrior",
+      "x": 24,
+      "z": 10,
+      "elite": {
+       "affixes": [
+        "warded",
+        "blinking"
+       ],
+       "name": "Ruskin the Lantern-Eater"
+      }
+     },
+     {
+      "type": "brute",
+      "x": 22,
+      "z": 14
+     },
+     {
+      "type": "caster",
+      "x": 21,
+      "z": 4
+     },
+     {
+      "type": "shade",
+      "x": 23,
+      "z": 16
+     },
+     {
+      "type": "caster",
+      "x": 24,
+      "z": 13,
+      "elite": {
+       "affixes": [
+        "mighty",
+        "warded"
+       ],
+       "name": "Brakka the Rootbound"
+      }
+     },
+     {
+      "type": "swarmer",
+      "x": 25,
+      "z": 5
+     },
+     {
+      "type": "brute",
+      "x": 26,
+      "z": 17
+     },
+     {
+      "type": "shade",
+      "x": 25,
+      "z": 8
+     },
+     {
+      "type": "swarmer",
+      "x": 26,
+      "z": 12
+     }
+    ]
+   },
+   "seed": 1
+  },
+  {
+   "name": "ranger-combat10-elite-proposals",
+   "character": {
+    "path": "bow",
+    "hero": "ranger",
+    "lvl": 1,
+    "picks": {
+     "armor": 0,
+     "life": 0,
+     "mana": 0,
+     "might": 0,
+     "roll": 0
+    },
+    "life": 1,
+    "mana": 1,
+    "gear": {
+     "amulet": {
+      "item": {
+       "id": 1441,
+       "il": 2,
+       "kind": "amulet",
+       "name": "Amulet of the Hunt",
+       "power": 18,
+       "school": "bow"
+      }
+     },
+     "armor": {
+      "item": {
+       "armor": 16,
+       "gems": [
+        null,
+        null,
+        null
+       ],
+       "id": 1376,
+       "il": 2,
+       "kind": "armor",
+       "name": "Sturdy Iron Cuirass"
+      }
+     },
+     "main": {
+      "item": {
+       "dmg": 15,
+       "gems": [
+        null
+       ],
+       "id": 1421,
+       "il": 2,
+       "kind": "bow",
+       "name": "Runed Iron Warbow"
+      }
+     },
+     "off": {
+      "item": {
+       "gems": [
+        null,
+        null
+       ],
+       "id": 1293,
+       "il": 2,
+       "kind": "quiver",
+       "name": "Brutal Iron Quiver",
+       "power": 14
+      }
+     },
+     "ring1": {
+      "item": {
+       "id": 1389,
+       "il": 2,
+       "kind": "ring",
+       "name": "Ring of the Hunt",
+       "power": 12,
+       "school": "bow"
+      }
+     },
+     "ring2": {
+      "item": {
+       "id": 1375,
+       "il": 2,
+       "kind": "ring",
+       "name": "Ring of the Hunt",
+       "power": 10,
+       "school": "bow"
+      }
+     }
+    },
+    "from": "combat #10 (2026-12-20)"
+   },
+   "situation": {
+    "arena": {
+     "w": 30,
+     "h": 20,
+     "biome": "forest",
+     "pillars": []
+    },
+    "depth": 2,
+    "tier": 0,
+    "omens": [
+     "volatile",
+     "darkness"
+    ],
+    "wake": "all",
+    "drops": true,
+    "hero": {
+     "x": 4,
+     "z": 10
+    },
+    "foes": [
+     {
+      "type": "caster",
+      "x": 10,
+      "z": 8
+     },
+     {
+      "type": "warrior",
+      "x": 10,
+      "z": 12
+     },
+     {
+      "type": "caster",
+      "x": 14,
+      "z": 5
+     },
+     {
+      "type": "warrior",
+      "x": 15,
+      "z": 11
+     },
+     {
+      "type": "swarmer",
+      "x": 16,
+      "z": 14
+     },
+     {
+      "type": "swarmer",
+      "x": 18,
+      "z": 7
+     },
+     {
+      "type": "swarmer",
+      "x": 19,
+      "z": 15
+     },
+     {
+      "type": "swarmer",
+      "x": 20,
+      "z": 9
+     },
+     {
+      "type": "warrior",
+      "x": 21,
+      "z": 12
+     },
+     {
+      "type": "warrior",
+      "x": 22,
+      "z": 6
+     },
+     {
+      "type": "warrior",
+      "x": 24,
+      "z": 10,
+      "elite": {
+       "affixes": [
+        "warded",
+        "blinking"
+       ],
+       "name": "Ruskin the Lantern-Eater"
+      }
+     },
+     {
+      "type": "brute",
+      "x": 22,
+      "z": 14
+     },
+     {
+      "type": "caster",
+      "x": 21,
+      "z": 4
+     },
+     {
+      "type": "shade",
+      "x": 23,
+      "z": 16
+     },
+     {
+      "type": "caster",
+      "x": 24,
+      "z": 13,
+      "elite": {
+       "affixes": [
+        "mighty",
+        "warded"
+       ],
+       "name": "Brakka the Rootbound"
+      }
+     },
+     {
+      "type": "swarmer",
+      "x": 25,
+      "z": 5
+     },
+     {
+      "type": "brute",
+      "x": 26,
+      "z": 17
+     },
+     {
+      "type": "shade",
+      "x": 25,
+      "z": 8
+     },
+     {
+      "type": "swarmer",
+      "x": 26,
+      "z": 12
+     }
+    ]
+   },
+   "seed": 1,
+   "experiment": {
+    "name": "Elites x6 life, Volatile half vs foes",
+    "note": "Chris' combat #10 (2026-12-20): elites didn't feel like elites",
+    "knobs": {
+     "ELITES.hpMul": 1.875,
+     "VOLATILE.foes": 0.5
+    }
+   }
+  }
+ ]
+}
