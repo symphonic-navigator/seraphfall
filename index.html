@@ -406,7 +406,7 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 #gemGrid .cell.na{opacity:.38;background:repeating-linear-gradient(135deg,#0006 0 6px,#ffffff06 6px 12px)}
 #gemGrid .cell.na.focus{opacity:.75}
 #gemGrid .ph.na{color:#8a7f6a;opacity:.6}
-#gemGrid.legp{display:block}
+#gemGrid.legp{display:block}#gemGrid.legp[hidden]{display:none}
 /* gem pouch (ADR 0050): the bag column is a fixed-height column; the grid keeps its natural (fixed per page) height and
    the detail box takes all the room left, so it never jumps between gems and rarely needs to scroll (no visible bar) */
 #inv.pouch .bagcol{display:flex;flex-direction:column;height:min(calc(100vh - 140px),780px)}
@@ -430,6 +430,25 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 .ppages{display:inline-flex;align-items:center;gap:6px;font-size:13px}
 .ppage{padding:3px 10px;border-radius:14px;border:1px solid #ffffff22;font-weight:800;cursor:pointer;opacity:.7;font-family:inherit}
 .ppage.on{background:var(--gold);color:#1a1008;border-color:var(--gold);opacity:1}
+.ppage small{margin-left:5px;opacity:.6;font-size:11px}
+/* "+N since you last looked" over the Upgrades/Gems tabs and the pouch pages (ADR 0068) */
+.flt,.ppage{position:relative}
+.flt .legn{color:#ffd86a;opacity:.95}.flt.on .legn{color:#7a4a00}
+.newb{position:absolute;right:-6px;top:-13px;display:flex;gap:3px;pointer-events:none;z-index:2}
+.newb b{font-size:12px;font-weight:900;line-height:1;padding:2px 5px;border-radius:9px;background:#14081f;border:1px solid currentColor;animation:newGlow 1.2s ease-in-out infinite}
+.newb.gem b{color:#e2b8ff;text-shadow:0 0 6px #b050ff}.newb.item b{color:#ffe27a;text-shadow:0 0 6px #ffb000}
+.newb b.lg{color:#ffb347;text-shadow:0 0 6px #ff7a00;background:#201000}
+@keyframes newGlow{0%,100%{box-shadow:0 0 4px currentColor}50%{box-shadow:0 0 12px currentColor,0 0 2px #fff}}
+/* what arrived since the last look stays marked while the inventory is open */
+.cell.fresh::after{content:'';position:absolute;inset:-2px;border-radius:inherit;pointer-events:none;border:2px solid #e2b8ff;animation:freshPulse 1.2s ease-in-out infinite}
+#bagGrid .cell.fresh::after{border-color:#ffe27a}
+@keyframes freshPulse{0%,100%{opacity:.35;box-shadow:0 0 4px currentColor}50%{opacity:1;box-shadow:0 0 12px #fff8}}
+/* a legendary pickup sweeps across the screen (ADR 0068) */
+#legFly{position:fixed;left:0;right:0;top:26%;z-index:30;pointer-events:none;display:flex;justify-content:center}
+#legFly .lf{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 46px;border-radius:14px;background:linear-gradient(90deg,#0000,#140a04ee 18%,#140a04ee 82%,#0000);animation:legFly 3.6s cubic-bezier(.2,.8,.2,1) forwards}
+#legFly .lf b{font-family:Cinzel,serif;font-size:34px;letter-spacing:.18em;color:#ffd86a;text-shadow:0 0 14px #ff9a00,0 0 3px #000}
+#legFly .lf span{font-weight:800;font-size:18px;background:linear-gradient(90deg,var(--c),#fff,var(--c2));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 1px 2px #000)}
+@keyframes legFly{0%{transform:translateX(110vw) skewX(-12deg);opacity:0}14%{transform:translateX(-2vw) skewX(4deg);opacity:1}20%{transform:translateX(0) skewX(0)}78%{transform:translateX(0);opacity:1}100%{transform:translateX(-110vw) skewX(12deg);opacity:0}}
 #gemGrid .cell.fuse{border-color:#ffd24a;box-shadow:0 0 0 1px #ffd24a,0 0 14px #ffd24a88,inset 0 0 10px #ffd24a33}
 #gemGrid .cell.fuse.focus{box-shadow:0 0 0 3px var(--gold),0 0 22px #ffd24acc}
 #gemGrid .cell .cnt{font-size:11px;right:4px;top:2px}

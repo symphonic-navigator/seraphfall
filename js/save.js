@@ -15,6 +15,7 @@
 import { G } from './state.js';
 import { RUN, bumpId, isRanged, makeWeapon, mergeGemStacks } from './data.js';
 import { syncGemLocks } from './pouch.js';
+import { seenForSave, seenFromSave } from './seen.js';
 import { computeStats, setHeroWeapons, spawnChest, spawnPickup } from './entities.js';
 
 // Save slots (ADR 0018): each slot holds exactly one run, overwritten as it goes, so several heroes can be on
@@ -123,7 +124,7 @@ function snapshot() {
     run,
     player: {
       path: p.path, hero: p.hero ?? null, hp: p.hp, mana: p.mana, lvl: p.lvl, xp: p.xp, levelUps: p.levelUps,
-      picks: p.picks, eq: p.eq, bag: p.bag, stash: p.stash || [], gemLocks: p.gemLocks || [], face: p.face, x: r2(pos.x), z: r2(pos.z),
+      picks: p.picks, eq: p.eq, bag: p.bag, stash: p.stash || [], gemLocks: p.gemLocks || [], seen: seenForSave(p), face: p.face, x: r2(pos.x), z: r2(pos.z),
     },
     depth: depthChanges(Z, map),
   };
@@ -219,6 +220,7 @@ export function restorePlayer(p, sp) {
   if (Array.isArray(sp.bag)) p.bag = mergeGemStacks(sp.bag);
   p.stash = Array.isArray(sp.stash) ? sp.stash : []; // what the companion carried to town (js/companion.js)
   p.gemLocks = Array.isArray(sp.gemLocks) ? sp.gemLocks.filter((k) => typeof k === 'string') : [];
+  p.seen = seenFromSave(sp.seen); // "+N since you last looked" (ADR 0068)
   syncGemLocks();
   // item ids must stay unique: new loot continues after the highest saved id
   let top = 0;
