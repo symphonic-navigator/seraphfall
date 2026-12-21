@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { G } from './state.js';
 import { GEO, spawnParticles, flashRing, FX } from './gfx.js';
 import { sfx } from './audio.js';
-import { WEAPONS, scaleFor, lootLevel, slotOf, isPassive, SHIELD_ARMOR } from './data.js';
+import { WEAPONS, scaleFor, lootLevel, slotOf, isPassive, SHIELD_ARMOR, gemTopTier } from './data.js';
 import { upgradeLanded } from './upgrades.js';
 
 export const FEEL = {
@@ -185,15 +185,26 @@ export function updateSplats(dt) {
 export function clearSplats() { for (const s of splats) { s.m.parent?.remove(s.m); s.mat.dispose(); } splats.length = 0; }
 
 // ------------------------------------------------------------- drop grades
-// 0 = plain, 1 = notable, 2 = glorious. Presentation only: decides beam, sound and sparkle of a drop.
+// 0 = plain, 1 = notable, 2 = bright (the medium beam), 3 = glorious. Presentation only: decides beam, sound and
+// sparkle of a drop (Chris 2026-12-21, ADR 0081: the full beam belongs to legendary gems alone).
 //   notable:  an upgrade over what you wear in that slot, a top roll (best ~15% of its item level),
-//             or an item level above the depth's normal drops (elite, chest and secret-room bonus loot)
-//   glorious: a Seraphic or legendary gem, or a notable drop that is both an upgrade and a top roll
+//             an item level above the depth's normal drops (elite, chest and secret-room bonus loot),
+//             or a Seraphic-or-better gem below the current top tier
+//   bright:   a gem of the best tier that can drop here right now (only once that is Perfect or better: before,
+//             every gem would light up), or gear that is both an upgrade and a top roll of what drops here
+//   glorious: a legendary gem
+export const GRADE = { notable: 1, bright: 2, glorious: 3 };
 export function dropGrade(item) {
   if (!item) return 0;
-  if (item.kind === 'gem') return item.t >= 4 || item.gem2 ? 2 : 0;
-  const up = isUpgrade(item), top = isTopRoll(item), deep = G.level && item.il > lootLevel(G.level);
-  if (up && top) return 2;
+  const here = G.level ? lootLevel(G.level) : item.il;
+  if (item.kind === 'gem') {
+    if (item.gem2) return 3;
+    const top = gemTopTier(here);
+    if (top >= 3 && item.t >= top) return 2;
+    return item.t >= 4 ? 1 : 0;
+  }
+  const up = isUpgrade(item), top = isTopRoll(item), deep = G.level && item.il > here;
+  if (up && top && item.il >= here) return 2;
   return up || top || deep ? 1 : 0;
 }
 function isTopRoll(it) {
@@ -230,15 +241,17 @@ function isUpgrade(it) {
 // Beam, base ring and sound for a dropped item. Returns objects to animate in updateDropFx.
 export function dropFx(g, color, grade) {
   const beams = [];
-  const h = [3, 6, 14][grade], w = [0.12, 0.16, 0.22][grade], op = [0.25, 0.38, 0.5][grade];
-  const beamColor = grade === 2 ? 0xffe9a0 : color;
+  const h = [3, 6, 10, 14][grade], w = [0.12, 0.16, 0.19, 0.22][grade], op = [0.25, 0.38, 0.44, 0.5][grade];
+  // bright drops keep their own colour (a gem shines in its colour), glorious ones turn gold
+  const beamColor = grade === 3 ? 0xffe9a0 : color;
   const mk = (c, sx, sy, o) => {
     const m = new THREE.Mesh(GEO.cyl, new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, blending: THREE.AdditiveBlending }));
     m.scale.set(sx, sy, sx); m.position.y = sy / 2 - 0.5; g.add(m); beams.push({ m, o }); return m;
   };
   mk(beamColor, w, h, op);
   if (grade >= 1) mk(0xffffff, w * 0.35, h, op * 0.9);           // bright core
-  if (grade === 2) mk(color, w * 3, h * 0.6, 0.12);                  // wide halo in the item's own colour
+  if (grade === 2) mk(0xffe9a0, w * 2, h * 0.5, 0.08);              // a soft golden sheath
+  if (grade === 3) mk(color, w * 3, h * 0.6, 0.12);                  // wide halo in the item's own colour
   let ring = null;
   if (grade >= 1) {
     ring = new THREE.Mesh(GEO.ring, new THREE.MeshBasicMaterial({ color: beamColor, transparent: true, opacity: 0.8, depthWrite: false, blending: THREE.AdditiveBlending }));
@@ -249,17 +262,17 @@ export function dropFx(g, color, grade) {
 // pk.fx from dropFx; ring and beams pulse, glorious drops keep shedding sparks
 export function updateDropFx(pk, dt) {
   const fx = pk.fx; if (!fx) return;
-  const pulse = 0.75 + Math.sin(pk.t * (fx.grade === 2 ? 5 : 3)) * 0.25;
+  const pulse = 0.75 + Math.sin(pk.t * (fx.grade >= 2 ? 5 : 3)) * 0.25;
   for (const b of fx.beams) b.m.material.opacity = b.o * pulse;
   if (fx.ring) {
     // the ring sits on the ground although the item bobs
     fx.ring.position.y = -pk.mesh.position.y + 0.06;
     fx.ring.rotation.y = -pk.mesh.rotation.y;
     const k = (pk.t * 0.9) % 1;
-    fx.ring.scale.setScalar(0.4 + k * (fx.grade === 2 ? 1.6 : 1.0));
+    fx.ring.scale.setScalar(0.4 + k * [1, 1, 1.3, 1.6][fx.grade]);
     fx.ring.material.opacity = 0.8 * (1 - k);
   }
-  if (fx.grade === 2 && Math.random() < dt * 14) {
+  if (fx.grade >= 2 && Math.random() < dt * (fx.grade === 3 ? 14 : 5)) {
     const m = pk.mesh.position;
     spawnParticles(m.x, 0.2, m.z, 1, [0xffe9a0, 0xffffff, fx.color], { speed: 0.6, up: 2.5, grav: -1.5, life: 1.1, size: 0.07, glow: true, spread: 0.6 });
   }
@@ -271,6 +284,11 @@ export function dropLanded(pk) {
   upgradeLanded(pk);
   if (gr === 1) { sfx('lootRare'); spawnParticles(m.x, 0.3, m.z, 10, [pk.fx.color, 0xffffff], { speed: 2, up: 3, life: 0.5, size: 0.08, glow: true }); }
   if (gr === 2) {
+    sfx('lootRare');
+    flashRing(m.x, m.z, 1.6, 0xffe9a0, 0.45);
+    spawnParticles(m.x, 0.4, m.z, 20, [0xffe9a0, 0xffffff, pk.fx.color], { speed: 3, up: 4.5, grav: 3, life: 0.8, size: 0.09, glow: true });
+  }
+  if (gr === 3) {
     sfx('lootEpic');
     flashRing(m.x, m.z, 2.4, 0xffe9a0, 0.6);
     spawnParticles(m.x, 0.4, m.z, 40, [0xffe9a0, 0xffffff, pk.fx.color], { speed: 4, up: 6, grav: 3, life: 1.0, size: 0.1, glow: true });

@@ -6,6 +6,8 @@
 import { G } from './state.js';
 import { W as MW, H as MH, T } from './dungeon.js';
 import { companionState } from './companion.js';
+import { stageW, stageH } from './view.js';
+import { waypointPick } from './waypoints.js';
 
 export const BIGMAP = {
   tilePx: 6,        // resolution of the cached floor plan (px per tile)
@@ -34,7 +36,7 @@ const C = {
   lava: 'rgba(255,96,24,.55)', door: '#ffd24a',
   exit: '#6af0ff', exitBoss: '#d040ff', up: '#f0e6c8', portal: '#6ab8ff', chest: '#ffb040',
   item: '#ffffff', key: '#ffd24a', foe: '#ff4a4a', elite: '#d080ff', guardian: '#ff9a2a', uber: '#ffd24a',
-  pet: '#9fe870', hero: '#ffffff', shrine: '#ffd23a', spring: '#4affc8',
+  pet: '#9fe870', hero: '#ffffff', wayp: '#6af0ff', waypOff: '#8a93a6', shrine: '#ffd23a', spring: '#4affc8',
   npc: { fountain: '#4aa8ff', priest: '#ff5a3a', wisewoman: '#b070ff', gambler: '#ffc050' },
 };
 
@@ -159,6 +161,12 @@ function keyIcon(x, y, r, col) {
   const draw = () => { ctx.beginPath(); ctx.arc(x - r * 0.5, y, r * 0.45, 0, 7); ctx.moveTo(x - r * 0.05, y); ctx.lineTo(x + r, y); ctx.moveTo(x + r * 0.7, y); ctx.lineTo(x + r * 0.7, y + r * 0.45); ctx.stroke(); };
   draw(); ctx.strokeStyle = col; ctx.lineWidth = r * 0.4; draw(); ctx.restore();
 }
+// a waypoint pillar: a slim obelisk with a gem on top
+function obelisk(x, y, r, col, lit) {
+  ctx.beginPath(); ctx.moveTo(x - r * 0.42, y + r); ctx.lineTo(x - r * 0.28, y - r * 0.5); ctx.lineTo(x, y - r * 1.05); ctx.lineTo(x + r * 0.28, y - r * 0.5); ctx.lineTo(x + r * 0.42, y + r); ctx.closePath();
+  ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.stroke();
+  if (lit) { ctx.save(); ctx.globalAlpha = 0.5; ctx.lineWidth = 2; ctx.strokeStyle = col; ctx.beginPath(); ctx.arc(x, y, r * 1.55, 0, 7); ctx.stroke(); ctx.restore(); }
+}
 function hero(x, y, r, ang) {
   ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
   ctx.beginPath(); ctx.moveTo(r * 1.5, 0); ctx.lineTo(-r, r * 0.95); ctx.lineTo(-r * 0.4, 0); ctx.lineTo(-r, -r * 0.95); ctx.closePath();
@@ -172,7 +180,7 @@ export function updateBigmap(dt) {
   cv.classList.toggle('show', open);
   document.body.classList.toggle('bigmap-open', open);
   if (!open) { wasOpen = false; return; }
-  const w = innerWidth, h = innerHeight, dpr = Math.min(2, devicePixelRatio || 1);
+  const w = stageW(), h = stageH(), dpr = Math.min(2, devicePixelRatio || 1);
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   const key = G.map;
   planT -= dt;
@@ -212,6 +220,16 @@ export function updateBigmap(dt) {
     dot(X(tw.spots.portal[0], tw.spots.portal[1]), Y(tw.spots.portal[0], tw.spots.portal[1]), r, C.portal); ring(X(tw.spots.portal[0], tw.spots.portal[1]), Y(tw.spots.portal[0], tw.spots.portal[1]), r * 1.8, C.portal, t); used.add('portal');
     for (const o of tw.interact) { sq(X(o.x, o.z), Y(o.x, o.z), r * 0.8, C.npc[o.id] || '#c35cff'); label(o.label?.replace(/^(Talk to|Drink from the|Use the|Visit) /i, '') || o.id, X(o.x, o.z), Y(o.x, o.z) - r * 1.6); }
   } else if (G.portal && G.portal.level === G.level) { dot(X(G.portal.x, G.portal.z), Y(G.portal.x, G.portal.z), r, C.portal); ring(X(G.portal.x, G.portal.z), Y(G.portal.x, G.portal.z), r * 1.8, C.portal, t); used.add('portal'); }
+  // waypoint pillars (ADR 0084): awake ones glow, seen or revealed dormant ones are grey
+  for (const wp of map.pillars || []) {
+    if (!(wp.state > 0 || seen(wp.x, wp.z))) continue;
+    const on = wp.state === 2;
+    obelisk(X(wp.x, wp.z), Y(wp.x, wp.z), r * 1.15, on ? C.wayp : C.waypOff, on); used.add(on ? 'wayp' : 'waypOff');
+    if (on) label(wp.name, X(wp.x, wp.z), Y(wp.x, wp.z) - r * 1.5);
+  }
+  // the destination picked in the travel list pulses, so the names in the list find their place on the map
+  const pick = map.pillars?.[waypointPick()];
+  if (pick) ring(X(pick.x, pick.z), Y(pick.x, pick.z), r * 2.6, C.wayp, t);
   for (const ch of G.chests) if (!ch.open && seen(ch.x, ch.z)) { sq(X(ch.x, ch.z), Y(ch.x, ch.z), r * 0.7, C.chest); used.add('chest'); }
   // unspent omen fountains (in their omen's colour) and healing springs (ADR 0085)
   if (!map.isTown) for (const s of G.built?.shrines || []) if (!s.used && seen(s.x, s.z)) { diamond(X(s.x, s.z), Y(s.x, s.z), r * 0.85, s.type === 'heal' ? C.spring : '#' + s.color.toString(16).padStart(6, '0')); used.add(s.type === 'heal' ? 'spring' : 'shrine'); }
@@ -247,6 +265,8 @@ const LEGEND = [
   ['boss', 'Boss gate', (x, y, r) => tri(x, y, r, C.exitBoss, true)],
   ['up', 'Way up', (x, y, r) => tri(x, y, r, C.up)],
   ['portal', 'Portal', (x, y, r) => dot(x, y, r * 0.8, C.portal)],
+  ['wayp', 'Waypoint', (x, y, r) => obelisk(x, y, r, C.wayp, false)],
+  ['waypOff', 'Dormant waypoint', (x, y, r) => obelisk(x, y, r, C.waypOff, false)],
   ['chest', 'Chest', (x, y, r) => sq(x, y, r * 0.6, C.chest)],
   ['key', 'Key', (x, y, r) => keyIcon(x, y, r, C.key)],
   ['shrine', 'Omen fountain', (x, y, r) => diamond(x, y, r * 0.8, C.shrine)],

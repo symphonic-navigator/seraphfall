@@ -10,6 +10,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { toon } from './gfx.js';
 import { parseGlb } from './assets.js';
+import { lodReady, lodIndex, addShadowLod } from './lod.js';
 
 // Per rig: game height, the moment the attack clip lands its blow (seconds, clip time), the
 // walk clip's ground speed at timeScale 1 (units/s), where a guardian's crown sits on the head bone.
@@ -80,11 +81,25 @@ function skinnedHull(mesh, push) {
   g.setAttribute('position', new THREE.BufferAttribute(out, 3));
   g.setAttribute('skinIndex', src.attributes.skinIndex);
   g.setAttribute('skinWeight', src.attributes.skinWeight);
-  if (src.index) g.setIndex(src.index);
+  // the outline is a silhouette: the lo triangle list is plenty (lod.js, ADR 0083)
+  const lo = lodIndex(src);
+  if (lo) g.setIndex(new THREE.BufferAttribute(pos.count < 65536 ? Uint16Array.from(lo) : lo, 1));
+  else if (src.index) g.setIndex(src.index);
   const hull = new THREE.SkinnedMesh(g, outlineMat);
   hull.bind(mesh.skeleton, mesh.bindMatrix);
-  hull.userData.hull = true; hull.frustumCulled = false;
+  hull.userData.hull = true; poseBounds(hull, mesh.geometry);
   return hull;
+}
+
+// Skinned meshes used to skip culling (three's bounds are the bind pose), so every foe was drawn into all
+// six faces of every torch shadow, wherever it stood. A bind-pose sphere grown by POSE_PAD covers swings
+// and leans; with it the main pass and each shadow face cull foes they can't see (ADR 0083).
+const POSE_PAD = 1.6;
+function poseBounds(o, geo) {
+  if (!geo.boundingSphere) geo.computeBoundingSphere();
+  o.boundingSphere = geo.boundingSphere.clone();
+  o.boundingSphere.radius *= POSE_PAD;
+  o.frustumCulled = true;
 }
 
 // Toon materials, outline hulls and the scale to `height` for a loaded skinned GLB (also used by js/heroes.js).
@@ -100,8 +115,9 @@ export function prepSkinned(gltf, height) {
   for (const o of skinned) {
     const src = o.material;
     o.material = toon(0xffffff, { map: src.map || null });
-    o.castShadow = true; o.frustumCulled = false; // skinned bounds are the bind pose; never cull
+    o.castShadow = true; poseBounds(o, o.geometry);
     o.parent.add(skinnedHull(o, 0.012 / k));
+    addShadowLod(o.geometry); // shadows from a 20 % stand-in (lod.js)
   }
   const clips = {};
   for (const c of gltf.animations) clips[c.name] = c;
@@ -115,7 +131,7 @@ export function loadRigs(base = 'assets/models/', which = () => true) {
   return Promise.all(Object.keys(RIGS).filter(which).map((n) => fetch(`${base}${n}.json`)
     .then((r) => r.json())
     .then((j) => parseGlb(loader, Uint8Array.from(atob(j.data), (c) => c.charCodeAt(0)).buffer, true))
-    .then((g) => prep(n, g))
+    .then((g) => lodReady.then(() => prep(n, g)))
     .catch((e) => console.warn(`rig ${n} not loaded:`, e))));
 }
 

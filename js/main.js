@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { G } from './state.js';
 import { openCompendium, handleCompendiumInput, initCompendium } from './compendium.js';
 import { animateBleed } from './bleed.js';
-import { initBackdrop, resizeBackdrop, updateBackdrop, forceShadow } from './backdrop.js';
-import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN, LEVEL_CHOICES, LEVELUP, makeWeapon, makeArmor, makeJewel, makeGem, makeLegendaryGem, bagAdd, DIFFICULTIES, RUN, unlockedTier, unlockTier, lootLevel, HERO_ORDER, heroName, LOOT_CAP } from './data.js';
+import { initBackdrop, resizeBackdrop, updateBackdrop, renderFrame, forceShadow } from './backdrop.js';
+import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN, LEVEL_CHOICES, LEVELUP, makeWeapon, makeArmor, makeJewel, makeGem, makeLegendaryGem, gemTopTier, bagAdd, DIFFICULTIES, RUN, unlockedTier, unlockTier, lootLevel, HERO_ORDER, heroName, LOOT_CAP } from './data.js';
 import { STAIRS } from './stairs.js';
 import { generate, buildLevel, computeFlow, roomAt, W, H, makeCrate, makeBarrel } from './dungeon.js';
 import { forgetSurface, tickTextures } from './textures.js';
@@ -20,6 +20,7 @@ import { loadRigs, RIGGED_SKINS } from './rigged.js';
 import { loadArchonParts } from './archon.js';
 import { loadHero } from './heroes.js';
 import { updateFire } from './fire.js';
+import { initResScale, updateResScale, gpuBegin, gpuEnd, cycleResMode, resModeLabel } from './resscale.js';
 import { initLighting, updateLighting, lightingInfo, LIGHT, sightAt } from './lighting.js';
 import { portalColors, setPortalSight, makeBiomePortal } from './portal.js';
 setPortalSight(sightAt);
@@ -37,7 +38,7 @@ import { walkable } from './dungeon.js';
 import { poll, In, CAM_YAW, CONTROLS, CONTROL_NAMES, cycleControlPreset } from './input.js';
 import { updateMouse } from './mouse.js';
 import { generateTown, buildTown, townArrival, makeTownPortal, themeTownPortal, useFountain, fountainUsed, animateTown, openAltar, openNpc, handleAltarInput } from './town.js';
-import { rollModifiers, populateModifiers, applyModifierEnv, updateModifiers, modSummary, modDescriptions, setModifiers } from './modifiers.js';
+import { rollModifiers, populateModifiers, applyModifierEnv, updateModifiers, modSummary, modDescriptions, setModifiers, setOmenRelight } from './modifiers.js';
 import { applyCameraFeel, updateSplats, PREFS, cycleShakePref } from './juice.js';
 import { luckState } from './upgrades.js';
 import { newSeed, seedRandom, unseedRandom, tagLevel, saveNow, tickSave, clearSave, suspendSave, loadSave, restorePlayer, restoreDepth, restoreRun, depthRecord, useSlot, liveSlot, leaveSlot } from './save.js';
@@ -59,6 +60,8 @@ import {
   renderInventory, setInventoryRenderer, glyph, quickUpgrade,
 } from './ui.js';
 import { updateBigmap, toggleBigmap, BIGMAP, MAP_PREFS, setMapOpacity } from './bigmap.js';
+import { stageW, stageH, VIEW, UI_PREFS, stepUiScale } from './view.js';
+import { placeWaypoints, buildWaypoints, updateWaypoints, hideWaypoints } from './waypoints.js';
 
 const $ = (id) => document.getElementById(id);
 let renderer, scene, camera;
@@ -70,7 +73,7 @@ const HERO_LIGHT_OFF = new THREE.Vector3(CAM_OFF.x, 0, CAM_OFF.z).normalize().mu
 
 function init() {
   renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  initResScale(renderer); // pixel ratio, adaptive below full resolution when the GPU can't keep up (resscale.js, ADR 0083)
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   scene = new THREE.Scene();
@@ -107,7 +110,8 @@ function init() {
     pauseSel.i = i; renderPause();
     if (i === 1 || i === 2) { const k = i === 1 ? 'music' : 'sfx'; const r = el.getBoundingClientRect(); setVol(k, VOL[k] + (ev.clientX > r.left + r.width / 2 ? 0.1 : -0.1)); renderVolumes(); }
     else if (i === 4) { const r = el.getBoundingClientRect(); stepMapOpacity(ev.clientX > r.left + r.width / 2 ? 1 : -1); renderVolumes(); }
-    else if (i === 5) { const r = el.getBoundingClientRect(); cycleControlPreset(ev.clientX > r.left + r.width / 2 ? 1 : -1); renderVolumes(); }
+    else if (i === 5) { const r = el.getBoundingClientRect(); stepUiScale(ev.clientX > r.left + r.width / 2 ? 1 : -1); renderVolumes(); }
+    else if (i === 6) { const r = el.getBoundingClientRect(); cycleControlPreset(ev.clientX > r.left + r.width / 2 ? 1 : -1); renderVolumes(); }
     else pauseConfirm();
   }));
   $('soundHint').addEventListener('click', () => unlockAudio());
@@ -128,6 +132,7 @@ function init() {
   // a reload mid-run (e.g. a new build was published) drops the hero back where they were (save.js): the
   // slot this tab was playing resumes straight away. A fresh visit shows the title with Continue.
   // Depth Trials (trial.js, ADR 0059): a reload during a trial starts it again from the depth's start
+  setOmenRelight(() => applyLighting(G.biome)); // an omen stirred by the key mid-depth (ADR 0082)
   initTrial({ begin: beginTrial, teardown: teardownRun, openTitle, leaveRun: () => { saveNow(); leaveSlot(); }, descend: () => zoneTravel(() => goToDepth(G.level + 1, 1)), omens: (ids) => { setModifiers(ids); applyLighting(G.biome); } });
   const live = liveSlot();
   const wantLab = /[?&]lab\b/.test(location.search); // ?lab opens the Balancing Lab straight away
@@ -141,8 +146,9 @@ function init() {
 }
 
 function resize() {
-  const w = innerWidth, h = innerHeight;
-  renderer.setSize(w, h, false);
+  // the canvas covers the window (the backdrop fills it), the camera sees the 16:9 stage (ADR 0080)
+  const w = stageW(), h = stageH();
+  renderer.setSize(innerWidth, innerHeight, false);
   const aspect = w / h;
   viewH = aspect < 1 ? 20 : 16;
   camera.left = -viewH * aspect / 2; camera.right = viewH * aspect / 2;
@@ -319,7 +325,7 @@ function resumeRun(slot) {
     restoreRun(s, exact);
     G.deepest = Math.max(G.deepest, s.deepest || 1);
     if (exact) {
-      if (Array.isArray(s.mods)) { setModifiers(s.mods); applyLighting(G.biome); }
+      if (Array.isArray(s.mods)) { setModifiers(s.mods, s.modNew); applyLighting(G.biome); }
       if (s.portal) openPortalAt(s.portal.x, s.portal.z);
       if (walkable(s.player.x, s.player.z)) placePlayer(s.player.x, s.player.z);
       else placeAtEntrance();
@@ -429,6 +435,18 @@ function zoneTravel(fn) {
   G.mode = 'transition'; sfx('stairs'); G.channel = null;
   $('fade').classList.add('on');
   setTimeout(() => { fn(); $('fade').classList.remove('on'); G.mode = 'play'; saveNow(); }, 650);
+}
+// fast travel between the waypoint pillars of a depth: a short fade, the hero reappears in front of the pillar
+function waypointTravel(x, z, arrived) {
+  if (G.mode !== 'play') return;
+  G.mode = 'transition'; G.channel = null; hideWaypoints();
+  $('fade').classList.add('on');
+  setTimeout(() => {
+    placePlayer(x, z); G.player.face = 0;
+    updateMinimap(0, true);
+    $('fade').classList.remove('on'); G.mode = 'play';
+    arrived?.(); saveNow();
+  }, 650);
 }
 // the town portal of this depth at a spot (also used to put a saved one back)
 function openPortalAt(x, z) {
@@ -551,6 +569,8 @@ function loadLevel(L, seed = newSeed(), opts = {}) {
   seedRandom(seed + 5);
   if (map.isBoss) spawnBoss(map.rooms[map.stairs]);
   unseedRandom();
+  // waypoint pillars (ADR 0084): placed from the seeded level and its named elites, no randomness of their own
+  placeWaypoints(map, G.enemies); buildWaypoints(map, G.levelGroup, built.decor, b);
   tagLevel();
   computeFlow(p.pos.x, p.pos.z);
   setTrack(b.music);
@@ -614,7 +634,7 @@ function goToDepth(L, dir) {
     loadLevel(L, rec.seed, { revisit: true, reset: !!rec.reset });
     const exact = restoreDepth(rec);
     if (exact) {
-      if (Array.isArray(rec.mods)) { setModifiers(rec.mods); applyLighting(G.biome); }
+      if (Array.isArray(rec.mods)) { setModifiers(rec.mods, rec.modNew); applyLighting(G.biome); }
       if (rec.portal) openPortalAt(rec.portal.x, rec.portal.z);
     }
     G.run.eliteTotal = eliteTotal; // its named elites were counted on the first visit
@@ -775,7 +795,8 @@ function loop(now) {
       if (In.nav.down) { pauseStep(1); disarmAbandon(); renderPause(); sfx('menu'); }
       if ((In.nav.left || In.nav.right) && pauseSel.i === 3) { cycleShakePref(); renderVolumes(); sfx('menu'); }
       if ((In.nav.left || In.nav.right) && pauseSel.i === 4) { stepMapOpacity(In.nav.right ? 1 : -1); renderVolumes(); sfx('menu'); }
-      if ((In.nav.left || In.nav.right) && pauseSel.i === 5) { cycleControlPreset(In.nav.right ? 1 : -1); renderVolumes(); sfx('menu'); }
+      if ((In.nav.left || In.nav.right) && pauseSel.i === 5) { stepUiScale(In.nav.right ? 1 : -1); renderVolumes(); sfx('menu'); }
+      if ((In.nav.left || In.nav.right) && pauseSel.i === 6) { cycleControlPreset(In.nav.right ? 1 : -1); renderVolumes(); sfx('menu'); }
       if ((In.nav.left || In.nav.right) && (pauseSel.i === 1 || pauseSel.i === 2)) {
         const k = pauseSel.i === 1 ? 'music' : 'sfx';
         setVol(k, VOL[k] + (In.nav.right ? 0.1 : -0.1)); renderVolumes(); sfx('menu');
@@ -800,11 +821,15 @@ function loop(now) {
     updateHud();
   }
   updateBigmap(dt); // full-screen map overlay, D-pad down (ADR 0064)
+  if (G.mode !== 'play') hideWaypoints(); // the travel list only shows in play
   updateWeather(dt, G.mode === 'play' && !G.lab && !!G.map); // after updateVisuals: it steers the town's sun
   updateNums(G.mode === 'play' || G.mode === 'transition' ? dt : 0);
   tickSave();
+  gpuBegin(); // GPU time of the sky and the scene, for the adaptive resolution (resscale.js)
   updateBackdrop(renderer, camera, camTarget, dt);
-  renderer.render(scene, camera);
+  renderFrame(renderer, scene, camera); // backdrop over the window, the level in the 16:9 stage (backdrop.js, ADR 0080)
+  gpuEnd();
+  updateResScale(rawDt);
   updatePerf(rawDt);
   achTick(rawDt); // achievements: depth reached, legendary gems (once a second, real runs only)
 }
@@ -823,29 +848,33 @@ function renderVolumes() {
   $('volSfx').innerHTML = `Effects ◀ ${bar(VOL.sfx)} ▶`;
   $('optShake').textContent = `Screen shake ◀ ${PREFS.shake >= 1 ? 'Full' : PREFS.shake > 0 ? 'Half' : 'Off'} ▶`;
   $('optMap').innerHTML = `Map opacity ◀ ${bar(MAP_PREFS.opacity)} ▶`;
+  $('optUi').textContent = `Interface size ◀ ${Math.round(UI_PREFS.scale * 100)}% ▶`;
   $('optControls').textContent = `Controls ◀ ${CONTROL_NAMES[CONTROLS.preset]} ▶`;
 }
 // Map opacity row (full-screen map, ADR 0064): one step left or right
 function stepMapOpacity(d) { setMapOpacity(MAP_PREFS.opacity + d * BIGMAP.opacity.step); }
-// row 7 (debug menu) exists only in dev mode (dev.js, ADR 0041); the cursor steps over it otherwise
-// rows: 0 Resume, 1 Music, 2 Effects, 3 Screen shake, 4 Map opacity, 5 Controls (ADR 0072), 6 Compendium, 7 Debug, 8 Save and quit, 9 Abandon
-function pauseStep(d) { do pauseSel.i = (pauseSel.i + d + 10) % 10; while (pauseSel.i === 7 && !DEV); }
-function disarmAbandon() { const el = document.querySelectorAll('#pause .opt')[9]; if (el?.dataset.armed && !G.trial) { delete el.dataset.armed; el.textContent = 'Abandon run'; } }
+// row 8 (debug menu) exists only in dev mode (dev.js, ADR 0041); the cursor steps over it otherwise
+// rows: 0 Resume, 1 Music, 2 Effects, 3 Screen shake, 4 Map opacity, 5 Interface size (ADR 0080), 6 Controls (ADR 0072),
+// 7 Compendium, 8 Debug, 9 Save and quit, 10 Abandon
+const PAUSE_ROWS = 11, ROW_DEBUG = 8, ROW_SAVE = 9, ROW_ABANDON = 10;
+function pauseStep(d) { do pauseSel.i = (pauseSel.i + d + PAUSE_ROWS) % PAUSE_ROWS; while (pauseSel.i === ROW_DEBUG && !DEV); }
+function disarmAbandon() { const el = document.querySelectorAll('#pause .opt')[ROW_ABANDON]; if (el?.dataset.armed && !G.trial) { delete el.dataset.armed; el.textContent = 'Abandon run'; } }
 function pauseConfirm() {
-  // in a Depth Trial there is no run to save or abandon: row 8 opens the trial's settings, row 9 leaves the trial
-  if (G.trial && pauseSel.i === 8) { show('pause', false); trialPanel(); sfx('confirm'); return; }
-  if (G.trial && pauseSel.i === 9) { show('pause', false); trialStop(); teardownRun(); openTitle(); return; }
-  if (pauseSel.i !== 9) disarmAbandon();
+  // in a Depth Trial there is no run to save or abandon: the save row opens the trial's settings, abandon leaves the trial
+  if (G.trial && pauseSel.i === ROW_SAVE) { show('pause', false); trialPanel(); sfx('confirm'); return; }
+  if (G.trial && pauseSel.i === ROW_ABANDON) { show('pause', false); trialStop(); teardownRun(); openTitle(); return; }
+  if (pauseSel.i !== ROW_ABANDON) disarmAbandon();
   if (pauseSel.i === 0) { G.mode = 'play'; show('pause', false); }
   else if (pauseSel.i === 3) { cycleShakePref(); renderVolumes(); }
   else if (pauseSel.i === 4) { stepMapOpacity(MAP_PREFS.opacity >= BIGMAP.opacity.max - 1e-6 ? -99 : 1); renderVolumes(); }
-  else if (pauseSel.i === 5) { cycleControlPreset(1); renderVolumes(); }
-  else if (pauseSel.i === 6) { show('pause', false); openCompendium('pause'); return; }
-  else if (pauseSel.i === 7) { show('pause', false); openDebug(); return; }
-  else if (pauseSel.i === 8) { show('pause', false); quitToTitle(); }
-  else if (pauseSel.i === 9) {
+  else if (pauseSel.i === 5) { stepUiScale(UI_PREFS.scale >= VIEW.ui.max - 1e-6 ? -99 : 1); renderVolumes(); }
+  else if (pauseSel.i === 6) { cycleControlPreset(1); renderVolumes(); }
+  else if (pauseSel.i === 7) { show('pause', false); openCompendium('pause'); return; }
+  else if (pauseSel.i === ROW_DEBUG) { show('pause', false); openDebug(); return; }
+  else if (pauseSel.i === ROW_SAVE) { show('pause', false); quitToTitle(); }
+  else if (pauseSel.i === ROW_ABANDON) {
     // abandoning ends the run for good: ask once more
-    const el = document.querySelectorAll('#pause .opt')[9];
+    const el = document.querySelectorAll('#pause .opt')[ROW_ABANDON];
     if (!el.dataset.armed) { el.dataset.armed = '1'; el.textContent = 'Abandon run? Press again: the hero is lost'; sfx('menu'); return; }
     show('pause', false); goClassSelect();
   }
@@ -869,6 +898,8 @@ function updatePlay(dt) {
   const inTown = G.map.isTown;
   if (inTown && townInteract()) In.pressed.attack = false;
   if (!inTown) $('prompt').classList.remove('show');
+  // waypoint pillars: standing at an awake one out of combat opens the travel list (waypoints.js, ADR 0084)
+  if (!inTown && updateWaypoints(dt, { calm: !inCombat(), travel: waypointTravel })) In.pressed.attack = false;
   updatePortal(gdt);
   if (G.mode !== 'play') return;
   updatePlayer(gdt);
@@ -1058,6 +1089,7 @@ const DBG_ROWS = [
   { label: () => `FPS counter: ${perfOverlayOn() ? 'ON' : 'off'}  (F3)`, run: () => setPerfOverlay(!perfOverlayOn()) },
   { label: () => `Life graph: ${hpGraphOn() ? 'ON' : 'off'}  (F8)`, run: () => setHpGraph(!hpGraphOn()) },
   { label: () => `Shadows: ${G.renderer.shadowMap.enabled ? 'ON' : 'off'}  (F4)`, run: () => toggleShadows() },
+  { label: () => `Render resolution: ${resModeLabel()}  (Enter: Auto, 100 %, 85 %, 70 %)`, run: () => cycleResMode() },
   { label: () => `Town time  ◀ ${timeLabel()} ▶  (3 h steps)`, run: () => setTimeOfDay(skyInfo().tod + 0.125), lr: 'tod' },
   { label: () => `Town weather  ◀ ${currentWeather()} ▶  (Enter: lightning)`, run: () => forceStrike(), lr: 'weather' },
   { label: () => 'Reveal whole map', run: () => { G.revealed.fill(1); updateMinimap(0, true); } },
@@ -1140,12 +1172,14 @@ window.__dbg = {
   key: () => { G.keyHeld = true; },
   god: () => { G.player.stats.maxHp = 99999; G.player.hp = 99999; },
   killRoom: () => { for (const e of [...G.enemies]) if (!e.dead && !e.isBoss) damageEnemy(e, 99999, 'myth'); },
-  // one drop of each grade (see juice.js dropGrade): a plain gem, an upgrade weapon, a Seraphic gem
+  // one drop of each grade (see juice.js dropGrade, ADR 0081): a plain gem, a notable upgrade weapon, a top-tier gem
+  // and a top-roll upgrade (medium beam), a legendary gem (full beam)
   drops: () => {
     const p = G.player.pos, L = lootLevel(G.level);
-    const main = G.player.eq.main, up = makeWeapon(main.kind, L, { roll: 1.05 });
-    up.dmg = Math.max(up.dmg, Math.round(main.dmg * 1.3));
-    [makeGem(L, 1), up, makeGem(L, 4)].forEach((it, i) => setTimeout(() => spawnPickup('item', p.x + 1.5, p.z - 1.5 + i * 1.5, it), i * 700));
+    const main = G.player.eq.main, up = makeWeapon(main.kind, L, { roll: 1.0 }), best = makeWeapon(main.kind, L, { roll: 1.18 });
+    up.dmg = Math.max(up.dmg, Math.round(main.dmg * 1.3)); best.dmg = Math.max(best.dmg, Math.round(main.dmg * 1.3));
+    [makeGem(L, 1), up, makeGem(L, gemTopTier(L)), best, makeLegendaryGem(L, Math.max(1, gemTopTier(L)))]
+      .forEach((it, i) => setTimeout(() => spawnPickup('item', p.x + 4, p.z - 3 + i * 1.5, it), i * 700));
   },
   loot: (n = 6) => { for (let i = 0; i < n; i++) spawnPickup('item', G.player.pos.x + 1, G.player.pos.z, rollLoot(lootLevel(G.level), G.player.path)); },
   goto: (L, seed) => { loadLevel(L, seed ?? newSeed()); G.mode = 'play'; },

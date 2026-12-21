@@ -14,6 +14,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { G } from './state.js';
 import { parseGlb } from './assets.js';
 import { prepSkinned } from './rigged.js';
+import { lodReady } from './lod.js';
 import { makeHeroGear } from './models.js';
 
 // Per hero: game height, run clip ground speed at timeScale 1 (units/s), the bones, and what is baked into
@@ -44,7 +45,7 @@ export function loadHero(id, base = 'assets/models/') {
   const pr = fetch(`${base}${cfg.file}.json`)
     .then((r) => r.json())
     .then((j) => parseGlb(new GLTFLoader(), Uint8Array.from(atob(j.data), (c) => c.charCodeAt(0)).buffer))
-    .then((g) => { templates.set(id, prepHero(prepSkinned(g, cfg.height))); return true; })
+    .then((g) => lodReady.then(() => { templates.set(id, prepHero(prepSkinned(g, cfg.height))); return true; }))
     .catch((e) => { console.warn(`hero ${id} not loaded:`, e); return false; });
   pending.set(id, pr);
   return pr;

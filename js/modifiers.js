@@ -10,11 +10,14 @@
 //   modDrops()              entities.js killEnemy: drop chance multipliers
 //   modDealt() / modTaken() entities.js damageEnemy / damagePlayer: damage multipliers
 //   modStats(s)             entities.js computeStats: player stat changes
+//   keyOmen()               entities.js key pickup: one more omen stirs on the depth (ADR 0082)
+//   setOmenRelight(fn)      main.js boot: how to rebuild the depth's lighting when an omen joins mid-depth
 // All effects are off in town. Multipliers stack on top of the base tuning in data.js.
 import { G } from './state.js';
 import { foeSrc } from './recap.js';
 import { rand, randi, pick, enemyDmgMul, omenT, SHRINES } from './data.js';
 import { addTelegraph, spawnParticles, flashRing } from './gfx.js';
+import { toast, showBanner } from './ui.js';
 import { spawnEnemy, randomRoomSpot, damagePlayer, damageEnemy, alertEnemy, computeStats } from './entities.js';
 import { sfx } from './audio.js';
 import { trialOmens } from './trialmul.js';
@@ -76,7 +79,7 @@ const forced = (() => {
 
 // G.modsRolled keeps what the dice gave, so a Depth Trial that picks its own omens can go back to the roll
 export function rollModifiers(L, isBoss) {
-  G.modT = 0;
+  G.modT = 0; G.modNew = null;
   G.mods = rolled(L, isBoss); G.modsRolled = [...G.mods];
   const fixed = trialOmens();
   if (fixed) G.mods = fixed.filter((k) => MODIFIERS[k]);
@@ -99,7 +102,7 @@ function rolled(L, isBoss) {
   if (boon) take(pool(['boon']));
   return out;
 }
-export function setModifiers(ids) { G.mods = ids.filter((k) => MODIFIERS[k]); G.modT = 0; }
+export function setModifiers(ids, fresh = null) { G.mods = ids.filter((k) => MODIFIERS[k]); G.modT = 0; G.modNew = fresh && G.mods.includes(fresh) ? fresh : null; }
 
 // ---------------------------------------------------------------- environment & stats
 const DARK = { hemi: 0.07, sun: 0.04, plight: 2.1, dist: 15, fogNear: 18, fogFar: 28 };
@@ -192,14 +195,52 @@ function blast(x, z, r, dmg, colors, ring, src, foeMul = 1.6) {
 // ---------------------------------------------------------------- extra spawns
 export function populateModifiers() {
   if (!hasMod('horde')) return;
-  const map = G.map;
-  for (const r of map.rooms) {
-    if (r.start || r.boss || !r.enemies.length) continue;
-    const n = randi(2, 3) + Math.floor(G.level / 3);
-    for (let i = 0; i < n; i++) {
-      const pos = randomRoomSpot(r, 1.2); if (!pos) continue;
-      spawnEnemy('swarmer', pos.x, pos.z, r, G.biome.id, G.level);
-    }
+  for (const r of G.map.rooms) if (!r.start && !r.boss && r.enemies.length) hordePack(r);
+}
+// a pack of extra swarmers for one hall; `away` keeps them off the hero's heels (an omen that joins mid-depth)
+function hordePack(r, away = 0) {
+  const n = randi(2, 3) + Math.floor(G.level / 3), p = G.player;
+  for (let i = 0; i < n; i++) {
+    const pos = randomRoomSpot(r, 1.2); if (!pos) continue;
+    if (away && Math.hypot(pos.x - p.pos.x, pos.z - p.pos.z) < away) continue;
+    spawnEnemy('swarmer', pos.x, pos.z, r, G.biome.id, G.level);
+  }
+}
+
+// ---------------------------------------------------------------- the key's omen (ADR 0082)
+// Chris (2026-12-21): taking the keybearer's key stirs one more omen on the depth. Any omen of the depth's pool
+// (curse, blessing or mixed, minL and the clash pairs respected), never one already active. The hero is told
+// loudly: a banner with the omen and what it does, a toast, a ring and a sound, and its HUD chip is marked NEW
+// until the depth is left. Depths whose omens are fixed (a Depth Trial that picked them, ?mods=) stay as they are.
+let relight = null;
+export function setOmenRelight(fn) { relight = fn; }
+export const OMEN_COLOR = { curse: 0xff6a4a, boon: 0xf2c048, mixed: 0xc35cff };
+export function keyOmen() {
+  if (!active() || forced || trialOmens() || G.map?.isBoss) return null;
+  const now = G.mods;
+  const clashes = (k) => CLASH.some((pair) => pair.includes(k) && pair.some((o) => o !== k && now.includes(o)));
+  const pool = Object.keys(MODIFIERS).filter((k) => MODIFIERS[k].minL <= G.level && !now.includes(k) && !clashes(k));
+  if (!pool.length) return null;
+  const id = pick(pool), m = MODIFIERS[id];
+  G.mods = [...now, id]; G.modNew = id;
+  catchUp(id);
+  if (relight) relight(); else applyModifierEnv(); // lighting (Lights Out), hero stats, HUD chips
+  const p = G.player;
+  flashRing(p.pos.x, p.pos.z, 3.2, OMEN_COLOR[m.kind], 0.7);
+  spawnParticles(p.pos.x, 1, p.pos.z, 30, [OMEN_COLOR[m.kind], 0xffffff], { speed: 4, up: 3, life: 0.8 });
+  sfx('choirInhale');
+  showBanner('The key stirs an omen', `${m.icon} ${modName(id)}: ${m.desc}`);
+  toast(`New omen: ${m.icon} ${modName(id)}`, m.kind === 'boon' ? 'gold' : 'warn');
+  return id;
+}
+// foes already on the depth were built without the new omen: give them what modEnemySpawn would have
+function catchUp(id) {
+  const alive = G.enemies.filter((e) => !e.dead && !e.isBoss);
+  if (id === 'frenzy') for (const e of alive) { e.speed *= 1.3; e.cdMul = (e.cdMul ?? 1) * 0.7; }
+  if (id === 'ironhide') for (const e of alive) { e.hp = Math.round(e.hp * 1.5); e.maxHp = Math.round(e.maxHp * 1.5); }
+  if (id === 'horde') {
+    const rooms = new Set(alive.map((e) => e.room).filter((r) => r != null));
+    for (const ri of rooms) { const r = G.map.rooms[ri]; if (r && !r.start && !r.boss) hordePack(r, 8); }
   }
 }
 
@@ -238,8 +279,8 @@ export function renderModChips() {
   if (!el) return;
   const list = active() ? G.mods : [];
   el.innerHTML = list.map((k) => {
-    const m = MODIFIERS[k];
-    return `<span class="mod ${m.kind}" title="${m.desc}">${m.icon} ${modName(k)}</span>`;
+    const m = MODIFIERS[k], fresh = k === G.modNew;
+    return `<span class="mod ${m.kind}${fresh ? ' new' : ''}" title="${fresh ? 'Stirred by the key. ' : ''}${m.desc}">${m.icon} ${modName(k)}${fresh ? '<b>new</b>' : ''}</span>`;
   }).join('') + timedOmens().map(([k]) => {
     // an omen fountain's omen (ADR 0085): the chip carries a bar that shrinks over its minute (updateOmenChips)
     const m = MODIFIERS[k], c = '#' + SHRINES.omen.pool[k].toString(16).padStart(6, '0');
@@ -262,4 +303,4 @@ export function updateOmenChips() {
 }
 // short line for the level banner
 export const modSummary = () => (active() && G.mods.length ? G.mods.map(modName).join(' · ') : '');
-export const modDescriptions = () => (active() ? G.mods.map((k) => ({ kind: MODIFIERS[k].kind, text: `${modName(k)}: ${MODIFIERS[k].desc}` })) : []);
+export const modDescriptions = () => (active() ? G.mods.map((k) => ({ kind: MODIFIERS[k].kind, text: `${modName(k)}${k === G.modNew ? ' (new, stirred by the key)' : ''}: ${MODIFIERS[k].desc}` })) : []);
