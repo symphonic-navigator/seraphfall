@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Regression: waypoint pillars (ADR 0082). One at the exit gate, one in the keybearer's hall, up to three at
+// Regression: waypoint pillars (ADR 0084). One at the exit gate, one in the keybearer's hall, up to three at
 // named elites spread over the depth; approach wakes the first two, the elite's death wakes the others; standing at
 // an awake pillar out of combat opens the travel list, D-pad left/right picks, A / F travels; the depth record and
 // the save keep the states; the full-screen map shows them.

@@ -561,7 +561,7 @@ function loadLevel(L, seed = newSeed(), opts = {}) {
   seedRandom(seed + 5);
   if (map.isBoss) spawnBoss(map.rooms[map.stairs]);
   unseedRandom();
-  // waypoint pillars (ADR 0082): placed from the seeded level and its named elites, no randomness of their own
+  // waypoint pillars (ADR 0084): placed from the seeded level and its named elites, no randomness of their own
   placeWaypoints(map, G.enemies); buildWaypoints(map, G.levelGroup, built.decor, b);
   tagLevel();
   computeFlow(p.pos.x, p.pos.z);
@@ -882,7 +882,7 @@ function updatePlay(dt) {
   const inTown = G.map.isTown;
   if (inTown && townInteract()) In.pressed.attack = false;
   if (!inTown) $('prompt').classList.remove('show');
-  // waypoint pillars: standing at an awake one out of combat opens the travel list (waypoints.js, ADR 0082)
+  // waypoint pillars: standing at an awake one out of combat opens the travel list (waypoints.js, ADR 0084)
   if (!inTown && updateWaypoints(dt, { calm: !inCombat(), travel: waypointTravel })) In.pressed.attack = false;
   updatePortal(gdt);
   if (G.mode !== 'play') return;

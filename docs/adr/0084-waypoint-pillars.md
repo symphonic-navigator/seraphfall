@@ -1,4 +1,4 @@
-# ADR 0082: Waypoint pillars for fast travel inside a depth
+# ADR 0084: Waypoint pillars for fast travel inside a depth
 
 - Status: accepted
 - Date: 2026-12-21

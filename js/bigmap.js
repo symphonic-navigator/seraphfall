@@ -218,7 +218,7 @@ export function updateBigmap(dt) {
     dot(X(tw.spots.portal[0], tw.spots.portal[1]), Y(tw.spots.portal[0], tw.spots.portal[1]), r, C.portal); ring(X(tw.spots.portal[0], tw.spots.portal[1]), Y(tw.spots.portal[0], tw.spots.portal[1]), r * 1.8, C.portal, t); used.add('portal');
     for (const o of tw.interact) { sq(X(o.x, o.z), Y(o.x, o.z), r * 0.8, C.npc[o.id] || '#c35cff'); label(o.label?.replace(/^(Talk to|Drink from the|Use the|Visit) /i, '') || o.id, X(o.x, o.z), Y(o.x, o.z) - r * 1.6); }
   } else if (G.portal && G.portal.level === G.level) { dot(X(G.portal.x, G.portal.z), Y(G.portal.x, G.portal.z), r, C.portal); ring(X(G.portal.x, G.portal.z), Y(G.portal.x, G.portal.z), r * 1.8, C.portal, t); used.add('portal'); }
-  // waypoint pillars (ADR 0082): awake ones glow, seen or revealed dormant ones are grey
+  // waypoint pillars (ADR 0084): awake ones glow, seen or revealed dormant ones are grey
   for (const wp of map.pillars || []) {
     if (!(wp.state > 0 || seen(wp.x, wp.z))) continue;
     const on = wp.state === 2;

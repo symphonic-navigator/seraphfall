@@ -1,4 +1,4 @@
-// Waypoint pillars: fast travel inside one depth (ADR 0082). Chris walked back across half a depth after finding
+// Waypoint pillars: fast travel inside one depth (ADR 0084). Chris walked back across half a depth after finding
 // the exit gate; Path of Exile 2 lets you hop between a level's waypoints. Each depth gets
 //   - one pillar in front of the exit gate (it wakes when the hero comes near),
 //   - one in the keybearer's hall (wakes when the hero comes near),

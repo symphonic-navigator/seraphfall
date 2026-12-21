@@ -144,7 +144,7 @@ function depthChanges(Z, map) {
     drops: Z.pickups.map((pk) => [pk.kind, r2(pk.x), r2(pk.z), pk.item ?? null]),
     crates: (Z.built?.breakables || []).map((b) => (b.broken ? 1 : 0)).join(''),
     cracks: (map.cracks || []).map((c) => (c.broken ? 1 : 0)).join(''),
-    pillars: (map.pillars || []).map((p) => p.state | 0).join(''), // waypoint pillars: 0 unseen, 1 seen, 2 awake (ADR 0082)
+    pillars: (map.pillars || []).map((p) => p.state | 0).join(''), // waypoint pillars: 0 unseen, 1 seen, 2 awake (ADR 0084)
   };
 }
 // The record of the current depth, kept in G.depths when the hero takes the stairs (main.js). restoreDepth
