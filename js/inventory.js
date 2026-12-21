@@ -2,7 +2,7 @@
 // items outside the chosen category, spatial d-pad navigation
 // and context-sensitive button hints.
 import { G } from './state.js';
-import { GEMS, PATHS, PLAYER, GEM_NUMERALS, GEM_TIERS, WEAPONS, isWeapon, canEquip, gemPower, gemScore, gemEffect, gemName, gemSwapDelta, LEGENDARY, RUN, XP_TABLE, MAX_CHAR_LEVEL, slotOf, isPassive, isRanged, gemValue, gemUseful, gemParts, deadStat, stackCount, takeOneGem, TOWN, refineCost, gearCount, gemKind, canFuse, DIFFICULTIES } from './data.js';
+import { GEMS, PATHS, PLAYER, GEM_NUMERALS, GEM_TIERS, WEAPONS, isWeapon, canEquip, gemPower, gemScore, gemEffect, gemName, gemSwapDelta, LEGENDARY, RUN, XP_TABLE, MAX_CHAR_LEVEL, slotOf, isPassive, isRanged, gemValue, gemUseful, gemParts, deadStat, stackCount, takeOneGem, TOWN, refineCost, gearCount, gemKind, canFuse, DIFFICULTIES, JEWEL, JEWEL_SLOTS, jewelSockKind } from './data.js';
 import { syncGemLocks, LEGENDARY_KINDS, kindColours, pouchRows, pouchTiers, stackAt, cellKeyOf, cellLocked, rowLocked, toggleCellLock, toggleRowLock, kindName, cellName, ghostGem, isLegendaryKind, POUCH_PAGES, pageOf, pageTopTier, cellUnavailable } from './pouch.js';
 import { computeStats, spellDamage, weaponDamage, weaponSpeed, dropItem } from './entities.js';
 import { In } from './input.js';
@@ -45,11 +45,18 @@ function sockets() {
     const n = e[k].gems.length, name = k === 'armor' ? 'Armor' : KIND_NAME[e[k].kind];
     for (let i = 0; i < n; i++) out.push({ k, i, label: n > 1 ? `${name} ${ROMAN[i]}` : name });
   }
+  // jewellery sockets (ADR 0073): one per ring and amulet, open only while the hero is resonant
+  if (jewelOpen()) for (const k of JEWEL_SLOTS) if (e[k]?.gems?.length) out.push({ k, i: 0, label: JEWEL_LABEL[k] });
   return out;
 }
+const JEWEL_LABEL = { amulet: 'Amulet', ring1: 'Left ring', ring2: 'Right ring' };
+const jewelOpen = () => !!G.player?.stats?.resonant;
+const pct = (x) => `${Math.round(x * 100)}%`;
+// the one rule of jewellery gems, in words (never withhold what the player can do)
+const JEWEL_RULE = () => `full effect against normal foes, ${pct(JEWEL.eliteShare)} against elites and bosses`;
 // what a gem does in a given slot: weapon, armor or spellbook
 // quiver gems work like bow gems; shield gems like armor gems, except amethyst (crit damage there, ADR 0060)
-const sockKind = (slot) => (slot === 'armor' ? 'a' : G.player.eq[slot]?.kind === 'shield' ? 's' : G.player.eq[slot]?.kind === 'tome' ? 'b' : 'w');
+const sockKind = (slot) => (JEWEL_SLOTS.includes(slot) ? jewelSockKind(slot) : slot === 'armor' ? 'a' : G.player.eq[slot]?.kind === 'shield' ? 's' : G.player.eq[slot]?.kind === 'tome' ? 'b' : 'w');
 const gemText = (g, slot) => gemEffect(g, sockKind(slot));
 // does any colour of this gem do something for the hero's path in this socket kind?
 const gemUsefulIn = (g, k) => gemParts(g).some(([c]) => gemUseful(G.player.path, c, k));
@@ -299,6 +306,10 @@ function gemDiamond(g, key, cls = '') {
   return `<span class="sock ${g ? `full t${g.t}${g.gem2 ? ' leg' : ''}` : ''} ${cls}" data-key="${key}" ${g ? `style="${gemStyle(g)}" title="${esc(g.name)}"` : ''}>${g ? `<i>${GEM_NUMERALS[g.t - 1]}</i>` : ''}</span>`;
 }
 const isTarget = (key) => S.mode === 'socket' && key.startsWith('sock:');
+// a jewellery socket below Resonance 3/3: not selectable, greyed, a lock on it (its gem, if any, shows silent)
+function lockedDiamond(g) {
+  return `<span class="sock jlock ${g ? `full t${g.t}${g.gem2 ? ' leg' : ''}` : ''}" ${g ? `style="${gemStyle(g)}"` : ''} title="Opens at Resonance 3/3">${g ? `<i>${GEM_NUMERALS[g.t - 1]}</i>` : '<i>🔒</i>'}</span>`;
+}
 
 export function renderInventory() {
   const p = G.player, e = p.eq, s = p.stats;
@@ -317,7 +328,10 @@ export function renderInventory() {
   $('dollSlots').innerHTML = SLOTS.map((sl) => {
     const it = e[sl.key];
     const armorSocks = sl.key === 'armor'
-      ? `<div class="asock">${e.armor.gems.map((g, i) => gemDiamond(g, `sock:armor:${i}`, isTarget('sock:') ? 'target' : '')).join('')}</div>` : '';
+      ? `<div class="asock">${e.armor.gems.map((g, i) => gemDiamond(g, `sock:armor:${i}`, isTarget('sock:') ? 'target' : '')).join('')}</div>`
+      // jewellery (ADR 0073): one socket, greyed with a lock until Resonance 3/3; its gem stays but goes silent
+      : JEWEL_SLOTS.includes(sl.key) && it?.gems?.length
+        ? `<div class="asock jsock">${jewelOpen() ? gemDiamond(it.gems[0], `sock:${sl.key}:0`, isTarget('sock:') ? 'target' : '') : lockedDiamond(it.gems[0])}</div>` : '';
     return `<div class="slot ${sl.big ? 'big' : ''} ${it ? '' : 'emptyslot'} ${it && offPath(it) ? 'off' : ''}" data-key="slot:${sl.key}" style="left:${sl.x}%;top:${sl.y}%">
       <div class="tile">${it ? icon(it, true) : ''}<b class="stat">${mainStat(it)}</b>${armorSocks}</div>
       <div class="cap">${sl.label()}</div></div>`;
@@ -486,6 +500,13 @@ function describe(it, equipped) {
   } else if (it.kind === 'ring' || it.kind === 'amulet') {
     L.push(`<b>+${it.power}%</b> ${it.school === 'magic' ? 'spell' : it.school} damage`);
     L.push(it.school === p.path ? '<span class="up">Your path — full effect, counts toward Resonance</span>' : `<span class="down">${esc(PATHS[it.school].name)} path — only half effect for you</span>`);
+    if (it.gems?.length) {
+      const open = equipped && jewelOpen(), k = it.kind === 'amulet' ? 'am' : 'rg';
+      L.push(open ? `<span class="up">1 socket, open: you are resonant</span> <span class="muted">· ${it.kind === 'amulet' ? 'the amulet says how much' : 'rings say how often'}, ${JEWEL_RULE()}</span>`
+        : `<span class="muted">1 socket · opens at Resonance 3/3 (you: ${p.stats.resonance}/3) · ${it.kind === 'amulet' ? 'the amulet says how much' : 'rings say how often'}, ${JEWEL_RULE()}</span>`);
+      const g = it.gems[0];
+      if (g) L.push(`<span class="sockline ${open ? '' : 'silent'}" style="${gemStyle(g)}"><i>${GEM_NUMERALS[g.t - 1]}</i> ${esc(g.name)}: <b>${gemEffect(g, k)}</b>${open ? '' : ' <span class="muted">(silent until Resonance 3/3)</span>'}</span>`);
+    }
   } else if (it.kind === 'gem') {
     L.push(`Tier <b>${GEM_NUMERALS[it.t - 1]}</b> · ${GEM_TIERS[it.t - 1]}${it.gem2 ? ' · <span class="leg">Legendary</span>' : ''}`);
     if (it.gem2) L.push(`<span class="muted">Two colours in one stone: ${gemName(it)}, each at ${Math.round(LEGENDARY.split * 100)}% strength</span>`);
@@ -497,12 +518,13 @@ function describe(it, equipped) {
     L.push(`In armor${p.path === 'sword' && shieldSame ? ' or a shield' : ''}: ${eff('a')}`);
     if (p.path === 'sword' && !shieldSame) L.push(`In a shield: ${eff('s')}`);
     if (p.path === 'magic') L.push(`In a spellbook: ${eff('b')}`);
+    L.push(`In the amulet: ${eff('am')} · in a ring: ${eff('rg')} <span class="muted">(${jewelOpen() ? 'open while resonant' : 'opens at Resonance 3/3'}; ${JEWEL_RULE()})</span>`);
     if (!equipped) { const dl = deltaLine(it); if (dl.text) L.push(`<span class="${dl.cls}">${esc(dl.text)}</span>`); }
     if (!equipped) L.push(...socketCompareLines(it));
     if (it.gem2 && refineCost(it, G.deepest)) L.push(`<span class="muted">Mother Wenna refines it: ✦ ${LEGENDARY.refine[it.t]} to ${GEM_TIERS[it.t]}</span>`);
     if (it.t >= 4) L.push(RUN.diff.awaken ? `<span class="up">Awakened by ${RUN.diff.name}: ${RUN.diff.awaken === 1 ? 'one tier' : `${RUN.diff.awaken} tiers`} stronger</span>` : '<span class="muted">Dormant: awakens on Nightmare and Judgement</span>');
   }
-  if (equipped && it.gems && it.gems.some(Boolean)) {
+  if (equipped && it.gems && it.gems.some(Boolean) && it.kind !== 'ring' && it.kind !== 'amulet') {
     const slot = isWeapon(it) ? slotOf(it.kind, p.path) : 'armor';
     for (const g of it.gems) if (g) L.push(`<span class="sockline" style="${gemStyle(g)}"><i>${GEM_NUMERALS[g.t - 1]}</i> ${esc(g.name)}: <b>${gemText(g, slot)}</b></span>`);
   }

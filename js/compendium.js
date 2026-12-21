@@ -11,7 +11,7 @@ import { LAVA } from './lava.js';
 import {
   PATHS, HEROES, PLAYER, TRAP, LEVEL_CHOICES, XP_TABLE, MAX_CHAR_LEVEL, THOROUGH, GEMS, GEM_TIERS, GEM_NUMERALS,
   LEGENDARY, WEAPONS, SLOT_KINDS, TOWN, DIFFICULTIES, LUCK, BIOMES, SKINS, SKIN_TUNE, ENEMIES, THREAT_SHIFT, MAX_LEVEL, dropTierFor,
-  dustValue, unlockedTier, RUN, GEM_SPEC,
+  dustValue, unlockedTier, RUN, GEM_SPEC, JEWEL,
 } from './data.js';
 import { MODIFIERS, modName } from './modifiers.js';
 import { AFFIXES, ELITES } from './elites.js';
@@ -123,7 +123,9 @@ const CHAPTERS = [
       <p>Wear <b>three pieces of your own path</b> (two rings and the amulet) and you are <b>resonant</b>: +25% path damage and a path effect:</p>
       ${table(Object.entries(PATHS).map(([k, P]) => row(`<span style="color:${P.css}">${P.name}</span>${youTag(p?.path === k)}`, esc(P.perks.find((x) => x.startsWith('Resonance'))?.replace(/^Resonance:\s*/, '') || ''))))}
       <p>For the Hunter that means: <b>every normal shot becomes a triple shot</b>, and Multishot fires two extra arrows.</p>
-      ${s ? `<p class="cx-now">You: Resonance ${s.resonance}/3${s.resonant ? ' — active' : ''}.</p>` : ''}`;
+      <p><b>Jewellery sockets.</b> Every ring and amulet has one gem socket. It stays greyed and locked until you are resonant; lose Resonance and its gem stays where it is but falls silent. <b>The amulet says how much, the rings say how often</b> (the two rings add up). Jewellery gems work in full against normal foes and at ${Math.round(JEWEL.eliteShare * 100)}% against named elites, Uber Elites, guardians and bosses. Per gem tier:</p>
+      ${table(Object.entries(GEMS).map(([c, g]) => row(`<span style="color:${g.css}">${g.name}</span>`, `Amulet: ${esc(g.am(1))} · Ring: ${esc(g.rg(1))}`)))}
+      ${s ? `<p class="cx-now">You: Resonance ${s.resonance}/3${s.resonant ? ' — active, jewellery sockets open' : ' — jewellery sockets locked'}.</p>` : ''}`;
   } },
 
   { id: 'gear', title: 'Gear & sockets', html() {
