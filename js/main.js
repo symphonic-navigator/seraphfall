@@ -40,7 +40,7 @@ import { generateTown, buildTown, townArrival, makeTownPortal, themeTownPortal, 
 import { rollModifiers, populateModifiers, applyModifierEnv, updateModifiers, modSummary, modDescriptions, setModifiers, setOmenRelight } from './modifiers.js';
 import { applyCameraFeel, updateSplats, PREFS, cycleShakePref } from './juice.js';
 import { luckState } from './upgrades.js';
-import { newSeed, seedRandom, unseedRandom, tagLevel, saveNow, tickSave, clearSave, suspendSave, loadSave, restorePlayer, restoreDepth, restoreRun, depthRecord, useSlot, liveSlot, leaveSlot } from './save.js';
+import { newSeed, seedRandom, unseedRandom, tagLevel, saveNow, tickSave, clearSave, suspendSave, loadSave, restorePlayer, restoreDepth, restoreRun, depthRecord, useSlot, liveSlot, leaveSlot, markCheckpoint, hasCheckpoint, onHeroDeath, SAVE } from './save.js';
 import { initSlots, openTitle, handleTitleInput, handleSlotsInput } from './slots.js';
 import { achTick, achWin, cheated, initAchievements, handleAchInput, seedFromSaves } from './achievements.js';
 import { initLab, openLab, labTick, showRunExperiment } from './labui.js';
@@ -102,7 +102,8 @@ function init() {
   addEventListener('pointerdown', () => unlockAudio());
   addEventListener('keydown', () => unlockAudio());
   document.querySelectorAll('.hero').forEach((el) => el.addEventListener('click', () => { if (G.mode !== 'class') return; if (!heroOpen(el.dataset.hero)) { sfx('menu'); return; } const h = HERO_ORDER.indexOf(el.dataset.hero); if (classSel.h === h) startRun(classSel.path, classSel.hero); else { classSel.h = h; renderClassSel(); sfx('menu'); } }));
-  $('dead').addEventListener('click', () => { if (G.mode === 'dead') goClassSelect(); });
+  $('dead').addEventListener('click', () => { if (G.mode === 'dead') deadConfirm(); });
+  $('hcSel').addEventListener('click', () => { if (G.mode === 'class') toggleHardcore(); });
   $('winChoices').addEventListener('click', (ev) => { const o = ev.target.closest('.opt'); if (G.mode === 'win' && o) { winSel.i = +o.dataset.i; winConfirm(); } });
   $('diffSel').addEventListener('click', () => { if (G.mode === 'class') cycleDiff(1); });
   document.querySelectorAll('#pause .opt').forEach((el, i) => el.addEventListener('click', (ev) => {
@@ -189,7 +190,7 @@ function goClassSelect() {
   unlockAudio();
   clearSave(); // the run is over or abandoned
   for (const id of ['title', 'slots', 'dead', 'win', 'pause', 'inv']) show(id, false);
-  G.mode = 'class'; show('classSel'); renderClassSel(); renderDiffSel(); sfx('confirm');
+  G.mode = 'class'; show('classSel'); renderClassSel(); renderDiffSel(); renderHcSel(); sfx('confirm');
   $('hud').classList.remove('show');
 }
 
@@ -211,9 +212,47 @@ function cycleDiff(dir) {
 }
 function setDifficulty(i) {
   RUN.tier = i; RUN.diff = DIFFICULTIES[i];
-  const b = $('diffBadge');
-  b.textContent = RUN.diff.name; b.style.color = RUN.diff.css;
-  b.classList.toggle('show', i > 0);
+  updateRunBadge();
+}
+// the HUD badge: the difficulty past Normal, and Hardcore (ADR 0086)
+function updateRunBadge() {
+  const b = $('diffBadge'), hc = !!(G.run?.hardcore && G.player);
+  b.textContent = hc ? (RUN.tier > 0 ? `${RUN.diff.name} · ☠ Hardcore` : '☠ Hardcore') : RUN.diff.name;
+  b.style.color = RUN.diff.css;
+  b.classList.toggle('show', RUN.tier > 0 || hc);
+}
+
+// ---------------------------------------------------------------- Hardcore (ADR 0086)
+// A run normally rises again at the start of the depth it fell on (save.js checkpoints). Hardcore is chosen when the
+// run begins and can't be changed later: one life, death ends the run and empties its slot. It earns its own
+// achievements.
+let hcPick = false;
+function renderHcSel() {
+  const el = $('hcSel');
+  el.classList.toggle('on', hcPick);
+  el.innerHTML = `${glyph('lockItem')} Hardcore: <b>${hcPick ? 'On' : 'Off'}</b><div class="blurb">${hcPick
+    ? 'One life. If your hero falls, the run is over and the slot is emptied. Hardcore runs earn their own achievements.'
+    : 'If your hero falls, they rise again at the start of that depth, as they were when they arrived there.'}</div>`;
+}
+function toggleHardcore() { hcPick = !hcPick; renderHcSel(); sfx('menu'); }
+
+// ---------------------------------------------------------------- death (ADR 0086)
+// what the death screen offers: rise again at the depth's checkpoint, or (Hardcore, or no checkpoint) a new hero
+let riseDepth = 0;
+function showDeath() {
+  riseDepth = onHeroDeath();
+  if (riseDepth) G.run.deaths = (G.run.deaths || 0) + 1; // the run stats below count this one
+  G.mode = 'dead'; renderRecap('deadRecap'); renderRunStats('deadStats'); show('dead'); $('hud').classList.remove('show');
+  $('deadTitle').textContent = riseDepth ? 'You have fallen' : G.run?.hardcore ? 'Your legend ends here' : 'You have fallen';
+  $('deadHint').innerHTML = riseDepth
+    ? `Press ${glyph('confirm')} to rise again at the start of depth ${riseDepth} · ${glyph('back')} title<div class="muted small">Everything won on this depth since you arrived is lost: loot, experience and dust.</div>`
+    : `Press ${glyph('confirm')} to begin a new descent · ${glyph('back')} title${G.run?.hardcore ? '<div class="muted small">Hardcore: this run is over.</div>' : ''}`;
+}
+function deadConfirm() {
+  if (!riseDepth) { goClassSelect(); return; }
+  const n = SAVE.slot;
+  teardownRun();
+  if (!resumeRun(n, { rise: true })) openTitle();
 }
 const winSel = { i: 0, opts: [] };
 function showWin() {
@@ -248,11 +287,11 @@ function ascend() {
   disposeZone(G.townStash); disposeZone(G.dungeonStash);
   if (G.zone === 'town') { disposeLevel(); G.levelGroup = null; G.built = null; }
   G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
-  clearRecap(); resetMassacre(); G.run = { uberFree: true, kills: 0, startTime: performance.now(), dust: G.run.dust ?? 0 };
+  clearRecap(); resetMassacre(); G.run = { uberFree: true, kills: 0, startTime: performance.now(), dust: G.run.dust ?? 0, hardcore: !!G.run.hardcore };
   G.deepest = 1; G.fountainUsed = new Set(); G.depths = {};
-  $('hud').classList.add('show');
+  $('hud').classList.add('show'); updateRunBadge();
   loadLevel(1);
-  G.mode = 'play'; saveNow();
+  G.mode = 'play'; markCheckpoint(); saveNow();
   setTimeout(() => toast(`${RUN.diff.name}: ${RUN.diff.blurb}`, 'boss'), 2000);
 }
 
@@ -285,11 +324,12 @@ function startRun(path, hero = null) {
   disposeZone(G.townStash); disposeZone(G.dungeonStash);
   if (G.zone === 'town') { disposeLevel(); G.levelGroup = null; G.built = null; }
   G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
-  clearRecap(); resetMassacre(); G.run = { uberFree: true, kills: 0, startTime: performance.now(), dust: 0 };
+  clearRecap(); resetMassacre(); G.run = { uberFree: true, kills: 0, startTime: performance.now(), dust: 0, hardcore: hcPick };
   G.deepest = 1; G.fountainUsed = new Set(); G.depths = {};
-  heroHud(p);
+  heroHud(p); updateRunBadge();
   loadLevel(1);
   G.mode = 'play';
+  markCheckpoint(); // depth 1 is the run's first checkpoint (ADR 0086)
   saveNow();
 }
 function heroHud(p) {
@@ -300,7 +340,8 @@ function heroHud(p) {
 }
 
 // ---------------------------------------------------------------- resume after a reload (save.js)
-function resumeRun(slot) {
+// opts.rise: the hero fell and rises again from the slot's checkpoint (ADR 0086): straight into play, no pause
+function resumeRun(slot, opts = {}) {
   trialStop();
   useSlot(slot);
   const s = loadSave();
@@ -331,11 +372,17 @@ function resumeRun(slot) {
       G.portalArmed = false;
       if (s.inTown && G.portal) enterTown();
     }
-    updateMinimap(0, true); updateHud();
-    // resume paused: nothing gets a free hit while the page was reloading
-    G.mode = 'pause'; pauseSel.i = 0; renderPause(); show('pause');
-    setTimeout(() => toast(exact ? 'Run restored. Resume when you are ready.' : 'Run restored. This depth was reshaped by a new build: you start at its entrance.', 'gold'), 700);
+    updateMinimap(0, true); updateHud(); updateRunBadge();
+    if (opts.rise) {
+      G.mode = 'play'; G.player.iframes = 2;
+      setTimeout(() => toast(`You rise again at the start of depth ${s.level}.`, 'gold'), 900);
+    } else {
+      // resume paused: nothing gets a free hit while the page was reloading
+      G.mode = 'pause'; pauseSel.i = 0; renderPause(); show('pause');
+      setTimeout(() => toast(exact ? 'Run restored. Resume when you are ready.' : 'Run restored. This depth was reshaped by a new build: you start at its entrance.', 'gold'), 700);
+    }
     suspendSave(false);
+    if (!hasCheckpoint()) markCheckpoint(); // runs saved before checkpoints: this spot is their first one
     saveNow();
     return true;
   } catch (e) {
@@ -601,6 +648,7 @@ function takeStairs(dir) {
     goToDepth(G.level + dir, dir);
     $('fade').classList.remove('on');
     G.mode = 'play';
+    markCheckpoint(); // a new depth: its start is where a death sends the run back to (ADR 0086)
     saveNow();
   }, s ? STAIRS.walk * 1000 : 650);
 }
@@ -779,6 +827,7 @@ function loop(now) {
       if (In.nav.right && classSel.step(1)) { renderClassSel(); sfx('menu'); }
       if (In.nav.up) cycleDiff(-1);
       if (In.nav.down) cycleDiff(1);
+      if (In.pressed.lockItem) toggleHardcore();
       if (In.pressed.confirm) startRun(classSel.path, classSel.hero);
       else if (In.pressed.back) { show('classSel', false); if (G.player) teardownRun(); openTitle(); sfx('menu'); }
       break;
@@ -805,7 +854,7 @@ function loop(now) {
     case 'codex': handleCompendiumInput(dt); break;
     case 'altar': handleAltarInput(); break;
     case 'dead':
-      if (In.pressed.confirm) goClassSelect();
+      if (In.pressed.confirm) deadConfirm();
       else if (In.pressed.back) { teardownRun(); openTitle(); }
       break;
     case 'win':
@@ -930,10 +979,7 @@ function updatePlay(dt) {
   if (p.levelUps > 0 && !p.dead && G.mode === 'play' && G.calmT >= LEVELUP.calm) { openLevelUp(); return; }
   // death / victory
   if (p.dead && p.deadT > 1.6 && G.trial) { trialOutcome('died'); return; }
-  if (p.dead && p.deadT > 1.6) {
-    G.mode = 'dead'; renderRecap('deadRecap'); renderRunStats('deadStats'); show('dead'); $('hud').classList.remove('show');
-    clearSave();
-  }
+  if (p.dead && p.deadT > 1.6) showDeath(); // a checkpoint to rise from, or the end of a Hardcore run (ADR 0086)
   if (G.boss && G.boss.dead && G.boss.deathT > (G.boss.apotheosis ? 15.4 : G.boss.thorough ? 7.6 : 4.2)) {
     showWin();
   }
@@ -1066,7 +1112,7 @@ function stepSong(d) {
 }
 const DBG_ROWS = [
   { label: musicLabel, run: toggleSong, lr: 'music' },
-  { label: () => 'Restore life & mana', run: () => { const p = G.player; p.dead = false; p.deadT = 0; p.hp = p.stats.maxHp; p.mana = p.stats.maxMana; p.model.body.rotation.x = 0; toast('Life and mana restored'); } },
+  { label: () => 'Restore life & mana', run: () => { const p = G.player; p.dead = false; p.deadT = 0; delete p.deathHandled; p.hp = p.stats.maxHp; p.mana = p.stats.maxMana; p.model.body.rotation.x = 0; toast('Life and mana restored'); } },
   { label: () => `God mode: ${G.god ? 'ON' : 'off'}`, run: () => { G.god = !G.god; }, cheat: true },
   { label: () => `Go to depth  ◀ ${dbg.depth} ▶`, run: () => { closeDebug(); loadLevel(dbg.depth); }, lr: true, cheat: true },
   { label: () => 'Gain 500 XP', run: () => { gainXp(500); }, cheat: true },

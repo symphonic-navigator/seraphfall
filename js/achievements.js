@@ -9,6 +9,8 @@
 //                 the altar's grant
 //   - Victories:  slaying the Archon with each path on each tier (depth 8, 16 and 24)
 //   - Apotheosis: the thorough win on the last tier
+//   - Hardcore (ADR 0086): the depths, victories and Apotheosis again, earned only by a Hardcore run (one life).
+//                 A Hardcore run earns the plain ones as well.
 //
 // What counts: real runs only. The Balancing Lab, Depth Trials and runs where a debug cheat was used (go to depth,
 // god mode, free loot, ...; see `cheated`) earn nothing; such a run says so once.
@@ -40,6 +42,9 @@ export const GROUPS = [
   { id: 'refine', name: 'Refining', blurb: 'Refine a legendary gem at the Altar of Sacrifice. Higher tiers open on the harder difficulties.' },
   { id: 'win', name: 'Victories', blurb: 'Slay the Fallen Archon with every path, on every tier.' },
   { id: 'apo', name: 'Apotheosis', blurb: 'The end of every road.' },
+  { id: 'hcdepth', name: 'Hardcore depths', blurb: 'Every depth you reach in a Hardcore run, where the hero has one life.' },
+  { id: 'hcwin', name: 'Hardcore victories', blurb: 'Slay the Fallen Archon in a Hardcore run, with every path, on every tier.' },
+  { id: 'hcapo', name: 'Hardcore Apotheosis', blurb: 'The end of every road, without a single fall.' },
 ];
 
 export const ACHIEVEMENTS = [];
@@ -65,6 +70,11 @@ DIFFICULTIES.forEach((d, ti) => PATH_ORDER.forEach((p) => {
 }));
 ACHIEVEMENTS.push({ id: 'apotheosis', group: 'apo', name: 'Apotheosis',
   desc: `Win ${DIFFICULTIES[DIFFICULTIES.length - 1].name} thoroughly: slay every named elite of the run, then the Archon.` });
+// the Hardcore twins (ADR 0086): same targets, earned only in a Hardcore run
+for (const a of ACHIEVEMENTS.filter((x) => ['depth', 'win', 'apo'].includes(x.group))) {
+  ACHIEVEMENTS.push({ ...a, id: `hc.${a.id}`, group: `hc${a.group}`, hc: true,
+    desc: a.group === 'apo' ? `${a.desc.replace(/\.$/, '')}, in a Hardcore run.` : `${a.desc} In a Hardcore run.` });
+}
 const BY_ID = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, a]));
 
 // ---------------------------------------------------------------- storage
@@ -128,7 +138,10 @@ export function achTick(dt) {
   scanT = 1;
   if (G.mode !== 'play' || !achLive()) return;
   const who = whoNow();
-  if (G.map && !G.map.isTown && G.level >= 1) grant(`depth.${RUN.tier * MAX_LEVEL + G.level}`, who);
+  if (G.map && !G.map.isTown && G.level >= 1) {
+    grant(`depth.${RUN.tier * MAX_LEVEL + G.level}`, who);
+    if (G.run.hardcore) grant(`hc.depth.${RUN.tier * MAX_LEVEL + G.level}`, who);
+  }
   scanGems(G.player, who, false);
 }
 // the Archon fell (main.js showWin): the path's victory on this tier, and the Apotheosis
@@ -138,6 +151,10 @@ export function achWin() {
   scanGems(G.player, who, false);
   grant(`win.${G.player.path}.${RUN.diff.id}`, who);
   if (G.boss?.apotheosis) grant('apotheosis', who);
+  if (G.run.hardcore) {
+    grant(`hc.win.${G.player.path}.${RUN.diff.id}`, who);
+    if (G.boss?.apotheosis) grant('hc.apotheosis', who);
+  }
 }
 
 // Players who were already deep in the game when achievements arrived keep what their saves prove: the depths
@@ -190,10 +207,10 @@ function nextUp() {
   return out;
 }
 function icon(a) {
-  if (a.group === 'depth') return `<span class="ai rank" style="--c:${a.css}">${a.n}</span>`;
+  if (a.group === 'depth' || a.group === 'hcdepth') return `<span class="ai rank" style="--c:${a.css}">${a.n}</span>`;
   if (a.group === 'leg') return `<span class="ai gem" style="--a:${GEMS[a.gems[0]].css};--b:${GEMS[a.gems[1]].css}"></span>`;
   if (a.group === 'refine') return `<span class="ai rank" style="--c:${a.css}">${['I', 'II', 'III', 'IV', 'V', 'VI'][a.t - 1]}</span>`;
-  if (a.group === 'win') return `<span class="ai crest" style="--c:${a.css};--t:${a.tcss}">${PATHS[a.path].name[0]}</span>`;
+  if (a.group === 'win' || a.group === 'hcwin') return `<span class="ai crest" style="--c:${a.css};--t:${a.tcss}">${PATHS[a.path].name[0]}</span>`;
   return '<span class="ai sun"></span>';
 }
 const fmtDate = (t) => new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
@@ -209,9 +226,9 @@ function renderAch(scroll = false) {
     return `<div class="achGroup"><h3>${g.name} <span class="muted">${n} / ${list.length}</span></h3><div class="muted small">${g.blurb}</div>
       <div class="achGrid ${g.id}">${list.map((a) => {
         const i = ACHIEVEMENTS.indexOf(a), rec = load().got[a.id];
-        const wip = a.group === 'win' && !RELEASED_PATHS.includes(a.path);
+        const wip = (a.group === 'win' || a.group === 'hcwin') && !RELEASED_PATHS.includes(a.path);
         idx++;
-        return `<div class="ach ${rec ? 'got' : 'miss'} ${i === view.i ? 'sel' : ''}" data-i="${i}">${icon(a)}<div><b>${esc(a.name)}</b>
+        return `<div class="ach ${rec ? 'got' : 'miss'} ${a.hc ? 'hc' : ''} ${i === view.i ? 'sel' : ''}" data-i="${i}">${icon(a)}<div><b>${esc(a.name)}</b>
           <small>${esc(a.desc)}${wip ? ' <span class="wipNote">Work in progress: this path is not released yet.</span>' : ''}</small>
           <small class="when">${rec ? `Earned ${fmtDate(rec.t)}${rec.hero ? ` · ${esc(rec.hero)}` : ''}` : 'Not yet'}</small></div></div>`;
       }).join('')}</div></div>`;

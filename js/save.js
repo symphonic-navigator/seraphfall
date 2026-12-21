@@ -20,7 +20,11 @@ import { computeStats, setHeroWeapons, spawnChest, spawnPickup } from './entitie
 import { dropPlate, countsAsElite } from './elites.js';
 
 // Save slots (ADR 0018): each slot holds exactly one run, overwritten as it goes, so several heroes can be on
-// their way at once. Death, victory and abandoning end the slot's run and empty it (permadeath).
+// their way at once. Victory and abandoning end the slot's run and empty it.
+// Depth checkpoints (ADR 0086, Chris 2026-12-21): every time the hero arrives on a depth, the run is also kept as
+// it stood right then (`seraphfall.slot.<n>.cp`). A death sends the run back to that checkpoint: the hero rises at
+// the start of the depth with what they carried then, and everything won on the fatal depth since is lost.
+// A Hardcore run (chosen at the start, G.run.hardcore) has no second chance: death empties the slot (permadeath).
 export const SAVE = {
   key: 'seraphfall.run', // the single autosave before slots; moved into a slot on first load
   prefix: 'seraphfall.slot.', // + slot number
@@ -33,6 +37,7 @@ export const SAVE = {
 // ?nosave (or ?fresh) ignores and never writes the autosave, for testing
 const OFF = typeof location !== 'undefined' && /[?&](nosave|fresh)\b/.test(location.search);
 const slotKey = (n) => SAVE.prefix + n;
+const cpKey = (n) => SAVE.prefix + n + '.cp'; // the slot's depth checkpoint (ADR 0086)
 
 // migrations from older save versions: MIGRATE[n] turns a version-n save into version n + 1
 const MIGRATE = {};
@@ -158,21 +163,56 @@ export function depthRecord() {
   };
 }
 
-let lastSave = 0, suspended = false;
+let lastSave = 0, suspended = false, cpWanted = false;
 export function saveNow() {
   if (G.lab || G.trial) return false; // the Balancing Lab's arena and a Depth Trial are never a run to save
   if (OFF || suspended || !(SAVE_MODES.has(G.mode) || G.mode === 'transition')) return false;
   try {
     const s = snapshot();
     if (!s) return false;
-    localStorage.setItem(slotKey(SAVE.slot), JSON.stringify(s));
+    const json = JSON.stringify(s);
+    localStorage.setItem(slotKey(SAVE.slot), json);
+    if (cpWanted) { localStorage.setItem(cpKey(SAVE.slot), json); cpWanted = false; }
     setLive(SAVE.slot);
     return true;
   } catch (e) { console.warn('[save] autosave failed', e); return false; }
 }
+// The hero just arrived on a depth (main.js: a new run, the stairs, ascending): the next save is also the depth's
+// checkpoint, the point a death sends the run back to (ADR 0086). Call it right before that saveNow.
+export function markCheckpoint() { if (!G.lab && !G.trial) cpWanted = true; }
+export function hasCheckpoint(slot = SAVE.slot) {
+  try { return !!localStorage.getItem(cpKey(slot)); } catch (e) { return false; }
+}
+// the depth the slot's checkpoint stands on, 0 when there is none
+export function checkpointDepth(slot = SAVE.slot) {
+  try { return JSON.parse(localStorage.getItem(cpKey(slot)) || 'null')?.level | 0; } catch (e) { return 0; }
+}
+// The hero fell. Hardcore: the run is over, the slot empties. Otherwise the slot's run becomes its checkpoint again
+// (one more death on its record), so a reload can't skip the death either. Returns the depth the hero will rise
+// on, or 0 when the run is over. Once per death (main.js and tickSave both call it).
+export function onHeroDeath() {
+  const p = G.player;
+  if (!p || G.lab || G.trial) return 0;
+  if (p.deathHandled !== undefined) return p.deathHandled;
+  p.deathHandled = 0;
+  if (G.run?.hardcore || OFF) { clearSave(); return 0; }
+  try {
+    const s = JSON.parse(localStorage.getItem(cpKey(SAVE.slot)) || 'null');
+    if (!s || !s.player) { clearSave(); return 0; } // no checkpoint to rise from (should not happen): the run ends
+    s.run = s.run || {};
+    s.run.deaths = (G.run?.deaths || 0) + 1;
+    if (G.run?.startTime) s.run.elapsed = performance.now() - G.run.startTime; // the time played stays played
+    s.t = Date.now();
+    const json = JSON.stringify(s);
+    localStorage.setItem(slotKey(SAVE.slot), json);
+    localStorage.setItem(cpKey(SAVE.slot), json);
+    p.deathHandled = s.level | 0;
+  } catch (e) { console.warn('[save] could not restore the checkpoint', e); clearSave(); }
+  return p.deathHandled;
+}
 export function tickSave() {
   if (G.lab || G.trial) return; // a hero falling in the Balancing Lab or a Depth Trial must not end the run in the save slot
-  if (G.player?.dead && G.mode === 'play') { clearSave(); return; } // no reloading out of a death
+  if (G.player?.dead && G.mode === 'play') { onHeroDeath(); return; } // no reloading out of a death
   if (!SAVE_MODES.has(G.mode)) return;
   // wall-clock time: the game's dt is capped per frame and would stretch the interval on slow frames
   const now = performance.now();
@@ -180,7 +220,8 @@ export function tickSave() {
 }
 // end a slot's run (death, victory, abandon): the slot is empty again
 export function clearSave(slot = SAVE.slot) {
-  try { localStorage.removeItem(slotKey(slot)); } catch (e) { /* storage unavailable */ }
+  try { localStorage.removeItem(slotKey(slot)); localStorage.removeItem(cpKey(slot)); } catch (e) { /* storage unavailable */ }
+  if (slot === SAVE.slot) cpWanted = false;
   if (slot === SAVE.slot) setLive(null);
 }
 // hold autosaves while a run is being rebuilt from a save
@@ -378,4 +419,4 @@ export const leaveSlot = () => setLive(null); // back to the title: the run stay
   } catch (e) { /* storage unavailable */ }
 })();
 
-if (typeof window !== 'undefined') window.__save = { now: saveNow, load: loadSave, clear: clearSave, slots: listSlots, latest: latestSlot, use: useSlot, SAVE };
+if (typeof window !== 'undefined') window.__save = { now: saveNow, checkpoint: markCheckpoint, hasCp: hasCheckpoint, cpDepth: checkpointDepth, load: loadSave, clear: clearSave, slots: listSlots, latest: latestSlot, use: useSlot, SAVE };
