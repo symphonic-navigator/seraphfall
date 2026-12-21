@@ -471,5 +471,6 @@ export function renderRunStats(id) {
   const r = G.run, p = G.player;
   $(id).innerHTML = `<div><span>Depth reached</span><b>${G.level} / ${MAX_LEVEL}</b></div><div><span>Difficulty</span><b style="color:${RUN.diff.css}">${RUN.diff.name}</b></div><div><span>Path</span><b>${esc(heroName(p))} (${esc(PATHS[p.path].name)}) · level ${p.lvl}</b></div>
     <div><span>Enemies slain</span><b>${r.kills}</b></div><div><span>Time</span><b>${fmtTime((performance.now() - r.startTime) / 1000)}</b></div>
-    <div><span>Magic dust</span><b>✦ ${r.dust ?? 0}</b></div><div><span>Named elites slain</span><b>${r.elites || 0} of ${r.eliteTotal || 0}</b></div><div><span>Secret chambers found</span><b>${r.secrets || 0}</b></div>`;
+    <div><span>Magic dust</span><b>✦ ${r.dust ?? 0}</b></div><div><span>Named elites slain</span><b>${r.elites || 0} of ${r.eliteTotal || 0}</b></div><div><span>Secret chambers found</span><b>${r.secrets || 0}</b></div>
+    <div><span>${r.hardcore ? 'Mode' : 'Deaths'}</span><b>${r.hardcore ? '<span style="color:#ff6a6a">☠ Hardcore</span>' : r.deaths || 0}</b></div>`;
 }
