@@ -26,7 +26,7 @@ import { spawnElites, onEliteDeath, makeElite, ELITES, uberStream } from './elit
 import { hitstop, shake, camKick, onEnemyHit, squashEnemy, killBurst, impactFx, shotLanded, onPlayerHurt, dropGrade, dropFx, updateDropFx, dropLanded, FEEL } from './juice.js';
 import { startGlide, updateGlide, updateAfterimages, GLIDE } from './glide.js';
 import { tryPressure, updatePressure, endPressure, volleyFor, ATTACK_NAMES, tryEscape, escapeHit } from './pressure.js';
-import { modEnemySpawn, modEnemyKill, modDrops, modDealt, modTaken, modStats } from './modifiers.js';
+import { modEnemySpawn, modEnemyKill, modDrops, modDealt, modTaken, modStats, keyOmen } from './modifiers.js';
 import { rollDrop, updateUpgradeMark, pickupToast, tickLuck } from './upgrades.js';
 import { updateLock, lockAngle, noteHit } from './lock.js';
 import { noteHurt, foeSrc, attackName } from './recap.js';
@@ -1787,7 +1787,7 @@ export function updatePickups(dt) {
     let taken = true;
     if (pk.kind === 'hp') { const a = Math.round(p.stats.maxHp * 0.15); p.hp = Math.min(p.stats.maxHp, p.hp + a); if (CL.on) logCast('orb-life', p, { amt: a }); dmgNum(p.pos, `+${a}`, '#6dff8a'); sfx('pickup'); }
     else if (pk.kind === 'mana') { const a = Math.round(p.stats.maxMana * 0.25); p.mana = Math.min(p.stats.maxMana, p.mana + a); if (CL.on) logCast('orb-mana', p, { amt: a }); dmgNum(p.pos, `+${a}`, '#6ab0ff'); sfx('pickup'); }
-    else if (pk.kind === 'key') { G.keyHeld = true; toast('You found the key! Find the sealed gate.', 'gold'); sfx('key'); }
+    else if (pk.kind === 'key') { G.keyHeld = true; toast('You found the key! Find the sealed gate.', 'gold'); sfx('key'); keyOmen(); } // the key stirs an omen (ADR 0082)
     else {
       // pickupToast first: it compares against the bag as it was (a gem joining a stack is still news)
       // gems go to the pouch, which has no limit (ADR 0031)

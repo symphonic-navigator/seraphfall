@@ -119,7 +119,7 @@ function snapshot() {
   return {
     v: SAVE.version, t: Date.now(),
     tier: RUN.tier, level: G.level, seed: G.levelSeed, sig: G.levelSig,
-    deepest: G.deepest, fountain: [...(G.fountainUsed || [])], keyHeld: !!G.keyHeld, mods: G.mods || [],
+    deepest: G.deepest, fountain: [...(G.fountainUsed || [])], keyHeld: !!G.keyHeld, mods: G.mods || [], modNew: G.modNew || null,
     inTown, portal: G.portal && G.portal.level === G.level ? { x: r2(G.portal.x), z: r2(G.portal.z) } : null,
     reset: !!G.depthReset, depths,
     run,
@@ -151,7 +151,7 @@ function depthChanges(Z, map) {
 export function depthRecord() {
   if (!G.map || G.map.isTown || !G.levelSig) return null;
   return {
-    seed: G.levelSeed, sig: G.levelSig, keyHeld: !!G.keyHeld, mods: G.mods || [], reset: !!G.depthReset,
+    seed: G.levelSeed, sig: G.levelSig, keyHeld: !!G.keyHeld, mods: G.mods || [], modNew: G.modNew || null, reset: !!G.depthReset,
     portal: G.portal && G.portal.level === G.level ? { x: r2(G.portal.x), z: r2(G.portal.z) } : null,
     depth: depthChanges(G, G.map),
   };
