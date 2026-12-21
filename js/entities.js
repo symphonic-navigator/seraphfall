@@ -152,10 +152,10 @@ export function computeStats() {
     s.mul[schoolMul(j.school, p.path)] += (j.power / 100) * f;
   }
   s.resonance = match;
-  s.resStrength = match === 3 ? resStrength(eq, p.path) : 0; // Resonance procs (ADR 0075, resonance.js)
+  s.resStrength = match === 3 ? resStrength(eq, p.path) : 0; // Resonance procs (ADR 0076, resonance.js)
   if (match === 3) {
     s.resonant = true; s.mul[schoolMul(p.path, p.path)] += 0.25;
-    // the jewellery sockets open with Resonance; below it their gems stay silent (ADR 0073)
+    // the jewellery sockets open with Resonance; below it their gems stay silent (ADR 0077)
     for (const k of JEWEL_SLOTS) if (eq[k]?.gems) socketGems(s, eq[k].gems, jewelSockKind(k));
   }
   // topaz in armor and shield (ADR 0052): every socket adds to one sum, no compounding
@@ -256,7 +256,7 @@ export function updatePlayer(dt) {
   // timers
   p.atkT -= dt; p.comboT -= dt; p.bowCd -= dt; p.multiCd = (p.multiCd || 0) - dt; p.spellCd -= dt; p.healCd -= dt; p.novaCd = (p.novaCd || 0) - dt;
   p.cleaveCd = (p.cleaveCd || 0) - dt; p.chargeCd = (p.chargeCd || 0) - dt; p.guardBreakT = (p.guardBreakT || 0) - dt;
-  p.jRushT = (p.jRushT || 0) - dt; // Topaz amulet: the after-kill dash (ADR 0073)
+  p.jRushT = (p.jRushT || 0) - dt; // Topaz amulet: the after-kill dash (ADR 0077)
   p.momentumT = (p.momentumT || 0) - dt; p.furyT = (p.furyT || 0) - dt; tickRes(p, dt); // timed buffs (ADR 0038), shown as shrinking bars on the hero ring
   // a perfect block's riposte waits while the shield is up and for parryWin s after it comes down
   if (p.parry && !p.blocking) { p.parryT -= dt; if (p.parryT <= 0) p.parry = false; }

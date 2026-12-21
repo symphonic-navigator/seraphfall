@@ -11,6 +11,7 @@ import { sfx } from './audio.js';
 import { toast, glyph } from './ui.js';
 import { petErrand, giveToPet } from './companion.js';
 import { newUpgrades, markUpgrades, newGems, markGems, gemTotals, noteEverSeen, everTiers } from './seen.js';
+import { resLine, nextRes } from './resonance.js';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
