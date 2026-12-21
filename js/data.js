@@ -227,6 +227,10 @@ export const ARCHON_LAST_WORDS = {
   judgement: 'The symmetry broken... mis... under... stood.',
 };
 export const archonLastWords = (tierId) => ARCHON_LAST_WORDS[tierId] ?? ARCHON_LAST_WORDS.default;
+// spoken by the same broken voice as "Thank you" (ElevenLabs v4, sfx/lastWords*.mp3)
+export const archonLastWordsVoice = (tierId) => (tierId === 'judgement' ? 'lastWordsJudgement' : 'lastWords');
+// seconds after its death until the Archon dissolves into gold; on Judgement it holds until the whisper ends
+export const ARCHON_FADE = { normal: 3, apotheosis: 7.4 };
 // One small choice per level-up. Blade gets armor where the others get mana.
 export const LEVEL_CHOICES = {
   sword: [

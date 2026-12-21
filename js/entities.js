@@ -4,7 +4,7 @@ import { G } from './state.js';
 import {
   rand, randi, pick, clamp, ENEMIES, SKINS, SKIN_TUNE, rollEnemyType, enemyHpMul, enemyDmgMul, PLAYER, PATHS, GEMS,
   GEM_SPEC, gemSpec, makeWeapon, makeArmor, makeJewel, rollLoot, scaleFor, ITEM_COLOR, biomeFor, foeBiomeFor, MAX_LEVEL, RUN, lootLevel, gemPower, gemParts,
-  WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, archonLastWords, relicLevel, DIFFICULTIES, TRAP, bowSlot, isPassive, isRanged, threat, bagAdd, gearCount, SCALING,
+  WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, archonLastWords, archonLastWordsVoice, ARCHON_FADE, relicLevel, DIFFICULTIES, TRAP, bowSlot, isPassive, isRanged, threat, bagAdd, gearCount, SCALING,
 } from './data.js';
 import { moveCircle, walkable, passable, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, tileAt, W, H, T } from './dungeon.js';
 import { LAVA } from './lava.js';
@@ -2023,7 +2023,7 @@ function dropRelic(b) {
 // The Apotheosis: after a thorough win on the last tier, the hero rises in a pillar of light,
 // crowned with a halo and wings of their own.
 function updateApotheosis(b, dt) {
-  const p = G.player, t = b.deathT - 3.6;
+  const p = G.player, t = b.deathT - (ARCHON_FADE.apotheosis + 0.6); // after the whisper and the gold dissolve
   if (t < 0) return;
   const m = p.model;
   if (!b.apo) {
@@ -2076,15 +2076,16 @@ export function updateBoss(dt) {
     // the mask reforms, it rises, thanks you, and dissolves into gold
     if (!b.mended) {
       b.mended = true; mendArchon(m); m.group.visible = true; m.group.traverse((o) => { if (o.userData.mat) o.material = o.userData.mat; });
-      duckMusic(6);
       // the last tier, won thoroughly: a different whisper, and the Apotheosis
       b.apotheosis = b.thorough && !DIFFICULTIES[RUN.tier + 1];
-      const whisper = archonLastWords(DIFFICULTIES[RUN.tier]?.id);
-      if (b.apotheosis) setTimeout(() => showBanner('…', whisper), 900);
+      duckMusic(b.apotheosis ? 9 : b.thorough ? 8 : 6);
+      const tierId = DIFFICULTIES[RUN.tier]?.id;
+      const whisper = archonLastWords(tierId), voice = archonLastWordsVoice(tierId);
+      if (b.apotheosis) setTimeout(() => { showBanner('…', whisper); sfx(voice); }, 900);
       else {
         setTimeout(() => sfx('thanks'), 900); toast('…', 'boss');
-        // a thorough hero hears one more line after the thanks
-        if (b.thorough) setTimeout(() => showBanner('…', whisper), 2600);
+        // a thorough hero hears one more line once the thanks has faded
+        if (b.thorough) setTimeout(() => { showBanner('…', whisper); sfx(voice); }, 3800);
       }
       if (b.thorough) dropRelic(b);
     }
@@ -2095,8 +2096,9 @@ export function updateBoss(dt) {
     m.group.position.y = Math.min(1.2, b.deathT * 0.5);
     animateArchon(m, dt, b.bob, p.pos, b);
     if (Math.random() < 0.7) spawnParticles(b.pos.x + rand(-1, 1), rand(0.5, 3.5), b.pos.z + rand(-1, 1), 3, [0xffffff, 0xfff2a0, 0xffd860], { speed: 2, up: 3, life: 1 });
-    if (b.deathT > 3 && m.group.visible) { m.group.visible = false; spawnParticles(b.pos.x, 2, b.pos.z, 120, [0xffffff, 0xfff2a0, 0xffd860], { speed: 9, up: 6, life: 1.6, size: 0.2 }); flashRing(b.pos.x, b.pos.z, 10, 0xfff2a0, 1.2); G.shake = 0.6; }
-    if (b.deathT > 3.5 && b.pools) cleanupBossScene(b);
+    const fade = b.apotheosis ? ARCHON_FADE.apotheosis : ARCHON_FADE.normal; // Judgement: it holds until the whisper ends
+    if (b.deathT > fade && m.group.visible) { m.group.visible = false; spawnParticles(b.pos.x, 2, b.pos.z, 120, [0xffffff, 0xfff2a0, 0xffd860], { speed: 9, up: 6, life: 1.6, size: 0.2 }); flashRing(b.pos.x, b.pos.z, 10, 0xfff2a0, 1.2); G.shake = 0.6; }
+    if (b.deathT > fade + 0.5 && b.pools) cleanupBossScene(b);
     return;
   }
   // activation

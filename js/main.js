@@ -893,7 +893,7 @@ function updatePlay(dt) {
     G.mode = 'dead'; renderRecap('deadRecap'); renderRunStats('deadStats'); show('dead'); $('hud').classList.remove('show');
     clearSave();
   }
-  if (G.boss && G.boss.dead && G.boss.deathT > (G.boss.apotheosis ? 11 : G.boss.thorough ? 6.2 : 4.2)) {
+  if (G.boss && G.boss.dead && G.boss.deathT > (G.boss.apotheosis ? 15.4 : G.boss.thorough ? 7.6 : 4.2)) {
     showWin();
   }
   if (G.boss && G.boss.dead && !G._bossCleansed) {
