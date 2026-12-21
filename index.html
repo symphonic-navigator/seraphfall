@@ -372,6 +372,11 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 .lockb{position:absolute;left:4px;bottom:2px;font-style:normal;font-size:12px;text-shadow:0 1px 2px #000}
 .cell.locked{border-color:#9ab8ff88}
 .lockline{margin-top:6px;color:#9ab8ff}
+.trashline{margin-top:6px;color:#e0a070}
+.cell.trash:not(.none){opacity:.62}
+.cell.trash{border-color:#e0a07044}
+.lockb.trashb{opacity:.85}
+#gemGrid .prow.trash{opacity:.7}
 .arow.locked{opacity:.7;cursor:default}
 .arow.locked .av{color:#9ab8ff}
 .cell .cnt{position:absolute;right:5px;top:3px;font-style:normal;font-size:12px;font-weight:800;color:#fff;text-shadow:0 1px 2px #000,0 0 4px #000}
