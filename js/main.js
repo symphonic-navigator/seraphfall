@@ -33,7 +33,8 @@ import {
   gainXp, applyLevelChoice, spawnEnemy,
 } from './entities.js';
 import { walkable } from './dungeon.js';
-import { poll, In, CAM_YAW } from './input.js';
+import { poll, In, CAM_YAW, CONTROLS, CONTROL_NAMES, cycleControlPreset } from './input.js';
+import { updateMouse } from './mouse.js';
 import { generateTown, buildTown, townArrival, makeTownPortal, themeTownPortal, useFountain, fountainUsed, animateTown, openAltar, openNpc, handleAltarInput } from './town.js';
 import { rollModifiers, populateModifiers, applyModifierEnv, updateModifiers, modSummary, modDescriptions, setModifiers } from './modifiers.js';
 import { applyCameraFeel, updateSplats, PREFS, cycleShakePref } from './juice.js';
@@ -105,6 +106,7 @@ function init() {
     pauseSel.i = i; renderPause();
     if (i === 1 || i === 2) { const k = i === 1 ? 'music' : 'sfx'; const r = el.getBoundingClientRect(); setVol(k, VOL[k] + (ev.clientX > r.left + r.width / 2 ? 0.1 : -0.1)); renderVolumes(); }
     else if (i === 4) { const r = el.getBoundingClientRect(); stepMapOpacity(ev.clientX > r.left + r.width / 2 ? 1 : -1); renderVolumes(); }
+    else if (i === 5) { const r = el.getBoundingClientRect(); cycleControlPreset(ev.clientX > r.left + r.width / 2 ? 1 : -1); renderVolumes(); }
     else pauseConfirm();
   }));
   $('soundHint').addEventListener('click', () => unlockAudio());
@@ -258,7 +260,7 @@ function beginTrial(t) {
   scene.add(p.model.group);
   applyKit(p, t.ch);
   G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
-  clearRecap(); resetMassacre(); G.run = { kills: 0, startTime: performance.now(), dust: 0 };
+  clearRecap(); resetMassacre(); G.run = { uberFree: true, kills: 0, startTime: performance.now(), dust: 0 };
   G.deepest = t.depth; G.fountainUsed = new Set(); G.depths = {};
   heroHud(p);
   loadLevel(t.depth, t.seed);
@@ -487,11 +489,12 @@ function townInteract() {
   const pr = $('prompt');
   if (near) {
     const label = near.id === 'fountain' && fountainUsed() ? 'The fountain lies still' : near.label;
-    const html = `${glyph('confirm')} ${label}`;
+    const html = `${glyph('interact')} ${label}`;
     if (pr.dataset.k !== html) { pr.innerHTML = html; pr.dataset.k = html; }
     pr.classList.add('show');
   } else pr.classList.remove('show');
-  if (!near || !In.pressed.attack) return false;
+  // every key that says "use" talks: pad A, F, Enter, J, the attack button, a click on the NPC (mouse.js), ADR 0072
+  if (!near || !(In.pressed.attack || In.pressed.interact)) return false;
   if (near.id === 'fountain') useFountain();
   else { pr.classList.remove('show'); if (near.npc) openNpc(near.npc); else openAltar(near.id); }
   return true;
@@ -744,6 +747,7 @@ function loop(now) {
   updateAudio(dt);
   if (In.pressed.volUp || In.pressed.volDown) { const v = setVol('music', VOL.music + (In.pressed.volUp ? 0.1 : -0.1)); toast(`Music ${Math.round(v * 100)}%`); renderVolumes(); }
   if (In.pressed.mute) { toast(toggleMute() ? 'Sound off' : 'Sound on'); renderMute(); }
+  if (In.pressed.controls) { cycleControlPreset(1); toast(`Controls: ${CONTROL_NAMES[CONTROLS.preset]}`); renderVolumes(); }
   $('soundHint').classList.toggle('show', !AudioState.unlocked && !AudioState.muted && G.mode !== 'loading');
 
   switch (G.mode) {
@@ -768,6 +772,7 @@ function loop(now) {
       if (In.nav.down) { pauseStep(1); disarmAbandon(); renderPause(); sfx('menu'); }
       if ((In.nav.left || In.nav.right) && pauseSel.i === 3) { cycleShakePref(); renderVolumes(); sfx('menu'); }
       if ((In.nav.left || In.nav.right) && pauseSel.i === 4) { stepMapOpacity(In.nav.right ? 1 : -1); renderVolumes(); sfx('menu'); }
+      if ((In.nav.left || In.nav.right) && pauseSel.i === 5) { cycleControlPreset(In.nav.right ? 1 : -1); renderVolumes(); sfx('menu'); }
       if ((In.nav.left || In.nav.right) && (pauseSel.i === 1 || pauseSel.i === 2)) {
         const k = pauseSel.i === 1 ? 'music' : 'sfx';
         setVol(k, VOL[k] + (In.nav.right ? 0.1 : -0.1)); renderVolumes(); sfx('menu');
@@ -815,26 +820,29 @@ function renderVolumes() {
   $('volSfx').innerHTML = `Effects ◀ ${bar(VOL.sfx)} ▶`;
   $('optShake').textContent = `Screen shake ◀ ${PREFS.shake >= 1 ? 'Full' : PREFS.shake > 0 ? 'Half' : 'Off'} ▶`;
   $('optMap').innerHTML = `Map opacity ◀ ${bar(MAP_PREFS.opacity)} ▶`;
+  $('optControls').textContent = `Controls ◀ ${CONTROL_NAMES[CONTROLS.preset]} ▶`;
 }
 // Map opacity row (full-screen map, ADR 0064): one step left or right
 function stepMapOpacity(d) { setMapOpacity(MAP_PREFS.opacity + d * BIGMAP.opacity.step); }
-// row 6 (debug menu) exists only in dev mode (dev.js, ADR 0041); the cursor steps over it otherwise
-function pauseStep(d) { do pauseSel.i = (pauseSel.i + d + 9) % 9; while (pauseSel.i === 6 && !DEV); }
-function disarmAbandon() { const el = document.querySelectorAll('#pause .opt')[8]; if (el?.dataset.armed && !G.trial) { delete el.dataset.armed; el.textContent = 'Abandon run'; } }
+// row 7 (debug menu) exists only in dev mode (dev.js, ADR 0041); the cursor steps over it otherwise
+// rows: 0 Resume, 1 Music, 2 Effects, 3 Screen shake, 4 Map opacity, 5 Controls (ADR 0072), 6 Compendium, 7 Debug, 8 Save and quit, 9 Abandon
+function pauseStep(d) { do pauseSel.i = (pauseSel.i + d + 10) % 10; while (pauseSel.i === 7 && !DEV); }
+function disarmAbandon() { const el = document.querySelectorAll('#pause .opt')[9]; if (el?.dataset.armed && !G.trial) { delete el.dataset.armed; el.textContent = 'Abandon run'; } }
 function pauseConfirm() {
-  // in a Depth Trial there is no run to save or abandon: row 7 opens the trial's settings, row 8 leaves the trial
-  if (G.trial && pauseSel.i === 7) { show('pause', false); trialPanel(); sfx('confirm'); return; }
-  if (G.trial && pauseSel.i === 8) { show('pause', false); trialStop(); teardownRun(); openTitle(); return; }
-  if (pauseSel.i !== 8) disarmAbandon();
+  // in a Depth Trial there is no run to save or abandon: row 8 opens the trial's settings, row 9 leaves the trial
+  if (G.trial && pauseSel.i === 8) { show('pause', false); trialPanel(); sfx('confirm'); return; }
+  if (G.trial && pauseSel.i === 9) { show('pause', false); trialStop(); teardownRun(); openTitle(); return; }
+  if (pauseSel.i !== 9) disarmAbandon();
   if (pauseSel.i === 0) { G.mode = 'play'; show('pause', false); }
   else if (pauseSel.i === 3) { cycleShakePref(); renderVolumes(); }
   else if (pauseSel.i === 4) { stepMapOpacity(MAP_PREFS.opacity >= BIGMAP.opacity.max - 1e-6 ? -99 : 1); renderVolumes(); }
-  else if (pauseSel.i === 5) { show('pause', false); openCompendium('pause'); return; }
-  else if (pauseSel.i === 6) { show('pause', false); openDebug(); return; }
-  else if (pauseSel.i === 7) { show('pause', false); quitToTitle(); }
-  else if (pauseSel.i === 8) {
+  else if (pauseSel.i === 5) { cycleControlPreset(1); renderVolumes(); }
+  else if (pauseSel.i === 6) { show('pause', false); openCompendium('pause'); return; }
+  else if (pauseSel.i === 7) { show('pause', false); openDebug(); return; }
+  else if (pauseSel.i === 8) { show('pause', false); quitToTitle(); }
+  else if (pauseSel.i === 9) {
     // abandoning ends the run for good: ask once more
-    const el = document.querySelectorAll('#pause .opt')[8];
+    const el = document.querySelectorAll('#pause .opt')[9];
     if (!el.dataset.armed) { el.dataset.armed = '1'; el.textContent = 'Abandon run? Press again: the hero is lost'; sfx('menu'); return; }
     show('pause', false); goClassSelect();
   }
@@ -845,10 +853,11 @@ function pauseConfirm() {
 function updatePlay(dt) {
   const p = G.player;
   if (In.pressed.debug) { openDebug(); return; }
-  if (In.pressed.pause) { G.mode = 'pause'; pauseSel.i = 0; renderPause(); show('pause'); sfx('menu'); return; }
+  if (In.pressed.pause) { G.mode = 'pause'; pauseSel.i = 0; renderPause(); renderVolumes(); show('pause'); sfx('menu'); return; }
   if (In.pressed.inv && !p.dead) { openInventory(); return; }
   if (In.pressed.quickUpgrade && !p.dead) quickUpgrade(); // D-pad up / U (inventory.js, ADR 0062)
   if (In.pressed.map) { toggleBigmap(); sfx('menu'); }
+  updateMouse(dt); // cursor aim, hover target, click-to-move (mouse.js, ADR 0072)
   let gdt = dt;
   if (G.hitstop > 0) { G.hitstop -= dt; gdt = dt * 0.15; }
   G.time += gdt;

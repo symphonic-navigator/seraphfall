@@ -45,20 +45,29 @@ const CHAPTERS = [
     const line = (gl, a, b, c) => `<tr><th>${g(gl)}</th><td>${a}</td><td>${b}</td><td>${c}</td></tr>`;
     return `<p>The same buttons do different things on each path.</p>
       <table class="cx-t cx-ctl">${head}
-      ${line('attack', 'Sword or axe: tap for a 3-hit combo', 'Shoot (hold to keep firing)', 'Wand bolts (hold)')}
+      ${line('attack', 'Sword or axe: a 3-hit combo, hold to keep swinging', 'Shoot (hold to keep firing)', 'Wand bolts (hold)')}
       ${line('bow', `Cleave: ${pct(cl.dmg)} damage in a wide arc, ${cl.cost} mana, ${sec(cl.cd)} cooldown`, `Multishot: ${ms.arrows} arrows at ${pct(ms.dmg)} damage${ms.cost ? `, ${ms.cost} mana` : ''}, ${sec(ms.cd)} cooldown`, `Arcane Nova: ${PLAYER.novaCost} mana, ${sec(PLAYER.novaCd)} cooldown`)}
       ${line('spell', `Hold: block. Tap (let go within ${sec(bl.tap)}): Shield Charge, ${ch.cost} mana, ${sec(ch.cd)} cooldown`, `Snare trap: ${TRAP.cost} mana, ${sec(TRAP.cd)} cooldown`, `Mythic Burst: ${PLAYER.spellCost} mana, fast recast`)}
       ${line('heal', `Heal, ${PLAYER.healCd.sword} s cooldown`, `Heal, ${PLAYER.healCd.bow} s cooldown`, `Heal, ${PLAYER.healCd.magic} s cooldown`)}
       </table>
       ${table([
         row(g('dodge'), `Dodge roll: invulnerable for ${sec(PLAYER.iframes)}, ${sec(PLAYER.dodgeCd)} cooldown (the Hunter rolls farther, see Paths).`),
-        row(g('lock'), `Target lock (hold): face the enemy you hit last (else the nearest one in front, up to ${LOCK.range} m), move freely, every attack goes to it. Flick the right stick to switch target. Breaks beyond ${LOCK.keep} m.`),
+        row(g('lock'), `Target lock (hold): face the enemy you hit last (else the nearest one in front, up to ${LOCK.range} m), move freely, every attack goes to it. Flick the right stick (keyboard only: an arrow key) to switch target. Breaks beyond ${LOCK.keep} m. With a mouse: hold the middle button to pin the foe under the cursor.`),
+        row(g('interact'), 'Talk to the townsfolk, use the altars and the fountain.'),
+        row(g('map'), 'Full-screen map of the depth; the game keeps running.'),
         row(g('portal'), `Town portal: stand still for ${TOWN.portalChannel} s. Not while an alerted enemy is within ${TOWN.portalAlertRange} m; a hit cancels it.`),
         row(g('inv'), 'Inventory: gear, gems, jewelry, sockets.'),
         row(g('pause'), 'Pause menu, settings and this Compendium.'),
       ])}
       <p><b>The hero ring</b> around your hero: <b style="color:var(--hp)">life</b> on the right and <b style="color:var(--mp)">mana</b> on the left (both fill from the bottom up), <b style="color:#ffd860">experience</b> below and the <b>bag</b> above (${PLAYER.bagSize} places for gear; gems go to the pouch, which has no limit). Loot close to you glides to you on its own, unless the bag is full. The bag arc turns <b style="color:#ffd24a">yellow</b> at ${RING.bagWarn} items and <b style="color:#ff3b30">red</b> when the bag is full; below ${pct(RING.lowHp)} life the life arc pulses red. Short buffs (Riposte, Momentum, Fury) show as bars under the ring that shrink as they run out. Exact numbers stay in the top-left corner.</p>
-      <p class="cx-note">Without the lock, attacks go where the right stick points, else a light aim assist picks the nearest enemy in the direction you move. Keyboard: , and . change music volume, M mutes all sound (also the speaker button on the title screen)${DEV ? ', F3 shows the frame rate' : ''}.</p>`;
+      <p class="cx-note">Without the lock, attacks go where the right stick points, else a light aim assist picks the nearest enemy in the direction you move. On the pad, RT fires the same skill as X.</p>
+      <p><b>Keyboard and mouse</b> follow Diablo. Three presets, switched in the pause menu (Controls) or with F9:</p>
+      ${table([
+        row('WASD + mouse', 'WASD moves, the hero aims at the cursor. Left click: primary attack, right click: the X skill, 1: the Y skill, Q: heal, Space: dodge (toward the cursor when you stand), T: town portal.'),
+        row('Click to move', 'Like Diablo: left click on the floor walks there, hold to follow the cursor; left click on a foe attacks it (the Blade walks into reach first); Shift + left click attacks in place; a click on a townsperson walks over and talks. WASD moves too.'),
+        row('Keyboard only', 'No mouse: WASD moves, the arrow keys aim, J / K / L are the three skills, F holds the target lock.'),
+      ])}
+      <p class="cx-note">In every preset: Tab or M map, I or C inventory, U quick upgrade, F talk, Esc pause. Attacks go to the foe under the cursor (white ring). In the inventory a right click equips, X or Delete drops. , and . change music volume, Ctrl + M mutes all sound (also the speaker button on the title screen)${DEV ? ', F3 shows the frame rate' : ''}.</p>`;
   } },
 
   { id: 'paths', title: 'Paths & heroes', html() {

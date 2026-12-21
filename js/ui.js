@@ -4,7 +4,7 @@ import { G } from './state.js';
 import { DEV } from './dev.js';
 import { RELEASED_PATHS, HEROES, HERO_ORDER, heroName, GEMS, PATHS, SCHOOL_NAME, PLAYER, GEM_TIERS, RUN, MAX_LEVEL, MAX_CHAR_LEVEL, TRAP, TOWN, gearCount } from './data.js';
 import { computeStats, spellDamage, weaponDamage, xpProgress } from './entities.js';
-import { In } from './input.js';
+import { In, CONTROLS, CONTROL_NAMES } from './input.js';
 import { sfx } from './audio.js';
 import { W, H, T } from './dungeon.js';
 import { countsAsElite } from './elites.js';
@@ -329,25 +329,31 @@ export function updateHud() {
 }
 export function setLevelLabel(text) { $('lvl').textContent = text; }
 
+// glyph sets: the pad, keyboard + mouse (presets 'wasd' and 'click') and keyboard only ('keys'), ADR 0072
 const GLYPHS = {
-  pad: { attack: 'A', bow: 'X', spell: 'Y', heal: 'LB', portal: 'RB', dodge: 'B', lock: 'LT', inv: 'View', pause: 'Menu', confirm: 'A', discard: 'X', back: 'B', tabL: 'LB', tabR: 'RB', nav: '✚', lockItem: 'Y', givePet: 'RT', upgradeAll: '▲', quickUpgrade: '▲', pageL: '◀', pageR: '▶', map: '▼' },
-  kb: { attack: 'J', bow: 'K', spell: 'L', heal: 'H', portal: 'T', dodge: 'Space', lock: 'F', inv: 'I', pause: 'Esc', confirm: 'Enter', discard: 'X', back: 'Esc', tabL: 'Q', tabR: 'E', nav: 'Arrows', lockItem: 'R', givePet: 'G', upgradeAll: 'U', quickUpgrade: 'U', pageL: '←', pageR: '→', map: 'N' },
+  pad: { attack: 'A', bow: 'X', spell: 'Y', heal: 'LB', portal: 'RB', dodge: 'B', lock: 'LT', inv: 'View', pause: 'Menu', confirm: 'A', discard: 'X', back: 'B', tabL: 'LB', tabR: 'RB', nav: '✚', lockItem: 'Y', givePet: 'RT', upgradeAll: '▲', quickUpgrade: '▲', pageL: '◀', pageR: '▶', map: '▼', interact: 'A' },
+  kb: { attack: 'LMB', bow: 'RMB', spell: '1', heal: 'Q', portal: 'T', dodge: 'Space', lock: 'MMB', inv: 'I', pause: 'Esc', confirm: 'Enter', discard: 'X', back: 'Esc', tabL: 'Q', tabR: 'E', nav: 'Arrows', lockItem: 'R', givePet: 'G', upgradeAll: 'U', quickUpgrade: 'U', pageL: '←', pageR: '→', map: 'Tab', interact: 'F' },
+  keys: { attack: 'J', bow: 'K', spell: 'L', heal: 'Q', portal: 'T', dodge: 'Space', lock: 'F', inv: 'I', pause: 'Esc', confirm: 'Enter', discard: 'X', back: 'Esc', tabL: 'Q', tabR: 'E', nav: 'Arrows', lockItem: 'R', givePet: 'G', upgradeAll: 'U', quickUpgrade: 'U', pageL: '←', pageR: '→', map: 'Tab', interact: 'J' },
 };
 let lastDev = null;
-const GMAP = { confirm: 'attack', discard: 'bow', back: 'dodge', tabL: 'heal', tabR: 'heal', nav: 'heal', portal: 'heal', lock: 'heal', lockItem: 'spell', givePet: 'heal', upgradeAll: 'heal', quickUpgrade: 'heal', pageL: 'heal', pageR: 'heal', map: 'heal' };
+const GMAP = { confirm: 'attack', discard: 'bow', back: 'dodge', tabL: 'heal', tabR: 'heal', nav: 'heal', portal: 'heal', lock: 'heal', lockItem: 'spell', givePet: 'heal', upgradeAll: 'heal', quickUpgrade: 'heal', pageL: 'heal', pageR: 'heal', map: 'heal', interact: 'attack' };
+const glyphSet = () => In.lastDevice === 'pad' ? 'pad' : CONTROLS.preset === 'keys' ? 'keys' : 'kb';
 export function glyph(name) {
-  const dev = In.lastDevice === 'pad' ? 'pad' : 'kb';
+  const dev = glyphSet();
   return `<span data-glyph="${name}" class="glyph g-${dev === 'pad' ? (GMAP[name] || name) : 'kb'}">${GLYPHS[dev][name]}</span>`;
 }
 let renderInventoryLazy = () => {};
 export function setInventoryRenderer(fn) { renderInventoryLazy = fn; }
 export function updateGlyphs() {
-  if (In.lastDevice === lastDev) return;
-  lastDev = In.lastDevice;
+  const set = glyphSet(), key = `${set}:${In.glyphRev}`;
+  if (key === lastDev) return;
+  lastDev = key;
   if (G.mode === 'inv') renderInventoryLazy();
-  const g = GLYPHS[lastDev];
-  document.querySelectorAll('[data-glyph]').forEach((el) => { el.textContent = g[el.dataset.glyph]; el.className = 'glyph g-' + (lastDev === 'pad' ? (GMAP[el.dataset.glyph] || el.dataset.glyph) : 'kb'); });
-  document.body.dataset.device = lastDev;
+  const g = GLYPHS[set];
+  document.querySelectorAll('[data-glyph]').forEach((el) => { el.textContent = g[el.dataset.glyph]; el.className = 'glyph g-' + (set === 'pad' ? (GMAP[el.dataset.glyph] || el.dataset.glyph) : 'kb'); });
+  document.body.dataset.device = set === 'pad' ? 'pad' : 'kb';
+  document.body.dataset.controls = set === 'pad' ? 'pad' : CONTROLS.preset;
+  document.querySelectorAll('.ctlName').forEach((el) => { el.textContent = CONTROL_NAMES[CONTROLS.preset]; });
 }
 
 // ---------------------------------------------------------------- minimap

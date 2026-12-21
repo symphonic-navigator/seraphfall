@@ -984,6 +984,7 @@ addEventListener('click', (ev) => {
   if (hint && /Lock|Unlock/.test(hint.textContent)) { lockFocused(); return; }
   if (hint && / to town/.test(hint.textContent)) { givePetAction(); return; }
   if (hint && /Upgrade all/.test(hint.textContent)) { upgradeAllAction(); return; }
+  if (hint && /Drop on floor|Take off/.test(hint.textContent)) { discardAction(); return; }
   const pg = ev.target.closest('.ppage');
   if (pg) { flipPage(0, pg.dataset.page); return; }
   const flt = ev.target.closest('.flt');
@@ -993,8 +994,12 @@ addEventListener('click', (ev) => {
   if (el.dataset.key === S.focus) confirmAction();
   else { S.focus = el.dataset.key; sfx('menu'); renderInventory(); }
 });
+// right click does the main action, like Diablo: equip, socket, show the slot's items (ADR 0072).
+// It used to drop the item on the floor; dropping is X / Delete or a click on the "Drop on floor" hint now.
 addEventListener('contextmenu', (ev) => {
   if (G.mode !== 'inv') return;
-  const el = ev.target.closest('#inv [data-key]'); if (!el) return;
-  ev.preventDefault(); if (!navigable().includes(el)) return; S.focus = el.dataset.key; discardAction();
+  ev.preventDefault();
+  const el = ev.target.closest('#inv [data-key]'); if (!el || !navigable().includes(el)) return;
+  if (S.focus !== el.dataset.key) { S.focus = el.dataset.key; renderInventory(); }
+  confirmAction();
 });
