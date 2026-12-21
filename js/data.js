@@ -225,6 +225,13 @@ export const ARCHON_LAST_WORDS = {
   judgement: 'The symmetry broken... mis... under... stood.',
 };
 export const archonLastWords = (tierId) => ARCHON_LAST_WORDS[tierId] ?? ARCHON_LAST_WORDS.default;
+// The level-up choice waits until the fight is over (ADR 0073): it opens only after the hero has been
+// out of combat for `calm` seconds. In combat = an alerted foe within `range` m, the Archon fight,
+// or the hero was hit less than `calm` seconds ago.
+export const LEVELUP = {
+  calm: 1.5,   // seconds of quiet before the choice opens
+  range: 16,   // alerted foes this close count as a fight (same as the portal's alert range)
+};
 // One small choice per level-up. Blade gets armor where the others get mana.
 export const LEVEL_CHOICES = {
   sword: [

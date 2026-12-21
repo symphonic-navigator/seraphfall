@@ -5,7 +5,7 @@ import { G } from './state.js';
 import { openCompendium, handleCompendiumInput, initCompendium } from './compendium.js';
 import { animateBleed } from './bleed.js';
 import { initBackdrop, resizeBackdrop, updateBackdrop, forceShadow } from './backdrop.js';
-import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN, LEVEL_CHOICES, makeWeapon, makeArmor, makeJewel, makeGem, makeLegendaryGem, bagAdd, DIFFICULTIES, RUN, unlockedTier, unlockTier, lootLevel, HERO_ORDER, heroName, LOOT_CAP } from './data.js';
+import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN, LEVEL_CHOICES, LEVELUP, makeWeapon, makeArmor, makeJewel, makeGem, makeLegendaryGem, bagAdd, DIFFICULTIES, RUN, unlockedTier, unlockTier, lootLevel, HERO_ORDER, heroName, LOOT_CAP } from './data.js';
 import { STAIRS } from './stairs.js';
 import { generate, buildLevel, computeFlow, roomAt, W, H, makeCrate, makeBarrel } from './dungeon.js';
 import { forgetSurface, tickTextures } from './textures.js';
@@ -835,8 +835,9 @@ function updatePlay(dt) {
   // stairs up and down
   const map = G.map;
   updateStairs(gdt);
-  // pending level-up: pause for the choice
-  if (p.levelUps > 0 && !p.dead && G.mode === 'play') { openLevelUp(); return; }
+  // pending level-up: pause for the choice, but only once the fight is over (ADR 0073)
+  updateCombatCalm(gdt);
+  if (p.levelUps > 0 && !p.dead && G.mode === 'play' && G.calmT >= LEVELUP.calm) { openLevelUp(); return; }
   // death / victory
   if (p.dead && p.deadT > 1.6) {
     G.mode = 'dead'; renderRecap('deadRecap'); renderRunStats('deadStats'); show('dead'); $('hud').classList.remove('show');
@@ -893,6 +894,21 @@ function updateVisuals(dt) {
 }
 
 // ---------------------------------------------------------------- level-up choice
+// Is the hero in a fight? An alerted foe close by, the Archon fight, or a hit taken just now.
+function inCombat() {
+  const p = G.player;
+  if (G.map?.isTown) return false;
+  if (G.bossActive) return true;
+  if (p.lastHurtT != null && G.time - p.lastHurtT < LEVELUP.calm) return true;
+  const r = LEVELUP.range;
+  return G.enemies.some((e) => e.active && !e.dead && Math.abs(e.pos.x - p.pos.x) < r && Math.abs(e.pos.z - p.pos.z) < r
+    && Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < r);
+}
+// G.calmT = seconds since the last moment of combat; G.inCombat for the level-up toast
+function updateCombatCalm(dt) {
+  G.inCombat = inCombat();
+  G.calmT = G.inCombat ? 0 : (G.calmT ?? 0) + dt;
+}
 const lvlSel = { i: 0 };
 function renderLevelUp() {
   const p = G.player, ch = LEVEL_CHOICES[p.path];

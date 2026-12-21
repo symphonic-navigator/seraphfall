@@ -9,7 +9,7 @@ import { sfx } from './audio.js';
 import { DEV } from './dev.js';
 import { LAVA } from './lava.js';
 import {
-  PATHS, HEROES, PLAYER, TRAP, LEVEL_CHOICES, XP_TABLE, MAX_CHAR_LEVEL, THOROUGH, GEMS, GEM_TIERS, GEM_NUMERALS,
+  PATHS, HEROES, PLAYER, TRAP, LEVEL_CHOICES, LEVELUP, XP_TABLE, MAX_CHAR_LEVEL, THOROUGH, GEMS, GEM_TIERS, GEM_NUMERALS,
   LEGENDARY, WEAPONS, SLOT_KINDS, TOWN, DIFFICULTIES, LUCK, BIOMES, SKINS, SKIN_TUNE, ENEMIES, THREAT_SHIFT, MAX_LEVEL, dropTierFor,
   dustValue, unlockedTier, RUN, GEM_SPEC,
 } from './data.js';
@@ -108,7 +108,7 @@ const CHAPTERS = [
   { id: 'levels', title: 'Levels & thoroughness', html() {
     const p = run();
     const rows = XP_TABLE.slice(1).map((xp, i) => row(`Level ${i + 2}`, `${xp.toLocaleString('en')} XP${i + 2 === MAX_CHAR_LEVEL ? ' (needs thoroughness)' : ''}`));
-    return `<p>Every hero starts at level 1 and can reach level ${MAX_CHAR_LEVEL}. The levels stretch over three runs with the same hero: levels 2 to 5 on Normal, 6 and 7 on Nightmare, ${MAX_CHAR_LEVEL} on Judgement. Each level-up pauses the game for one choice: more life, more path damage, or your path's capacity (Blade: armor, Hunter: Fleetfoot, Mystic: mana). See Paths for the exact numbers.</p>
+    return `<p>Every hero starts at level 1 and can reach level ${MAX_CHAR_LEVEL}. The levels stretch over three runs with the same hero: levels 2 to 5 on Normal, 6 and 7 on Nightmare, ${MAX_CHAR_LEVEL} on Judgement. Each level-up pauses the game for one choice once the fight is over (no alerted foe within ${LEVELUP.range} m and no hit taken for ${LEVELUP.calm} s): more life, more path damage, or your path's capacity (Blade: armor, Hunter: Fleetfoot, Mystic: mana). See Paths for the exact numbers.</p>
       ${table(rows)}
       <p>Kills on deeper depths are worth more XP. Keybearers give ${ELITES.keybearer.xpMul}x, named elites ${ELITES.xpMul}x, crowned guardians 2x.</p>
       <h4>Thoroughness</h4>
