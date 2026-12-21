@@ -1,6 +1,6 @@
 # 0074: Smart loot as one knob per item family
 
-Date: 2026-12-21. Status: accepted (Chris asked for it on a voice call; strength awaiting his pick).
+Date: 2026-12-21. Status: accepted (Chris asked for it on a voice call; on 2026-12-21 he chose to keep the existing strength).
 
 ## Context
 
@@ -28,4 +28,4 @@ released (ADR 0057) every off-class weapon or ring is altar fodder.
 ## Consequences
 
 - Tuning smart loot is a single edit; `tools/regress/smart-loot.mjs` checks the weights against 200 000 rolls per path.
-- Chris' "+25 %" is SMART_LOOT 1.25 / 1.25 should he want it literally.
+- Chris kept the old strength once he saw the numbers; a literal "+25 %" would be SMART_LOOT 1.25 / 1.25.
