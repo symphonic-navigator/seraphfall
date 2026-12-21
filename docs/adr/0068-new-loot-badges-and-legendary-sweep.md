@@ -31,9 +31,13 @@ up. His rule for the whole game applies: never withhold information from the pla
   arrived since the Gems tab was last looked at (it used to count gem upgrades), and a gold "★+N" beside it the new
   legendaries; both reset once the Gems tab is open. The glowing Gems tab and the "N gem upgrades" hint still
   count gem upgrades (ADR 0061).
-- **What a pair does**: a Legendary pyramid field of a pair the hero owns (in the pouch or socketed) lists its
-  effects per socket kind without numbers ("Bow, Quiver: raises weapon damage and life steal"), stats the path
-  never uses greyed out; the tier strip below keeps the numbers.
+- **Tier tables** (Chris, same day; first a no-numbers summary on pair fields, then this for colours and pairs alike):
+  the hero remembers every gem kind and tier ever held, in the pouch or a socket (`p.seen.ever`). A colour's row
+  head and a legendary pair's pyramid field show a table: one row per socket kind the hero has and stat, one column
+  per tier seen, even if none is in the pouch now. Stats the path never uses are greyed out.
+- **Room** (Chris' screenshots, same day): with jewellery sockets the per-socket comparison under the pouch was cut
+  off. In the pouch the bag column moves up beside the filter tabs when the header has room (measured, so a narrow
+  window keeps the old layout) and the cells shrink from 50 to 44 px: about 140 px more for the detail panel.
 
 ## Consequences
 

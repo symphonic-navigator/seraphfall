@@ -65,3 +65,16 @@ export function markGems(p, view) { seen(p, null)[view] = gemCounts(p.bag, view 
 // for the save (js/save.js): plain data only
 export const seenForSave = (p) => (p.seen ? JSON.parse(JSON.stringify(p.seen)) : undefined);
 export const seenFromSave = (v) => (v && typeof v === 'object' ? v : { legacy: true });
+
+// Every gem kind and tier the hero has ever held (bag or socket), as 'ruby:2' / 'emerald+ruby:3' (Chris, 2026-12-21):
+// a colour's row head and a legendary pair's field show a table of what each of those tiers gives, even when the
+// pouch holds none of them now.
+export function noteEverSeen(p) {
+  const s = seen(p, null), ever = new Set(Array.isArray(s.ever) ? s.ever : []), n0 = ever.size;
+  const add = (g) => { if (g && g.kind === 'gem') ever.add(gemStackKey(g)); };
+  for (const it of p.bag) add(it);
+  for (const it of Object.values(p.eq || {})) for (const g of it?.gems || []) add(g);
+  if (!Array.isArray(s.ever) || ever.size !== n0) s.ever = [...ever];
+}
+// the tiers of one gem kind ('ruby' or 'emerald+ruby') the hero has seen, lowest first
+export const everTiers = (p, kind) => (p.seen?.ever || []).filter((k) => k.slice(0, k.lastIndexOf(':')) === kind).map((k) => +k.slice(k.lastIndexOf(':') + 1)).sort((a, b) => a - b);

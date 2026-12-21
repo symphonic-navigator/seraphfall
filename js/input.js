@@ -65,13 +65,19 @@ export const In = {
   held: {}, pressed: {},
   nav: { up: false, down: false, left: false, right: false },
   lastDevice: 'kb', padConnected: false, anyPressed: false,
-  glyphRev: 0, // bumps when the control preset changes, so the glyphs redraw
+  glyphRev: 0, // bumps when the control preset or the pad family changes, so the glyphs redraw
+  padType: 'xbox', // 'ps' once a DualSense / DualShock is used: PlayStation glyphs (ADR 0079)
   shift: false, // Shift held: attack in place (click-to-move preset)
 };
 
 const BTN = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, back: 8, start: 9, up: 12, down: 13, left: 14, right: 15 };
 let prevPad = {};
 const navRepeat = { dir: null, t: 0 };
+
+// Sony pads by name or USB vendor id 054c (Chrome: "DualSense Wireless Controller (... Vendor: 054c ...)",
+// Firefox: "054c-0ce6-Wireless Controller"). Everything else shows the Xbox glyphs.
+export const isPlayStationPad = (id = '') => /054c|dualsense|dualshock|playstation|ps[345] controller/i.test(id);
+function setPadType(t) { if (In.padType !== t) { In.padType = t; In.glyphRev++; } }
 
 function dz(v, d = 0.22) { return Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d); }
 
@@ -86,10 +92,14 @@ export function poll(dt) {
   const padHeld = {};
   let mx = 0, my = 0, ax = 0, ay = 0;
   for (const pad of pads) {
+    let used = false;
     for (const [k, i] of Object.entries(BTN)) {
       const b = pad.buttons[i];
-      if (b && (b.pressed || b.value > 0.5)) padHeld[k] = true;
+      if (b && (b.pressed || b.value > 0.5)) { padHeld[k] = true; used = true; }
     }
+    if (!used) used = Math.hypot(dz(pad.axes[0] || 0), dz(pad.axes[1] || 0)) > 0.3;
+    // the glyphs follow the pad in use: the last one touched decides Xbox or PlayStation
+    if (used || pads.length === 1) setPadType(isPlayStationPad(pad.id) ? 'ps' : 'xbox');
   }
   for (const pad of stickPads) {
     const lx = dz(pad.axes[0] || 0), ly = dz(pad.axes[1] || 0);

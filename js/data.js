@@ -231,6 +231,13 @@ export const archonLastWords = (tierId) => ARCHON_LAST_WORDS[tierId] ?? ARCHON_L
 export const archonLastWordsVoice = (tierId) => (tierId === 'judgement' ? 'lastWordsJudgement' : 'lastWords');
 // seconds after its death until the Archon dissolves into gold; on Judgement it holds until the whisper ends
 export const ARCHON_FADE = { normal: 3, apotheosis: 7.4 };
+// The level-up choice waits until the fight is over (ADR 0075): it opens only after the hero has been
+// out of combat for `calm` seconds. In combat = an alerted foe within `range` m, the Archon fight,
+// or the hero was hit less than `calm` seconds ago.
+export const LEVELUP = {
+  calm: 1.5,   // seconds of quiet before the choice opens
+  range: 16,   // alerted foes this close count as a fight (same as the portal's alert range)
+};
 // One small choice per level-up. Blade gets armor where the others get mana.
 export const LEVEL_CHOICES = {
   sword: [
@@ -255,7 +262,7 @@ export const PATHS = {
   sword: { name: 'Blade', title: 'The Blade', color: 0xc8323c, css: '#e2475a',
     perks: ['+30% sword and axe damage, +20% attack speed, +30 max life', 'Shield: Cleave sweeps a wide arc, Shield Charge stuns', 'Resonance: 3rd combo hit unleashes a shockwave'] },
   bow: { name: 'Hunter', title: 'The Hunter', color: 0x2f8a4a, css: '#46c06a',
-    perks: ['+30% bow and crossbow damage', '+25% attack speed, arrows pierce, +20 max life, 50% longer dodge roll', 'Resonance: triple shot'] },
+    perks: ['+30% bow and crossbow damage', '+25% attack speed, arrows pierce, +20 max life, 50% longer dodge roll', 'Resonance: 25% triple shot; arrows pierce, chain or detonate (one more effect per difficulty)'] },
   magic: { name: 'Mystic', title: 'The Mystic', color: 0x3a6ad8, css: '#5b8cff',
     perks: ['+30% mythic spell damage', '+40 max mana, faster mana regen', 'Resonance: bursts split into 3 more'] },
 };
@@ -307,7 +314,33 @@ export const GEM_STATS = {
   slsteal:   { label: 'spell life steal', unit: '%', d: 1, plain: true },
   manaRegen: { label: 'mana per second', unit: '', d: 1 },
   area:      { label: 'spell area', unit: '%', d: 1 },
+  // jewellery ("Schmuck", ADR 0077): full against normal foes, JEWEL.eliteShare against the tough ones
+  jDmg:      { label: 'damage', unit: '%', d: 1 },
+  jPass:     { label: 'chance a hit carries on to one more foe', unit: '%', d: 1 },
+  jLifeKill: { label: 'life per kill', unit: '', d: 1 },
+  jWind:     { label: 'chance on kill to restore 5% life', unit: '%', d: 1 },
+  jRush:     { label: 'move speed for 2 s after a kill', unit: '%', d: 1 },
+  jRoll:     { label: 'chance on kill to reset the dodge roll', unit: '%', d: 1 },
+  jCritDmg:  { label: 'critical hit damage', unit: '%', d: 1 },
+  jCritChance: { label: 'critical hit chance', unit: '%', d: 1 },
+  jCdKill:   { label: 's off running skill cooldowns per kill', unit: '', d: 2 },
+  jCdReset:  { label: 'chance on kill to reset the shortest skill cooldown', unit: '%', d: 1 },
 };
+// Jewellery sockets (Chris, 2026-12-21, ADR 0077): every ring and the amulet carry one socket, open only while the
+// hero is resonant (two rings and the amulet of their own path). The amulet says how much, the rings say how
+// often (as with crits: weapon = multiplier, armor = chance); the two rings add up. Everything works in full
+// against normal foes and at `eliteShare` against named elites, Uber Elites, guardians and bosses.
+export const JEWEL = { eliteShare: 1 / 3, windHeal: 0.05, rushT: 2, carryRange: 3.5,
+  // skill cooldowns the Sapphire touches (never the heal, the dodge roll or the basic attack)
+  cds: ['multiCd', 'trapCd', 'cleaveCd', 'chargeCd', 'novaCd', 'spellCd'] };
+// the socket kind of a jewellery slot
+export const jewelSockKind = (slot) => (slot === 'amulet' ? 'am' : 'rg');
+export const JEWEL_SLOTS = ['amulet', 'ring1', 'ring2'];
+// old saves and old drops: give every ring and amulet its one socket
+export function ensureJewelSocket(it) {
+  if (it && (it.kind === 'ring' || it.kind === 'amulet') && !Array.isArray(it.gems)) it.gems = [null];
+  return it;
+}
 const roundTo = (v, d) => { const m = 10 ** d; return Math.round(v * m) / m; };
 const numText = (st, v) => (st.fixed ? Math.abs(v).toFixed(st.d) : String(Math.abs(roundTo(v, st.d))));
 // effect text of one stat: "+15 max life", "-6% spell mana cost", "2% life steal"
@@ -328,18 +361,18 @@ export function statDelta(id, d) {
 // roll cooldown to cd / (1 + sum), move adds to speed.
 export const GEM_SPEC = {
   ruby:     { name: 'Ruby', css: '#ff3a52', hex: 0xff3a52,
-    w: { wdmg: 10 }, a: { life: 15 }, b: { sdmg: 10 } },
+    w: { wdmg: 10 }, a: { life: 15 }, b: { sdmg: 10 }, am: { jDmg: 6 }, rg: { jPass: 4 } },
   emerald:  { name: 'Emerald', css: '#2fd67a', hex: 0x2fd67a,
-    w: { lsteal: 2 }, a: { regen: 0.6 }, b: { slsteal: 2 } },
+    w: { lsteal: 2 }, a: { regen: 0.6 }, b: { slsteal: 2 }, am: { jLifeKill: 2 }, rg: { jWind: 3 } },
   topaz:    { name: 'Topaz', css: '#ffc23a', hex: 0xffc23a,
-    w: { aspd: 8 }, a: { rollRec: 4.5, move: 3.5 }, b: { manaRegen: 1 } },
+    w: { aspd: 8 }, a: { rollRec: 4.5, move: 3.5 }, b: { manaRegen: 1 }, am: { jRush: 2 }, rg: { jRoll: 3 } },
   amethyst: { name: 'Amethyst', css: '#c35cff', hex: 0xc35cff,
-    w: { critDmg: 20 }, a: { critChance: 2 }, b: { critDmg: 20 }, s: { critDmg: 20 } },
+    w: { critDmg: 20 }, a: { critChance: 2 }, b: { critDmg: 20 }, s: { critDmg: 20 }, am: { jCritDmg: 20 }, rg: { jCritChance: 2 } },
   sapphire: { name: 'Sapphire', css: '#3a8cff', hex: 0x3a8cff,
-    w: { manaHit: 2 }, a: { mana: 15 }, b: { manaCost: 6 } },
+    w: { manaHit: 2 }, a: { mana: 15 }, b: { manaCost: 6 }, am: { jCdKill: 0.05 }, rg: { jCdReset: 1.5 } },
 };
 // socket kinds, and what one colour gives in one of them (a shield falls back to armor)
-export const GEM_KINDS = ['w', 'a', 'b', 's'];
+export const GEM_KINDS = ['w', 'a', 'b', 's', 'am', 'rg'];
 export const gemSpec = (c, k) => GEM_SPEC[c][k] ?? (k === 's' ? GEM_SPEC[c].a : {});
 // GEMS[c].stats[k](t) -> { statId: value }; GEMS[c][k](t) -> effect text
 // gem colours in pouch order (the fixed rows of the gem pouch; Chris 2026-12-20: red, green, yellow, violet, blue)
@@ -542,7 +575,7 @@ export function makeJewel(kind, il, school) {
   const power = kind === 'ring'
     ? Math.round((6 + 2.5 * il) * rand(0.85, hi))
     : Math.round((10 + 4 * il) * rand(0.85, hi));
-  return { id: nextId(), kind, il, school, power, name: `${kind === 'ring' ? 'Ring' : 'Amulet'} of ${SCHOOL_NAME[school]}` };
+  return { id: nextId(), kind, il, school, power, gems: [null], name: `${kind === 'ring' ? 'Ring' : 'Amulet'} of ${SCHOOL_NAME[school]}` };
 }
 export function makeGem(il, forceTier) {
   let t = dropTierFor(il);
@@ -564,13 +597,28 @@ export function makeLegendaryGem(il, t) {
   gm.name = legendaryName(gm);
   return gm;
 }
+// Smart loot (Chris, 2026-12-21, ADR 0078): a dropped weapon kind or ring/amulet school of your own class is
+// `own` times as likely as one of another class. Gems and armor are class-neutral and never weighted.
+// weapon 7.2 / jewel 4.7 keep the odds rollLoot had before (Hunter: 81 % own weapons, 70 % own-school jewelry).
+export const SMART_LOOT = { weapon: 7.2, jewel: 4.7 };
+const ownPick = (all, mine, w) => {
+  let r = Math.random() * all.reduce((s, k) => s + (mine.includes(k) ? w : 1), 0);
+  for (const k of all) if ((r -= mine.includes(k) ? w : 1) < 0) return k;
+  return all[all.length - 1];
+};
+// chance that a dropped weapon / ring or amulet is for `path` (the Lab and the README quote these)
+export const smartLootOdds = (path) => {
+  const kinds = Object.keys(WEAPONS), mine = [...SLOT_KINDS.main[path], ...SLOT_KINDS.off[path]];
+  const w = SMART_LOOT.weapon * mine.length, j = SMART_LOOT.jewel;
+  return { weapon: w / (w + kinds.length - mine.length), jewel: j / (j + 2) };
+};
 export function rollLoot(il, path) {
   if (LOOT_CAP.il) il = Math.min(il, LOOT_CAP.il);
   const r = Math.random();
-  const school = () => (Math.random() < 0.55 ? path : pick(['sword', 'bow', 'magic']));
+  const school = () => ownPick(['sword', 'bow', 'magic'], [path], SMART_LOOT.jewel);
   const yours = [...SLOT_KINDS.main[path], ...SLOT_KINDS.off[path]];
   if (r < 0.40) return makeGem(il);
-  if (r < 0.70) return makeWeapon(Math.random() < 0.7 ? pick(yours) : pick(Object.keys(WEAPONS)), il);
+  if (r < 0.70) return makeWeapon(ownPick(Object.keys(WEAPONS), yours, SMART_LOOT.weapon), il);
   if (r < 0.83) return makeArmor(il);
   if (r < 0.94) return makeJewel('ring', il, school());
   return makeJewel('amulet', il, school());
@@ -642,6 +690,16 @@ export const PLAYER = {
   // hero stood in it up to `grace` s before the roll, or it covers the hero during the roll; the hero must be out
   // of it by the end of the roll plus `after` s
   fury: { t: 1.2, dmg: 0.4, grace: 0.4, after: 0.2 },
+  // Resonance procs of the Hunter (ADR 0076, js/resonance.js): with a full 3/3 set every arrow rolls each unlocked
+  // effect on its own. The chance climbs from `from` to `to` with the set's strength (amulet + both rings of the
+  // path, RES_STRENGTH) and each difficulty unlocks one: Normal pierce, Nightmare chain, Judgement detonate.
+  //   pierce:   the arrow passes through every foe in its line
+  //   chain:    on its first hit the arrow arcs on to `jumps` foes within `range` m at `dmg` of its damage
+  //   detonate: on its first hit the arrow explodes: +`bonus` on the target, `splash` to foes within `radius` m
+  //   triple:   a flat `chance` that a normal shot fires two more arrows `spread` rad to the sides (any difficulty)
+  //   show:     seconds a proc stays on the hero ring (its bar), repeats within it stack (Chain ×3)
+  resonance: { triple: { chance: 0.25, spread: 0.2 }, pierce: { from: 0.05, to: 0.25 }, chain: { from: 0.05, to: 0.25, jumps: 2, dmg: 0.75, range: 5 },
+    detonate: { from: 0.05, to: 0.2, bonus: 0.6, splash: 0.6, radius: 2.5 }, show: 1.4 },
   // the Blade's shield (ADR 0020): Y raises a block at once; let go within `tap` s and it was a Shield Charge.
   // Holding blocks hits from the front (within `arc` rad of where the hero faces): `reduce` of the damage is
   // stopped for `mana` per blocked hit (no mana: the guard breaks for `breakT` s). A hit inside the first

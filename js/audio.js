@@ -276,6 +276,10 @@ export function sfx(name) {
     case 'slam': tone('sine', 90, 30, 0.5, 0.55); hiss(400, 0.5, 0.5, 0.5, 'lowpass', 0, 80); break;
     case 'pickup': tone('sine', 880, 1320, 0.12, 0.15); break;
     case 'fury': hiss(600, 1, 0.4, 0.25); tone('sawtooth', 70, 140, 0.5, 0.25); break;
+    // Resonance procs (ADR 0076): a bright lance, a crackling arc, a ringing blast (synth until Chris picks takes)
+    case 'resPierce': tone('sine', 1760, 2640, 0.18, 0.12); hiss(6000, 3, 0.12, 0.12, 'highpass'); break;
+    case 'resChain': hiss(3500, 2.5, 0.22, 0.25, 'bandpass', 0, 6000); tone('square', 1200, 600, 0.12, 0.06); tone('square', 900, 1500, 0.1, 0.05, 0.05); break;
+    case 'resDetonate': tone('sine', 160, 40, 0.45, 0.4); hiss(900, 0.6, 0.4, 0.5, 'lowpass', 0, 150); [988, 1319].forEach((f, i) => tone('sine', f, f, 0.5, 0.06, 0.03 + i * 0.04)); break;
     case 'riposte': [1568, 2093, 3136].forEach((f, i) => tone('sine', f, f, 0.6, 0.09, i * 0.03)); break;
     case 'pickItem': tone('triangle', 520, 700, 0.1, 0.14); break;
     case 'pickValuable': [784, 1175, 1568].forEach((f, i) => tone('sine', f, f, 0.35, 0.1, i * 0.05)); break;
