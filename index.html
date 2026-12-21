@@ -227,6 +227,17 @@ body[data-pad=ps] .g-attack{color:#7aa8ff}body[data-pad=ps] .g-dodge{color:#ff6a
 #dust{font-weight:800;font-size:14px;color:#e8d0ff;text-shadow:0 0 8px #c35cff,0 1px 2px #000}
 #prompt{position:absolute;left:50%;bottom:104px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);padding:7px 16px;border-radius:20px;font-weight:800;display:none;white-space:nowrap}
 #prompt.show{display:block}
+/* waypoint pillar travel list (js/waypoints.js, ADR 0084) */
+#wayp{position:absolute;left:50%;bottom:104px;transform:translateX(-50%);background:var(--panel);border:1px solid #6af0ff66;box-shadow:0 0 18px #6af0ff33;padding:8px 14px 9px;border-radius:14px;display:none;text-align:center;max-width:min(860px,92cqw);pointer-events:auto;z-index:6}
+#wayp.show{display:block}
+body.bigmap-open #wayp{bottom:142px}
+#wayp .wpt{font-family:Cinzel,serif;font-weight:800;font-size:14px;color:#bff6ff;text-shadow:0 1px 3px #000;margin-bottom:6px}
+#wayp .wpl{display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:nowrap}
+#wayp .wpc{padding:4px 10px;border-radius:16px;border:1px solid #ffffff30;background:#0008;font-weight:800;font-size:13px;cursor:pointer;color:#e6f4f6;white-space:nowrap}
+#wayp .wpc.k-elite{color:#e0c8ff}
+#wayp .wpc.sel{border-color:#6af0ff;background:#164a5acc;color:#fff;box-shadow:0 0 10px #6af0ff88}
+#wayp .wph{margin-top:6px;font-size:13px;font-weight:700;color:#cfe}
+#wayp .wpn{font-size:14px;color:#c8d0d8;max-width:520px;white-space:normal}
 #channel{position:absolute;left:50%;top:62%;transform:translateX(-50%);width:min(320px,60cqw);text-align:center;display:none}
 #channel.show{display:block}
 #channel .cn{font-family:Cinzel,serif;font-weight:800;color:#bfe0ff;text-shadow:0 2px 4px #000;margin-bottom:4px}
@@ -380,6 +391,7 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
     <div class="sk" id="skUpg"><span data-glyph="quickUpgrade" class="glyph g-heal">▲</span><b>Upgrade</b><i id="skUpgN"></i></div>
   </div>
   <div id="prompt"></div>
+  <div id="wayp"></div>
   <div id="channel"><div class="cn">Opening a town portal…</div><div class="cb"><div id="channelFill"></div></div></div>
   <div id="invHint"><span data-glyph="inv" class="glyph g-inv">View</span> Inventory <span id="bagCount">0/16</span></div>
 </div>
