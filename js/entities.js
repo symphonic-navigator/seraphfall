@@ -302,7 +302,8 @@ export function updatePlayer(dt) {
       sfx('spell');
     }
     // ---- sword / axe
-    if (!wand && !archer && In.pressed.attack && p.atkT <= 0) {
+    // held, the button keeps the combo going like the Hunter's bow and the Mystic's wand (ADR 0072)
+    if (!wand && !archer && (In.pressed.attack || In.held.attack) && p.atkT <= 0) {
       p.combo = p.comboT > 0 ? (p.combo + 1) % 3 : 0; p.cleaving = false; p.guardFresh = false;
       p.atkDur = mainSwingTime() * (p.combo === 2 ? 1.25 : 1);
       p.atkT = p.atkDur; p.comboT = p.atkDur + 0.4; p.hitDone = false;

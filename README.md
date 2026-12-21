@@ -4,7 +4,7 @@
 
 An isometric real-time action roguelike for the browser. Descend eight procedurally generated depths: a moonless forest and the root hollows beneath it, forgotten cellars, then the burning deep of hell, and finally a heaven that hell has corrupted. Cleanse it room by room and face the Fallen Archon.
 
-Built with three.js, plain ES modules and no build step. Designed gamepad-first, with a keyboard fallback.
+Built with three.js, plain ES modules and no build step. Designed gamepad-first, with full keyboard + mouse support (WASD or click to move).
 
 **Play it online:** [symphonic-navigator.github.io/seraphfall](https://symphonic-navigator.github.io/seraphfall/) (landing page; the game itself runs under [`/play/`](https://symphonic-navigator.github.io/seraphfall/play/)).
 
@@ -84,32 +84,38 @@ The public site is deployed by `.github/workflows/pages.yml` on every push to `m
 
 ## Controls
 
-| Action | Gamepad (Xbox layout) | Keyboard |
-|---|---|---|
-| Move | Left stick | WASD |
-| Aim (optional) | Right stick | Arrow keys |
-| Sword / axe (Hunter: shoot, Mystic: wand bolts; hold) | A | J |
-| Cleave (Hunter: Multishot, Mystic: Arcane Nova) | X / RT | K |
-| Block (hold) / Shield Charge (tap) (Hunter: snare trap, Mystic: Mythic Burst) | Y | L |
-| Heal | LB | H / Q |
-| Dodge | B | Space |
-| Target lock (hold) | LT | F |
-| Switch locked target | Right stick flick left / right | Arrow left / right |
-| Town portal | RB | T |
-| Inventory | View | I / Tab |
-| Pause | Menu | Esc |
-| Compendium (every rule of the game) | via Pause | via Pause |
-| Debug menu (dev mode only) | via Pause | F2 |
-| FPS counter (frame times, draw calls, shadow lights; dev mode only) | via debug menu | F3 (or `?fps`, which works for anyone) |
-| Shadows on/off (for comparing performance; dev mode only) | via debug menu | F4 |
-| Music volume | via Pause | `,` `.` |
-| Mute all sound (remembered in this browser) | speaker button on the title screen | `M` |
+| Action | Gamepad (Xbox layout) | Keyboard + mouse (default) | Keyboard only |
+|---|---|---|---|
+| Move | Left stick | WASD (or click on the floor in the "Click to move" preset) | WASD |
+| Aim | Right stick | Mouse cursor (hover a foe to target it) | Arrow keys |
+| Sword / axe (Hunter: shoot, Mystic: wand bolts; hold) | A | Left mouse button (J too) | J |
+| Cleave (Hunter: Multishot, Mystic: Arcane Nova) | X / RT | Right mouse button | K |
+| Block (hold) / Shield Charge (tap) (Hunter: snare trap, Mystic: Mythic Burst) | Y | 1 | L |
+| Heal | LB | Q | Q / H |
+| Dodge (toward the cursor with the mouse) | B | Space | Space / Shift |
+| Target lock (hold) | LT | Middle mouse button (pins the foe under the cursor) | F |
+| Switch locked target | Right stick flick left / right | Arrow left / right | Arrow left / right |
+| Attack in place (no walking) | | Shift + click | |
+| Talk / use (NPCs, fountain, altar) | A | F (Enter, or click the NPC) | J / Enter |
+| Town portal | RB | T | T |
+| Map | D-pad down | Tab / M / N | Tab / N |
+| Inventory | View | I / C | I / C |
+| Pause | Menu | Esc | Esc |
+| Switch controls preset | | F9 or Pause → Controls | F9 |
+| Compendium (every rule of the game) | via Pause | via Pause | via Pause |
+| Debug menu (dev mode only) | via Pause | F2 | F2 |
+| FPS counter (frame times, draw calls, shadow lights; dev mode only) | via debug menu | F3 (or `?fps`, which works for anyone) | F3 |
+| Shadows on/off (for comparing performance; dev mode only) | via debug menu | F4 | F4 |
+| Music volume | via Pause | `,` `.` | `,` `.` |
+| Mute all sound (remembered in this browser) | speaker button on the title screen | Ctrl + M | Ctrl + M |
+
+**Keyboard and mouse** follow Diablo IV and offer both styles that Path of Exile 2 offers (`docs/adr/0072`). Three presets, picked under *Pause → Controls* or cycled with F9 and remembered in this browser: **WASD + mouse** (default: WASD moves, the cursor aims, left click is the primary attack), **Click to move** (a left click on the floor walks there, on a foe attacks it, on an NPC talks; Shift + click attacks in place; WASD still works and cancels the walk) and **Keyboard only** (the old J / K / L layout). Hover a foe to aim at it (white ring); the middle button pins it like LT. Right click in the inventory equips, like in Diablo. The on-screen key hints follow the preset (`js/input.js`, `js/mouse.js`).
 
 The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means along the corridor.
 
 **Target lock (kiting):** hold LT to lock onto an enemy. The lock takes the enemy you hit last (within 8 s), else the nearest one in front of you; a red bracket ring and a chevron mark it. While you hold it, the hero keeps facing that enemy, the left stick moves freely (also backwards) and every attack and skill goes to it, so you can run from an elite and still shoot back. Flick the right stick left or right to switch to the next enemy on that side. If the target dies, the lock jumps to the next one. Without the lock, a light aim assist picks the nearest enemy roughly in your movement direction. Tuning lives in `LOCK` (`js/lock.js`), see `docs/adr/0007`.
 
-**Town:** walk up to the fountain or one of the three townsfolk and press A (keyboard J). At Father Aldric's altar, A marks items, X sacrifices everything marked and the first row marks everything that isn't an upgrade or locked (only the best gear upgrade per slot type counts, so a weaker second upgrade gets marked too; gems that still beat a socketed gem are all kept). In Mother Wenna's Fuse tab, A fuses three identical gems into one of the next tier.
+**Town:** walk up to the fountain or one of the three townsfolk and press A (keyboard F, or click them). At Father Aldric's altar, A marks items, X sacrifices everything marked and the first row marks everything that isn't an upgrade or locked (only the best gear upgrade per slot type counts, so a weaker second upgrade gets marked too; gems that still beat a socketed gem are all kept). In Mother Wenna's Fuse tab, A fuses three identical gems into one of the next tier.
 
 **Compendium:** *Pause → Compendium* opens a rule book with short chapters: controls per path, paths and heroes, levels and thoroughness, Resonance, gear and sockets, gems, loot and upgrade arrows, omens, elites and affixes, the dungeon, town and difficulty tiers. Up/down picks a chapter, LB/RB (Q/E) or the right stick scroll, B closes. The entries are written from the tuning tables (`PLAYER`, `TRAP`, `GEMS`, `MODIFIERS`, `AFFIXES`, `TOWN`, `DIFFICULTIES`, ...) each time the book opens, so numbers stay current; entries mark your own path, your Resonance and this depth's omens (`js/compendium.js`).
 
