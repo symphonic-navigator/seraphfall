@@ -1,4 +1,4 @@
-# 0062: Uber Elites enrage at half life and follow up every attack
+# 0074: Uber Elites enrage at half life and follow up every attack
 
 - Status: accepted (Chris, 2026-12-20)
 - Context: Depth Trials, fights #218 and #226 (depth 2, Hunter with the best gear of depth 1)
@@ -16,7 +16,7 @@ Two mechanics for Uber Elites only (keybearer and crowned guardian), chosen by C
 
 1. **Phase 2** (`ELITES.uber.enrage`): below `at` (50 %) of its life the Uber Elite enrages once: `speed` x1.3,
    attack cooldown x0.7, wind-up x0.85, its ring turns red, a toast and a roar. While enraged it repeats its
-   opener (ADR 0059 elite openers: charge lane or salvo cone) every `reopen` (6) seconds.
+   opener (ADR 0073 elite openers: charge lane or salvo cone) every `reopen` (6) seconds.
 2. **Combos** (`ELITES.uber.combo`): whenever one of its attacks or openers ends (its wind-up or gap move
    finishes), a red circle (`r` 2 m) appears under the hero and bursts after `tell` (0.5 s) for `dmg` (80 %) of its
    hit. The tell is shorter than the roll's cooldown: after rolling out of the main attack the hero has to walk

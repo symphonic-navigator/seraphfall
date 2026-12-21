@@ -28,7 +28,7 @@ export const ELITES = {
   legendary: 0.02,
   // a named elite caster's salvo on every cast: shots bolts, spread apart, each with dmg x its hit (1 shot = off)
   salvo: { shots: 1, spread: 0.22, dmg: 0.6 },
-  // The opener (Chris, 2026-12-20, ADR 0059): a named elite acts the moment it notices the hero, before the hero can
+  // The opener (Chris, 2026-12-20, ADR 0073): a named elite acts the moment it notices the hero, before the hero can
   // shoot it down. Casters (and shades) mark a red cone on the ground and then fire a salvo of `shots` bolts along it;
   // everything else marks a red lane and charges down it. `tell` seconds of warning are the window to roll out,
   // set a trap or punish it. range: farthest distance it opens from. dmg / chargeDmg: share of the elite's own hit.
@@ -388,7 +388,7 @@ export function onEliteDeath(e) {
   }
 }
 
-// ---------------------------------------------------------------- the opener (ADR 0059)
+// ---------------------------------------------------------------- the opener (ADR 0073)
 // Runs through pressure.js' move machinery (e.gap): the AI pauses, a Shield Charge or trap during the warning
 // cancels it, and the red mark counts as a red attack for Hunter Fury (rolling out of it).
 const SHOOTERS = new Set(['caster', 'shade']);

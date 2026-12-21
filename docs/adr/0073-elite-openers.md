@@ -1,4 +1,4 @@
-# ADR 0059: Named elites open with a telegraphed threat
+# ADR 0073: Named elites open with a telegraphed threat
 
 - Status: accepted
 - Date: 2026-12-20
