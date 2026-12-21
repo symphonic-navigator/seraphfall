@@ -263,6 +263,9 @@ export const HEROES = {
   witch:    { name: 'The Witch',    path: 'magic', img: 'assets/heroes/witch.jpg' },
 };
 export const HERO_ORDER = ['warrior', 'valkyrie', 'archer', 'ranger', 'mage', 'witch'];
+// The paths players can pick outside dev mode (ADR 0057). We balance the whole game against the Hunter first;
+// Blade and Mystic stay "work in progress" until they are tuned to it. Dev mode opens every path.
+export const RELEASED_PATHS = ['bow'];
 export const heroName = (p) => (p.hero && HEROES[p.hero] ? HEROES[p.hero].name.replace(/^The /, '') : PATHS[p.path].name);
 export const SCHOOL_NAME = { sword: 'the Blade', bow: 'the Hunt', magic: 'Arcana' };
 

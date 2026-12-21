@@ -50,7 +50,7 @@ import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioSt
 import { updateMassacre, endMassacre, resetMassacre } from './massacre.js';
 import {
   updateHud, updateNums, clearNums, toast, showBanner, setLevelLabel, updateGlyphs, updateMinimap,
-  openInventory, handleInventoryInput, show, classSel, renderClassSel, pauseSel, renderPause, renderRunStats,
+  openInventory, handleInventoryInput, show, classSel, renderClassSel, pathOpen, heroOpen, pauseSel, renderPause, renderRunStats,
   renderInventory, setInventoryRenderer, glyph, quickUpgrade,
 } from './ui.js';
 import { updateBigmap, toggleBigmap, BIGMAP, MAP_PREFS, setMapOpacity } from './bigmap.js';
@@ -93,7 +93,7 @@ function init() {
   addEventListener('resize', resize); resize();
   addEventListener('pointerdown', () => unlockAudio());
   addEventListener('keydown', () => unlockAudio());
-  document.querySelectorAll('.hero').forEach((el) => el.addEventListener('click', () => { if (G.mode !== 'class') return; const h = HERO_ORDER.indexOf(el.dataset.hero); if (classSel.h === h) startRun(classSel.path, classSel.hero); else { classSel.h = h; renderClassSel(); sfx('menu'); } }));
+  document.querySelectorAll('.hero').forEach((el) => el.addEventListener('click', () => { if (G.mode !== 'class') return; if (!heroOpen(el.dataset.hero)) { sfx('menu'); return; } const h = HERO_ORDER.indexOf(el.dataset.hero); if (classSel.h === h) startRun(classSel.path, classSel.hero); else { classSel.h = h; renderClassSel(); sfx('menu'); } }));
   $('dead').addEventListener('click', () => { if (G.mode === 'dead') goClassSelect(); });
   $('winChoices').addEventListener('click', (ev) => { const o = ev.target.closest('.opt'); if (G.mode === 'win' && o) { winSel.i = +o.dataset.i; winConfirm(); } });
   $('diffSel').addEventListener('click', () => { if (G.mode === 'class') cycleDiff(1); });
@@ -239,6 +239,7 @@ function ascend() {
 }
 
 function startRun(path, hero = null) {
+  if (!pathOpen(path)) return; // still in the works (ADR 0057): only dev mode starts it
   unlockAudio(); sfx('confirm');
   setDifficulty(Math.min(diffI, unlockedTier()));
   show('classSel', false);
@@ -267,6 +268,7 @@ function resumeRun(slot) {
   useSlot(slot);
   const s = loadSave();
   if (!s) return false;
+  if (!pathOpen(s.player?.path)) return false; // a run of a hero still in the works waits for dev mode (ADR 0057)
   if (G.player) teardownRun();
   for (const id of ['title', 'slots', 'classSel', 'dead', 'win']) show(id, false);
   suspendSave(true);
@@ -717,8 +719,8 @@ function loop(now) {
     case 'title': handleTitleInput(); break;
     case 'slots': handleSlotsInput(); break;
     case 'class':
-      if (In.nav.left) { classSel.h = (classSel.h + HERO_ORDER.length - 1) % HERO_ORDER.length; renderClassSel(); sfx('menu'); }
-      if (In.nav.right) { classSel.h = (classSel.h + 1) % HERO_ORDER.length; renderClassSel(); sfx('menu'); }
+      if (In.nav.left && classSel.step(-1)) { renderClassSel(); sfx('menu'); }
+      if (In.nav.right && classSel.step(1)) { renderClassSel(); sfx('menu'); }
       if (In.nav.up) cycleDiff(-1);
       if (In.nav.down) cycleDiff(1);
       if (In.pressed.confirm) startRun(classSel.path, classSel.hero);

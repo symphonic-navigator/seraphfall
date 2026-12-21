@@ -1,7 +1,8 @@
 // HUD, floating damage numbers, toasts, minimap, inventory and menu screens.
 import * as THREE from 'three';
 import { G } from './state.js';
-import { HEROES, HERO_ORDER, heroName, GEMS, PATHS, SCHOOL_NAME, PLAYER, GEM_TIERS, RUN, MAX_LEVEL, MAX_CHAR_LEVEL, TRAP, TOWN, gearCount } from './data.js';
+import { DEV } from './dev.js';
+import { RELEASED_PATHS, HEROES, HERO_ORDER, heroName, GEMS, PATHS, SCHOOL_NAME, PLAYER, GEM_TIERS, RUN, MAX_LEVEL, MAX_CHAR_LEVEL, TRAP, TOWN, gearCount } from './data.js';
 import { computeStats, spellDamage, weaponDamage, xpProgress } from './entities.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
@@ -370,11 +371,21 @@ export { openInventory, closeInventory, handleInventoryInput, onInventoryChanged
 
 // ---------------------------------------------------------------- menus
 export function show(id, on = true) { $(id).classList.toggle('show', on); }
-// h walks the six heroes; the path card of the chosen hero lights up with it
+// Can this hero (or path) be played? Outside dev mode only the released paths can (ADR 0057).
+export const pathOpen = (path) => DEV || RELEASED_PATHS.includes(path);
+export const heroOpen = (hero) => pathOpen(HEROES[hero]?.path);
+// h walks the six heroes, skipping the ones still in the works; the path card of the chosen hero lights up with it
 export const classSel = { h: 0, keys: ['sword', 'bow', 'magic'], get i() { return this.keys.indexOf(this.path); },
-  get hero() { return HERO_ORDER[this.h]; }, get path() { return HEROES[HERO_ORDER[this.h]].path; } };
+  get hero() { return HERO_ORDER[this.h]; }, get path() { return HEROES[HERO_ORDER[this.h]].path; },
+  step(dir) { const n = HERO_ORDER.length; for (let k = 1; k <= n; k++) { const h = (this.h + dir * k + n * k) % n; if (heroOpen(HERO_ORDER[h])) { this.h = h; return true; } } return false; },
+  // land on a hero that can be played (the first released one when the last pick is locked)
+  settle() { if (!heroOpen(this.hero)) { const h = HERO_ORDER.findIndex(heroOpen); this.h = Math.max(0, h); } } };
 export function renderClassSel() {
-  document.querySelectorAll('.cls').forEach((el) => el.classList.toggle('sel', el.dataset.path === classSel.path));
+  classSel.settle();
+  document.querySelectorAll('.cls').forEach((el) => {
+    el.classList.toggle('sel', el.dataset.path === classSel.path);
+    el.classList.toggle('wip', !pathOpen(el.dataset.path));
+  });
   document.querySelectorAll('.hero').forEach((el) => el.classList.toggle('sel', el.dataset.hero === classSel.hero));
 }
 export const pauseSel = { i: 0 };

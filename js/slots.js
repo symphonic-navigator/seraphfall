@@ -11,7 +11,7 @@ import { DIFFICULTIES, MAX_LEVEL, heroName, PATHS } from './data.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
 import { DEV } from './dev.js';
-import { show, fmtTime, glyph } from './ui.js';
+import { show, fmtTime, glyph, pathOpen } from './ui.js';
 import { G } from './state.js';
 
 const $ = (id) => document.getElementById(id);
@@ -61,7 +61,9 @@ function ago(t) {
 export function openTitle() {
   for (const id of ['slots', 'classSel', 'dead', 'win', 'pause', 'inv']) show(id, false);
   $('hud').classList.remove('show');
-  const last = latestSlot();
+  // Continue picks the newest run the player can resume: a hero still in the works waits for dev mode (ADR 0057)
+  const open = listSlots().filter((x) => x.s && pathOpen(x.s.player?.path)).sort((a, b) => (b.s.t || 0) - (a.s.t || 0));
+  const last = open[0]?.slot || 0;
   title.opts = [];
   if (last) {
     const x = slotSummary(listSlots()[last - 1].s);
@@ -100,10 +102,11 @@ function renderSlots() {
   $('slotList').innerHTML = slots.list.map(({ slot, s }, i) => {
     const sel = i === slots.i ? 'sel' : '';
     if (!s) return `<div class="sslot opt empty ${sel}" data-i="${i}"><span class="n">${slot}</span><div><b>Empty</b><small>Start a new hero here</small></div></div>`;
-    const x = slotSummary(s), armed = slots.arm === slot;
-    return `<div class="sslot opt ${sel} ${armed ? 'armed' : ''}" data-i="${i}" style="--c:${x.color}"><span class="n">${slot}</span>
+    const x = slotSummary(s), armed = slots.arm === slot, wip = !pathOpen(s.player?.path);
+    return `<div class="sslot opt ${sel} ${armed ? 'armed' : ''} ${wip ? 'wip' : ''}" data-i="${i}" style="--c:${x.color}"><span class="n">${slot}</span>
       <div><b>${esc(x.name)}</b> <span class="muted">${esc(x.path)} · level ${x.lvl}</span>
       <small>${x.where} · <span style="color:${x.tier.css}">${x.tier.name}</span> · ${x.time} played · ${x.ago}</small>
+      ${wip ? '<small class="wipNote">Work in progress: this path is not balanced yet. The run is kept safe until it is.</small>' : ''}
       ${armed ? `<small class="warn">Abandon this run for good? Press ${glyph('discard')} again.</small>` : ''}</div>
       <span class="del" title="Abandon this run">✕</span></div>`;
   }).join('');
@@ -112,6 +115,10 @@ function renderSlots() {
 }
 function slotConfirm() {
   const x = slots.list[slots.i]; if (!x) return;
+  if (x.s && !pathOpen(x.s.player?.path)) { // kept, not playable yet (ADR 0057)
+    slots.note = `The ${slotSummary(x.s).path} is still a work in progress. This run waits here until it is balanced.`;
+    sfx('menu'); renderSlots(); return;
+  }
   sfx('confirm'); show('slots', false);
   if (x.s) cb.resume(x.slot); else cb.fresh(x.slot);
 }
