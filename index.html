@@ -397,6 +397,8 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 .sockline{display:inline-flex;align-items:center;gap:6px}.sockline i{font:800 11px Cinzel,serif;font-style:normal;color:#fff;background:var(--c);border-radius:4px;padding:1px 5px;box-shadow:0 0 6px var(--c)}
 #stats .lvlrow{color:var(--gold2)}
 .sock.target{border-color:var(--gold);animation:pulse 1s ease-in-out infinite}
+.sock.jlock{cursor:default;opacity:.7;filter:grayscale(.85);border-style:dashed}.sock.jlock:not(.full){border-color:#ffffff40;box-shadow:none}.sock.jlock i{font-size:9px}
+.asock.jsock{bottom:auto;top:5px;left:5px;right:auto;justify-content:flex-start}.sockline.silent{opacity:.55;filter:grayscale(.7)}
 .focus.sock,.sock.focus{outline:3px solid #fff;outline-offset:3px;animation:none}
 .slot.focus .tile,.cell.focus{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold),0 0 22px #f2c04877;background:#f2c04818}
 .slot.target .tile{border-color:var(--gold);animation:pulse 1s ease-in-out infinite}

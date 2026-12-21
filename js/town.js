@@ -313,6 +313,8 @@ function switchTab(d) {
 function legendaries() {
   const out = G.player.bag.filter((it) => it.kind === 'gem' && it.gem2).map((gem) => ({ gem, sock: null }));
   for (const k of ['main', 'off', 'armor']) for (const gm of G.player.eq[k]?.gems || []) if (gm?.gem2) out.push({ gem: gm, sock: socketOf(gm) });
+  // jewellery sockets (ADR 0077) while they are open; a silent one can't be refined in place
+  for (const k of ['amulet', 'ring1', 'ring2']) for (const gm of G.player.eq[k]?.gems || []) { const sock = gm?.gem2 && socketOf(gm); if (sock) out.push({ gem: gm, sock }); }
   return out;
 }
 function rows() {
