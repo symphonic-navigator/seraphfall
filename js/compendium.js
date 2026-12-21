@@ -21,6 +21,7 @@ import { MASSACRE, streakDust } from './massacre.js';
 import { LOCK } from './lock.js';
 import { PRESSURE, PATIENCE, ESCAPE } from './pressure.js';
 import { PETS, COMPANION } from './companion.js';
+import { RES_PROCS, RES_NAMES, RES_STRENGTH, resLine } from './resonance.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -85,7 +86,7 @@ const CHAPTERS = [
         <li>Momentum: for ${sec(cx.after.t)} after the rush you deal ${pct(cx.after.dmg)} more weapon damage and take ${pct(cx.after.guard)} less damage (an amber bar under the hero ring).</li>
         <li>No bow and no Mythic Burst.</li>`,
       bow: `<li>Main hand: ${kinds(SLOT_KINDS.main.bow)}. Off hand: ${kinds(SLOT_KINDS.off.bow)}, passive: +% bow damage and two sockets whose gems work like gems in the bow.</li>
-        <li>Multishot on ${g('bow')}: a fan of ${ms.arrows} arrows at ${pct(ms.dmg)} damage each${ms.cost ? `, costs ${ms.cost} mana` : ''}, ${sec(ms.cd)} cooldown. Resonance adds two more arrows.</li>
+        <li>Multishot on ${g('bow')}: a fan of ${ms.arrows} arrows at ${pct(ms.dmg)} damage each${ms.cost ? `, costs ${ms.cost} mana` : ''}, ${sec(ms.cd)} cooldown. Each arrow rolls the Resonance procs.</li>
         <li>Snare trap on ${g('spell')}: ${TRAP.cost} mana, ${sec(TRAP.cd)} cooldown. Arms after ${sec(TRAP.arm)}, holds a foe for ${sec(TRAP.hold)}. Named elites, Uber Elites and crowned guardians break free after ${sec(TRAP.eliteHold)}, but while the jaws hold them they are exposed: every hit deals ${Math.round(TRAP.eliteBonus * 100)} % more damage (green numbers, a pulsing halo in the jaws). Ordinary foes get no bonus; the Archon is immune. When it bites, it drags every ordinary small foe within ${TRAP.pull.radius} m into its jaws and holds them ${sec(TRAP.pull.time + TRAP.pull.hold)} in all: a knot for Multishot (elites, big foes and the Archon are not pulled). Emergency switch: set it while a foe within ${TRAP.snapReach} m winds up a red attack (or tells a pounce, rush or leap) and the trap is flung under that foe and bites at once, breaking the attack; a tough foe caught like this is held, and exposed, for ${sec(TRAP.breakHold)}. At most ${TRAP.max} traps at once: setting another removes the oldest. Unsprung traps vanish after ${TRAP.life} s.</li>
         <li>Dodge roll covers ${pct(h.dodge)} of the normal distance, but the base cooldown is ${pct(h.dodgeCd - 1)} longer. No Mythic Burst.</li>
         <li>Fury: roll out of a red warning before it strikes (you can start the roll at its edge, or a moment after stepping out of it), and you are furious for ${sec(fu.t)}: ${pct(fu.dmg)} more weapon damage (a red bar under the hero ring).</li>`,
@@ -132,10 +133,13 @@ const CHAPTERS = [
     return `<p>Rings and amulets belong to a school: <b>the Blade</b>, <b>the Hunt</b> or <b>Arcana</b>. Jewelry of your own path works at full strength; jewelry of another path only at half.</p>
       <p>Wear <b>three pieces of your own path</b> (two rings and the amulet) and you are <b>resonant</b>: +25% path damage and a path effect:</p>
       ${table(Object.entries(PATHS).map(([k, P]) => row(`<span style="color:${P.css}">${P.name}</span>${youTag(p?.path === k)}`, esc(P.perks.find((x) => x.startsWith('Resonance'))?.replace(/^Resonance:\s*/, '') || ''))))}
-      <p>For the Hunter that means: <b>every normal shot becomes a triple shot</b>, and Multishot fires two extra arrows.</p>
+      <p>For the Hunter, Resonance <b>procs</b>: every normal shot has a ${pct(PLAYER.resonance.triple.chance)} chance to be a <b>triple shot</b>, on every difficulty. On top, every arrow, the Multishot fan included, rolls each unlocked effect on its own. Each difficulty unlocks one more, and earlier ones stay. The chance grows with your set's <b>strength</b>, the power of the amulet and both rings added up.</p>
+      ${table(RES_PROCS.map((k, i) => { const R = PLAYER.resonance[k]; return row(`${esc(RES_NAMES[k])} <small>(${esc(DIFFICULTIES[i]?.name || '')})</small>`,
+        `${pct(R.from)} at strength ${RES_STRENGTH[i][0]} up to ${pct(R.to)} at ${RES_STRENGTH[i][1]}. ${k === 'pierce' ? 'The arrow passes through every foe in its line.' : k === 'chain' ? `On its first hit the arrow arcs on to ${R.jumps} foes within ${R.range} m at ${pct(R.dmg)} damage.` : `On its first hit the arrow explodes: ${pct(R.bonus)} more to the target, ${pct(R.splash)} to foes within ${R.radius} m.`}`); }))}
+      <p>A proc shows its name over the hero and as a bar under the hero ring; repeats count up (Chain ×3). Arcs and blasts never proc themselves.</p>
       <p><b>Jewellery sockets.</b> Every ring and amulet has one gem socket. It stays greyed and locked until you are resonant; lose Resonance and its gem stays where it is but falls silent. <b>The amulet says how much, the rings say how often</b> (the two rings add up). Jewellery gems work in full against normal foes and at ${Math.round(JEWEL.eliteShare * 100)}% against named elites, Uber Elites, guardians and bosses. Per gem tier:</p>
       ${table(Object.entries(GEMS).map(([c, g]) => row(`<span style="color:${g.css}">${g.name}</span>`, `Amulet: ${esc(g.am(1))} · Ring: ${esc(g.rg(1))}`)))}
-      ${s ? `<p class="cx-now">You: Resonance ${s.resonance}/3${s.resonant ? ' — active, jewellery sockets open' : ' — jewellery sockets locked'}.</p>` : ''}`;
+      ${s ? `<p class="cx-now">You: Resonance ${s.resonance}/3${s.resonant ? ' — active, jewellery sockets open' : ' — jewellery sockets locked'}${s.resonant && p.path === 'bow' ? `. Strength ${s.resStrength}: ${esc(resLine(s, p.path))}` : ''}.</p>` : ''}`;
   } },
 
   { id: 'gear', title: 'Gear & sockets', html() {

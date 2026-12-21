@@ -18,7 +18,7 @@ import { BOSS, computeStats } from './entities.js';
 
 const TABLES = { PLAYER, TRAP, ENEMIES, WEAPONS, GEM_SPEC, SCALING, SKIN_TUNE, ELITES, PRESSURE, ESCAPE, BOSS, VOLATILE, GLASS };
 // counts that must stay whole numbers
-const WHOLE = new Set(['arrows', 'max', 'shots', 'every', 'hands', 'pools', 'sockets', 'mana', 'life', 'spellCost', 'healCost', 'cost', 'novaCost', 'baseHp', 'baseMana', 'extraAffixes', 'bonusItems']);
+const WHOLE = new Set(['arrows', 'max', 'shots', 'every', 'hands', 'pools', 'sockets', 'mana', 'life', 'spellCost', 'healCost', 'cost', 'novaCost', 'baseHp', 'baseMana', 'extraAffixes', 'bonusItems', 'jumps']);
 // numbers that are not balance (left out of the knob list)
 const SKIP = new Set(['PLAYER.bagSize', 'ENEMIES.*.r', 'ENEMIES.*.xp', 'ELITES.scale', 'ELITES.xpMul', 'ELITES.uber.scale', 'ELITES.uber.xpMul', 'PRESSURE.*.minThreat', 'ESCAPE.minThreat', 'BOSS.transform', 'WEAPONS.*.sockets']);
 const skipped = (id) => SKIP.has(id) || SKIP.has(id.replace(/^(\w+)\.(\w+)\./, '$1.*.'));
@@ -35,7 +35,7 @@ function groupOf(id) {
   if (t === 'BOSS') return 'Archon';
   if (t === 'VOLATILE' || t === 'GLASS') return 'Omens';
   if (['blade', 'cleave', 'charge', 'chargeX', 'block', 'swordTime', 'swordRange', 'swordArc', 'axeTime'].includes(a) || id === 'PLAYER.healCd.sword') return 'Blade';
-  if (['hunter', 'fury', 'multishot', 'bowCd', 'arrowSpeed', 'boltCd', 'boltSpeed'].includes(a) || id === 'PLAYER.healCd.bow') return 'Hunter';
+  if (['hunter', 'fury', 'resonance', 'multishot', 'bowCd', 'arrowSpeed', 'boltCd', 'boltSpeed'].includes(a) || id === 'PLAYER.healCd.bow') return 'Hunter';
   if (['mystic', 'wandSpell', 'novaCost', 'novaCd', 'novaRadius', 'novaMul', 'spellCost', 'spellBase', 'spellRadius', 'spellSpeed', 'spellCd', 'offPathSpell'].includes(a) || id === 'PLAYER.healCd.magic') return 'Mystic';
   return 'Heroes';
 }

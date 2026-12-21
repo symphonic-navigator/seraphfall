@@ -262,7 +262,7 @@ export const PATHS = {
   sword: { name: 'Blade', title: 'The Blade', color: 0xc8323c, css: '#e2475a',
     perks: ['+30% sword and axe damage, +20% attack speed, +30 max life', 'Shield: Cleave sweeps a wide arc, Shield Charge stuns', 'Resonance: 3rd combo hit unleashes a shockwave'] },
   bow: { name: 'Hunter', title: 'The Hunter', color: 0x2f8a4a, css: '#46c06a',
-    perks: ['+30% bow and crossbow damage', '+25% attack speed, arrows pierce, +20 max life, 50% longer dodge roll', 'Resonance: triple shot'] },
+    perks: ['+30% bow and crossbow damage', '+25% attack speed, arrows pierce, +20 max life, 50% longer dodge roll', 'Resonance: 25% triple shot; arrows pierce, chain or detonate (one more effect per difficulty)'] },
   magic: { name: 'Mystic', title: 'The Mystic', color: 0x3a6ad8, css: '#5b8cff',
     perks: ['+30% mythic spell damage', '+40 max mana, faster mana regen', 'Resonance: bursts split into 3 more'] },
 };
@@ -690,6 +690,16 @@ export const PLAYER = {
   // hero stood in it up to `grace` s before the roll, or it covers the hero during the roll; the hero must be out
   // of it by the end of the roll plus `after` s
   fury: { t: 1.2, dmg: 0.4, grace: 0.4, after: 0.2 },
+  // Resonance procs of the Hunter (ADR 0076, js/resonance.js): with a full 3/3 set every arrow rolls each unlocked
+  // effect on its own. The chance climbs from `from` to `to` with the set's strength (amulet + both rings of the
+  // path, RES_STRENGTH) and each difficulty unlocks one: Normal pierce, Nightmare chain, Judgement detonate.
+  //   pierce:   the arrow passes through every foe in its line
+  //   chain:    on its first hit the arrow arcs on to `jumps` foes within `range` m at `dmg` of its damage
+  //   detonate: on its first hit the arrow explodes: +`bonus` on the target, `splash` to foes within `radius` m
+  //   triple:   a flat `chance` that a normal shot fires two more arrows `spread` rad to the sides (any difficulty)
+  //   show:     seconds a proc stays on the hero ring (its bar), repeats within it stack (Chain ×3)
+  resonance: { triple: { chance: 0.25, spread: 0.2 }, pierce: { from: 0.05, to: 0.25 }, chain: { from: 0.05, to: 0.25, jumps: 2, dmg: 0.75, range: 5 },
+    detonate: { from: 0.05, to: 0.2, bonus: 0.6, splash: 0.6, radius: 2.5 }, show: 1.4 },
   // the Blade's shield (ADR 0020): Y raises a block at once; let go within `tap` s and it was a Shield Charge.
   // Holding blocks hits from the front (within `arc` rad of where the hero faces): `reduce` of the damage is
   // stopped for `mana` per blocked hit (no mana: the guard breaks for `breakT` s). A hit inside the first

@@ -11,7 +11,6 @@ import { sfx } from './audio.js';
 import { toast, glyph } from './ui.js';
 import { petErrand, giveToPet } from './companion.js';
 import { newUpgrades, markUpgrades, newGems, markGems, gemTotals, noteEverSeen, everTiers } from './seen.js';
-
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -430,7 +429,7 @@ export function renderInventory() {
     <div><span>Life</span><b>${s.maxHp}</b></div><div><span>Mana</span><b>${s.maxMana}</b></div><div><span>Armor</span><b>${s.armor} <small>${dr}%</small></b></div>
     <div><span>${mainName}</span><b>${Math.round(hit)} <small>${Math.round(hit * weaponSpeed('main') / (e.main.kind === 'wand' ? PLAYER.boltCd : isRanged(e.main.kind) ? PLAYER.bowCd : PLAYER.swordTime))}/s</small></b></div>${offCell}${p.path === 'magic' ? `<div><span>Burst</span><b>${Math.round(spellDamage())}</b></div>` : p.path === 'sword' ? `<div><span>Charge</span><b>${Math.round(weaponDamage('main') * PLAYER.charge.dmg)}</b></div>` : ''}
     <div class="wide crit"><span>Critical hit</span><b>${+(Math.min(1, s.critChance) * 100).toFixed(1)}% <small>× ${+s.critMul.toFixed(2)} damage</small></b></div>
-    <div class="wide res ${s.resonant ? 'on' : ''}"><span>Resonance of ${esc(PATHS[p.path].name)}</span><b>${s.resonance}/3${s.resonant ? ' — active' : ''}</b></div>`;
+    <div class="wide res ${s.resonant ? 'on' : ''}"><span>Resonance of ${esc(PATHS[p.path].name)}</span><b>${s.resonance}/3${s.resonant ? ' — active' : ''}</b></div>${resRow(p, s)}`;
 
   ensureFocus();
   document.querySelectorAll('#inv [data-key]').forEach((el) => el.classList.toggle('focus', el.dataset.key === S.focus));
@@ -1042,3 +1041,13 @@ addEventListener('contextmenu', (ev) => {
   if (S.focus !== el.dataset.key) { S.focus = el.dataset.key; renderInventory(); }
   confirmAction();
 });
+
+// Resonance procs (ADR 0076): the Hunter's chances right under the Resonance row, and what the next difficulty
+// unlocks, so nothing about them is hidden. Before the full set: what 3/3 would start.
+function resRow(p, s) {
+  if (p.path !== 'bow') return '';
+  const nx = nextRes();
+  const tail = nx ? ` <small>· ${esc(nx.tier)}: ${esc(nx.name)}</small>` : '';
+  if (!s.resonant) return `<div class="wide res"><span>Resonance procs</span><b><small>at 3/3: Pierce${tail}</small></b></div>`;
+  return `<div class="wide res on"><span>Strength ${s.resStrength}</span><b>${esc(resLine(s, p.path))}${tail}</b></div>`;
+}
