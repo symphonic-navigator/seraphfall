@@ -41,6 +41,15 @@ export const LIGHT = {
     portal_cellar: { color: 0x5a9aff, intensity: 18, distance: 8, decay: 1.5, steady: true },
     portal_hell:   { color: 0xff4a10, intensity: 22, distance: 9, decay: 1.5 },
     portal_heaven: { color: 0xffe8b0, intensity: 18, distance: 9, decay: 1.5, steady: true },
+    // omen fountains (by their omen) and healing springs (by biome), shrines.js, ADR 0085: small and steady
+    omen_bloodthirst: { color: 0xff3a4a, intensity: 10, distance: 6, decay: 1.6, steady: true },
+    omen_arcane:   { color: 0x5a8aff, intensity: 11, distance: 6, decay: 1.6, steady: true },
+    omen_haste:    { color: 0x7affd8, intensity: 10, distance: 6, decay: 1.6, steady: true },
+    omen_hoard:    { color: 0xffc23a, intensity: 10, distance: 6, decay: 1.6, steady: true },
+    spring_forest: { color: 0x4affc8, intensity: 10, distance: 6, decay: 1.6, steady: true },
+    spring_cellar: { color: 0x6ac4ff, intensity: 10, distance: 6, decay: 1.6, steady: true },
+    spring_hell:   { color: 0xff3a1a, intensity: 11, distance: 6, decay: 1.6, steady: true },
+    spring_heaven: { color: 0xcfeaff, intensity: 10, distance: 6, decay: 1.6, steady: true },
   },
 };
 
@@ -162,7 +171,7 @@ function collectSources() {
     const x = v.x + off[0], z = v.z + off[1];
     // the tile that decides whether the flame is in sight: the floor in front of a wall torch
     const tx = Math.round(x + off[0] * 1.2), tz = Math.round(z + off[1] * 1.2);
-    sources.push({ x, y: v.y + 0.25, z, tile: Math.max(0, Math.min(H - 1, tz)) * W + Math.max(0, Math.min(W - 1, tx)), kind: kindOf(d), phase: Math.random() * 100 });
+    sources.push({ x, y: v.y + 0.25, z, tile: Math.max(0, Math.min(H - 1, tz)) * W + Math.max(0, Math.min(W - 1, tx)), kind: kindOf(d), phase: Math.random() * 100, obj: d });
   }
 }
 
@@ -290,7 +299,7 @@ export function updateLighting(dt) {
     l.shadow.camera.far = k.distance;
     const fk = k.steady ? 0 : (G.biome?.flicker || 0), jit = 0.03 + FLICKER.jitter * fk;
     l.position.set(src.x + Math.sin(t * 5.3 + src.phase) * jit, src.y + Math.sin(t * 7.9 + src.phase) * jit * 0.5, src.z + Math.cos(t * 4.7 + src.phase) * jit);
-    l.intensity = k.intensity * (k.steady ? breathe(src, t) : fk ? strongFlick(src, t, fk) : flick(src, t)) * src._vis * dimK;
+    l.intensity = k.intensity * (k.steady ? breathe(src, t) : fk ? strongFlick(src, t, fk) : flick(src, t)) * src._vis * dimK * (src.obj?.userData.lightMul ?? 1); // lightMul: a spent shrine (ADR 0085)
   }
 }
 

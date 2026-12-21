@@ -15,7 +15,7 @@
 // All effects are off in town. Multipliers stack on top of the base tuning in data.js.
 import { G } from './state.js';
 import { foeSrc } from './recap.js';
-import { rand, randi, pick, enemyDmgMul } from './data.js';
+import { rand, randi, pick, enemyDmgMul, omenT, SHRINES } from './data.js';
 import { addTelegraph, spawnParticles, flashRing } from './gfx.js';
 import { toast, showBanner } from './ui.js';
 import { spawnEnemy, randomRoomSpot, damagePlayer, damageEnemy, alertEnemy, computeStats } from './entities.js';
@@ -62,7 +62,10 @@ const CLASH = [['bloodless', 'bloodthirst']];
 
 // ---------------------------------------------------------------- state
 const active = () => G.mods && G.zone !== 'town';
-export const hasMod = (id) => !!(active() && G.mods.includes(id));
+// an omen holds when the depth rolled it, or while an omen fountain's minute runs on the hero (ADR 0085)
+export const hasMod = (id) => !!(active() && (G.mods.includes(id) || omenT(G.player, id) > 0));
+// omens from fountains still running on the hero, not already rolled for the depth: [id, seconds left]
+export const timedOmens = () => (active() ? Object.keys(SHRINES.omen.pool).filter((k) => omenT(G.player, k) > 0 && !G.mods.includes(k)).map((k) => [k, omenT(G.player, k)]) : []);
 export const modName = (id) => MODIFIERS[id].biomeName?.[G.biome?.id] ?? MODIFIERS[id].name;
 
 // ?mods=volatile,darkness forces omens on every depth, ?mods=off disables them
@@ -278,7 +281,25 @@ export function renderModChips() {
   el.innerHTML = list.map((k) => {
     const m = MODIFIERS[k], fresh = k === G.modNew;
     return `<span class="mod ${m.kind}${fresh ? ' new' : ''}" title="${fresh ? 'Stirred by the key. ' : ''}${m.desc}">${m.icon} ${modName(k)}${fresh ? '<b>new</b>' : ''}</span>`;
+  }).join('') + timedOmens().map(([k]) => {
+    // an omen fountain's omen (ADR 0085): the chip carries a bar that shrinks over its minute (updateOmenChips)
+    const m = MODIFIERS[k], c = '#' + SHRINES.omen.pool[k].toString(16).padStart(6, '0');
+    return `<span class="mod boon timed" data-omen="${k}" style="--oc:${c}" title="${m.desc}">${m.icon} ${modName(k)}<i class="ob"><i></i></i></span>`;
   }).join('');
+  el.dataset.timed = timedOmens().map(([k]) => k).join(',');
+}
+// every frame: the fountain omens' bars shrink, blink in the last seconds; a chip comes or goes -> re-render
+export function updateOmenChips() {
+  const el = typeof document !== 'undefined' && document.getElementById('mods');
+  if (!el) return;
+  const now = timedOmens();
+  if (now.map(([k]) => k).join(',') !== (el.dataset.timed || '')) { renderModChips(); return; }
+  const O = SHRINES.omen;
+  for (const [k, t] of now) {
+    const chip = el.querySelector(`[data-omen="${k}"]`); if (!chip) continue;
+    chip.querySelector('.ob > i').style.width = `${(t / O.t * 100).toFixed(1)}%`;
+    chip.classList.toggle('ending', t <= O.blink);
+  }
 }
 // short line for the level banner
 export const modSummary = () => (active() && G.mods.length ? G.mods.map(modName).join(' · ') : '');
