@@ -878,13 +878,11 @@ export function spawnEnemiesForLevel() {
       const pos = randomRoomSpot(r, 2) || { x: r.cx, z: r.cy };
       // the keybearer: an Uber Elite with the key (ADR 0053); counted with the named elites for the top-level gate
       makeElite(pos.x, pos.z, r, L, keyNames, Math.random() < 0.5 ? 'warrior' : (T >= 3 ? 'brute' : 'warrior'), { uber: true, key: true });
-      G.run.eliteTotal = (G.run.eliteTotal || 0) + 1;
     }
     // the stairs hall's second Uber Elite: a crowned guardian, so the way down opens only once it falls (ADR 0056)
     if (r.stairs && !r.boss) {
       const pos = randomRoomSpot(r, 2) || { x: r.cx, z: r.cy };
       crownGuardian(makeElite(pos.x, pos.z, r, L, keyNames, undefined, { uber: true }));
-      G.run.eliteTotal = (G.run.eliteTotal || 0) + 1;
     }
   }
   spawnElites(map, keyNames); // named elites: one per side chamber, a few roaming (elites.js)
