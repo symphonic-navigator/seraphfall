@@ -9,6 +9,7 @@ import { sfx } from './audio.js';
 import { W, H, T } from './dungeon.js';
 import { countsAsElite } from './elites.js';
 import { resBuffs, RES_COLORS } from './resonance.js';
+import { stageW, stageH, uiScale } from './view.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -51,7 +52,7 @@ function burstShards(n) {
   }
 }
 export function updateNums(dt) {
-  const w = innerWidth, h = innerHeight;
+  const w = stageW(), h = stageH();
   for (let i = nums.length - 1; i >= 0; i--) {
     const n = nums[i]; n.t += dt;
     if (n.crit) {
@@ -183,9 +184,9 @@ export function updateRing() {
   RV.set(p.pos.x, 0.9, p.pos.z);
   RR.setFromMatrixColumn(G.camera.matrixWorld, 0).normalize().multiplyScalar(RING.worldR).add(RV);
   RV.project(G.camera); RR.project(G.camera);
-  const w = innerWidth, h = innerHeight, cx = (RV.x * 0.5 + 0.5) * w, cy = (-RV.y * 0.5 + 0.5) * h;
+  const w = stageW(), h = stageH(), cx = (RV.x * 0.5 + 0.5) * w, cy = (-RV.y * 0.5 + 0.5) * h;
   const px = Math.max(RING.minPx, Math.min(RING.maxPx, Math.abs(RR.x - RV.x) * 0.5 * w));
-  const sc = px / RING.r;
+  const sc = px / RING.r * uiScale(); // interface size (ADR 0080) grows the ring around its centre
   el.style.transform = `translate(${(cx - 60 * sc).toFixed(1)}px,${(cy - 60 * sc).toFixed(1)}px) scale(${sc.toFixed(3)})`;
   el.style.transformOrigin = '0 0';
   const s = p.stats, hpF = p.hp / s.maxHp, n = gearCount(p.bag), max = PLAYER.bagSize;

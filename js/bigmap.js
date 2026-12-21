@@ -6,6 +6,7 @@
 import { G } from './state.js';
 import { W as MW, H as MH, T } from './dungeon.js';
 import { companionState } from './companion.js';
+import { stageW, stageH } from './view.js';
 
 export const BIGMAP = {
   tilePx: 6,        // resolution of the cached floor plan (px per tile)
@@ -171,7 +172,7 @@ export function updateBigmap(dt) {
   cv.classList.toggle('show', open);
   document.body.classList.toggle('bigmap-open', open);
   if (!open) { wasOpen = false; return; }
-  const w = innerWidth, h = innerHeight, dpr = Math.min(2, devicePixelRatio || 1);
+  const w = stageW(), h = stageH(), dpr = Math.min(2, devicePixelRatio || 1);
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
   const key = G.map;
   planT -= dt;

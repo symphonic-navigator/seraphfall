@@ -12,6 +12,7 @@ import { LUCK, GEMS, PATHS, rand, pick, lootLevel, rollLoot, makeWeapon, makeArm
 import { isUpgrade, compareItem, deltaLine, icon } from './inventory.js';
 import { sfx } from './audio.js';
 import { toast } from './ui.js';
+import { stageW, stageH } from './view.js';
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const UP_GREEN = 0x6dff8a;
@@ -105,7 +106,7 @@ function updateLabels() {
   }
   const keep = new Set(want.map((w) => w[1]));
   for (const [pk, e] of labels) if (!keep.has(pk)) { e.remove(); labels.delete(pk); }
-  const w = innerWidth, h = innerHeight, placed = [];
+  const w = stageW(), h = stageH(), placed = [];
   for (const [d, pk] of want) {
     let e = labels.get(pk);
     if (!e) { e = document.createElement('div'); e.className = 'llab'; el.appendChild(e); labels.set(pk, e); }
