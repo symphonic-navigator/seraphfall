@@ -144,6 +144,7 @@ function depthChanges(Z, map) {
     drops: Z.pickups.map((pk) => [pk.kind, r2(pk.x), r2(pk.z), pk.item ?? null]),
     crates: (Z.built?.breakables || []).map((b) => (b.broken ? 1 : 0)).join(''),
     cracks: (map.cracks || []).map((c) => (c.broken ? 1 : 0)).join(''),
+    pillars: (map.pillars || []).map((p) => p.state | 0).join(''), // waypoint pillars: 0 unseen, 1 seen, 2 awake (ADR 0082)
   };
 }
 // The record of the current depth, kept in G.depths when the hero takes the stairs (main.js). restoreDepth
@@ -277,6 +278,8 @@ export function restoreDepth(s) {
     map.doorsOpen = true;
     for (const door of G.doors) { door.open = 1; door.group.position.y = -1.6; }
   }
+  // waypoint pillars already seen or awake (elite pillars also wake by themselves once their elite is gone)
+  [...(d.pillars || '')].forEach((c, i) => { const p = map.pillars?.[i]; if (p) p.state = Math.max(p.state | 0, +c || 0); });
   // crates and barrels already smashed
   const br = G.built?.breakables || [];
   [...(d.crates || '')].forEach((c, i) => { const b = br[i]; if (c === '1' && b && !b.broken) { b.broken = true; b.mesh.parent?.remove(b.mesh); } });

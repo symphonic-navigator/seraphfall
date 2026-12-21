@@ -58,6 +58,7 @@ import {
   renderInventory, setInventoryRenderer, glyph, quickUpgrade,
 } from './ui.js';
 import { updateBigmap, toggleBigmap, BIGMAP, MAP_PREFS, setMapOpacity } from './bigmap.js';
+import { placeWaypoints, buildWaypoints, updateWaypoints, hideWaypoints } from './waypoints.js';
 
 const $ = (id) => document.getElementById(id);
 let renderer, scene, camera;
@@ -429,6 +430,18 @@ function zoneTravel(fn) {
   $('fade').classList.add('on');
   setTimeout(() => { fn(); $('fade').classList.remove('on'); G.mode = 'play'; saveNow(); }, 650);
 }
+// fast travel between the waypoint pillars of a depth: a short fade, the hero reappears in front of the pillar
+function waypointTravel(x, z, arrived) {
+  if (G.mode !== 'play') return;
+  G.mode = 'transition'; G.channel = null; hideWaypoints();
+  $('fade').classList.add('on');
+  setTimeout(() => {
+    placePlayer(x, z); G.player.face = 0;
+    updateMinimap(0, true);
+    $('fade').classList.remove('on'); G.mode = 'play';
+    arrived?.(); saveNow();
+  }, 650);
+}
 // the town portal of this depth at a spot (also used to put a saved one back)
 function openPortalAt(x, z) {
   if (G.portal) G.levelGroup.remove(G.portal.mesh);
@@ -548,6 +561,8 @@ function loadLevel(L, seed = newSeed(), opts = {}) {
   seedRandom(seed + 5);
   if (map.isBoss) spawnBoss(map.rooms[map.stairs]);
   unseedRandom();
+  // waypoint pillars (ADR 0082): placed from the seeded level and its named elites, no randomness of their own
+  placeWaypoints(map, G.enemies); buildWaypoints(map, G.levelGroup, built.decor, b);
   tagLevel();
   computeFlow(p.pos.x, p.pos.z);
   setTrack(b.music);
@@ -797,6 +812,7 @@ function loop(now) {
     updateHud();
   }
   updateBigmap(dt); // full-screen map overlay, D-pad down (ADR 0064)
+  if (G.mode !== 'play') hideWaypoints(); // the travel list only shows in play
   updateWeather(dt, G.mode === 'play' && !G.lab && !!G.map); // after updateVisuals: it steers the town's sun
   updateNums(G.mode === 'play' || G.mode === 'transition' ? dt : 0);
   tickSave();
@@ -866,6 +882,8 @@ function updatePlay(dt) {
   const inTown = G.map.isTown;
   if (inTown && townInteract()) In.pressed.attack = false;
   if (!inTown) $('prompt').classList.remove('show');
+  // waypoint pillars: standing at an awake one out of combat opens the travel list (waypoints.js, ADR 0082)
+  if (!inTown && updateWaypoints(dt, { calm: !inCombat(), travel: waypointTravel })) In.pressed.attack = false;
   updatePortal(gdt);
   if (G.mode !== 'play') return;
   updatePlayer(gdt);
