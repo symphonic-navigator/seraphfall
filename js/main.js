@@ -12,6 +12,7 @@ import { forgetSurface, tickTextures } from './textures.js';
 import { tickFlow } from './flow.js';
 import { updateBranches } from './branches.js';
 import { updateBreakables, registerBreakable } from './breakables.js';
+import { placeShrines, updateShrines } from './shrines.js';
 import { updateTraps } from './trap.js';
 import { updateElites, makeElite, dropPlate } from './elites.js';
 import { loadAssets } from './assets.js';
@@ -529,6 +530,8 @@ function loadLevel(L, seed = newSeed(), opts = {}) {
   seedRandom(seed + 1);
   const built = buildLevel(map);
   G.built = built; G.levelGroup = built.group; G.doors = built.doors;
+  // omen fountains and healing springs (shrines.js, ADR 0082): placed before the foes, on their own stream
+  seedRandom(seed + 6); placeShrines(map, built, L);
   scene.add(built.group);
   const b = G.biome;
   G._corrK = 0;
@@ -879,6 +882,7 @@ function updatePlay(dt) {
   updatePickups(gdt);
   updateChests(gdt);
   updateBreakables(gdt);
+  updateShrines(gdt); // omen fountains + healing springs (ADR 0082): omen timers, touch, prompt
   updateMassacre(gdt);
   updateTraps(gdt);
   updateDoors(gdt);

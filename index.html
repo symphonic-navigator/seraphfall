@@ -172,6 +172,8 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
 #mods{position:absolute;top:40px;left:50%;transform:translateX(-50%);display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:min(560px,60vw);pointer-events:auto}
 .mod{font:800 12px 'Alegreya Sans',sans-serif;padding:2px 9px;border-radius:12px;background:#000a;border:1px solid #ff6a4a99;color:#ffc0b0;text-shadow:0 1px 2px #000;white-space:nowrap;cursor:help}
 .mod.boon{border-color:#f2c04899;color:var(--gold2)}.mod.mixed{border-color:#c35cff99;color:#f0c8ff}
+/* an omen fountain's omen (ADR 0082): its colour, a bar under the name that shrinks over the minute, blinking at the end */
+.mod.timed{position:relative;border-color:var(--oc);color:#fff;box-shadow:0 0 8px var(--oc);padding-bottom:5px}.mod.timed .ob{position:absolute;left:8px;right:8px;bottom:2px;height:3px;border-radius:2px;background:#0008}.mod.timed .ob>i{display:block;height:100%;width:100%;border-radius:2px;background:var(--oc)}.mod.timed.ending{animation:omenBlink .5s steps(2,start) infinite}@keyframes omenBlink{to{opacity:.25}}
 #bigmap{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9;display:none}#bigmap.show{display:block}body.bigmap-open #mini{opacity:0}
 #mini{position:absolute;right:16px;top:14px;width:min(176px,26vw);height:auto;aspect-ratio:1;background:#0007;border:2px solid var(--line);border-radius:10px}
 #skills{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:10px}

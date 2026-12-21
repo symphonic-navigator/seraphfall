@@ -238,6 +238,27 @@ export const LEVELUP = {
   calm: 1.5,   // seconds of quiet before the choice opens
   range: 16,   // alerted foes this close count as a fight (same as the portal's alert range)
 };
+// Omen fountains and healing springs (shrines.js, ADR 0082): small, glowing, one use each, placed per depth.
+// Chris 2026-12-21: 1-2 omen fountains per dungeon depth, each lays one of our positive omens (boons,
+// modifiers.js) on the hero for a minute, with a countdown at the top that blinks in its last seconds;
+// plus 2-3 healing springs. Each biome has its own look.
+export const SHRINES = {
+  boosts: [1, 2],         // omen fountains per depth (min, max), each a different omen
+  springs: [2, 3],        // healing springs per depth
+  touch: 1.15,            // m from the centre: walking into it uses it
+  promptAt: 3.2,          // m: its name and effect show from here
+  minGap: 9,              // m between two fountains/springs
+  omen: {
+    t: 60,                // seconds an omen from a fountain lasts
+    blink: 5,             // its countdown blinks in the last seconds
+    // the boons a fountain can give, and the colour of its orb, light and countdown
+    pool: { bloodthirst: 0xff3a4a, arcane: 0x5a8aff, haste: 0x7affd8, hoard: 0xffc23a },
+  },
+  spring: { name: 'Healing Spring', life: 1, mana: 1, text: 'restores life and mana' },
+};
+// remaining seconds of an omen a fountain gave the hero (0 when it is not running)
+export const omenT = (p, id) => (p?.boost?.[id] > 0 ? p.boost[id] : 0);
+
 // One small choice per level-up. Blade gets armor where the others get mana.
 export const LEVEL_CHOICES = {
   sword: [

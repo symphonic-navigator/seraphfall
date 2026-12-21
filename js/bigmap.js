@@ -34,7 +34,7 @@ const C = {
   lava: 'rgba(255,96,24,.55)', door: '#ffd24a',
   exit: '#6af0ff', exitBoss: '#d040ff', up: '#f0e6c8', portal: '#6ab8ff', chest: '#ffb040',
   item: '#ffffff', key: '#ffd24a', foe: '#ff4a4a', elite: '#d080ff', guardian: '#ff9a2a', uber: '#ffd24a',
-  pet: '#9fe870', hero: '#ffffff',
+  pet: '#9fe870', hero: '#ffffff', shrine: '#ffd23a', spring: '#4affc8',
   npc: { fountain: '#4aa8ff', priest: '#ff5a3a', wisewoman: '#b070ff', gambler: '#ffc050' },
 };
 
@@ -138,6 +138,7 @@ function buildPlan() {
 
 // ---- marker shapes (screen px)
 function dot(x, y, r, col, ring = true) { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fillStyle = col; ctx.fill(); if (ring) { ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.stroke(); } }
+function diamond(x, y, r, col) { ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath(); ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.stroke(); }
 function sq(x, y, r, col) { ctx.fillStyle = col; ctx.strokeStyle = 'rgba(0,0,0,.8)'; ctx.lineWidth = 1.5; ctx.fillRect(x - r, y - r, r * 2, r * 2); ctx.strokeRect(x - r, y - r, r * 2, r * 2); }
 function tri(x, y, r, col, down = false) {
   const k = down ? -1 : 1;
@@ -212,6 +213,8 @@ export function updateBigmap(dt) {
     for (const o of tw.interact) { sq(X(o.x, o.z), Y(o.x, o.z), r * 0.8, C.npc[o.id] || '#c35cff'); label(o.label?.replace(/^(Talk to|Drink from the|Use the|Visit) /i, '') || o.id, X(o.x, o.z), Y(o.x, o.z) - r * 1.6); }
   } else if (G.portal && G.portal.level === G.level) { dot(X(G.portal.x, G.portal.z), Y(G.portal.x, G.portal.z), r, C.portal); ring(X(G.portal.x, G.portal.z), Y(G.portal.x, G.portal.z), r * 1.8, C.portal, t); used.add('portal'); }
   for (const ch of G.chests) if (!ch.open && seen(ch.x, ch.z)) { sq(X(ch.x, ch.z), Y(ch.x, ch.z), r * 0.7, C.chest); used.add('chest'); }
+  // unspent omen fountains (in their omen's colour) and healing springs (ADR 0082)
+  if (!map.isTown) for (const s of G.built?.shrines || []) if (!s.used && seen(s.x, s.z)) { diamond(X(s.x, s.z), Y(s.x, s.z), r * 0.85, s.type === 'heal' ? C.spring : '#' + s.color.toString(16).padStart(6, '0')); used.add(s.type === 'heal' ? 'spring' : 'shrine'); }
   for (const pk of G.pickups) {
     if (pk.kind === 'key') { keyIcon(X(pk.x, pk.z), Y(pk.x, pk.z), r, C.key); used.add('key'); }
     else if (pk.kind === 'item') { dot(X(pk.x, pk.z), Y(pk.x, pk.z), r * 0.42, C.item); used.add('item'); }
@@ -246,6 +249,8 @@ const LEGEND = [
   ['portal', 'Portal', (x, y, r) => dot(x, y, r * 0.8, C.portal)],
   ['chest', 'Chest', (x, y, r) => sq(x, y, r * 0.6, C.chest)],
   ['key', 'Key', (x, y, r) => keyIcon(x, y, r, C.key)],
+  ['shrine', 'Omen fountain', (x, y, r) => diamond(x, y, r * 0.8, C.shrine)],
+  ['spring', 'Healing spring', (x, y, r) => diamond(x, y, r * 0.8, C.spring)],
   ['item', 'Item', (x, y, r) => dot(x, y, r * 0.42, C.item)],
   ['uber', 'Uber Elite', (x, y, r) => crown(x, y, r, C.uber)],
   ['elite', 'Elite', (x, y, r) => dot(x, y, r * 0.6, C.elite)],
