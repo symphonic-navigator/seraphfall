@@ -19,6 +19,7 @@ import { G } from './state.js';
 import { freeAt, flowStep, findPath, roomAt } from './dungeon.js';
 import { parseGlb } from './assets.js';
 import { prepSkinned } from './rigged.js';
+import { lodReady } from './lod.js';
 import { spawnParticles } from './gfx.js';
 import { sfx } from './audio.js';
 import { collectPickup } from './entities.js';
@@ -84,7 +85,7 @@ export function loadCompanions(base = 'assets/models/') {
   return Promise.all(Object.entries(PETS).map(([path, cfg]) => fetch(`${base}${cfg.file}.json`)
     .then((r) => r.json())
     .then((j) => parseGlb(loader, Uint8Array.from(atob(j.data), (c) => c.charCodeAt(0)).buffer, true))
-    .then((g) => { templates.set(path, prepSkinned(g, cfg.height)); })
+    .then((g) => lodReady.then(() => { templates.set(path, prepSkinned(g, cfg.height)); }))
     .catch((e) => console.warn(`companion ${cfg.file} not loaded:`, e))));
 }
 
