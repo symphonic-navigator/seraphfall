@@ -188,7 +188,7 @@ export function gainXp(n) {
   }
   while (p.lvl + p.levelUps < top && p.xp >= XP_TABLE[p.lvl + p.levelUps]) {
     p.levelUps++;
-    sfx('cleanse'); toast(`Level up! You reached level ${p.lvl + p.levelUps}`, 'gold');
+    sfx('cleanse'); toast(`Level up! You reached level ${p.lvl + p.levelUps}${G.inCombat ? ' (choose once the fight is over)' : ''}`, 'gold');
     FX.rise(p.pos.x, p.pos.z, [0xffd860, 0xffffff, 0xfff2a0], 36, 1.2);
     spawnParticles(p.pos.x, 1.1, p.pos.z, 1, 0xfff2a0, { tex: 'flare', speed: 0, up: 0, life: 0.6, size: 1.1, spread: 0 });
     spawnParticles(p.pos.x, 0.06, p.pos.z, 1, 0xffd860, { tex: 'rune', speed: 0, up: 0, life: 1.2, size: 1.5, spread: 0 });
@@ -846,7 +846,7 @@ export function damagePlayer(amount, fromX, fromZ, src, opts = {}) {
   amount *= modTaken() * guard * (p.momentumT > 0 ? 1 - PLAYER.chargeX.after.guard : 1);
   const dr = p.stats.armor / (p.stats.armor + 60);
   const dmg = Math.max(1, Math.round(amount * (1 - dr)));
-  p.hp -= dmg; p.hurtT = 0.2; p.iframes = 0.45;
+  p.hp -= dmg; p.hurtT = 0.2; p.iframes = 0.45; p.lastHurtT = G.time;
   if (TM.on) TM.taken += dmg;
   if (CL.on) logHurt(src, amount, dmg, { ...(blocked ? { blocked: true } : guard < 1 ? { shield: true } : {}), ...(opts.ranged ? { ranged: true } : {}) }, p);
   dmgNum(p.pos, `-${dmg}`, '#ff5a5a', dmg > 20);

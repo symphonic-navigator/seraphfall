@@ -231,6 +231,13 @@ export const archonLastWords = (tierId) => ARCHON_LAST_WORDS[tierId] ?? ARCHON_L
 export const archonLastWordsVoice = (tierId) => (tierId === 'judgement' ? 'lastWordsJudgement' : 'lastWords');
 // seconds after its death until the Archon dissolves into gold; on Judgement it holds until the whisper ends
 export const ARCHON_FADE = { normal: 3, apotheosis: 7.4 };
+// The level-up choice waits until the fight is over (ADR 0075): it opens only after the hero has been
+// out of combat for `calm` seconds. In combat = an alerted foe within `range` m, the Archon fight,
+// or the hero was hit less than `calm` seconds ago.
+export const LEVELUP = {
+  calm: 1.5,   // seconds of quiet before the choice opens
+  range: 16,   // alerted foes this close count as a fight (same as the portal's alert range)
+};
 // One small choice per level-up. Blade gets armor where the others get mana.
 export const LEVEL_CHOICES = {
   sword: [
