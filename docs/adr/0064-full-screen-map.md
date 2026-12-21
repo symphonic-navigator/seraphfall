@@ -36,6 +36,11 @@ with the points of interest marked. In play, the D-pad was free (it only pages a
    canvas transform) and rebuilt every 0.25 s while open;
    markers are drawn every frame. Closed, it costs one class toggle per frame.
 7. The minimap fades out while the big map is open (`body.bigmap-open #mini`).
+8. **Opacity is the player's (amendment 2026-12-21):** at full strength the map covered too much of the screen
+   while hunting the last foes of a depth (Chris). The whole overlay canvas gets a CSS opacity, default 65 %
+   (about a third lighter than before), and the pause menu has a *Map opacity* row (25-100 % in 5 % steps,
+   left/right or click a side; confirm steps up and wraps). Kept in `localStorage` `seraphfall.map`
+   (`MAP_PREFS`, `setMapOpacity`, `BIGMAP.opacity`).
 
 ## Consequences
 

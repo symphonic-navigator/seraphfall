@@ -14,7 +14,19 @@ export const BIGMAP = {
   redraw: 0.25,     // s between floor-plan rebuilds (fog of war changes slowly)
   dim: 'rgba(4,3,8,.42)', // veil over the game so the lines read on any biome
   fray: { tongues: 3, reach: [0.7, 1.9], steps: 4, alpha: 0.9 }, // frayed edge where open ground leads into the unknown
+  opacity: { def: 0.65, min: 0.25, max: 1, step: 0.05 }, // whole overlay; the player sets it in the pause menu
 };
+
+// player preference: opacity of the whole map overlay (Map opacity in the pause menu), kept in localStorage
+const PREF_KEY = 'seraphfall.map';
+export const MAP_PREFS = { opacity: BIGMAP.opacity.def };
+try { Object.assign(MAP_PREFS, JSON.parse(localStorage.getItem(PREF_KEY) || '{}')); } catch (e) { /* storage unavailable */ }
+export function setMapOpacity(v) {
+  const O = BIGMAP.opacity;
+  MAP_PREFS.opacity = Math.round(Math.min(O.max, Math.max(O.min, +v || O.def)) / O.step) * O.step;
+  try { localStorage.setItem(PREF_KEY, JSON.stringify(MAP_PREFS)); } catch (e) { /* ignore */ }
+  return MAP_PREFS.opacity;
+}
 
 // colours shared by the markers and the legend
 const C = {
@@ -173,6 +185,7 @@ export function updateBigmap(dt) {
   // world (x, z) -> screen; markers call X(x, z) and Y(x, z)
   const X = (x, z) => f.ox + x * f.ax + z * f.bx, Y = (x, z) => f.oy + x * f.ay + z * f.by;
   const seen = (x, z) => { const i = Math.floor(z + 0.5) * W + Math.floor(x + 0.5); return i >= 0 && i < rev.length && rev[i]; };
+  const op = MAP_PREFS.opacity.toFixed(2); if (cv.style.opacity !== op) cv.style.opacity = op;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
   ctx.fillStyle = BIGMAP.dim; ctx.fillRect(0, 0, w, h);

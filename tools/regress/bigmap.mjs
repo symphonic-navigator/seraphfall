@@ -101,6 +101,19 @@ try {
   await page.waitForTimeout(500);
   const o2 = await page.evaluate(async () => { const m = await import('./js/bigmap.js'); return m.isoFit(m.bigmapStats().box, 1280, 720, m.isoBasis(window.__G.camera)).ox; });
   check(Math.abs(o1 - o2) < 0.01, 'the map does not scroll with the hero');
+  // opacity: default 65 %, set in the pause menu (Map opacity row), remembered
+  const cssOp = () => page.evaluate(() => +getComputedStyle(document.getElementById('bigmap')).opacity);
+  check(Math.abs((await cssOp()) - 0.65) < 0.01, `map overlay defaults to 65 % opacity (${await cssOp()})`);
+  await page.keyboard.press('Escape'); await page.waitForTimeout(500);
+  for (let i = 0; i < 4; i++) { await page.keyboard.press('ArrowDown'); await page.waitForTimeout(250); }
+  const row = await page.evaluate(() => document.querySelector('#pause .opt.sel')?.textContent || '');
+  check(/Map opacity/.test(row) && /65%/.test(row), `pause menu has a Map opacity row (${row.trim()})`);
+  for (let i = 0; i < 3; i++) { await page.keyboard.press('ArrowLeft'); await page.waitForTimeout(250); }
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('seraphfall.map') || '{}').opacity);
+  check(Math.abs(stored - 0.5) < 0.001, `three steps left store 50 % (${stored})`);
+  await page.keyboard.press('Escape'); await page.waitForTimeout(700);
+  check(await isOpen() && Math.abs((await cssOp()) - 0.5) < 0.01, `back in play the map shows at 50 % (${await cssOp()})`);
+  if (shots) await page.screenshot({ path: path.join(shots, 'bigmap-50.png') });
 } catch (e) { console.log('FAIL', e.message); fail++; }
 check(errors.length === 0, `no page errors${errors.length ? ': ' + errors.join(' | ') : ''}`);
 await browser.close(); server.close();
