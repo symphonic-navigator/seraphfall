@@ -11,16 +11,17 @@
 <style>
 :root{color-scheme:dark;--gold:#f2c048;--gold2:#ffe9a8;--ink:#f6efe0;--panel:rgba(16,14,30,.88);--line:rgba(242,192,72,.45);--hp:#ff3a4a;--mp:#3a8cff}
 *{box-sizing:border-box;min-width:0}
-/* the stage (ADR 0080): the whole game lives in one 16:9 box, centred, black bars fill the rest of the window.
-   Every fixed layer inside is placed relative to the body (layout containment), cqw/cqh are stage units. */
+/* the stage (ADR 0080): the playfield and every HUD/menu layer live in one 16:9 box, centred in the window.
+   Every fixed layer inside is placed relative to the body (layout containment), cqw/cqh are stage units.
+   Only the 3D canvas reaches past it to the window's edges: the backdrop fills the margins (backdrop.js). */
 html{height:100%;margin:0;background:#000;overflow:hidden}
-body{position:fixed;inset:0;margin:auto;overflow:hidden;width:min(100vw,calc(100vh * 16 / 9));height:min(100vh,calc(100vw * 9 / 16));container-type:size;contain:layout paint}
+body{position:fixed;inset:0;margin:auto;width:min(100vw,calc(100vh * 16 / 9));height:min(100vh,calc(100vw * 9 / 16));container-type:size;contain:layout}
 /* interface size (pause menu, ADR 0080): --ui scales the screen-anchored HUD and every menu screen; world-anchored
    layers are placed in pixels by script and must not be zoomed: the life ring multiplies its scale (ui.js), loot
    labels scale their font; damage numbers keep their size */
 .screen,#bars,#lvl,#mods,#bossBar,#mini,#skills,#prompt,#channel,#invHint,#toasts,#streak,#banner,#legFly,#soundHint{zoom:var(--ui,1)}
 body{background:#0b0810;color:var(--ink);font:16px/1.45 'Alegreya Sans',system-ui,sans-serif;user-select:none;-webkit-user-select:none}
-canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+canvas#c{position:fixed;left:calc(50cqw - 50vw);top:calc(50cqh - 50vh);width:100vw;height:100vh;display:block}
 h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02em}
 .screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;z-index:20;padding:24px;text-align:center}
 .screen.show{display:flex}

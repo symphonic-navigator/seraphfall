@@ -15,11 +15,13 @@ import * as THREE from 'three';
 import { G } from './state.js';
 import { W, H } from './dungeon.js';
 import { skyState } from './weather.js';
-import { stageW, stageH } from './view.js';
 
 // ---------------------------------------------------------------- tuning
 export const BACKDROP = {
   scale: 1,                      // render-target size relative to CSS pixels (1 = crisp stars, cheaper on HiDPI)
+  // the window around the 16:9 stage (ADR 0080): the backdrop fills it, only the playfield is cut to 16:9
+  edgeFade: 56,                  // CSS px over which the playfield fades into the backdrop at a cut edge (0 = hard edge)
+  outerDim: 0,                   // 0..1: darken the backdrop outside the stage (0 = seamless)
   shadowEvery: [9, 20],          // hell: seconds between giant shadows
   shadowDur: [17, 24],           // hell: seconds a shadow takes to drift through
   shadowParallax: 0.55,
@@ -323,11 +325,84 @@ export function initBackdrop(renderer, scene) {
   resizeBackdrop(renderer);
 }
 
+// the backdrop covers the whole window, not only the stage (ADR 0080)
 export function resizeBackdrop(renderer) {
   if (!rt) return;
   const s = BACKDROP.scale * Math.min(devicePixelRatio, 1.5);
-  rt.setSize(Math.max(4, Math.round(stageW() * s)), Math.max(4, Math.round(stageH() * s)));
+  rt.setSize(Math.max(4, Math.round(innerWidth * s)), Math.max(4, Math.round(innerHeight * s)));
   renderer.setRenderTarget(null);
+}
+
+// ---------------------------------------------------------------- frame: backdrop over the window, playfield in the stage
+// Pass 1 paints the backdrop over the whole canvas (the window). Pass 2 renders the level with the 16:9 camera
+// into the stage only (viewport + scissor, no background, so the backdrop shows through the void). Pass 3 lays
+// the backdrop back over a thin band inside each cut edge, fading out inward, so the playfield melts into it.
+// The backdrop is computed for the window's extent in world units, so inside the stage it lines up exactly.
+const FILL_FRAG = /* glsl */`
+uniform sampler2D tBg;
+uniform vec4 uStage;   // stage in window uv: x0, y0, x1, y1 (y up)
+uniform vec4 uFade;    // fade width in uv per side: left, bottom, right, top (0 = no cut there)
+uniform float uFull, uDim;
+varying vec2 vUv;
+void main() {
+  vec4 c = texture2D(tBg, vUv);
+  bool inside = vUv.x >= uStage.x && vUv.x <= uStage.z && vUv.y >= uStage.y && vUv.y <= uStage.w;
+  float a = 1.;
+  if (uFull < .5) {
+    a = 0.;
+    if (uFade.x > 0.) a = max(a, 1. - smoothstep(0., uFade.x, vUv.x - uStage.x));
+    if (uFade.y > 0.) a = max(a, 1. - smoothstep(0., uFade.y, vUv.y - uStage.y));
+    if (uFade.z > 0.) a = max(a, 1. - smoothstep(0., uFade.z, uStage.z - vUv.x));
+    if (uFade.w > 0.) a = max(a, 1. - smoothstep(0., uFade.w, uStage.w - vUv.y));
+    if (!inside) a = 1.;
+  }
+  if (!inside) c.rgb *= 1. - uDim;
+  gl_FragColor = vec4(c.rgb, a);
+  #include <colorspace_fragment>
+}`;
+let fillScene, fillMat;
+const win = { w: 1, h: 1 }, stg = { x: 0, y: 0, w: 1, h: 1 };
+function measure() {
+  win.w = innerWidth; win.h = innerHeight;
+  const r = document.body.getBoundingClientRect();
+  stg.x = r.left; stg.y = r.top; stg.w = r.width || win.w; stg.h = r.height || win.h;
+}
+export function renderFrame(renderer, scene, camera) {
+  if (!rt) { renderer.render(scene, camera); return; }
+  if (!fillScene) {
+    fillMat = new THREE.ShaderMaterial({
+      vertexShader: VERT, fragmentShader: FILL_FRAG, transparent: true, depthTest: false, depthWrite: false,
+      uniforms: { tBg: { value: rt.texture }, uStage: { value: new THREE.Vector4() }, uFade: { value: new THREE.Vector4() }, uFull: { value: 1 }, uDim: { value: 0 } },
+    });
+    fillScene = new THREE.Scene();
+    const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), fillMat); q.frustumCulled = false; fillScene.add(q);
+  }
+  const W0 = win.w, H0 = win.h, u = fillMat.uniforms;
+  const x0 = stg.x / W0, x1 = (stg.x + stg.w) / W0, y0 = 1 - (stg.y + stg.h) / H0, y1 = 1 - stg.y / H0;
+  u.uStage.value.set(x0, y0, x1, y1);
+  const f = BACKDROP.edgeFade, cut = 0.5; // a side is cut when there is at least half a pixel of window beyond it
+  u.uFade.value.set(stg.x > cut ? f / W0 : 0, stg.y > cut ? f / H0 : 0, W0 - stg.x - stg.w > cut ? f / W0 : 0, H0 - stg.y - stg.h > cut ? f / H0 : 0);
+  u.uDim.value = BACKDROP.outerDim;
+  const ac = renderer.autoClear;
+  // 1) the backdrop over the whole window
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, W0, H0);
+  u.uFull.value = 1;
+  renderer.autoClear = true;
+  renderer.render(fillScene, bgCam);
+  // 2) the level, 16:9, into the stage; the backdrop already lies under it
+  const vx = stg.x, vy = H0 - stg.y - stg.h;
+  renderer.setViewport(vx, vy, stg.w, stg.h);
+  renderer.setScissor(vx, vy, stg.w, stg.h); renderer.setScissorTest(true);
+  renderer.autoClear = false; renderer.clearDepth();
+  const bg = scene.background; scene.background = null;
+  renderer.render(scene, camera);
+  scene.background = bg;
+  // 3) soft edges where the stage is cut
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, W0, H0);
+  if (f > 0 && (u.uFade.value.x || u.uFade.value.y || u.uFade.value.z || u.uFade.value.w)) { u.uFull.value = 0; renderer.render(fillScene, bgCam); }
+  renderer.autoClear = ac;
 }
 
 function modeOf(b) { return b.id === 'hell' ? 1 : b.id === 'heaven' ? 2 : b.id === 'forest' ? 3 : 0; }
@@ -348,8 +423,10 @@ export function updateBackdrop(renderer, camera, camTarget, dt) {
   const town = skyState.active;
   u.uDay.value = town ? skyState.day : 0; u.uDusk.value = town ? skyState.dusk : 0;
   u.uCover.value = town ? skyState.cover : 0; u.uFlash.value = town ? skyState.flash : 0;
-  const vh = camera.top - camera.bottom;
-  u.uViewH.value = vh; u.uAspect.value = (camera.right - camera.left) / vh;
+  // the backdrop spans the whole window: scale the camera's world extent by window / stage (ADR 0080)
+  measure();
+  const vh = (camera.top - camera.bottom) * (win.h / stg.h);
+  u.uViewH.value = vh; u.uAspect.value = ((camera.right - camera.left) * (win.w / stg.w)) / vh;
   // camera offset from the map centre, in screen-plane world units, for parallax
   camera.updateMatrixWorld();
   const e = camera.matrixWorld.elements;

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { G } from './state.js';
 import { openCompendium, handleCompendiumInput, initCompendium } from './compendium.js';
 import { animateBleed } from './bleed.js';
-import { initBackdrop, resizeBackdrop, updateBackdrop, forceShadow } from './backdrop.js';
+import { initBackdrop, resizeBackdrop, updateBackdrop, renderFrame, forceShadow } from './backdrop.js';
 import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN, LEVEL_CHOICES, makeWeapon, makeArmor, makeJewel, makeGem, makeLegendaryGem, bagAdd, DIFFICULTIES, RUN, unlockedTier, unlockTier, lootLevel, HERO_ORDER, heroName, LOOT_CAP } from './data.js';
 import { STAIRS } from './stairs.js';
 import { generate, buildLevel, computeFlow, roomAt, W, H, makeCrate, makeBarrel } from './dungeon.js';
@@ -142,8 +142,9 @@ function init() {
 }
 
 function resize() {
+  // the canvas covers the window (the backdrop fills it), the camera sees the 16:9 stage (ADR 0080)
   const w = stageW(), h = stageH();
-  renderer.setSize(w, h, false);
+  renderer.setSize(innerWidth, innerHeight, false);
   const aspect = w / h;
   viewH = aspect < 1 ? 20 : 16;
   camera.left = -viewH * aspect / 2; camera.right = viewH * aspect / 2;
@@ -804,7 +805,7 @@ function loop(now) {
   updateNums(G.mode === 'play' || G.mode === 'transition' ? dt : 0);
   tickSave();
   updateBackdrop(renderer, camera, camTarget, dt);
-  renderer.render(scene, camera);
+  renderFrame(renderer, scene, camera); // backdrop over the window, the level in the 16:9 stage (backdrop.js, ADR 0080)
   updatePerf(rawDt);
   achTick(rawDt); // achievements: depth reached, legendary gems (once a second, real runs only)
 }

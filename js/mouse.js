@@ -27,7 +27,8 @@ const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), floor = new THREE.
 // walk / attack intent of the click preset, fixed at the press (like Diablo)
 const st = { map: null, intent: null, target: null, npc: null, goal: null, path: null, pi: 0, repathT: 0, t: 0, aimT: 0 };
 
-function canvasRect() { return G.renderer?.domElement.getBoundingClientRect() ?? { left: 0, top: 0, width: stageW(), height: stageH() }; }
+// the playfield is the 16:9 stage (the body); the canvas around it only shows the backdrop (ADR 0080)
+function canvasRect() { return document.body?.getBoundingClientRect() ?? { left: 0, top: 0, width: stageW(), height: stageH() }; }
 
 // the point on the floor under the cursor, or null
 export function cursorGround() {

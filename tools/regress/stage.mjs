@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Smoke test: the 16:9 stage and the interface size (ADR 0080).
-//   Every window shape shows the same 16:9 box (black bars elsewhere), the camera sees the same slice of the world,
+//   Every window shape shows the same 16:9 playfield (the backdrop fills the margins), the camera sees the same slice of the world,
 //   world-to-screen code (life ring) stays on the hero. The pause menu's Interface size row zooms HUD and menus
 //   (80-130 %), is remembered across a reload and grows the life ring around the hero.
 //   node tools/regress/stage.mjs [shots-dir]   (serves the repo itself; needs playwright)
@@ -56,7 +56,7 @@ try {
     const sw = Math.min(w, h * 16 / 9), sh = Math.min(h, w * 9 / 16);
     check(near(g.b.w, sw) && near(g.b.h, sh), `${name} ${w}x${h}: stage is ${g.b.w.toFixed(0)}x${g.b.h.toFixed(0)} (16:9)`);
     check(near(g.b.x, (w - sw) / 2) && near(g.b.y, (h - sh) / 2), `${name}: stage is centred (${g.b.x.toFixed(0)}, ${g.b.y.toFixed(0)})`);
-    check(near(g.c.w, g.b.w) && near(g.c.h, g.b.h) && near(g.c.x, g.b.x) && near(g.c.y, g.b.y), `${name}: canvas fills the stage`);
+    check(near(g.c.w, w) && near(g.c.h, h) && near(g.c.x, 0) && near(g.c.y, 0), `${name}: canvas covers the window (backdrop in the margins)`);
     check(Math.abs(g.camAspect - 16 / 9) < 1e-3, `${name}: camera aspect 16:9`);
     camW0 ??= g.camW;
     check(Math.abs(g.camW - camW0) < 1e-6, `${name}: camera sees the same width of the world (${g.camW.toFixed(2)} m)`);

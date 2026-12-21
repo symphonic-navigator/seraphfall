@@ -16,9 +16,17 @@ should go up to at least 130 %.
 
 1. **The body is the stage.** `index.html` sizes `body` as the largest 16:9 box that fits the window
    (`min(100vw, 100vh * 16/9)` by `min(100vh, 100vw * 9/16)`), centred, with `html` black around it (letterbox or
-   pillarbox). The body has `contain: layout paint` and `container-type: size`, so every `position: fixed` layer
+   pillarbox). The body has `contain: layout` and `container-type: size`, so every `position: fixed` layer
    inside it (HUD, screens, overlays, layers that scripts append to the body later) is placed relative to the stage,
-   not the window, and nothing paints outside it. CSS `vw`/`vh` became `cqw`/`cqh` (stage units).
+   not the window. CSS `vw`/`vh` became `cqw`/`cqh` (stage units).
+2a. **The backdrop fills the window** (Chris, same day: black bars looked bolted on, on his 21:9 screen). Only the
+   3D canvas reaches past the stage to the window's edges. `renderFrame()` in `js/backdrop.js` draws three passes:
+   the biome backdrop over the whole window (its shader gets the window's extent in world units, so it lines up
+   with the stage), the level with the 16:9 camera into the stage (viewport + scissor, no background), then the
+   backdrop again over a `BACKDROP.edgeFade` (56 px) band inside each cut edge, fading inward, so the playfield
+   melts into the sky instead of ending at a hard line. No world geometry is drawn outside the stage, so the view
+   stays the same for everyone. `BACKDROP.outerDim` can darken the margins (0 = seamless). Mouse picking uses the
+   stage rect (the body), not the canvas rect.
 2. **Camera aspect is always 16:9**, so the world slice is identical everywhere; only its pixel size changes.
 3. **Screen-pixel code asks the stage.** `js/view.js` exports `stageW()`/`stageH()` (the body's client size);
    every former `innerWidth`/`innerHeight` (renderer size, backdrop target, damage numbers, life ring, loot labels,
@@ -34,7 +42,7 @@ should go up to at least 130 %.
 
 ## Consequences
 
-- Wider and taller windows show black bars; nobody gets a wider view by owning a wider monitor.
+- Wider and taller windows show the backdrop around the playfield; nobody gets a wider view of the level by owning a wider monitor. The backdrop render target is window-sized, a little more fill on ultrawide screens.
 - The HUD stays in CSS pixels: on a 4K stage it is as small as it was before; the interface size is the answer.
 - New full-window layers need nothing special as long as they live in the body. New code must not read
   `innerWidth`/`innerHeight` for placement; use `stageW()`/`stageH()`.
