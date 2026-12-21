@@ -8,6 +8,8 @@ for (const k of ['document', 'window', 'navigator', 'requestAnimationFrame', 'Au
     try { Object.defineProperty(globalThis, k, { value: inert, configurable: true, writable: true }); } catch (e) { /* read-only global */ }
   }
 }
+// modules that read the page URL (?pet=off, ?dev=1 ...) see an empty query
+globalThis.location = { search: '', href: 'http://sim/', hash: '', pathname: '/' };
 const store = new Map();
 Object.defineProperty(globalThis, 'localStorage', {
   configurable: true,

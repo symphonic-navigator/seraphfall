@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Regression: jewellery sockets (ADR 0073). Every ring and amulet has one socket that opens only at Resonance 3/3;
+// Regression: jewellery sockets (ADR 0077). Every ring and amulet has one socket that opens only at Resonance 3/3;
 // the amulet says how much, the rings how often; full against normal foes, JEWEL.eliteShare against tough ones.
 //   node tools/regress/jewel-sockets.mjs     (serves the repo itself, or ROOT=<dir>; needs playwright, see tools/lab)
 import { createServer } from 'node:http';

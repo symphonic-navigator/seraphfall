@@ -71,6 +71,8 @@ export const BIOMES = {
     // darker and scarier (Chris, 2026-12-19): ambient, hero light and wall lights all turned down
     bg: 0x120d09, hemiSky: 0xffe2b8, hemiGround: 0x3a2818, hemiI: 0.13,
     sun: 0xffd6a0, sunI: 0.17, plight: 0xffaa55, plightI: 14, lightK: 0.65,
+    // flames swing hard and sometimes gutter (lighting.js FLICKER, Chris 2026-12-20, ADR 0058)
+    flicker: 1,
     accent: 0xffa040, bars: 0x55555f, music: 'cellar',
     // textured look: variants in assets/textures/<biome>/, tints multiply the texture
     tex: { floor: 'a', wall: 'a', tint: { floor: 0xffffff, wall: 0xffffff, corridor: 0xd8ccbc } },
@@ -225,6 +227,10 @@ export const ARCHON_LAST_WORDS = {
   judgement: 'The symmetry broken... mis... under... stood.',
 };
 export const archonLastWords = (tierId) => ARCHON_LAST_WORDS[tierId] ?? ARCHON_LAST_WORDS.default;
+// spoken by the same broken voice as "Thank you" (ElevenLabs v4, sfx/lastWords*.mp3)
+export const archonLastWordsVoice = (tierId) => (tierId === 'judgement' ? 'lastWordsJudgement' : 'lastWords');
+// seconds after its death until the Archon dissolves into gold; on Judgement it holds until the whisper ends
+export const ARCHON_FADE = { normal: 3, apotheosis: 7.4 };
 // One small choice per level-up. Blade gets armor where the others get mana.
 export const LEVEL_CHOICES = {
   sword: [
@@ -263,6 +269,9 @@ export const HEROES = {
   witch:    { name: 'The Witch',    path: 'magic', img: 'assets/heroes/witch.jpg' },
 };
 export const HERO_ORDER = ['warrior', 'valkyrie', 'archer', 'ranger', 'mage', 'witch'];
+// The paths players can pick outside dev mode (ADR 0057). We balance the whole game against the Hunter first;
+// Blade and Mystic stay "work in progress" until they are tuned to it. Dev mode opens every path.
+export const RELEASED_PATHS = ['bow'];
 export const heroName = (p) => (p.hero && HEROES[p.hero] ? HEROES[p.hero].name.replace(/^The /, '') : PATHS[p.path].name);
 export const SCHOOL_NAME = { sword: 'the Blade', bow: 'the Hunt', magic: 'Arcana' };
 
@@ -298,7 +307,7 @@ export const GEM_STATS = {
   slsteal:   { label: 'spell life steal', unit: '%', d: 1, plain: true },
   manaRegen: { label: 'mana per second', unit: '', d: 1 },
   area:      { label: 'spell area', unit: '%', d: 1 },
-  // jewellery ("Schmuck", ADR 0073): full against normal foes, JEWEL.eliteShare against the tough ones
+  // jewellery ("Schmuck", ADR 0077): full against normal foes, JEWEL.eliteShare against the tough ones
   jDmg:      { label: 'damage', unit: '%', d: 1 },
   jPass:     { label: 'chance a hit carries on to one more foe', unit: '%', d: 1 },
   jLifeKill: { label: 'life per kill', unit: '', d: 1 },
@@ -310,7 +319,7 @@ export const GEM_STATS = {
   jCdKill:   { label: 's off running skill cooldowns per kill', unit: '', d: 2 },
   jCdReset:  { label: 'chance on kill to reset the shortest skill cooldown', unit: '%', d: 1 },
 };
-// Jewellery sockets (Chris, 2026-12-21, ADR 0073): every ring and the amulet carry one socket, open only while the
+// Jewellery sockets (Chris, 2026-12-21, ADR 0077): every ring and the amulet carry one socket, open only while the
 // hero is resonant (two rings and the amulet of their own path). The amulet says how much, the rings say how
 // often (as with crits: weapon = multiplier, armor = chance); the two rings add up. Everything works in full
 // against normal foes and at `eliteShare` against named elites, Uber Elites, guardians and bosses.
@@ -604,7 +613,7 @@ export const PLAYER = {
   swordTime: 0.30, swordRange: 1.9, swordArc: 2.2,
   bowCd: 0.5, arrowSpeed: 21,
   // the Hunter's Multishot (X): a fan of weaker arrows on its own cooldown
-  multishot: { arrows: 3, spread: 0.32, dmg: 0.55, cd: 1.1, cost: 8 }, // cost: mana (Chris)
+  multishot: { arrows: 3, spread: 0.32, dmg: 0.55, cd: 1.1, cost: 8, repeat: 1 }, // cost: mana (Chris); repeat: damage x for each further arrow of the same fan on one foe (1 = none)
   axeTime: 0.30 / 0.72, boltCd: 0.38, boltSpeed: 17, wandSpell: 2.0,
   novaCost: 18, novaCd: 1.4, novaRadius: 3.2, novaMul: 0.7,
   spellCost: 22, spellBase: 22, spellRadius: 2.3, spellSpeed: 13, spellCd: 0.55, offPathSpell: 0.55,
@@ -678,6 +687,7 @@ export const PLAYER = {
 export const TRAP = {
   cost: 18,        // mana
   cd: 6,           // seconds between traps
+  hintRange: 16,   // HUD: the trap slot blinks while a named elite or Uber Elite within this reach (m) is awake and the trap is ready
   max: 2,          // traps on the ground at once (the oldest goes when you set a third)
   arm: 0.5,        // seconds before it bites
   radius: 0.85,    // trigger reach around the trap

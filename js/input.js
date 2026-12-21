@@ -1,6 +1,29 @@
-// Unified gamepad + keyboard input. Gamepad is the primary device.
+// Unified gamepad + keyboard + mouse input. Gamepad is the primary device.
 // Call poll() once per frame, then read `In`.
+// Keyboard and mouse follow Diablo (ADR 0072): three presets, picked in the pause menu or cycled with F9:
+//   'wasd'  WASD moves, the hero aims at the cursor, left click = primary attack (Path of Exile 2 style)
+//   'click' left click on the floor walks there, on a foe attacks it, Shift + click attacks in place (Diablo)
+//   'keys'  keyboard only: J/K/L skills, arrow keys aim (the old scheme, for laptops without a mouse)
+// WASD moves in every preset. The world side of the mouse (cursor ray, hover target, click-to-move) is js/mouse.js.
 import { DEV } from './dev.js';
+
+export const CONTROL_PRESETS = ['wasd', 'click', 'keys'];
+export const CONTROL_NAMES = { wasd: 'WASD + mouse', click: 'Click to move', keys: 'Keyboard only' };
+const CTRL_KEY = 'seraphfall.controls';
+export const CONTROLS = { preset: 'wasd' };
+try { const v = localStorage.getItem(CTRL_KEY); if (CONTROL_PRESETS.includes(v)) CONTROLS.preset = v; } catch { /* private mode */ }
+export function setControlPreset(v) {
+  if (!CONTROL_PRESETS.includes(v)) return;
+  CONTROLS.preset = v;
+  try { localStorage.setItem(CTRL_KEY, v); } catch { /* ignore */ }
+  In.glyphRev++;
+}
+export function cycleControlPreset(d = 1) {
+  const i = CONTROL_PRESETS.indexOf(CONTROLS.preset);
+  setControlPreset(CONTROL_PRESETS[(i + d + CONTROL_PRESETS.length) % CONTROL_PRESETS.length]);
+  return CONTROLS.preset;
+}
+export const mouseMode = () => CONTROLS.preset !== 'keys';
 
 const keys = new Set();
 const keysPressed = new Set();
@@ -14,13 +37,36 @@ addEventListener('keydown', (e) => {
   In.lastDevice = 'kb';
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
-addEventListener('blur', () => keys.clear());
+addEventListener('blur', () => { keys.clear(); Mouse.held.clear(); });
+
+// ---- mouse: position always, buttons only when they go down on the game canvas (not on HUD, menus or the map)
+// Mouse.x/y: client pixels; buttons: 0 left, 1 middle, 2 right
+export const Mouse = { x: 0, y: 0, seen: false, held: new Set(), pressed: new Set() };
+const onCanvas = (e) => e.target?.id === 'c';
+addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse') return;
+  Mouse.x = e.clientX; Mouse.y = e.clientY; Mouse.seen = true;
+  if (Math.abs(e.movementX) + Math.abs(e.movementY) > 2) In.lastDevice = 'kb';
+});
+addEventListener('pointerdown', (e) => {
+  if (e.pointerType !== 'mouse') return;
+  Mouse.x = e.clientX; Mouse.y = e.clientY; Mouse.seen = true; In.lastDevice = 'kb';
+  if (!onCanvas(e)) return;
+  if (e.button === 1) e.preventDefault(); // no auto-scroll on the middle button
+  if (!Mouse.held.has(e.button)) Mouse.pressed.add(e.button);
+  Mouse.held.add(e.button);
+});
+addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse') Mouse.held.delete(e.button); });
+// the right button is a skill on the canvas, never the browser menu
+addEventListener('contextmenu', (e) => { if (onCanvas(e)) e.preventDefault(); });
 
 export const In = {
   move: { x: 0, y: 0 }, aim: { x: 0, y: 0 }, aimActive: false,
   held: {}, pressed: {},
   nav: { up: false, down: false, left: false, right: false },
   lastDevice: 'kb', padConnected: false, anyPressed: false,
+  glyphRev: 0, // bumps when the control preset changes, so the glyphs redraw
+  shift: false, // Shift held: attack in place (click-to-move preset)
 };
 
 const BTN = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, back: 8, start: 9, up: 12, down: 13, left: 14, right: 15 };
@@ -74,24 +120,43 @@ export function poll(dt) {
   In.aimActive = Math.hypot(ax, ay) > 0.35;
 
   const H = In.held, P = In.pressed;
-  H.attack = padHeld.a || k('KeyJ');
-  P.attack = padPressed.a || kp('KeyJ');
-  H.bow = padHeld.x || padHeld.rt || k('KeyK');
-  P.bow = padPressed.x || padPressed.rt || kp('KeyK');
-  P.dodge = padPressed.b || kp('Space') || kp('ShiftLeft');
-  // target lock (hold): left trigger, so the right thumb stays on the face buttons
-  H.lock = padHeld.lt || k('KeyF');
-  H.spell = padHeld.y || k('KeyL');
-  P.spell = padPressed.y || kp('KeyL');
-  P.heal = padPressed.lb || kp('KeyH') || kp('KeyQ');
-  P.inv = padPressed.back || kp('KeyI') || kp('Tab');
+  const mm = mouseMode(), keysOnly = !mm;
+  const ctrl = k('ControlLeft') || k('ControlRight');
+  const mb = (b) => mm && Mouse.held.has(b), mp = (b) => mm && Mouse.pressed.has(b);
+  In.shift = k('ShiftLeft') || k('ShiftRight');
+  // primary attack (pad A). Mouse: left button; in the click preset mouse.js decides whether a left press
+  // walks or attacks and rewrites these two. J stays as the keyboard key in every preset.
+  H.attack = padHeld.a || k('KeyJ') || mb(0);
+  P.attack = padPressed.a || kp('KeyJ') || mp(0);
+  In.keyAttack = { held: !!(padHeld.a || k('KeyJ')), pressed: !!(padPressed.a || kp('KeyJ')) };
+  In.mouseAttack = { held: mb(0), pressed: mp(0) };
+  // core skill (pad X; RT is the same button, shown as "X / RT" in the legend): right mouse button or K
+  H.bow = padHeld.x || padHeld.rt || k('KeyK') || mb(2);
+  P.bow = padPressed.x || padPressed.rt || kp('KeyK') || mp(2);
+  // dodge: Space (Diablo IV's evade); Shift only in the keyboard-only preset, the mouse presets need it for "attack in place"
+  P.dodge = padPressed.b || kp('Space') || (keysOnly && kp('ShiftLeft'));
+  // target lock (hold): left trigger, so the right thumb stays on the face buttons.
+  // Mouse: hovering a foe aims at it anyway; hold the middle button to pin it. F only without a mouse (F = interact otherwise).
+  H.lock = padHeld.lt || mb(1) || (keysOnly && k('KeyF'));
+  In.mouseLock = mb(1);
+  // signature skill (pad Y: Shield Charge / trap / Burst): 1 like Diablo's first skill slot, L as before
+  H.spell = padHeld.y || k('KeyL') || k('Digit1');
+  P.spell = padPressed.y || kp('KeyL') || kp('Digit1');
+  P.heal = padPressed.lb || kp('KeyQ') || kp('KeyH');
+  // talk / use in town: pad A, F (Diablo IV's interact), Enter, or the attack key / a click on the NPC (main.js townInteract)
+  P.interact = padPressed.a || kp('KeyF') || kp('Enter') || kp('KeyJ');
+  // inventory: View, I or C (Diablo); map: D-pad down, Tab or M (Diablo), N as before
+  P.inv = padPressed.back || kp('KeyI') || kp('KeyC');
   P.debug = DEV && kp('F2'); // dev mode only (dev.js, ADR 0041)
   P.volDown = kp('Comma') || kp('NumpadSubtract');
   P.volUp = kp('Period') || kp('NumpadAdd');
-  P.mute = kp('KeyM');
+  P.mute = ctrl && kp('KeyM'); // M alone opens the map now
+  P.controls = kp('F9'); // cycle the control preset (like Path of Exile 2's movement toggle)
   P.tabL = padPressed.lb || kp('KeyQ') || kp('PageUp');
   P.tabR = padPressed.rb || kp('KeyE') || kp('PageDown');
   P.portal = padPressed.rb || kp('KeyT');
+  // full-screen map (bigmap.js, ADR 0064): D-pad down toggles it, like Diablo's console map
+  P.map = padPressed.down || kp('Tab') || (!ctrl && kp('KeyM')) || kp('KeyN');
   P.pause = padPressed.start || kp('Escape') || kp('KeyP');
   // menus
   P.confirm = padPressed.a || kp('Enter') || kp('Space') || kp('KeyJ');
@@ -101,6 +166,12 @@ export function poll(dt) {
   P.lockItem = padPressed.y || kp('KeyR');
   // inventory: hand the focused item to the companion, who carries it to town (js/companion.js errand)
   P.givePet = padPressed.rt || kp('KeyG');
+  // inventory: "Upgrade all" puts on every upgrade at once, the best set for every slot and socket (ADR 0061)
+  // D-pad up does it too, the same button as the quick upgrade in play (Chris 2026-12-21: one meaning everywhere)
+  P.upgradeAll = padPressed.up || padPressed.lt || kp('KeyU');
+  P.padUp = !!padPressed.up; P.upgradeAllHard = !!(padPressed.lt || kp('KeyU')); // so the inventory can tell a D-pad up from LT/U (it doesn't close the bag on an empty one)
+  // in play: quick upgrade, the same item upgrades without opening the inventory, gains pop at once (ADR 0062)
+  P.quickUpgrade = padPressed.up || kp('KeyU');
   // flip pages (gem pouch, ADR 0050): D-pad left/right or the arrow keys, no auto-repeat
   P.pageL = padPressed.left || kp('ArrowLeft');
   P.pageR = padPressed.right || kp('ArrowRight');
@@ -113,14 +184,17 @@ export function poll(dt) {
   const dir = up ? 'up' : down ? 'down' : left ? 'left' : right ? 'right' : null;
   In.nav.up = In.nav.down = In.nav.left = In.nav.right = false;
   // did this left/right come from the D-pad or the arrow keys (the gem pouch uses those to flip pages)?
+  // did this up come from the D-pad (the inventory uses it for Upgrade all, so it doesn't move the focus there)?
+  In.navPadUp = dir === 'up' && !!padHeld.up && !(my < -0.6);
   In.navHard = (dir === 'left' && (padHeld.left || k('ArrowLeft'))) || (dir === 'right' && (padHeld.right || k('ArrowRight')));
   if (dir) {
     if (navRepeat.dir !== dir) { navRepeat.dir = dir; navRepeat.t = 0.38; In.nav[dir] = true; }
     else { navRepeat.t -= dt; if (navRepeat.t <= 0) { navRepeat.t = 0.11; In.nav[dir] = true; } }
   } else navRepeat.dir = null;
 
-  In.anyPressed = Object.values(padPressed).some(Boolean) || keysPressed.size > 0;
+  In.anyPressed = Object.values(padPressed).some(Boolean) || keysPressed.size > 0 || Mouse.pressed.size > 0;
   keysPressed.clear();
+  Mouse.pressed.clear();
 }
 
 // Camera yaw: the camera sits at (sin(YAW), cos(YAW)) around the player, looking back at it.

@@ -4,10 +4,11 @@ import { G } from './state.js';
 import {
   rand, randi, pick, clamp, ENEMIES, SKINS, SKIN_TUNE, rollEnemyType, enemyHpMul, enemyDmgMul, PLAYER, PATHS, GEMS,
   GEM_SPEC, gemSpec, JEWEL, JEWEL_SLOTS, jewelSockKind, makeWeapon, makeArmor, makeJewel, rollLoot, scaleFor, ITEM_COLOR, biomeFor, foeBiomeFor, MAX_LEVEL, RUN, lootLevel, gemPower, gemParts,
-  WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, archonLastWords, relicLevel, DIFFICULTIES, TRAP, bowSlot, isPassive, isRanged, threat, bagAdd, gearCount, SCALING,
+  WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, archonLastWords, archonLastWordsVoice, ARCHON_FADE, relicLevel, DIFFICULTIES, TRAP, bowSlot, isPassive, isRanged, threat, bagAdd, gearCount, SCALING,
 } from './data.js';
 import { moveCircle, walkable, passable, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, tileAt, W, H, T } from './dungeon.js';
 import { LAVA } from './lava.js';
+import { TM, trialDmgMul, trialPack, shipFor } from './trialmul.js';
 import { GEO, part, toonC, basicC, spawnParticles, addTelegraph, flashRing, slashArc, FX, telegraphsAt, telegraphCovers } from './gfx.js';
 import { placeTrap } from './trap.js';
 import { makeRiggedHero, heroReady, heroAct, updateHeroRig, ensureHeroModel } from './heroes.js';
@@ -21,7 +22,7 @@ import { dmgNum, critNum, toast, onInventoryChanged, showBanner } from './ui.js'
 import { hitCracksArc, hitCracksAt } from './branches.js';
 import { hitBreakablesArc, hitBreakablesAt, hitBreakablesShot } from './breakables.js';
 import { shotHits } from './screenhit.js';
-import { spawnElites, onEliteDeath, makeElite } from './elites.js';
+import { spawnElites, onEliteDeath, makeElite, ELITES, uberStream } from './elites.js';
 import { hitstop, shake, camKick, onEnemyHit, squashEnemy, killBurst, impactFx, shotLanded, onPlayerHurt, dropGrade, dropFx, updateDropFx, dropLanded, FEEL } from './juice.js';
 import { startGlide, updateGlide, updateAfterimages, GLIDE } from './glide.js';
 import { tryPressure, updatePressure, endPressure, volleyFor, ATTACK_NAMES, tryEscape, escapeHit } from './pressure.js';
@@ -31,6 +32,7 @@ import { updateLock, lockAngle, noteHit } from './lock.js';
 import { noteHurt, foeSrc, attackName } from './recap.js';
 import { CL, logHit, logHurt, logCast, logEvent, foeId } from './combatlog.js';
 import { noteKill } from './massacre.js';
+import { legendaryFly } from './legendfx.js';
 
 const V = new THREE.Vector3();
 const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
@@ -85,7 +87,7 @@ function gemStat(s, id, v, ws) {
     case 'slsteal': s.lifesteal.spell += v / 100; break;
     case 'manaRegen': s.manaRegen += v; break;
     case 'area': s.spellArea += v / 100; break;
-    // jewellery (ADR 0073): collected in s.j, scaled per foe when they apply (jewelShare)
+    // jewellery (ADR 0077): collected in s.j, scaled per foe when they apply (jewelShare)
     case 'jDmg': s.j.dmg += v / 100; break;
     case 'jPass': s.j.pass += v / 100; break;
     case 'jLifeKill': s.j.lifeKill += v; break;
@@ -117,7 +119,7 @@ export function computeStats() {
     resonance: 0, resonant: false, pierce: 0, spellCost: PLAYER.spellCost, healCost: PLAYER.healCost,
     spellArea: 1, costMul: 1, rollRec: 0, moveGem: 0,
     critChance: PLAYER.crit.chance, critMul: PLAYER.crit.mul,
-    // jewellery gems (ADR 0073): only while resonant; the amulet says how much, the rings how often
+    // jewellery gems (ADR 0077): only while resonant; the amulet says how much, the rings how often
     j: { dmg: 0, pass: 0, lifeKill: 0, wind: 0, rush: 0, roll: 0, critMul: 0, critChance: 0, cdKill: 0, cdReset: 0 },
   };
   if (p.path === 'sword') { const b = PLAYER.blade; s.mul.main += b.dmg; s.atkSpd.main += b.atkSpd; s.maxHp += b.life; }
@@ -151,7 +153,7 @@ export function computeStats() {
   s.resonance = match;
   if (match === 3) {
     s.resonant = true; s.mul[schoolMul(p.path, p.path)] += 0.25;
-    // the jewellery sockets open with Resonance; below it their gems stay silent (ADR 0073)
+    // the jewellery sockets open with Resonance; below it their gems stay silent (ADR 0077)
     for (const k of JEWEL_SLOTS) if (eq[k]?.gems) socketGems(s, eq[k].gems, jewelSockKind(k));
   }
   // topaz in armor and shield (ADR 0052): every socket adds to one sum, no compounding
@@ -252,7 +254,7 @@ export function updatePlayer(dt) {
   // timers
   p.atkT -= dt; p.comboT -= dt; p.bowCd -= dt; p.multiCd = (p.multiCd || 0) - dt; p.spellCd -= dt; p.healCd -= dt; p.novaCd = (p.novaCd || 0) - dt;
   p.cleaveCd = (p.cleaveCd || 0) - dt; p.chargeCd = (p.chargeCd || 0) - dt; p.guardBreakT = (p.guardBreakT || 0) - dt;
-  p.jRushT = (p.jRushT || 0) - dt; // Topaz amulet: the after-kill dash (ADR 0073)
+  p.jRushT = (p.jRushT || 0) - dt; // Topaz amulet: the after-kill dash (ADR 0077)
   p.momentumT = (p.momentumT || 0) - dt; p.furyT = (p.furyT || 0) - dt; // timed buffs (ADR 0038), shown as shrinking bars on the hero ring
   // a perfect block's riposte waits while the shield is up and for parryWin s after it comes down
   if (p.parry && !p.blocking) { p.parryT -= dt; if (p.parryT <= 0) p.parry = false; }
@@ -321,7 +323,8 @@ export function updatePlayer(dt) {
       sfx('spell');
     }
     // ---- sword / axe
-    if (!wand && !archer && In.pressed.attack && p.atkT <= 0) {
+    // held, the button keeps the combo going like the Hunter's bow and the Mystic's wand (ADR 0072)
+    if (!wand && !archer && (In.pressed.attack || In.held.attack) && p.atkT <= 0) {
       p.combo = p.comboT > 0 ? (p.combo + 1) % 3 : 0; p.cleaving = false; p.guardFresh = false;
       p.atkDur = mainSwingTime() * (p.combo === 2 ? 1.25 : 1);
       p.atkT = p.atkDur; p.comboT = p.atkDur + 0.4; p.hitDone = false;
@@ -398,7 +401,8 @@ export function updatePlayer(dt) {
       p.mana -= Math.round(ms.cost * s.costMul);
       if (CL.on) logCast('multishot', p);
       p.face = a;
-      for (let i = 0; i < n; i++) fireArrow(a + (i - (n - 1) / 2) * (ms.spread * 2 / (ms.arrows - 1)) * (n > ms.arrows ? 0.75 : 1), 'main', ms.dmg);
+      const volley = { hits: new Map() }; // arrows of one fan that hit the same foe again deal ms.repeat x less each
+      for (let i = 0; i < n; i++) fireArrow(a + (i - (n - 1) / 2) * (ms.spread * 2 / (ms.arrows - 1)) * (n > ms.arrows ? 0.75 : 1), 'main', ms.dmg, volley);
       p.multiCd = ms.cd / s.atkSpd.main; p.bowShow = 0.35;
       heroAct(p, p.eq.main.kind === 'crossbow' ? 'aim' : 'shoot');
       sfx('bow');
@@ -783,9 +787,9 @@ function shieldGuard(fx, fz, ranged) {
   return k * (1 - B.reduce);
 }
 
-function fireArrow(a, slot = 'off', mul = 1) {
+function fireArrow(a, slot = 'off', mul = 1, volley = null) {
   const p = G.player;
-  spawnProj({ kind: 'arrow', owner: 'p', x: p.pos.x + Math.sin(a) * 0.5, z: p.pos.z + Math.cos(a) * 0.5, a, speed: PLAYER.arrowSpeed, dmg: weaponDamage(slot) * mul, type: 'phys', life: 0.9, r: 0.22, pierce: p.stats.pierce, src: slot });
+  spawnProj({ kind: 'arrow', owner: 'p', x: p.pos.x + Math.sin(a) * 0.5, z: p.pos.z + Math.cos(a) * 0.5, a, speed: PLAYER.arrowSpeed, dmg: weaponDamage(slot) * mul, type: 'phys', life: 0.9, r: 0.22, pierce: p.stats.pierce, src: slot, ...(volley ? { volley, skill: 'multishot' } : {}) });
 }
 
 // Mystic spellbook: a ring of force around the player that hurls enemies back
@@ -842,7 +846,7 @@ function hitEnemy(e, base, src, o = {}) {
   if (myth > 0) dealt += damageEnemy(e, myth, 'myth', { silent: true, noKb: true, crit: !!e.lastCrit, skill: `${o.skill || src}+mythic` });
   leech(e, dealt, s.lifesteal[src]);
   if (s.manaOnHit[src] > 0) p.mana = Math.min(s.maxMana, p.mana + s.manaOnHit[src]);
-  // Ruby rings (ADR 0073): the hit may carry on to the nearest other foe close by (never chains further)
+  // Ruby rings (ADR 0077): the hit may carry on to the nearest other foe close by (never chains further)
   if (!o.carried && s.j.pass > 0 && Math.random() < s.j.pass * jewelShare(e)) carryHit(e, base, src, o);
 }
 function carryHit(e, base, src, o) {
@@ -867,6 +871,7 @@ export function damagePlayer(amount, fromX, fromZ, src, opts = {}) {
     if (CL.on && !p.dead) logEvent({ k: 'avoid', from: src?.e ? foeId(src.e) : null, what: src?.what || 'Hit', raw: Math.round(amount), why: p.iframes > 0 ? (p.dodgeT > 0 ? 'roll' : p.chargeT > 0 ? 'charge' : 'iframes') : 'god' });
     return false;
   }
+  if (!G.lab) amount *= trialDmgMul(src?.e); // depth tuning: a trial's multipliers, else the shipped DEPTH_TUNE (trialmul.js)
   const guard = shieldGuard(opts.at ? opts.at.x : fromX, opts.at ? opts.at.z : fromZ, !!opts.ranged);
   if (guard === 0) { p.iframes = 0.25; if (CL.on) logHurt(src, amount, 0, { parry: true }, p); return true; }
   const blocked = guard < 1 && p.blocking;
@@ -874,6 +879,7 @@ export function damagePlayer(amount, fromX, fromZ, src, opts = {}) {
   const dr = p.stats.armor / (p.stats.armor + 60);
   const dmg = Math.max(1, Math.round(amount * (1 - dr)));
   p.hp -= dmg; p.hurtT = 0.2; p.iframes = 0.45;
+  if (TM.on) TM.taken += dmg;
   if (CL.on) logHurt(src, amount, dmg, { ...(blocked ? { blocked: true } : guard < 1 ? { shield: true } : {}), ...(opts.ranged ? { ranged: true } : {}) }, p);
   dmgNum(p.pos, `-${dmg}`, '#ff5a5a', dmg > 20);
   if (fromX !== undefined) { const dx = p.pos.x - fromX, dz = p.pos.z - fromZ, l = Math.hypot(dx, dz) || 1, kb = blocked ? 2.5 : 6; p.kbx = dx / l * kb; p.kbz = dz / l * kb; }
@@ -889,9 +895,10 @@ export function damagePlayer(amount, fromX, fromZ, src, opts = {}) {
 // ================================================================ enemies
 export function spawnEnemiesForLevel() {
   const map = G.map, L = map.L, T = threat(L), keyNames = new Set();
+  TM.ship = G.lab ? null : shipFor(RUN.tier, L); // the depth's shipped tuning (trialmul.js DEPTH_TUNE)
   for (const r of map.rooms) {
     if (r.start || r.boss || r.secret) continue;
-    const n = Math.round((r.side ? randi(1, 2) + Math.floor(T * 0.3) : Math.min(10, randi(3, 4) + Math.floor(T * 0.6))) * RUN.diff.count); // side chambers: a few guards + a named elite
+    const n = Math.round((r.side ? randi(1, 2) + Math.floor(T * 0.3) : Math.min(10, randi(3, 4) + Math.floor(T * 0.6))) * RUN.diff.count * trialPack()); // side chambers: a few guards + a named elite
     for (let i = 0; i < n; i++) {
       const pos = randomRoomSpot(r, 1.5);
       if (!pos) continue;
@@ -902,15 +909,19 @@ export function spawnEnemiesForLevel() {
     if (r.stairs && !r.enemies.length) r.cleared = true;
     if (r.id === map.keyRoom) {
       const pos = randomRoomSpot(r, 2) || { x: r.cx, z: r.cy };
-      // a named elite with one affix more (ADR 0053); counted with the named elites for the top-level gate
-      makeElite(pos.x, pos.z, r, L, keyNames, Math.random() < 0.5 ? 'warrior' : (T >= 3 ? 'brute' : 'warrior'), { keybearer: true });
-      G.run.eliteTotal = (G.run.eliteTotal || 0) + 1;
+      // the keybearer: an Uber Elite with the key (ADR 0053); counted with the named elites for the top-level gate
+      makeElite(pos.x, pos.z, r, L, keyNames, Math.random() < 0.5 ? 'warrior' : (T >= 3 ? 'brute' : 'warrior'), { uber: true, key: true });
+    }
+    // the stairs hall's second Uber Elite: a crowned guardian, so the way down opens only once it falls (ADR 0056)
+    if (r.stairs && !r.boss) {
+      const pos = randomRoomSpot(r, 2) || { x: r.cx, z: r.cy };
+      crownGuardian(makeElite(pos.x, pos.z, r, L, keyNames, undefined, { uber: true }));
     }
   }
   spawnElites(map, keyNames); // named elites: one per side chamber, a few roaming (elites.js)
 }
 function crownGuardian(e) {
-  e.guardian = true; e.name = `Crowned ${e.name}`;
+  e.guardian = true; if (!e.named) e.name = `Crowned ${e.name}`;
   const [y, z, s] = CROWN_AT[e.type] || [1.5, 0, 1];
   const c = makeCrown(); c.position.set(0, y, z); c.scale.setScalar(s);
   if (!crownRigged(e.model, c)) e.model.body.add(c);
@@ -1056,7 +1067,7 @@ export function spawnEnemy(type, x, z, room, biome, L, elite = false) {
   const tune = SKIN_TUNE[biome]?.[type] || {};
   const rigName = riggedFor(biome, type);
   const model = rigName ? makeRiggedModel(rigName, elite ? 0xffd24a : null) : makeEnemyModel(type, biome, elite ? 0xffd24a : color);
-  const sc = elite ? 1.3 : 1; // elite = the keybearer look (gold, key); elites.js sets its size and numbers
+  const sc = elite ? 1.3 : 1; // elite = the Uber Elite look (gold; 'key' adds the key); elites.js sets its size and numbers
   model.group.scale.setScalar(sc);
   const e = {
     type, def, name, pos: new THREE.Vector3(x, 0, z), r: def.r * sc,
@@ -1069,7 +1080,7 @@ export function spawnEnemy(type, x, z, room, biome, L, elite = false) {
   modEnemySpawn(e);
   e.maxHp = e.hp;
   model.group.position.copy(e.pos);
-  if (elite) { const k = keyModel(0.55) || makeKeyMesh(); k.position.y = 2.6; k.scale.setScalar(1.6); model.group.add(k); e.keyMesh = k; }
+  if (elite === 'key') { const k = keyModel(0.55) || makeKeyMesh(); k.position.y = 2.6; k.scale.setScalar(1.6); model.group.add(k); e.keyMesh = k; }
   G.levelGroup.add(model.group);
   G.enemies.push(e);
   if (room) room.enemies.push(e);
@@ -1097,7 +1108,7 @@ export function damageEnemy(e, amount, type, o = {}) {
   if (exposed) mult *= 1 + TRAP.eliteBonus;
   // critical hit (ADR 0060): every hero hit and spell rolls the crit chance; a share that rides along with a hit
   // (the mythic part) passes the main hit's roll in o.crit, so one blow never crits half
-  // jewellery (ADR 0073): full against normal foes, a third against the tough ones
+  // jewellery (ADR 0077): full against normal foes, a third against the tough ones
   const js = !o.noMod && G.player?.stats?.j, jsh = js ? jewelShare(e) : 0;
   if (js) mult *= 1 + js.dmg * jsh;
   const crit = !o.noMod && G.player?.stats ? (o.crit ?? Math.random() < G.player.stats.critChance + (js ? js.critChance * jsh : 0)) : false;
@@ -1128,7 +1139,7 @@ export function damageEnemy(e, amount, type, o = {}) {
   return dmg;
 }
 
-// how much of the jewellery gems works on this foe (ADR 0073): all of it on normal foes, JEWEL.eliteShare on named
+// how much of the jewellery gems works on this foe (ADR 0077): all of it on normal foes, JEWEL.eliteShare on named
 // elites, Uber Elites, guardians and bosses
 export const jewelShare = (e) => (e.isBoss || toughFoe(e) ? JEWEL.eliteShare : 1);
 
@@ -1150,7 +1161,7 @@ function killEnemy(e) {
   G.run.kills++;
   noteKill(e); // kill streaks (massacre.js)
   if (!e.isBoss) jewelKill(e);
-  if (!e.isBoss && e.def) gainXp((e.def.xp ?? 4) * xpMul(G.level) * (e.guardian ? 2 : 1) * (e.xpMul ?? 1));
+  if (!e.isBoss && e.def) gainXp((e.def.xp ?? 4) * xpMul(G.level) * (e.guardian && !e.named ? 2 : 1) * (e.xpMul ?? 1));
   if (e.telegraph) e.telegraph.dead = true;
   if (e.gap) endPressure(e, false);
   const col = new THREE.Color(SKINS[G.biome.id]?.[e.type] ? SKINS[G.biome.id][e.type][1] : 0xffffff).getHex();
@@ -1163,14 +1174,14 @@ function killEnemy(e) {
   const r = Math.random(), dm = modDrops();
   if (r < 0.28 * dm.hp) spawnPickup('hp', e.pos.x, e.pos.z);
   else if (r >= 0.28 && r < 0.28 + 0.24 * dm.mana) spawnPickup('mana', e.pos.x, e.pos.z);
-  if (Math.random() < 0.09 * dm.item) spawnPickup('item', e.pos.x + rand(-0.4, 0.4), e.pos.z + rand(-0.4, 0.4), rollDrop());
+  if (!e.summoned && Math.random() < 0.09 * dm.item) spawnPickup('item', e.pos.x + rand(-0.4, 0.4), e.pos.z + rand(-0.4, 0.4), rollDrop());
   if (e.keybearer) spawnPickup('key', e.pos.x, e.pos.z); // its items come with the named elite's loot (elites.js)
   if (e.named) onEliteDeath(e);
   const room = G.map.rooms[e.room];
   if (room && !room.cleared && room.enemies.every((x) => x.dead)) roomCleared(room);
 }
 
-// jewellery kill effects (ADR 0073): Emerald heals, Topaz speeds up or frees the roll, Sapphire eases cooldowns
+// jewellery kill effects (ADR 0077): Emerald heals, Topaz speeds up or frees the roll, Sapphire eases cooldowns
 function jewelKill(e) {
   const p = G.player, j = p?.stats?.j;
   if (!j || p.dead || !p.stats.resonant) return;
@@ -1451,12 +1462,14 @@ function strike(e, d, toP) {
     const a = dirAngle(tx - e.pos.x, tz - e.pos.z);
     const color = casterColor(e);
     // every second cast of a caster is a fan of bolts (pressure.js)
-    const vol = volleyFor(e);
+    // a named elite caster fires a salvo on every cast (ELITES.salvo; one bolt as shipped, more in experiments)
+    const vol = volleyFor(e) || (e.affixes && ELITES.salvo.shots > 1 ? ELITES.salvo : null);
     const shots = vol ? vol.shots : 1, by = foeSrc(e, vol ? ATTACK_NAMES.volley : attackName(e));
     for (let i = 0; i < shots; i++) {
       const ai = a + (i - (shots - 1) / 2) * (vol ? vol.spread : 0);
       spawnProj({ kind: 'bolt', owner: 'e', x: e.pos.x + Math.sin(ai) * 0.5, z: e.pos.z + Math.cos(ai) * 0.5, a: ai, speed: def.projSpeed, dmg: e.dmg * (vol ? vol.dmg : 1), life: 3, r: 0.25, color, homing: def.kind === 'shade' ? 0.8 : 0, by });
     }
+    if (e.uber) uberStream(e); // Uber Elites: faster follow-up bolts (ELITES.uber.stream)
     sfx('enemyShoot');
   }
 }
@@ -1551,8 +1564,10 @@ export function updateProjs(dt) {
           if (hit) {
             if (pr.kind === 'burst') { dead = true; break; }
             pr.hit.add(e);
-            if (pr.src) hitEnemy(e, pr.dmg, pr.src, { kb: 2.5, fromX: nx - pr.vx, fromZ: nz - pr.vz, type: pr.type, skill: pr.kind });
-            else damageEnemy(e, pr.dmg, pr.type, { kb: 2.5, fromX: nx - pr.vx, fromZ: nz - pr.vz, skill: pr.kind });
+            let dmg = pr.dmg;
+            if (pr.volley) { const n = pr.volley.hits.get(e) || 0; dmg *= PLAYER.multishot.repeat ** n; pr.volley.hits.set(e, n + 1); }
+            if (pr.src) hitEnemy(e, dmg, pr.src, { kb: 2.5, fromX: nx - pr.vx, fromZ: nz - pr.vz, type: pr.type, skill: pr.skill || pr.kind });
+            else damageEnemy(e, dmg, pr.type, { kb: 2.5, fromX: nx - pr.vx, fromZ: nz - pr.vz, skill: pr.skill || pr.kind });
             shotLanded(pr.vx, pr.vz, e.lastHeavy);
             if (pr.pierce-- <= 0) { dead = true; break; }
           }
@@ -1666,6 +1681,11 @@ export function spawnPickup(kind, x, z, item, quiet = false) {
   return pk;
 }
 
+// Pickup reach (ADR 0071): gear, gems and keys within `magnet` metres glide to the hero and are taken at
+// `grab`; orbs keep their own shorter pull. A full bag stops gear from gliding in (it would stick to the hero).
+// A dropped item only re-arms once the hero is past `rearm`, so it does not fly straight back.
+export const PICKUP = { grab: 1.3, magnet: 2.8, pull: 7, orbGrab: 0.9, orbMagnet: 3.4, orbPull: 6, rearm: 3.4 };
+
 export function updatePickups(dt) {
   const p = G.player;
   tickLuck(dt);
@@ -1691,10 +1711,16 @@ export function updatePickups(dt) {
     if (pk.kind === 'item') updateUpgradeMark(pk, dt);
     if (p.dead || pk.t < 0.35) continue;
     const dx = p.pos.x - m.position.x, dz = p.pos.z - m.position.z, d = Math.hypot(dx, dz);
-    if (pk.armed === false) { if (d > 1.8) pk.armed = true; else continue; }
+    if (pk.armed === false) { if (d > PICKUP.rearm) pk.armed = true; else continue; }
     const orb = pk.kind === 'hp' || pk.kind === 'mana';
-    if (orb && d < 3.2) { pk.x += dx * dt * 6; pk.z += dz * dt * 6; m.position.x += dx * dt * 6; m.position.z += dz * dt * 6; }
-    if (d > (orb ? 0.7 : 0.95)) continue;
+    const full = pk.kind === 'item' && pk.item.kind !== 'gem' && gearCount(p.bag) >= PLAYER.bagSize;
+    const reach = orb ? PICKUP.orbMagnet : PICKUP.magnet;
+    if (d < reach && !full && (orb || pk.landed)) {
+      // ease in: slow at the edge of the reach, quick close to the hero; never through a wall
+      const k = Math.min(1, dt * (orb ? PICKUP.orbPull : PICKUP.pull) * (1.6 - d / reach));
+      if (walkable(pk.x + dx * k, pk.z + dz * k)) { pk.x += dx * k; pk.z += dz * k; m.position.x += dx * k; m.position.z += dz * k; }
+    }
+    if (d > (orb ? PICKUP.orbGrab : full ? 0.95 : PICKUP.grab)) continue;
     let taken = true;
     if (pk.kind === 'hp') { const a = Math.round(p.stats.maxHp * 0.15); p.hp = Math.min(p.stats.maxHp, p.hp + a); if (CL.on) logCast('orb-life', p, { amt: a }); dmgNum(p.pos, `+${a}`, '#6dff8a'); sfx('pickup'); }
     else if (pk.kind === 'mana') { const a = Math.round(p.stats.maxMana * 0.25); p.mana = Math.min(p.stats.maxMana, p.mana + a); if (CL.on) logCast('orb-mana', p, { amt: a }); dmgNum(p.pos, `+${a}`, '#6ab0ff'); sfx('pickup'); }
@@ -1718,6 +1744,7 @@ export function updatePickups(dt) {
 export function collectPickup(pk) {
   const p = G.player, m = pk.mesh;
   pickupToast(pk.item); bagAdd(p.bag, pk.item, PLAYER.bagSize);
+  if (pk.item.gem2) legendaryFly(pk.item); // a legendary sweeps across the screen (ADR 0068)
   // valuable = the drop announced itself (notable or glorious grade, ADR 0044)
   sfx((pk.fx?.grade ?? 0) >= 1 && !pk.fx?.quiet ? 'pickValuable' : 'pickItem'); onInventoryChanged();
   spawnParticles(m.position.x, m.position.y, m.position.z, 8, 0xffffff, { speed: 2, life: 0.3 });
@@ -1794,7 +1821,7 @@ export function updateDoors(dt) {
       if (G.keyHeld) {
         map.doorsOpen = true; G.keyHeld = false; sfx('door'); toast('The gate opens…', 'gold');
         G.shake = 0.3;
-      } else if (!G._doorHintT || G.time - G._doorHintT > 4) { G._doorHintT = G.time; toast('Sealed. A Keybearer guards the key somewhere on this floor.'); }
+      } else if (!G._doorHintT || G.time - G._doorHintT > 4) { G._doorHintT = G.time; toast('Sealed. An Uber Elite carries the key somewhere on this floor.'); }
     }
   }
   for (const d of G.doors) {
@@ -2072,7 +2099,7 @@ function dropRelic(b) {
 // The Apotheosis: after a thorough win on the last tier, the hero rises in a pillar of light,
 // crowned with a halo and wings of their own.
 function updateApotheosis(b, dt) {
-  const p = G.player, t = b.deathT - 3.6;
+  const p = G.player, t = b.deathT - (ARCHON_FADE.apotheosis + 0.6); // after the whisper and the gold dissolve
   if (t < 0) return;
   const m = p.model;
   if (!b.apo) {
@@ -2125,15 +2152,16 @@ export function updateBoss(dt) {
     // the mask reforms, it rises, thanks you, and dissolves into gold
     if (!b.mended) {
       b.mended = true; mendArchon(m); m.group.visible = true; m.group.traverse((o) => { if (o.userData.mat) o.material = o.userData.mat; });
-      duckMusic(6);
       // the last tier, won thoroughly: a different whisper, and the Apotheosis
       b.apotheosis = b.thorough && !DIFFICULTIES[RUN.tier + 1];
-      const whisper = archonLastWords(DIFFICULTIES[RUN.tier]?.id);
-      if (b.apotheosis) setTimeout(() => showBanner('…', whisper), 900);
+      duckMusic(b.apotheosis ? 9 : b.thorough ? 8 : 6);
+      const tierId = DIFFICULTIES[RUN.tier]?.id;
+      const whisper = archonLastWords(tierId), voice = archonLastWordsVoice(tierId);
+      if (b.apotheosis) setTimeout(() => { showBanner('…', whisper); sfx(voice); }, 900);
       else {
         setTimeout(() => sfx('thanks'), 900); toast('…', 'boss');
-        // a thorough hero hears one more line after the thanks
-        if (b.thorough) setTimeout(() => showBanner('…', whisper), 2600);
+        // a thorough hero hears one more line once the thanks has faded
+        if (b.thorough) setTimeout(() => { showBanner('…', whisper); sfx(voice); }, 3800);
       }
       if (b.thorough) dropRelic(b);
     }
@@ -2144,8 +2172,9 @@ export function updateBoss(dt) {
     m.group.position.y = Math.min(1.2, b.deathT * 0.5);
     animateArchon(m, dt, b.bob, p.pos, b);
     if (Math.random() < 0.7) spawnParticles(b.pos.x + rand(-1, 1), rand(0.5, 3.5), b.pos.z + rand(-1, 1), 3, [0xffffff, 0xfff2a0, 0xffd860], { speed: 2, up: 3, life: 1 });
-    if (b.deathT > 3 && m.group.visible) { m.group.visible = false; spawnParticles(b.pos.x, 2, b.pos.z, 120, [0xffffff, 0xfff2a0, 0xffd860], { speed: 9, up: 6, life: 1.6, size: 0.2 }); flashRing(b.pos.x, b.pos.z, 10, 0xfff2a0, 1.2); G.shake = 0.6; }
-    if (b.deathT > 3.5 && b.pools) cleanupBossScene(b);
+    const fade = b.apotheosis ? ARCHON_FADE.apotheosis : ARCHON_FADE.normal; // Judgement: it holds until the whisper ends
+    if (b.deathT > fade && m.group.visible) { m.group.visible = false; spawnParticles(b.pos.x, 2, b.pos.z, 120, [0xffffff, 0xfff2a0, 0xffd860], { speed: 9, up: 6, life: 1.6, size: 0.2 }); flashRing(b.pos.x, b.pos.z, 10, 0xfff2a0, 1.2); G.shake = 0.6; }
+    if (b.deathT > fade + 0.5 && b.pools) cleanupBossScene(b);
     return;
   }
   // activation

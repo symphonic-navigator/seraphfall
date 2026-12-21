@@ -2,6 +2,9 @@
 // grid: one row per gem kind, one column per tier, on two fixed pages (normal colours, legendary pairings). Locks belong to the grid, not to a stack:
 // a cell (kind + tier) or a whole row (kind, every tier) can be locked before the hero owns such a gem,
 // and every gem that lands in a locked cell is locked (it.locked, ADR 0028) on arrival.
+// Throwaway (ADR 0070, Chris 2026-12-21): as soon as any normal (non-legendary) gem cell or colour is locked, every
+// unlocked normal gem is throwaway (it.trash): it never counts as an upgrade and the Altar of Sacrifice marks it
+// for every offering. No lock on the Gems page = no throwaway. Legendaries are never throwaway.
 import { G } from './state.js';
 import { GEMS, GEM_COLOURS, GEM_TIERS, RUN, LEGENDARY, gemKind, gemStackKey, pairOrder } from './data.js';
 
@@ -12,6 +15,10 @@ export const rowLockKey = (kind) => `${kind}:${ALL}`;
 export const rowLocked = (kind) => locks().includes(rowLockKey(kind));
 export const cellLocked = (kind, t) => rowLocked(kind) || locks().includes(cellLockKey(kind, t));
 export const gemLocked = (gm) => cellLocked(gemKind(gm), gm.t);
+// is throwaway on? Only a lock on the Gems page (a normal colour) switches it on; legendary locks don't
+export const trashOn = () => locks().some((k) => !k.split(':')[0].includes('+'));
+export const cellTrashed = (kind, t) => !kind.includes('+') && trashOn() && !cellLocked(kind, t);
+export const gemTrashed = (gm) => cellTrashed(gemKind(gm), gm.t);
 
 // the colours of a gem kind in pair order (a kind key sorts them by name; names and icons use GEM_COLOURS order)
 export const kindColours = (kind) => { const c = kind.split('+'); return c.length > 1 ? pairOrder(c[0], c[1]) : c; };
@@ -36,6 +43,8 @@ export function syncGemLocks() {
     if (it.locked && !gemLocked(it)) L.push(cellLockKey(gemKind(it), it.t));
     if (gemLocked(it)) it.locked = true; else delete it.locked;
   }
+  // after the locks: a legacy lock above may have just switched throwaway on
+  for (const it of p.bag) if (it.kind === 'gem') { if (gemTrashed(it)) it.trash = true; else delete it.trash; }
 }
 // The pouch has a fixed layout (ADR 0050, Chris 2026-12-20): nothing appears, moves or vanishes as gems come
 // and go. Two pages: 'normal' (the five colours) and 'legendary' (all ten two-colour pairings). Both always show

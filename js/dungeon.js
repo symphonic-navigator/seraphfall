@@ -10,6 +10,7 @@ import { carveBranches, buildCracks } from './branches.js';
 import { getModel } from './assets.js';
 import { addBleed } from './bleed.js';
 import { registerBreakable } from './breakables.js';
+import { pickBrokenWalls, buildDressing } from './dressing.js';
 import { shapeOrganicRoom, wobbleOffsets, buildForestDecor, makeForestPillar } from './forest.js';
 import { placeStairs, shaftTiles, makeStairsDown, makeStairsUp } from './stairs.js';
 import { HEAVEN, buildHeavenLevel, buildHeavenDecor } from './heaven.js';
@@ -35,6 +36,22 @@ export const LAYOUT = {
 export function corridorSpan(cw = LAYOUT.corridorW) {
   const lo = -Math.floor((cw - 1) / 2);
   return Array.from({ length: cw }, (_, i) => lo + i);
+}
+
+// The stairs hall's gate tiles must form straight mouths, each at most one corridor wide (one gate per entrance).
+export function straightMouths(doorTiles, w, cw = LAYOUT.corridorW) {
+  const left = new Set(doorTiles.map(([x, y]) => y * w + x));
+  while (left.size) {
+    const [first] = left; left.delete(first);
+    const q = [first], xs = new Set(), ys = new Set();
+    let n = 0;
+    while (q.length) {
+      const c = q.pop(); n++; xs.add(c % w); ys.add((c / w) | 0);
+      for (const nb of [c + 1, c - 1, c + w, c - w]) if (left.has(nb)) { left.delete(nb); q.push(nb); }
+    }
+    if (n > cw || (xs.size > 1 && ys.size > 1)) return false;
+  }
+  return true;
 }
 
 // ---------------------------------------------------------------- generation
@@ -119,6 +136,7 @@ function tryGenerate(L) {
     else { for (let y = ay; y !== by + sy; y += sy) pts.push([ax, y]); for (let x = ax; x !== bx + sx; x += sx) pts.push([x, by]); }
     return pts;
   };
+  const entersStraight = (pts, cx, cy) => pts.every(([x, y]) => x === cx || y === cy || !crossesStairs([[x, y]]));
   const extra = [];
   for (let i = 0; i < 6; i++) {
     const a = randi(0, rooms.length - 1), b = randi(0, rooms.length - 1);
@@ -130,7 +148,13 @@ function tryGenerate(L) {
     const involvesStairs = ai === stairs || bi === stairs;
     const hf = Math.random() < 0.5;
     let pts = pathPts(ax, ay, bx, by, hf);
-    if (!involvesStairs && crossesStairs(pts)) {
+    if (involvesStairs) {
+      // the corridor must run straight into the stairs hall: near the hall, only its last leg along the hall's centre
+      // line. An L whose other leg grazes the hall's wall would open a whole side, sealed by a row of gates.
+      const [cx, cy] = ai === stairs ? [ax, ay] : [bx, by];
+      if (!entersStraight(pts, cx, cy)) pts = pathPts(ax, ay, bx, by, !hf);
+      if (!entersStraight(pts, cx, cy)) return null;
+    } else if (crossesStairs(pts)) {
       pts = pathPts(ax, ay, bx, by, !hf);
       if (crossesStairs(pts)) continue; // connectivity check below rejects the map if this was needed
     }
@@ -159,6 +183,7 @@ function tryGenerate(L) {
     if (ring && grid[y * W + x] === T.FLOOR) doorTiles.push([x, y]);
   }
   if (doorTiles.length === 0 || doorTiles.length > 3 * LAYOUT.corridorW) return null; // at most ~3 corridor mouths
+  if (!straightMouths(doorTiles, W)) return null; // one gate per entrance, never a row of them along a wall
   const doorSet = new Set(doorTiles.map(([x, y]) => y * W + x));
 
   // connectivity: every room except stairs reachable from start with doors closed; stairs reachable with doors open
@@ -399,6 +424,8 @@ export function buildLevel(map) {
   };
   const islands = !!biome.islands && !map.isTown;
   const heaven = islands ? buildHeavenLevel(map, group, mats, floors, W, T) : null;
+  // some walls broke: they leave the wall lists here and dressing.js builds them (ADR 0058)
+  const broken = pickBrokenWalls(map, biome, walls, g);
   if (!islands) for (let r = 0; r < nReg; r++) {
     inst(tileGeo, mats[r].floor, floors[r], true);
     inst(wallGeo, mats[r].wall, walls[r], false);
@@ -504,6 +531,15 @@ export function buildLevel(map) {
     group.add(gate);
     doors.push({ x, z: y, group: gate, open: 0 });
   }
+
+  // wall hangings, broken floors and walls, standing props (dressing.js, ADR 0058); nothing on stairs,
+  // the start mark, the portal or a gate
+  const nearStairs = (x, y) => [stairs.down, stairs.up].some((sd) => sd && Math.abs(x - sd.x) < 1.6 && y > sd.z - 3.2 && y < sd.z + 1.4);
+  const startX = Math.floor(st.cx), startY = Math.floor(st.cy);
+  const blocked = (x, y) => nearStairs(x, y) || shaft.has(y * W + x)
+    || (Math.abs(x - startX) < 2 && Math.abs(y - startY) < 2) || (Math.abs(x - stairsPos.x) < 2 && Math.abs(y - stairsPos.z) < 2)
+    || map.doorTiles.some(([dx, dy]) => Math.abs(dx - x) < 2 && Math.abs(dy - y) < 2);
+  buildDressing(map, biome, group, decor, breakables, walls, mats, broken, blocked);
 
   return { group, mats, nReg, decor, doors, stairsPos, stairsDown, stairsUp, biome, cloudMat, breakables };
 }

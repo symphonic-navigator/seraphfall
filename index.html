@@ -51,6 +51,31 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
 .titleMenu .opt{font-size:22px;color:var(--gold);background:#000000a0}
 .titleMenu .opt small,.sslot small{display:block;font-family:inherit;font-weight:400;font-size:14px;opacity:.8;margin-top:2px}
 #slots{background:linear-gradient(180deg,#120c24ee,#1a0a12ee)}
+/* achievements (ADR 0066) */
+#ach{background:linear-gradient(180deg,#120c24f4,#1a0a12f4)}
+#ach .menu{width:min(980px,100%);max-height:100%;display:flex;flex-direction:column}
+#ach h2{color:var(--gold2);margin-bottom:4px}
+#achHead{color:var(--ink);font-size:16px}#achHead b{color:var(--gold2);font-size:22px}
+.achBar{height:6px;border-radius:3px;background:#ffffff1a;margin:6px auto 4px;width:min(420px,80%);overflow:hidden}.achBar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--gold2))}
+#achNext{font-size:14px;color:#d8cfbf;margin-bottom:8px}#achNext b{color:var(--gold2);font-weight:600}
+#achList{overflow-y:auto;flex:1;min-height:0;text-align:left;padding:0 6px 6px;scrollbar-width:thin}
+.achGroup h3{font-family:Cinzel,serif;color:var(--gold);margin:14px 0 2px;font-size:18px}.achGroup h3 .muted{font-size:14px}
+.achGroup .small{font-size:13px;margin-bottom:6px}
+.achGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:6px}.achGrid.depth{grid-template-columns:repeat(auto-fill,minmax(205px,1fr))}
+.ach{display:flex;gap:10px;align-items:center;padding:7px 9px;border:1px solid #ffffff1c;border-radius:8px;background:#00000066;cursor:pointer}
+.ach b{color:var(--ink);font-size:15px}.ach small{display:block;font-size:12px;opacity:.78;line-height:1.3}
+.ach small.when{opacity:.6;margin-top:2px}.ach.got small.when{color:var(--gold2);opacity:.9}
+.ach.miss{opacity:.5;filter:grayscale(.85)}.ach.miss.sel{opacity:.85;filter:grayscale(.4)}
+.ach.got{border-color:#f2c04866;background:linear-gradient(90deg,#f2c0481c,#00000066)}
+.ach.sel{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold),0 0 10px #f2c04866}
+.ach .wipNote{color:#ffb86a}
+.ai{flex:none;width:38px;height:38px;display:flex;align-items:center;justify-content:center;font-family:Cinzel,serif;font-weight:700}
+.ai.rank{border-radius:50%;border:2px solid var(--c);color:var(--c);font-size:15px;background:#00000080}
+.ai.gem{width:26px;height:26px;margin:6px;transform:rotate(45deg);background:linear-gradient(135deg,var(--a) 50%,var(--b) 50%);border:1px solid #ffffffaa;box-shadow:0 0 8px #ffffff44}
+.ai.crest{clip-path:polygon(50% 0,100% 18%,92% 70%,50% 100%,8% 70%,0 18%);background:var(--t);color:#120c18;font-size:18px}
+.ai.sun{border-radius:50%;background:radial-gradient(circle,#fff8d8 0 30%,#ffd86a 45%,#ffb02a00 72%);box-shadow:0 0 14px #ffe9a8}
+.ach.got .ai.sun{animation:pulse 2s ease-in-out infinite}
+.toast.ach{border-color:var(--gold);color:var(--gold2);font-family:Cinzel,serif;font-size:17px;background:linear-gradient(90deg,#3a2a0ae0,#140e04e0);box-shadow:0 0 14px #f2c04866}
 #slots .menu{width:min(640px,100%)}
 #slots h2{color:var(--gold2);margin-bottom:4px}
 #slotList{display:flex;flex-direction:column;gap:8px;margin:14px 0}
@@ -83,6 +108,9 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
 .hero.sel{filter:none;border-color:var(--c);box-shadow:0 0 18px color-mix(in srgb,var(--c) 55%,transparent)}
 .hero.sel figcaption{color:var(--gold2)}
 #classSel{overflow-y:auto}
+.cls.wip{position:relative;cursor:not-allowed}.cls.wip>*{filter:grayscale(.85) brightness(.55)}
+.cls.wip::after{content:"Work in progress \A not yet balanced";white-space:pre;position:absolute;left:50%;top:38%;transform:translate(-50%,-50%) rotate(-8deg);padding:8px 16px;border:2px solid #f4e6c4aa;border-radius:8px;background:#000c;color:#f4e6c4;font-family:Cinzel,serif;font-weight:800;font-size:17px;letter-spacing:.06em;text-align:center;line-height:1.35;pointer-events:none}
+.sslot.wip{opacity:.6}.sslot.wip.sel{opacity:.85}.sslot .wipNote{color:#c9b98f;font-style:italic}
 @media(max-width:760px){.clsrow{grid-template-columns:minmax(0,1fr)}.cls.sel{transform:none}}
 </style>
 <div id="slots" class="screen">
@@ -92,6 +120,16 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
     <div id="slotNote"></div>
     <div id="slotList"></div>
     <div class="hint"><span data-glyph="confirm" class="glyph g-attack">A</span> play · <span data-glyph="discard" class="glyph g-bow">X</span> abandon run · <span id="slotsBack"><span data-glyph="back" class="glyph g-dodge">B</span> back</span></div>
+  </div>
+</div>
+
+<div id="ach" class="screen">
+  <div class="menu">
+    <h2>Achievements</h2>
+    <div id="achHead"></div>
+    <div id="achNext"></div>
+    <div id="achList"></div>
+    <div class="hint"><span data-glyph="nav" class="glyph g-dodge">✥</span> browse · <span id="achBack"><span data-glyph="back" class="glyph g-dodge">B</span> back</span></div>
   </div>
 </div>
 
@@ -113,8 +151,10 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
 #bars{position:absolute;left:18px;top:16px;width:min(300px,42vw)}
 .pathrow{display:flex;gap:8px;align-items:center;margin-bottom:8px}
 #pathBadge{font-family:Cinzel,serif;font-weight:800;font-size:13px;padding:3px 10px;border-radius:20px;color:#fff;text-shadow:0 1px 2px #0008}
-#keySlot{width:26px;height:26px;border-radius:50%;border:2px dashed #ffffff44;display:grid;place-items:center}
-#keySlot.have{border:2px solid var(--gold);background:radial-gradient(circle,#ffd24a 0 30%,#ffd24a55 31% 100%);box-shadow:0 0 14px #ffd24a}
+#keySlot{width:26px;height:30px;display:grid;place-items:center;perspective:80px}
+#keySlot svg{width:16px;height:28px;fill:#7a7a80;opacity:.45;filter:drop-shadow(0 1px 1px #0008);transition:opacity .3s}
+#keySlot.have svg{fill:url(#keyGold);opacity:1;filter:drop-shadow(0 0 4px #ffd24a) drop-shadow(0 0 9px #ffb02088);animation:keySpin 2.6s linear infinite}
+@keyframes keySpin{from{transform:rotateY(0)}to{transform:rotateY(360deg)}}
 .bar{position:relative;height:20px;border-radius:10px;background:#0009;border:2px solid #ffffff30;overflow:hidden;margin-bottom:6px}
 .bar>div{height:100%;transition:width .15s}
 .bar.hp>div{background:linear-gradient(180deg,#ff7a7a,var(--hp) 50%,#b01020)}
@@ -132,6 +172,7 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
 #mods{position:absolute;top:40px;left:50%;transform:translateX(-50%);display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:min(560px,60vw);pointer-events:auto}
 .mod{font:800 12px 'Alegreya Sans',sans-serif;padding:2px 9px;border-radius:12px;background:#000a;border:1px solid #ff6a4a99;color:#ffc0b0;text-shadow:0 1px 2px #000;white-space:nowrap;cursor:help}
 .mod.boon{border-color:#f2c04899;color:var(--gold2)}.mod.mixed{border-color:#c35cff99;color:#f0c8ff}
+#bigmap{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9;display:none}#bigmap.show{display:block}body.bigmap-open #mini{opacity:0}
 #mini{position:absolute;right:16px;top:14px;width:min(176px,26vw);height:auto;aspect-ratio:1;background:#0007;border:2px solid var(--line);border-radius:10px}
 #skills{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:10px}
 .sk{position:relative;width:64px;height:64px;border-radius:14px;background:var(--panel);border:2px solid #ffffff30;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;--cd:0}
@@ -149,6 +190,15 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
 .sk.nomana{border-color:#3a8cff88}.sk.nomana::before{background:#1c4cff55}.sk.nomana .glyph,.sk.nomana b{filter:grayscale(1) brightness(.8)}
 .sk.blocked .glyph,.sk.blocked b{filter:grayscale(1) brightness(.6)}.sk.blocked{border-color:#ffffff18}
 .sk.on{border-color:#ff3b30;box-shadow:0 0 12px #ff3b3088}
+/* trap reminder: amber blink while an elite is near and the trap is ready */
+.sk.hint{animation:skHint .8s ease-in-out infinite}
+@keyframes skHint{0%,100%{border-color:#ffb020;box-shadow:0 0 6px #ffb02066}50%{border-color:#fff2b0;box-shadow:0 0 0 2px #ffd24a,0 0 24px 6px #ffb020cc;filter:brightness(1.35)}}
+/* map open: lit; upgrade waiting: soft gold glow and the count */
+#skMap.on{border-color:var(--gold);box-shadow:0 0 12px #f2c04888}
+#skUpg.glow{border-color:var(--gold2);animation:skGlow 1.6s ease-in-out infinite}
+@keyframes skGlow{0%,100%{box-shadow:0 0 8px #f2c04866}50%{box-shadow:0 0 18px 4px #ffd860bb;filter:brightness(1.25)}}
+#skUpgN{position:absolute;right:4px;top:2px;z-index:3;font:800 12px 'Alegreya Sans',sans-serif;font-style:normal;color:#ffe9a0;text-shadow:0 1px 2px #000,0 0 4px #000}
+#skUpg:not(.glow) .glyph,#skUpg:not(.glow) b{opacity:.55}
 /* ready flash when a cooldown finishes */
 .sk.ready{animation:skReady .45s ease-out}
 @keyframes skReady{0%{filter:brightness(2.2);box-shadow:0 0 0 2px #fff,0 0 22px 6px #fffc}100%{filter:brightness(1);box-shadow:0 0 0 0 #fff0,0 0 0 0 #fff0}}
@@ -242,6 +292,17 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 #ring.lowhp .trHp{stroke:#5a0008cc;animation:ringPulse .7s ease-in-out infinite}
 #ring text{font:800 9px 'Alegreya Sans',sans-serif;fill:#fff;paint-order:stroke;stroke:#000;stroke-width:2.5px;text-anchor:middle;opacity:0;transition:opacity .2s}
 #ring.bagwarn #ringBagN,#ring.bagfull #ringBagN{opacity:1}
+/* upgrades ready ("+N", ADR 0061): gold, glowing, next to the bag arc */
+#ringUpN{text-anchor:start!important;fill:#ffd860!important;font-size:11px!important;filter:drop-shadow(0 0 2px #ffb000)}
+#ringGemN{text-anchor:start!important;fill:#d6a8ff!important;font-size:11px!important;filter:drop-shadow(0 0 2px #a040ff)}
+#ring #ringUpN.on,#ring #ringGemN.on{opacity:1}
+#ringGemN tspan.lg{fill:#ffd86a;filter:drop-shadow(0 0 2px #ff9a00)}
+#bagCount .upn.leg{color:#ffd86a;text-shadow:0 0 6px #ff9a00}
+#bagCount .upn.gem{color:#d6a8ff;text-shadow:0 0 6px #a040ff}
+#bagCount .upn{color:#ffd860;font-weight:800;margin-left:6px;text-shadow:0 0 6px #ffb000}
+.flt.glow{opacity:1;border-color:var(--gold);color:var(--gold2);box-shadow:0 0 8px #f2c048aa,inset 0 0 6px #f2c04855;animation:fltGlow 1.4s ease-in-out infinite}
+.flt.glow.on{color:#1a1008}
+@keyframes fltGlow{0%,100%{box-shadow:0 0 5px #f2c04888,inset 0 0 4px #f2c04844}50%{box-shadow:0 0 14px #ffd860ee,inset 0 0 8px #ffd86088}}
 #ring.bagwarn #ringBagN{fill:#ffd24a}#ring.bagfull #ringBagN{fill:#ff6a5a}
 @keyframes ringPulse{0%,100%{opacity:1;filter:drop-shadow(0 0 1px #ff2a2a)}50%{opacity:.35;filter:drop-shadow(0 0 6px #ff2a2a)}}
 /* heal call: heal ready and life below 75 % (slow green flash) / 50 % (fast, brighter); distinct from the red low-life pulse */
@@ -269,11 +330,13 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
     <path class="tr" id="trBag"/><path class="tr trHp" id="trHp"/><path class="tr" id="trXp"/><path class="tr" id="trMp"/>
     <path class="fl" id="ringBag" pathLength="1"/><path class="fl" id="ringHpL" pathLength="1"/><path class="fl" id="ringHp" pathLength="1"/><path class="fl" id="ringXp" pathLength="1"/><path class="fl" id="ringMp" pathLength="1"/>
     <text id="ringBagN" x="60" y="2"></text>
+    <text id="ringUpN" x="93" y="15"></text>
+    <text id="ringGemN" x="93" y="15"></text>
     <g class="buff" id="buff0"><rect class="bt" x="30" y="116" width="60" height="5" rx="2"/><rect class="bf" x="30" y="116" width="60" height="5" rx="2"/><text x="28" y="121"></text></g>
     <g class="buff" id="buff1"><rect class="bt" x="30" y="124" width="60" height="5" rx="2"/><rect class="bf" x="30" y="124" width="60" height="5" rx="2"/><text x="28" y="129"></text></g>
   </svg>
   <div id="bars">
-    <div class="pathrow"><span id="pathBadge">Blade</span><span id="diffBadge"></span><span id="keySlot" title="Gate key"></span><span id="dust" title="Magic dust">✦ 0</span><span id="eliteCount" title="Named elites slain this run. Slay them all to reach the top level (8)."></span></div>
+    <div class="pathrow"><span id="pathBadge">Blade</span><span id="diffBadge"></span><span id="keySlot" title="Gate key"><svg viewBox="0 0 16 28" aria-hidden="true"><defs><linearGradient id="keyGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset=".45" stop-color="#ffd24a"/><stop offset="1" stop-color="#b8860b"/></linearGradient></defs><path fill-rule="evenodd" d="M8 0.5a5 5 0 1 1 0 10a5 5 0 1 1 0-10zM8 3a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5z"/><rect x="6.8" y="10" width="2.4" height="17.5" rx=".6"/><rect x="9" y="19.5" width="4.5" height="2.2" rx=".4"/><rect x="9" y="24.2" width="3.5" height="2.2" rx=".4"/></svg></span><span id="dust" title="Magic dust">✦ 0</span><span id="eliteCount" title="Named elites slain this run. Slay them all to reach the top level (8)."></span></div>
     <div class="bar hp"><div id="hpLeech"></div><div id="hpFill"></div><span id="hpText"></span></div>
     <div class="bar mp"><div id="mpFill"></div><span id="mpText"></span></div>
     <div id="xpBar" title="Experience"><div id="xpFill"></div></div>
@@ -290,6 +353,8 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
     <div class="sk" id="skDodge"><span data-glyph="dodge" class="glyph g-dodge">B</span><b>Dodge</b></div>
     <div class="sk" id="skPortal"><span data-glyph="portal" class="glyph g-heal">RB</span><b>Portal</b></div>
     <div class="sk" id="skLock"><span data-glyph="lock" class="glyph g-heal">LT</span><b>Lock</b></div>
+    <div class="sk" id="skMap"><span data-glyph="map" class="glyph g-heal">▼</span><b>Map</b></div>
+    <div class="sk" id="skUpg"><span data-glyph="quickUpgrade" class="glyph g-heal">▲</span><b>Upgrade</b><i id="skUpgN"></i></div>
   </div>
   <div id="prompt"></div>
   <div id="channel"><div class="cn">Opening a town portal…</div><div class="cb"><div id="channelFill"></div></div></div>
@@ -349,6 +414,11 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 .lockb{position:absolute;left:4px;bottom:2px;font-style:normal;font-size:12px;text-shadow:0 1px 2px #000}
 .cell.locked{border-color:#9ab8ff88}
 .lockline{margin-top:6px;color:#9ab8ff}
+.trashline{margin-top:6px;color:#e0a070}
+.cell.trash:not(.none){opacity:.62}
+.cell.trash{border-color:#e0a07044}
+.lockb.trashb{opacity:.85}
+#gemGrid .prow.trash{opacity:.7}
 .arow.locked{opacity:.7;cursor:default}
 .arow.locked .av{color:#9ab8ff}
 .cell .cnt{position:absolute;right:5px;top:3px;font-style:normal;font-size:12px;font-weight:800;color:#fff;text-shadow:0 1px 2px #000,0 0 4px #000}
@@ -399,7 +469,7 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 #gemGrid .cell.na{opacity:.38;background:repeating-linear-gradient(135deg,#0006 0 6px,#ffffff06 6px 12px)}
 #gemGrid .cell.na.focus{opacity:.75}
 #gemGrid .ph.na{color:#8a7f6a;opacity:.6}
-#gemGrid.legp{display:block}
+#gemGrid.legp{display:block}#gemGrid.legp[hidden]{display:none}
 /* gem pouch (ADR 0050): the bag column is a fixed-height column; the grid keeps its natural (fixed per page) height and
    the detail box takes all the room left, so it never jumps between gems and rarely needs to scroll (no visible bar) */
 #inv.pouch .bagcol{display:flex;flex-direction:column;height:min(calc(100vh - 140px),780px)}
@@ -423,6 +493,25 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 .ppages{display:inline-flex;align-items:center;gap:6px;font-size:13px}
 .ppage{padding:3px 10px;border-radius:14px;border:1px solid #ffffff22;font-weight:800;cursor:pointer;opacity:.7;font-family:inherit}
 .ppage.on{background:var(--gold);color:#1a1008;border-color:var(--gold);opacity:1}
+.ppage small{margin-left:5px;opacity:.6;font-size:11px}
+/* "+N since you last looked" over the Upgrades/Gems tabs and the pouch pages (ADR 0068) */
+.flt,.ppage{position:relative}
+.flt .legn{color:#ffd86a;opacity:.95}.flt.on .legn{color:#7a4a00}
+.newb{position:absolute;right:-6px;top:-13px;display:flex;gap:3px;pointer-events:none;z-index:2}
+.newb b{font-size:12px;font-weight:900;line-height:1;padding:2px 5px;border-radius:9px;background:#14081f;border:1px solid currentColor;animation:newGlow 1.2s ease-in-out infinite}
+.newb.gem b{color:#e2b8ff;text-shadow:0 0 6px #b050ff}.newb.item b{color:#ffe27a;text-shadow:0 0 6px #ffb000}
+.newb b.lg{color:#ffb347;text-shadow:0 0 6px #ff7a00;background:#201000}
+@keyframes newGlow{0%,100%{box-shadow:0 0 4px currentColor}50%{box-shadow:0 0 12px currentColor,0 0 2px #fff}}
+/* what arrived since the last look stays marked while the inventory is open */
+.cell.fresh::after{content:'';position:absolute;inset:-2px;border-radius:inherit;pointer-events:none;border:2px solid #e2b8ff;animation:freshPulse 1.2s ease-in-out infinite}
+#bagGrid .cell.fresh::after{border-color:#ffe27a}
+@keyframes freshPulse{0%,100%{opacity:.35;box-shadow:0 0 4px currentColor}50%{opacity:1;box-shadow:0 0 12px #fff8}}
+/* a legendary pickup sweeps across the screen (ADR 0068) */
+#legFly{position:fixed;left:0;right:0;top:26%;z-index:30;pointer-events:none;display:flex;justify-content:center}
+#legFly .lf{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 46px;border-radius:14px;background:linear-gradient(90deg,#0000,#140a04ee 18%,#140a04ee 82%,#0000);animation:legFly 3.6s cubic-bezier(.2,.8,.2,1) forwards}
+#legFly .lf b{font-family:Cinzel,serif;font-size:34px;letter-spacing:.18em;color:#ffd86a;text-shadow:0 0 14px #ff9a00,0 0 3px #000}
+#legFly .lf span{font-weight:800;font-size:18px;background:linear-gradient(90deg,var(--c),#fff,var(--c2));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 1px 2px #000)}
+@keyframes legFly{0%{transform:translateX(110vw) skewX(-12deg);opacity:0}14%{transform:translateX(-2vw) skewX(4deg);opacity:1}20%{transform:translateX(0) skewX(0)}78%{transform:translateX(0);opacity:1}100%{transform:translateX(-110vw) skewX(12deg);opacity:0}}
 #gemGrid .cell.fuse{border-color:#ffd24a;box-shadow:0 0 0 1px #ffd24a,0 0 14px #ffd24a88,inset 0 0 10px #ffd24a33}
 #gemGrid .cell.fuse.focus{box-shadow:0 0 0 3px var(--gold),0 0 22px #ffd24acc}
 #gemGrid .cell .cnt{font-size:11px;right:4px;top:2px}
@@ -467,6 +556,14 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 .opt{padding:10px;border-radius:10px;border:1px solid transparent;font-family:Cinzel,serif;font-weight:800;cursor:pointer}
 .vol{display:inline-block;width:110px;height:8px;border-radius:4px;background:#0008;border:1px solid #ffffff33;vertical-align:middle;margin:0 6px;overflow:hidden}.vol i{display:block;height:100%;background:var(--gold)}
 .opt.sel{background:#f2c04822;border-color:var(--gold);color:var(--gold2)}
+body[data-controls=pad] .ctlMouse,body[data-controls=pad] .ctlKeys,body[data-controls=pad] .ctlNotPad{display:none}
+body:not([data-controls=pad]) .ctlPad{display:none}
+body[data-controls=keys] .ctlMouse,body:not([data-controls=keys]) .ctlKeys,body:not([data-controls=wasd]) .ctlWasd,body:not([data-controls=click]) .ctlClick{display:none}
+body[data-controls=wasd] .ctlNotMouse,body[data-controls=click] .ctlNotMouse{display:none}
+#c.aimcursor{cursor:crosshair}
+#pause .menu{width:min(1040px,100%);max-height:calc(100vh - 48px);overflow-y:auto;display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:0 30px;align-items:start}
+#pause .menu>*{grid-column:1}#pause .menu>.controls{grid-column:2;grid-row:1/span 30;margin-top:4px}
+@media(max-width:820px){#pause .menu{grid-template-columns:minmax(0,1fr)}#pause .menu>.controls{grid-column:1;grid-row:auto}}
 .controls{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;text-align:left;font-size:14px;margin-top:18px;opacity:.9}
 .runstats{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;margin:14px 0 20px;text-align:left}
 .runstats div{display:flex;justify-content:space-between;border-bottom:1px solid #ffffff15;padding:3px 0}
@@ -573,19 +670,25 @@ html:not(.dev) .devOnly{display:none}
     <div class="opt" id="volMusic">Music</div>
     <div class="opt" id="volSfx">Effects</div>
     <div class="opt" id="optShake">Screen shake</div>
+    <div class="opt" id="optMap">Map opacity</div>
+    <div class="opt" id="optControls">Controls</div>
     <div class="opt">Compendium (all rules)</div>
     <div class="opt devOnly">Debug menu (F2)</div>
     <div class="opt">Save and quit to title</div>
     <div class="opt">Abandon run</div>
-    <div class="muted" style="font-size:13px;margin-top:6px">Keyboard anytime: , and . change music volume · M mutes all sound</div>
+    <div class="muted" style="font-size:13px;margin-top:6px">Keyboard anytime: , and . change music volume · Ctrl + M mutes all sound · F9 switches the controls</div>
     <div class="controls">
-      <span><span data-glyph="attack" class="glyph g-attack">A</span></span><span>Blade: sword or axe (3-hit combo) · Hunter: shoot (hold) · Mystic: wand bolts (hold)</span>
-      <span><span data-glyph="bow" class="glyph g-bow">X</span></span><span>Blade: Cleave · Hunter: Multishot · Mystic: Arcane Nova</span>
-      <span><span data-glyph="spell" class="glyph g-spell">Y</span></span><span>Blade: Shield Charge · Hunter: snare trap · Mystic: Mythic Burst</span>
+      <span class="ctlNotPad" style="grid-column:1/-1"><b>Keyboard and mouse (<span class="ctlName"></span>, F9 or the Controls row switches):</b> <span class="ctlWasd">WASD moves, the hero aims at the cursor.</span><span class="ctlClick">Left click on the floor walks there (hold to follow the cursor), on a foe attacks it; Shift + left click attacks in place; WASD moves too.</span><span class="ctlKeys">Keyboard only: WASD moves, the arrow keys aim.</span></span>
+      <span><span data-glyph="attack" class="glyph g-attack">A</span></span><span>Blade: sword or axe (3-hit combo, hold to keep swinging) · Hunter: shoot (hold) · Mystic: wand bolts (hold)</span>
+      <span><span data-glyph="bow" class="glyph g-bow">X</span><span class="ctlPad"> / RT</span></span><span>Blade: Cleave · Hunter: Multishot · Mystic: Arcane Nova</span>
+      <span><span data-glyph="spell" class="glyph g-spell">Y</span></span><span>Blade: Shield Charge (hold: block) · Hunter: snare trap · Mystic: Mythic Burst</span>
       <span><span data-glyph="heal" class="glyph g-heal">LB</span></span><span>Heal (cooldown: Blade 12 s, Hunter 7 s, Mystic 3 s)</span>
-      <span><span data-glyph="dodge" class="glyph g-dodge">B</span></span><span>Dodge roll (invulnerable)</span>
-      <span><span data-glyph="lock" class="glyph g-heal">LT</span></span><span>Target lock (hold): face the enemy you hit last, move freely, every attack goes to it · right stick flick switches target</span>
-      <span><span data-glyph="inv" class="glyph g-inv">View</span></span><span>Inventory, gems and jewelry</span>
+      <span><span data-glyph="dodge" class="glyph g-dodge">B</span></span><span>Dodge roll (invulnerable)<span class="ctlMouse">, toward the cursor when you stand still</span></span>
+      <span><span data-glyph="lock" class="glyph g-heal">LT</span></span><span><span class="ctlNotMouse">Target lock (hold): face the enemy you hit last, move freely, every attack goes to it · <span class="ctlPad">right stick flick</span><span class="ctlKeys">arrow key</span> switches target</span><span class="ctlMouse">Attacks go to the foe under the cursor (white ring); hold the middle button to pin it and aim elsewhere</span></span>
+      <span><span data-glyph="interact" class="glyph g-attack">A</span></span><span>Talk, use the altars and the fountain in town<span class="ctlMouse"> (or click them)</span></span>
+      <span><span data-glyph="inv" class="glyph g-inv">View</span></span><span>Inventory, gems and jewelry<span class="ctlMouse"> · right click equips, like Diablo</span></span>
+      <span><span data-glyph="quickUpgrade" class="glyph g-heal">▲</span></span><span>Quick upgrade: put on every upgrade without opening the inventory</span>
+      <span><span data-glyph="map" class="glyph g-heal">▼</span></span><span>Full-screen map of the depth, the game keeps running<span class="ctlNotPad"> (M too)</span></span>
       <span><span data-glyph="portal" class="glyph g-heal">RB</span></span><span>Town portal (stand still for 3 s, not while hunted)</span>
     </div>
   </div>

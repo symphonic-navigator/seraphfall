@@ -1,5 +1,5 @@
 // Target lock for gamepad kiting (see docs/adr/0007).
-// Hold LT (keyboard: F) to lock onto an enemy: the hero keeps facing it, the left stick moves
+// Hold LT (keyboard only: F; mouse: middle button pins the foe under the cursor) to lock onto an enemy: the hero keeps facing it, the left stick moves
 // freely (backwards too) and every attack and skill goes to it. The lock picks the enemy you
 // hit last; failing that, the nearest one in front of you. While locked, flick the right stick
 // (keyboard: arrow keys) left or right to switch to the next enemy on that side.
@@ -34,6 +34,8 @@ export function noteHit(e) {
 }
 
 function pickTarget(p, dir) {
+  // the mouse pins the foe under the cursor (middle button, ADR 0072)
+  if (In.mouseLock && valid(G.hover, p, LOCK.keep)) return G.hover;
   if (p.lastHit && G.time - (p.lastHitT || 0) <= LOCK.lastHitFor && valid(p.lastHit, p, LOCK.range) && seen(p.lastHit, p)) return p.lastHit;
   let best = null, bs = 1e9;
   for (const e of G.enemies) {

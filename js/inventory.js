@@ -1,14 +1,16 @@
 // Gamepad-first inventory: a paper doll with sockets, a bag grid whose filter greys out (rather than hides)
 // items outside the chosen category, spatial d-pad navigation
 // and context-sensitive button hints.
+import { gainSnapshot, popGains } from './gains.js';
 import { G } from './state.js';
-import { GEMS, PATHS, PLAYER, GEM_NUMERALS, GEM_TIERS, WEAPONS, isWeapon, canEquip, gemPower, gemScore, gemEffect, gemName, gemSwapDelta, LEGENDARY, RUN, XP_TABLE, MAX_CHAR_LEVEL, slotOf, isPassive, isRanged, gemValue, gemUseful, gemParts, deadStat, stackCount, takeOneGem, TOWN, refineCost, gearCount, gemKind, canFuse, DIFFICULTIES, JEWEL, JEWEL_SLOTS, jewelSockKind } from './data.js';
-import { syncGemLocks, LEGENDARY_KINDS, kindColours, pouchRows, pouchTiers, stackAt, cellKeyOf, cellLocked, rowLocked, toggleCellLock, toggleRowLock, kindName, cellName, ghostGem, isLegendaryKind, POUCH_PAGES, pageOf, pageTopTier, cellUnavailable } from './pouch.js';
+import { GEMS, PATHS, PLAYER, GEM_NUMERALS, GEM_TIERS, WEAPONS, isWeapon, canEquip, gemPower, gemScore, gemEffect, gemName, gemSwapDelta, LEGENDARY, RUN, XP_TABLE, MAX_CHAR_LEVEL, slotOf, isPassive, isRanged, gemValue, gemUseful, gemParts, deadStat, gemStats, GEM_STATS, stackCount, takeOneGem, TOWN, refineCost, gearCount, gemKind, canFuse, DIFFICULTIES, JEWEL, JEWEL_SLOTS, jewelSockKind } from './data.js';
+import { syncGemLocks, LEGENDARY_KINDS, kindColours, pouchRows, pouchTiers, stackAt, cellKeyOf, cellLocked, rowLocked, toggleCellLock, toggleRowLock, trashOn, cellTrashed, kindName, cellName, ghostGem, isLegendaryKind, POUCH_PAGES, pageOf, pageTopTier, cellUnavailable } from './pouch.js';
 import { computeStats, spellDamage, weaponDamage, weaponSpeed, dropItem } from './entities.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
 import { toast, glyph } from './ui.js';
 import { petErrand, giveToPet } from './companion.js';
+import { newUpgrades, markUpgrades, newGems, markGems, gemTotals } from './seen.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -45,7 +47,7 @@ function sockets() {
     const n = e[k].gems.length, name = k === 'armor' ? 'Armor' : KIND_NAME[e[k].kind];
     for (let i = 0; i < n; i++) out.push({ k, i, label: n > 1 ? `${name} ${ROMAN[i]}` : name });
   }
-  // jewellery sockets (ADR 0073): one per ring and amulet, open only while the hero is resonant
+  // jewellery sockets (ADR 0077): one per ring and amulet, open only while the hero is resonant
   if (jewelOpen()) for (const k of JEWEL_SLOTS) if (e[k]?.gems?.length) out.push({ k, i: 0, label: JEWEL_LABEL[k] });
   return out;
 }
@@ -56,7 +58,9 @@ const pct = (x) => `${Math.round(x * 100)}%`;
 const JEWEL_RULE = () => `full effect against normal foes, ${pct(JEWEL.eliteShare)} against elites and bosses`;
 // what a gem does in a given slot: weapon, armor or spellbook
 // quiver gems work like bow gems; shield gems like armor gems, except amethyst (crit damage there, ADR 0060)
-const sockKind = (slot) => (JEWEL_SLOTS.includes(slot) ? jewelSockKind(slot) : slot === 'armor' ? 'a' : G.player.eq[slot]?.kind === 'shield' ? 's' : G.player.eq[slot]?.kind === 'tome' ? 'b' : 'w');
+// `eq` may be a planned copy (planUpgrades)
+const sockKindIn = (eq, slot) => (JEWEL_SLOTS.includes(slot) ? jewelSockKind(slot) : slot === 'armor' ? 'a' : eq[slot]?.kind === 'shield' ? 's' : eq[slot]?.kind === 'tome' ? 'b' : 'w');
+const sockKind = (slot) => sockKindIn(G.player.eq, slot);
 const gemText = (g, slot) => gemEffect(g, sockKind(slot));
 // does any colour of this gem do something for the hero's path in this socket kind?
 const gemUsefulIn = (g, k) => gemParts(g).some(([c]) => gemUseful(G.player.path, c, k));
@@ -107,7 +111,7 @@ export function socketSwapLines(s, cur, next) {
 const gemStyle = (g) => `--c:${GEMS[g.gem].css};--c2:${GEMS[g.gem2 ?? g.gem].css}`;
 const dps = (it) => it.dmg * (WEAPONS[it.kind]?.spd ?? 1);
 const XP_NEXT = (p) => XP_TABLE[p.lvl];
-const S = { filter: 0, focus: 'slot:armor', mode: 'browse', pending: null, page: 'normal' };
+const S = { filter: 0, focus: 'slot:armor', mode: 'browse', pending: null, page: 'normal', fresh: new Set() };
 const PAGE_NAME = { normal: 'Gems', legendary: 'Legendary' };
 // the legendary pairing whose tiers the strip under the pyramid shows (ADR 0050)
 S.pair = null;
@@ -168,6 +172,7 @@ const upgradeGroup = (it) => (WEAPONS[it.kind] ? WEAPONS[it.kind].slot : it.kind
 export function bagUpgrades() {
   const best = new Map(), gems = [];
   for (const it of G.player?.bag ?? []) {
+    if (it.trash) continue; // throwaway gems (ADR 0070) are never upgrades
     const g = upgradeGain(it); if (!(g > 0)) continue;
     if (it.kind === 'gem') { gems.push(it); continue; }
     const k = upgradeGroup(it), cur = best.get(k);
@@ -216,16 +221,27 @@ export function deltaLine(it) {
 
 // ---------------------------------------------------------------- open / close
 export function onInventoryChanged() { syncGemLocks(); if (G.mode === 'inv') renderInventory(); updateBagBadge(); }
-export function updateBagBadge() { const p = G.player; $('bagCount').textContent = p ? `${gearCount(p.bag)}/${PLAYER.bagSize}` : ''; }
+export function updateBagBadge() {
+  const p = G.player, n = p ? upgradeCount() : 0, ng = p ? newGems(p, 'gems') : { n: 0, leg: 0 };
+  // the hero ring's "+N" (item upgrades), violet "◆+N" (new gems) and gold "★+N" (new legendaries) (ui.js updateRing).
+  // Chris, 2026-12-21: the gem counts are what arrived since the Gems tab was last looked at, and reset there (ADR 0068)
+  G.upgradesN = n; G.newGemsN = ng.n; G.newLegN = ng.leg;
+  $('bagCount').innerHTML = p ? `${gearCount(p.bag)}/${PLAYER.bagSize}${n ? `<span class="upn" title="Item upgrades: Upgrade all puts them on">+${n}</span>` : ''}${ng.n ? `<span class="upn gem" title="New gems since you last looked at the Gems tab">◆+${ng.n}</span>` : ''}${ng.leg ? `<span class="upn leg" title="New legendary gems since you last looked at the Gems tab">★+${ng.leg}</span>` : ''}` : '';
+}
 
 export function openInventory() {
-  G.mode = 'inv'; S.mode = 'browse'; S.pending = null;
+  G.mode = 'inv'; S.mode = 'browse'; S.pending = null; S.fresh = new Set();
+  S.gainsFrom = gainSnapshot(); // what the hero had on when it opened: the gain floaters on close (js/gains.js)
   syncGemLocks();
   if (inPouch()) S.focus = firstPouchKey();
   else { const first = matchingBag()[0]; S.focus = first ? `bag:${first.id}` : 'slot:armor'; }
   $('inv').classList.add('show'); pausedTag(true); renderInventory(); sfx('menu');
 }
-export function closeInventory() { G.mode = 'play'; $('inv').classList.remove('show'); pausedTag(false); sfx('menu'); }
+export function closeInventory() {
+  G.mode = 'play'; $('inv').classList.remove('show'); pausedTag(false); sfx('menu');
+  // everything that changed while it was open rises over the hero and bursts (ADR 0062)
+  const from = S.gainsFrom; S.gainsFrom = null; popGains(from);
+}
 // "Paused" under the inventory window (Chris, 2026-12-20): the world stands still while it is open, e.g. the
 // companion's countdown. Built here, so index.html needs no markup.
 function pausedTag(on) {
@@ -311,12 +327,49 @@ function lockedDiamond(g) {
   return `<span class="sock jlock ${g ? `full t${g.t}${g.gem2 ? ' leg' : ''}` : ''}" ${g ? `style="${gemStyle(g)}"` : ''} title="Opens at Resonance 3/3">${g ? `<i>${GEM_NUMERALS[g.t - 1]}</i>` : '<i>🔒</i>'}</span>`;
 }
 
+// "+N since you last looked" (Chris, 2026-12-21, ADR 0068, js/seen.js). The tab (and pouch page) on screen counts
+// as looked at: its snapshot moves to now, and what was new stays marked (.fresh) until the inventory closes.
+// All never gets a badge. Returns the counts still unseen elsewhere, for the badges.
+function noteSeen() {
+  const p = G.player, upIds = gearBag().filter(isBagUpgradeIn(bagUpgrades())).map((it) => it.id);
+  if (S.filter === FILTERS.findIndex((f) => f.label === 'Upgrades')) {
+    for (const id of newUpgrades(p, upIds)) S.fresh.add(`bag:${id}`);
+    markUpgrades(p, upIds);
+  }
+  if (inPouch()) {
+    markGems(p, 'gems');
+    for (const k of newGems(p, S.page).keys) S.fresh.add(k);
+    markGems(p, S.page);
+  }
+  return {
+    up: newUpgrades(p, upIds).length, gems: newGems(p, 'gems'),
+    pages: Object.fromEntries(POUCH_PAGES.map((pg) => [pg, newGems(p, pg)])),
+  };
+}
+const isBagUpgradeIn = (ups) => (it) => ups.has(it);
+// the glowing "+N" over a tab: violet for gems / items, gold for legendaries
+function newBadge(n, leg, cls = 'gem') {
+  if (!n && !leg) return '';
+  const tip = [n && `${n} new`, leg && `${leg} new legendary`].filter(Boolean).join(', ') + ' since you last looked';
+  return `<span class="newb ${cls}" title="${tip}">${n ? `<b>+${n}</b>` : ''}${leg ? `<b class="lg">+${leg}</b>` : ''}</span>`;
+}
+const pageCount = (pg) => { const t = gemTotals(G.player.bag); return pg === 'legendary' ? t.leg : t.n; };
+
 export function renderInventory() {
   const p = G.player, e = p.eq, s = p.stats;
+  if (inPouch()) { const fk = /^gem(?:row|pair)?:([^:]+)/.exec(S.focus)?.[1]; if (fk) S.page = pageOf(fk); }
+  const nw = noteSeen();
   // filter tabs
   $('filters').innerHTML = glyph('tabL') + FILTERS.map((f, i) => {
-    const n = f.pouch ? p.bag.reduce((a, it) => a + (it.kind === 'gem' ? stackCount(it) : 0), 0) : gearBag().filter(f.test).length;
-    return `<span class="flt ${i === S.filter ? 'on' : ''}" data-f="${i}">${f.label}<small>${n}</small></span>`;
+    const gt = f.pouch ? gemTotals(p.bag) : null;
+    // Gems: "10/3" = normal / legendary gems (Chris, 2026-12-21)
+    const n = f.pouch ? `${gt.n}<span class="legn" title="normal / legendary gems">/${gt.leg}</span>` : gearBag().filter(f.test).length;
+    // the Upgrades pill glows gold while there is anything to upgrade (ADR 0061): never hide what the player can do
+    // (it follows what LT would do, like the HUD's "+N": a locked upgrade keeps its ▲ but doesn't light the pill)
+    // Chris, 2026-12-20: Upgrades glows for item upgrades only, Gems for gem upgrades; locked ones never count
+    const glow = f.pouch ? gemUpgradeCount() > 0 : f.label === 'Upgrades' && upgradeCount() > 0;
+    const badge = f.pouch ? newBadge(nw.gems.n, nw.gems.leg) : f.label === 'Upgrades' ? newBadge(nw.up, 0, 'item') : '';
+    return `<span class="flt ${i === S.filter ? 'on' : ''} ${glow ? 'glow' : ''}" data-f="${i}">${f.label}<small>${n}</small>${badge}</span>`;
   }).join('') + glyph('tabR');
 
   // paper doll
@@ -329,7 +382,7 @@ export function renderInventory() {
     const it = e[sl.key];
     const armorSocks = sl.key === 'armor'
       ? `<div class="asock">${e.armor.gems.map((g, i) => gemDiamond(g, `sock:armor:${i}`, isTarget('sock:') ? 'target' : '')).join('')}</div>`
-      // jewellery (ADR 0073): one socket, greyed with a lock until Resonance 3/3; its gem stays but goes silent
+      // jewellery (ADR 0077): one socket, greyed with a lock until Resonance 3/3; its gem stays but goes silent
       : JEWEL_SLOTS.includes(sl.key) && it?.gems?.length
         ? `<div class="asock jsock">${jewelOpen() ? gemDiamond(it.gems[0], `sock:${sl.key}:0`, isTarget('sock:') ? 'target' : '') : lockedDiamond(it.gems[0])}</div>` : '';
     return `<div class="slot ${sl.big ? 'big' : ''} ${it ? '' : 'emptyslot'} ${it && offPath(it) ? 'off' : ''}" data-key="slot:${sl.key}" style="left:${sl.x}%;top:${sl.y}%">
@@ -358,11 +411,11 @@ export function renderInventory() {
     const lk = it.locked ? '<i class="lockb" title="Locked: never sacrificed or dropped">🔒</i>' : '';
     if (!test(it)) { cells += `<div class="cell dim" data-key="dim:${it.id}">${icon(it, true)}<b class="stat">${mainStat(it)}</b>${lk}</div>`; continue; }
     const cnt = stackCount(it) > 1 ? `<i class="cnt">×${stackCount(it)}</i>` : '';
-    cells += `<div class="cell ${up ? 'up' : ''} ${offPath(it) ? 'off' : ''} ${it.locked ? 'locked' : ''}" data-key="bag:${it.id}">${icon(it, true)}<b class="stat">${mainStat(it)}</b>${cnt}${up ? '<i class="upb">▲</i>' : ''}${lk}</div>`;
+    cells += `<div class="cell ${up ? 'up' : ''} ${offPath(it) ? 'off' : ''} ${it.locked ? 'locked' : ''} ${S.fresh.has(`bag:${it.id}`) ? 'fresh' : ''}" data-key="bag:${it.id}">${icon(it, true)}<b class="stat">${mainStat(it)}</b>${cnt}${up ? '<i class="upb">▲</i>' : ''}${lk}</div>`;
   }
   if (!inPouch()) $('bagGrid').innerHTML = cells;
   $('bagTitle').textContent = inPouch() ? 'Gem pouch' : 'Bag';
-  if (inPouch()) $('bagCount2').innerHTML = `<span class="ppages">${glyph('pageL')}${POUCH_PAGES.map((pg) => `<span class="ppage ${pg === S.page ? 'on' : ''}" data-page="${pg}">${PAGE_NAME[pg]}</span>`).join('')}${glyph('pageR')}</span>`;
+  if (inPouch()) $('bagCount2').innerHTML = `<span class="ppages">${glyph('pageL')}${POUCH_PAGES.map((pg) => { const b = nw.pages[pg]; return `<span class="ppage ${pg === S.page ? 'on' : ''}" data-page="${pg}">${PAGE_NAME[pg]}<small>${pageCount(pg)}</small>${newBadge(b.n, b.leg)}</span>`; }).join('')}${glyph('pageR')}</span>`;
   else $('bagCount2').textContent = `${gear.length}/${PLAYER.bagSize}`;
 
   // stats
@@ -391,15 +444,17 @@ export function renderInventory() {
 // get a golden frame. Row heads lock a whole colour; empty cells can be locked before the first such gem drops.
 function renderPouch(ups) {
   const tiers = pouchTiers(S.page), top = pageTopTier(S.page), lockI = '<i class="lockb" title="Locked: never sacrificed or dropped">🔒</i>';
+  const trashI = '<i class="lockb trashb" title="Throwaway: offered with every sacrifice">🗑</i>';
   let h = `<div class="ph"></div>${tiers.map((t) => `<div class="ph ${t > top ? 'na' : ''}">${GEM_NUMERALS[t - 1]}</div>`).join('')}`;
   for (const gk of pouchRows(S.page)) {
     const g0 = ghostGem(gk, 1);
-    h += `<div class="prow ${rowLocked(gk) ? 'locked' : ''} ${isLegendaryKind(gk) ? 'leg' : ''}" data-key="gemrow:${gk}"><span class="sock mini full ${g0.gem2 ? 'leg' : ''}" style="${gemStyle(g0)}"></span><span>${esc(kindName(gk))}</span>${rowLocked(gk) ? '<i>🔒</i>' : ''}</div>`;
+    const rowTrash = tiers.every((t) => cellTrashed(gk, t));
+    h += `<div class="prow ${rowLocked(gk) ? 'locked' : ''} ${rowTrash ? 'trash' : ''} ${isLegendaryKind(gk) ? 'leg' : ''}" data-key="gemrow:${gk}"><span class="sock mini full ${g0.gem2 ? 'leg' : ''}" style="${gemStyle(g0)}"></span><span>${esc(kindName(gk))}</span>${rowLocked(gk) ? '<i>🔒</i>' : rowTrash ? '<i>🗑</i>' : ''}</div>`;
     for (const t of tiers) {
-      const st = stackAt(gk, t), lk = cellLocked(gk, t) ? lockI : '';
-      if (!st) { h += `<div class="cell pc none ${cellUnavailable(gk, t) ? 'na' : ''} ${lk ? 'locked' : ''}" data-key="gem:${gk}:${t}">${icon(ghostGem(gk, t))}${lk}</div>`; continue; }
+      const st = stackAt(gk, t), tr = cellTrashed(gk, t), lk = cellLocked(gk, t) ? lockI : tr ? trashI : '';
+      if (!st) { h += `<div class="cell pc none ${cellUnavailable(gk, t) ? 'na' : ''} ${cellLocked(gk, t) ? 'locked' : ''} ${tr ? 'trash' : ''}" data-key="gem:${gk}:${t}">${icon(ghostGem(gk, t))}${lk}</div>`; continue; }
       const up = ups.has(st), n = stackCount(st), fuse = canFuse(st, G.deepest);
-      h += `<div class="cell pc ${up ? 'up' : ''} ${fuse ? 'fuse' : ''} ${st.locked ? 'locked' : ''}" data-key="gem:${gk}:${t}" title="${esc(st.name)}">${icon(st)}${n > 1 ? `<i class="cnt">×${n}</i>` : ''}${up ? '<i class="upb">▲</i>' : ''}${lk}</div>`;
+      h += `<div class="cell pc ${up ? 'up' : ''} ${fuse ? 'fuse' : ''} ${st.locked ? 'locked' : ''} ${tr ? 'trash' : ''} ${S.fresh.has(`${gk}:${t}`) ? 'fresh' : ''}" data-key="gem:${gk}:${t}" title="${esc(st.name)}">${icon(st)}${n > 1 ? `<i class="cnt">×${n}</i>` : ''}${up ? '<i class="upb">▲</i>' : ''}${lk}</div>`;
     }
   }
   const el = $('gemGrid');
@@ -422,7 +477,8 @@ function renderPyramid(ups) {
       const kind = [cols[a], cols[b]].sort().join('+'), sts = tiers.map((t) => stackAt(kind, t)).filter(Boolean);
       const n = sts.reduce((x, st) => x + stackCount(st), 0), hi = sts.length ? Math.max(...sts.map((st) => st.t)) : 0;
       const up = sts.some((st) => ups.has(st)), lk = rowLocked(kind);
-      h += `<div class="cell pf ${n ? '' : 'none'} ${kind === sel ? 'sel' : ''} ${up ? 'up' : ''} ${lk ? 'locked' : ''}" data-key="gempair:${kind}" title="Legendary ${esc(kindName(kind))}">${icon(ghostGem(kind, hi || tiers[0]))}<small>${n ? `×${n} · ${GEM_NUMERALS[hi - 1]}` : '–'}</small>${up ? '<i class="upb">▲</i>' : ''}${lk ? lockI : ''}</div>`;
+      const fresh = tiers.some((t) => S.fresh.has(`${kind}:${t}`));
+      h += `<div class="cell pf ${n ? '' : 'none'} ${kind === sel ? 'sel' : ''} ${up ? 'up' : ''} ${lk ? 'locked' : ''} ${fresh ? 'fresh' : ''}" data-key="gempair:${kind}" title="Legendary ${esc(kindName(kind))}">${icon(ghostGem(kind, hi || tiers[0]))}<small>${n ? `×${n} · ${GEM_NUMERALS[hi - 1]}` : '–'}</small>${up ? '<i class="upb">▲</i>' : ''}${lk ? lockI : ''}</div>`;
     }
   }
   h += `</div><div class="pstrip"><div class="pyname">${icon(ghostGem(sel, tiers[0]))} Legendary ${esc(kindName(sel))}</div><div class="pst" style="--tiers:${tiers.length}">`;
@@ -431,7 +487,7 @@ function renderPyramid(ups) {
     const st = stackAt(sel, t), lk = cellLocked(sel, t) ? lockI : '';
     if (!st) { h += `<div class="cell pc none ${cellUnavailable(sel, t) ? 'na' : ''} ${lk ? 'locked' : ''}" data-key="gem:${sel}:${t}">${icon(ghostGem(sel, t))}${lk}</div>`; continue; }
     const up = ups.has(st), n = stackCount(st), fuse = canFuse(st, G.deepest);
-    h += `<div class="cell pc ${up ? 'up' : ''} ${fuse ? 'fuse' : ''} ${st.locked ? 'locked' : ''}" data-key="gem:${sel}:${t}" title="${esc(st.name)}">${icon(st)}${n > 1 ? `<i class="cnt">×${n}</i>` : ''}${up ? '<i class="upb">▲</i>' : ''}${lk}</div>`;
+    h += `<div class="cell pc ${up ? 'up' : ''} ${fuse ? 'fuse' : ''} ${st.locked ? 'locked' : ''} ${S.fresh.has(`${sel}:${t}`) ? 'fresh' : ''}" data-key="gem:${sel}:${t}" title="${esc(st.name)}">${icon(st)}${n > 1 ? `<i class="cnt">×${n}</i>` : ''}${up ? '<i class="upb">▲</i>' : ''}${lk}</div>`;
   }
   const el = $('gemGrid');
   el.classList.add('legp');
@@ -532,6 +588,8 @@ function describe(it, equipped) {
   return `<h4>${esc(it.name)} <small>${tag}${it.il ? ` · level ${it.il}` : ''}</small></h4>` + L.map((l) => `<div>${l}</div>`).join('');
 }
 
+// Throwaway (ADR 0070): once anything on the Gems page is locked, every unlocked normal gem goes with the next offering
+const TRASH_LINE = '<div class="trashline">🗑 Throwaway: you locked the gems you keep, so the Altar of Sacrifice offers every unlocked one with whatever you sacrifice. Legendaries never.</div>';
 function renderDetail() {
   const f = focusedThing(), p = G.player;
   let html = '';
@@ -545,18 +603,20 @@ function renderDetail() {
         `<div class="gdelta">${ds.length ? ds.map((x) => `<div class="${deltaCls(x)}">${x.sign > 0 ? '▲' : '▼'} ${esc(x.text)}${x.dead ? ' (no use to you)' : ''}</div>`).join('') : '<div class="muted">No change</div>'}</div>` +
         `<div>${powerLine(f.gem, g)}</div>`;
     }
-  } else if (f.kind === 'bag' && f.item) html = describe(f.item, false) + (f.item.locked ? `<div class="lockline">🔒 Locked: it can't be sacrificed or dropped${f.item.kind === 'gem' ? `, but you can still socket and fuse it${rowLocked(gemKind(f.item)) ? `. Every ${kindName(gemKind(f.item))} is locked` : ''}` : ''}.</div>` : '');
+  } else if (f.kind === 'bag' && f.item) html = describe(f.item, false) + (f.item.locked ? `<div class="lockline">🔒 Locked: it can't be sacrificed or dropped${f.item.kind === 'gem' ? `, but you can still socket and fuse it${rowLocked(gemKind(f.item)) ? `. Every ${kindName(gemKind(f.item))} is locked` : ''}` : ''}.</div>` : f.item.trash ? TRASH_LINE : '');
   else if (f.kind === 'gemcell') {
     const { gk, t } = f.cell, lk = cellLocked(gk, t);
     const how = cellUnavailable(gk, t) ? `Not on ${RUN.diff.name}: tier ${GEM_NUMERALS[t - 1]} comes from ${DIFFICULTIES.find((d) => pageTopTier(pageOf(gk), d) >= t)?.name ?? 'a harder difficulty'} on.`
       : isLegendaryKind(gk) ? (t > LEGENDARY.min ? `Mother Wenna refines a legendary of tier ${GEM_NUMERALS[t - 2]} up to this one, for dust.` : 'Legendary gems come from the Altar of Chance.')
       : t > 1 ? `Find one, or have Mother Wenna fuse three of tier ${GEM_NUMERALS[t - 2]}.` : 'Gems drop from enemies and chests, Corvin sells them for dust.';
     html = `<h4>${esc(cellName(gk, t))} <small>none yet</small></h4><div class="muted">${how}</div>` +
-      (lk ? `<div class="lockline">🔒 Locked in advance: every ${esc(cellName(gk, t))} you find arrives locked.</div>` : `<div class="muted">Lock it now and every one you find arrives locked.</div>`);
+      (lk ? `<div class="lockline">🔒 Locked in advance: every ${esc(cellName(gk, t))} you find arrives locked.</div>` : `<div class="muted">Lock it now and every one you find arrives locked.</div>${cellTrashed(gk, t) ? TRASH_LINE : ''}`);
   } else if (f.kind === 'gemrow') {
     const n = G.player.bag.reduce((a, it) => a + (it.kind === 'gem' && gemKind(it) === f.gk ? stackCount(it) : 0), 0);
     html = `<h4>${esc(isLegendaryKind(f.gk) ? `Legendary ${kindName(f.gk)}` : kindName(f.gk))} <small>${n} in the pouch</small></h4>` +
-      (rowLocked(f.gk) ? `<div class="lockline">🔒 The whole ${isLegendaryKind(f.gk) ? 'pair' : 'colour'} is locked: every tier, also gems you don't have yet.</div>` : `<div class="muted">Lock the whole ${isLegendaryKind(f.gk) ? 'pair' : 'colour'}: every tier, also gems you don't have yet, stays safe from sacrifice.</div>`);
+      // owned = in the pouch or socketed (Chris socketed his first Ruby-Emerald right away)
+      (f.pair && (n || ['main', 'off', 'armor', ...JEWEL_SLOTS].some((k) => G.player.eq[k]?.gems?.some((g) => g && gemKind(g) === f.gk))) ? pairEffects(f.gk) : '') +
+      (rowLocked(f.gk) ? `<div class="lockline">🔒 The whole ${isLegendaryKind(f.gk) ? 'pair' : 'colour'} is locked: every tier, also gems you don't have yet.</div>` : `<div class="muted">Lock the whole ${isLegendaryKind(f.gk) ? 'pair' : 'colour'}: every tier, also gems you don't have yet, stays safe from sacrifice.</div>${pouchTiers('normal').some((t) => cellTrashed(f.gk, t)) ? TRASH_LINE : ''}`);
   }
   else if (f.kind === 'slot') html = f.item ? describe(f.item, true) : `<h4>${f.slot.startsWith('ring') ? 'Ring' : 'Amulet'} slot</h4><div class="muted">Empty — press the button below to see what fits.</div>`;
   else if (f.kind === 'sock') {
@@ -565,6 +625,27 @@ function renderDetail() {
   }
   else if (f.kind === 'empty') html = '<div class="muted">Empty bag slot. Loot drops from enemies and chests.</div>';
   $('detail').innerHTML = html;
+}
+
+// What a legendary pair does, without numbers (Chris, 2026-12-21): on a pyramid field the hero owns, one line per
+// kind of socket the hero has ("Bow, Quiver: raises weapon damage and life steal"), so the tiers below don't have to
+// be visited one by one. Stats the hero's path never uses there are greyed out.
+function pairEffects(gk) {
+  const g = ghostGem(gk, LEGENDARY.min), groups = new Map();
+  for (const s of sockets()) {
+    const k = sockKind(s.k), name = s.label.replace(/ [IV]+$/, '');
+    if (!groups.has(k)) groups.set(k, []);
+    if (!groups.get(k).includes(name)) groups.get(k).push(name);
+  }
+  const and = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0] ?? '');
+  const lines = [...groups].map(([k, names]) => {
+    const ids = Object.keys(gemStats(g, k)), live = ids.filter((id) => !deadStat(G.player.path, k, id)), dead = ids.filter((id) => !live.includes(id));
+    const lbl = (id) => GEM_STATS[id]?.label ?? id;
+    const say = (xs) => [['raises', xs.filter((id) => !GEM_STATS[id]?.inv)], ['lowers', xs.filter((id) => GEM_STATS[id]?.inv)]]
+      .filter(([, ys]) => ys.length).map(([v, ys]) => `${v} ${and(ys.map(lbl))}`).join('; ');
+    return `<div><span class="muted">${esc(names.join(', '))}:</span> ${live.length ? `<b>${esc(say(live))}</b>` : '<span class="muted">nothing your path uses</span>'}${dead.length ? ` <span class="muted">(${esc(say(dead))}: no use)</span>` : ''}</div>`;
+  });
+  return `<div class="paireff">${lines.join('')}</div><div class="muted">Pick a tier below for the numbers.</div>`;
 }
 
 function renderHints() {
@@ -587,10 +668,15 @@ function renderHints() {
       H.push(['confirm', 'Show items for this slot']);
       if (f.item && (f.slot.startsWith('ring') || f.slot === 'amulet')) H.push(['discard', 'Take off']);
     }
+    const un = upgradeCount();
+    if (un) H.push(['upgradeAll', `Upgrade all (${un})`]);
+    const gn = gemUpgradeCount();
+    if (gn) H.push(['note', `◆ ${gn} gem upgrade${gn > 1 ? 's' : ''}: socket by hand`]);
     const pe = petErrand();
     if (pe.ok) { const n = errandItems().length; if (n) H.push(['givePet', `${pe.name}: ${n} to town`]); }
     else if (pe.why) H.push(['note', pe.why]);
     if (inPouch()) H.push(['pages', S.page === 'normal' ? 'Legendary' : 'Gems']);
+    if (inPouch() && S.page === 'normal' && trashOn()) H.push(['note', '🗑 Unlocked gems: throwaway']);
     H.push(['tabs', 'Filter'], ['back', 'Close']);
   }
   $('invHints').innerHTML = H.map(([g, t]) => g === 'note' ? `<span class="muted">${t}</span>` : `<span>${g === 'nav' ? glyph('nav') : g === 'tabs' ? glyph('tabL') + glyph('tabR') : g === 'pages' ? glyph('pageL') + glyph('pageR') : glyph(g)} ${t}</span>`).join('');
@@ -668,30 +754,34 @@ function equipped(it, slot, old, note = '') {
   finish(`Equipped ${it.name}${note}`, undefined, equipSfx(it));
 }
 
+// Which ring slot a new ring goes into: a free one first (left before right). Two rings worn: the weaker one goes,
+// no question asked (Chris, 2026-12-20). A ring of the hero's own path always beats an off-path one (full effect,
+// Resonance); otherwise the lower power is weaker, and on a tie the left ring goes. `eq` may be a planned copy.
+function ringSlot(eq, path) {
+  if (!eq.ring1) return 'ring1';
+  if (!eq.ring2) return 'ring2';
+  const r1 = eq.ring1, r2 = eq.ring2, own1 = r1.school === path, own2 = r2.school === path;
+  return own1 !== own2 ? (own1 ? 'ring2' : 'ring1') : r1.power <= r2.power ? 'ring1' : 'ring2';
+}
+// Put a bag piece of gear on (no sound, no toast): the old piece takes its bag place, socketed gems move over into
+// the new piece's empty sockets. Returns { slot, old }.
+function equipItem(it, slot) {
+  const p = G.player, e = p.eq, idx = p.bag.indexOf(it);
+  slot ??= isWeapon(it) ? slotOf(it.kind, p.path) : it.kind === 'ring' ? ringSlot(e, p.path) : it.kind;
+  const old = e[slot];
+  if (it.gems && old?.gems) for (let i = 0; i < it.gems.length; i++) if (!it.gems[i] && old.gems[i]) { it.gems[i] = old.gems[i]; old.gems[i] = null; }
+  e[slot] = it;
+  if (old) p.bag[idx] = old; else p.bag.splice(idx, 1);
+  return { slot, old };
+}
+
 function useBagItem(it) {
   const p = G.player, e = p.eq;
-  const idx = p.bag.indexOf(it);
-  const replaceInBag = (old) => { if (old) p.bag[idx] = old; else p.bag.splice(idx, 1); };
   if (!canEquip(it, p.path)) { toast(`${PATHS[p.path].name}s can't use a ${KIND_NAME[it.kind].toLowerCase()}`); sfx('nomana'); return; }
-  if (isWeapon(it) || it.kind === 'armor') {
-    const slot = isWeapon(it) ? slotOf(it.kind, p.path) : 'armor';
-    const old = e[slot];
-    for (let i = 0; i < it.gems.length; i++) if (!it.gems[i] && old.gems[i]) { it.gems[i] = old.gems[i]; old.gems[i] = null; }
-    e[slot] = it; replaceInBag(old); equipped(it, slot, old);
-  } else if (it.kind === 'amulet') {
-    const old = e.amulet; e.amulet = it; replaceInBag(old); equipped(it, 'amulet', old);
-  } else if (it.kind === 'ring') {
-    const free = !e.ring1 ? 'ring1' : !e.ring2 ? 'ring2' : null;
-    if (free) { e[free] = it; p.bag.splice(idx, 1); equipped(it, free, null); return; }
-    // Two rings worn: the weaker one goes, no question asked (Chris, 2026-12-20). A ring of the hero's own path
-    // always beats an off-path one (full effect, Resonance); otherwise the lower power is weaker, and on a tie
-    // the left ring goes.
-    const r1 = e.ring1, r2 = e.ring2, own1 = r1.school === p.path, own2 = r2.school === p.path;
-    const slot = own1 !== own2 ? (own1 ? 'ring2' : 'ring1') : r1.power <= r2.power ? 'ring1' : 'ring2';
-    const old = e[slot];
-    e[slot] = it; p.bag[idx] = old;
-    equipped(it, slot, old, `, replacing the weaker ${old.name} (+${old.power}%)`);
-  } else if (it.kind === 'gem') {
+  if (it.kind !== 'gem') {
+    const { slot, old } = equipItem(it);
+    equipped(it, slot, old, it.kind === 'ring' && old ? `, replacing the weaker ${old.name} (+${old.power}%)` : '');
+  } else {
     S.mode = 'socket'; S.pending = it;
     // suggest the socket where it adds the most of what the path can use (an empty socket beats a dead gem);
     // if it helps nowhere, the weakest socket
@@ -711,7 +801,7 @@ function confirmAction() {
   if (S.mode === 'socket') {
     if (f.kind !== 'sock') return;
     const st = S.pending, g = takeOneGem(p.bag, st);
-    delete g.locked; // the lock guards the bag stack, not the socketed gem
+    delete g.locked; delete g.trash; // lock and throwaway guard the bag stack, not the socketed gem
     e[f.slot].gems[f.i] = g;
     S.mode = 'browse'; S.pending = null;
     S.focus = cellKeyOf(st);
@@ -738,21 +828,134 @@ function confirmAction() {
 
 // The companion's errand (js/companion.js, Chris 2026-12-20): one button sends everything in the bag that is not
 // an upgrade, not locked and not a gem to town. It waits at the Altar of Sacrifice; nothing is sold or offered.
+// Nor anything "Upgrade all" would put on (a second ring, or the best unlocked armor when a locked one is better).
 export function errandItems() {
   const ups = bagUpgrades();
+  for (const { it } of planUpgrades().gear) ups.add(it);
   return G.player.bag.filter((it) => it.kind !== 'gem' && !it.locked && !ups.has(it));
 }
+// can the companion take something to town right now?
+// is there still junk in the bag (gear that is no upgrade, not locked)? Then the inventory stays open after LT,
+// also while the pet is away (Chris, 2026-12-20 playtest: it closed on him with the wolf in town)
+const junkLeft = () => errandItems().length > 0;
 function givePetAction() {
   const p = G.player;
   if (S.mode !== 'browse') return;
   const pe = petErrand();
   if (!pe.ok) { if (pe.why) { toast(pe.why); sfx('nomana'); } return; }
   const items = errandItems();
-  if (!items.length) { toast('Nothing to send: only upgrades, locked items and gems in the bag'); sfx('nomana'); return; }
+  if (!items.length) {
+    // nothing left to do here at all: RT just closes (ADR 0061)
+    if (!upgradeCount()) { closeInventory(); return; }
+    toast('Nothing to send: only upgrades, locked items and gems in the bag'); sfx('nomana'); return;
+  }
   if (!giveToPet(items)) return;
   for (const it of items) p.bag.splice(p.bag.indexOf(it), 1);
-  refocusBag();
-  finish(`${pe.name} will carry ${items.length} item${items.length > 1 ? 's' : ''} to town`);
+  computeStats(); onInventoryChanged();
+  // Close rule (Chris, 2026-12-20, ADR 0061): RT and LT close the inventory once there is nothing left to do.
+  // Upgrades still waiting: stay open for LT; otherwise close, the pet sets off at once.
+  if (upgradeCount()) { toast(`${pe.name} will carry ${items.length} item${items.length > 1 ? 's' : ''} to town`); sfx('confirm'); refocusBag(); renderInventory(); }
+  else closeInventory();
+}
+
+// ---------------------------------------------------------------- upgrade all (ADR 0061)
+// Chris, 2026-12-20: LT / U puts on every upgrade at once, the best set for every slot and socket. Locked bag items
+// and locked gem stacks are left alone (a lock means "keep this as it is": a gem stack saved for Mother Wenna's
+// fusion must not be socketed away). The plan is pure, so the HUD's "+N" and the pill glow use the same numbers.
+//   gear:  per hand / armor / amulet the best unlocked upgrade (bagUpgrades' pick); rings: the best own-path rings,
+//          strongest first, each replacing the slot ringSlot() would give up, until none beats it
+//   gems:  greedy on the planned sockets: again and again the (stack, socket) pair that adds the most usable gem
+//          value (gemValue); a socket filled by the plan is not overwritten again (that would destroy a gem for
+//          nothing)
+// Returns { gear: [{ it, slot }], gems: [{ st, k, i }] }; upgradeCount() = how many moves that is.
+export function planUpgrades(withGear = true) {
+  const p = G.player, out = { gear: [], gems: [] };
+  if (!p?.eq) return out;
+  const e = p.eq, path = p.path, v = { ...e };
+  const socks = {}; for (const k of ['main', 'off', 'armor']) socks[k] = [...(e[k]?.gems ?? [])];
+  // jewellery sockets count only while resonant (ADR 0077); a ring swap in the plan keeps the current sockets
+  if (jewelOpen()) for (const k of JEWEL_SLOTS) if (e[k]?.gems) socks[k] = [...e[k].gems];
+  const best = new Map();
+  for (const it of withGear ? p.bag : []) {
+    if (it.kind === 'gem' || it.kind === 'ring' || it.locked) continue;
+    const g = upgradeGain(it); if (!(g > 0)) continue;
+    const k = upgradeGroup(it), cur = best.get(k);
+    if (!cur || g > cur.g) best.set(k, { it, g });
+  }
+  for (const { it } of best.values()) {
+    const slot = isWeapon(it) ? slotOf(it.kind, path) : it.kind;
+    if (it.gems && socks[slot]) { const old = socks[slot]; socks[slot] = it.gems.map((g, i) => g || old[i] || null); }
+    v[slot] = it; out.gear.push({ it, slot });
+  }
+  const rings = (withGear ? p.bag : []).filter((it) => it.kind === 'ring' && !it.locked && it.school === path && canEquip(it, path)).sort((a, b) => b.power - a.power);
+  for (const it of rings) {
+    const slot = ringSlot(v, path), cur = v[slot], worth = cur && cur.school === path ? cur.power : 0;
+    if (cur && !(it.power > worth)) break;
+    v[slot] = it; out.gear.push({ it, slot });
+  }
+  const kindOf = (slot) => sockKindIn(v, slot);
+  const holes = [];
+  for (const k of Object.keys(socks)) socks[k].forEach((g, i) => { const sk = kindOf(k); holes.push({ k, i, sk, val: gemValue(g, path, sk), done: false }); });
+  const stacks = p.bag.filter((it) => it.kind === 'gem' && !it.locked && !it.trash).map((st) => ({ st, n: stackCount(st) }));
+  for (;;) {
+    let pick = null, gain = 1e-9;
+    for (const s of stacks) {
+      if (s.n <= 0) continue;
+      for (const h of holes) {
+        if (h.done) continue;
+        const d = gemValue(s.st, path, h.sk) - h.val;
+        if (d > gain) { gain = d; pick = { s, h }; }
+      }
+    }
+    if (!pick) break;
+    pick.s.n--; pick.h.done = true; pick.h.val += gain;
+    out.gems.push({ st: pick.s.st, k: pick.h.k, i: pick.h.i });
+  }
+  return out;
+}
+// Upgrade all puts on gear only (Chris, 2026-12-20: gems are socketed by hand, at least in this iteration).
+// The gem part of the plan only counts: the HUD's gem "+N" and the glowing Gems tab.
+export const upgradeCount = () => planUpgrades().gear.length;
+// (on the sockets as they are now, not after Upgrade all)
+export const gemUpgradeCount = () => planUpgrades(false).gems.length;
+
+function upgradeAllAction(soft = false) {
+  const p = G.player, e = p.eq;
+  if (S.mode !== 'browse') return;
+  const plan = planUpgrades();
+  if (!plan.gear.length) {
+    // nothing to upgrade and nothing for the pet either: LT / U just close. D-pad up doesn't (it used to move the
+    // focus up, so a habit press must not shut the bag); it only says there is nothing
+    if (!junkLeft() && !soft) { closeInventory(); return; }
+    toast('No upgrades to put on'); sfx('nomana'); return;
+  }
+  // what the pet could carry before: the pieces that come off now don't keep the inventory open (Chris' example:
+  // only upgrades in the bag -> LT closes, although the replaced pieces are in the bag afterwards)
+  const before = new Set(errandItems());
+  const names = [];
+  for (const { it, slot } of plan.gear) { equipItem(it, slot); names.push(it.name); }
+  computeStats();
+  toast(`Upgraded ${names.length}: ${names.join(', ')}`);
+  sfx(equipSfx(plan.gear[0].it));
+  onInventoryChanged();
+  // Close rule (ADR 0061): there were non-upgrades (whether or not the pet is here) -> stay open; else we're done
+  if (errandItems().some((it) => before.has(it))) { refocusBag(); renderInventory(); } else closeInventory();
+}
+
+// Quick upgrade (Chris, 2026-12-20): D-pad up / U in play puts on the same item upgrades as Upgrade all, without
+// opening the inventory, and the gains pop at once (ADR 0062). Gems stay hand-socketed, as in Upgrade all.
+export function quickUpgrade() {
+  const p = G.player;
+  if (!p || p.dead) return false;
+  const plan = planUpgrades();
+  if (!plan.gear.length) { toast(gemUpgradeCount() ? 'No item upgrades. Gem upgrades: socket them in the inventory' : 'No upgrades in your bag'); sfx('nomana'); return false; }
+  const from = gainSnapshot();
+  for (const { it, slot } of plan.gear) equipItem(it, slot);
+  computeStats();
+  sfx(equipSfx(plan.gear[0].it));
+  onInventoryChanged();
+  if (!popGains(from)) toast(`Upgraded ${plan.gear.length}: ${plan.gear.map((g) => g.it.name).join(', ')}`);
+  return true;
 }
 
 function discardAction() {
@@ -771,7 +974,8 @@ function discardAction() {
 }
 
 export function handleInventoryInput() {
-  if (In.nav.up) moveFocus(0, -1);
+  // D-pad up = Upgrade all here, as in play (quick upgrade); the stick and arrow keys still move up
+  if (In.nav.up && !In.navPadUp) moveFocus(0, -1);
   if (In.nav.down) moveFocus(0, 1);
   // in the gem pouch, the D-pad / arrow keys left-right flip the page instead; the stick and A/D still move
   const flips = inPouch() && S.mode === 'browse' && S.focus.startsWith('gem');
@@ -794,6 +998,7 @@ export function handleInventoryInput() {
   else if (In.pressed.discard) discardAction();
   else if (In.pressed.lockItem) lockFocused();
   else if (In.pressed.givePet) givePetAction();
+  else if (In.pressed.upgradeAll) upgradeAllAction(In.pressed.padUp && !In.pressed.upgradeAllHard);
 }
 
 // mouse: click focuses, clicking the focused element acts
@@ -802,6 +1007,8 @@ addEventListener('click', (ev) => {
   const hint = ev.target.closest('#invHints span');
   if (hint && /Lock|Unlock/.test(hint.textContent)) { lockFocused(); return; }
   if (hint && / to town/.test(hint.textContent)) { givePetAction(); return; }
+  if (hint && /Upgrade all/.test(hint.textContent)) { upgradeAllAction(); return; }
+  if (hint && /Drop on floor|Take off/.test(hint.textContent)) { discardAction(); return; }
   const pg = ev.target.closest('.ppage');
   if (pg) { flipPage(0, pg.dataset.page); return; }
   const flt = ev.target.closest('.flt');
@@ -811,8 +1018,12 @@ addEventListener('click', (ev) => {
   if (el.dataset.key === S.focus) confirmAction();
   else { S.focus = el.dataset.key; sfx('menu'); renderInventory(); }
 });
+// right click does the main action, like Diablo: equip, socket, show the slot's items (ADR 0072).
+// It used to drop the item on the floor; dropping is X / Delete or a click on the "Drop on floor" hint now.
 addEventListener('contextmenu', (ev) => {
   if (G.mode !== 'inv') return;
-  const el = ev.target.closest('#inv [data-key]'); if (!el) return;
-  ev.preventDefault(); if (!navigable().includes(el)) return; S.focus = el.dataset.key; discardAction();
+  ev.preventDefault();
+  const el = ev.target.closest('#inv [data-key]'); if (!el || !navigable().includes(el)) return;
+  if (S.focus !== el.dataset.key) { S.focus = el.dataset.key; renderInventory(); }
+  confirmAction();
 });

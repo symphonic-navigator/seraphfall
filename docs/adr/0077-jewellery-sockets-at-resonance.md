@@ -1,4 +1,4 @@
-# ADR 0073: Jewellery sockets open at Resonance
+# ADR 0077: Jewellery sockets open at Resonance
 
 - Status: accepted
 - Date: 2026-12-21
