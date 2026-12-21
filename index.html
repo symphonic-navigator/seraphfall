@@ -70,7 +70,7 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
 #achList{overflow-y:auto;flex:1;min-height:0;text-align:left;padding:0 6px 6px;scrollbar-width:thin}
 .achGroup h3{font-family:Cinzel,serif;color:var(--gold);margin:14px 0 2px;font-size:18px}.achGroup h3 .muted{font-size:14px}
 .achGroup .small{font-size:13px;margin-bottom:6px}
-.achGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:6px}.achGrid.depth{grid-template-columns:repeat(auto-fill,minmax(205px,1fr))}
+.achGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:6px}.achGrid.depth,.achGrid.hcdepth{grid-template-columns:repeat(auto-fill,minmax(205px,1fr))}
 .ach{display:flex;gap:10px;align-items:center;padding:7px 9px;border:1px solid #ffffff1c;border-radius:8px;background:#00000066;cursor:pointer}
 .ach b{color:var(--ink);font-size:15px}.ach small{display:block;font-size:12px;opacity:.78;line-height:1.3}
 .ach small.when{opacity:.6;margin-top:2px}.ach.got small.when{color:var(--gold2);opacity:.9}
@@ -146,6 +146,7 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
   <h2>Choose your hero</h2>
   <div class="hint">Rings and amulets of your path count toward Resonance — wear three to unlock its power.</div>
   <div id="diffSel"></div>
+  <div id="hcSel"></div>
   <div class="clsrow">
     <div class="cls" data-path="sword" style="--c:#e2475a"><div class="heroes"><figure class="hero" data-hero="warrior"><img src="assets/heroes/warrior.jpg" alt="The Warrior"><figcaption>The Warrior</figcaption></figure><figure class="hero" data-hero="valkyrie"><img src="assets/heroes/valkyrie.jpg" alt="The Valkyrie"><figcaption>The Valkyrie</figcaption></figure></div><div class="emb"></div><h3>The Blade</h3><div class="role">Sword or axe and shield · close combat</div><ul><li>+30% melee damage, +20% attack speed, +30 max life</li><li>Cleave: a wide sweep that hits every foe around you</li><li>Shield: hold to block, a perfect block makes your next blow hit 50% harder</li><li>Shield Charge (tap): rush in, bowl foes over and stun them</li><li>Resonance: third combo hit unleashes a shockwave</li></ul></div>
     <div class="cls" data-path="bow" style="--c:#46c06a"><div class="heroes"><figure class="hero" data-hero="archer"><img src="assets/heroes/archer.jpg" alt="The Archer"><figcaption>The Archer</figcaption></figure><figure class="hero" data-hero="ranger"><img src="assets/heroes/ranger.jpg" alt="The Ranger"><figcaption>The Ranger</figcaption></figure></div><div class="emb"></div><h3>The Hunter</h3><div class="role">Bow or crossbow and quiver · ranged combat</div><ul><li>+30% bow damage</li><li>+25% bow speed, arrows pierce</li><li>Multishot and a snare trap</li><li>Resonance: triple shot</li></ul></div>
@@ -181,6 +182,8 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
 #mods{position:absolute;top:40px;left:50%;transform:translateX(-50%);display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:min(560px,60cqw);pointer-events:auto}
 .mod{font:800 12px 'Alegreya Sans',sans-serif;padding:2px 9px;border-radius:12px;background:#000a;border:1px solid #ff6a4a99;color:#ffc0b0;text-shadow:0 1px 2px #000;white-space:nowrap;cursor:help}
 .mod.boon{border-color:#f2c04899;color:var(--gold2)}.mod.mixed{border-color:#c35cff99;color:#f0c8ff}
+/* an omen fountain's omen (ADR 0085): its colour, a bar under the name that shrinks over the minute, blinking at the end */
+.mod.timed{position:relative;border-color:var(--oc);color:#fff;box-shadow:0 0 8px var(--oc);padding-bottom:5px}.mod.timed .ob{position:absolute;left:8px;right:8px;bottom:2px;height:3px;border-radius:2px;background:#0008}.mod.timed .ob>i{display:block;height:100%;width:100%;border-radius:2px;background:var(--oc)}.mod.timed.ending{animation:omenBlink .5s steps(2,start) infinite}@keyframes omenBlink{to{opacity:.25}}
 /* an omen stirred by the key (ADR 0082): pulses for a while, then keeps its NEW tag until the depth is left */
 .mod.new{border-color:#ffe08a;box-shadow:0 0 0 1px #ffd24a99,0 0 10px #ffd24a66;animation:modNew 1.1s ease-in-out 8}
 .mod.new b{font:900 9px 'Alegreya Sans',sans-serif;margin-left:6px;padding:1px 5px;border-radius:7px;background:#ffd24a;color:#2a1800;letter-spacing:.08em;text-transform:uppercase;vertical-align:1px}
@@ -267,6 +270,12 @@ body.bigmap-open #wayp{bottom:142px}
 #diffSel.show{display:block}
 #diffSel b{color:var(--dc)}
 #diffSel .blurb{font-family:inherit;font-size:13px;opacity:.75;margin-top:4px;font-family:system-ui,sans-serif}
+/* Hardcore toggle at the start of a run (ADR 0086) */
+#hcSel{margin:-12px 0 20px;font-family:Cinzel,serif;font-size:17px;cursor:pointer;user-select:none;opacity:.8}
+#hcSel b{color:#c9b98f}#hcSel.on{opacity:1}#hcSel.on b{color:#ff5a5a;text-shadow:0 0 8px #ff2a2a88}
+#hcSel .blurb{font-size:13px;opacity:.75;margin-top:3px;font-family:system-ui,sans-serif}
+#deadHint .small{font-size:13px;margin-top:6px}
+.ach.hc .ai{box-shadow:0 0 0 2px #ff4a4a,0 0 8px #ff2a2a88}.ach.hc b::before{content:'☠ ';color:#ff6a6a}
 #win .choices{display:flex;flex-direction:column;gap:8px;margin-top:6px}
 #win .unlock{display:block;margin-top:10px;font-family:system-ui,sans-serif;font-size:15px;max-width:640px;margin-left:auto;margin-right:auto}
 #streak{position:fixed;left:50%;top:13%;transform:translateX(-50%);z-index:12;pointer-events:none;text-align:center;opacity:0;transition:opacity .25s;font-family:Cinzel,serif}
@@ -760,7 +769,7 @@ html:not(.dev) .devOnly{display:none}
     <div id="cxHint" class="muted"></div>
   </div>
 </div>
-<div id="dead" class="screen"><h2>You have fallen</h2><div class="menu"><div class="recap" id="deadRecap"></div><div class="runstats" id="deadStats"></div><div>Press <span data-glyph="confirm" class="glyph g-attack">A</span> to begin a new descent · <span data-glyph="back" class="glyph g-dodge">B</span> title</div></div></div>
+<div id="dead" class="screen"><h2 id="deadTitle">You have fallen</h2><div class="menu"><div class="recap" id="deadRecap"></div><div class="runstats" id="deadStats"></div><div id="deadHint">Press <span data-glyph="confirm" class="glyph g-attack">A</span> to begin a new descent · <span data-glyph="back" class="glyph g-dodge">B</span> title</div></div></div>
 <div id="win" class="screen"><h2>Heaven is cleansed</h2><p style="font-family:Cinzel,serif;font-size:18px;text-shadow:0 2px 6px #0008" id="winText">The Fallen Archon is no more. Light returns to the halls above.</p><div class="menu"><div class="runstats" id="winStats"></div><div class="choices" id="winChoices"></div></div></div>
 <div id="debug" class="screen" style="background:#000a"><div class="menu"><h2>Debug</h2><div id="debugList"></div><div class="muted" style="margin-top:12px;font-size:14px">F2 / B closes · ◀ ▶ picks the depth, difficulty or song</div></div></div>
 <div id="vignette"></div>

@@ -3,7 +3,8 @@
 // The title screen offers Continue (the run played last), New hero (into the first empty slot) and Save slots.
 // The slot screen lists every slot: a slot holds exactly one run, overwritten as it goes, never older copies of
 // it. Picking a slot with a run resumes it; picking an empty one starts a new hero there. A run can be abandoned
-// from here (press twice), which empties its slot. Death and victory empty the slot too (permadeath).
+// from here (press twice), which empties its slot. Victory empties the slot too, and so does death in a Hardcore
+// run; any other death sends the run back to its depth checkpoint (ADR 0086).
 //
 // main.js owns starting and resuming runs; it hands them in with initSlots().
 import { SAVE, listSlots, latestSlot, firstEmptySlot, clearSave } from './save.js';
@@ -46,6 +47,7 @@ export function slotSummary(s) {
   return {
     name: heroName(p), path: PATHS[p.path]?.name || p.path, color: PATHS[p.path]?.css || '#fff',
     lvl: s.player.lvl || 1, where, tier: d, time: fmtTime((s.run?.elapsed || 0) / 1000), ago: ago(s.t),
+    hc: !!s.run?.hardcore, deaths: s.run?.deaths || 0,
   };
 }
 function ago(t) {
@@ -68,7 +70,7 @@ export function openTitle() {
   title.opts = [];
   if (last) {
     const x = slotSummary(listSlots()[last - 1].s);
-    title.opts.push({ label: 'Continue', sub: `${esc(x.name)} · level ${x.lvl} · ${x.where}${x.tier.id !== DIFFICULTIES[0].id ? ` · ${x.tier.name}` : ''}`, run: () => cb.resume(last) });
+    title.opts.push({ label: 'Continue', sub: `${esc(x.name)} · level ${x.lvl} · ${x.where}${x.tier.id !== DIFFICULTIES[0].id ? ` · ${x.tier.name}` : ''}${x.hc ? ' · ☠ Hardcore' : ''}`, run: () => cb.resume(last) });
   }
   title.opts.push({ label: 'New hero', sub: '', run: newHero });
   title.opts.push({ label: 'Save slots', sub: `${listSlots().filter((x) => x.s).length} of ${SAVE.slots} in use`, run: () => openSlots() });
@@ -108,7 +110,7 @@ function renderSlots() {
     const x = slotSummary(s), armed = slots.arm === slot, wip = !pathOpen(s.player?.path);
     return `<div class="sslot opt ${sel} ${armed ? 'armed' : ''} ${wip ? 'wip' : ''}" data-i="${i}" style="--c:${x.color}"><span class="n">${slot}</span>
       <div><b>${esc(x.name)}</b> <span class="muted">${esc(x.path)} · level ${x.lvl}</span>
-      <small>${x.where} · <span style="color:${x.tier.css}">${x.tier.name}</span> · ${x.time} played · ${x.ago}</small>
+      <small>${x.where} · <span style="color:${x.tier.css}">${x.tier.name}</span>${x.hc ? ' · <span style="color:#ff6a6a">☠ Hardcore</span>' : x.deaths ? ` · ${x.deaths} death${x.deaths > 1 ? 's' : ''}` : ''} · ${x.time} played · ${x.ago}</small>
       ${wip ? '<small class="wipNote">Work in progress: this path is not balanced yet. The run is kept safe until it is.</small>' : ''}
       ${armed ? `<small class="warn">Abandon this run for good? Press ${glyph('discard')} again.</small>` : ''}</div>
       <span class="del" title="Abandon this run">✕</span></div>`;
