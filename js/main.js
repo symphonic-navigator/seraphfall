@@ -53,6 +53,7 @@ import {
   openInventory, handleInventoryInput, show, classSel, renderClassSel, pauseSel, renderPause, renderRunStats,
   renderInventory, setInventoryRenderer, glyph, quickUpgrade,
 } from './ui.js';
+import { updateBigmap, toggleBigmap, BIGMAP, MAP_PREFS, setMapOpacity } from './bigmap.js';
 
 const $ = (id) => document.getElementById(id);
 let renderer, scene, camera;
@@ -99,6 +100,7 @@ function init() {
   document.querySelectorAll('#pause .opt').forEach((el, i) => el.addEventListener('click', (ev) => {
     pauseSel.i = i; renderPause();
     if (i === 1 || i === 2) { const k = i === 1 ? 'music' : 'sfx'; const r = el.getBoundingClientRect(); setVol(k, VOL[k] + (ev.clientX > r.left + r.width / 2 ? 0.1 : -0.1)); renderVolumes(); }
+    else if (i === 4) { const r = el.getBoundingClientRect(); stepMapOpacity(ev.clientX > r.left + r.width / 2 ? 1 : -1); renderVolumes(); }
     else pauseConfirm();
   }));
   $('soundHint').addEventListener('click', () => unlockAudio());
@@ -730,6 +732,7 @@ function loop(now) {
       if (In.nav.up) { pauseStep(-1); disarmAbandon(); renderPause(); sfx('menu'); }
       if (In.nav.down) { pauseStep(1); disarmAbandon(); renderPause(); sfx('menu'); }
       if ((In.nav.left || In.nav.right) && pauseSel.i === 3) { cycleShakePref(); renderVolumes(); sfx('menu'); }
+      if ((In.nav.left || In.nav.right) && pauseSel.i === 4) { stepMapOpacity(In.nav.right ? 1 : -1); renderVolumes(); sfx('menu'); }
       if ((In.nav.left || In.nav.right) && (pauseSel.i === 1 || pauseSel.i === 2)) {
         const k = pauseSel.i === 1 ? 'music' : 'sfx';
         setVol(k, VOL[k] + (In.nav.right ? 0.1 : -0.1)); renderVolumes(); sfx('menu');
@@ -753,6 +756,7 @@ function loop(now) {
     updateVisuals(dt);
     updateHud();
   }
+  updateBigmap(dt); // full-screen map overlay, D-pad down (ADR 0064)
   updateWeather(dt, G.mode === 'play' && !G.lab && !!G.map); // after updateVisuals: it steers the town's sun
   updateNums(G.mode === 'play' || G.mode === 'transition' ? dt : 0);
   tickSave();
@@ -774,20 +778,24 @@ function renderVolumes() {
   $('volMusic').innerHTML = `Music ◀ ${bar(VOL.music)} ▶`;
   $('volSfx').innerHTML = `Effects ◀ ${bar(VOL.sfx)} ▶`;
   $('optShake').textContent = `Screen shake ◀ ${PREFS.shake >= 1 ? 'Full' : PREFS.shake > 0 ? 'Half' : 'Off'} ▶`;
+  $('optMap').innerHTML = `Map opacity ◀ ${bar(MAP_PREFS.opacity)} ▶`;
 }
-// row 5 (debug menu) exists only in dev mode (dev.js, ADR 0041); the cursor steps over it otherwise
-function pauseStep(d) { do pauseSel.i = (pauseSel.i + d + 8) % 8; while (pauseSel.i === 5 && !DEV); }
-function disarmAbandon() { const el = document.querySelectorAll('#pause .opt')[7]; if (el?.dataset.armed) { delete el.dataset.armed; el.textContent = 'Abandon run'; } }
+// Map opacity row (full-screen map, ADR 0064): one step left or right
+function stepMapOpacity(d) { setMapOpacity(MAP_PREFS.opacity + d * BIGMAP.opacity.step); }
+// row 6 (debug menu) exists only in dev mode (dev.js, ADR 0041); the cursor steps over it otherwise
+function pauseStep(d) { do pauseSel.i = (pauseSel.i + d + 9) % 9; while (pauseSel.i === 6 && !DEV); }
+function disarmAbandon() { const el = document.querySelectorAll('#pause .opt')[8]; if (el?.dataset.armed) { delete el.dataset.armed; el.textContent = 'Abandon run'; } }
 function pauseConfirm() {
-  if (pauseSel.i !== 7) disarmAbandon();
+  if (pauseSel.i !== 8) disarmAbandon();
   if (pauseSel.i === 0) { G.mode = 'play'; show('pause', false); }
   else if (pauseSel.i === 3) { cycleShakePref(); renderVolumes(); }
-  else if (pauseSel.i === 4) { show('pause', false); openCompendium('pause'); return; }
-  else if (pauseSel.i === 5) { show('pause', false); openDebug(); return; }
-  else if (pauseSel.i === 6) { show('pause', false); quitToTitle(); }
-  else if (pauseSel.i === 7) {
+  else if (pauseSel.i === 4) { stepMapOpacity(MAP_PREFS.opacity >= BIGMAP.opacity.max - 1e-6 ? -99 : 1); renderVolumes(); }
+  else if (pauseSel.i === 5) { show('pause', false); openCompendium('pause'); return; }
+  else if (pauseSel.i === 6) { show('pause', false); openDebug(); return; }
+  else if (pauseSel.i === 7) { show('pause', false); quitToTitle(); }
+  else if (pauseSel.i === 8) {
     // abandoning ends the run for good: ask once more
-    const el = document.querySelectorAll('#pause .opt')[7];
+    const el = document.querySelectorAll('#pause .opt')[8];
     if (!el.dataset.armed) { el.dataset.armed = '1'; el.textContent = 'Abandon run? Press again: the hero is lost'; sfx('menu'); return; }
     show('pause', false); goClassSelect();
   }
@@ -801,6 +809,7 @@ function updatePlay(dt) {
   if (In.pressed.pause) { G.mode = 'pause'; pauseSel.i = 0; renderPause(); show('pause'); sfx('menu'); return; }
   if (In.pressed.inv && !p.dead) { openInventory(); return; }
   if (In.pressed.quickUpgrade && !p.dead) quickUpgrade(); // D-pad up / U (inventory.js, ADR 0062)
+  if (In.pressed.map) { toggleBigmap(); sfx('menu'); }
   let gdt = dt;
   if (G.hitstop > 0) { G.hitstop -= dt; gdt = dt * 0.15; }
   G.time += gdt;
