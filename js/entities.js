@@ -1616,6 +1616,11 @@ export function spawnPickup(kind, x, z, item, quiet = false) {
   return pk;
 }
 
+// Pickup reach (ADR 0071): gear, gems and keys within `magnet` metres glide to the hero and are taken at
+// `grab`; orbs keep their own shorter pull. A full bag stops gear from gliding in (it would stick to the hero).
+// A dropped item only re-arms once the hero is past `rearm`, so it does not fly straight back.
+export const PICKUP = { grab: 1.3, magnet: 2.8, pull: 7, orbGrab: 0.9, orbMagnet: 3.4, orbPull: 6, rearm: 3.4 };
+
 export function updatePickups(dt) {
   const p = G.player;
   tickLuck(dt);
@@ -1641,10 +1646,16 @@ export function updatePickups(dt) {
     if (pk.kind === 'item') updateUpgradeMark(pk, dt);
     if (p.dead || pk.t < 0.35) continue;
     const dx = p.pos.x - m.position.x, dz = p.pos.z - m.position.z, d = Math.hypot(dx, dz);
-    if (pk.armed === false) { if (d > 1.8) pk.armed = true; else continue; }
+    if (pk.armed === false) { if (d > PICKUP.rearm) pk.armed = true; else continue; }
     const orb = pk.kind === 'hp' || pk.kind === 'mana';
-    if (orb && d < 3.2) { pk.x += dx * dt * 6; pk.z += dz * dt * 6; m.position.x += dx * dt * 6; m.position.z += dz * dt * 6; }
-    if (d > (orb ? 0.7 : 0.95)) continue;
+    const full = pk.kind === 'item' && pk.item.kind !== 'gem' && gearCount(p.bag) >= PLAYER.bagSize;
+    const reach = orb ? PICKUP.orbMagnet : PICKUP.magnet;
+    if (d < reach && !full && (orb || pk.landed)) {
+      // ease in: slow at the edge of the reach, quick close to the hero; never through a wall
+      const k = Math.min(1, dt * (orb ? PICKUP.orbPull : PICKUP.pull) * (1.6 - d / reach));
+      if (walkable(pk.x + dx * k, pk.z + dz * k)) { pk.x += dx * k; pk.z += dz * k; m.position.x += dx * k; m.position.z += dz * k; }
+    }
+    if (d > (orb ? PICKUP.orbGrab : full ? 0.95 : PICKUP.grab)) continue;
     let taken = true;
     if (pk.kind === 'hp') { const a = Math.round(p.stats.maxHp * 0.15); p.hp = Math.min(p.stats.maxHp, p.hp + a); if (CL.on) logCast('orb-life', p, { amt: a }); dmgNum(p.pos, `+${a}`, '#6dff8a'); sfx('pickup'); }
     else if (pk.kind === 'mana') { const a = Math.round(p.stats.maxMana * 0.25); p.mana = Math.min(p.stats.maxMana, p.mana + a); if (CL.on) logCast('orb-mana', p, { amt: a }); dmgNum(p.pos, `+${a}`, '#6ab0ff'); sfx('pickup'); }
