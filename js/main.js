@@ -41,6 +41,7 @@ import { luckState } from './upgrades.js';
 import { newSeed, seedRandom, unseedRandom, tagLevel, saveNow, tickSave, clearSave, suspendSave, loadSave, restorePlayer, restoreDepth, restoreRun, depthRecord, useSlot, liveSlot, leaveSlot } from './save.js';
 import { initSlots, openTitle, handleTitleInput, handleSlotsInput } from './slots.js';
 import { initLab, openLab, labTick, showRunExperiment } from './labui.js';
+import { initTrial, openSetup as openTrialSetup, trialPanel, trialDepthStart, trialTick, trialOutcome, handleTrialInput, trialPending, trialResume, trialStop, applyKit } from './trial.js';
 import { initCompanions, loadCompanions, updateCompanion, removeCompanion, companionState, petHurry, giveToPet, petForget } from './companion.js';
 import { setRunExperiment, runExperiment, experimentSummary } from './tuning.js';
 import { listLib, getLib } from './lab.js';
@@ -113,16 +114,19 @@ function init() {
   initCompendium();
   renderVolumes();
   // title menu and save slots (slots.js): Continue, New hero, Save slots
-  initSlots({ resume: continueSlot, fresh: (n) => { useSlot(n); goClassSelect(); }, lab: () => openLab() });
+  initSlots({ resume: continueSlot, fresh: (n) => { useSlot(n); goClassSelect(); }, lab: () => openLab(), trial: () => openTrialSetup() });
   // the Balancing Lab (labui.js, ADR 0028) borrows the level and hero plumbing from here
   initCompanions(scene);
   initLab({ scene, teardown: teardownRun, applyLighting, heroHud, setDifficulty: (i) => { setDifficulty(i); diffI = i; }, openTitle, ready: () => rigsReady().catch(() => {}) });
   // a reload mid-run (e.g. a new build was published) drops the hero back where they were (save.js): the
   // slot this tab was playing resumes straight away. A fresh visit shows the title with Continue.
+  // Depth Trials (trial.js, ADR 0059): a reload during a trial starts it again from the depth's start
+  initTrial({ begin: beginTrial, teardown: teardownRun, openTitle, leaveRun: () => { saveNow(); leaveSlot(); }, descend: () => zoneTravel(() => goToDepth(G.level + 1, 1)), omens: (ids) => { setModifiers(ids); applyLighting(G.biome); } });
   const live = liveSlot();
   const wantLab = /[?&]lab\b/.test(location.search); // ?lab opens the Balancing Lab straight away
-  const resume = () => { $('loading').remove(); if (wantLab) openLab(); else if (!(live && resumeRun(live))) openTitle(); };
-  if (live && !wantLab) rigsReady().catch(() => {}).then(resume);
+  const trialLive = !wantLab && trialPending();
+  const resume = () => { $('loading').remove(); if (wantLab) openLab(); else if (trialLive && trialResume()) { /* the trial runs */ } else if (!(live && resumeRun(live))) openTitle(); };
+  if ((live || trialLive) && !wantLab) rigsReady().catch(() => {}).then(resume);
   else resume();
   addEventListener('pagehide', () => saveNow());
   addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
@@ -201,6 +205,7 @@ function setDifficulty(i) {
 }
 const winSel = { i: 0, opts: [] };
 function showWin() {
+  if (G.trial && trialOutcome('won')) return;
   const next = DIFFICULTIES[RUN.tier + 1];
   const fresh = next && unlockTier(RUN.tier + 1);
   clearSave(); // a won run is not resumed; ascending starts a new save
@@ -238,8 +243,26 @@ function ascend() {
   setTimeout(() => toast(`${RUN.diff.name}: ${RUN.diff.blurb}`, 'boss'), 2000);
 }
 
+// a Depth Trial (trial.js, ADR 0059): a fresh hero with the trial's level and gear, straight onto its depth
+function beginTrial(t) {
+  unlockAudio();
+  for (const id of ['title', 'slots', 'classSel', 'dead', 'win', 'pause', 'inv', 'debug', 'levelup']) show(id, false);
+  if (G.player) teardownRun();
+  diffI = t.tier; setDifficulty(t.tier);
+  const p = createPlayer(t.path, t.hero);
+  scene.add(p.model.group);
+  applyKit(p, t.ch);
+  G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
+  clearRecap(); resetMassacre(); G.run = { kills: 0, startTime: performance.now(), dust: 0 };
+  G.deepest = t.depth; G.fountainUsed = new Set(); G.depths = {};
+  heroHud(p);
+  loadLevel(t.depth, t.seed);
+  G.mode = 'play';
+}
+
 function startRun(path, hero = null) {
   if (!pathOpen(path)) return; // still in the works (ADR 0057): only dev mode starts it
+  trialStop();
   unlockAudio(); sfx('confirm');
   setDifficulty(Math.min(diffI, unlockedTier()));
   show('classSel', false);
@@ -265,6 +288,7 @@ function heroHud(p) {
 
 // ---------------------------------------------------------------- resume after a reload (save.js)
 function resumeRun(slot) {
+  trialStop();
   useSlot(slot);
   const s = loadSave();
   if (!s) return false;
@@ -530,6 +554,7 @@ function loadLevel(L, seed = newSeed(), opts = {}) {
   }
   updateMinimap(0, true);
   updateHud();
+  trialDepthStart(L, opts); // Depth Trials: the trial's depth starts, or a dev run's snapshot of it
   saveNow();
 }
 
@@ -537,6 +562,7 @@ function loadLevel(L, seed = newSeed(), opts = {}) {
 // dir +1 = down, -1 = up. With stairs the hero walks the steps while the screen fades; a portal (heaven) just fades.
 function takeStairs(dir) {
   if (G.mode !== 'play') return;
+  if (dir > 0 && G.trial && trialOutcome('cleared')) return; // a Depth Trial ends at the stairs down
   G.mode = 'transition'; sfx('stairs'); G.channel = null;
   const p = G.player, s = dir > 0 ? G.map.stairsDown : G.map.stairsUp;
   if (s) G.stairWalk = { dir, t: 0, x0: p.pos.x, z0: p.pos.z, x1: s.x, z1: s.z - 2.1 };
@@ -728,6 +754,7 @@ function loop(now) {
       break;
     case 'play': if (G.lab) labTick(rawDt); else updatePlay(dt); break;
     case 'lab': labTick(rawDt); break;
+    case 'trial': handleTrialInput(); break;
     case 'inv': handleInventoryInput(); break;
     case 'levelup': handleLevelUp(); break;
     case 'pause':
@@ -786,8 +813,11 @@ function renderVolumes() {
 function stepMapOpacity(d) { setMapOpacity(MAP_PREFS.opacity + d * BIGMAP.opacity.step); }
 // row 6 (debug menu) exists only in dev mode (dev.js, ADR 0041); the cursor steps over it otherwise
 function pauseStep(d) { do pauseSel.i = (pauseSel.i + d + 9) % 9; while (pauseSel.i === 6 && !DEV); }
-function disarmAbandon() { const el = document.querySelectorAll('#pause .opt')[8]; if (el?.dataset.armed) { delete el.dataset.armed; el.textContent = 'Abandon run'; } }
+function disarmAbandon() { const el = document.querySelectorAll('#pause .opt')[8]; if (el?.dataset.armed && !G.trial) { delete el.dataset.armed; el.textContent = 'Abandon run'; } }
 function pauseConfirm() {
+  // in a Depth Trial there is no run to save or abandon: row 7 opens the trial's settings, row 8 leaves the trial
+  if (G.trial && pauseSel.i === 7) { show('pause', false); trialPanel(); sfx('confirm'); return; }
+  if (G.trial && pauseSel.i === 8) { show('pause', false); trialStop(); teardownRun(); openTitle(); return; }
   if (pauseSel.i !== 8) disarmAbandon();
   if (pauseSel.i === 0) { G.mode = 'play'; show('pause', false); }
   else if (pauseSel.i === 3) { cycleShakePref(); renderVolumes(); }
@@ -842,6 +872,7 @@ function updatePlay(dt) {
   updateCorruption(gdt);
   updateModifiers(gdt);
   tickFightRec(gdt); // dev mode: record fights for Claude (fightrec.js)
+  trialTick(); // Depth Trials: foe life multipliers, the trial's counters
   updateMinimap(dt);
   updateWisp(gdt);
   // stairs up and down
@@ -850,6 +881,7 @@ function updatePlay(dt) {
   // pending level-up: pause for the choice
   if (p.levelUps > 0 && !p.dead && G.mode === 'play') { openLevelUp(); return; }
   // death / victory
+  if (p.dead && p.deadT > 1.6 && G.trial) { trialOutcome('died'); return; }
   if (p.dead && p.deadT > 1.6) {
     G.mode = 'dead'; renderRecap('deadRecap'); renderRunStats('deadStats'); show('dead'); $('hud').classList.remove('show');
     clearSave();
@@ -985,7 +1017,7 @@ const DBG_ROWS = [
   { label: () => 'Give 500 magic dust', run: () => { G.run.dust += 500; toast('+500 magic dust', 'gold'); } },
   { label: () => 'Open a town portal here', run: () => { closeDebug(); if (!G.map.isTown) { openPortalHere(); zoneTravel(enterTown); } } },
   { label: () => 'Reroll level omens', run: () => { rollModifiers(G.level, G.map.isBoss); applyLighting(G.biome); toast(modSummary() || 'No omens', 'gold'); } },
-  { label: () => `Fight recorder for Claude: ${recOn() ? 'ON' : 'off'}  (F6)`, run: () => setRec(!recOn()) },
+  { label: () => `Fight recorder for Claude: ${recOn() ? 'ON' : 'off'}  (Shift+F6)`, run: () => setRec(!recOn()) },
   { label: () => 'Download the last recorded fight (.json)', run: () => downloadFights() },
   { label: () => `FPS counter: ${perfOverlayOn() ? 'ON' : 'off'}  (F3)`, run: () => setPerfOverlay(!perfOverlayOn()) },
   { label: () => `Shadows: ${G.renderer.shadowMap.enabled ? 'ON' : 'off'}  (F4)`, run: () => toggleShadows() },
@@ -996,6 +1028,7 @@ const DBG_ROWS = [
   { label: () => 'Slay all elites (thorough run, opens the top level)', run: () => { window.__dbg.thorough(); toast('Every named elite counts as slain', 'gold'); } },
   { label: () => 'Wound the Archon (to 1 life in this form)', run: () => { if (G.boss && !G.boss.dead) G.boss.hp = 1; } },
   { label: () => 'Monster showcase: every rigged enemy, standing still', run: () => { closeDebug(); window.__dbg.zoo(); } },
+  { label: () => (G.trial ? 'Depth Trial: multipliers, replay, end (F7)' : 'Depth Trials: replay this depth from its start as a trial (F7)'), run: () => { closeDebug(); trialPanel(); } },
   { label: () => 'Balancing Lab (saves and leaves this run)', run: () => { closeDebug(); saveNow(); leaveSlot(); teardownRun(); openLab(); } },
   { label: () => 'Experimental builds: edit and compare them in the Lab (saves and leaves this run)', run: () => { closeDebug(); saveNow(); leaveSlot(); teardownRun(); openLab({ experiments: true }); } },
   { label: expLabel, run: applyRunExperiment, lr: 'exp' },

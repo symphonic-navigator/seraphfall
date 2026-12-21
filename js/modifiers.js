@@ -17,6 +17,7 @@ import { rand, randi, pick, enemyDmgMul } from './data.js';
 import { addTelegraph, spawnParticles, flashRing } from './gfx.js';
 import { spawnEnemy, randomRoomSpot, damagePlayer, damageEnemy, alertEnemy, computeStats } from './entities.js';
 import { sfx } from './audio.js';
+import { trialOmens } from './trialmul.js';
 
 // ---------------------------------------------------------------- catalogue
 // kind: curse | boon | mixed. minL: first depth it can appear on. biomeName: per-biome flavour name.
@@ -70,10 +71,17 @@ const forced = (() => {
   return q.split(',').map((s) => s.trim()).filter((s) => MODIFIERS[s]);
 })();
 
+// G.modsRolled keeps what the dice gave, so a Depth Trial that picks its own omens can go back to the roll
 export function rollModifiers(L, isBoss) {
   G.modT = 0;
-  if (forced) { G.mods = [...forced]; return G.mods; }
-  if (isBoss) { G.mods = []; return G.mods; }
+  G.mods = rolled(L, isBoss); G.modsRolled = [...G.mods];
+  const fixed = trialOmens();
+  if (fixed) G.mods = fixed.filter((k) => MODIFIERS[k]);
+  return G.mods;
+}
+function rolled(L, isBoss) {
+  if (forced) return [...forced];
+  if (isBoss) return [];
   // depth 1: one omen, depths 2-4: one or two, from 5: two curses; often a blessing on top
   const curses = L <= 1 ? 1 : L <= 4 ? (Math.random() < 0.45 ? 2 : 1) : 2;
   const boon = L <= 1 ? Math.random() < 0.35 : Math.random() < (curses >= 2 ? 0.65 : 0.4);
@@ -86,7 +94,6 @@ export function rollModifiers(L, isBoss) {
   };
   for (let i = 0; i < curses; i++) take(pool(['curse', 'mixed']));
   if (boon) take(pool(['boon']));
-  G.mods = out;
   return out;
 }
 export function setModifiers(ids) { G.mods = ids.filter((k) => MODIFIERS[k]); G.modT = 0; }

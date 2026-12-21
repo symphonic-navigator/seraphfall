@@ -8,6 +8,7 @@ import {
 } from './data.js';
 import { moveCircle, walkable, passable, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, tileAt, W, H, T } from './dungeon.js';
 import { LAVA } from './lava.js';
+import { TM, trialDmgMul, trialPack, shipFor } from './trialmul.js';
 import { GEO, part, toonC, basicC, spawnParticles, addTelegraph, flashRing, slashArc, FX, telegraphsAt, telegraphCovers } from './gfx.js';
 import { placeTrap } from './trap.js';
 import { makeRiggedHero, heroReady, heroAct, updateHeroRig, ensureHeroModel } from './heroes.js';
@@ -21,7 +22,7 @@ import { dmgNum, toast, onInventoryChanged, showBanner } from './ui.js';
 import { hitCracksArc, hitCracksAt } from './branches.js';
 import { hitBreakablesArc, hitBreakablesAt, hitBreakablesShot } from './breakables.js';
 import { shotHits } from './screenhit.js';
-import { spawnElites, onEliteDeath, makeElite, ELITES } from './elites.js';
+import { spawnElites, onEliteDeath, makeElite, ELITES, uberStream } from './elites.js';
 import { hitstop, shake, camKick, onEnemyHit, squashEnemy, killBurst, impactFx, shotLanded, onPlayerHurt, dropGrade, dropFx, updateDropFx, dropLanded, FEEL } from './juice.js';
 import { startGlide, updateGlide, updateAfterimages, GLIDE } from './glide.js';
 import { tryPressure, updatePressure, endPressure, volleyFor, ATTACK_NAMES, tryEscape, escapeHit } from './pressure.js';
@@ -835,6 +836,7 @@ export function damagePlayer(amount, fromX, fromZ, src, opts = {}) {
     if (CL.on && !p.dead) logEvent({ k: 'avoid', from: src?.e ? foeId(src.e) : null, what: src?.what || 'Hit', raw: Math.round(amount), why: p.iframes > 0 ? (p.dodgeT > 0 ? 'roll' : p.chargeT > 0 ? 'charge' : 'iframes') : 'god' });
     return false;
   }
+  if (!G.lab) amount *= trialDmgMul(src?.e); // depth tuning: a trial's multipliers, else the shipped DEPTH_TUNE (trialmul.js)
   const guard = shieldGuard(opts.at ? opts.at.x : fromX, opts.at ? opts.at.z : fromZ, !!opts.ranged);
   if (guard === 0) { p.iframes = 0.25; if (CL.on) logHurt(src, amount, 0, { parry: true }, p); return true; }
   const blocked = guard < 1 && p.blocking;
@@ -842,6 +844,7 @@ export function damagePlayer(amount, fromX, fromZ, src, opts = {}) {
   const dr = p.stats.armor / (p.stats.armor + 60);
   const dmg = Math.max(1, Math.round(amount * (1 - dr)));
   p.hp -= dmg; p.hurtT = 0.2; p.iframes = 0.45;
+  if (TM.on) TM.taken += dmg;
   if (CL.on) logHurt(src, amount, dmg, { ...(blocked ? { blocked: true } : guard < 1 ? { shield: true } : {}), ...(opts.ranged ? { ranged: true } : {}) }, p);
   dmgNum(p.pos, `-${dmg}`, '#ff5a5a', dmg > 20);
   if (fromX !== undefined) { const dx = p.pos.x - fromX, dz = p.pos.z - fromZ, l = Math.hypot(dx, dz) || 1, kb = blocked ? 2.5 : 6; p.kbx = dx / l * kb; p.kbz = dz / l * kb; }
@@ -857,9 +860,10 @@ export function damagePlayer(amount, fromX, fromZ, src, opts = {}) {
 // ================================================================ enemies
 export function spawnEnemiesForLevel() {
   const map = G.map, L = map.L, T = threat(L), keyNames = new Set();
+  TM.ship = G.lab ? null : shipFor(RUN.tier, L); // the depth's shipped tuning (trialmul.js DEPTH_TUNE)
   for (const r of map.rooms) {
     if (r.start || r.boss || r.secret) continue;
-    const n = Math.round((r.side ? randi(1, 2) + Math.floor(T * 0.3) : Math.min(10, randi(3, 4) + Math.floor(T * 0.6))) * RUN.diff.count); // side chambers: a few guards + a named elite
+    const n = Math.round((r.side ? randi(1, 2) + Math.floor(T * 0.3) : Math.min(10, randi(3, 4) + Math.floor(T * 0.6))) * RUN.diff.count * trialPack()); // side chambers: a few guards + a named elite
     for (let i = 0; i < n; i++) {
       const pos = randomRoomSpot(r, 1.5);
       if (!pos) continue;
@@ -1119,7 +1123,7 @@ function killEnemy(e) {
   const r = Math.random(), dm = modDrops();
   if (r < 0.28 * dm.hp) spawnPickup('hp', e.pos.x, e.pos.z);
   else if (r >= 0.28 && r < 0.28 + 0.24 * dm.mana) spawnPickup('mana', e.pos.x, e.pos.z);
-  if (Math.random() < 0.09 * dm.item) spawnPickup('item', e.pos.x + rand(-0.4, 0.4), e.pos.z + rand(-0.4, 0.4), rollDrop());
+  if (!e.summoned && Math.random() < 0.09 * dm.item) spawnPickup('item', e.pos.x + rand(-0.4, 0.4), e.pos.z + rand(-0.4, 0.4), rollDrop());
   if (e.keybearer) spawnPickup('key', e.pos.x, e.pos.z); // its items come with the named elite's loot (elites.js)
   if (e.named) onEliteDeath(e);
   const room = G.map.rooms[e.room];
@@ -1390,6 +1394,7 @@ function strike(e, d, toP) {
       const ai = a + (i - (shots - 1) / 2) * (vol ? vol.spread : 0);
       spawnProj({ kind: 'bolt', owner: 'e', x: e.pos.x + Math.sin(ai) * 0.5, z: e.pos.z + Math.cos(ai) * 0.5, a: ai, speed: def.projSpeed, dmg: e.dmg * (vol ? vol.dmg : 1), life: 3, r: 0.25, color, homing: def.kind === 'shade' ? 0.8 : 0, by });
     }
+    if (e.uber) uberStream(e); // Uber Elites: faster follow-up bolts (ELITES.uber.stream)
     sfx('enemyShoot');
   }
 }

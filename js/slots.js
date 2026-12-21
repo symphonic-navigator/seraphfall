@@ -71,6 +71,7 @@ export function openTitle() {
   }
   title.opts.push({ label: 'New hero', sub: '', run: newHero });
   title.opts.push({ label: 'Save slots', sub: `${listSlots().filter((x) => x.s).length} of ${SAVE.slots} in use`, run: () => openSlots() });
+  if (cb.trial && DEV) title.opts.push({ label: 'Depth Trials', sub: 'Play one depth with a gear set, tune foe damage and life, play it again', run: () => { show('title', false); cb.trial(); } });
   if (cb.lab && DEV) title.opts.push({ label: 'Balancing Lab', sub: 'Set up a fight, play it or let the bot, read the combat log', run: () => { show('title', false); cb.lab(); } });
   title.i = 0;
   G.mode = 'title'; show('title'); renderTitle();
