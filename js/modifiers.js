@@ -17,6 +17,7 @@ import { rand, randi, pick, enemyDmgMul } from './data.js';
 import { addTelegraph, spawnParticles, flashRing } from './gfx.js';
 import { spawnEnemy, randomRoomSpot, damagePlayer, damageEnemy, alertEnemy, computeStats } from './entities.js';
 import { sfx } from './audio.js';
+import { trialOmens } from './trialmul.js';
 
 // ---------------------------------------------------------------- catalogue
 // kind: curse | boon | mixed. minL: first depth it can appear on. biomeName: per-biome flavour name.
@@ -39,7 +40,7 @@ export const MODIFIERS = {
   bloodless: { kind: 'curse', name: 'Bloodless', minL: 2, icon: '♱',
     desc: 'Enemies drop no life orbs, but mana orbs are more common.' },
   glass: { kind: 'mixed', name: 'Glass Cannon', minL: 1, icon: '◈',
-    desc: 'You deal 50% more damage and take 50% more.' },
+    get desc() { return `You deal ${pctMore(GLASS.dealt)} more damage and take ${pctMore(GLASS.taken)} more.`; } },
   bloodthirst: { kind: 'boon', name: 'Bloodthirst', minL: 1, icon: '♥',
     desc: 'Every kill restores 4% of your life.' },
   arcane: { kind: 'boon', name: 'Arcane Tide', minL: 1, icon: '✧',
@@ -49,6 +50,10 @@ export const MODIFIERS = {
   hoard: { kind: 'boon', name: 'Treasure Hoard', minL: 1, icon: '◆',
     desc: 'Enemies drop items two and a half times as often.' },
 };
+// Glass Cannon's two multipliers (tunable in experiments, ADR 0037). Chris tried taken x2.25 on 2026-12-20 and
+// went back to x1.5: with the general difficulty raised it was far too punishing.
+export const GLASS = { dealt: 1.5, taken: 1.5 };
+const pctMore = (m) => `${Math.round((m - 1) * 100)}%`;
 // pairs that never roll together
 const CLASH = [['bloodless', 'bloodthirst']];
 
@@ -66,10 +71,17 @@ const forced = (() => {
   return q.split(',').map((s) => s.trim()).filter((s) => MODIFIERS[s]);
 })();
 
+// G.modsRolled keeps what the dice gave, so a Depth Trial that picks its own omens can go back to the roll
 export function rollModifiers(L, isBoss) {
   G.modT = 0;
-  if (forced) { G.mods = [...forced]; return G.mods; }
-  if (isBoss) { G.mods = []; return G.mods; }
+  G.mods = rolled(L, isBoss); G.modsRolled = [...G.mods];
+  const fixed = trialOmens();
+  if (fixed) G.mods = fixed.filter((k) => MODIFIERS[k]);
+  return G.mods;
+}
+function rolled(L, isBoss) {
+  if (forced) return [...forced];
+  if (isBoss) return [];
   // depth 1: one omen, depths 2-4: one or two, from 5: two curses; often a blessing on top
   const curses = L <= 1 ? 1 : L <= 4 ? (Math.random() < 0.45 ? 2 : 1) : 2;
   const boon = L <= 1 ? Math.random() < 0.35 : Math.random() < (curses >= 2 ? 0.65 : 0.4);
@@ -82,7 +94,6 @@ export function rollModifiers(L, isBoss) {
   };
   for (let i = 0; i < curses; i++) take(pool(['curse', 'mixed']));
   if (boon) take(pool(['boon']));
-  G.mods = out;
   return out;
 }
 export function setModifiers(ids) { G.mods = ids.filter((k) => MODIFIERS[k]); G.modT = 0; }
@@ -123,8 +134,8 @@ export function modDrops() {
   if (hasMod('hoard')) d.item *= 2.5;
   return d;
 }
-export const modDealt = () => (hasMod('glass') ? 1.5 : 1);
-export const modTaken = () => (hasMod('glass') ? 1.5 : 1);
+export const modDealt = () => (hasMod('glass') ? GLASS.dealt : 1);
+export const modTaken = () => (hasMod('glass') ? GLASS.taken : 1);
 
 export function modEnemyKill(e) {
   if (!active() || e.isBoss) return;
@@ -149,16 +160,20 @@ export function modEnemyKill(e) {
   if (hasMod('volatile')) volatileBurst(e);
 }
 
+// Volatile Dead's death burst (tunable in experiments, ADR 0037): damage before the depth's damage scaling, a
+// brute's bigger burst, the radius, and how much harder the blast hits the dead foe's friends than the hero
+export const VOLATILE = { dmg: 13, brute: 1.4, r: 2.2, rBrute: 3, foes: 1.6 };
+
 function volatileBurst(e) {
-  const x = e.pos.x, z = e.pos.z, r = e.type === 'brute' ? 3 : 2.2;
-  const dmg = 13 * enemyDmgMul(G.level) * (e.type === 'brute' ? 1.4 : 1);
+  const V = VOLATILE, x = e.pos.x, z = e.pos.z, r = e.type === 'brute' ? V.rBrute : V.r;
+  const dmg = V.dmg * enemyDmgMul(G.level) * (e.type === 'brute' ? V.brute : 1);
   addTelegraph({
     shape: 'circle', x, z, r, dur: 0.75, color: 0xff7a1a,
-    onFire: () => blast(x, z, r, dmg, [0xff9a30, 0xffe070, 0xff3a10], 0xffa040, foeSrc(e, 'Death burst (Volatile omen)')),
+    onFire: () => blast(x, z, r, dmg, [0xff9a30, 0xffe070, 0xff3a10], 0xffa040, foeSrc(e, 'Death burst (Volatile omen)'), V.foes),
   });
 }
 
-function blast(x, z, r, dmg, colors, ring, src) {
+function blast(x, z, r, dmg, colors, ring, src, foeMul = 1.6) {
   if (G.zone === 'town') return;
   spawnParticles(x, 0.5, z, 36, colors, { speed: 7, up: 4, life: 0.6 });
   flashRing(x, z, r, ring, 0.4);
@@ -167,7 +182,7 @@ function blast(x, z, r, dmg, colors, ring, src) {
   if (!p.dead && Math.hypot(p.pos.x - x, p.pos.z - z) <= r + p.r * 0.5) damagePlayer(dmg, x, z, src);
   for (const o of [...G.enemies]) {
     if (o.dead || o.isBoss) continue;
-    if (Math.hypot(o.pos.x - x, o.pos.z - z) <= r + o.r) damageEnemy(o, dmg * 1.6, 'myth', { kb: 5, fromX: x, fromZ: z, noMod: true, by: 'omen', skill: src?.what || 'blast' });
+    if (Math.hypot(o.pos.x - x, o.pos.z - z) <= r + o.r) damageEnemy(o, dmg * foeMul, 'myth', { kb: 5, fromX: x, fromZ: z, noMod: true, by: 'omen', skill: src?.what || 'blast' });
   }
 }
 

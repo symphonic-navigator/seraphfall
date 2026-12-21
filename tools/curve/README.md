@@ -1,0 +1,22 @@
+# Difficulty curve
+
+Derives the Normal depth tuning for depths 4-8 from the approved depths 1-3 (`docs/adr/0067-difficulty-curve.md`).
+Hunter only. Needs Node 22+, Playwright (preinstalled or `pnpm install` in `tools/lab`) and uv.
+
+```sh
+# 1. drops and dust per depth from the balance simulator -> drops.json (see ADR for the one-liner)
+cd tools/balance && node --import ./register.mjs sim.mjs --path bow --skill average --runs 400 --out out/bow-avg.json
+# 2. which gems an 80 % player carries into each depth -> gemset-0.8.json (TRIAL.gems in js/trial.js)
+uv run tools/curve/gemset.py --precision 0.8 --out tools/curve/gemset-0.8.json
+# 3. fight times of every depth with its current tuning, and the hero's gear sheets
+node tools/curve/baseline.mjs 40 && node tools/curve/sheets.mjs
+# 4. fit depths 4-8 (damage analytic, life by Lab bot fights) -> fit.json
+node tools/curve/fit.mjs --seeds 40 --iters 5 --decay 0.87
+# 5. curve.json (raw + shipped x --harder), then a check run of depths 1-8 -> check.json
+node tools/curve/finish.mjs --harder 1.05
+# 6. write DEPTH_TUNE / DEPTH_CURVE / TRIAL.gems into js/
+python3 tools/curve/apply_ui.py
+```
+
+Files: `page.mjs` (opens the game headless in Lab mode), `pool.mjs` (four pages in parallel), `harness.js` (in-page:
+hall pack, named elite and Uber Elite fights per depth, the trial default hero), `gemset.py` (gem economy model).

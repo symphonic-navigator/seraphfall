@@ -17,6 +17,7 @@ import { RUN, bumpId, isRanged, makeWeapon, mergeGemStacks } from './data.js';
 import { syncGemLocks } from './pouch.js';
 import { seenForSave, seenFromSave } from './seen.js';
 import { computeStats, setHeroWeapons, spawnChest, spawnPickup } from './entities.js';
+import { dropPlate, countsAsElite } from './elites.js';
 
 // Save slots (ADR 0018): each slot holds exactly one run, overwritten as it goes, so several heroes can be on
 // their way at once. Death, victory and abandoning end the slot's run and empty it (permadeath).
@@ -84,7 +85,7 @@ export function tagLevel() {
     rooms: G.map.rooms.length,
     chests: G.chests.length,
     crates: G.built?.breakables?.length ?? 0,
-    named: G.enemies.filter((e) => e.named).length,
+    named: G.enemies.filter(countsAsElite).length, // optional named elites only (no Uber Elites)
   };
 }
 
@@ -138,7 +139,7 @@ function depthChanges(Z, map) {
     rooms: map.rooms.map((r) => (r.cleared ? 1 : 0) | (r.visited ? 2 : 0) | (r.cleanseT !== undefined ? 4 : 0) | (r.activated ? 8 : 0)),
     doorsOpen: !!map.doorsOpen,
     foes: alive.map((e) => [e.sid, r2(e.pos.x), r2(e.pos.z), Math.round(e.hp), e.active ? 1 : 0]),
-    named: alive.filter((e) => e.named).length,
+    named: alive.filter(countsAsElite).length,
     chests: Z.chests.map((c) => [c.room, r2(c.x), r2(c.z), c.open ? 1 : 0]),
     drops: Z.pickups.map((pk) => [pk.kind, r2(pk.x), r2(pk.z), pk.item ?? null]),
     crates: (Z.built?.breakables || []).map((b) => (b.broken ? 1 : 0)).join(''),
@@ -158,7 +159,7 @@ export function depthRecord() {
 
 let lastSave = 0, suspended = false;
 export function saveNow() {
-  if (G.lab) return false; // the Balancing Lab's arena is never a run to save
+  if (G.lab || G.trial) return false; // the Balancing Lab's arena and a Depth Trial are never a run to save
   if (OFF || suspended || !(SAVE_MODES.has(G.mode) || G.mode === 'transition')) return false;
   try {
     const s = snapshot();
@@ -169,7 +170,7 @@ export function saveNow() {
   } catch (e) { console.warn('[save] autosave failed', e); return false; }
 }
 export function tickSave() {
-  if (G.lab) return; // a hero falling in the Balancing Lab must not end the run in the save slot
+  if (G.lab || G.trial) return; // a hero falling in the Balancing Lab or a Depth Trial must not end the run in the save slot
   if (G.player?.dead && G.mode === 'play') { clearSave(); return; } // no reloading out of a death
   if (!SAVE_MODES.has(G.mode)) return;
   // wall-clock time: the game's dt is capped per frame and would stretch the interval on slow frames
@@ -259,6 +260,7 @@ export function restoreDepth(s) {
       e.dead = true;
       G.levelGroup.remove(e.model.group);
       if (e.bar) G.levelGroup.remove(e.bar);
+      dropPlate(e);
       G.enemies.splice(i, 1);
       const room = map.rooms[e.room];
       if (room) room.enemies = room.enemies.filter((x) => x !== e);
@@ -312,6 +314,15 @@ export function restoreRun(s, exact) {
   const run = { ...s.run };
   run.startTime = performance.now() - (run.elapsed || 0);
   delete run.elapsed;
+  // saves from before Uber Elites left the count (2026-12-20): take the two of every depth reached back out
+  // (depth 8 is the boss arena and has none). Uber Elites still alive here were counted but not slain.
+  if (!run.uberFree) {
+    const k = Math.max(1, Math.min(s.deepest || s.level || 1, 7));
+    const aliveHere = exact ? G.enemies.filter((e) => e.uber && !e.dead).length : 0;
+    run.eliteTotal = Math.max(0, (run.eliteTotal || 0) - 2 * k);
+    run.elites = Math.max(0, Math.min(run.eliteTotal, (run.elites || 0) - 2 * (exact ? k : k - 1) + aliveHere));
+    run.uberFree = true;
+  }
   if (!exact) {
     const before = s.sig?.named ?? 0, slainHere = before - (s.depth?.named ?? before);
     run.eliteTotal = Math.max(0, (run.eliteTotal || 0) - before + (G.levelSig?.named ?? 0));

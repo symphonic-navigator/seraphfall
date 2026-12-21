@@ -1,0 +1,86 @@
+// Depth Trials (ADR 0059): the four foe multipliers of the trial in play, kept in a module with no imports so
+// entities.js can read them without an import cycle. trial.js sets them; with no trial running every
+// multiplier is 1 and the game is exactly the game as it ships.
+//
+//   nd  damage dealt by normal foes        nh  life of normal foes
+//   ed  damage dealt by elites (named elites and Uber Elites)   eh  life of elites
+// The Archon is left out: it has its own BOSS knobs in the Balancing Lab (tuning.js).
+// The depth tuning the game ships, folded in from Chris' Depth Trials (absolute, on top of the base numbers in
+// data.js; a depth not listed plays at 1). Index: difficulty tier (0 Normal, 1 Nightmare, 2 Judgement), then depth.
+//   2026-12-20: Normal depth 1 approved by Chris ("knackig, aber nicht übertrieben", not cleared every try), depth 2 too,
+//   depth 3 after fight #347 ("engaging" with a near-ideal gem setup).
+//   sm: how many foes an Uber Elite calls for aid, x ELITES.uber.summon.count (0 = none)
+export const DEPTH_TUNE = {
+  0: {
+    1: { nd: 1.10, nh: 1.05, ed: 1.05, eh: 1.05, pk: 1.10 },
+    2: { nd: 1.15, nh: 1.05, ed: 1.00, eh: 1.00, ud: 1.50, uh: 1.50, pk: 1.25 }, // 2026-12-20: "echt gut", Uber phase 2 + combos on
+    3: { nd: 1.35, nh: 1.10, ed: 1.15, eh: 1.60, ud: 1.00, uh: 0.75, pk: 1.25 }, // 2026-12-20 #347
+    4: { nd: 1.58, nh: 3.01, ed: 1.32, eh: 4.60, ud: 1.00, uh: 1.24, pk: 1.30 }, // ADR 0067 curve, shipped for testing 2026-12-21
+    5: { nd: 1.67, nh: 3.15, ed: 1.40, eh: 5.10, ud: 1.00, uh: 1.42, pk: 1.35 }, // ADR 0067 curve, shipped for testing 2026-12-21
+    6: { nd: 1.68, nh: 3.06, ed: 1.41, eh: 6.18, ud: 1.00, uh: 1.15, pk: 1.40 }, // ADR 0067 curve, shipped for testing 2026-12-21
+    7: { nd: 1.60, nh: 2.75, ed: 1.34, eh: 5.52, ud: 1.00, uh: 1.46, pk: 1.45 }, // ADR 0067 curve, shipped for testing 2026-12-21
+    8: { nd: 1.77, nh: 3.36, ed: 1.49, eh: 6.23, ud: 1.00, uh: 1.53, pk: 1.50 }, // ADR 0067 curve, shipped for testing 2026-12-21
+  },
+};
+export const shipFor = (tier, depth) => ({ nd: 1, nh: 1, ed: 1, eh: 1, ud: 1, uh: 1, pk: 1, ...(DEPTH_TUNE[tier]?.[depth] || {}) });
+
+// The difficulty curve (ADR 0067, 2026-12-21): the Normal depths 4-8 derived from the approved depths 1-3 with Balancing
+// Lab simulations (tools/curve). Chris' goals: trash dies faster with every depth (the Rambo feeling back in hell), an
+// elite fight lasts about as long as on depths 1-3, a hit hurts as much as on depth 3; Hunter with a fairly good gem
+// set (80 % right keep / fuse calls, TRIAL.gems in trial.js). These are the raw fitted values; DEPTH_TUNE ships them
+// a little harder (life and damage x HARDER in tools/curve/finish.mjs) for Chris' first test. "Curve proposal" in the
+// Depth Trials panel resets a depth to these raw values.
+export const DEPTH_CURVE = {
+  0: {
+    4: { nd: 1.50, nh: 2.87, ed: 1.26, eh: 3.78, ud: 1.00, uh: 1.44, pk: 1.30 }, // cellar: trash 1.00 s/kill, elite ~10 s, Uber ~24 s (bot)
+    5: { nd: 1.59, nh: 3.00, ed: 1.33, eh: 4.62, ud: 1.00, uh: 1.49, pk: 1.35 }, // hell: trash 0.87 s/kill, elite ~10 s, Uber ~24 s (bot)
+    6: { nd: 1.60, nh: 2.91, ed: 1.34, eh: 5.33, ud: 1.00, uh: 1.27, pk: 1.40 }, // hell: trash 0.76 s/kill, elite ~10 s, Uber ~24 s (bot)
+    7: { nd: 1.52, nh: 2.62, ed: 1.28, eh: 4.53, ud: 1.00, uh: 1.69, pk: 1.45 }, // heaven: trash 0.66 s/kill, elite ~10 s, Uber ~24 s (bot)
+    8: { nd: 1.69, nh: 3.20, ed: 1.42, eh: 6.43, ud: 1.00, uh: 1.41, pk: 1.50 }, // heaven: trash 0.57 s/kill, elite ~10 s, Uber ~24 s (bot)
+  },
+};
+// what a trial starts from: the shipped tuning where a depth has one, else the curve's proposal
+export const proposedFor = (tier, depth) => (DEPTH_TUNE[tier]?.[depth] ? shipFor(tier, depth) : { ...shipFor(tier, depth), ...(DEPTH_CURVE[tier]?.[depth] || {}) });
+export const curveFor = (tier, depth) => DEPTH_CURVE[tier]?.[depth] || null;
+
+
+export const TM = { on: false, m: { nd: 1, nh: 1, ed: 1, eh: 1, ud: 1, uh: 1, pk: 1, om: null }, taken: 0, tag: null, ship: null }; // ship: the shipped tuning of the depth in play (null in the Lab); taken: hero damage since the last frame; tag: for the fight recorder
+
+// a named elite, an Uber Elite (keybearer, crowned stairs guardian) or a gold elite
+// an Uber Elite (keybearer or crowned stairs guardian): ud / uh multiply on top of the elite knobs
+export const trialUber = (e) => !!(e && !e.isBoss && (e.uber || e.keybearer || e.guardian));
+export const trialElite = (e) => !!(e && !e.isBoss && (e.named || e.elite || e.keybearer || e.guardian || e.uber));
+
+// omens (level modifiers) the trial fixes for this depth: null = rolled as the game does (modifiers.js rollModifiers)
+export const trialOmens = () => (TM.on && Array.isArray(TM.m.om) ? TM.m.om : null);
+
+
+// pack size: how many foes each hall gets when a depth is built (spawnEnemiesForLevel)
+// the multipliers in force: a trial's own, else the depth's shipped tuning
+const cur = () => (TM.on ? TM.m : TM.ship);
+export const trialPack = () => cur()?.pk ?? 1;
+// Uber Elite reinforcements: x ELITES.uber.summon.count (0 = none)
+export const trialSummon = () => cur()?.sm ?? 1;
+
+// damage a foe deals to the hero: multiplier from its source (damagePlayer's src.e); no foe = a normal foe's
+export function trialDmgMul(e) {
+  const m = cur();
+  if (!m || e?.isBoss) return 1;
+  return trialElite(e) ? (m.ed ?? 1) * (trialUber(e) ? m.ud ?? 1 : 1) : m.nd ?? 1;
+}
+// life multiplier a foe should carry right now
+export function trialHpMul(e) {
+  const m = cur();
+  if (!m || !e || e.isBoss) return 1;
+  return trialElite(e) ? (m.eh ?? 1) * (trialUber(e) ? m.uh ?? 1 : 1) : m.nh ?? 1;
+}
+// bring a foe's life to the multiplier in force (on spawn, and again when the multipliers change mid-depth):
+// life and max life scale together, so a wounded foe stays as wounded as it was
+export function trialFitHp(e) {
+  const want = trialHpMul(e), had = e._trialHp || 1;
+  if (want === had || e.dead) return;
+  const k = want / had;
+  e.maxHp = Math.max(1, Math.round(e.maxHp * k));
+  e.hp = Math.max(1, Math.min(e.maxHp, Math.round(e.hp * k)));
+  e._trialHp = want;
+}

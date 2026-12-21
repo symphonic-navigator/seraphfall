@@ -27,6 +27,14 @@ up. His rule for the whole game applies: never withhold information from the pla
 - **Saves.** `p.seen` is saved. A save from before this ADR loads as "seen everything", so it does not flag the whole
   bag as new.
 
+- **HUD** (Chris, same day): the violet "◆+N" by the hero ring and the inventory hint now counts the gems that
+  arrived since the Gems tab was last looked at (it used to count gem upgrades), and a gold "★+N" beside it the new
+  legendaries; both reset once the Gems tab is open. The glowing Gems tab and the "N gem upgrades" hint still
+  count gem upgrades (ADR 0061).
+- **What a pair does**: a Legendary pyramid field of a pair the hero owns (in the pouch or socketed) lists its
+  effects per socket kind without numbers ("Bow, Quiver: raises weapon damage and life steal"), stats the path
+  never uses greyed out; the tier strip below keeps the numbers.
+
 ## Consequences
 
 - Gems bought or fused in town also count as new on the Gems tab (they did arrive); the sweep is for pickups only.

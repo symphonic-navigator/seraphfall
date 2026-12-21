@@ -99,9 +99,11 @@ try {
     await page.waitForFunction((n) => Object.values(window.__fakeDb).some((d) => d.no === n + 1), res.no, { timeout: 60000 }).catch(() => {});
     check(await page.evaluate((n) => Object.values(window.__fakeDb).some((d) => d.no === n + 1), res.no), 'the next fight gets the next number');
   }
-  // F6 switches it off
+  // a bare F6 (next to the trials' F7) does nothing; Shift+F6 switches it off
   await page.keyboard.press('F6');
-  check(!(await page.evaluate(() => window.__rec.status().on)), 'F6 switches the recorder off');
+  check(await page.evaluate(() => window.__rec.status().on), 'a bare F6 leaves the recorder on');
+  await page.keyboard.press('Shift+F6');
+  check(!(await page.evaluate(() => window.__rec.status().on)), 'Shift+F6 switches the recorder off');
 } catch (e) { console.log('FAIL', e.message); fail++; }
 check(errors.length === 0, `no page errors${errors.length ? ': ' + errors.join(' | ') : ''}`);
 await browser.close(); server.close();

@@ -66,7 +66,7 @@ try {
     inv.onInventoryChanged();
     return { n: inv.upgradeCount(), gn: inv.gemUpgradeCount(), plan: inv.planUpgrades() };
   }, what);
-  const state = () => page.evaluate(() => ({ mode: window.__G.mode, upN: window.__G.upgradesN, gemN: window.__G.gemUpgradesN,
+  const state = () => page.evaluate(() => ({ mode: window.__G.mode, upN: window.__G.upgradesN, gemN: window.__G.newGemsN,
     ring: document.getElementById('ringUpN')?.textContent, gemRing: document.getElementById('ringGemN')?.textContent,
     glow: !!document.querySelector('.flt.glow[data-f="1"]'), gemGlow: !!document.querySelector('.flt.glow[data-f="2"]'),
     hint: document.getElementById('invHints')?.textContent || '' }));
@@ -77,7 +77,7 @@ try {
   const st1 = await state();
   console.log(`     plan: ${s1.plan.gear.length} gear, ${s1.plan.gems.length} gems`);
   check(s1.n === 4 && st1.upN === 4 && st1.ring === '+4 U', `HUD shows +4 item upgrades and the quick key next to the bag arc (${st1.ring})`);
-  check(s1.gn >= 1 && st1.gemRing === `◆+${s1.gn}`, `HUD shows the gem upgrades on their own (${st1.gemRing})`);
+  check(s1.gn >= 1 && /^◆\+\d+/.test(st1.gemRing ?? ''), `HUD shows the new gems on their own (ADR 0068: new since the Gems tab, ${st1.gemRing})`);
   await openInv();
   const st1b = await state();
   check(st1b.mode === 'inv' && st1b.glow && st1b.gemGlow, 'the Upgrades and the Gems pills glow');

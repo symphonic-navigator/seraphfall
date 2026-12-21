@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Smoke test: PlayStation glyphs (ADR 0074). A fake DualSense (navigator.getGamepads) presses Cross: the skill bar
+// Smoke test: PlayStation glyphs (ADR 0079). A fake DualSense (navigator.getGamepads) presses Cross: the skill bar
 // shows ✕ □ △ ○ L1 R1 L2 with Sony colours; a fake Xbox pad switches back to A X Y B; the id test knows the real ids.
 //   node tools/regress/ps-glyphs.mjs [root]   (serves the repo, or the given folder; needs playwright)
 import { createServer } from 'node:http';

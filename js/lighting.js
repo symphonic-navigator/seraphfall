@@ -29,6 +29,7 @@ export const LIGHT = {
     brazier:     { color: 0xff5a1c, intensity: 28, distance: 11, decay: 1.5 },
     brazierGold: { color: 0xffe0a0, intensity: 20, distance: 11, decay: 1.5 },
     lantern:     { color: 0xffa050, intensity: 18, distance: 9, decay: 1.5 },
+    candle:      { color: 0xffb868, intensity: 11, distance: 6.5, decay: 1.6 }, // candelabra (dressing.js)
     // forest (ADR 0011): cold, steady light that breathes instead of flickering
     mushroom:    { color: 0x4affd8, intensity: 12, distance: 7.5, decay: 1.5, steady: true },
     moon:        { color: 0xa8c4ff, intensity: 30, distance: 9, decay: 1.4, steady: true },
@@ -199,6 +200,17 @@ export function sightAt(x, z) {
 const breathe = (s, t) => 0.88 + Math.sin(t * 1.1 + s.phase) * 0.1;
 const flick = (s, t) => 0.82 + Math.sin(t * 9.1 + s.phase) * 0.07 + Math.sin(t * 23.7 + s.phase * 1.7) * 0.05 + Math.sin(t * 3.3 + s.phase * 0.3) * 0.06;
 
+// Strong flicker (Chris, 2026-12-20, ADR 0058): in biomes with `flicker` (the cellars) flames swing much
+// harder and now and then gutter, a dip of up to half their light for a moment, each flame on its own.
+export const FLICKER = { swing: 1.6, gutter: 0.55, gutterAt: 0.7, rate: 4.2, min: 0.25, jitter: 0.07 };
+const hash = (n) => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+function gutter(s, t) {
+  const u = t * FLICKER.rate + s.phase * 13, i = Math.floor(u), f = u - i;
+  const a = hash(i + s.phase), b = hash(i + 1 + s.phase), n = a + (b - a) * f * f * (3 - 2 * f);
+  return Math.max(0, (n - FLICKER.gutterAt) / (1 - FLICKER.gutterAt));
+}
+const strongFlick = (s, t, k) => Math.max(FLICKER.min, 0.86 + (flick(s, t) - 0.82) * (1 + FLICKER.swing * k) - gutter(s, t) * FLICKER.gutter * k);
+
 export function updateLighting(dt) {
   if (!G.map || !G.player) return;
   if (G.built !== builtRef || G.map !== lastMap) resetLevel();
@@ -259,8 +271,9 @@ export function updateLighting(dt) {
     const k = LIGHT.kinds[src.kind] || LIGHT.kinds.torch;
     l.color.setHex(k.color); l.distance = k.distance; l.decay = k.decay;
     l.shadow.camera.far = k.distance;
-    l.position.set(src.x + Math.sin(t * 5.3 + src.phase) * 0.03, src.y, src.z + Math.cos(t * 4.7 + src.phase) * 0.03);
-    l.intensity = k.intensity * (k.steady ? breathe(src, t) : flick(src, t)) * src._vis * dimK;
+    const fk = k.steady ? 0 : (G.biome?.flicker || 0), jit = 0.03 + FLICKER.jitter * fk;
+    l.position.set(src.x + Math.sin(t * 5.3 + src.phase) * jit, src.y + Math.sin(t * 7.9 + src.phase) * jit * 0.5, src.z + Math.cos(t * 4.7 + src.phase) * jit);
+    l.intensity = k.intensity * (k.steady ? breathe(src, t) : fk ? strongFlick(src, t, fk) : flick(src, t)) * src._vis * dimK;
   }
 }
 

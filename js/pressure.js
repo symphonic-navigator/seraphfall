@@ -84,6 +84,7 @@ export function updatePressure(e, dt, hurt) {
   // a Shield Charge or trap during the wind-up stops the move
   if (e.snareT > 0 && g.phase !== 'air') return endPressure(e, false);
   g.t -= dt;
+  if (g.run) return g.run(e, dt, hurt); // an elite's opener (elites.js, ADR 0073)
   if (g.k === 'rush') {
     if (g.phase === 'tell') {
       m.body.position.y = Math.max(0, Math.sin((P.tell - g.t) * 18)) * 0.18;

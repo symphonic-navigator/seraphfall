@@ -61,6 +61,9 @@ try {
   await page.evaluate(async () => (await import('./js/inventory.js')).closeInventory());
 
   await add(['ruby', 'ruby', 'ruby', 'ruby', 'leg', 'leg']);
+  await page.waitForTimeout(400);
+  const hud = () => page.evaluate(() => document.getElementById('ringGemN')?.textContent ?? '');
+  check(await hud() === '◆+4 ★+2', `HUD: violet new gems, gold new legendaries (${await hud()})`);
   await page.evaluate(async () => (await import('./js/inventory.js')).openInventory());
   await click('#filters .flt[data-f="0"]');
   t = await tabs();
@@ -71,7 +74,9 @@ try {
   if (process.env.SHOT_TABS) await page.screenshot({ path: process.env.SHOT_TABS, clip: { x: 0, y: 0, width: 1200, height: 420 } });
 
   await click('#filters .flt[data-f="2"]');
+  await page.evaluate(async () => (await import('./js/ui.js')).updateRing?.());
   t = await tabs(); let pg = await pages();
+  check(await page.evaluate(() => window.__G.newGemsN === 0 && window.__G.newLegN === 0), 'HUD gem counts reset once the Gems tab is looked at');
   check(!t.find((x) => x.label === 'Gems').badge, 'Gems tab badge gone once looked at');
   check(pg.find((x) => x.page === 'normal').badge === '' && pg.find((x) => x.page === 'legendary').badge === 'lg+2', `pouch: Gems page seen, Legendary page +2 (${JSON.stringify(pg)})`);
   check(pg.find((x) => x.page === 'normal').n === '4' && pg.find((x) => x.page === 'legendary').n === '2', 'pouch page counts 4 / 2');
@@ -81,6 +86,15 @@ try {
   pg = await pages();
   check(pg.every((x) => !x.badge), 'Legendary page badge gone once looked at');
   check(await page.evaluate(() => document.querySelectorAll('#gemGrid .cell.pf.fresh').length === 1), 'the new pair is marked fresh on the pyramid');
+  // an owned pair's field says what it does, without numbers (Chris, 2026-12-21)
+  // (a click on the focused field opens its tiers, so move away first)
+  await click('#gemGrid .cell.pf[data-key="gempair:emerald+topaz"]');
+  check(await page.evaluate(() => !document.querySelector('#detail .paireff')), 'a pair not owned shows none');
+  await click('#gemGrid .cell.pf[data-key="gempair:amethyst+ruby"]'); await page.waitForTimeout(400);
+  const eff = await page.evaluate(() => document.querySelector('#detail .paireff')?.textContent ?? '');
+  console.log('     pair effects:', eff);
+  check(/raises/.test(eff) && !/\d/.test(eff), 'owned pair lists its effects without numbers');
+  if (process.env.SHOT_PAIR) await page.screenshot({ path: process.env.SHOT_PAIR });
   await click('#filters .flt[data-f="0"]'); // the inventory opens on the tab it was closed on
   await page.evaluate(async () => (await import('./js/inventory.js')).closeInventory());
 

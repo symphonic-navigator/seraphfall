@@ -22,6 +22,7 @@ import { heroSheet } from './lab.js';
 import { RUN, DIFFICULTIES } from './data.js';
 import { modSummary } from './modifiers.js';
 import { runExperiment } from './tuning.js';
+import { TM } from './trialmul.js';
 
 export const FIGHTREC = {
   format: 'seraphfall-fightlog',
@@ -87,7 +88,7 @@ export function initFightRec() {
   try { stored = localStorage.getItem(KEY) ?? '1'; } catch (e) { /* storage unavailable */ }
   if (DEV && stored === '1') setRec(true, true);
   addEventListener('keydown', (e) => {
-    if (!DEV || e.code !== 'F6') return;
+    if (!DEV || e.code !== 'F6' || !e.shiftKey) return; // Shift+F6: a bare F6 sat next to F7 (trial settings) and switched it off by mistake
     e.preventDefault(); setRec(!on);
   });
   window.__rec = {
@@ -158,7 +159,7 @@ function startFight(t) {
     t0: t, lastCombat: t, at: new Date().toISOString(), depth: G.level, combat: 0, actions: 0, foes: {}, events: [],
     context: {
       depth: G.level, biome: G.biome?.id || null, tier: tier?.name || RUN.tier, omens: modSummary() || null,
-      experiment: runExperiment()?.name || null, god: !!G.god, room: G.map?.isTown ? 'town' : G.map?.isBoss ? 'boss' : null,
+      experiment: runExperiment()?.name || null, trial: TM.tag ? { ...TM.tag, mults: { ...TM.tag.mults } } : null, god: !!G.god, room: G.map?.isTown ? 'town' : G.map?.isBoss ? 'boss' : null,
     },
     hero0: heroSheet(p),
   };

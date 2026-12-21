@@ -187,6 +187,7 @@ function townTrip(stats, why) {
   for (const it of [...p.bag]) {
     if (compareItem(it).gain > 0) continue;
     G.run.dust += dustValue(it); stats.dustIn += dustValue(it);
+    const dd = stats.depth[G.level]; if (it.kind === 'gem') dd.dustGems += dustValue(it); else dd.dustItems += dustValue(it);
     p.bag.splice(p.bag.indexOf(it), 1);
   }
   // gamble: always the grand offering
@@ -455,8 +456,8 @@ function record(e, stats) {
   const d = stats.depth[G.level];
   d.kills++;
   // the XP this kill is worth, also past the level cap (same formula as killEnemy)
-  if (e.def && !e.isBoss) d.xpRaw += (e.def.xp ?? 4) * xpMul(G.level) * (e.guardian ? 2 : 1) * (e.xpMul ?? 1);
-  const key = e.keybearer ? 'keybearer' : e.named ? 'elite' : e.type;
+  if (e.def && !e.isBoss) d.xpRaw += (e.def.xp ?? 4) * xpMul(G.level) * (e.guardian && !e.named ? 2 : 1) * (e.xpMul ?? 1);
+  const key = e.uber ? 'uber' : e.named ? 'elite' : e.type;
   const ttk = e._t0 != null ? stats.t - e._t0 : 0;
   (d.ttk[key] ||= []).push(ttk);
   (d.htk[key] ||= []).push(e._hits || 0);
@@ -489,7 +490,7 @@ export function sheetDps(seconds = 20) {
 
 // ---------------------------------------------------------------- one depth
 function newDepthStats(L) {
-  return { L, time: 0, fightTime: 0, kills: 0, taken: 0, takenBy: {}, bigHit: 0, minHp: 1, items: 0, classUps: 0, gems: {}, legendary: 0, ttk: {}, htk: {}, xpRaw: 0, mods: [], enemies: 0, elites: 0, dps: 0, lvlIn: 0, lvlOut: 0, xpOut: 0, forged: 0, maxDry: 0 };
+  return { L, time: 0, fightTime: 0, kills: 0, taken: 0, takenBy: {}, bigHit: 0, minHp: 1, items: 0, classUps: 0, gems: {}, legendary: 0, ttk: {}, htk: {}, xpRaw: 0, mods: [], enemies: 0, elites: 0, dps: 0, lvlIn: 0, lvlOut: 0, xpOut: 0, forged: 0, maxDry: 0, dustItems: 0, dustGems: 0 };
 }
 
 function playDepth(L, stats, opts) {

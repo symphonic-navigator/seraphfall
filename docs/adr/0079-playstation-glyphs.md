@@ -1,4 +1,4 @@
-# 0074: PlayStation glyphs by pad id
+# 0079: PlayStation glyphs by pad id
 
 Date: 2026-12-21. Status: accepted (Chris tests a PS5 DualSense and asked for it).
 

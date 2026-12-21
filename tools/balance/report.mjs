@@ -22,7 +22,7 @@ const PATHS = ['sword', 'bow', 'magic'];
 const PNAME = { sword: 'Blade', bow: 'Hunter', magic: 'Mystic' };
 const SK = ['novice', 'average', 'expert'];
 const DEPTHS = [1, 2, 3, 4, 5, 6, 7, 8];
-const TYPES = ['swarmer', 'warrior', 'caster', 'shade', 'brute', 'keybearer', 'elite'];
+const TYPES = ['swarmer', 'warrior', 'caster', 'shade', 'brute', 'uber', 'elite'];
 const table = (head, rows) => [`| ${head.join(' | ')} |`, `|${head.map((h, i) => (i ? '---:' : '---')).join('|')}|`, ...rows.map((r) => `| ${r.join(' | ')} |`)].join('\n');
 
 const find = (c) => batches.filter((b) => Object.entries(c).every(([k, v]) => b.cfg[k] === v));
@@ -104,7 +104,7 @@ P();
 // ---------------------------------------------------------------- 3. time to kill
 P('## 3. Time to kill (average skill)');
 P();
-P('Hits to kill, median, per enemy kind and depth. A Blade combo is ~3.2 swings per second, a Hunter ~2.5 arrows, a Mystic ~2.6 bolts plus bursts. "Elite" = named elites, "keybearer" = the key elite.');
+P('Hits to kill, median, per enemy kind and depth. A Blade combo is ~3.2 swings per second, a Hunter ~2.5 arrows, a Mystic ~2.6 bolts plus bursts. "Elite" = named elites, "uber" = the Uber Elites (keybearer and stairs guardian).');
 P();
 for (const path of PATHS) {
   const rs = runsOf({ ...base, path, skill: 'average' });
