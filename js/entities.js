@@ -1590,7 +1590,7 @@ export function spawnPickup(kind, x, z, item, quiet = false) {
   return pk;
 }
 
-// Pickup reach (ADR 0070): gear, gems and keys within `magnet` metres glide to the hero and are taken at
+// Pickup reach (ADR 0071): gear, gems and keys within `magnet` metres glide to the hero and are taken at
 // `grab`; orbs keep their own shorter pull. A full bag stops gear from gliding in (it would stick to the hero).
 // A dropped item only re-arms once the hero is past `rearm`, so it does not fly straight back.
 export const PICKUP = { grab: 1.3, magnet: 2.8, pull: 7, orbGrab: 0.9, orbMagnet: 3.4, orbPull: 6, rearm: 3.4 };

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Smoke test: wider pickup reach (ADR 0070). Gear dropped 2.2 m away glides in and is taken, gear 4.5 m away
+// Smoke test: wider pickup reach (ADR 0071). Gear dropped 2.2 m away glides in and is taken, gear 4.5 m away
 // stays, a full bag leaves gear lying, and an item the hero drops does not fly straight back.
 //   node tools/regress/pickup-reach.mjs   (serves the repo itself; needs playwright)
 import { createServer } from 'node:http';

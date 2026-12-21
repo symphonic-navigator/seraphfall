@@ -1,4 +1,4 @@
-# 0070: Wider pickup reach with a soft magnet
+# 0071: Wider pickup reach with a soft magnet
 
 Date: 2026-12-21. Status: accepted (Chris asked for it on a voice call).
 
