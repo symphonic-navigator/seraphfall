@@ -288,17 +288,24 @@ export function openAltar(kind, tab = 0, opts = {}) {
   if (!A.tabs.length) A.tabs = [0];
   const want = typeof tab === 'string' ? TABS.findIndex((t) => t.id === tab) : A.tabs[tab] ?? A.tabs[0];
   A.tab = Math.max(0, A.tabs.indexOf(want));
-  A.i = 0; A.marked.clear(); A.last = null;
+  A.i = 0; A.marked.clear(); A.last = null; premark();
   G.mode = 'altar';
   $('altar').classList.add('show'); sfx('menu');
   renderAltar();
+}
+// Throwaway gems (ADR 0070) come pre-marked on the Sacrifice tab: whatever you offer, they go along
+// (unmark one by hand to keep it this time)
+function premark() {
+  if (tabId() !== 'sacrifice') return;
+  syncGemLocks();
+  for (const b of G.player.bag) if (b.kind === 'gem' && b.trash && !b.locked) A.marked.add(b);
 }
 export function closeAltar() {
   G.mode = 'play'; $('altar').classList.remove('show'); sfx('menu');
 }
 function switchTab(d) {
   const n = A.tabs.length; if (n < 2) return;
-  A.tab = (A.tab + d + n) % n; A.i = 0; A.marked.clear(); A.last = null;
+  A.tab = (A.tab + d + n) % n; A.i = 0; A.marked.clear(); A.last = null; premark();
   sfx('menu'); renderAltar();
 }
 
@@ -342,7 +349,7 @@ function renderSacrifice(list) {
     const up = ups.has(it), carried = (G.player.stash || []).includes(it);
     if (carried) return `<div class="arow ${sel(i)} ${A.marked.has(it) ? 'marked' : ''}" data-i="${i}">${icon(it)}<span class="an">${esc(it.name)}${stackCount(it) > 1 ? ` ×${stackCount(it)}` : ''}<small class="muted">🐾 Brought by your companion</small></span><span class="av">✦ ${dustValue(it)}</span></div>`;
     if (it.locked) return `<div class="arow locked ${sel(i)}" data-i="${i}">${icon(it)}<span class="an">${esc(it.name)}${stackCount(it) > 1 ? ` ×${stackCount(it)}` : ''}<small class="muted">Locked: kept out of every offering</small></span><span class="av">🔒</span></div>`;
-    return `<div class="arow ${sel(i)} ${A.marked.has(it) ? 'marked' : ''}" data-i="${i}">${icon(it)}<span class="an">${esc(it.name)}${stackCount(it) > 1 ? ` ×${stackCount(it)}` : ''}${up ? ' <em class="aup">▲ upgrade</em>' : ''}${it.gem2 && refineTotal(it) ? '<small class="muted">Legendary: you can refine it instead (Refine tab)</small>' : ''}</span><span class="av">✦ ${dustValue(it)}</span></div>`;
+    return `<div class="arow ${sel(i)} ${A.marked.has(it) ? 'marked' : ''}" data-i="${i}">${icon(it)}<span class="an">${esc(it.name)}${stackCount(it) > 1 ? ` ×${stackCount(it)}` : ''}${up ? ' <em class="aup">▲ upgrade</em>' : ''}${it.trash ? '<small class="muted">🗑 Throwaway: goes with every offering</small>' : ''}${it.gem2 && refineTotal(it) ? '<small class="muted">Legendary: you can refine it instead (Refine tab)</small>' : ''}</span><span class="av">✦ ${dustValue(it)}</span></div>`;
   }).join('') + (list.length === 1 ? '<div class="muted" style="padding:10px">Your bag is empty. Bring back what the dungeon gives you.</div>' : '');
   const cur = list[A.i], inStash = cur && (G.player.stash || []).includes(cur);
   const lk = cur && !cur.all ? `<span>${glyph('lockItem')} ${inStash ? 'Take back' : cur.locked ? 'Unlock' : 'Lock'}</span>` : '';

@@ -4,23 +4,27 @@
 import * as THREE from 'three';
 import { G } from './state.js';
 import { rand, randi } from './data.js';
-import { GEO, part, spawnParticles } from './gfx.js';
+import { GEO, part, spawnParticles, toon } from './gfx.js';
 import { sfx } from './audio.js';
 import { hitstop, shake } from './juice.js';
 import { dmgNum } from './ui.js';
 import { shotHits } from './screenhit.js';
 
 export const BREAK = {
-  hp: { crate: 1, barrel: 1 },   // any hit breaks them (Chris, 2026-12-19); hits deal 1, finishers / axe / spells 2
-  radius: { crate: 0.45, barrel: 0.36 },
-  height: { crate: 0.7, barrel: 0.8 },
+  hp: { crate: 1, barrel: 1, vase: 1 },   // any hit breaks them (Chris, 2026-12-19); hits deal 1, finishers / axe / spells 2
+  radius: { crate: 0.45, barrel: 0.36, vase: 0.3 },
+  height: { crate: 0.7, barrel: 0.8, vase: 0.85 },
   hitImmune: 0.15,               // seconds a prop ignores further hits (piercing waves, multi-hits)
-  shards: { crate: [5, 7], barrel: [6, 8] },
+  shards: { crate: [5, 7], barrel: [6, 8], vase: [7, 10] }, // vases: amphorae and urns (dressing.js)
   shardLife: [1.3, 1.9],         // seconds a piece lies around before it is gone
   fade: 0.5,                     // last seconds of a shard's life are a fade-out
   dustChance: 0.12,              // chance a broken prop holds magic dust
   dust: [3, 7],                  // magic dust per depth (scaled by G.level)
 };
+
+const CLAY = [0xb0603a, 0x7a3e22, 0xd89a70];
+// the colour of a vase's sherds (dressing.js sets it per model)
+const vaseColour = (m) => m.userData.clay ?? 0xa0583a;
 
 // Called by dungeon.js: remember a crate / barrel mesh as breakable. (x, z) is its centre.
 export function registerBreakable(list, kind, mesh, x, z) {
@@ -68,12 +72,12 @@ function damageBreakable(b, power, fromX, fromZ) {
   if (b.iT > 0) return false;
   b.iT = BREAK.hitImmune;
   b.hp -= power;
-  const wood = b.kind === 'crate' ? [0xb07a44, 0x7a4e26, 0xd8b080] : [0x9a6a3a, 0x6a4020, 0x8a8478];
+  const wood = b.kind === 'crate' ? [0xb07a44, 0x7a4e26, 0xd8b080] : b.kind === 'vase' ? CLAY : [0x9a6a3a, 0x6a4020, 0x8a8478];
   spawnParticles(b.x, 0.5, b.z, b.hp > 0 ? 8 : 14, wood, { speed: 3, up: 2.5, life: 0.45, size: 0.07 });
   if (b.hp > 0) {
     // shudder: squash and a little twist, eased back in updateBreakables
     b.wob = 1; b.kick = Math.atan2(b.x - fromX, b.z - fromZ);
-    sfx('woodHit');
+    sfx(b.kind === 'vase' ? 'potHit' : 'woodHit');
     return true;
   }
   shatter(b, fromX, fromZ);
@@ -84,21 +88,25 @@ function shatter(b, fromX, fromZ) {
   b.broken = true;
   const m = b.mesh;
   m.parent?.remove(m);
-  sfx('woodBreak');
+  sfx(b.kind === 'vase' ? 'potBreak' : 'woodBreak');
   shake(0.1); hitstop(0.025);
   // splinters + a puff of old dust
-  spawnParticles(b.x, 0.45, b.z, 18, [0xc8a070, 0x8a5a30, 0xe8d0a8], { speed: 4.5, up: 3.5, life: 0.6, size: 0.08 });
+  spawnParticles(b.x, 0.45, b.z, 18, b.kind === 'vase' ? CLAY : [0xc8a070, 0x8a5a30, 0xe8d0a8], { speed: 4.5, up: 3.5, life: 0.6, size: 0.08 });
   spawnParticles(b.x, 0.3, b.z, 10, [0x9a8a78, 0xb8a894], { speed: 1.2, up: 1.2, grav: -1, life: 0.9, size: 0.16 });
 
   // the pieces share one material clone so they fade together and are freed together
-  const mat = m.material.clone(); mat.transparent = true;
+  // (a vase is a whole model: its sherds get a plain clay material)
+  const mat = m.material ? m.material.clone() : toon(vaseColour(m)); mat.transparent = true;
   const away = Math.atan2(b.x - fromX, b.z - fromZ);
   const [lo, hi] = BREAK.shards[b.kind];
   const n = randi(lo, hi);
   const shards = [];
   for (let i = 0; i < n; i++) {
     let s;
-    if (b.kind === 'crate') {
+    if (b.kind === 'vase') {
+      // curved sherds: small thin slabs
+      s = part(GEO.box, mat, rand(0.1, 0.22), rand(0.03, 0.05), rand(0.08, 0.18), 0, 0, 0, false);
+    } else if (b.kind === 'crate') {
       // planks: flat slabs a bit shorter than the crate's side
       s = part(GEO.box, mat, rand(0.42, 0.64), rand(0.05, 0.08), rand(0.12, 0.18), 0, 0, 0, false);
     } else if (i < 2) {

@@ -60,7 +60,7 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 // The fight draws from a seeded stream. Drawing, particles, sound, number pop-ups and three.js keep real
 // randomness: how often they draw depends on frame rate and on what the renderer has cached, and a headless
 // run draws none at all, so they must not shift the stream the fight depends on.
-const COSMETIC = /\/(three[^/\s]*|particles|ui|juice|rigged|heroes|models|assets|audio|lighting|fire|backdrop|textures|wisp|perf|main|labui)\.js/;
+const COSMETIC = /\/(three[^/\s]*|dressing|particles|ui|juice|rigged|heroes|models|assets|audio|lighting|fire|backdrop|textures|wisp|perf|main|labui)\.js/;
 let realRandom = null, savedLimit = 10;
 function mulberry32(a) {
   return () => {
@@ -239,7 +239,7 @@ const toWorld = (x, z) => ({ x: LAB.origin + x, z: LAB.origin + z });
 function describeFoe(e) {
   return {
     id: foeId(e), name: e.name, type: e.type, skin: e.skin || null, elite: e.affixes ? e.affixes.slice() : null,
-    keybearer: !!e.keybearer, follower: !!e.labFollower, hp: Math.round(e.hp), maxHp: Math.round(e.maxHp), dmg: r2(e.dmg), speed: r2(e.speed),
+    keybearer: !!e.keybearer, uber: !!e.uber, follower: !!e.labFollower, hp: Math.round(e.hp), maxHp: Math.round(e.maxHp), dmg: r2(e.dmg), speed: r2(e.speed),
     x: r2(e.pos.x - LAB.origin), z: r2(e.pos.z - LAB.origin),
   };
 }
@@ -254,8 +254,8 @@ function spawnFoe(f, sit, map, used) {
   if (f.elite) {
     const tpl = f.elite.template ? getLib('elites', f.elite.template) : null;
     const affixes = (tpl?.affixes || f.elite.affixes || []).filter((k) => AFFIXES[k]);
-    e = makeElite(at.x, at.z, room, L, used, type, { affixes, biome: skin, name: f.elite.name || tpl?.title || undefined, keybearer: !!f.keybearer });
-  } else if (f.keybearer) e = makeElite(at.x, at.z, room, L, used, type, { biome: skin, keybearer: true }); // rolled affixes, one more than an elite
+    e = makeElite(at.x, at.z, room, L, used, type, { affixes, biome: skin, name: f.elite.name || tpl?.title || undefined, uber: !!f.keybearer, key: !!f.keybearer });
+  } else if (f.keybearer) e = makeElite(at.x, at.z, room, L, used, type, { biome: skin, uber: true, key: true }); // Uber Elite with the key: rolled affixes, one more than an elite
   else e = spawnEnemy(type, at.x, at.z, room, skin, L);
   // the rest of what came with it (packleader followers) follows its multipliers too
   for (const o of G.enemies.slice(before)) {
@@ -289,7 +289,7 @@ export function setupFight(spec, keepSeed = false) {
     depths: {}, deepest: map.L, levelSig: null, levelSeed: seed, depthReset: false, keyHeld: false, boss: null, bossActive: false,
     _bossDark: 0, gaze: 0, _corrK: 0, _bossCleansed: false, map, level: map.L, biome: map.biome, enemies: [], projs: [], pickups: [], chests: [],
     revealed: new Uint8Array(W * H).fill(1), hitstop: 0, shake: 0, time: 0, flow: null, god: false,
-    run: { kills: 0, startTime: 0, dust: 0, eliteTotal: 0, elites: 0 },
+    run: { uberFree: true, kills: 0, startTime: 0, dust: 0, eliteTotal: 0, elites: 0 },
   });
   clearRecap(); clearTelegraphs();
   setModifiers(sit.omens || []);

@@ -30,7 +30,7 @@ export function logEvent(ev) {
 // the hero (or an omen blast) hit an enemy
 export function logHit(e, dmg, type, o, lethal) {
   if (!CL.on) return;
-  logEvent({ k: 'hit', by: o.by || 'hero', skill: o.skill || type, to: foeId(e), dmg, type, hp: Math.max(0, Math.round(e.hp)), ...(lethal ? { kill: true } : {}) });
+  logEvent({ k: 'hit', by: o.by || 'hero', skill: o.skill || type, to: foeId(e), dmg, type, hp: Math.max(0, Math.round(e.hp)), ...(lethal ? { kill: true } : {}), ...(o.crit ? { crit: true } : {}) });
 }
 
 // something hurt the hero. `src` is a recap source (recap.js foeSrc); its enemy rides along as src.e

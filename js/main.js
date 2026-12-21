@@ -13,7 +13,7 @@ import { tickFlow } from './flow.js';
 import { updateBranches } from './branches.js';
 import { updateBreakables, registerBreakable } from './breakables.js';
 import { updateTraps } from './trap.js';
-import { updateElites, makeElite } from './elites.js';
+import { updateElites, makeElite, dropPlate } from './elites.js';
 import { loadAssets } from './assets.js';
 import { loadRigs, RIGGED_SKINS } from './rigged.js';
 import { loadArchonParts } from './archon.js';
@@ -33,26 +33,31 @@ import {
   gainXp, applyLevelChoice, spawnEnemy,
 } from './entities.js';
 import { walkable } from './dungeon.js';
-import { poll, In, CAM_YAW } from './input.js';
+import { poll, In, CAM_YAW, CONTROLS, CONTROL_NAMES, cycleControlPreset } from './input.js';
+import { updateMouse } from './mouse.js';
 import { generateTown, buildTown, townArrival, makeTownPortal, themeTownPortal, useFountain, fountainUsed, animateTown, openAltar, openNpc, handleAltarInput } from './town.js';
 import { rollModifiers, populateModifiers, applyModifierEnv, updateModifiers, modSummary, modDescriptions, setModifiers } from './modifiers.js';
 import { applyCameraFeel, updateSplats, PREFS, cycleShakePref } from './juice.js';
 import { luckState } from './upgrades.js';
 import { newSeed, seedRandom, unseedRandom, tagLevel, saveNow, tickSave, clearSave, suspendSave, loadSave, restorePlayer, restoreDepth, restoreRun, depthRecord, useSlot, liveSlot, leaveSlot } from './save.js';
 import { initSlots, openTitle, handleTitleInput, handleSlotsInput } from './slots.js';
+import { achTick, achWin, cheated, initAchievements, handleAchInput, seedFromSaves } from './achievements.js';
 import { initLab, openLab, labTick, showRunExperiment } from './labui.js';
-import { initCompanions, loadCompanions, updateCompanion, removeCompanion, companionState, petHurry, giveToPet } from './companion.js';
+import { initTrial, openSetup as openTrialSetup, trialPanel, trialDepthStart, trialTick, trialOutcome, handleTrialInput, trialPending, trialResume, trialStop, applyKit } from './trial.js';
+import { initCompanions, loadCompanions, updateCompanion, removeCompanion, companionState, petHurry, giveToPet, petForget } from './companion.js';
 import { setRunExperiment, runExperiment, experimentSummary } from './tuning.js';
 import { listLib, getLib } from './lab.js';
 import { DEV, initDevToggle } from './dev.js';
+import { initHpGraph, hpGraphOn, setHpGraph } from './hpgraph.js';
 import { initFightRec, tickFightRec, recOn, setRec, download as downloadFights } from './fightrec.js';
 import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioState, VOL, setVol, MUSIC_TRACKS, currentTrack, trackPos, nearSeam } from './audio.js';
 import { updateMassacre, endMassacre, resetMassacre } from './massacre.js';
 import {
   updateHud, updateNums, clearNums, toast, showBanner, setLevelLabel, updateGlyphs, updateMinimap,
-  openInventory, handleInventoryInput, show, classSel, renderClassSel, pauseSel, renderPause, renderRunStats,
-  renderInventory, setInventoryRenderer, glyph,
+  openInventory, handleInventoryInput, show, classSel, renderClassSel, pathOpen, heroOpen, pauseSel, renderPause, renderRunStats,
+  renderInventory, setInventoryRenderer, glyph, quickUpgrade,
 } from './ui.js';
+import { updateBigmap, toggleBigmap, BIGMAP, MAP_PREFS, setMapOpacity } from './bigmap.js';
 
 const $ = (id) => document.getElementById(id);
 let renderer, scene, camera;
@@ -85,6 +90,7 @@ function init() {
   initWeather(scene); // the town's day-night cycle and weather (weather.js)
   initWisp(scene); // the guiding wisp that shows the way to the current objective (wisp.js)
   initPerf(); // F3: FPS overlay, F4: shadows on/off (perf.js)
+  initHpGraph(); // F8 in dev mode: life graph for balancing (hpgraph.js)
   initFightRec(); // F6: fight recorder for Claude (fightrec.js, ADR 0048)
 
   initParticles(scene);
@@ -92,13 +98,15 @@ function init() {
   addEventListener('resize', resize); resize();
   addEventListener('pointerdown', () => unlockAudio());
   addEventListener('keydown', () => unlockAudio());
-  document.querySelectorAll('.hero').forEach((el) => el.addEventListener('click', () => { if (G.mode !== 'class') return; const h = HERO_ORDER.indexOf(el.dataset.hero); if (classSel.h === h) startRun(classSel.path, classSel.hero); else { classSel.h = h; renderClassSel(); sfx('menu'); } }));
+  document.querySelectorAll('.hero').forEach((el) => el.addEventListener('click', () => { if (G.mode !== 'class') return; if (!heroOpen(el.dataset.hero)) { sfx('menu'); return; } const h = HERO_ORDER.indexOf(el.dataset.hero); if (classSel.h === h) startRun(classSel.path, classSel.hero); else { classSel.h = h; renderClassSel(); sfx('menu'); } }));
   $('dead').addEventListener('click', () => { if (G.mode === 'dead') goClassSelect(); });
   $('winChoices').addEventListener('click', (ev) => { const o = ev.target.closest('.opt'); if (G.mode === 'win' && o) { winSel.i = +o.dataset.i; winConfirm(); } });
   $('diffSel').addEventListener('click', () => { if (G.mode === 'class') cycleDiff(1); });
   document.querySelectorAll('#pause .opt').forEach((el, i) => el.addEventListener('click', (ev) => {
     pauseSel.i = i; renderPause();
     if (i === 1 || i === 2) { const k = i === 1 ? 'music' : 'sfx'; const r = el.getBoundingClientRect(); setVol(k, VOL[k] + (ev.clientX > r.left + r.width / 2 ? 0.1 : -0.1)); renderVolumes(); }
+    else if (i === 4) { const r = el.getBoundingClientRect(); stepMapOpacity(ev.clientX > r.left + r.width / 2 ? 1 : -1); renderVolumes(); }
+    else if (i === 5) { const r = el.getBoundingClientRect(); cycleControlPreset(ev.clientX > r.left + r.width / 2 ? 1 : -1); renderVolumes(); }
     else pauseConfirm();
   }));
   $('soundHint').addEventListener('click', () => unlockAudio());
@@ -111,16 +119,20 @@ function init() {
   initCompendium();
   renderVolumes();
   // title menu and save slots (slots.js): Continue, New hero, Save slots
-  initSlots({ resume: continueSlot, fresh: (n) => { useSlot(n); goClassSelect(); }, lab: () => openLab() });
+  initAchievements(() => openTitle()); seedFromSaves();
+  initSlots({ resume: continueSlot, fresh: (n) => { useSlot(n); goClassSelect(); }, lab: () => openLab(), trial: () => openTrialSetup() });
   // the Balancing Lab (labui.js, ADR 0028) borrows the level and hero plumbing from here
   initCompanions(scene);
   initLab({ scene, teardown: teardownRun, applyLighting, heroHud, setDifficulty: (i) => { setDifficulty(i); diffI = i; }, openTitle, ready: () => rigsReady().catch(() => {}) });
   // a reload mid-run (e.g. a new build was published) drops the hero back where they were (save.js): the
   // slot this tab was playing resumes straight away. A fresh visit shows the title with Continue.
+  // Depth Trials (trial.js, ADR 0059): a reload during a trial starts it again from the depth's start
+  initTrial({ begin: beginTrial, teardown: teardownRun, openTitle, leaveRun: () => { saveNow(); leaveSlot(); }, descend: () => zoneTravel(() => goToDepth(G.level + 1, 1)), omens: (ids) => { setModifiers(ids); applyLighting(G.biome); } });
   const live = liveSlot();
   const wantLab = /[?&]lab\b/.test(location.search); // ?lab opens the Balancing Lab straight away
-  const resume = () => { $('loading').remove(); if (wantLab) openLab(); else if (!(live && resumeRun(live))) openTitle(); };
-  if (live && !wantLab) rigsReady().catch(() => {}).then(resume);
+  const trialLive = !wantLab && trialPending();
+  const resume = () => { $('loading').remove(); if (wantLab) openLab(); else if (trialLive && trialResume()) { /* the trial runs */ } else if (!(live && resumeRun(live))) openTitle(); };
+  if ((live || trialLive) && !wantLab) rigsReady().catch(() => {}).then(resume);
   else resume();
   addEventListener('pagehide', () => saveNow());
   addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
@@ -199,7 +211,9 @@ function setDifficulty(i) {
 }
 const winSel = { i: 0, opts: [] };
 function showWin() {
+  if (G.trial && trialOutcome('won')) return;
   const next = DIFFICULTIES[RUN.tier + 1];
+  achWin(); // before clearSave: the hero's gems still count
   const fresh = next && unlockTier(RUN.tier + 1);
   clearSave(); // a won run is not resumed; ascending starts a new save
   G.mode = 'win'; renderRunStats('winStats'); show('win'); sfx('victory'); $('hud').classList.remove('show');
@@ -228,7 +242,7 @@ function ascend() {
   disposeZone(G.townStash); disposeZone(G.dungeonStash);
   if (G.zone === 'town') { disposeLevel(); G.levelGroup = null; G.built = null; }
   G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
-  clearRecap(); resetMassacre(); G.run = { kills: 0, startTime: performance.now(), dust: G.run.dust ?? 0 };
+  clearRecap(); resetMassacre(); G.run = { uberFree: true, kills: 0, startTime: performance.now(), dust: G.run.dust ?? 0 };
   G.deepest = 1; G.fountainUsed = new Set(); G.depths = {};
   $('hud').classList.add('show');
   loadLevel(1);
@@ -236,7 +250,26 @@ function ascend() {
   setTimeout(() => toast(`${RUN.diff.name}: ${RUN.diff.blurb}`, 'boss'), 2000);
 }
 
+// a Depth Trial (trial.js, ADR 0059): a fresh hero with the trial's level and gear, straight onto its depth
+function beginTrial(t) {
+  unlockAudio();
+  for (const id of ['title', 'slots', 'classSel', 'dead', 'win', 'pause', 'inv', 'debug', 'levelup']) show(id, false);
+  if (G.player) teardownRun();
+  diffI = t.tier; setDifficulty(t.tier);
+  const p = createPlayer(t.path, t.hero);
+  scene.add(p.model.group);
+  applyKit(p, t.ch);
+  G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
+  clearRecap(); resetMassacre(); G.run = { uberFree: true, kills: 0, startTime: performance.now(), dust: 0 };
+  G.deepest = t.depth; G.fountainUsed = new Set(); G.depths = {};
+  heroHud(p);
+  loadLevel(t.depth, t.seed);
+  G.mode = 'play';
+}
+
 function startRun(path, hero = null) {
+  if (!pathOpen(path)) return; // still in the works (ADR 0057): only dev mode starts it
+  trialStop();
   unlockAudio(); sfx('confirm');
   setDifficulty(Math.min(diffI, unlockedTier()));
   show('classSel', false);
@@ -246,7 +279,7 @@ function startRun(path, hero = null) {
   disposeZone(G.townStash); disposeZone(G.dungeonStash);
   if (G.zone === 'town') { disposeLevel(); G.levelGroup = null; G.built = null; }
   G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
-  clearRecap(); resetMassacre(); G.run = { kills: 0, startTime: performance.now(), dust: 0 };
+  clearRecap(); resetMassacre(); G.run = { uberFree: true, kills: 0, startTime: performance.now(), dust: 0 };
   G.deepest = 1; G.fountainUsed = new Set(); G.depths = {};
   heroHud(p);
   loadLevel(1);
@@ -262,9 +295,11 @@ function heroHud(p) {
 
 // ---------------------------------------------------------------- resume after a reload (save.js)
 function resumeRun(slot) {
+  trialStop();
   useSlot(slot);
   const s = loadSave();
   if (!s) return false;
+  if (!pathOpen(s.player?.path)) return false; // a run of a hero still in the works waits for dev mode (ADR 0057)
   if (G.player) teardownRun();
   for (const id of ['title', 'slots', 'classSel', 'dead', 'win']) show(id, false);
   suspendSave(true);
@@ -454,11 +489,12 @@ function townInteract() {
   const pr = $('prompt');
   if (near) {
     const label = near.id === 'fountain' && fountainUsed() ? 'The fountain lies still' : near.label;
-    const html = `${glyph('confirm')} ${label}`;
+    const html = `${glyph('interact')} ${label}`;
     if (pr.dataset.k !== html) { pr.innerHTML = html; pr.dataset.k = html; }
     pr.classList.add('show');
   } else pr.classList.remove('show');
-  if (!near || !In.pressed.attack) return false;
+  // every key that says "use" talks: pad A, F, Enter, J, the attack button, a click on the NPC (mouse.js), ADR 0072
+  if (!near || !(In.pressed.attack || In.pressed.interact)) return false;
   if (near.id === 'fountain') useFountain();
   else { pr.classList.remove('show'); if (near.npc) openNpc(near.npc); else openAltar(near.id); }
   return true;
@@ -521,11 +557,12 @@ function loadLevel(L, seed = newSeed(), opts = {}) {
   showBanner(name, (L === MAX_LEVEL ? `Depth ${L} — the final trial` : `Depth ${L} of ${MAX_LEVEL}`) + diffTag() + (omens ? `  ·  ${omens}` : ''));
   if (!opts.revisit) {
     modDescriptions().forEach((m, i) => setTimeout(() => toast(m.text, m.kind === 'boon' ? 'gold' : 'warn'), 3400 + i * 900));
-    if (L === 1) setTimeout(() => toast('Find the Keybearer, take the key, open the sealed gate.'), 1800);
+    if (L === 1) setTimeout(() => toast('Find the Uber Elite who carries the key, take it, open the sealed gate.'), 1800);
     if (b.id === 'heaven' && L === 7) setTimeout(() => toast('Heaven lies corrupted. Clear each hall to cleanse it.', 'gold'), 1800);
   }
   updateMinimap(0, true);
   updateHud();
+  trialDepthStart(L, opts); // Depth Trials: the trial's depth starts, or a dev run's snapshot of it
   saveNow();
 }
 
@@ -533,6 +570,7 @@ function loadLevel(L, seed = newSeed(), opts = {}) {
 // dir +1 = down, -1 = up. With stairs the hero walks the steps while the screen fades; a portal (heaven) just fades.
 function takeStairs(dir) {
   if (G.mode !== 'play') return;
+  if (dir > 0 && G.trial && trialOutcome('cleared')) return; // a Depth Trial ends at the stairs down
   G.mode = 'transition'; sfx('stairs'); G.channel = null;
   const p = G.player, s = dir > 0 ? G.map.stairsDown : G.map.stairsUp;
   if (s) G.stairWalk = { dir, t: 0, x0: p.pos.x, z0: p.pos.z, x1: s.x, z1: s.z - 2.1 };
@@ -594,7 +632,7 @@ function arriveFromBelow() {
     for (let i = G.enemies.length - 1; i >= 0; i--) {
       const e = G.enemies[i];
       if (e.room !== r.id || e.isBoss) continue;
-      e.dead = true; G.levelGroup.remove(e.model.group); if (e.bar) G.levelGroup.remove(e.bar);
+      e.dead = true; G.levelGroup.remove(e.model.group); if (e.bar) G.levelGroup.remove(e.bar); dropPlate(e);
       G.enemies.splice(i, 1);
     }
     r.enemies = []; r.cleared = true; r.visited = true;
@@ -709,14 +747,16 @@ function loop(now) {
   updateAudio(dt);
   if (In.pressed.volUp || In.pressed.volDown) { const v = setVol('music', VOL.music + (In.pressed.volUp ? 0.1 : -0.1)); toast(`Music ${Math.round(v * 100)}%`); renderVolumes(); }
   if (In.pressed.mute) { toast(toggleMute() ? 'Sound off' : 'Sound on'); renderMute(); }
+  if (In.pressed.controls) { cycleControlPreset(1); toast(`Controls: ${CONTROL_NAMES[CONTROLS.preset]}`); renderVolumes(); }
   $('soundHint').classList.toggle('show', !AudioState.unlocked && !AudioState.muted && G.mode !== 'loading');
 
   switch (G.mode) {
     case 'title': handleTitleInput(); break;
     case 'slots': handleSlotsInput(); break;
+    case 'ach': handleAchInput(); break;
     case 'class':
-      if (In.nav.left) { classSel.h = (classSel.h + HERO_ORDER.length - 1) % HERO_ORDER.length; renderClassSel(); sfx('menu'); }
-      if (In.nav.right) { classSel.h = (classSel.h + 1) % HERO_ORDER.length; renderClassSel(); sfx('menu'); }
+      if (In.nav.left && classSel.step(-1)) { renderClassSel(); sfx('menu'); }
+      if (In.nav.right && classSel.step(1)) { renderClassSel(); sfx('menu'); }
       if (In.nav.up) cycleDiff(-1);
       if (In.nav.down) cycleDiff(1);
       if (In.pressed.confirm) startRun(classSel.path, classSel.hero);
@@ -724,12 +764,15 @@ function loop(now) {
       break;
     case 'play': if (G.lab) labTick(rawDt); else updatePlay(dt); break;
     case 'lab': labTick(rawDt); break;
+    case 'trial': handleTrialInput(); break;
     case 'inv': handleInventoryInput(); break;
     case 'levelup': handleLevelUp(); break;
     case 'pause':
       if (In.nav.up) { pauseStep(-1); disarmAbandon(); renderPause(); sfx('menu'); }
       if (In.nav.down) { pauseStep(1); disarmAbandon(); renderPause(); sfx('menu'); }
       if ((In.nav.left || In.nav.right) && pauseSel.i === 3) { cycleShakePref(); renderVolumes(); sfx('menu'); }
+      if ((In.nav.left || In.nav.right) && pauseSel.i === 4) { stepMapOpacity(In.nav.right ? 1 : -1); renderVolumes(); sfx('menu'); }
+      if ((In.nav.left || In.nav.right) && pauseSel.i === 5) { cycleControlPreset(In.nav.right ? 1 : -1); renderVolumes(); sfx('menu'); }
       if ((In.nav.left || In.nav.right) && (pauseSel.i === 1 || pauseSel.i === 2)) {
         const k = pauseSel.i === 1 ? 'music' : 'sfx';
         setVol(k, VOL[k] + (In.nav.right ? 0.1 : -0.1)); renderVolumes(); sfx('menu');
@@ -753,12 +796,14 @@ function loop(now) {
     updateVisuals(dt);
     updateHud();
   }
+  updateBigmap(dt); // full-screen map overlay, D-pad down (ADR 0064)
   updateWeather(dt, G.mode === 'play' && !G.lab && !!G.map); // after updateVisuals: it steers the town's sun
   updateNums(G.mode === 'play' || G.mode === 'transition' ? dt : 0);
   tickSave();
   updateBackdrop(renderer, camera, camTarget, dt);
   renderer.render(scene, camera);
   updatePerf(rawDt);
+  achTick(rawDt); // achievements: depth reached, legendary gems (once a second, real runs only)
 }
 
 // the speaker button on the title screen; M toggles the same switch anywhere
@@ -774,20 +819,30 @@ function renderVolumes() {
   $('volMusic').innerHTML = `Music ◀ ${bar(VOL.music)} ▶`;
   $('volSfx').innerHTML = `Effects ◀ ${bar(VOL.sfx)} ▶`;
   $('optShake').textContent = `Screen shake ◀ ${PREFS.shake >= 1 ? 'Full' : PREFS.shake > 0 ? 'Half' : 'Off'} ▶`;
+  $('optMap').innerHTML = `Map opacity ◀ ${bar(MAP_PREFS.opacity)} ▶`;
+  $('optControls').textContent = `Controls ◀ ${CONTROL_NAMES[CONTROLS.preset]} ▶`;
 }
-// row 5 (debug menu) exists only in dev mode (dev.js, ADR 0041); the cursor steps over it otherwise
-function pauseStep(d) { do pauseSel.i = (pauseSel.i + d + 8) % 8; while (pauseSel.i === 5 && !DEV); }
-function disarmAbandon() { const el = document.querySelectorAll('#pause .opt')[7]; if (el?.dataset.armed) { delete el.dataset.armed; el.textContent = 'Abandon run'; } }
+// Map opacity row (full-screen map, ADR 0064): one step left or right
+function stepMapOpacity(d) { setMapOpacity(MAP_PREFS.opacity + d * BIGMAP.opacity.step); }
+// row 7 (debug menu) exists only in dev mode (dev.js, ADR 0041); the cursor steps over it otherwise
+// rows: 0 Resume, 1 Music, 2 Effects, 3 Screen shake, 4 Map opacity, 5 Controls (ADR 0072), 6 Compendium, 7 Debug, 8 Save and quit, 9 Abandon
+function pauseStep(d) { do pauseSel.i = (pauseSel.i + d + 10) % 10; while (pauseSel.i === 7 && !DEV); }
+function disarmAbandon() { const el = document.querySelectorAll('#pause .opt')[9]; if (el?.dataset.armed && !G.trial) { delete el.dataset.armed; el.textContent = 'Abandon run'; } }
 function pauseConfirm() {
-  if (pauseSel.i !== 7) disarmAbandon();
+  // in a Depth Trial there is no run to save or abandon: row 8 opens the trial's settings, row 9 leaves the trial
+  if (G.trial && pauseSel.i === 8) { show('pause', false); trialPanel(); sfx('confirm'); return; }
+  if (G.trial && pauseSel.i === 9) { show('pause', false); trialStop(); teardownRun(); openTitle(); return; }
+  if (pauseSel.i !== 9) disarmAbandon();
   if (pauseSel.i === 0) { G.mode = 'play'; show('pause', false); }
   else if (pauseSel.i === 3) { cycleShakePref(); renderVolumes(); }
-  else if (pauseSel.i === 4) { show('pause', false); openCompendium('pause'); return; }
-  else if (pauseSel.i === 5) { show('pause', false); openDebug(); return; }
-  else if (pauseSel.i === 6) { show('pause', false); quitToTitle(); }
-  else if (pauseSel.i === 7) {
+  else if (pauseSel.i === 4) { stepMapOpacity(MAP_PREFS.opacity >= BIGMAP.opacity.max - 1e-6 ? -99 : 1); renderVolumes(); }
+  else if (pauseSel.i === 5) { cycleControlPreset(1); renderVolumes(); }
+  else if (pauseSel.i === 6) { show('pause', false); openCompendium('pause'); return; }
+  else if (pauseSel.i === 7) { show('pause', false); openDebug(); return; }
+  else if (pauseSel.i === 8) { show('pause', false); quitToTitle(); }
+  else if (pauseSel.i === 9) {
     // abandoning ends the run for good: ask once more
-    const el = document.querySelectorAll('#pause .opt')[7];
+    const el = document.querySelectorAll('#pause .opt')[9];
     if (!el.dataset.armed) { el.dataset.armed = '1'; el.textContent = 'Abandon run? Press again: the hero is lost'; sfx('menu'); return; }
     show('pause', false); goClassSelect();
   }
@@ -798,8 +853,11 @@ function pauseConfirm() {
 function updatePlay(dt) {
   const p = G.player;
   if (In.pressed.debug) { openDebug(); return; }
-  if (In.pressed.pause) { G.mode = 'pause'; pauseSel.i = 0; renderPause(); show('pause'); sfx('menu'); return; }
+  if (In.pressed.pause) { G.mode = 'pause'; pauseSel.i = 0; renderPause(); renderVolumes(); show('pause'); sfx('menu'); return; }
   if (In.pressed.inv && !p.dead) { openInventory(); return; }
+  if (In.pressed.quickUpgrade && !p.dead) quickUpgrade(); // D-pad up / U (inventory.js, ADR 0062)
+  if (In.pressed.map) { toggleBigmap(); sfx('menu'); }
+  updateMouse(dt); // cursor aim, hover target, click-to-move (mouse.js, ADR 0072)
   let gdt = dt;
   if (G.hitstop > 0) { G.hitstop -= dt; gdt = dt * 0.15; }
   G.time += gdt;
@@ -830,6 +888,7 @@ function updatePlay(dt) {
   updateCorruption(gdt);
   updateModifiers(gdt);
   tickFightRec(gdt); // dev mode: record fights for Claude (fightrec.js)
+  trialTick(); // Depth Trials: foe life multipliers, the trial's counters
   updateMinimap(dt);
   updateWisp(gdt);
   // stairs up and down
@@ -838,11 +897,12 @@ function updatePlay(dt) {
   // pending level-up: pause for the choice
   if (p.levelUps > 0 && !p.dead && G.mode === 'play') { openLevelUp(); return; }
   // death / victory
+  if (p.dead && p.deadT > 1.6 && G.trial) { trialOutcome('died'); return; }
   if (p.dead && p.deadT > 1.6) {
     G.mode = 'dead'; renderRecap('deadRecap'); renderRunStats('deadStats'); show('dead'); $('hud').classList.remove('show');
     clearSave();
   }
-  if (G.boss && G.boss.dead && G.boss.deathT > (G.boss.apotheosis ? 11 : G.boss.thorough ? 6.2 : 4.2)) {
+  if (G.boss && G.boss.dead && G.boss.deathT > (G.boss.apotheosis ? 15.4 : G.boss.thorough ? 7.6 : 4.2)) {
     showWin();
   }
   if (G.boss && G.boss.dead && !G._bossCleansed) {
@@ -960,35 +1020,39 @@ function stepSong(d) {
 const DBG_ROWS = [
   { label: musicLabel, run: toggleSong, lr: 'music' },
   { label: () => 'Restore life & mana', run: () => { const p = G.player; p.dead = false; p.deadT = 0; p.hp = p.stats.maxHp; p.mana = p.stats.maxMana; p.model.body.rotation.x = 0; toast('Life and mana restored'); } },
-  { label: () => `God mode: ${G.god ? 'ON' : 'off'}`, run: () => { G.god = !G.god; } },
-  { label: () => `Go to depth  ◀ ${dbg.depth} ▶`, run: () => { closeDebug(); loadLevel(dbg.depth); }, lr: true },
-  { label: () => 'Gain 500 XP', run: () => { gainXp(500); } },
-  { label: () => 'Give gate key', run: () => { G.keyHeld = true; toast('Key added', 'gold'); } },
-  { label: () => 'Spawn 6 random items', run: () => window.__dbg.loot(6) },
-  { label: () => 'Give a legendary gem', run: () => window.__dbg.legendary(Math.min(3, Math.max(1, Math.ceil((G.deepest || 1) / 3)))) },
+  { label: () => `God mode: ${G.god ? 'ON' : 'off'}`, run: () => { G.god = !G.god; }, cheat: true },
+  { label: () => `Go to depth  ◀ ${dbg.depth} ▶`, run: () => { closeDebug(); loadLevel(dbg.depth); }, lr: true, cheat: true },
+  { label: () => 'Gain 500 XP', run: () => { gainXp(500); }, cheat: true },
+  { label: () => 'Give gate key', run: () => { G.keyHeld = true; toast('Key added', 'gold'); }, cheat: true },
+  { label: () => 'Spawn 6 random items', run: () => window.__dbg.loot(6), cheat: true },
+  { label: () => 'Give a legendary gem', run: () => window.__dbg.legendary(Math.min(3, Math.max(1, Math.ceil((G.deepest || 1) / 3)))), cheat: true },
   { label: () => `Bad-luck protection: ${Math.round(window.__dbg.luck().dry)} s dry — fast-forward`, run: () => window.__dbg.luck(200) },
   { label: () => 'Drop showcase: plain, notable and glorious loot', run: () => { closeDebug(); window.__dbg.drops(); } },
   { label: () => 'Call the guiding wisp now', run: () => { closeDebug(); callWisp(); } },
-  { label: () => 'Kill all enemies on this depth', run: () => window.__dbg.killRoom() },
-  { label: () => 'Give 500 magic dust', run: () => { G.run.dust += 500; toast('+500 magic dust', 'gold'); } },
+  { label: () => 'Kill all enemies on this depth', run: () => window.__dbg.killRoom(), cheat: true },
+  { label: () => 'Give 500 magic dust', run: () => { G.run.dust += 500; toast('+500 magic dust', 'gold'); }, cheat: true },
   { label: () => 'Open a town portal here', run: () => { closeDebug(); if (!G.map.isTown) { openPortalHere(); zoneTravel(enterTown); } } },
   { label: () => 'Reroll level omens', run: () => { rollModifiers(G.level, G.map.isBoss); applyLighting(G.biome); toast(modSummary() || 'No omens', 'gold'); } },
-  { label: () => `Fight recorder for Claude: ${recOn() ? 'ON' : 'off'}  (F6)`, run: () => setRec(!recOn()) },
+  { label: () => `Fight recorder for Claude: ${recOn() ? 'ON' : 'off'}  (Shift+F6)`, run: () => setRec(!recOn()) },
   { label: () => 'Download the last recorded fight (.json)', run: () => downloadFights() },
   { label: () => `FPS counter: ${perfOverlayOn() ? 'ON' : 'off'}  (F3)`, run: () => setPerfOverlay(!perfOverlayOn()) },
+  { label: () => `Life graph: ${hpGraphOn() ? 'ON' : 'off'}  (F8)`, run: () => setHpGraph(!hpGraphOn()) },
   { label: () => `Shadows: ${G.renderer.shadowMap.enabled ? 'ON' : 'off'}  (F4)`, run: () => toggleShadows() },
   { label: () => `Town time  ◀ ${timeLabel()} ▶  (3 h steps)`, run: () => setTimeOfDay(skyInfo().tod + 0.125), lr: 'tod' },
   { label: () => `Town weather  ◀ ${currentWeather()} ▶  (Enter: lightning)`, run: () => forceStrike(), lr: 'weather' },
   { label: () => 'Reveal whole map', run: () => { G.revealed.fill(1); updateMinimap(0, true); } },
-  { label: () => `Difficulty  ◀ ${DIFFICULTIES[dbg.diff].name} ▶  (reloads depth)`, run: () => { closeDebug(); setDifficulty(dbg.diff); unlockTier(dbg.diff); diffI = dbg.diff; loadLevel(G.level); }, lr: 'diff' },
-  { label: () => 'Slay all elites (thorough run, opens the top level)', run: () => { window.__dbg.thorough(); toast('Every named elite counts as slain', 'gold'); } },
-  { label: () => 'Wound the Archon (to 1 life in this form)', run: () => { if (G.boss && !G.boss.dead) G.boss.hp = 1; } },
+  { label: () => `Difficulty  ◀ ${DIFFICULTIES[dbg.diff].name} ▶  (reloads depth)`, run: () => { closeDebug(); setDifficulty(dbg.diff); unlockTier(dbg.diff); diffI = dbg.diff; loadLevel(G.level); }, lr: 'diff', cheat: true },
+  { label: () => 'Slay all elites (thorough run, opens the top level)', run: () => { window.__dbg.thorough(); toast('Every named elite counts as slain', 'gold'); }, cheat: true },
+  { label: () => 'Wound the Archon (to 1 life in this form)', run: () => { if (G.boss && !G.boss.dead) G.boss.hp = 1; }, cheat: true },
   { label: () => 'Monster showcase: every rigged enemy, standing still', run: () => { closeDebug(); window.__dbg.zoo(); } },
+  { label: () => (G.trial ? 'Depth Trial: multipliers, replay, end (F7)' : 'Depth Trials: replay this depth from its start as a trial (F7)'), run: () => { closeDebug(); trialPanel(); } },
   { label: () => 'Balancing Lab (saves and leaves this run)', run: () => { closeDebug(); saveNow(); leaveSlot(); teardownRun(); openLab(); } },
   { label: () => 'Experimental builds: edit and compare them in the Lab (saves and leaves this run)', run: () => { closeDebug(); saveNow(); leaveSlot(); teardownRun(); openLab({ experiments: true }); } },
-  { label: expLabel, run: applyRunExperiment, lr: 'exp' },
+  { label: expLabel, run: applyRunExperiment, lr: 'exp', cheat: true },
   { label: () => 'Close', run: () => closeDebug() },
 ];
+// a cheat row marks the run: it earns no achievements from then on (achievements.js)
+function runDbg(i) { const r = DBG_ROWS[i]; if (r.cheat) cheated(); r.run(); }
 function renderDebug() {
   $('debugList').innerHTML = DBG_ROWS.map((r, i) => `<div class="opt ${i === dbg.i ? 'sel' : ''}" data-i="${i}">${r.label()}</div>`).join('');
   $('debugList').querySelector('.sel')?.scrollIntoView({ block: 'nearest' }); // the list scrolls when it is taller than the screen
@@ -1028,20 +1092,21 @@ function handleDebug(dt) {
     if (In.nav.left) { dbg.depth = dbg.depth > 1 ? dbg.depth - 1 : MAX_LEVEL; sfx('menu'); renderDebug(); }
     if (In.nav.right) { dbg.depth = dbg.depth < MAX_LEVEL ? dbg.depth + 1 : 1; sfx('menu'); renderDebug(); }
   }
-  if (In.pressed.confirm) { DBG_ROWS[dbg.i].run(); sfx('confirm'); if (G.mode === 'debug') renderDebug(); }
+  if (In.pressed.confirm) { runDbg(dbg.i); sfx('confirm'); if (G.mode === 'debug') renderDebug(); }
 }
 addEventListener('click', (e) => {
   const o = e.target.closest('#debugList .opt'); if (!o || G.mode !== 'debug') return;
   const step = e.target.closest('[data-step]');
   if (step && DBG_ROWS[+o.dataset.i].lr === 'music') { dbg.i = +o.dataset.i; stepSong(+step.dataset.step); renderDebug(); return; }
   if (step && DBG_ROWS[+o.dataset.i].lr === 'exp') { dbg.i = +o.dataset.i; const n = expChoices().length; dbg.exp = (dbg.exp + +step.dataset.step + n) % n; renderDebug(); return; }
-  dbg.i = +o.dataset.i; DBG_ROWS[dbg.i].run(); if (G.mode === 'debug') renderDebug();
+  dbg.i = +o.dataset.i; runDbg(dbg.i); if (G.mode === 'debug') renderDebug();
 });
 
 // ---------------------------------------------------------------- debug hooks (for testing)
 window.__dbg = {
   pet: () => companionState(),
   petHurry: (s) => petHurry(s),
+  petForget: () => petForget(),
   petGive: (i = 0) => { const it = G.player.bag[i]; if (it && giveToPet([it])) G.player.bag.splice(i, 1); return companionState(); },
   run: (path, hero = null) => startRun(path, hero), // a fresh run on depth 1 with that path ('sword' | 'bow' | 'magic')
   wisp: (go) => (go ? callWisp() : wispInfo()),
@@ -1063,7 +1128,7 @@ window.__dbg = {
     [makeGem(L, 1), up, makeGem(L, 4)].forEach((it, i) => setTimeout(() => spawnPickup('item', p.x + 1.5, p.z - 1.5 + i * 1.5, it), i * 700));
   },
   loot: (n = 6) => { for (let i = 0; i < n; i++) spawnPickup('item', G.player.pos.x + 1, G.player.pos.z, rollLoot(lootLevel(G.level), G.player.path)); },
-  goto: (L) => { loadLevel(L); G.mode = 'play'; },
+  goto: (L, seed) => { loadLevel(L, seed ?? newSeed()); G.mode = 'play'; },
   // all five portal themes in a row behind the hero (portal.js), for a look at them side by side
   portals: () => ['forest', 'roots', 'cellar', 'hell', 'heaven'].map((k, i) => {
     const b = k === 'roots' ? biomeFor(2) : { id: k };

@@ -1,0 +1,376 @@
+{
+ "1": {
+  "m": {
+   "nd": 1.1,
+   "nh": 1.05,
+   "ed": 1.05,
+   "eh": 1.05,
+   "pk": 1.1
+  },
+  "trash": {
+   "n": 40,
+   "won": 40,
+   "died": 0,
+   "timeouts": 0,
+   "time": 7.33,
+   "timeMed": 6.73,
+   "perKill": 1.533,
+   "foes": 4.9,
+   "takenPct": 0.033,
+   "hpLeftPct": 0.973
+  },
+  "elite": {
+   "n": 40,
+   "won": 40,
+   "died": 0,
+   "timeouts": 0,
+   "time": 10.26,
+   "timeMed": 7.47,
+   "perKill": 8.274,
+   "foes": 1,
+   "takenPct": 0.124,
+   "hpLeftPct": 0.893
+  },
+  "uber": {
+   "n": 40,
+   "won": 36,
+   "died": 4,
+   "timeouts": 0,
+   "time": 19.99,
+   "timeMed": 19,
+   "perKill": 3.981,
+   "foes": 1,
+   "takenPct": 0.72,
+   "hpLeftPct": 0.699
+  }
+ },
+ "2": {
+  "m": {
+   "nd": 1.15,
+   "nh": 1.05,
+   "ed": 1,
+   "eh": 1,
+   "ud": 1.5,
+   "uh": 1.5,
+   "pk": 1.25
+  },
+  "trash": {
+   "n": 40,
+   "won": 40,
+   "died": 0,
+   "timeouts": 0,
+   "time": 9.04,
+   "timeMed": 8.74,
+   "perKill": 1.34,
+   "foes": 6.8,
+   "takenPct": 0.075,
+   "hpLeftPct": 0.933
+  },
+  "elite": {
+   "n": 40,
+   "won": 40,
+   "died": 0,
+   "timeouts": 0,
+   "time": 8.8,
+   "timeMed": 7.63,
+   "perKill": 7.51,
+   "foes": 1,
+   "takenPct": 0.066,
+   "hpLeftPct": 0.94
+  },
+  "uber": {
+   "n": 40,
+   "won": 33,
+   "died": 7,
+   "timeouts": 0,
+   "time": 26.86,
+   "timeMed": 24.05,
+   "perKill": 4.375,
+   "foes": 1,
+   "takenPct": 0.891,
+   "hpLeftPct": 0.636
+  }
+ },
+ "3": {
+  "m": {
+   "nd": 1.35,
+   "nh": 1.1,
+   "ed": 1.15,
+   "eh": 1.6,
+   "ud": 1,
+   "uh": 0.75,
+   "pk": 1.25
+  },
+  "trash": {
+   "n": 40,
+   "won": 40,
+   "died": 0,
+   "timeouts": 0,
+   "time": 9.55,
+   "timeMed": 9.7,
+   "perKill": 1.134,
+   "foes": 8.4,
+   "takenPct": 0.152,
+   "hpLeftPct": 0.885
+  },
+  "elite": {
+   "n": 40,
+   "won": 39,
+   "died": 1,
+   "timeouts": 0,
+   "time": 12.61,
+   "timeMed": 8.99,
+   "perKill": 9.955,
+   "foes": 1,
+   "takenPct": 0.195,
+   "hpLeftPct": 0.852
+  },
+  "uber": {
+   "n": 40,
+   "won": 35,
+   "died": 5,
+   "timeouts": 0,
+   "time": 18.54,
+   "timeMed": 18.43,
+   "perKill": 3.572,
+   "foes": 1,
+   "takenPct": 0.593,
+   "hpLeftPct": 0.748
+  }
+ },
+ "4": {
+  "m": {
+   "nd": 1.58,
+   "ed": 1.32,
+   "ud": 1,
+   "nh": 3.01,
+   "eh": 4.6,
+   "uh": 1.24,
+   "pk": 1.3
+  },
+  "trash": {
+   "n": 40,
+   "won": 40,
+   "died": 0,
+   "timeouts": 0,
+   "time": 8.49,
+   "timeMed": 8.75,
+   "perKill": 0.99,
+   "foes": 8.6,
+   "takenPct": 0.151,
+   "hpLeftPct": 0.86
+  },
+  "elite": {
+   "n": 40,
+   "won": 40,
+   "died": 0,
+   "timeouts": 0,
+   "time": 11.48,
+   "timeMed": 8.04,
+   "perKill": 9.067,
+   "foes": 1,
+   "takenPct": 0.1,
+   "hpLeftPct": 0.914
+  },
+  "uber": {
+   "n": 40,
+   "won": 30,
+   "died": 10,
+   "timeouts": 0,
+   "time": 22.91,
+   "timeMed": 24.29,
+   "perKill": 3.508,
+   "foes": 1,
+   "takenPct": 0.942,
+   "hpLeftPct": 0.601
+  }
+ },
+ "5": {
+  "m": {
+   "nd": 1.67,
+   "ed": 1.4,
+   "ud": 1,
+   "nh": 3.15,
+   "eh": 5.1,
+   "uh": 1.42,
+   "pk": 1.35
+  },
+  "trash": {
+   "n": 40,
+   "won": 40,
+   "died": 0,
+   "timeouts": 0,
+   "time": 8.49,
+   "timeMed": 8.16,
+   "perKill": 0.844,
+   "foes": 10.1,
+   "takenPct": 0.116,
+   "hpLeftPct": 0.907
+  },
+  "elite": {
+   "n": 40,
+   "won": 39,
+   "died": 1,
+   "timeouts": 0,
+   "time": 9.07,
+   "timeMed": 8.16,
+   "perKill": 7.527,
+   "foes": 1,
+   "takenPct": 0.156,
+   "hpLeftPct": 0.898
+  },
+  "uber": {
+   "n": 40,
+   "won": 29,
+   "died": 11,
+   "timeouts": 0,
+   "time": 24.4,
+   "timeMed": 25.8,
+   "perKill": 3.615,
+   "foes": 1,
+   "takenPct": 0.885,
+   "hpLeftPct": 0.604
+  }
+ },
+ "6": {
+  "m": {
+   "nd": 1.68,
+   "ed": 1.41,
+   "ud": 1,
+   "nh": 3.06,
+   "eh": 6.18,
+   "uh": 1.15,
+   "pk": 1.4
+  },
+  "trash": {
+   "n": 40,
+   "won": 40,
+   "died": 0,
+   "timeouts": 0,
+   "time": 8.01,
+   "timeMed": 8.12,
+   "perKill": 0.769,
+   "foes": 10.4,
+   "takenPct": 0.136,
+   "hpLeftPct": 0.888
+  },
+  "elite": {
+   "n": 40,
+   "won": 40,
+   "died": 0,
+   "timeouts": 0,
+   "time": 10.06,
+   "timeMed": 7.31,
+   "perKill": 8.294,
+   "foes": 1,
+   "takenPct": 0.139,
+   "hpLeftPct": 0.891
+  },
+  "uber": {
+   "n": 40,
+   "won": 35,
+   "died": 5,
+   "timeouts": 0,
+   "time": 19.75,
+   "timeMed": 21.52,
+   "perKill": 3.69,
+   "foes": 1,
+   "takenPct": 0.618,
+   "hpLeftPct": 0.685
+  }
+ },
+ "7": {
+  "m": {
+   "nd": 1.6,
+   "ed": 1.34,
+   "ud": 1,
+   "nh": 2.75,
+   "eh": 5.52,
+   "uh": 1.46,
+   "pk": 1.45
+  },
+  "trash": {
+   "n": 40,
+   "won": 40,
+   "died": 0,
+   "timeouts": 0,
+   "time": 7.46,
+   "timeMed": 7.59,
+   "perKill": 0.602,
+   "foes": 12.4,
+   "takenPct": 0.144,
+   "hpLeftPct": 0.876
+  },
+  "elite": {
+   "n": 40,
+   "won": 40,
+   "died": 0,
+   "timeouts": 0,
+   "time": 9.62,
+   "timeMed": 7.95,
+   "perKill": 7.07,
+   "foes": 1,
+   "takenPct": 0.185,
+   "hpLeftPct": 0.875
+  },
+  "uber": {
+   "n": 40,
+   "won": 30,
+   "died": 10,
+   "timeouts": 0,
+   "time": 23.24,
+   "timeMed": 23.67,
+   "perKill": 3.591,
+   "foes": 1,
+   "takenPct": 0.864,
+   "hpLeftPct": 0.652
+  }
+ },
+ "8": {
+  "m": {
+   "nd": 1.77,
+   "ed": 1.49,
+   "ud": 1,
+   "nh": 3.36,
+   "eh": 6.23,
+   "uh": 1.53,
+   "pk": 1.5
+  },
+  "trash": {
+   "n": 40,
+   "won": 40,
+   "died": 0,
+   "timeouts": 0,
+   "time": 8.81,
+   "timeMed": 8.98,
+   "perKill": 0.605,
+   "foes": 14.6,
+   "takenPct": 0.188,
+   "hpLeftPct": 0.857
+  },
+  "elite": {
+   "n": 40,
+   "won": 40,
+   "died": 0,
+   "timeouts": 0,
+   "time": 9.59,
+   "timeMed": 8.03,
+   "perKill": 6.888,
+   "foes": 1,
+   "takenPct": 0.137,
+   "hpLeftPct": 0.895
+  },
+  "uber": {
+   "n": 40,
+   "won": 33,
+   "died": 7,
+   "timeouts": 0,
+   "time": 23.5,
+   "timeMed": 23.18,
+   "perKill": 3.603,
+   "foes": 1,
+   "takenPct": 0.856,
+   "hpLeftPct": 0.583
+  }
+ }
+}

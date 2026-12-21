@@ -1,11 +1,13 @@
 // HUD, floating damage numbers, toasts, minimap, inventory and menu screens.
 import * as THREE from 'three';
 import { G } from './state.js';
-import { HEROES, HERO_ORDER, heroName, GEMS, PATHS, SCHOOL_NAME, PLAYER, GEM_TIERS, RUN, MAX_LEVEL, MAX_CHAR_LEVEL, TRAP, TOWN, gearCount } from './data.js';
+import { DEV } from './dev.js';
+import { RELEASED_PATHS, HEROES, HERO_ORDER, heroName, GEMS, PATHS, SCHOOL_NAME, PLAYER, GEM_TIERS, RUN, MAX_LEVEL, MAX_CHAR_LEVEL, TRAP, TOWN, gearCount } from './data.js';
 import { computeStats, spellDamage, weaponDamage, xpProgress } from './entities.js';
-import { In } from './input.js';
+import { In, CONTROLS, CONTROL_NAMES } from './input.js';
 import { sfx } from './audio.js';
 import { W, H, T } from './dungeon.js';
+import { countsAsElite } from './elites.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -22,17 +24,68 @@ export function dmgNum(pos, text, color, big = false, tag = '') {
   nums.push({ el, x: pos.x + (Math.random() - 0.5) * 0.6, y: 1.8, z: pos.z + (Math.random() - 0.5) * 0.6, t: 0 });
   if (nums.length > 60) { const n = nums.shift(); n.el.remove(); }
 }
+// A critical hit (ADR 0060): an extra-big golden number that pops in, shoots up, slows, swells and bursts into
+// sparks. Timings in CRIT_NUM; the shards are plain DOM stars flying out in screen space.
+export const CRIT_NUM = { life: 0.95, burst: 0.68, rise: 4.4, shards: 10, shardLife: 0.42, shardDist: 70 };
+export function critNum(pos, dmg, color, lethal = false) {
+  const el = document.createElement('div');
+  el.className = 'num crit' + (lethal ? ' critkill' : '');
+  el.textContent = `${dmg}!`;
+  el.style.color = color;
+  $('nums').appendChild(el);
+  nums.push({ el, x: pos.x + (Math.random() - 0.5) * 0.3, y: 2.0, z: pos.z + (Math.random() - 0.5) * 0.3, t: 0, crit: true, color, burst: false, sx: 0, sy: 0 });
+  if (nums.length > 60) { const n = nums.shift(); n.el.remove(); }
+}
+const shards = [];
+function burstShards(n) {
+  const C = CRIT_NUM;
+  for (let i = 0; i < C.shards; i++) {
+    const el = document.createElement('div');
+    el.className = 'critshard';
+    el.textContent = i % 3 ? '✦' : '✧';
+    el.style.color = i % 2 ? n.color : '#fff6d0';
+    $('nums').appendChild(el);
+    const a = (i / C.shards) * Math.PI * 2 + Math.random() * 0.5, d = C.shardDist * (0.7 + Math.random() * 0.6);
+    shards.push({ el, x: n.sx, y: n.sy, dx: Math.cos(a) * d, dy: Math.sin(a) * d - 12, t: 0, spin: (Math.random() - 0.5) * 540 });
+  }
+}
 export function updateNums(dt) {
   const w = innerWidth, h = innerHeight;
   for (let i = nums.length - 1; i >= 0; i--) {
-    const n = nums[i]; n.t += dt; n.y += dt * 1.4;
+    const n = nums[i]; n.t += dt;
+    if (n.crit) {
+      const C = CRIT_NUM, life = n.t / C.life;
+      if (n.t > C.life) { n.el.remove(); nums.splice(i, 1); continue; }
+      // fast launch that eases off, like a thrown coin
+      n.y += dt * C.rise * Math.max(0.15, 1 - n.t / C.burst);
+      V.set(n.x, n.y, n.z).project(G.camera);
+      n.sx = (V.x * 0.5 + 0.5) * w; n.sy = (-V.y * 0.5 + 0.5) * h;
+      let sc, op = 1, blur = 0;
+      if (n.t < 0.12) sc = 2.4 - n.t / 0.12 * 1.2; // slam in big
+      else if (n.t < C.burst) sc = 1.2 + Math.sin((n.t - 0.12) * 18) * 0.05 * (1 - life) + (n.t - 0.12) * 0.25; // throb and swell
+      else { const k = (n.t - C.burst) / (C.life - C.burst); sc = 1.35 + k * 1.4; op = 1 - k; blur = k * 6; } // burst
+      if (n.t >= C.burst && !n.burst) { n.burst = true; burstShards(n); }
+      n.el.style.transform = `translate(${n.sx}px, ${n.sy}px) translate(-50%,-50%) scale(${sc})`;
+      n.el.style.opacity = op;
+      n.el.style.filter = blur ? `blur(${blur}px) brightness(${1 + blur * 0.3})` : '';
+      continue;
+    }
+    n.y += dt * 1.4;
     if (n.t > 0.9) { n.el.remove(); nums.splice(i, 1); continue; }
     V.set(n.x, n.y, n.z).project(G.camera);
     n.el.style.transform = `translate(${(V.x * 0.5 + 0.5) * w}px, ${(-V.y * 0.5 + 0.5) * h}px) translate(-50%,-50%) scale(${n.t < 0.1 ? 1.4 - n.t * 4 : 1})`;
     n.el.style.opacity = n.t > 0.6 ? (0.9 - n.t) / 0.3 : 1;
   }
+  for (let i = shards.length - 1; i >= 0; i--) {
+    const s = shards[i]; s.t += dt;
+    const k = s.t / CRIT_NUM.shardLife;
+    if (k >= 1) { s.el.remove(); shards.splice(i, 1); continue; }
+    const e = 1 - (1 - k) * (1 - k); // ease out
+    s.el.style.transform = `translate(${s.x + s.dx * e}px, ${s.y + s.dy * e + 40 * k * k}px) translate(-50%,-50%) rotate(${s.spin * k}deg) scale(${1.3 - k * 0.8})`;
+    s.el.style.opacity = 1 - k * k;
+  }
 }
-export function clearNums() { for (const n of nums) n.el.remove(); nums.length = 0; }
+export function clearNums() { for (const n of [...nums, ...shards]) n.el.remove(); nums.length = 0; shards.length = 0; }
 
 // ---------------------------------------------------------------- toasts
 export function toast(msg, kind = '') {
@@ -142,6 +195,23 @@ export function updateRing() {
   if (cls !== ringSt.cls) { ringSt.cls = cls; el.setAttribute('class', cls); }
   const bt = `${n}/${max}`;
   if ($('ringBagN').textContent !== bt) $('ringBagN').textContent = bt;
+  // "+N": how many upgrades "Upgrade all" would put on right now (inventory.js sets G.upgradesN, ADR 0061)
+  // gold "+N" = item upgrades (LT puts them on), violet "◆+N" to its right = gem upgrades (socketed by hand)
+  // violet "◆+N" = new gems, gold "★+N" = new legendaries since the Gems tab was last looked at (ADR 0068)
+  const un = G.upgradesN || 0, gn = (G.newGemsN || 0) + (G.newLegN || 0), ue = $('ringUpN'), ge = $('ringGemN');
+  // the quick upgrade key rides along (D-pad up / U puts them on without opening the bag, ADR 0062)
+  const ut = un > 0 ? `+${un} ${In.lastDevice === 'pad' ? '▲' : 'U'}` : '', gt = gn > 0 ? `${G.newGemsN ? `◆+${G.newGemsN}` : ''}${G.newGemsN && G.newLegN ? ' ' : ''}${G.newLegN ? `★+${G.newLegN}` : ''}` : '';
+  if (ue && ue.textContent !== ut) { ue.textContent = ut; ue.classList.toggle('on', un > 0); }
+  if (ge && ringSt.gt !== gt) {
+    ringSt.gt = gt; ge.classList.toggle('on', gn > 0);
+    ge.innerHTML = gt.replace(/★\+\d+/, (m) => `<tspan class="lg">${m}</tspan>`);
+  }
+  // the gem "+N" sits right of the gold one: placed whenever the gold text changes, not only the gem text (a quick
+  // upgrade changes the gold count alone, which left the gem one on top of it); measured, as ▲ and U differ in width
+  if (ge && ue && ringSt.ut !== ut) {
+    ringSt.ut = ut;
+    ge.setAttribute('x', un > 0 ? Math.round(93 + (ue.getComputedTextLength?.() || 7 * ut.length) + 5) : 93);
+  }
   updateBuffBars(p);
 }
 
@@ -168,6 +238,20 @@ function updateBuffBars(p) {
   }
 }
 
+// toggles a class only when it changes (updateHud runs every frame)
+function setCls(id, cls, on) { const el = $(id); if (el && el.classList.contains(cls) !== on) el.classList.toggle(cls, on); }
+// a named elite or Uber Elite (e.named covers both) is awake within TRAP.hintRange and the trap can be set right now
+export function trapHint(p) {
+  if (!p || p.dead || G.map?.isTown || (p.trapCd || 0) > 0 || p.mana < TRAP.cost) return false;
+  const r2 = (TRAP.hintRange ?? 16) ** 2;
+  for (const e of G.enemies || []) {
+    if (!e.named || e.dead || !e.active) continue;
+    const dx = e.pos.x - p.pos.x, dz = e.pos.z - p.pos.z;
+    if (dx * dx + dz * dz <= r2) return true;
+  }
+  return false;
+}
+
 export function updateHud() {
   const p = G.player; if (!p) return;
   const s = p.stats;
@@ -190,10 +274,18 @@ export function updateHud() {
   if (hunter) cdSlot('skSpell', p.trapCd, { nomana: p.mana < TRAP.cost });
   else if (blade) cdSlot('skSpell', p.chargeCd, { nomana: p.mana < s.chargeCost });
   else cdSlot('skSpell', p.spellCd, { nomana: p.mana < s.spellCost });
+  // trap reminder (Chris 2026-12-21): the trap slot blinks while an elite or Uber Elite is awake nearby and the trap is ready
+  setCls('skSpell', 'hint', hunter && trapHint(p));
   cdSlot('skHeal', p.healCd, { nomana: p.mana < s.healCost });
   cdSlot('skDodge', p.dodgeCd);
   cdSlot('skPortal', 0, { blocked: !G.channel && !!G.portalWhy, chan: G.channel ? G.channel.t / TOWN.portalChannel : -1 });
   $('skLock').classList.toggle('on', !!p.lock);
+  // D-pad down = map (lit while open), D-pad up = quick upgrade (glows while an item upgrade waits; ADR 0064/0062)
+  setCls('skMap', 'on', !!G.bigmap);
+  const upN = G.upgradesN || 0;
+  setCls('skUpg', 'glow', upN > 0 && !p.dead);
+  const ub = $('skUpgN'), ut = upN > 0 ? `+${upN}` : '';
+  if (ub && ub.textContent !== ut) ub.textContent = ut;
   const names = { sword: 'Sword', axe: 'Axe', wand: 'Wand', bow: 'Bow', crossbow: 'Crossbow', tome: 'Nova', quiver: 'Multishot', shield: 'Cleave' };
   const lbl = `${p.eq.main.kind}|${p.eq.off.kind}|${p.lvl}`;
   if ($('skSword').dataset.k !== lbl) {
@@ -204,10 +296,15 @@ export function updateHud() {
     $('pathBadge').textContent = `${heroName(p)} · Lv ${p.lvl}`;
   }
   $('xpFill').style.width = `${(xpProgress() * 100).toFixed(1)}%`;
-  const es = G.run?.elites || 0, et = G.run?.eliteTotal || 0, ek = `${es}/${et}`;
+  // run-wide count, plus this depth's in brackets (Chris, 2026-12-20): named elites at generation (levelSig)
+  // minus those still alive; Uber Elites stay out (they must fall anyway). Hidden in town and where no level signature exists.
+  const es = G.run?.elites || 0, et = G.run?.eliteTotal || 0;
+  const dt = !G.map?.isTown ? (G.levelSig?.named ?? 0) : 0;
+  let da = 0; if (dt) for (const e of G.enemies) if (countsAsElite(e) && !e.dead) da++;
+  const ds = Math.max(0, dt - da), ek = `${es}/${et}/${ds}/${dt}`;
   if ($('eliteCount').dataset.v !== ek) {
     $('eliteCount').dataset.v = ek;
-    $('eliteCount').textContent = et ? `☠ Elites: ${es} of ${et}` : '';
+    $('eliteCount').textContent = et ? `☠ Elites: ${es} of ${et}${dt ? ` (${ds} of ${dt})` : ''}` : '';
     $('eliteCount').classList.toggle('all', et > 0 && es >= et);
   }
   $('xpBar').classList.toggle('held', p.lvl === MAX_CHAR_LEVEL - 1 && p.levelUps === 0 && xpProgress() >= 0.999);
@@ -232,25 +329,31 @@ export function updateHud() {
 }
 export function setLevelLabel(text) { $('lvl').textContent = text; }
 
+// glyph sets: the pad, keyboard + mouse (presets 'wasd' and 'click') and keyboard only ('keys'), ADR 0072
 const GLYPHS = {
-  pad: { attack: 'A', bow: 'X', spell: 'Y', heal: 'LB', portal: 'RB', dodge: 'B', lock: 'LT', inv: 'View', pause: 'Menu', confirm: 'A', discard: 'X', back: 'B', tabL: 'LB', tabR: 'RB', nav: '✚', lockItem: 'Y', givePet: 'RT', pageL: '◀', pageR: '▶' },
-  kb: { attack: 'J', bow: 'K', spell: 'L', heal: 'H', portal: 'T', dodge: 'Space', lock: 'F', inv: 'I', pause: 'Esc', confirm: 'Enter', discard: 'X', back: 'Esc', tabL: 'Q', tabR: 'E', nav: 'Arrows', lockItem: 'R', givePet: 'G', pageL: '←', pageR: '→' },
+  pad: { attack: 'A', bow: 'X', spell: 'Y', heal: 'LB', portal: 'RB', dodge: 'B', lock: 'LT', inv: 'View', pause: 'Menu', confirm: 'A', discard: 'X', back: 'B', tabL: 'LB', tabR: 'RB', nav: '✚', lockItem: 'Y', givePet: 'RT', upgradeAll: '▲', quickUpgrade: '▲', pageL: '◀', pageR: '▶', map: '▼', interact: 'A' },
+  kb: { attack: 'LMB', bow: 'RMB', spell: '1', heal: 'Q', portal: 'T', dodge: 'Space', lock: 'MMB', inv: 'I', pause: 'Esc', confirm: 'Enter', discard: 'X', back: 'Esc', tabL: 'Q', tabR: 'E', nav: 'Arrows', lockItem: 'R', givePet: 'G', upgradeAll: 'U', quickUpgrade: 'U', pageL: '←', pageR: '→', map: 'Tab', interact: 'F' },
+  keys: { attack: 'J', bow: 'K', spell: 'L', heal: 'Q', portal: 'T', dodge: 'Space', lock: 'F', inv: 'I', pause: 'Esc', confirm: 'Enter', discard: 'X', back: 'Esc', tabL: 'Q', tabR: 'E', nav: 'Arrows', lockItem: 'R', givePet: 'G', upgradeAll: 'U', quickUpgrade: 'U', pageL: '←', pageR: '→', map: 'Tab', interact: 'J' },
 };
 let lastDev = null;
-const GMAP = { confirm: 'attack', discard: 'bow', back: 'dodge', tabL: 'heal', tabR: 'heal', nav: 'heal', portal: 'heal', lock: 'heal', lockItem: 'spell', givePet: 'heal', pageL: 'heal', pageR: 'heal' };
+const GMAP = { confirm: 'attack', discard: 'bow', back: 'dodge', tabL: 'heal', tabR: 'heal', nav: 'heal', portal: 'heal', lock: 'heal', lockItem: 'spell', givePet: 'heal', upgradeAll: 'heal', quickUpgrade: 'heal', pageL: 'heal', pageR: 'heal', map: 'heal', interact: 'attack' };
+const glyphSet = () => In.lastDevice === 'pad' ? 'pad' : CONTROLS.preset === 'keys' ? 'keys' : 'kb';
 export function glyph(name) {
-  const dev = In.lastDevice === 'pad' ? 'pad' : 'kb';
+  const dev = glyphSet();
   return `<span data-glyph="${name}" class="glyph g-${dev === 'pad' ? (GMAP[name] || name) : 'kb'}">${GLYPHS[dev][name]}</span>`;
 }
 let renderInventoryLazy = () => {};
 export function setInventoryRenderer(fn) { renderInventoryLazy = fn; }
 export function updateGlyphs() {
-  if (In.lastDevice === lastDev) return;
-  lastDev = In.lastDevice;
+  const set = glyphSet(), key = `${set}:${In.glyphRev}`;
+  if (key === lastDev) return;
+  lastDev = key;
   if (G.mode === 'inv') renderInventoryLazy();
-  const g = GLYPHS[lastDev];
-  document.querySelectorAll('[data-glyph]').forEach((el) => { el.textContent = g[el.dataset.glyph]; el.className = 'glyph g-' + (lastDev === 'pad' ? (GMAP[el.dataset.glyph] || el.dataset.glyph) : 'kb'); });
-  document.body.dataset.device = lastDev;
+  const g = GLYPHS[set];
+  document.querySelectorAll('[data-glyph]').forEach((el) => { el.textContent = g[el.dataset.glyph]; el.className = 'glyph g-' + (set === 'pad' ? (GMAP[el.dataset.glyph] || el.dataset.glyph) : 'kb'); });
+  document.body.dataset.device = set === 'pad' ? 'pad' : 'kb';
+  document.body.dataset.controls = set === 'pad' ? 'pad' : CONTROLS.preset;
+  document.querySelectorAll('.ctlName').forEach((el) => { el.textContent = CONTROL_NAMES[CONTROLS.preset]; });
 }
 
 // ---------------------------------------------------------------- minimap
@@ -296,7 +399,7 @@ export function updateMinimap(dt, force) {
   else if (G.portal && G.portal.level === G.level) { c.fillStyle = '#6ab8ff'; c.beginPath(); c.arc(G.portal.x * S, G.portal.z * S, 3, 0, 7); c.fill(); }
   for (const ch of G.chests) if (!ch.open) { c.fillStyle = '#ffb040'; c.fillRect(ch.x * S - 2, ch.z * S - 2, 4, 4); }
   for (const pk of G.pickups) if (pk.kind === 'key' || pk.kind === 'item') { c.fillStyle = pk.kind === 'key' ? '#ffd24a' : '#ffffff'; c.fillRect(pk.x * S - 1.5, pk.z * S - 1.5, 3, 3); }
-  for (const e of G.enemies) if (!e.dead && rev[Math.floor(e.pos.z + 0.5) * W + Math.floor(e.pos.x + 0.5)]) { c.fillStyle = e.keybearer ? '#ffd24a' : e.named ? '#d080ff' : e.guardian ? '#ff9a2a' : '#ff4a4a'; c.fillRect(e.pos.x * S - 1.5, e.pos.z * S - 1.5, 3, 3); }
+  for (const e of G.enemies) if (!e.dead && rev[Math.floor(e.pos.z + 0.5) * W + Math.floor(e.pos.x + 0.5)]) { c.fillStyle = e.uber ? '#ffd24a' : e.named ? '#d080ff' : e.guardian ? '#ff9a2a' : '#ff4a4a'; c.fillRect(e.pos.x * S - 1.5, e.pos.z * S - 1.5, 3, 3); }
   c.fillStyle = '#ffffff'; c.strokeStyle = '#000'; c.lineWidth = 1.5;
   c.beginPath(); c.arc(p.pos.x * S, p.pos.z * S, 3.5, 0, 7); c.fill(); c.stroke();
   c.restore();
@@ -327,15 +430,25 @@ function exitArrow(c, tx, ty, fx, fy, col) {
 }
 
 // ---------------------------------------------------------------- inventory (see inventory.js)
-export { openInventory, closeInventory, handleInventoryInput, onInventoryChanged, renderInventory } from './inventory.js';
+export { openInventory, closeInventory, handleInventoryInput, onInventoryChanged, renderInventory, quickUpgrade } from './inventory.js';
 
 // ---------------------------------------------------------------- menus
 export function show(id, on = true) { $(id).classList.toggle('show', on); }
-// h walks the six heroes; the path card of the chosen hero lights up with it
+// Can this hero (or path) be played? Outside dev mode only the released paths can (ADR 0057).
+export const pathOpen = (path) => DEV || RELEASED_PATHS.includes(path);
+export const heroOpen = (hero) => pathOpen(HEROES[hero]?.path);
+// h walks the six heroes, skipping the ones still in the works; the path card of the chosen hero lights up with it
 export const classSel = { h: 0, keys: ['sword', 'bow', 'magic'], get i() { return this.keys.indexOf(this.path); },
-  get hero() { return HERO_ORDER[this.h]; }, get path() { return HEROES[HERO_ORDER[this.h]].path; } };
+  get hero() { return HERO_ORDER[this.h]; }, get path() { return HEROES[HERO_ORDER[this.h]].path; },
+  step(dir) { const n = HERO_ORDER.length; for (let k = 1; k <= n; k++) { const h = (this.h + dir * k + n * k) % n; if (heroOpen(HERO_ORDER[h])) { this.h = h; return true; } } return false; },
+  // land on a hero that can be played (the first released one when the last pick is locked)
+  settle() { if (!heroOpen(this.hero)) { const h = HERO_ORDER.findIndex(heroOpen); this.h = Math.max(0, h); } } };
 export function renderClassSel() {
-  document.querySelectorAll('.cls').forEach((el) => el.classList.toggle('sel', el.dataset.path === classSel.path));
+  classSel.settle();
+  document.querySelectorAll('.cls').forEach((el) => {
+    el.classList.toggle('sel', el.dataset.path === classSel.path);
+    el.classList.toggle('wip', !pathOpen(el.dataset.path));
+  });
   document.querySelectorAll('.hero').forEach((el) => el.classList.toggle('sel', el.dataset.hero === classSel.hero));
 }
 export const pauseSel = { i: 0 };

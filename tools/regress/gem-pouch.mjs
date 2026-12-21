@@ -68,7 +68,7 @@ try {
   }, [diff, legs]);
 
   await setup(0, []);
-  await press('Tab');
+  await press('KeyI'); // inventory (Tab opens the map since ADR 0072)
   await page.waitForFunction(() => window.__G.mode === 'inv');
   await press('KeyE', 2); // -> Gems tab
   let g = await grid();
