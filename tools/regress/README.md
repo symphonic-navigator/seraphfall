@@ -17,6 +17,12 @@ node tools/regress/elite-legendary.mjs  # named elites 2 % / Uber Elites 9 % leg
 node tools/regress/depth-trials.mjs  # Depth Trials: default sets, foe multipliers, replay, outcomes, slots untouched (ADR 0059)
 node tools/regress/hpgraph.mjs    # life graph statistics: min, drop, taken/gained, pauses (ADR 0063); plain Node, no browser
 node tools/regress/controls.mjs  # keyboard + mouse presets, click-to-move, right-click equip, Blade hold combo (ADR 0072)
+node tools/regress/companion.mjs [shot_dir]  # animal companions: pet appears, fetches gems, leaves gear, idle tricks (ADR 0054)
+node tools/regress/gains.mjs  # upgrade gain floaters on close + quick upgrade on D-pad up / U (ADR 0062)
+node tools/regress/achievements.mjs  # achievements: earned in real runs only, survive a reload, title page (ADR 0066)
+node tools/regress/new-loot.mjs  # "+N since you last looked", Gems n/legendary count, legendary sweep (ADR 0068)
+node tools/regress/throwaway.mjs  # throwaway gems once a Gems-page lock exists, never legendaries (ADR 0070)
+node tools/regress/pickup-reach.mjs  # loot glides in from 2.8 m, full bag, dropped items stay (ADR 0071)
 ```
 
 Playwright comes from `tools/lab` (`pnpm install` there) or a global install (`NODE_PATH=$(npm root -g)`).
