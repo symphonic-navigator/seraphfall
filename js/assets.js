@@ -14,7 +14,7 @@ export const MODEL_NAMES = [
   'town_hut', 'town_ship',
   // dungeon dressing (dressing.js, ADR 0058)
   'prop_amphora', 'prop_urn', 'prop_candelabra', 'prop_sacks', 'prop_statue',
-  // omen fountains and healing springs per biome (shrines.js, ADR 0082)
+  // omen fountains and healing springs per biome (shrines.js, ADR 0085)
   ...['forest', 'cellar', 'hell', 'heaven'].flatMap((b) => [`shrine_${b}_boost`, `shrine_${b}_heal`]),
   'armor', 'ring', 'amulet', 'gem', 'key', 'potion_hp', 'potion_mana',
   // the heroes' gear, authored in the gear frame (tools/models/fit_weapon.py + weapons.json): kept as is

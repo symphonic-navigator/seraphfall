@@ -145,7 +145,7 @@ function depthChanges(Z, map) {
     drops: Z.pickups.map((pk) => [pk.kind, r2(pk.x), r2(pk.z), pk.item ?? null]),
     crates: (Z.built?.breakables || []).map((b) => (b.broken ? 1 : 0)).join(''),
     cracks: (map.cracks || []).map((c) => (c.broken ? 1 : 0)).join(''),
-    shrines: shrineState(Z.built), // spent shrines and springs (ADR 0082)
+    shrines: shrineState(Z.built), // spent shrines and springs (ADR 0085)
   };
 }
 // The record of the current depth, kept in G.depths when the hero takes the stairs (main.js). restoreDepth
@@ -289,7 +289,7 @@ export function restoreDepth(s) {
     for (const [x, y] of k.tiles) { const j = y * map.W + x; map.grid[j] = 1; map.roomId[j] = k.room; map.crackSet?.delete(j); }
     if (k.group) G.levelGroup.remove(k.group);
   });
-  restoreShrines(d.shrines); // spent shrines and springs (ADR 0082)
+  restoreShrines(d.shrines); // spent shrines and springs (ADR 0085)
   // chests (they appear when a room is cleared, so all of them come from the save)
   for (const c of G.chests) G.levelGroup.remove(c.g);
   G.chests = [];

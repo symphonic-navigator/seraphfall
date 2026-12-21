@@ -213,7 +213,7 @@ export function updateBigmap(dt) {
     for (const o of tw.interact) { sq(X(o.x, o.z), Y(o.x, o.z), r * 0.8, C.npc[o.id] || '#c35cff'); label(o.label?.replace(/^(Talk to|Drink from the|Use the|Visit) /i, '') || o.id, X(o.x, o.z), Y(o.x, o.z) - r * 1.6); }
   } else if (G.portal && G.portal.level === G.level) { dot(X(G.portal.x, G.portal.z), Y(G.portal.x, G.portal.z), r, C.portal); ring(X(G.portal.x, G.portal.z), Y(G.portal.x, G.portal.z), r * 1.8, C.portal, t); used.add('portal'); }
   for (const ch of G.chests) if (!ch.open && seen(ch.x, ch.z)) { sq(X(ch.x, ch.z), Y(ch.x, ch.z), r * 0.7, C.chest); used.add('chest'); }
-  // unspent omen fountains (in their omen's colour) and healing springs (ADR 0082)
+  // unspent omen fountains (in their omen's colour) and healing springs (ADR 0085)
   if (!map.isTown) for (const s of G.built?.shrines || []) if (!s.used && seen(s.x, s.z)) { diamond(X(s.x, s.z), Y(s.x, s.z), r * 0.85, s.type === 'heal' ? C.spring : '#' + s.color.toString(16).padStart(6, '0')); used.add(s.type === 'heal' ? 'spring' : 'shrine'); }
   for (const pk of G.pickups) {
     if (pk.kind === 'key') { keyIcon(X(pk.x, pk.z), Y(pk.x, pk.z), r, C.key); used.add('key'); }

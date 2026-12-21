@@ -238,7 +238,7 @@ export const LEVELUP = {
   calm: 1.5,   // seconds of quiet before the choice opens
   range: 16,   // alerted foes this close count as a fight (same as the portal's alert range)
 };
-// Omen fountains and healing springs (shrines.js, ADR 0082): small, glowing, one use each, placed per depth.
+// Omen fountains and healing springs (shrines.js, ADR 0085): small, glowing, one use each, placed per depth.
 // Chris 2026-12-21: 1-2 omen fountains per dungeon depth, each lays one of our positive omens (boons,
 // modifiers.js) on the hero for a minute, with a countdown at the top that blinks in its last seconds;
 // plus 2-3 healing springs. Each biome has its own look.

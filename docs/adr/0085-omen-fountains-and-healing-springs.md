@@ -1,4 +1,4 @@
-# 0082: Omen fountains and healing springs
+# 0085: Omen fountains and healing springs
 
 Date: 2026-12-21. Status: accepted (Chris, voice call).
 

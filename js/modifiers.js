@@ -59,7 +59,7 @@ const CLASH = [['bloodless', 'bloodthirst']];
 
 // ---------------------------------------------------------------- state
 const active = () => G.mods && G.zone !== 'town';
-// an omen holds when the depth rolled it, or while an omen fountain's minute runs on the hero (ADR 0082)
+// an omen holds when the depth rolled it, or while an omen fountain's minute runs on the hero (ADR 0085)
 export const hasMod = (id) => !!(active() && (G.mods.includes(id) || omenT(G.player, id) > 0));
 // omens from fountains still running on the hero, not already rolled for the depth: [id, seconds left]
 export const timedOmens = () => (active() ? Object.keys(SHRINES.omen.pool).filter((k) => omenT(G.player, k) > 0 && !G.mods.includes(k)).map((k) => [k, omenT(G.player, k)]) : []);
@@ -241,7 +241,7 @@ export function renderModChips() {
     const m = MODIFIERS[k];
     return `<span class="mod ${m.kind}" title="${m.desc}">${m.icon} ${modName(k)}</span>`;
   }).join('') + timedOmens().map(([k]) => {
-    // an omen fountain's omen (ADR 0082): the chip carries a bar that shrinks over its minute (updateOmenChips)
+    // an omen fountain's omen (ADR 0085): the chip carries a bar that shrinks over its minute (updateOmenChips)
     const m = MODIFIERS[k], c = '#' + SHRINES.omen.pool[k].toString(16).padStart(6, '0');
     return `<span class="mod boon timed" data-omen="${k}" style="--oc:${c}" title="${m.desc}">${m.icon} ${modName(k)}<i class="ob"><i></i></i></span>`;
   }).join('');

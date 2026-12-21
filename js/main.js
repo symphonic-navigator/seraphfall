@@ -530,7 +530,7 @@ function loadLevel(L, seed = newSeed(), opts = {}) {
   seedRandom(seed + 1);
   const built = buildLevel(map);
   G.built = built; G.levelGroup = built.group; G.doors = built.doors;
-  // omen fountains and healing springs (shrines.js, ADR 0082): placed before the foes, on their own stream
+  // omen fountains and healing springs (shrines.js, ADR 0085): placed before the foes, on their own stream
   seedRandom(seed + 6); placeShrines(map, built, L);
   scene.add(built.group);
   const b = G.biome;
@@ -882,7 +882,7 @@ function updatePlay(dt) {
   updatePickups(gdt);
   updateChests(gdt);
   updateBreakables(gdt);
-  updateShrines(gdt); // omen fountains + healing springs (ADR 0082): omen timers, touch, prompt
+  updateShrines(gdt); // omen fountains + healing springs (ADR 0085): omen timers, touch, prompt
   updateMassacre(gdt);
   updateTraps(gdt);
   updateDoors(gdt);

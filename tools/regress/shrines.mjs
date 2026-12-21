@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Regression: omen fountains and healing springs (ADR 0082). Every dungeon depth gets 1-2 omen fountains and
+// Regression: omen fountains and healing springs (ADR 0085). Every dungeon depth gets 1-2 omen fountains and
 // 2-3 healing springs, spread apart, none in the Archon's Sanctum; walking into a fountain lays its positive
 // omen on the hero for 60 s (chip with a shrinking bar at the top, blinking at the end, Quicksilver really
 // speeds the hero up); a spring restores a hurt hero once;
@@ -89,7 +89,8 @@ try {
   const after = await page.evaluate(() => ({ chip: !!document.querySelector('#mods [data-omen="haste"]'), speed: window.__G.player.stats.speed }));
   check(!after.chip && Math.abs(after.speed - sp) < 0.01, `when it ends the chip goes and the speed is back (${JSON.stringify(after)} vs ${sp})`);
   // a spring heals a hurt hero, once
-  await page.evaluate(() => { const p = window.__G.player; p.stats.maxHp = 400; p.hp = 400; p.mana = p.stats.maxMana; });
+  // god mode: a foe near the spring must not hurt the hero between the checks
+  await page.evaluate(() => { window.__G.god = true; const p = window.__G.player; p.stats.maxHp = 400; p.hp = 400; p.mana = p.stats.maxMana; });
   await page.evaluate(([x, z]) => window.__dbg.tp(x + 0.9, z), [spring.x, spring.z]);
   await page.waitForTimeout(400);
   check(await page.evaluate(() => !window.__G.built.shrines.find((s) => s.type === 'heal').used), 'an unhurt hero leaves the spring full');

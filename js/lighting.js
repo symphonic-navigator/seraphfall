@@ -41,7 +41,7 @@ export const LIGHT = {
     portal_cellar: { color: 0x5a9aff, intensity: 18, distance: 8, decay: 1.5, steady: true },
     portal_hell:   { color: 0xff4a10, intensity: 22, distance: 9, decay: 1.5 },
     portal_heaven: { color: 0xffe8b0, intensity: 18, distance: 9, decay: 1.5, steady: true },
-    // omen fountains (by their omen) and healing springs (by biome), shrines.js, ADR 0082: small and steady
+    // omen fountains (by their omen) and healing springs (by biome), shrines.js, ADR 0085: small and steady
     omen_bloodthirst: { color: 0xff3a4a, intensity: 10, distance: 6, decay: 1.6, steady: true },
     omen_arcane:   { color: 0x5a8aff, intensity: 11, distance: 6, decay: 1.6, steady: true },
     omen_haste:    { color: 0x7affd8, intensity: 10, distance: 6, decay: 1.6, steady: true },
@@ -282,7 +282,7 @@ export function updateLighting(dt) {
     l.shadow.camera.far = k.distance;
     const fk = k.steady ? 0 : (G.biome?.flicker || 0), jit = 0.03 + FLICKER.jitter * fk;
     l.position.set(src.x + Math.sin(t * 5.3 + src.phase) * jit, src.y + Math.sin(t * 7.9 + src.phase) * jit * 0.5, src.z + Math.cos(t * 4.7 + src.phase) * jit);
-    l.intensity = k.intensity * (k.steady ? breathe(src, t) : fk ? strongFlick(src, t, fk) : flick(src, t)) * src._vis * dimK * (src.obj?.userData.lightMul ?? 1); // lightMul: a spent shrine (ADR 0082)
+    l.intensity = k.intensity * (k.steady ? breathe(src, t) : fk ? strongFlick(src, t, fk) : flick(src, t)) * src._vis * dimK * (src.obj?.userData.lightMul ?? 1); // lightMul: a spent shrine (ADR 0085)
   }
 }
 

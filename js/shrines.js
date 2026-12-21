@@ -1,4 +1,4 @@
-// Seraphfall — omen fountains and healing springs (ADR 0082).
+// Seraphfall — omen fountains and healing springs (ADR 0085).
 //
 // Every dungeon depth (not the town, not the Archon's Sanctum, not the Balancing Lab) gets SHRINES.boosts
 // omen fountains and SHRINES.springs healing springs. Both are small glowing props with one use each:
