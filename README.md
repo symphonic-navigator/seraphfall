@@ -97,6 +97,8 @@ The public site is deployed by `.github/workflows/pages.yml` on every push to `m
 | Switch locked target | Right stick flick left / right | Arrow left / right |
 | Town portal | RB | T |
 | Inventory | View | I / Tab |
+| Full-screen map (toggle; the game keeps running) | D-pad down | N |
+| Quick upgrade (in play) / Upgrade all (in the inventory; LT works there too) | D-pad up | U |
 | Pause | Menu | Esc |
 | Compendium (every rule of the game) | via Pause | via Pause |
 | Debug menu (dev mode only) | via Pause | F2 |
@@ -104,6 +106,10 @@ The public site is deployed by `.github/workflows/pages.yml` on every push to `m
 | Shadows on/off (for comparing performance; dev mode only) | via debug menu | F4 |
 | Music volume | via Pause | `,` `.` |
 | Mute all sound (remembered in this browser) | speaker button on the title screen | `M` |
+
+**Full-screen map:** press D-pad down (keyboard `N`) and the explored depth lies half transparent over the screen, Diablo-style: drawn in the camera's isometric angle and fixed (the whole level always fits, nothing scrolls; the hero's arrow moves on it). Where open ground leads on into the unexplored, the edge is drawn frayed. It marks the way down and up, portals, chests, the key, items, Uber Elites, elites, foes and your companion, with a legend of what is on screen. The game keeps running underneath. Its opacity can be set in the pause menu (*Map opacity*, 25–100 %, default 65 %, remembered in `localStorage` `seraphfall.map`). Tuning lives in `BIGMAP` (`js/bigmap.js`, see `docs/adr/0064`).
+
+**Skill bar hints:** the bar at the bottom also shows **Map** (D-pad down, lit while the map is open) and **Upgrade** (D-pad up, glows gold with a `+N` while item upgrades wait). D-pad up means the same everywhere: in play it puts the upgrades on at once, in the inventory it is *Upgrade all* (there it no longer moves the focus up; the stick and arrow keys still do, and on an empty bag it doesn't close the inventory like LT does). For the Hunter, the **Trap** slot blinks amber while a named elite or Uber Elite is awake within `TRAP.hintRange` (16 m) and the trap is ready, a reminder to snare it (`trapHint` in `js/ui.js`). Regression: `node tools/regress/hud-hints.mjs`.
 
 The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means along the corridor.
 
@@ -177,7 +183,7 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `js/lab.js`, `js/labui.js`, `js/combatlog.js` | The Balancing Lab: one exact, seeded fight (hero, arena, foes, elites, omens), the bot that plays it, the combat log, the editor and `window.__lab`; see `docs/adr/0035` |
 | `js/fightrec.js` | Dev-mode fight recorder: real fights, numbered, saved to the artifact database for Claude; see `docs/adr/0048` |
 | `js/tuning.js` | Experiments: every tunable number (`KNOBS`), putting an experiment in force and back (`useExperiment`), the run's experiment; see `docs/adr/0037` |
-| `tools/regress/` | Browser regression checks (`node tools/regress/<name>.mjs`): fuse cap, companions, levels, fight recorder, caster escape, gear sim |
+| `tools/regress/` | Browser regression checks (`node tools/regress/<name>.mjs`): fuse cap, companions, levels, fight recorder, caster escape, gear sim, full-screen map |
 | `js/gearsim.js` | Gear simulator: a Lab character's DPS, alpha strike, effective life, sustain and mana worked out from the game's own numbers, and the gem study (every colour per socket, per path); see `docs/adr/0051` |
 | `tools/lab/` | Headless Lab runner: replays saved scenarios in Chromium and diffs them against baselines (`node run.mjs`), see its README |
 

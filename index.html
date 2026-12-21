@@ -134,6 +134,7 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
 #mods{position:absolute;top:40px;left:50%;transform:translateX(-50%);display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:min(560px,60vw);pointer-events:auto}
 .mod{font:800 12px 'Alegreya Sans',sans-serif;padding:2px 9px;border-radius:12px;background:#000a;border:1px solid #ff6a4a99;color:#ffc0b0;text-shadow:0 1px 2px #000;white-space:nowrap;cursor:help}
 .mod.boon{border-color:#f2c04899;color:var(--gold2)}.mod.mixed{border-color:#c35cff99;color:#f0c8ff}
+#bigmap{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9;display:none}#bigmap.show{display:block}body.bigmap-open #mini{opacity:0}
 #mini{position:absolute;right:16px;top:14px;width:min(176px,26vw);height:auto;aspect-ratio:1;background:#0007;border:2px solid var(--line);border-radius:10px}
 #skills{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:10px}
 .sk{position:relative;width:64px;height:64px;border-radius:14px;background:var(--panel);border:2px solid #ffffff30;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;--cd:0}
@@ -151,6 +152,15 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
 .sk.nomana{border-color:#3a8cff88}.sk.nomana::before{background:#1c4cff55}.sk.nomana .glyph,.sk.nomana b{filter:grayscale(1) brightness(.8)}
 .sk.blocked .glyph,.sk.blocked b{filter:grayscale(1) brightness(.6)}.sk.blocked{border-color:#ffffff18}
 .sk.on{border-color:#ff3b30;box-shadow:0 0 12px #ff3b3088}
+/* trap reminder: amber blink while an elite is near and the trap is ready */
+.sk.hint{animation:skHint .8s ease-in-out infinite}
+@keyframes skHint{0%,100%{border-color:#ffb020;box-shadow:0 0 6px #ffb02066}50%{border-color:#fff2b0;box-shadow:0 0 0 2px #ffd24a,0 0 24px 6px #ffb020cc;filter:brightness(1.35)}}
+/* map open: lit; upgrade waiting: soft gold glow and the count */
+#skMap.on{border-color:var(--gold);box-shadow:0 0 12px #f2c04888}
+#skUpg.glow{border-color:var(--gold2);animation:skGlow 1.6s ease-in-out infinite}
+@keyframes skGlow{0%,100%{box-shadow:0 0 8px #f2c04866}50%{box-shadow:0 0 18px 4px #ffd860bb;filter:brightness(1.25)}}
+#skUpgN{position:absolute;right:4px;top:2px;z-index:3;font:800 12px 'Alegreya Sans',sans-serif;font-style:normal;color:#ffe9a0;text-shadow:0 1px 2px #000,0 0 4px #000}
+#skUpg:not(.glow) .glyph,#skUpg:not(.glow) b{opacity:.55}
 /* ready flash when a cooldown finishes */
 .sk.ready{animation:skReady .45s ease-out}
 @keyframes skReady{0%{filter:brightness(2.2);box-shadow:0 0 0 2px #fff,0 0 22px 6px #fffc}100%{filter:brightness(1);box-shadow:0 0 0 0 #fff0,0 0 0 0 #fff0}}
@@ -303,6 +313,8 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
     <div class="sk" id="skDodge"><span data-glyph="dodge" class="glyph g-dodge">B</span><b>Dodge</b></div>
     <div class="sk" id="skPortal"><span data-glyph="portal" class="glyph g-heal">RB</span><b>Portal</b></div>
     <div class="sk" id="skLock"><span data-glyph="lock" class="glyph g-heal">LT</span><b>Lock</b></div>
+    <div class="sk" id="skMap"><span data-glyph="map" class="glyph g-heal">▼</span><b>Map</b></div>
+    <div class="sk" id="skUpg"><span data-glyph="quickUpgrade" class="glyph g-heal">▲</span><b>Upgrade</b><i id="skUpgN"></i></div>
   </div>
   <div id="prompt"></div>
   <div id="channel"><div class="cn">Opening a town portal…</div><div class="cb"><div id="channelFill"></div></div></div>
@@ -603,6 +615,7 @@ html:not(.dev) .devOnly{display:none}
     <div class="opt" id="volMusic">Music</div>
     <div class="opt" id="volSfx">Effects</div>
     <div class="opt" id="optShake">Screen shake</div>
+    <div class="opt" id="optMap">Map opacity</div>
     <div class="opt">Compendium (all rules)</div>
     <div class="opt devOnly">Debug menu (F2)</div>
     <div class="opt">Save and quit to title</div>
@@ -616,6 +629,7 @@ html:not(.dev) .devOnly{display:none}
       <span><span data-glyph="dodge" class="glyph g-dodge">B</span></span><span>Dodge roll (invulnerable)</span>
       <span><span data-glyph="lock" class="glyph g-heal">LT</span></span><span>Target lock (hold): face the enemy you hit last, move freely, every attack goes to it · right stick flick switches target</span>
       <span><span data-glyph="inv" class="glyph g-inv">View</span></span><span>Inventory, gems and jewelry</span>
+      <span><span data-glyph="map" class="glyph g-heal">▼</span></span><span>Full-screen map of the depth (D-pad down), the game keeps running</span>
       <span><span data-glyph="portal" class="glyph g-heal">RB</span></span><span>Town portal (stand still for 3 s, not while hunted)</span>
     </div>
   </div>
