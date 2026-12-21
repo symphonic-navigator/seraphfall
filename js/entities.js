@@ -31,6 +31,7 @@ import { updateLock, lockAngle, noteHit } from './lock.js';
 import { noteHurt, foeSrc, attackName } from './recap.js';
 import { CL, logHit, logHurt, logCast, logEvent, foeId } from './combatlog.js';
 import { noteKill } from './massacre.js';
+import { legendaryFly } from './legendfx.js';
 
 const V = new THREE.Vector3();
 const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
@@ -1652,6 +1653,7 @@ export function updatePickups(dt) {
 export function collectPickup(pk) {
   const p = G.player, m = pk.mesh;
   pickupToast(pk.item); bagAdd(p.bag, pk.item, PLAYER.bagSize);
+  if (pk.item.gem2) legendaryFly(pk.item); // a legendary sweeps across the screen (ADR 0068)
   // valuable = the drop announced itself (notable or glorious grade, ADR 0044)
   sfx((pk.fx?.grade ?? 0) >= 1 && !pk.fx?.quiet ? 'pickValuable' : 'pickItem'); onInventoryChanged();
   spawnParticles(m.position.x, m.position.y, m.position.z, 8, 0xffffff, { speed: 2, life: 0.3 });
