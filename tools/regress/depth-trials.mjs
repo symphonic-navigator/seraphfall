@@ -101,10 +101,10 @@ try {
   // mid-run settings: the pause menu leads there, a new gear set is equipped in place, nothing restarts
   await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
-  const prow = await page.evaluate(() => document.querySelectorAll('#pause .opt')[6].textContent);
+  const prow = await page.evaluate(() => [...document.querySelectorAll('#pause .opt')].at(-2).textContent);
   check(/Trial settings/.test(prow), `pause menu offers the trial settings (${prow})`);
   const before = await page.evaluate(() => ({ seed: window.__G.levelSeed, x: window.__G.player.pos.x, il: window.__G.player.eq.main.il, foes: window.__G.enemies.filter((e) => !e.dead).length }));
-  await page.evaluate(() => document.querySelectorAll('#pause .opt')[6].click());
+  await page.evaluate(() => [...document.querySelectorAll('#pause .opt')].at(-2).click());
   await page.waitForTimeout(300);
   check(await page.evaluate(() => window.__G.mode === 'trial' && /Back to the fight/.test(document.getElementById('trial').innerText)), 'trial settings open from the pause menu');
   await page.evaluate(() => { const sel = document.getElementById('trialRunSet'); const o = [...sel.options].find((x) => x.value === 'default' && !x.selected) || [...sel.options].find((x) => !x.selected); sel.value = o.value; sel.dispatchEvent(new Event('change', { bubbles: true })); });

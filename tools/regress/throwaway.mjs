@@ -70,7 +70,7 @@ try {
   check(!(await page.evaluate(async () => (await import('./js/inventory.js')).planUpgrades(false).gems.some((g) => g.st.trash))), `gem plan never uses throwaway gems (${hud} gem upgrades)`);
 
   // inventory DOM: ruby row shows the throwaway mark, topaz the lock
-  await press('Tab');
+  await press('KeyI'); // inventory (Tab opens the map since ADR 0072)
   await page.waitForFunction(() => window.__G.mode === 'inv');
   await page.evaluate(async () => { (await import('./js/inventory.js')).renderInventory?.(); });
   for (let i = 0; i < 4 && !(await page.evaluate(() => !!document.querySelector('#gemGrid .prow'))); i++) await press('KeyE');
