@@ -24,6 +24,7 @@ node tools/regress/achievements.mjs  # achievements: earned in real runs only, s
 node tools/regress/new-loot.mjs  # "+N since you last looked", Gems n/legendary count, legendary sweep (ADR 0068)
 node tools/regress/throwaway.mjs  # throwaway gems once a Gems-page lock exists, never legendaries (ADR 0070)
 node tools/regress/pickup-reach.mjs  # loot glides in from 2.8 m, full bag, dropped items stay (ADR 0071)
+node --import ./tools/balance/register.mjs tools/regress/smart-loot.mjs  # smart loot odds per path, no browser (ADR 0078)
 ```
 
 Playwright comes from `tools/lab` (`pnpm install` there) or a global install (`NODE_PATH=$(npm root -g)`).
