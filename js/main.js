@@ -40,6 +40,7 @@ import { applyCameraFeel, updateSplats, PREFS, cycleShakePref } from './juice.js
 import { luckState } from './upgrades.js';
 import { newSeed, seedRandom, unseedRandom, tagLevel, saveNow, tickSave, clearSave, suspendSave, loadSave, restorePlayer, restoreDepth, restoreRun, depthRecord, useSlot, liveSlot, leaveSlot } from './save.js';
 import { initSlots, openTitle, handleTitleInput, handleSlotsInput } from './slots.js';
+import { achTick, achWin, cheated, initAchievements, handleAchInput, seedFromSaves } from './achievements.js';
 import { initLab, openLab, labTick, showRunExperiment } from './labui.js';
 import { initTrial, openSetup as openTrialSetup, trialPanel, trialDepthStart, trialTick, trialOutcome, handleTrialInput, trialPending, trialResume, trialStop, applyKit } from './trial.js';
 import { initCompanions, loadCompanions, updateCompanion, removeCompanion, companionState, petHurry, giveToPet, petForget } from './companion.js';
@@ -116,6 +117,7 @@ function init() {
   initCompendium();
   renderVolumes();
   // title menu and save slots (slots.js): Continue, New hero, Save slots
+  initAchievements(() => openTitle()); seedFromSaves();
   initSlots({ resume: continueSlot, fresh: (n) => { useSlot(n); goClassSelect(); }, lab: () => openLab(), trial: () => openTrialSetup() });
   // the Balancing Lab (labui.js, ADR 0028) borrows the level and hero plumbing from here
   initCompanions(scene);
@@ -209,6 +211,7 @@ const winSel = { i: 0, opts: [] };
 function showWin() {
   if (G.trial && trialOutcome('won')) return;
   const next = DIFFICULTIES[RUN.tier + 1];
+  achWin(); // before clearSave: the hero's gems still count
   const fresh = next && unlockTier(RUN.tier + 1);
   clearSave(); // a won run is not resumed; ascending starts a new save
   G.mode = 'win'; renderRunStats('winStats'); show('win'); sfx('victory'); $('hud').classList.remove('show');
@@ -746,6 +749,7 @@ function loop(now) {
   switch (G.mode) {
     case 'title': handleTitleInput(); break;
     case 'slots': handleSlotsInput(); break;
+    case 'ach': handleAchInput(); break;
     case 'class':
       if (In.nav.left && classSel.step(-1)) { renderClassSel(); sfx('menu'); }
       if (In.nav.right && classSel.step(1)) { renderClassSel(); sfx('menu'); }
@@ -794,6 +798,7 @@ function loop(now) {
   updateBackdrop(renderer, camera, camTarget, dt);
   renderer.render(scene, camera);
   updatePerf(rawDt);
+  achTick(rawDt); // achievements: depth reached, legendary gems (once a second, real runs only)
 }
 
 // the speaker button on the title screen; M toggles the same switch anywhere
@@ -1006,17 +1011,17 @@ function stepSong(d) {
 const DBG_ROWS = [
   { label: musicLabel, run: toggleSong, lr: 'music' },
   { label: () => 'Restore life & mana', run: () => { const p = G.player; p.dead = false; p.deadT = 0; p.hp = p.stats.maxHp; p.mana = p.stats.maxMana; p.model.body.rotation.x = 0; toast('Life and mana restored'); } },
-  { label: () => `God mode: ${G.god ? 'ON' : 'off'}`, run: () => { G.god = !G.god; } },
-  { label: () => `Go to depth  ◀ ${dbg.depth} ▶`, run: () => { closeDebug(); loadLevel(dbg.depth); }, lr: true },
-  { label: () => 'Gain 500 XP', run: () => { gainXp(500); } },
-  { label: () => 'Give gate key', run: () => { G.keyHeld = true; toast('Key added', 'gold'); } },
-  { label: () => 'Spawn 6 random items', run: () => window.__dbg.loot(6) },
-  { label: () => 'Give a legendary gem', run: () => window.__dbg.legendary(Math.min(3, Math.max(1, Math.ceil((G.deepest || 1) / 3)))) },
+  { label: () => `God mode: ${G.god ? 'ON' : 'off'}`, run: () => { G.god = !G.god; }, cheat: true },
+  { label: () => `Go to depth  ◀ ${dbg.depth} ▶`, run: () => { closeDebug(); loadLevel(dbg.depth); }, lr: true, cheat: true },
+  { label: () => 'Gain 500 XP', run: () => { gainXp(500); }, cheat: true },
+  { label: () => 'Give gate key', run: () => { G.keyHeld = true; toast('Key added', 'gold'); }, cheat: true },
+  { label: () => 'Spawn 6 random items', run: () => window.__dbg.loot(6), cheat: true },
+  { label: () => 'Give a legendary gem', run: () => window.__dbg.legendary(Math.min(3, Math.max(1, Math.ceil((G.deepest || 1) / 3)))), cheat: true },
   { label: () => `Bad-luck protection: ${Math.round(window.__dbg.luck().dry)} s dry — fast-forward`, run: () => window.__dbg.luck(200) },
   { label: () => 'Drop showcase: plain, notable and glorious loot', run: () => { closeDebug(); window.__dbg.drops(); } },
   { label: () => 'Call the guiding wisp now', run: () => { closeDebug(); callWisp(); } },
-  { label: () => 'Kill all enemies on this depth', run: () => window.__dbg.killRoom() },
-  { label: () => 'Give 500 magic dust', run: () => { G.run.dust += 500; toast('+500 magic dust', 'gold'); } },
+  { label: () => 'Kill all enemies on this depth', run: () => window.__dbg.killRoom(), cheat: true },
+  { label: () => 'Give 500 magic dust', run: () => { G.run.dust += 500; toast('+500 magic dust', 'gold'); }, cheat: true },
   { label: () => 'Open a town portal here', run: () => { closeDebug(); if (!G.map.isTown) { openPortalHere(); zoneTravel(enterTown); } } },
   { label: () => 'Reroll level omens', run: () => { rollModifiers(G.level, G.map.isBoss); applyLighting(G.biome); toast(modSummary() || 'No omens', 'gold'); } },
   { label: () => `Fight recorder for Claude: ${recOn() ? 'ON' : 'off'}  (Shift+F6)`, run: () => setRec(!recOn()) },
@@ -1027,16 +1032,18 @@ const DBG_ROWS = [
   { label: () => `Town time  ◀ ${timeLabel()} ▶  (3 h steps)`, run: () => setTimeOfDay(skyInfo().tod + 0.125), lr: 'tod' },
   { label: () => `Town weather  ◀ ${currentWeather()} ▶  (Enter: lightning)`, run: () => forceStrike(), lr: 'weather' },
   { label: () => 'Reveal whole map', run: () => { G.revealed.fill(1); updateMinimap(0, true); } },
-  { label: () => `Difficulty  ◀ ${DIFFICULTIES[dbg.diff].name} ▶  (reloads depth)`, run: () => { closeDebug(); setDifficulty(dbg.diff); unlockTier(dbg.diff); diffI = dbg.diff; loadLevel(G.level); }, lr: 'diff' },
-  { label: () => 'Slay all elites (thorough run, opens the top level)', run: () => { window.__dbg.thorough(); toast('Every named elite counts as slain', 'gold'); } },
-  { label: () => 'Wound the Archon (to 1 life in this form)', run: () => { if (G.boss && !G.boss.dead) G.boss.hp = 1; } },
+  { label: () => `Difficulty  ◀ ${DIFFICULTIES[dbg.diff].name} ▶  (reloads depth)`, run: () => { closeDebug(); setDifficulty(dbg.diff); unlockTier(dbg.diff); diffI = dbg.diff; loadLevel(G.level); }, lr: 'diff', cheat: true },
+  { label: () => 'Slay all elites (thorough run, opens the top level)', run: () => { window.__dbg.thorough(); toast('Every named elite counts as slain', 'gold'); }, cheat: true },
+  { label: () => 'Wound the Archon (to 1 life in this form)', run: () => { if (G.boss && !G.boss.dead) G.boss.hp = 1; }, cheat: true },
   { label: () => 'Monster showcase: every rigged enemy, standing still', run: () => { closeDebug(); window.__dbg.zoo(); } },
   { label: () => (G.trial ? 'Depth Trial: multipliers, replay, end (F7)' : 'Depth Trials: replay this depth from its start as a trial (F7)'), run: () => { closeDebug(); trialPanel(); } },
   { label: () => 'Balancing Lab (saves and leaves this run)', run: () => { closeDebug(); saveNow(); leaveSlot(); teardownRun(); openLab(); } },
   { label: () => 'Experimental builds: edit and compare them in the Lab (saves and leaves this run)', run: () => { closeDebug(); saveNow(); leaveSlot(); teardownRun(); openLab({ experiments: true }); } },
-  { label: expLabel, run: applyRunExperiment, lr: 'exp' },
+  { label: expLabel, run: applyRunExperiment, lr: 'exp', cheat: true },
   { label: () => 'Close', run: () => closeDebug() },
 ];
+// a cheat row marks the run: it earns no achievements from then on (achievements.js)
+function runDbg(i) { const r = DBG_ROWS[i]; if (r.cheat) cheated(); r.run(); }
 function renderDebug() {
   $('debugList').innerHTML = DBG_ROWS.map((r, i) => `<div class="opt ${i === dbg.i ? 'sel' : ''}" data-i="${i}">${r.label()}</div>`).join('');
   $('debugList').querySelector('.sel')?.scrollIntoView({ block: 'nearest' }); // the list scrolls when it is taller than the screen
@@ -1076,14 +1083,14 @@ function handleDebug(dt) {
     if (In.nav.left) { dbg.depth = dbg.depth > 1 ? dbg.depth - 1 : MAX_LEVEL; sfx('menu'); renderDebug(); }
     if (In.nav.right) { dbg.depth = dbg.depth < MAX_LEVEL ? dbg.depth + 1 : 1; sfx('menu'); renderDebug(); }
   }
-  if (In.pressed.confirm) { DBG_ROWS[dbg.i].run(); sfx('confirm'); if (G.mode === 'debug') renderDebug(); }
+  if (In.pressed.confirm) { runDbg(dbg.i); sfx('confirm'); if (G.mode === 'debug') renderDebug(); }
 }
 addEventListener('click', (e) => {
   const o = e.target.closest('#debugList .opt'); if (!o || G.mode !== 'debug') return;
   const step = e.target.closest('[data-step]');
   if (step && DBG_ROWS[+o.dataset.i].lr === 'music') { dbg.i = +o.dataset.i; stepSong(+step.dataset.step); renderDebug(); return; }
   if (step && DBG_ROWS[+o.dataset.i].lr === 'exp') { dbg.i = +o.dataset.i; const n = expChoices().length; dbg.exp = (dbg.exp + +step.dataset.step + n) % n; renderDebug(); return; }
-  dbg.i = +o.dataset.i; DBG_ROWS[dbg.i].run(); if (G.mode === 'debug') renderDebug();
+  dbg.i = +o.dataset.i; runDbg(dbg.i); if (G.mode === 'debug') renderDebug();
 });
 
 // ---------------------------------------------------------------- debug hooks (for testing)

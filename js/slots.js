@@ -13,6 +13,7 @@ import { sfx } from './audio.js';
 import { DEV } from './dev.js';
 import { show, fmtTime, glyph, pathOpen } from './ui.js';
 import { G } from './state.js';
+import { openAch, achSummary } from './achievements.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -59,7 +60,7 @@ function ago(t) {
 
 // ---------------------------------------------------------------- title
 export function openTitle() {
-  for (const id of ['slots', 'classSel', 'dead', 'win', 'pause', 'inv']) show(id, false);
+  for (const id of ['slots', 'ach', 'classSel', 'dead', 'win', 'pause', 'inv']) show(id, false);
   $('hud').classList.remove('show');
   // Continue picks the newest run the player can resume: a hero still in the works waits for dev mode (ADR 0057)
   const open = listSlots().filter((x) => x.s && pathOpen(x.s.player?.path)).sort((a, b) => (b.s.t || 0) - (a.s.t || 0));
@@ -71,6 +72,7 @@ export function openTitle() {
   }
   title.opts.push({ label: 'New hero', sub: '', run: newHero });
   title.opts.push({ label: 'Save slots', sub: `${listSlots().filter((x) => x.s).length} of ${SAVE.slots} in use`, run: () => openSlots() });
+  title.opts.push({ label: 'Achievements', sub: `${achSummary()} earned`, run: () => openAch() });
   if (cb.trial && DEV) title.opts.push({ label: 'Depth Trials', sub: 'Play one depth with a gear set, tune foe damage and life, play it again', run: () => { show('title', false); cb.trial(); } });
   if (cb.lab && DEV) title.opts.push({ label: 'Balancing Lab', sub: 'Set up a fight, play it or let the bot, read the combat log', run: () => { show('title', false); cb.lab(); } });
   title.i = 0;
