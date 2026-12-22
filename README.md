@@ -209,6 +209,7 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `js/fightrec.js` | Dev-mode fight recorder: real fights, numbered, saved to the artifact database for Claude; see `docs/adr/0048` |
 | `js/tuning.js` | Experiments: every tunable number (`KNOBS`), putting an experiment in force and back (`useExperiment`), the run's experiment; see `docs/adr/0037` |
 | `tools/regress/` | Browser regression checks (`node tools/regress/<name>.mjs`): fuse cap, companions, levels, stair gates, fight recorder, caster escape, gear sim, full-screen map |
+| `js/scaletrial.js` | The scaling test: four Depth Trials with fixed sets, Nightmare values calculated from Normal depth 8; see `docs/adr/0092` |
 | `js/trial.js`, `js/trialmul.js` | Depth Trials: play one depth for real with a gear set, tune four foe multipliers per depth (damage and life of normal foes and of elites), replay from the same start; see `docs/adr/0059` |
 | `js/gearsim.js` | Gear simulator: a Lab character's DPS, alpha strike, effective life, sustain and mana worked out from the game's own numbers, and the gem study (every colour per socket, per path); see `docs/adr/0051` |
 | `tools/perf/` | Frame-cost benchmark (`node tools/perf/bench.mjs [depth] [seed] [--profile] [--q=lod=off]`: draw calls, triangles per pass and light, JS time) and fixed-scene screenshots for before/after looks (`shots.mjs`), see `docs/adr/0083` |
@@ -311,6 +312,14 @@ Results (time, damage taken, lowest life, heals, kills, multipliers, verdict) ar
 the artifact database (`trials`) for Claude; *Save table for Claude* stores the whole tuning table. Trials never
 touch the save slots; a reload restarts the trial from the depth's start.
 `node tools/regress/depth-trials.mjs` checks it headless.
+
+### Scaling test (Nightmare)
+
+The top row of the setup screen starts four prepared trials (`js/scaletrial.js`, `docs/adr/0092`): Normal depth 8 as the
+anchor, then Nightmare depths 1, 4 and 8, each with a fixed Hunter set and without omens. The Nightmare values come
+from a formula: foe life follows the reference hero's damage, foe damage its effective life, so a foe takes and deals
+as many hits as at the anchor. Change the anchor and they follow, unless you changed them by hand (*your values ↺*
+goes back). Runs are not affected. `node tools/regress/scale-trials.mjs` checks it.
 
 ### Difficulty curve (depths 4-8)
 
