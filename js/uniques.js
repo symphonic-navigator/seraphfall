@@ -2,9 +2,8 @@
 // Elites. Each has a gimmick of its own, two phases and a line to say; the bar at the top of the screen names the
 // gimmick, because we never hide from the player what they can do.
 //
-// Not in the shipped game yet (Chris, 2026-12-22): they have to be balanced first. Until UNIQUE.released is on they
-// appear only through the playtest tools (F7), the debug menu and the Balancing Lab. The draw for the finished game is
-// ready: drawUnique() gives every depth one of its three, and never one this hero has already met on that depth in an
+// They are released depth by depth, once Chris has balanced one (UNIQUE.released). The others appear only through the
+// playtest tools (F7), the debug menu and the Balancing Lab. The draw: drawUnique() gives every depth one of its three, and never one this hero has already met on that depth in an
 // earlier difficulty, so Normal + Nightmare + Judgement show all twelve.
 //
 // How a fight is written: a boss is an ordinary entry of G.enemies with `unique: id`; entities.js hands it to
@@ -29,7 +28,8 @@ import { PROPS, ringMesh, discMesh, edgeMesh, lineMesh, echoMesh, standIn, ember
 
 // ---------------------------------------------------------------- the switch, loot and shared numbers
 export const UNIQUE = {
-  released: false,     // true: every run meets one per depth 2, 4, 6 and 8 (Chris decides when they are balanced)
+  released: [],        // depths where every run meets one of its three, e.g. [2]; Chris decides when one is balanced
+  ready: [2],          // tuned, waiting for his word: F7 can play them as if they were released
   legendary: 0.10,     // chance of a legendary gem (Chris, 2026-12-21); none on a reset depth, none in the Lab
   topGem: 0.33,        // chance of a normal gem of the best tier the altar gives at the deepest depth reached
   items: 3,            // items, rolled one depth deeper
@@ -90,8 +90,18 @@ export function drawUnique(seen, depth, rng = Math.random) {
 }
 // a dev-mode browser can play with the draw on before the release (F7 panel)
 const DRAW_KEY = 'seraphfall.uniques';
-export function uniqueDrawOn() { if (UNIQUE.released) return true; try { return DEV && localStorage.getItem(DRAW_KEY) === '1'; } catch (e) { return false; } }
-export function setUniqueDraw(on) { try { if (on) localStorage.setItem(DRAW_KEY, '1'); else localStorage.removeItem(DRAW_KEY); } catch (e) { /* no storage */ } }
+const drawFlag = () => { try { return DEV ? localStorage.getItem(DRAW_KEY) : null; } catch (e) { return null; } };
+export const uniqueDrawMode = () => ({ 1: 'all', ready: 'ready' })[drawFlag()] || 'off';
+// the depths that draw a boss in this run
+export function uniqueDepths() {
+  const m = uniqueDrawMode();
+  return UNIQUE_DEPTHS.filter((d) => m === 'all' || UNIQUE.released.includes(d) || (m === 'ready' && UNIQUE.ready.includes(d)));
+}
+// With a depth: does it draw one? Without: do all four? What belongs to the finished set (the elites' lower legendary
+// chances, ADR 0090) waits for all four, or players would get too few while only some depths are out.
+export const uniqueDrawOn = (L) => (L === undefined ? uniqueDepths().length === UNIQUE_DEPTHS.length : uniqueDepths().includes(L));
+// on: true = all four depths, 'ready' = those ready for release, false = as shipped
+export function setUniqueDraw(on) { try { if (on) localStorage.setItem(DRAW_KEY, on === 'ready' ? 'ready' : '1'); else localStorage.removeItem(DRAW_KEY); } catch (e) { /* no storage */ } }
 // The run keeps what it drew: G.run.uniques = { seen: { depth: [id, one per difficulty] }, dead: { 'tier:depth': 1 } }
 export function uniqueOfDepth(L, tier = RUN.tier) {
   if (!UNIQUE_DEPTHS.includes(L) || !G.run) return null;
@@ -101,7 +111,9 @@ export function uniqueOfDepth(L, tier = RUN.tier) {
 }
 // What a depth is built with: the playtest panel's choice, else the draw, else nothing. main.js loadLevel asks this
 // before the level is generated, because the boss's chamber is carved with it (branches.js) and nobody else lives there.
-export const uniqueToBuild = (build, L) => (build.uq ? (UNIQUES[build.uq] ? build.uq : null) : uniqueDrawOn() && !G.trial && !G.lab ? uniqueOfDepth(L) : null);
+// `kept`: the depth comes back as it was built (a save, a visit), so nothing is drawn for it: a boss drawn there would
+// count as met without ever standing anywhere.
+export const uniqueToBuild = (build, L, kept = false) => (build.uq ? (UNIQUES[build.uq] ? build.uq : null) : !kept && uniqueDrawOn(L) && !G.trial && !G.lab ? uniqueOfDepth(L) : null);
 const deadKey = (L = G.level) => `${RUN.tier}:${L}`;
 // after the depth's own foes: puts the boss into its chamber, unless this run has slain it here already
 export function placeBuiltUnique() {
