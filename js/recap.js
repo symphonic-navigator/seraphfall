@@ -15,7 +15,7 @@ export function foeSrc(e, what) {
     who: e.name || 'Unknown', what,
     kind: e.named ? e.kind : null,
     tags: e.affixes ? e.affixes.slice() : null,
-    boss: !!e.isBoss, elite: !!(e.named || e.elite || e.guardian),
+    boss: !!e.isBoss, elite: !!(e.unique || e.named || e.elite || e.guardian),
   };
   // the enemy itself, for the Balancing Lab's combat log (combatlog.js); hidden so copies of the source don't carry it
   Object.defineProperty(src, 'e', { value: e });

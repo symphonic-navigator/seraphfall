@@ -15,12 +15,13 @@ import { ELITES } from './elites.js';
 import { PRESSURE, ESCAPE } from './pressure.js';
 import { VOLATILE, GLASS } from './modifiers.js';
 import { BOSS, computeStats } from './entities.js';
+import { UNIQUES } from './uniques.js';
 
-const TABLES = { PLAYER, TRAP, ENEMIES, WEAPONS, GEM_SPEC, SCALING, SKIN_TUNE, ELITES, PRESSURE, ESCAPE, BOSS, VOLATILE, GLASS };
+const TABLES = { PLAYER, TRAP, ENEMIES, WEAPONS, GEM_SPEC, SCALING, SKIN_TUNE, ELITES, PRESSURE, ESCAPE, BOSS, VOLATILE, GLASS, UNIQUES };
 // counts that must stay whole numbers
-const WHOLE = new Set(['arrows', 'max', 'shots', 'every', 'hands', 'pools', 'sockets', 'mana', 'life', 'spellCost', 'healCost', 'cost', 'novaCost', 'baseHp', 'baseMana', 'extraAffixes', 'bonusItems', 'jumps']);
+const WHOLE = new Set(['arrows', 'max', 'shots', 'every', 'hands', 'pools', 'sockets', 'mana', 'life', 'spellCost', 'healCost', 'cost', 'novaCost', 'baseHp', 'baseMana', 'extraAffixes', 'bonusItems', 'jumps', 'cap', 'candles', 'lanterns', 'pods', 'effigies', 'maxTithe', 'bombs', 'ringShots', 'dead']);
 // numbers that are not balance (left out of the knob list)
-const SKIP = new Set(['PLAYER.bagSize', 'ENEMIES.*.r', 'ENEMIES.*.xp', 'ELITES.scale', 'ELITES.xpMul', 'ELITES.uber.scale', 'ELITES.uber.xpMul', 'PRESSURE.*.minThreat', 'ESCAPE.minThreat', 'BOSS.transform', 'WEAPONS.*.sockets']);
+const SKIP = new Set(['PLAYER.bagSize', 'ENEMIES.*.r', 'ENEMIES.*.xp', 'ELITES.scale', 'ELITES.xpMul', 'ELITES.uber.scale', 'ELITES.uber.xpMul', 'PRESSURE.*.minThreat', 'ESCAPE.minThreat', 'BOSS.transform', 'WEAPONS.*.sockets', 'UNIQUES.*.depth', 'UNIQUES.*.height', 'UNIQUES.*.r', 'UNIQUES.*.look']);
 const skipped = (id) => SKIP.has(id) || SKIP.has(id.replace(/^(\w+)\.(\w+)\./, '$1.*.'));
 
 // a group per hero path and for the foes, for the editor
@@ -33,13 +34,14 @@ function groupOf(id) {
   if (t === 'PRESSURE' || t === 'ESCAPE') return 'Foe moves';
   if (t === 'ELITES') return 'Elites';
   if (t === 'BOSS') return 'Archon';
+  if (t === 'UNIQUES') return 'Uniques';
   if (t === 'VOLATILE' || t === 'GLASS') return 'Omens';
   if (['blade', 'cleave', 'charge', 'chargeX', 'block', 'swordTime', 'swordRange', 'swordArc', 'axeTime'].includes(a) || id === 'PLAYER.healCd.sword') return 'Blade';
   if (['hunter', 'fury', 'resonance', 'multishot', 'bowCd', 'arrowSpeed', 'boltCd', 'boltSpeed'].includes(a) || id === 'PLAYER.healCd.bow') return 'Hunter';
   if (['mystic', 'wandSpell', 'novaCost', 'novaCd', 'novaRadius', 'novaMul', 'spellCost', 'spellBase', 'spellRadius', 'spellSpeed', 'spellCd', 'offPathSpell'].includes(a) || id === 'PLAYER.healCd.magic') return 'Mystic';
   return 'Heroes';
 }
-export const KNOB_GROUPS = ['Blade', 'Hunter', 'Mystic', 'Heroes', 'Gems', 'Foes', 'Foe moves', 'Elites', 'Omens', 'Archon'];
+export const KNOB_GROUPS = ['Blade', 'Hunter', 'Mystic', 'Heroes', 'Gems', 'Foes', 'Foe moves', 'Elites', 'Omens', 'Archon', 'Uniques'];
 
 // the knob list, from walking the tables once (numbers and arrays of numbers; functions and strings are left out)
 export const KNOBS = (() => {

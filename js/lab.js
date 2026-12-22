@@ -27,10 +27,11 @@ import { W, H, T, buildLevel, computeFlow, freeAt, lineClear } from './dungeon.j
 import { createPlayer, computeStats, setHeroWeapons, spawnEnemy, updatePlayer, updateEnemies, updateProjs, updatePickups, weaponDamage, spellDamage } from './entities.js';
 import { makeElite, AFFIXES, updateElites, ELITES } from './elites.js';
 import { updateTraps } from './trap.js';
-import { updateTelegraphs, clearTelegraphs } from './gfx.js';
+import { updateTelegraphs, clearTelegraphs, telegraphCovers } from './gfx.js';
 import { setModifiers, MODIFIERS, updateModifiers } from './modifiers.js';
 import { In } from './input.js';
 import { CL, foeId, logEvent } from './combatlog.js';
+import { UNIQUES, UNIQUE_IDS, makeUnique, updateUniques, clearUniques, activeUnique, HZ, hazardAt } from './uniques.js';
 import { clearRecap } from './recap.js';
 import { useExperiment, restoreRunExperiment, experimentRows, KNOBS, KNOB_GROUPS, knobValue, currentExperiment } from './tuning.js';
 
@@ -60,7 +61,7 @@ const clone = (o) => JSON.parse(JSON.stringify(o));
 // The fight draws from a seeded stream. Drawing, particles, sound, number pop-ups and three.js keep real
 // randomness: how often they draw depends on frame rate and on what the renderer has cached, and a headless
 // run draws none at all, so they must not shift the stream the fight depends on.
-const COSMETIC = /\/(three[^/\s]*|dressing|particles|ui|juice|rigged|heroes|models|assets|audio|lighting|fire|backdrop|textures|wisp|perf|main|labui)\.js/;
+const COSMETIC = /\/(three[^/\s]*|dressing|particles|ui|juice|rigged|heroes|models|assets|audio|lighting|fire|backdrop|textures|wisp|perf|main|labui|uniquefx)\.js/;
 let realRandom = null, savedLimit = 10;
 function mulberry32(a) {
   return () => {
@@ -238,7 +239,7 @@ const toWorld = (x, z) => ({ x: LAB.origin + x, z: LAB.origin + z });
 // what a foe is, for the log
 function describeFoe(e) {
   return {
-    id: foeId(e), name: e.name, type: e.type, skin: e.skin || null, elite: e.affixes ? e.affixes.slice() : null,
+    id: foeId(e), name: e.name, type: e.type, ...(e.unique ? { unique: e.unique } : e.prop ? { prop: true } : {}), skin: e.skin || null, elite: e.affixes ? e.affixes.slice() : null,
     keybearer: !!e.keybearer, uber: !!e.uber, follower: !!e.labFollower, hp: Math.round(e.hp), maxHp: Math.round(e.maxHp), dmg: r2(e.dmg), speed: r2(e.speed),
     x: r2(e.pos.x - LAB.origin), z: r2(e.pos.z - LAB.origin),
   };
@@ -251,7 +252,8 @@ function spawnFoe(f, sit, map, used) {
   const room = map.rooms[0];
   const before = G.enemies.length;
   let e;
-  if (f.elite) {
+  if (UNIQUES[f.unique]) { e = makeUnique(f.unique, at.x, at.z, room, L); if (sit.wake !== 'sight') e.active = true; }
+  else if (f.elite) {
     const tpl = f.elite.template ? getLib('elites', f.elite.template) : null;
     const affixes = (tpl?.affixes || f.elite.affixes || []).filter((k) => AFFIXES[k]);
     e = makeElite(at.x, at.z, room, L, used, type, { affixes, biome: skin, name: f.elite.name || tpl?.title || undefined, uber: !!f.keybearer, key: !!f.keybearer });
@@ -291,7 +293,7 @@ export function setupFight(spec, keepSeed = false) {
     revealed: new Uint8Array(W * H).fill(1), hitstop: 0, shake: 0, time: 0, flow: null, god: false,
     run: { uberFree: true, kills: 0, startTime: 0, dust: 0, eliteTotal: 0, elites: 0 },
   });
-  clearRecap(); clearTelegraphs();
+  clearRecap(); clearTelegraphs(); clearUniques();
   setModifiers(sit.omens || []);
   const built = buildLevel(map);
   G.built = built; G.levelGroup = built.group; G.doors = built.doors;
@@ -403,6 +405,7 @@ export function stepFight() {
   if (F.drops) updatePickups(gdt);
   updateTraps(gdt);
   updateElites(gdt);
+  updateUniques(gdt);
   updateTelegraphs(gdt);
   updateModifiers(gdt);
   if (F.t >= F.nextTick) {
@@ -413,7 +416,7 @@ export function stepFight() {
   }
   // the end
   if (p.dead) return endFight('death');
-  const alive = G.enemies.some((e) => !e.dead);
+  const alive = G.enemies.some((e) => !e.dead && !e.prop);
   const pending = G.projs.some((pr) => pr.owner === 'e') || G.telegraphs.some((t) => t.onFire);
   if (!alive) { F.graceT += gdt; if (F.graceT >= LAB.grace && !pending) return endFight('victory'); }
   if (F.t >= F.maxTime) return endFight(alive ? 'timeout' : 'victory');
@@ -533,7 +536,9 @@ function threatsFor(p) {
     if (e.state === 'windup' && !e.gap && e.def.kind === 'melee' && d <= e.def.range + 0.9 && e.t < 0.22)
       out.push({ key: `w${foeId(e)}:${Math.round((F.t + e.t) * 20)}`, kind: 'melee', x: e.pos.x, z: e.pos.z, eta: e.t, front: true });
   }
-  for (const t of G.telegraphs) {
+  const uq = activeUnique();
+  if (uq) uniqueThreats(p, out);
+  else for (const t of G.telegraphs) {
     if (t.shape !== 'circle' || t.dead) continue;
     const left = t.dur - t.t;
     if (left < 0.45 && Math.hypot(p.pos.x - t.x, p.pos.z - t.z) <= t.r + p.r + 0.2) out.push({ key: t, kind: 'zone', x: t.x, z: t.z, eta: left });
@@ -547,6 +552,50 @@ function threatsFor(p) {
     if (Math.hypot(mx, mz) < p.r + pr.r + 0.25) out.push({ key: pr, kind: 'bolt', x, z, eta: tc, vx: pr.vx, vz: pr.vz, front: true });
   }
   return out;
+}
+// A Unique boss's fight (ADR 0088): the bot reads every shape of red mark and the shockwave rings
+function uniqueThreats(p, out) {
+  for (const t of G.telegraphs) {
+    if (t.dead || t.safe || !t.onFire) continue;
+    const left = t.dur - t.t;
+    if (left < 0.3 && telegraphCovers(t, p.pos.x, p.pos.z, p.r + 0.1)) { const v = wayOut(t, p); out.push({ key: t, kind: 'dir', x: t.x, z: t.z, vx: v.x, vz: v.z, eta: left }); }
+  }
+  for (const h of HZ) {
+    if (h.k !== 'ring' || h.hit) continue;
+    const dx = p.pos.x - h.x, dz = p.pos.z - h.z, d = Math.hypot(dx, dz), eta = (d - h.r) / h.speed;
+    if (eta < 0 || eta > 0.16 || Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - h.gapA), Math.cos(Math.atan2(dx, dz) - h.gapA))) < h.gapW / 2 - 0.1) continue;
+    out.push({ key: h, kind: 'dir', x: h.x, z: h.z, vx: -dx / (d || 1), vz: -dz / (d || 1), eta }); // through the ring
+  }
+}
+// the shortest way out of a red mark
+function wayOut(t, p) {
+  if (t.shape === 'line') { const c = Math.cos(t.angle), s = Math.sin(t.angle), side = (p.pos.x - t.x) * c - (p.pos.z - t.z) * s; return side >= 0 ? { x: c, z: -s } : { x: -c, z: s }; }
+  const dx = p.pos.x - t.x, dz = p.pos.z - t.z;
+  if (t.shape === 'cone') { let a = Math.atan2(dx, dz) - t.angle; a = Math.atan2(Math.sin(a), Math.cos(a)); const b = t.angle + (a >= 0 ? 1 : -1) * Math.PI / 2; return t.half > 1.3 || Math.hypot(dx, dz) > t.r - 1.5 ? norm(dx || 0.01, dz) : { x: Math.sin(b), z: Math.cos(b) }; }
+  return norm(dx || 0.01, dz);
+}
+// What a player does in such a fight besides dodging, in order: walk out of a mark or a pool early, get back from an
+// arena's edge, light a candle, keep moving. Returns a direction or null.
+function uniqueWalk(b, p, e) {
+  const sk = b.sk, S = e.S;
+  for (const t of G.telegraphs) if (!t.dead && !t.safe && t.onFire && t.t > (1.05 - sk.react) * 0.7 && telegraphCovers(t, p.pos.x, p.pos.z, p.r + 0.25)) {
+    if (!b.seen.has(`w${t.group.id}`)) b.seen.set(`w${t.group.id}`, Math.random() < 0.35 + sk.react * 0.65); // did it notice in time?
+    if (b.seen.get(`w${t.group.id}`)) { const v = wayOut(t, p); return steer(p, v.x, v.z); }
+  }
+  for (const h of HZ) {
+    if (h.k === 'edge' && Math.hypot(p.pos.x - h.x, p.pos.z - h.z) > h.R - 1.2) return steer(p, h.x - p.pos.x, h.z - p.pos.z);
+    if (h.k === 'pool' && !(h.kind === 'wax' && !(h.burn > 0) && S.dark > 0) && hazardAt(h, p.pos.x, p.pos.z, 0.5)) return steer(p, p.pos.x - h.x || 0.01, p.pos.z - h.z);
+    if (h.k === 'ring' && !h.hit) { // towards the gap while there is time
+      const dx = p.pos.x - h.x, dz = p.pos.z - h.z, d = Math.hypot(dx, dz), eta = (d - h.r) / h.speed; let a = h.gapA - Math.atan2(dx, dz); a = Math.atan2(Math.sin(a), Math.cos(a));
+      if (eta > 0 && eta < 1.4 && Math.abs(a) > h.gapW / 2 - 0.25 && Math.abs(a) * d < eta * p.stats.speed * 0.9 + 1) return steer(p, dz / (d || 1) * Math.sign(a), -dx / (d || 1) * Math.sign(a));
+    }
+  }
+  if (S.seam && S.seam.warm < 0.6) { const h = S.seam, dx = p.pos.x - e.pos.x, dz = p.pos.z - e.pos.z, off = dx * Math.cos(h.a) - dz * Math.sin(h.a); if (Math.abs(off) < 1.7) { const s = h.dir * (dx * Math.sin(h.a) + dz * Math.cos(h.a)) > 0 ? 1 : -1; return steer(p, Math.cos(h.a) * (Math.abs(off) < 0.5 ? s : Math.sign(off)), -Math.sin(h.a) * (Math.abs(off) < 0.5 ? s : Math.sign(off))); } }
+  if (e.unique === 'moth' && !S.inLight) { // stand by a burning candle so she comes into its light; light one if few burn
+    const near = (list) => list.map((c) => ({ c, d: Math.hypot(c.x - p.pos.x, c.z - p.pos.z) })).sort((a, c) => a.d - c.d)[0], lit = S.candles.filter((c) => c.lit), t = lit.length < 3 ? near(S.candles.filter((c) => !c.lit)) : near(lit);
+    if (t && t.d > 1.3) return steer(p, t.c.x - p.pos.x, t.c.z - p.pos.z);
+  }
+  return null;
 }
 // the walkable direction closest to (dx, dz)
 function steer(p, dx, dz) {
@@ -566,7 +615,12 @@ function botThink(b) {
   const releasing = b.tap === 1; b.tap = 0; // a tap of Y last step is let go now (setInput cleared it): Shield Charge
   if (!foes.length) return;
   let tgt = null, td = 1e9;
+  const boss = activeUnique(), lure = boss ? foes.filter((e) => e.prop && (e.lure === true || (e.lure === 'some' && b.sk.react > 0.5 && Math.hypot(boss.pos.x - p.pos.x, boss.pos.z - p.pos.z) > 5))) : [];
   for (const e of foes) { const d = Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) - (e.def.kind === 'ranged' && p.path !== 'sword' ? 1.5 : 0); if (d < td) { td = d; tgt = e; } }
+  if (boss) { // small foes at his heels first, then what the bar tells it to shoot, then the boss
+    const at = (e) => Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z), close = foes.filter((e) => !e.prop && !e.unique && at(e) < 4.5), pool = close.length ? close : lure.length ? lure : [boss];
+    tgt = pool.reduce((m, e) => (at(e) < at(m) ? e : m)); td = at(tgt);
+  }
   const dx = tgt.pos.x - p.pos.x, dz = tgt.pos.z - p.pos.z, d = Math.hypot(dx, dz), to = norm(dx, dz);
   const aim = () => { In.aim.x = to.x; In.aim.y = to.z; In.aimActive = true; };
   const near = (r) => foes.filter((e) => Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) <= r + e.r).length;
@@ -595,7 +649,8 @@ function botThink(b) {
       b.block = 0; b.delayBlock = { t: th.eta - 0.08, at: b.blockAt }; // raise just before it lands
     } else if (act === 'dodge' && p.dodgeCd <= 0 && p.dodgeT <= 0) {
       let v;
-      if (th.kind === 'bolt') { v = norm(-th.vz, th.vx); if (Math.hypot(p.pos.x + v.x - th.x, p.pos.z + v.z - th.z) < Math.hypot(p.pos.x - v.x - th.x, p.pos.z - v.z - th.z)) v = { x: -v.x, z: -v.z }; }
+      if (th.kind === 'dir') v = { x: th.vx, z: th.vz };
+      else if (th.kind === 'bolt') { v = norm(-th.vz, th.vx); if (Math.hypot(p.pos.x + v.x - th.x, p.pos.z + v.z - th.z) < Math.hypot(p.pos.x - v.x - th.x, p.pos.z - v.z - th.z)) v = { x: -v.x, z: -v.z }; }
       else v = norm(p.pos.x - th.x || 0.01, p.pos.z - th.z);
       const w = steer(p, v.x, v.z);
       In.move.x = w.x; In.move.y = w.z; In.pressed.dodge = true;
@@ -612,8 +667,10 @@ function botThink(b) {
     }
   }
   // ---- fight
+  const go = boss ? uniqueWalk(b, p, boss) : null;
   if (p.path === 'sword') {
-    if (d > 1.55) { const w = steer(p, dx, dz); In.move.x = w.x; In.move.y = w.z; }
+    if (go) { In.move.x = go.x; In.move.y = go.z; }
+    else if (d > 1.55) { const w = steer(p, dx, dz); In.move.x = w.x; In.move.y = w.z; }
     aim();
     // Shield Charge: a tap of Y, at a foe a few steps away
     if (!releasing && d > 2.6 && d < PLAYER.charge.dist + 0.6 && p.chargeCd <= 0 && p.mana >= s.chargeCost + reserve && p.atkT <= 0 && lineClear(p.pos.x, p.pos.z, tgt.pos.x, tgt.pos.z)) {
@@ -627,9 +684,10 @@ function botThink(b) {
   const want = p.path === 'bow' ? 7 : 6, close = want - 2.5 * sk.kite;
   b.sideT -= LAB.dt; if (b.sideT <= 0) { b.sideT = 1.5 + Math.random() * 1.5; b.side = Math.random() < 0.5 ? 1 : -1; }
   let mv = null;
-  if (d < close) mv = steer(p, -dx, -dz);
+  if (go) mv = go;
+  else if (d < close) mv = steer(p, -dx, -dz);
   else if (d > want + 2.5 || !lineClear(p.pos.x, p.pos.z, tgt.pos.x, tgt.pos.z)) mv = steer(p, dx, dz);
-  else if (sk.kite > 0.5) { const w = steer(p, -to.z * b.side, to.x * b.side); mv = { x: w.x * 0.5, z: w.z * 0.5 }; }
+  else if (sk.kite > 0.5) { const w = steer(p, -to.z * b.side, to.x * b.side); const k = boss ? 1 : 0.5; mv = { x: w.x * k, z: w.z * k }; }
   if (mv) { In.move.x = mv.x; In.move.y = mv.z; }
   aim();
   if (p.path === 'bow') {
@@ -658,6 +716,7 @@ export function catalogue() {
     skins: Object.fromEntries(Object.entries(SKINS).map(([b, m]) => [b, Object.fromEntries(Object.entries(m).map(([t, [n]]) => [t, n]))])),
     biomes: ['forest', 'cellar', 'hell', 'heaven'],
     affixes: Object.fromEntries(Object.entries(AFFIXES).map(([k, v]) => [k, { label: v.label, desc: v.desc }])),
+    uniques: Object.fromEntries(UNIQUE_IDS.map((id) => [id, { name: UNIQUES[id].name, depth: UNIQUES[id].depth }])),
     omens: Object.fromEntries(Object.entries(MODIFIERS).map(([k, v]) => [k, { name: v.name, kind: v.kind, desc: v.desc }])),
     difficulties: DIFFICULTIES.map((d) => d.name), maxDepth: MAX_LEVEL,
     depthScaling: Object.fromEntries(Array.from({ length: MAX_LEVEL }, (_, i) => [i + 1, { threat: threat(i + 1), hp: r2(enemyHpMul(i + 1)), dmg: r2(enemyDmgMul(i + 1)) }])),
@@ -704,6 +763,8 @@ const EXAMPLES = {
     'Stoneskin Packleader': { affixes: ['stoneskin', 'packleader'], type: 'swarmer', title: '' },
   },
   situations: {
+    // the Unique bosses (ADR 0088), each in a chamber the size of the one it gets in a run
+    ...Object.fromEntries(UNIQUE_IDS.map((id) => { const U = UNIQUES[id]; return [`Unique D${U.depth} ${U.name}`, { ...defaultSituation(), arena: { w: 17, h: 15, biome: { 2: 'forest', 4: 'cellar', 6: 'hell', 8: 'heaven' }[U.depth], pillars: [] }, depth: U.depth, hero: { x: 3, z: 7 }, foes: [{ unique: id, x: 11, z: 7 }] }]; })),
     'Depth 1 forest pack': {
       ...defaultSituation(), arena: { w: 26, h: 18, biome: 'forest', pillars: [] }, depth: 1, hero: { x: 4, z: 9 },
       foes: [{ type: 'swarmer', x: 17, z: 6 }, { type: 'swarmer', x: 18, z: 12 }, { type: 'warrior', x: 20, z: 9 }, { type: 'caster', x: 23, z: 5 }],

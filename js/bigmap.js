@@ -241,7 +241,9 @@ export function updateBigmap(dt) {
   for (const e of G.enemies) {
     if (e.dead || !seen(e.pos.x, e.pos.z)) continue;
     const x = X(e.pos.x, e.pos.z), y = Y(e.pos.x, e.pos.z);
-    if (e.uber || e.keybearer) { crown(x, y, r * 1.05, C.uber); if (e.keybearer) keyIcon(x + r * 1.3, y + r * 0.9, r * 0.7, C.key); used.add('uber'); }
+    if (e.prop) continue;
+    if (e.unique) { skull(x, y, r * 1.35, '#ff7a3a'); used.add('unique'); }
+    else if (e.uber || e.keybearer) { crown(x, y, r * 1.05, C.uber); if (e.keybearer) keyIcon(x + r * 1.3, y + r * 0.9, r * 0.7, C.key); used.add('uber'); }
     else if (e.named) { dot(x, y, r * 0.6, C.elite); used.add('elite'); }
     else if (e.guardian) { dot(x, y, r * 0.5, C.guardian); used.add('guardian'); }
     else { dot(x, y, Math.max(2, r * 0.32), C.foe, false); used.add('foe'); }
@@ -253,6 +255,14 @@ export function updateBigmap(dt) {
   hero(X(p.pos.x, p.pos.z), Y(p.pos.x, p.pos.z), r * 1.1, Math.atan2(hdy, hdx));
 
   legend(w, h, used);
+}
+
+function skull(x, y, r, col) {
+  ctx.save(); ctx.translate(x, y); ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(0,0,0,.9)'; ctx.fillStyle = col;
+  ctx.beginPath(); ctx.arc(0, -r * 0.2, r * 0.8, 0, Math.PI * 2); ctx.stroke(); ctx.fill();
+  ctx.beginPath(); ctx.rect(-r * 0.42, r * 0.35, r * 0.84, r * 0.5); ctx.stroke(); ctx.fill();
+  ctx.fillStyle = '#120808'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(s * r * 0.32, -r * 0.15, r * 0.23, 0, Math.PI * 2); ctx.fill(); ctx.fillRect(s * r * 0.18 - r * 0.04, r * 0.45, r * 0.08, r * 0.4); }
+  ctx.restore();
 }
 
 function label(txt, x, y) {
@@ -272,6 +282,7 @@ const LEGEND = [
   ['shrine', 'Omen fountain', (x, y, r) => diamond(x, y, r * 0.8, C.shrine)],
   ['spring', 'Healing spring', (x, y, r) => diamond(x, y, r * 0.8, C.spring)],
   ['item', 'Item', (x, y, r) => dot(x, y, r * 0.42, C.item)],
+  ['unique', 'Unique boss', (x, y, r) => skull(x, y, r, '#ff7a3a')],
   ['uber', 'Uber Elite', (x, y, r) => crown(x, y, r, C.uber)],
   ['elite', 'Elite', (x, y, r) => dot(x, y, r * 0.6, C.elite)],
   ['guardian', 'Guardian', (x, y, r) => dot(x, y, r * 0.5, C.guardian)],

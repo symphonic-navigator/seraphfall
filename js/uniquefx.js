@@ -1,0 +1,159 @@
+// The look of the Unique bosses' fights (ADR 0088): props they bring, shockwave rings, pools on the ground, the
+// sinking edge of an arena, stand-in bodies until a rigged model has loaded, and the bar at the top of the screen.
+// Only meshes and DOM live here; what they do is in uniques.js.
+import * as THREE from 'three';
+import { G } from './state.js';
+import { GEO, part, toonC, basicC } from './gfx.js';
+import { makeHero } from './models.js';
+
+const flat = (color, opacity, additive = false) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending });
+export function dispose(o) {
+  if (!o) return;
+  o.parent?.remove(o);
+  o.traverse?.((m) => { if (m.userData.own) { m.geometry?.dispose(); m.material?.dispose(); } if (m.isLight) m.dispose?.(); });
+}
+const own = (m) => { m.userData.own = true; return m; };
+
+// a ring with one gap: world angle `gapA`, `gapW` wide; radius 1, scaled by the wave
+export function ringMesh(color, gapA, gapW) {
+  const g = new THREE.Group(), start = gapA - Math.PI / 2 + gapW / 2, len = Math.PI * 2 - gapW;
+  const band = (a, b, o, add) => { const m = own(new THREE.Mesh(new THREE.RingGeometry(a, b, 72, 1, start, len).rotateX(-Math.PI / 2), flat(color, o, add))); g.add(m); return m; };
+  band(0.84, 1.0, 0.35, true); band(0.95, 1.0, 0.95, true);
+  g.position.y = 0.12;
+  return g;
+}
+export function discMesh(color, r, opacity = 0.4, additive = false, rim = null) {
+  const g = new THREE.Group();
+  const d = new THREE.Mesh(GEO.circle, flat(color, opacity, additive)); d.scale.set(r, 1, r); d.userData.mat0 = opacity; g.add(d);
+  if (rim !== null) { const m = new THREE.Mesh(GEO.ring, flat(rim, 0.6, true)); m.scale.set(r, 1, r); g.add(m); g.userData.rim = m; }
+  g.userData.disc = d; g.position.y = 0.035;
+  return g;
+}
+// everything of a room outside a circle: the ring trench, the broken island
+export function edgeMesh(lair, R, color, opacity, rimColor) {
+  const g = new THREE.Group(), s = new THREE.Shape();
+  const hw = lair.w / 2, hh = lair.h / 2;
+  s.moveTo(-hw, -hh); s.lineTo(hw, -hh); s.lineTo(hw, hh); s.lineTo(-hw, hh); s.closePath();
+  const hole = new THREE.Path(); hole.absarc(0, 0, Math.min(R, Math.min(hw, hh) - 0.01), 0, Math.PI * 2, true); s.holes.push(hole);
+  g.add(own(new THREE.Mesh(new THREE.ShapeGeometry(s, 48).rotateX(-Math.PI / 2), flat(color, opacity))));
+  const rim = own(new THREE.Mesh(new THREE.RingGeometry(R - 0.12, R + 0.16, 72).rotateX(-Math.PI / 2), flat(rimColor, 0.8, true))); rim.position.y = 0.01; g.add(rim);
+  g.position.set(lair.cx, 0.045, lair.cz);
+  g.userData.fill = g.children[0]; g.userData.rim = rim;
+  return g;
+}
+export function lineMesh(len, width, color, opacity = 0.5) {
+  const m = new THREE.Mesh(GEO.plane, flat(color, opacity, true)); m.scale.set(width, 1, len); m.position.y = 0.07; return m;
+}
+
+// ---------------------------------------------------------------- props
+const glow = (r, color, o = 0.5) => { const m = new THREE.Mesh(GEO.sphere, basicC(color, o, true)); m.scale.setScalar(r); return m; };
+const ball = (r, color, em = 0.9) => { const m = new THREE.Mesh(GEO.sphere, toonC(color, color, em)); m.scale.setScalar(r); return m; };
+export const PROPS = {
+  lantern(color = 0xffb040) {
+    const g = new THREE.Group(), iron = toonC(0x2a2422);
+    g.add(ball(0.17, color), glow(0.42, color, 0.35), part(GEO.cyl, iron, 0.2, 0.05, 0.2, 0, -0.24, 0), part(GEO.cone, iron, 0.22, 0.16, 0.22, 0, 0.28, 0));
+    for (let i = 0; i < 4; i++) g.add(part(GEO.cyl, iron, 0.02, 0.46, 0.02, Math.cos(i * 1.57) * 0.18, 0, Math.sin(i * 1.57) * 0.18, false));
+    g.position.y = 1.15; return g;
+  },
+  heart() {
+    const g = new THREE.Group(), bark = toonC(0x4a3322);
+    const h = ball(0.46, 0xff9a2a, 0.75); h.scale.set(0.44, 0.58, 0.42); h.position.y = 1.05; g.add(h);
+    const gl = glow(0.85, 0xff8a1a, 0.28); gl.position.y = 1.05; g.add(gl);
+    for (let i = 0; i < 6; i++) { const a = i * 1.047, r = part(GEO.cone, bark, 0.13, 1.5, 0.13, Math.cos(a) * 0.5, 0.55, Math.sin(a) * 0.5, false); r.rotation.set(-Math.sin(a) * 0.5, 0, Math.cos(a) * 0.5); g.add(r); }
+    g.userData.pulse = h; return g;
+  },
+  wick() { const g = new THREE.Group(); const f = new THREE.Mesh(GEO.cone, basicC(0xffc23a, 0.95, true)); f.scale.set(0.2, 0.75, 0.2); f.position.y = 0.3; g.add(f, glow(0.6, 0xff8a1a, 0.35)); g.userData.pulse = f; return g; },
+  debtor() {
+    const g = new THREE.Group(), skin = toonC(0x9a9088), rag = toonC(0x4a4038), iron = toonC(0x6a6058);
+    g.add(part(GEO.cone, rag, 0.42, 0.8, 0.42, 0, 0.4, 0), part(GEO.sphereLo, skin, 0.2, 0.24, 0.2, 0, 0.98, 0.14));
+    for (let i = 0; i < 7; i++) g.add(part(GEO.torus, iron, 0.1, 0.1, 0.1, Math.cos(i) * 0.46, 0.25 + i * 0.09, Math.sin(i) * 0.46, false));
+    g.add(glow(0.3, 0xffd24a, 0.3)); return g;
+  },
+  cradle() {
+    const g = new THREE.Group(), por = toonC(0xeee8f4), gold = toonC(0xd8a840, 0x6a4a10, 0.4);
+    const b = part(GEO.sphereLo, por, 0.62, 0.36, 0.9, 0, 0.42, 0); g.add(b);
+    g.add(part(GEO.torus, gold, 0.62, 0.9, 0.3, 0, 0.5, 0, false));
+    g.add(part(GEO.sphereLo, toonC(0xffe0f4, 0xff9ad8, 0.6), 0.24, 0.2, 0.36, 0, 0.66, 0, false), glow(0.8, 0xffa8e0, 0.2));
+    g.userData.rock = true; return g;
+  },
+  candle(lit) {
+    const g = new THREE.Group(), iron = toonC(0x3a3230), wax = toonC(0xf0e6cc);
+    g.add(part(GEO.cyl, iron, 0.06, 1.1, 0.06, 0, 0.55, 0), part(GEO.cyl, iron, 0.36, 0.05, 0.36, 0, 1.1, 0), part(GEO.cone, iron, 0.3, 0.2, 0.3, 0, 0.1, 0));
+    for (const [x, z, h] of [[0, 0, 0.42], [0.2, 0.08, 0.3], [-0.18, 0.1, 0.34], [0.05, -0.2, 0.26]]) g.add(part(GEO.cyl, wax, 0.06, h, 0.06, x, 1.12 + h / 2, z, false));
+    const f = new THREE.Group();
+    for (const [x, z, h] of [[0, 0, 0.42], [0.2, 0.08, 0.3], [-0.18, 0.1, 0.34], [0.05, -0.2, 0.26]]) { const m = new THREE.Mesh(GEO.cone, basicC(0xffd060, 0.95, true)); m.scale.set(0.05, 0.2, 0.05); m.position.set(x, 1.24 + h, z); f.add(m); }
+    const gl = glow(0.5, 0xffb040, 0.35); gl.position.y = 1.5; f.add(gl);
+    const pool = discMesh(0xffb040, 4, 0.1, true, 0xffb040); pool.position.y = 0.04; f.add(pool);
+    f.visible = lit; g.add(f); g.userData.flame = f; return g;
+  },
+  quench() {
+    const g = new THREE.Group(), stone = toonC(0x4a4446);
+    g.add(part(GEO.cyl, stone, 1.5, 0.35, 1.5, 0, 0.17, 0)); const w = new THREE.Mesh(GEO.circle, basicC(0x3a8ab0, 0.9)); w.scale.set(1.3, 1, 1.3); w.position.y = 0.37; g.add(w); return g;
+  },
+  shaft() {
+    const g = new THREE.Group();
+    const c = own(new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.5, 9, 24, 1, true), flat(0xfff0b8, 0.22, true))); c.position.y = 4.5; g.add(c, discMesh(0xfff0b8, 1.5, 0.45, true, 0xffffff)); return g;
+  },
+  grave() {
+    const g = new THREE.Group(), earth = toonC(0x4a3a2a), wood = toonC(0x6a5238);
+    g.add(part(GEO.sphereLo, earth, 0.55, 0.22, 0.95, 0, 0.04, 0), part(GEO.box, wood, 0.09, 0.9, 0.07, 0, 0.5, -0.85), part(GEO.box, wood, 0.5, 0.09, 0.07, 0, 0.7, -0.85)); return g;
+  },
+  egg(color = 0xa8ff5a) { const g = new THREE.Group(); const b = ball(0.3, color, 0.4); b.position.y = 0.3; g.add(b, glow(0.5, color, 0.25)); g.userData.pulse = b; return g; },
+  mound() { const g = new THREE.Group(); g.add(part(GEO.sphereLo, toonC(0x4a3a2a), 0.8, 0.4, 0.8, 0, 0.05, 0)); return g; },
+  hammer() { const g = new THREE.Group(), iron = toonC(0x3a3436, 0xff4a10, 0.25); g.add(part(GEO.box, iron, 0.8, 0.5, 0.5, 0, 0.3, 0), part(GEO.cyl, toonC(0x5a4030), 0.06, 1.2, 0.06, 0, 0.9, 0)); return g; },
+};
+
+// the hero as light: the Recording Angel's echo
+export function echoMesh(p) {
+  const m = makeHero(p.path, p.hero).group;
+  const mat = flat(0xbfd8ff, 0.42, true);
+  m.traverse((o) => { if (o.isMesh) { o.material = mat; o.castShadow = false; } });
+  return m;
+}
+
+// ---------------------------------------------------------------- stand-in body
+export function standIn(U) {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const h = U.height, cloth = toonC(U.look[0]), skin = toonC(U.look[1]), em = toonC(U.look[2], U.look[2], 0.8);
+  body.add(part(GEO.cone, cloth, h * 0.27, h * 0.78, h * 0.27, 0, h * 0.39, 0), part(GEO.sphere, skin, h * 0.1, h * 0.12, h * 0.1, 0, h * 0.86, 0.04));
+  for (const s of [-1, 1]) { const a = part(GEO.capsule, skin, h * 0.05, h * 0.2, h * 0.05, s * h * 0.23, h * 0.52, 0); a.rotation.z = s * 0.5; body.add(a); body.add(part(GEO.sphereLo, em, 0.05, 0.05, 0.05, s * h * 0.035, h * 0.88, h * 0.1, false)); }
+  return { group: g, body, weapon: null };
+}
+// the ember ring every Unique stands in
+export function emberRing(r) { const g = discMesh(0xff6a2a, r, 0.16, true, 0xff6a2a); g.position.y = 0.05; return g; }
+
+// ---------------------------------------------------------------- the bar
+let hud = null;
+function build() {
+  const css = document.createElement('style');
+  css.textContent = `
+#uniqueBar{position:absolute;top:44px;left:50%;transform:translateX(-50%);width:min(600px,72cqw);display:none;text-align:center;zoom:var(--ui,1);pointer-events:none}
+#uniqueBar.show{display:block}
+#uniqueBar .un{font-family:Cinzel,serif;font-weight:800;font-size:19px;color:#ffb07a;text-shadow:0 2px 4px #000}
+#uniqueBar .un small{font-weight:400;font-size:13px;color:#e8c8b0;margin-left:8px}
+#uniqueBar .ub{display:flex;gap:4px;margin-top:3px}
+#uniqueBar .ub div{flex:1;height:14px;border-radius:7px;background:#000a;border:2px solid #ff6a2a99;overflow:hidden}
+#uniqueBar .ub i,#uniqueBar .um i{display:block;height:100%;transition:width .15s}
+#uniqueBar .um{position:relative;margin:5px auto 0;width:62%;height:11px;border-radius:6px;background:#000a;border:1px solid #fff5;overflow:hidden}
+#uniqueBar .um span{position:absolute;inset:0;font-size:10px;line-height:10px;color:#fff;text-shadow:0 1px 2px #000,0 0 2px #000}
+#uniqueBar .uh{margin-top:4px;font-size:14px;color:#ffe6c8;text-shadow:0 1px 3px #000,0 0 6px #000}`;
+  document.head.appendChild(css);
+  hud = document.createElement('div'); hud.id = 'uniqueBar';
+  hud.innerHTML = '<div class="un"><b></b><small></small></div><div class="ub"></div><div class="um"><i></i><span></span></div><div class="uh"></div>';
+  (document.getElementById('hud') || document.body).appendChild(hud);
+}
+// v: { name, epithet, bars: [{ k, color }], meter: { k, label, color } | null, hint }
+export function drawBar(v) {
+  if (typeof document === 'undefined') return;
+  if (!v) { hud?.classList.remove('show'); return; }
+  if (!hud) build();
+  hud.classList.add('show');
+  const set = (sel, t) => { const el = hud.querySelector(sel); if (el.textContent !== t) el.textContent = t; };
+  set('.un b', v.name); set('.un small', v.epithet); set('.uh', v.hint || '');
+  const ub = hud.querySelector('.ub');
+  if (ub.children.length !== v.bars.length) ub.innerHTML = v.bars.map(() => '<div><i></i></div>').join('');
+  v.bars.forEach((b, i) => { const el = ub.children[i].firstChild; el.style.width = `${Math.max(0, Math.min(1, b.k)) * 100}%`; el.style.background = b.color; });
+  const um = hud.querySelector('.um'); um.style.display = v.meter ? '' : 'none';
+  if (v.meter) { um.firstChild.style.width = `${Math.max(0, Math.min(1, v.meter.k)) * 100}%`; um.firstChild.style.background = v.meter.color; set('.um span', v.meter.label); }
+}
+export const barShown = () => !!hud?.classList.contains('show');
