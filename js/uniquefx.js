@@ -26,6 +26,7 @@ export function discMesh(color, r, opacity = 0.4, additive = false, rim = null) 
   const g = new THREE.Group();
   const d = new THREE.Mesh(GEO.circle, flat(color, opacity, additive)); d.scale.set(r, 1, r); d.userData.mat0 = opacity; g.add(d);
   if (rim !== null) { const m = new THREE.Mesh(GEO.ring, flat(rim, 0.6, true)); m.scale.set(r, 1, r); g.add(m); g.userData.rim = m; }
+  for (const m of g.children) m.userData.still = true; // no white flash when its owner is hit
   g.userData.disc = d; g.position.y = 0.035;
   return g;
 }
@@ -127,9 +128,9 @@ let hud = null;
 function build() {
   const css = document.createElement('style');
   css.textContent = `
-#uniqueBar{position:absolute;top:44px;left:50%;transform:translateX(-50%);width:min(600px,72cqw);display:none;text-align:center;zoom:var(--ui,1);pointer-events:none}
+#uniqueBar{position:absolute;top:44px;left:50%;transform:translateX(-50%);width:min(600px,46cqw);display:none;text-align:center;zoom:var(--ui,1);pointer-events:none}
 #uniqueBar.show{display:block}
-#uniqueBar .un{font-family:Cinzel,serif;font-weight:800;font-size:19px;color:#ffb07a;text-shadow:0 2px 4px #000}
+#uniqueBar .un{white-space:nowrap;font-family:Cinzel,serif;font-weight:800;font-size:19px;color:#ffb07a;text-shadow:0 2px 4px #000}
 #uniqueBar .un small{font-weight:400;font-size:13px;color:#e8c8b0;margin-left:8px}
 #uniqueBar .ub{display:flex;gap:4px;margin-top:3px}
 #uniqueBar .ub div{flex:1;height:14px;border-radius:7px;background:#000a;border:2px solid #ff6a2a99;overflow:hidden}

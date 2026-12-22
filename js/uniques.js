@@ -43,30 +43,30 @@ export const UNIQUE_DEPTHS = [2, 4, 6, 8];
 // hp: life at threat 1 on Normal (times enemyHpMul and the difficulty, like every foe); dmg: its plain hit, the same way.
 // Every other number belongs to the boss's own moves. All of them are Lab knobs (tuning.js, group "Uniques").
 export const UNIQUES = {
-  sexton: { depth: 2, name: 'Old Mattock, the Sexton', epithet: 'He buried the dead so that neither side could claim them', quote: 'Another one for the garden!', height: 2.5, r: 0.7, look: [0x5a4a34, 0x8a8a94, 0xffb040],
-    hp: 1470, dmg: 14, speed: 2.7, lanternHp: 0.09, blindFor: 11, blindTaken: 1.35, blindDealt: 1.3, burst: 1.5, tell: 0.8, dead: 2, cap: 6, ring: 6.5 },
+  sexton: { depth: 2, name: 'Old Mattock, the Sexton', epithet: 'Gravedigger of both sides', quote: 'Another one for the garden!', height: 2.5, r: 0.7, look: [0x5a4a34, 0x8a8a94, 0xffb040],
+    hp: 1470, dmg: 13, speed: 2.7, lanternHp: 0.09, blindFor: 11, blindTaken: 1.35, blindDealt: 1.3, burst: 1.5, tell: 0.8, dead: 2, cap: 6, ring: 6.5 },
   rootwife: { depth: 2, name: 'The Rootwife', epithet: 'Mother of the Hollow', quote: 'Stay. Everyone stays.', height: 3.0, r: 0.85, look: [0x4a3626, 0xa8a8a0, 0xff9a2a],
-    hp: 1090, dmg: 28, speed: 3.3, heartHp: 0.2, lash: 1.1, hold: 0.8, wireHold: 1, pods: 2, cap: 6 },
+    hp: 1130, dmg: 31, speed: 3.3, heartHp: 0.2, lash: 1.1, hold: 0.8, wireHold: 1, pods: 2, cap: 6 },
   moth: { depth: 2, name: 'The Moth Bride', epithet: 'Left at the altar', quote: 'You came. You came after all.', height: 2.5, r: 0.6, look: [0xe8e0d4, 0x3a3030, 0xffd890],
-    hp: 800, dmg: 27, speed: 3.6, candles: 5, light: 4, darkTaken: 0.25, dive: 1.4, dust: 0.55, snuff: 7, darkHeal: 0.012 },
+    hp: 800, dmg: 23, speed: 3.6, candles: 5, light: 4, darkTaken: 0.25, dive: 1.4, dust: 0.55, snuff: 7, darkHeal: 0.012 },
   bell: { depth: 4, name: 'The Bellfounder', epithet: 'Who rang for them', quote: 'Listen! They’re answering!', height: 2.7, r: 0.95, look: [0x4a4448, 0xa07868, 0xff6a1a],
-    hp: 4590, dmg: 28, speed: 2.1, heatFor: 24, cool: 4.5, coolTaken: 1.8, ringDmg: 1.1, ringSpeed: 6.2, gap: 1.25, hammer: 1.4 },
+    hp: 5510, dmg: 18, speed: 2.1, heatFor: 24, cool: 4.5, coolTaken: 1.8, ringDmg: 1.1, ringSpeed: 6.2, gap: 1.25, hammer: 1.4 },
   abbot: { depth: 4, name: 'The Tallow Abbot', epithet: 'Keeper of the vigil', quote: 'Burn with me. It’s warm.', height: 2.9, r: 1.0, look: [0x4a3020, 0xf0d8a0, 0xffb030],
-    hp: 4680, dmg: 32, speed: 1.7, wickHp: 0.07, douse: 3, relight: 8, dousedTaken: 1.35, poolR: 1.9, slow: 0.55, burn: 0.45, burnFor: 4, feed: 0.012, effigies: 2, effigyHp: 1.4 },
+    hp: 4820, dmg: 41, speed: 1.7, wickHp: 0.07, douse: 3, relight: 8, dousedTaken: 1.35, poolR: 1.9, slow: 0.55, burn: 0.45, burnFor: 4, feed: 0.012, effigies: 2, effigyHp: 1.4 },
   tithe: { depth: 4, name: 'The Tithe-Taker', epithet: 'Everything is owed', quote: 'Everything is owed.', height: 2.6, r: 0.55, look: [0x1c1a20, 0xb8a8b8, 0xffd24a],
-    hp: 2890, dmg: 18, speed: 3.0, maxTithe: 3, perGem: 0.08, debtorHp: 0.05, back: 14, lunge: 1.3, scales: 1.6 },
+    hp: 2830, dmg: 12, speed: 3.0, maxTithe: 3, perGem: 0.08, debtorHp: 0.05, back: 14, lunge: 1.3, scales: 1.6 },
   concord: { depth: 6, name: 'Sister Concord', epithet: 'The Stitched Saint', quote: 'Heaven and hell. One cloth.', height: 2.7, r: 0.7, look: [0xe8e0d0, 0xd8b0a0, 0xff3a3a],
-    hp: 4500, dmg: 30, speed: 2.3, turn: 6, mend: 8, mendTo: 0.5, beam: 1.4, cone: 1.3, seam: 0.8, seamTurn: 0.55 },
+    hp: 4950, dmg: 17, speed: 2.3, turn: 6, mend: 8, mendTo: 0.5, beam: 1.4, cone: 1.3, seam: 0.8, seamTurn: 0.55 },
   warden: { depth: 6, name: 'Warden Halter', epithet: 'The Lampkeeper', quote: 'Mind the lights. They bite.', height: 2.9, r: 0.95, look: [0x3a3438, 0x5a5058, 0xff7a1a],
-    hp: 7350, dmg: 27, speed: 2.1, lanterns: 4, lanternHp: 0.035, relight: 12, sweep: 1.2, hook: 0.7, slam: 1.5, angelHp: 1.2, bite: 0.012, pool: 0.4 },
+    hp: 10440, dmg: 28, speed: 2.1, lanterns: 4, lanternHp: 0.035, relight: 12, sweep: 1.2, hook: 0.7, slam: 1.5, angelHp: 1.2, bite: 0.012, pool: 0.4 },
   pilgrim: { depth: 6, name: 'The Ashen Pilgrim', epithet: 'A thousand years on its knees', quote: 'Let me through. Just let me through.', height: 2.8, r: 0.9, look: [0x5a5048, 0x8a8a90, 0xffd060],
-    hp: 2870, dmg: 28, speed: 1.75, stagger: 0.7, reach: [0.25, 0.2, 0.15, 0.1], aura: 6, auraTaken: 0.75, sweep: 1.4, bomb: 1.2, bombs: 3, bolt: 0.7 },
+    hp: 3160, dmg: 29, speed: 1.75, stagger: 0.7, reach: [0.25, 0.2, 0.15, 0.1], aura: 6, auraTaken: 0.75, sweep: 1.4, bomb: 1.2, bombs: 3, bolt: 0.7 },
   recorder: { depth: 8, name: 'The Recording Angel', epithet: 'It is written', quote: 'It is written. All of it.', height: 3.0, r: 0.8, look: [0xf0ece0, 0xf8f4ee, 0xffe08a],
-    hp: 5600, dmg: 26, speed: 2.2, delay: 4, echoShot: 0.6, echoEvery: 0.45, quill: 0.7, ringDmg: 0.9, ringShots: 20 },
+    hp: 5820, dmg: 19, speed: 2.2, delay: 4, echoShot: 0.6, echoEvery: 0.45, quill: 0.7, ringDmg: 0.9, ringShots: 20 },
   nurse: { depth: 8, name: 'The Lullaby Nurse', epithet: 'Hush now', quote: 'Hush now. Hush.', height: 2.8, r: 0.65, look: [0xf4f0f4, 0xf8f4f4, 0xff9ad8],
-    hp: 4940, dmg: 30, speed: 2.3, fill: 0.2, drain: 0.5, still: 1.3, sleep: 2, hatch: 6, cradleHp: 0.045, note: 0.6, slap: 1.4, cap: 5 },
+    hp: 4990, dmg: 27, speed: 2.3, fill: 0.2, drain: 0.5, still: 1.3, sleep: 2, hatch: 6, cradleHp: 0.045, note: 0.6, slap: 1.4, cap: 5 },
   herald: { depth: 8, name: 'The Last Herald', epithet: 'Who blows the end', quote: '', height: 3.3, r: 0.95, look: [0x2a2030, 0xd8d0b8, 0xffd060],
-    hp: 5250, dmg: 16, speed: 2.0, blast: 1.2, push: 20, half: 0.42, step: 1.2, min: 5.5, fall: 1.3, feather: 0.65, bounce: 0.9, regrow: 16 },
+    hp: 6670, dmg: 12, speed: 2.0, blast: 1.2, push: 20, half: 0.42, step: 1.2, min: 5.5, fall: 1.3, feather: 0.65, bounce: 0.9, regrow: 16 },
 };
 export const UNIQUE_IDS = Object.keys(UNIQUES);
 export const uniquesFor = (L) => UNIQUE_IDS.filter((id) => UNIQUES[id].depth === L);
@@ -256,6 +256,8 @@ function place(e, dt) {
   if (m.rig) updateRig(e, dt);
   e.ring.visible = !e.flip; e.ring.position.y = 0.05 - (e.lift || 0); // stays on the floor
   e.ring.userData.disc.material.opacity = 0.14 + Math.sin(e.bob * 3) * 0.05;
+  // a bow hits several times a second: flash now and then, or the boss would stay a white silhouette
+  if (e.flash > 0) { S.flashAt ??= S.t; if (S.t - S.flashAt > 0.1) e.flash = 0; if (S.t - S.flashAt > 0.6) S.flashAt = undefined; }
   flashStep(e);
   S.look?.(dt);
 }

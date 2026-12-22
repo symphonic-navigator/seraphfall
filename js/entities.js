@@ -1162,7 +1162,7 @@ export function flashStep(e) {
   if (fl === e._fl) return;
   e._fl = fl;
   e.model.group.traverse((o) => {
-    if (!o.isMesh || !o.material || o.material.side === THREE.BackSide) return;
+    if (!o.isMesh || !o.material || o.material.side === THREE.BackSide || o.userData.own || o.userData.still) return;
     if (fl) { o.userData.mat = o.userData.mat || o.material; o.material = basicC(0xffffff); }
     else if (o.userData.mat) o.material = o.userData.mat;
   });
