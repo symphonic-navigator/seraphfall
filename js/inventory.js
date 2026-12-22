@@ -445,13 +445,16 @@ export function renderInventory() {
 // The pouch moves up beside the filter tabs when the header has room on the right (Chris, 2026-12-21: the gem
 // comparison below the pouch was cut off). Measured, so a narrow window where the tabs reach over keeps the old layout.
 function liftPouch() {
-  const inv = $('inv'), col = document.querySelector('#inv .bagcol'), head = document.querySelector('#inv .invhead'), tabs = $('filters');
-  if (!inv || !col || !head || !tabs) return;
+  const inv = $('inv'), col = document.querySelector('#inv .bagcol'), tabs = $('filters');
+  if (!inv || !col || !tabs) return;
   inv.classList.remove('lift'); inv.style.removeProperty('--lift');
   if (!inPouch()) return;
-  const c = col.getBoundingClientRect(), t = tabs.getBoundingClientRect(), h = head.getBoundingClientRect();
+  const c = col.getBoundingClientRect(), t = tabs.getBoundingClientRect(), title = col.querySelector('h3').getBoundingClientRect();
   if (!c.width || t.right + 12 > c.left) return; // tabs reach into the pouch column (narrow window, one column)
-  inv.style.setProperty('--lift', `${-Math.round(c.top - h.top)}px`);
+  // the boxes come in screen pixels, the margin is zoomed with the interface size (ADR 0080): convert, or the pouch
+  // overshoots the panel's top edge and the "+N" on its pages is cut off. Title and tabs end up on one line.
+  const zoom = c.width / col.offsetWidth || 1;
+  inv.style.setProperty('--lift', `${Math.round((t.top + t.bottom - title.top - title.bottom) / 2 / zoom)}px`);
   inv.classList.add('lift');
 }
 
