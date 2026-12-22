@@ -46,7 +46,10 @@ differs by about 1 %. We ship 1.5 s.
   a bigger lever (power, Fury, Multishot vs single targets) if Chris wants it closed.
 - The balance simulator does not model the bonus; use the Lab.
 
-## Amendment (2026-12-22): two traps in a row
+## Amendment (2026-12-22): longer hold, two traps in a row
+
+Chris wanted elites exposed half a second longer: `eliteHold` 1.5 -> 2.0 s, `breakHold` 2.2 -> 2.7 s. Uniques
+(ADR 0088) follow the same numbers.
 
 When a foe left one trap and stepped straight into a second one, the first trap still ran the exposed window down and
 cleared it, so the second bite exposed the foe for about half its hold. Now only the trap that bit last

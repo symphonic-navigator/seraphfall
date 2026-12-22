@@ -763,7 +763,7 @@ export const TRAP = {
   arm: 0.5,        // seconds before it bites
   radius: 0.85,    // trigger reach around the trap
   hold: 2.5,       // seconds an ordinary foe is held (no damage bonus on them)
-  eliteHold: 1.5,  // named elites, keybearers, crowned guardians (Lab knob: Chris weighs 1.0 vs 1.5)
+  eliteHold: 2.0,  // named elites, Uber Elites, crowned guardians, Uniques (Chris 2026-12-22: was 1.5)
   eliteBonus: 0.32, // extra damage a held elite takes from every hit (+32 %); ordinary foes get none
   life: 40,        // seconds an unsprung trap lies around
   // the snap is a small vortex (ADR 0036): ordinary small foes around it are dragged into the jaws and held,
@@ -774,7 +774,7 @@ export const TRAP = {
   // rush or leap) and it is flung under that foe and bites at once, breaking the attack. A tough foe caught
   // like this is held breakHold instead of eliteHold (and takes eliteBonus all that time).
   snapReach: 3.5,
-  breakHold: 2.2,
+  breakHold: 2.7,
 };
 
 // ---------------------------------------------------------------- town
