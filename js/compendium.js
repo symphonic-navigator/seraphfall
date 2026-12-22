@@ -14,7 +14,8 @@ import {
   dustValue, unlockedTier, RUN, GEM_SPEC, JEWEL,
 } from './data.js';
 import { MODIFIERS, modName } from './modifiers.js';
-import { AFFIXES, ELITES } from './elites.js';
+import { AFFIXES, ELITES, eliteLegendaryChance } from './elites.js';
+import { UNIQUE, UNIQUE_DEPTHS, uniqueDrawOn } from './uniques.js';
 import { BRANCHES } from './branches.js';
 import { BREAK } from './breakables.js';
 import { MASSACRE, streakDust } from './massacre.js';
@@ -25,7 +26,7 @@ import { RES_PROCS, RES_NAMES, RES_STRENGTH, resLine } from './resonance.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const pct = (v) => `${Math.round(v * 100)}%`;
+const pct = (v) => `${v < 0.01 ? Math.round(v * 1000) / 10 : Math.round(v * 100)}%`;
 const sec = (v) => `${Math.round(v * 100) / 100} s`;
 const g = glyph;
 const KIND_NAME = { sword: 'sword', axe: 'axe', wand: 'wand', bow: 'bow', crossbow: 'crossbow', tome: 'spellbook', quiver: 'quiver', shield: 'shield' };
@@ -172,7 +173,7 @@ const CHAPTERS = [
       <p><b style="color:${GEMS.emerald.css}">Emerald</b> life steal works like leech: a hit steals its share of the damage, but most of it does not heal at once. It flows into your life at up to ${pct(PLAYER.leech.rate)} of your max life per second; the health bar and the life arc show in light red where your life is heading. Small foes give ${pct(PLAYER.leech.instant)} of it right away. Elites, named foes, guardians and Uber Elites give only ${pct(PLAYER.leech.elite)} of the usual amount, the Archon ${pct(PLAYER.leech.boss)}. At most ${pct(PLAYER.leech.pool)} of your max life can be waiting, and once your life is full, whatever was still waiting is gone: life steal keeps you going through a fight, but a big hit still hurts.</p>
       <h4>Seraphic and legendary gems</h4>
       <p><b>Seraphic</b> (IV) gems come from Corvin Saltgrave's gamble once you reach heaven. On Nightmare and Judgement they also drop deep in the dungeon and <b>awaken</b>: they count as ${DIFFICULTIES.slice(1).map((d) => `tier ${4 + d.awaken} on ${d.name}`).join(', ')}.</p>
-      <p><b>Legendary</b> gems (from Corvin's gamble, and now and then from a slain named elite: ${pct(ELITES.legendary)}, Uber Elites ${pct(ELITES.uber.legendary)}) hold two colours, each at ${pct(LEGENDARY.split)} of a normal gem of that tier: stronger than one gem, weaker than two. They come at a tier set by your depth and grow by <b>refining</b> them for dust with Mother Wenna, up to Seraphic (see Town). They give ${LEGENDARY.dust}x dust when sacrificed.</p>
+      <p><b>Legendary</b> gems (from Corvin's gamble, and now and then from a slain named elite: ${pct(eliteLegendaryChance({}))}, Uber Elites ${pct(eliteLegendaryChance({ uber: true }))}) hold two colours, each at ${pct(LEGENDARY.split)} of a normal gem of that tier: stronger than one gem, weaker than two.${uniqueDrawOn() ? ` Most of them lie with the old ones, the optional bosses of depths ${UNIQUE_DEPTHS.join(', ')}: on every difficulty one or two of the four carry one, and the others drop a normal gem of the best tier. Fell all four, and the last has a ${pct(UNIQUE.legendary.last)} chance of one more.` : ''} They come at a tier set by your depth and grow by <b>refining</b> them for dust with Mother Wenna, up to Seraphic (see Town). They give ${LEGENDARY.dust}x dust when sacrificed.</p>
       <h4>Stacks and fusion</h4>
       <p>Identical gems (same colour or colours, same tier) <b>stack</b> in one bag place; the count shows on the gem. Socketing takes one, sacrificing gives dust for the whole stack. <b>Mother Wenna</b> (Fuse tab) lets ${TOWN.fuseCount} identical gems <b>fuse</b> into one of the next tier for a fixed price: ${TOWN.fuse.slice(1).map((c, i) => `${GEM_NUMERALS[i]}→${GEM_NUMERALS[i + 1]} ${c} dust`).join(', ')}. Fusion is certain, so the step into the top tier costs more than the Grand offering's gamble; on Normal it reaches no higher than Corvin's gifts (one tier above the best gem of your deepest depth); on ${DIFFICULTIES.filter((d) => d.fuseTo).map((d) => `${d.name} up to ${GEM_TIERS[d.fuseTo - 1]}`).join(', on ')} at any depth. Legendary gems fuse too and keep both colours.</p>
       <h4>What your path can use</h4>
@@ -212,7 +213,7 @@ const CHAPTERS = [
     const B = BRANCHES;
     return `<p>${MAX_LEVEL} depths: ${BIOMES.forest.title} (1-2), ${BIOMES.cellar.title} (3-4), ${BIOMES.hell.title} (5-6), ${BIOMES.heaven.title} (7-8, the Archon waits at the bottom). The second depth of every biome is a transition into the next: the Root Hollows beneath the forest break into the old masonry of the cellars, depth 4 already smoulders with hellfire, depth 6 glows with heaven's light. There, some foes already come from the biome ahead.</p>
       ${table([
-        row('Uber Elites', `Every depth has two Uber Elites in gold, almost mini-bosses: named elites with ${ELITES.uber.extraAffixes} affix more than the other elites of the depth, ${ELITES.uber.hpMul}x their life, ${ELITES.uber.dmgMul}x their damage and ${ELITES.uber.bonusItems} extra item on top of the elite loot, and a ${pct(ELITES.uber.legendary)} chance of a legendary gem (named elites ${pct(ELITES.legendary)}). One carries the key to the sealed gate: slay it, take the key, open the gate. The other wears a crown and guards the stairs hall with the crowned guardians: the way on opens only once it falls. Both have to fall anyway, so they stay out of the elite counter and the thoroughness gate.`),
+        row('Uber Elites', `Every depth has two Uber Elites in gold, almost mini-bosses: named elites with ${ELITES.uber.extraAffixes} affix more than the other elites of the depth, ${ELITES.uber.hpMul}x their life, ${ELITES.uber.dmgMul}x their damage and ${ELITES.uber.bonusItems} extra item on top of the elite loot, and a ${pct(eliteLegendaryChance({ uber: true }))} chance of a legendary gem (named elites ${pct(eliteLegendaryChance({}))}). One carries the key to the sealed gate: slay it, take the key, open the gate. The other wears a crown and guards the stairs hall with the crowned guardians: the way on opens only once it falls. Both have to fall anyway, so they stay out of the elite counter and the thoroughness gate.`),
         row('Exit room', 'The stairs down only work once the crowned guardians of the exit room are dead. Until then an iron grate lies over the stairwell.'),
         row('Stairs up', 'From depth 2 on, the stairs you came down by stand in the start room. Walk up them to return to the depth above: it is as you left it, and you arrive at its stairs down.'),
         row('Forgotten depths', 'Go two depths further down and a depth is forgotten: walk back up and it has been rebuilt, with fresh foes and the usual amount of loot, but none of its best (no items above the depth\'s own level, no top rolls, no top-tier gems).'),

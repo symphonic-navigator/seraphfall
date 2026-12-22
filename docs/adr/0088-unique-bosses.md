@@ -30,7 +30,8 @@ meets the same one twice on the way through Normal, Nightmare and Judgement: thr
 6. **Trial multipliers do not touch them.** `DEPTH_TUNE` belongs to the depth's own foes. A boss's life and damage are
    its table values times threat and difficulty, so the Lab and a run show the same fight.
 7. **Loot:** three items rolled one depth deeper, 33 % for a normal gem of the best tier the altar gives, and
-   independently 10 % for a legendary gem (not on a reset depth, never in the Lab).
+   independently 10 % for a legendary gem (not on a reset depth, never in the Lab). *The gems are replaced by
+   [ADR 0090](0090-legendaries-from-unique-bosses.md).*
 8. **Losing gems is a loan.** The Tithe-Taker's gems stay in their sockets and are only marked dark (`G.darkGems`), so no
    crash, death or reload can lose one.
 9. **Models:** twelve generated bodies, rigged with our humanoid rig. Bone heat needs dozens of hand-placed capsules for
