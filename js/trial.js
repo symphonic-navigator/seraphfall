@@ -66,6 +66,12 @@ export const TRIAL = {
   ],
   // the same half way down a depth with a Unique (ADR 0088): half of that depth's drops too (tools/curve/bossgear.mjs)
   bossGems: { 2: { main: [2], off: [2, 1], armor: [2, 1, 0] }, 4: { main: [3], off: [3, 3], armor: [3, 3, 2] }, 6: { main: [3], off: [3, 3], armor: [3, 3, 3] }, 8: { main: [4], off: [4, 4], armor: [4, 4, 4] } },
+  // a reference set taken from a real run instead of the gem model, which came out too strong for depth 4: what Chris wore
+  // half way down it on 2026-12-22 (recorded fights 846-865), less what five gems leaked from the depth 2 good set had
+  // added (one topaz and the amulet's amethyst a tier lower). Hunter on Normal only.
+  bossReal: { 4: { lvl: 3, picks: { might: 2 }, roll: 1.1, il: { amulet: 3 }, gems: {
+    main: [['sapphire', 3]], off: [['emerald', 3], ['emerald', 1]], armor: [['ruby', 3], ['topaz', 3], ['topaz', 2]],
+    ring1: [['amethyst', 3]], ring2: [['amethyst', 3]], amulet: [['amethyst', 1]] } } },
   // the good set: the same pieces, but a player who has worked out the gems (Chris' own pick for depth 2, with a sapphire
   // in the bow, or there is no mana to heal with on a boss without orbs): colours per socket, all of tier `goodTier`
   goodTier: { 2: 2 },
@@ -189,6 +195,11 @@ export function bossSet(path, depth, kind = 'ref') {
   for (let i = 0; i < ch.lvl - 1; i++) ch.picks[order[i % order.length]] = (ch.picks[order[i % order.length]] || 0) + 1;
   for (const k of ['ring1', 'ring2', 'amulet']) ch.gear[k] = { kind: k === 'amulet' ? 'amulet' : 'ring', school: path, il, roll: TRIAL.jewelRoll };
   for (const [k, tiers] of Object.entries(gems)) { const c = ch.gear[k].gems[0]?.c; ch.gear[k].gems = c ? tiers.filter((t) => t > 0).map((t) => ({ c, t })) : []; }
+  const real = kind === 'ref' && path === 'bow' ? TRIAL.bossReal[depth] : null;
+  if (real) {
+    ch.lvl = real.lvl; ch.picks = { ...real.picks };
+    for (const [k, list] of Object.entries(real.gems)) Object.assign(ch.gear[k], { il: real.il[k] ?? il, roll: real.roll, gems: list.map(([c, t]) => ({ c, t })) });
+  }
   if (kind === 'good') for (const [k, cs] of Object.entries(TRIAL.goodGems[depth])) ch.gear[k].gems = cs.map((c) => ({ c, t: TRIAL.goodTier[depth] }));
   ch.from = `${kind === 'good' ? 'Good set' : 'Reference'} for the bosses of depth ${depth}`;
   return ch;

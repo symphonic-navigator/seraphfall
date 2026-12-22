@@ -45,7 +45,7 @@ single hit above 40 % of it, nearly always winnable for an average player. `tool
 the Lab bot, `tools/curve/uniques.mjs` measures. Results for Normal are in `tools/curve/uniques.json`. The bot is a
 yardstick: it knows the gimmicks but has no surprise to get over, so the real numbers come from playing them.
 
-Depth 2 is measured in the reference set (see the play tests), the others still in the older, weaker default set.
+Depths 2 and 4 are measured in their reference sets (see the play tests), 6 and 8 still in the older default set.
 
 | Depth | Boss | Gimmick | Won | Time | Lowest life (median) |
 |---|---|---|---|---|---|
@@ -213,3 +213,29 @@ stays as an open husk, so one sees what is done.
 - Whoever edits main.js keeps: `uniqueToBuild` before `generate`, `placeBuiltUnique` after `tagLevel`, `updateUniques`
   after `updateElites`, `clearUniques` in `disposeLevel`, and `G.run.uniques` in `ascend`.
 - Test: `node tools/regress/uniques.mjs` (parts 1-6).
+
+### Depth 4: a reference set from a real run (2026-12-22)
+
+Chris played his own run down to depth 4, so that its set comes from real gear and not only from the model. The
+calculated set was far too strong, mostly too tough:
+
+| Hunter, half way down depth 4, Normal | Damage/s | Life | Effective life |
+|---|---|---|---|
+| Calculated (three rubies, one life pick, two topazes in the quiver) | 246 | 265 | 380 |
+| Chris, recorded fights 846-865 | up to 198 | 165 | 231-242 |
+| The set now (`TRIAL.bossReal`) | 195 | 165 | 237 |
+
+- Item level and rolls of the model were right (4 and about 1.1). The gems and the level-up picks were not: he plays
+  one ruby and two topazes in the armor, emeralds in the quiver, amethysts in the jewels, and took might twice.
+- Five tier II gems had leaked from the depth 2 good set into his run (fixed in PR #162). For them the set has one topaz
+  and the amulet's amethyst a tier lower than he wore.
+- Bot in the new set, 16 fights each, no boss changed:
+
+| Boss | Average | Time | Novice | Lowest life, novice (median) |
+|---|---|---|---|---|
+| The Bellfounder | 16/16 | 58 s | 15/16 | 50 % |
+| The Tallow Abbot | 16/16 | 53 s | 14/16 | 35 % |
+| The Tithe-Taker | 16/16 | 50 s | 13/16 | 18 % |
+
+- All three sit in the 45-75 s band. Chris' play test decides the rest. The sets of depths 6 and 8 rest on the same
+  assumptions and should get a real run too.
