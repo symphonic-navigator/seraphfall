@@ -37,6 +37,7 @@ node tools/regress/stage.mjs [shot_dir]  # 16:9 stage on five window shapes, int
 node tools/regress/waypoints.mjs [shot_dir]  # waypoint pillars: exit gate, keybearer, up to 3 elites spread out; waking, travel list, depth record (ADR 0084)
 node tools/regress/gem-sheet.mjs [shot_dir]  # every gem description fits its box, all paths, 100-130 % (ADR 0089)
 node tools/regress/shrines.mjs  # omen fountains + healing springs: counts, spread, biome looks, omen chip and blink, springs, depth record (ADR 0085)
+node tools/regress/trap-exposed.mjs  # how long the snare trap exposes elites, Ubers and Uniques; two traps in a row (ADR 0045)
 ```
 
 Playwright comes from `tools/lab` (`pnpm install` there) or a global install (`NODE_PATH=$(npm root -g)`).

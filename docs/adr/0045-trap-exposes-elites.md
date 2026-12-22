@@ -45,3 +45,9 @@ differs by about 1 %. We ship 1.5 s.
 - The trap alone does not close the Hunter's gap to Blade and Mystic against a lone tough elite; that needs
   a bigger lever (power, Fury, Multishot vs single targets) if Chris wants it closed.
 - The balance simulator does not model the bonus; use the Lab.
+
+## Amendment (2026-12-22): two traps in a row
+
+When a foe left one trap and stepped straight into a second one, the first trap still ran the exposed window down and
+cleared it, so the second bite exposed the foe for about half its hold. Now only the trap that bit last
+(`e.exposedBy`) owns the window. Test: `tools/regress/trap-exposed.mjs`.
