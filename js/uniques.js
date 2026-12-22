@@ -51,11 +51,11 @@ export const UNIQUE_DEPTHS = [2, 4, 6, 8];
 // Every other number belongs to the boss's own moves. All of them are Lab knobs (tuning.js, group "Uniques").
 export const UNIQUES = {
   sexton: { depth: 2, name: 'Old Mattock, the Sexton', epithet: 'Gravedigger of both sides', quote: 'Another one for the garden!', height: 2.5, r: 0.7, look: [0x5a4a34, 0x8a8a94, 0xffb040],
-    hp: 2100, dmg: 17, speed: 2.7, lanternHp: 0.09, blindFor: 11, blindTaken: 1.35, blindDealt: 1.15, burst: 1.5, tell: 0.8, dead: 2, cap: 6, ring: 6.5 },
+    hp: 2100, dmg: 20, speed: 2.7, lanternHp: 0.09, blindFor: 8, blindTaken: 1.35, blindDealt: 1.15, burst: 1.5, tell: 0.8, dead: 2, cap: 6, ring: 6.5 },
   rootwife: { depth: 2, name: 'The Rootwife', epithet: 'Mother of the Hollow', quote: 'Stay. Everyone stays.', height: 3.0, r: 0.85, look: [0x4a3626, 0xa8a8a0, 0xff9a2a],
-    hp: 2050, dmg: 38, speed: 3.3, heartHp: 0.2, lash: 1.1, hold: 0.8, wireHold: 1, pods: 2, cap: 6 },
+    hp: 1850, dmg: 33, speed: 3.3, heartHp: 0.2, lash: 1.1, hold: 0.8, wireHold: 1, pods: 2, cap: 6 },
   moth: { depth: 2, name: 'The Moth Bride', epithet: 'Left at the altar', quote: 'You came. You came after all.', height: 2.5, r: 0.6, look: [0xe8e0d4, 0x3a3030, 0xffd890],
-    hp: 1250, dmg: 29, speed: 3.6, candles: 5, light: 4, darkTaken: 0.25, dive: 1.25, dives: [1, 2], lead: 0.3, dust: 0.55, moths: [3, 5], snuff: 2, darkHeal: 0.012 },
+    hp: 1100, dmg: 29, speed: 3.6, candles: 5, light: 4, darkTaken: 0.25, dive: 1.25, dives: [1, 2], lead: 0.3, dust: 0.55, moths: [3, 5], snuff: 2, darkHeal: 0.012 },
   bell: { depth: 4, name: 'The Bellfounder', epithet: 'Who rang for them', quote: 'Listen! They’re answering!', height: 2.7, r: 0.95, look: [0x4a4448, 0xa07868, 0xff6a1a],
     hp: 5510, dmg: 18, speed: 2.1, heatFor: 24, cool: 4.5, coolTaken: 1.8, ringDmg: 1.1, ringSpeed: 6.2, gap: 1.25, hammer: 1.4 },
   abbot: { depth: 4, name: 'The Tallow Abbot', epithet: 'Keeper of the vigil', quote: 'Burn with me. It’s warm.', height: 2.9, r: 1.0, look: [0x4a3020, 0xf0d8a0, 0xffb030],
@@ -177,14 +177,15 @@ function engage(e) {
   sfx('bossRoar'); setTrack('boss');
   flashRing(e.pos.x, e.pos.z, 4, EMBER, 0.6);
 }
-// gives up: back home, healing; at full life the fight is as it was before
+// gives up: back home, healing. What the hero had won so far (hearts, halves, her phase) stays won, as the life does;
+// only at full life does the fight start over
 function disengage(e) {
   e.active = false; e.S.awayT = 0; e.invuln = false; e.ghost = false; e.lift = 0; e.state = 'chase'; e.takeMul = 1;
   if (e.telegraph) { e.telegraph.dead = true; e.telegraph = null; }
   if (e.S.prevTrack) setTrack(e.S.prevTrack);
   toast(`${e.name} lets you go`, 'warn');
   endFight(e);
-  e.S = fresh(e); BOSSES[e.unique].setup?.(e, e.S);
+  const old = e.S; e.S = fresh(); e.S.carried = true; BOSSES[e.unique].setup?.(e, e.S, old);
 }
 // everything the fight brought goes; the hero gets back what it took
 function endFight(e) {
@@ -255,6 +256,7 @@ function idle(e, dt, p) {
   const d = dist(p.pos, e.pos), dh = dist(e.pos, e.home);
   if (dh > 0.6) step(e, e.home.x, e.home.z, e.speed, dt);
   if (e.hp < e.maxHp) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * UNIQUE.heal * dt);
+  if (e.S.carried && e.hp >= e.maxHp) { endFight(e); e.S = fresh(); BOSSES[e.unique].setup?.(e, e.S); }
   if (!p.dead && d < UNIQUE.wake && lineClear(e.pos.x, e.pos.z, p.pos.x, p.pos.z)) e.active = true;
 }
 function place(e, dt) {
@@ -516,30 +518,31 @@ const BOSSES = {
 
   rootwife: {
     ownPhase: true,
-    setup(e, S) {
-      e.lift = 2.4; e.flip = true; e.invuln = e.ghost = true;
-      const at = around(e, 3, half(e) * 0.66, rand(0, 2)); S.spots = at;
+    setup(e, S, old) {
+      S.phase = old?.phase || 1; S.burst = old?.burst || [false, false, false];
+      const up = S.phase === 1; e.lift = up ? 2.4 : 0; e.flip = up; e.invuln = e.ghost = up;
+      const at = old?.spots || around(e, 3, half(e) * 0.66, rand(0, 2)); S.spots = at;
       for (let i = 0; i < 3; i++) {
         const a = at[i], b = at[(i + 1) % 3], len = Math.hypot(b.x - a.x, b.z - a.z), m = lineMesh(len, 0.16, 0x9aff7a, 0.4);
         const h = { k: 'wire', e, shape: 'line', x: a.x, z: a.z, angle: ang(b.x - a.x, b.z - a.z), len, width: 0.3, t: 0, arm: 1, hold: UNIQUES.rootwife.wireHold, mesh: m };
         m.rotation.y = h.angle; m.position.x = (a.x + b.x) / 2; m.position.z = (a.z + b.z) / 2; S.wires = [...(S.wires || []), h];
       }
       S.idleHang = true;
-      S.asleep = at.map((s) => meshes(e, PROPS.heart(), s.x, s.z)); // dark until she wakes
+      S.asleep = at.map((s, i) => meshes(e, PROPS.heart(S.burst[i]), s.x, s.z)); // dark until she wakes; burst ones stay husks
     },
     tick(e, S, dt) {
       const U = UNIQUES.rootwife;
       if (!S.armed) {
         S.armed = true;
-        for (const m of S.asleep) unmesh(e, m);
+        S.asleep.forEach((m, i) => { if (!S.burst[i]) unmesh(e, m); });
         for (const h of S.wires) { G.levelGroup.add(h.mesh); HZ.push(h); }
-        S.hearts = S.spots.map((s, i) => prop(e, { name: `Sap-heart ${i + 1}`, mesh: PROPS.heart(), x: s.x, z: s.z, r: 0.6, hp: U.heartHp, barY: 2.1, colors: [0xff8a1a, 0xffc060], onBreak: () => {
-          meshes(e, PROPS.heart(true), s.x, s.z); // an open, cold husk stays
+        S.hearts = S.spots.map((s, i) => !S.burst[i] && prop(e, { name: `Sap-heart ${i + 1}`, mesh: PROPS.heart(), x: s.x, z: s.z, r: 0.6, hp: U.heartHp, barY: 2.1, colors: [0xff8a1a, 0xffc060], onBreak: () => {
+          S.burst[i] = true; meshes(e, PROPS.heart(true), s.x, s.z); // an open, cold husk stays
           const left = S.props.filter((q) => !q.dead && q.name.startsWith('Sap')).length;
           e.hp = Math.max(1, e.hp - e.maxHp * 0.12); e.flash = 0.2; sfx('scream'); shake?.(0.3); say(e, left ? `${left} hearts left` : 'She falls!'); S.sink = left * 0.8;
           if (!left) { toPhase2(e, S); e.lift = 1.2; e.invuln = e.ghost = true; }
-        } }));
-        S.sink = 2.4;
+        } })).filter(Boolean);
+        S.sink = S.hearts.length * 0.8;
       }
       if (S.phase === 1) { e.lift += (S.sink - e.lift) * Math.min(1, dt * 3); S.hint = 'She cannot be hurt up there: burst the three glowing sap-hearts. Green roots hold you'; }
       else S.hint = 'She crawls after you. Keep moving, her roots follow';
@@ -733,9 +736,10 @@ const BOSSES = {
   // ---------------------------------------------------------------- depth 6
   concord: {
     float: true, ownPhase: true,
-    setup(e, S) { S.light = S.dark = 1; S.side = 'light'; S.turnT = UNIQUES.concord.turn; e.onDamage = (dmg) => { const k = S.side; S[k] = Math.max(0, S[k] - dmg / (e.maxHp / 2)); e.hp = (S.light + S.dark) * e.maxHp / 2; }; },
+    setup(e, S, old) { S.light = old?.light ?? 1; S.dark = old?.dark ?? 1; S.side = 'light'; S.turnT = UNIQUES.concord.turn; e.onDamage = (dmg) => { const k = S.side; S[k] = Math.max(0, S[k] - dmg / (e.maxHp / 2)); e.hp = (S.light + S.dark) * e.maxHp / 2; }; },
     tick(e, S, dt, p) {
       const U = UNIQUES.concord, other = S.side === 'light' ? 'dark' : 'light';
+      if (S.carried) { S.carried = false; const g = Math.max(0, e.hp / (e.maxHp / 2) - S.light - S.dark) / 2; S.light = Math.min(1, S.light + g); S.dark = Math.min(1, S.dark + g); e.hp = (S.light + S.dark) * e.maxHp / 2; } // what she healed at home goes to both halves
       S.turnT -= dt;
       if (S.light > 0 && S.dark > 0) { S.mendT = 0; if (S.turnT <= 0 && e.state === 'chase') { S.side = other; S.turnT = U.turn; say(e, S.side === 'light' ? 'Heaven faces you' : 'Hell faces you', S.side === 'light' ? '#fff0b0' : '#ff6a5a'); sfx('ghostGlide'); } }
       else {

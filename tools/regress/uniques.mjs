@@ -80,6 +80,24 @@ async function run() {
   const after = await hunters();
   check(during === 0 && after > 0, `no hunting pack joins a boss fight (${during}), they come again afterwards (${after})`);
   check(await page.evaluate(() => !window.__G.enemies.some((e) => (e.unique || e.prop) && !e.dead)), 'and it can be taken away');
+  // leaving the lair: hearts, halves and phase stay as they were, until she has healed up at home
+  const left = await page.evaluate(async () => {
+    const U = await import('./js/uniques.js'), G = window.__G, p = G.player, home = { x: p.pos.x, z: p.pos.z }, out = {};
+    const step = (e, sec) => { for (let t = 0; t < sec; t += 0.05) U.stepUnique(e, 0.05); };
+    const boss = () => G.enemies.find((e) => e.unique && !e.dead);
+    const hearts = (e) => e.S.props.filter((q) => !q.dead && /^Sap/.test(q.name)).length;
+    const burst = (e) => { const q = e.S.props.find((x) => !x.dead && /^Sap/.test(x.name)); q.hp = 0; q.dead = true; q.onDeath(); q.onDeath = null; };
+    const leave = (e) => { p.pos.x = home.x + 500; step(e, 4.5); const gone = !e.active; p.pos.x = home.x; return gone; };
+    window.__dbg.unique('rootwife'); let e = boss(); e.active = true; step(e, 0.2);
+    burst(e); out.gone = leave(e); e.active = true; step(e, 0.2); out.one = [e.S.phase, hearts(e), e.invuln];
+    burst(e); burst(e); step(e, 4); e.hp = e.maxHp * 0.3; leave(e); out.home = [e.S.phase, e.lift, e.invuln]; e.active = true; step(e, 0.2); out.two = [e.S.phase, hearts(e), e.invuln, +(e.hp / e.maxHp).toFixed(2)];
+    leave(e); p.pos.x = home.x + 500; step(e, 25); out.healed = [e.S.phase, e.hp === e.maxHp, e.invuln]; p.pos.x = home.x; e.active = true; step(e, 0.2); out.anew = [e.S.phase, hearts(e)];
+    window.__dbg.unique('concord'); e = boss(); e.active = true; step(e, 0.2); e.S.light = 0.4; e.S.dark = 0.9; e.hp = 0.65 * e.maxHp; leave(e); e.active = true; step(e, 0.1); out.halves = [+e.S.light.toFixed(2), +e.S.dark.toFixed(2), +(e.hp / e.maxHp).toFixed(2)];
+    window.__dbg.unique(); return out;
+  });
+  check(left.gone && left.one.join() === '1,2,true' && left.home.join() === '2,0,false' && left.two.slice(0, 3).join() === '2,0,false' && left.two[3] < 0.4, `leaving her lair keeps the Rootwife's burst hearts and phase (${JSON.stringify(left)})`);
+  check(left.healed.join() === '1,true,true' && left.anew.join() === '1,3', 'healed up at home, she starts over');
+  check(left.halves[0] < 0.5 && left.halves[1] > 0.85 && left.halves[1] < 1 && left.halves[2] < 0.75, "and Sister Concord's halves stay hurt");
   await page.keyboard.press('F7'); await page.waitForTimeout(400);
   // depth 2 with the Sexton
   await page.evaluate(() => window.__dbg.down()); await inPlay(page, 2);

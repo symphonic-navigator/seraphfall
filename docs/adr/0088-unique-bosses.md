@@ -49,9 +49,9 @@ Depth 2 is measured in the reference set (see the play tests), the others still 
 
 | Depth | Boss | Gimmick | Won | Time | Lowest life (median) |
 |---|---|---|---|---|---|
-| 2 | Old Mattock, the Sexton | digs after you by lantern light; shoot the lantern and he is blind | 24/24 | 27 s | 64 % |
-| 2 | The Rootwife | hangs out of reach until three sap-hearts burst, then crawls | 23/24 | 39 s | 55 % |
-| 2 | The Moth Bride | can only be hurt in candlelight, and snuffs the candles | 24/24 | 35 s | 41 % |
+| 2 | Old Mattock, the Sexton | digs after you by lantern light; shoot the lantern and he is blind | 24/24 | 28 s | 61 % |
+| 2 | The Rootwife | hangs out of reach until three sap-hearts burst, then crawls | 24/24 | 37 s | 57 % |
+| 2 | The Moth Bride | can only be hurt in candlelight, and snuffs the candles | 23/24 | 29 s | 55 % |
 | 4 | The Bellfounder | rings shockwaves with one gap, faster the hotter he gets; quench him in the basin | 24/24 | 62 s | 34 % |
 | 4 | The Tallow Abbot | his wax slows and burns; shoot out the wick to stop the fire | 24/24 | 56 s | 28 % |
 | 4 | The Tithe-Taker | takes a socketed gem per hit; free the chained debtors to win it back | 24/24 | 56 s | 40 % |
@@ -126,6 +126,18 @@ better gear than the difficulty accounts for (without it the Sexton lasted 7 s i
     close to his life plus what he heals. The set now holds: a find put on goes to the bag (`hold` in `js/refset.js`).
   - The factors of Nightmare and Judgement at depth 2 fall by as much ([5.5, 1.95] to [4.2, 1.52], [6.8, 2.1] to
     [5.2, 1.64]), so those tiers stay about where they were: the bot wins 44 of 48 and 44 of 48.
+- Seventh step (Chris agreed: "step by step"). His fights after the sixth, full set, no omens:
+
+  | Boss | Won | Time | Lowest life of 165 | Change |
+  |---|---|---|---|---|
+  | Old Mattock | 1 of 1 | 46 s | 122 | hit 17 to 20, blind 11 to 8 s |
+  | The Rootwife | 1 of 3, by the bug below | 67 s, 59 s (lost), 114 s | 62 | life 2050 to 1850, hit 38 to 33 |
+  | The Moth Bride | 1 of 1 | 86 s | 59 | life 1250 to 1100 |
+
+  - None of Old Mattock's 13 blind sweeps hit; he is dangerous when he digs, so he is blind for less time.
+  - Bug: after 4 s outside the lair a boss gives up, and the fight started over while her life stayed low. The Rootwife
+    hung up three new hearts, each worth 12 % of her life, and died without a second phase. Now hearts, halves (Sister
+    Concord) and phase stay as the hero left them; only when the boss has healed to full life at home does it start over.
 - A good player with good gear is two to three times as fast as the bot, so bot times are an upper bound.
 
 ### Sap-hearts
