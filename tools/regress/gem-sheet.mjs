@@ -84,7 +84,7 @@ try {
         if (document.querySelector('#inv .focus')?.dataset.key !== 'gem:ruby+sapphire:4') { click('#gemGrid [data-key="gempair:ruby+sapphire"]'); click('#gemGrid [data-key="gem:ruby+sapphire:4"]'); }
         return { text: document.querySelector('#detail').innerText.replace(/\s+/g, ' '), icons: document.querySelectorAll('#detail .gsi .gi').length, stars: document.querySelectorAll('#detail .star').length };
       });
-      if (path === 'bow') check(s.icons === 5 && s.stars === 1 && /weapon damage/.test(s.text) && /-0\.\d\d s skill cooldowns per kill/.test(s.text) && /mana on hit \(no use\)/.test(s.text)
+      if (path === 'bow') check(s.icons === 5 && s.stars === 1 && /weapon damage/.test(s.text) && /-0\.\d\d s skill cooldowns per kill/.test(s.text) && /mana on hit/.test(s.text) && !/no use/.test(s.text)
         && (resonant ? /empty socket: all gain/.test(s.text) && !/opens at/.test(s.text) : (s.text.match(/opens at Resonance 3\/3/g) || []).length === 2), `Ruby-Sapphire reads right: ${s.text}`);
       if (shots) await page.screenshot({ path: `${shots}/${path}-${resonant ? 'res' : 'nores'}.png` });
     }

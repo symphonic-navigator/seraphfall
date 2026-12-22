@@ -149,8 +149,8 @@ export function compareItem(it) {
       return { gain: Math.max(0, rel(it.power, worth(ref))), ref: ref && ref.school === p.path ? ref : null };
     }
     case 'gem': {
-      // the best socket for it, counting only what the path can use there (gemValue): a mana gem never
-      // upgrades a Hunter, a weapon-damage gem never the Mystic's wand, and a dead gem in a socket counts as empty
+      // the best socket for it, counting only what the path can use there (gemValue): a weapon-damage
+      // gem never upgrades the Mystic's wand, and a dead gem in a socket counts as empty
       let best = none;
       for (const s of sockets()) {
         const k = sockKind(s.k), g = e[s.k].gems[s.i];
@@ -167,8 +167,8 @@ export const upgradeGain = (it) => compareItem(it).gain;
 // In the bag only the single best gear upgrade per slot type counts (two armour upgrades 16 and 17: only 17 is
 // marked). Ties go to the item that came first. Gems are the exception: every gem stays marked as long as some
 // socket is empty or holds a weaker gem, only sockets full of stronger (or equal) gems end it. Only what the
-// path can use counts (gemValue): a Hunter's sapphire is never an upgrade, a sapphire in a Hunter's socket is
-// as good as an empty socket.
+// path can use counts (gemValue): a ruby is never an upgrade for the Mystic's wand, and a wand holding one is as
+// good as an empty socket.
 // Ground labels and pickups still use isUpgrade.
 const upgradeGroup = (it) => (WEAPONS[it.kind] ? WEAPONS[it.kind].slot : it.kind);
 // Several pieces for an empty slot all gain Infinity: then the stronger one is the better one (else Upgrade all put

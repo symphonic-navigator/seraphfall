@@ -1,6 +1,6 @@
 # 0019: Gem stacks, gem fusion and gems a path can't use
 
-- Status: accepted (Chris, 2026-12-19, voice call)
+- Status: accepted (Chris, 2026-12-19, voice call); the sapphire part of decision 3 is superseded by ADR 0094
 - Context: gems flood the bag and force town trips; three Chipped Rubies are worth little apart. The "every gem is
   an upgrade" rule (PR #45) also marked gems a path never profits from, e.g. Sapphires (mana) on a Hunter.
 
