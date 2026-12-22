@@ -408,7 +408,7 @@ export function renderInventory() {
     const fk = /^gem(?:row|pair)?:([^:]+)/.exec(S.focus)?.[1];
     if (fk) {
       S.page = pageOf(fk);
-      // walking across an empty pair leaves the strip on the pair whose gems it shows, so they can be reached on foot (ADR 0090)
+      // walking across an empty pair leaves the strip on the pair whose gems it shows, so they can be reached on foot (ADR 0091)
       if (isLegendaryKind(fk) && (!S.focus.startsWith('gempair:') || pairTiers(fk).length || !pairTiers(pairNow()).length)) S.pair = fk;
     }
     if (S.page === 'legendary') renderPyramid(ups); else renderPouch(ups);
@@ -502,7 +502,7 @@ function renderPouch(ups) {
 // The Legendary page (ADR 0050, Chris' pick "pyramid"): a triangle of colour x colour, one field per pairing
 // (4 + 3 + 2 + 1 = 10) with its count and top tier; beside it (ADR 0089) a strip with the tiers III-VI of the selected pair.
 // Moving onto a field with gems selects that pair (an empty one only by A or a click), A sockets its gem at once when
-// there is only one tier, else enters the strip (ADR 0090); Y on a field locks the whole pair, on a tier cell just that cell.
+// there is only one tier, else enters the strip (ADR 0091); Y on a field locks the whole pair, on a tier cell just that cell.
 function renderPyramid(ups) {
   const cols = pouchRows('normal'), tiers = pouchTiers('legendary'), top = pageTopTier('legendary'), sel = pairNow();
   const lockI = '<i class="lockb" title="Locked: never sacrificed or dropped">🔒</i>';
@@ -776,7 +776,7 @@ function moveFocus(dx, dy) {
   if (best) {
     const from = S.focus, to = best.dataset.key, leg = (k) => k.startsWith('gem:') && isLegendaryKind(k.split(':')[1]);
     S.focus = to;
-    // between pyramid and strip (ADR 0090): in onto the pair's strongest gem, out onto the pair the gems belong to
+    // between pyramid and strip (ADR 0091): in onto the pair's strongest gem, out onto the pair the gems belong to
     if (from.startsWith('gempair:') && leg(to)) S.focus = stripKey(to.split(':')[1]);
     else if (leg(from) && to.startsWith('gempair:')) S.focus = `gempair:${from.split(':')[1]}`;
     const bagCells = [...document.querySelectorAll('#bagGrid .cell')];
@@ -885,7 +885,7 @@ function confirmAction() {
   }
   if (f.kind === 'bag' && f.item) useBagItem(f.item);
   else if (f.kind === 'gemrow' && f.pair) {
-    // A on a pyramid field: one tier owned = socket it right away, else into the tier strip (ADR 0090)
+    // A on a pyramid field: one tier owned = socket it right away, else into the tier strip (ADR 0091)
     const ts = pairTiers(f.gk);
     if (ts.length === 1) useBagItem(stackAt(f.gk, ts[0]), S.focus);
     else { S.focus = stripKey(f.gk); sfx('menu'); renderInventory(); }

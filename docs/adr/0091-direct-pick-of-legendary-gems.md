@@ -1,4 +1,4 @@
-# ADR 0090: Direct pick of legendary gems
+# ADR 0091: Direct pick of legendary gems
 
 - Status: accepted
 - Date: 2026-12-22

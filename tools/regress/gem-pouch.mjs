@@ -96,7 +96,7 @@ try {
   py = await pyr();
   check(py.strip.includes('gem:ruby+sapphire:3') && py.owned.includes('gem:ruby+sapphire:3'), `selecting the field shows its tiers (${py.owned.join(',')})`);
   await page.screenshot({ path: process.env.SHOT || '/tmp/pyramid.png' });
-  // direct pick (ADR 0090)
+  // direct pick (ADR 0091)
   const click = async (k) => { await page.evaluate((k) => document.querySelector(`#gemGrid [data-key="${k}"]`).click(), k); await page.waitForTimeout(150); };
   const st = () => page.evaluate(() => ({ focus: document.querySelector('#inv .focus')?.dataset.key, targets: document.querySelectorAll('#inv .sock.target').length, legs: window.__G.player.bag.filter((it) => it.gem2).reduce((a, it) => a + (it.n || 1), 0), hint: document.querySelector('#invHints').textContent }));
   await setup(0, [['ruby', 'emerald', 3]]);
