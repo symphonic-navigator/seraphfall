@@ -1,11 +1,11 @@
-// Death recap: remembers the last hits the player took (who, with what, how much) and explains the death
-// on the "You have fallen" screen. Presentation only: nothing here changes damage or balance.
+// Death recap: remembers the last hits the player took (who, with what, how much) for the post mortem
+// on the "You have fallen" screen (postmortem.js, ADR 0092). Presentation only: nothing here changes damage or balance.
 import { G } from './state.js';
 
 export const RECAP = { keep: 24, window: 6, rows: 6 };
 
 const log = [];
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // A source of harm, as the recap names it: `who` hit you, `what` it used. `kind` adds the base creature
 // for named elites (e.g. "Grimtooth" the Skeleton), `tags` lists elite affixes.
@@ -27,7 +27,7 @@ const ATTACK = { swarmer: 'Bite', warrior: 'Strike', caster: 'Bolt', brute: 'Gro
 export const attackName = (e) => ATTACK[e?.type] || 'Attack';
 
 export function noteHurt(dmg, hpAfter, maxHp, src) {
-  log.push({ t: G.time, dmg, hp: Math.max(0, hpAfter), max: maxHp, src: src || { who: 'Unknown', what: 'Hit' } });
+  log.push({ t: G.time, dmg, hp: Math.max(0, Math.round(hpAfter)), hpBefore: Math.round(hpAfter + dmg), max: maxHp, over: Math.max(0, -hpAfter), src: src || { who: 'Unknown', what: 'Hit' } });
   if (log.length > RECAP.keep) log.shift();
 }
 export function clearRecap() { log.length = 0; }
@@ -43,23 +43,23 @@ export function deathRecap() {
   const top = [...by.entries()].sort((a, b) => b[1] - a[1])[0];
   const startHp = Math.min(hits[0].max, hits[0].hp + hits[0].dmg);
   const span = Math.max(0.1, last.t - hits[0].t);
-  return { killer: last, hits, total, top, startHp, span };
+  const hardest = hits.reduce((a, h) => (h.dmg > a.dmg ? h : a), last);
+  return { killer: last, hits, total, top, startHp, span, hardest };
 }
 
-const fmtSrc = (s) => {
+export const fmtSrc = (s) => {
   const extra = [s.kind, ...(s.tags || []).map((k) => k[0].toUpperCase() + k.slice(1))].filter(Boolean);
   return `<b class="${s.boss ? 'rc-boss' : s.elite ? 'rc-elite' : ''}">${esc(s.who)}</b>${extra.length ? ` <small>(${esc(extra.join(', '))})</small>` : ''}`;
 };
 
-export function renderRecap(id) {
-  const el = document.getElementById(id);
-  if (!el) return;
+// the last hits as a list with a small life bar each (the post mortem's last point, postmortem.js)
+export function renderHits() {
   const r = deathRecap();
-  if (!r) { el.innerHTML = ''; return; }
+  if (!r) return '';
   const k = r.killer;
   const rows = r.hits.slice(-RECAP.rows).reverse().map((h) => {
     const ago = k.t - h.t;
-    const before = Math.min(h.max, h.hp + h.dmg);
+    const before = Math.min(h.max, h.hpBefore);
     return `<div class="rc-row"><span class="rc-ago">${ago < 0.05 ? 'final' : `-${ago.toFixed(1)}s`}</span>
       <span class="rc-src">${fmtSrc(h.src)} <i>${esc(h.src.what)}</i></span>
       <span class="rc-dmg">-${h.dmg}</span>
@@ -67,11 +67,8 @@ export function renderRecap(id) {
   }).join('');
   const more = r.hits.length > RECAP.rows ? `<div class="rc-more">and ${r.hits.length - RECAP.rows} earlier hits</div>` : '';
   const pct = Math.round(r.total / (k.max || 1) * 100);
-  const sum = r.hits.length === 1 ? `One blow, ${pct}% of your life, with ${r.startHp} life left before it.`
-    : `${r.total} damage in the last ${r.span.toFixed(1)} s (${pct}% of your life) from ${r.hits.length} hits.${r.top && r.top[0] !== k.src.who ? ` Most of it from <b>${esc(r.top[0])}</b> (${r.top[1]}).` : ''}`;
-  el.innerHTML = `<div class="rc-head">Slain by ${fmtSrc(k.src)}, <i>${esc(k.src.what)}</i> for <b class="rc-num">${k.dmg}</b></div>
-    <div class="rc-sum">${sum}</div>
-    <div class="rc-list">${rows}${more}</div>`;
+  const sum = r.hits.length === 1 ? `One blow for ${pct}% of your life.` : `The last ${r.span.toFixed(1)} s: ${r.hits.length} hits, ${r.total} damage (${pct}% of your life).`;
+  return `<div class="rc-sum">${sum}</div><div class="rc-list">${rows}${more}</div>`;
 }
 
 if (typeof window !== 'undefined') window.__recap = { log, deathRecap };

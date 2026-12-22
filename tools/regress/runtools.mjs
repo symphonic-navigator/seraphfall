@@ -116,6 +116,7 @@ try {
   // a death on depth 2 keeps the values
   await page.evaluate(() => { const p = window.__G.player; p.hp = 0; p.dead = true; p.deadT = 1.7; });
   await page.waitForFunction(() => window.__G.mode === 'dead', null, { timeout: 30000 });
+  await page.waitForFunction(() => !window.__pm.revealing(), null, { timeout: 60000 }); // the post mortem is through
   await page.keyboard.press('Enter');
   await inPlay(page, 2); await calm(page);
   check(await page.evaluate(() => window.__G.run.deaths === 1 && window.__tools.value('eh') === 3 && window.__G.run.cheat === true), 'a death keeps the values and the cheat mark');

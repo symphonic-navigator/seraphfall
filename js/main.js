@@ -1,5 +1,6 @@
 // Seraphfall — main loop, level flow, camera, lighting and screen state machine.
-import { renderRecap, clearRecap } from './recap.js';
+import { clearRecap } from './recap.js';
+import { renderPostMortem, clearPostMortem, tickPostMortem, revealing, skipReveal } from './postmortem.js';
 import * as THREE from 'three';
 import { G } from './state.js';
 import { openCompendium, handleCompendiumInput, initCompendium } from './compendium.js';
@@ -63,6 +64,7 @@ import {
   openInventory, handleInventoryInput, show, classSel, renderClassSel, pathOpen, heroOpen, pauseSel, renderPause, renderRunStats,
   renderInventory, setInventoryRenderer, glyph, quickUpgrade,
 } from './ui.js';
+import { upgradeCount, gemUpgradeCount } from './inventory.js';
 import { updateBigmap, toggleBigmap, BIGMAP, MAP_PREFS, setMapOpacity } from './bigmap.js';
 import { stageW, stageH, VIEW, UI_PREFS, stepUiScale } from './view.js';
 import { placeWaypoints, buildWaypoints, updateWaypoints, hideWaypoints } from './waypoints.js';
@@ -107,7 +109,7 @@ function init() {
   addEventListener('pointerdown', () => unlockAudio());
   addEventListener('keydown', () => unlockAudio());
   document.querySelectorAll('.hero').forEach((el) => el.addEventListener('click', () => { if (G.mode !== 'class') return; if (!heroOpen(el.dataset.hero)) { sfx('menu'); return; } const h = HERO_ORDER.indexOf(el.dataset.hero); if (classSel.h === h) startRun(classSel.path, classSel.hero); else { classSel.h = h; renderClassSel(); sfx('menu'); } }));
-  $('dead').addEventListener('click', () => { if (G.mode === 'dead') deadConfirm(); });
+  $('dead').addEventListener('click', () => { if (G.mode === 'dead') deadPress(); });
   $('hcSel').addEventListener('click', () => { if (G.mode === 'class') toggleHardcore(); });
   $('winChoices').addEventListener('click', (ev) => { const o = ev.target.closest('.opt'); if (G.mode === 'win' && o) { winSel.i = +o.dataset.i; winConfirm(); } });
   $('diffSel').addEventListener('click', () => { if (G.mode === 'class') cycleDiff(1); });
@@ -249,12 +251,16 @@ let riseDepth = 0;
 function showDeath() {
   riseDepth = onHeroDeath();
   if (riseDepth) G.run.deaths = (G.run.deaths || 0) + 1; // the run stats below count this one
-  G.mode = 'dead'; renderRecap('deadRecap'); renderRunStats('deadStats'); show('dead'); $('hud').classList.remove('show');
+  G.mode = 'dead'; renderRunStats('deadStats', !!riseDepth); show('dead'); $('hud').classList.remove('show');
   $('deadTitle').textContent = riseDepth ? 'You have fallen' : G.run?.hardcore ? 'Your legend ends here' : 'You have fallen';
-  $('deadHint').innerHTML = riseDepth
+  const hint = riseDepth
     ? `Press ${glyph('confirm')} to rise again at the start of depth ${riseDepth} · ${glyph('back')} title<div class="muted small">Everything won on this depth since you arrived is lost: loot, experience and dust.</div>`
     : `Press ${glyph('confirm')} to begin a new descent · ${glyph('back')} title${G.run?.hardcore ? '<div class="muted small">Hardcore: this run is over.</div>' : ''}`;
+  // the facts come one by one; the first press shows them all, only the next one rises
+  $('deadHint').innerHTML = `Press ${glyph('confirm')} to show everything · ${glyph('back')} title`;
+  renderPostMortem('deadPm', 'deadHits', { upgrades: upgradeCount(), gemUpgrades: gemUpgradeCount() }, () => { $('deadHint').innerHTML = hint; });
 }
+function deadPress() { if (revealing()) skipReveal(); else deadConfirm(); }
 function deadConfirm() {
   if (!riseDepth) { goClassSelect(); return; }
   const n = SAVE.slot;
@@ -304,7 +310,7 @@ function ascend() {
   disposeZone(G.townStash); disposeZone(G.dungeonStash);
   if (G.zone === 'town') { disposeLevel(); G.levelGroup = null; G.built = null; }
   G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
-  clearRecap(); resetMassacre(); G.run = { uberFree: true, kills: 0, startTime: performance.now(), dust: G.run.dust ?? 0, hardcore: !!G.run.hardcore, ...(G.run.uniques ? { uniques: G.run.uniques } : {}) }; // which Uniques this hero has met: the next tier draws others
+  clearRecap(); clearPostMortem(); resetMassacre(); G.run = { uberFree: true, kills: 0, startTime: performance.now(), dust: G.run.dust ?? 0, hardcore: !!G.run.hardcore, ...(G.run.uniques ? { uniques: G.run.uniques } : {}) }; // which Uniques this hero has met: the next tier draws others
   G.deepest = 1; G.fountainUsed = new Set(); G.depths = {};
   $('hud').classList.add('show'); updateRunBadge();
   loadLevel(1);
@@ -322,7 +328,7 @@ function beginTrial(t) {
   scene.add(p.model.group);
   applyKit(p, t.ch);
   G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
-  clearRecap(); resetMassacre(); G.run = { uberFree: true, kills: 0, startTime: performance.now(), dust: 0 };
+  clearRecap(); clearPostMortem(); resetMassacre(); G.run = { uberFree: true, kills: 0, startTime: performance.now(), dust: 0 };
   G.deepest = t.depth; G.fountainUsed = new Set(); G.depths = {};
   heroHud(p);
   loadLevel(t.depth, t.seed);
@@ -341,7 +347,7 @@ function startRun(path, hero = null) {
   disposeZone(G.townStash); disposeZone(G.dungeonStash);
   if (G.zone === 'town') { disposeLevel(); G.levelGroup = null; G.built = null; }
   G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
-  clearRecap(); resetMassacre(); G.run = { uberFree: true, kills: 0, startTime: performance.now(), dust: 0, hardcore: hcPick };
+  clearRecap(); clearPostMortem(); resetMassacre(); G.run = { uberFree: true, kills: 0, startTime: performance.now(), dust: 0, hardcore: hcPick };
   G.deepest = 1; G.fountainUsed = new Set(); G.depths = {};
   heroHud(p); updateRunBadge();
   loadLevel(1);
@@ -373,7 +379,7 @@ function resumeRun(slot, opts = {}) {
     restorePlayer(p, s.player);
     scene.add(p.model.group);
     G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
-    clearRecap(); resetMassacre(); G.run = { kills: 0, startTime: performance.now(), dust: 0, tune: s.run?.tune };
+    clearRecap(); clearPostMortem(); resetMassacre(); G.run = { kills: 0, startTime: performance.now(), dust: 0, tune: s.run?.tune };
     G.deepest = s.deepest || s.level; G.fountainUsed = new Set(s.fountain || []);
     G.depths = s.depths && typeof s.depths === 'object' ? s.depths : {};
     heroHud(p);
@@ -881,7 +887,7 @@ function loop(now) {
     case 'codex': handleCompendiumInput(dt); break;
     case 'altar': handleAltarInput(); break;
     case 'dead':
-      if (In.pressed.confirm) deadConfirm();
+      if (In.pressed.confirm) deadPress();
       else if (In.pressed.back) { teardownRun(); openTitle(); }
       break;
     case 'win':
@@ -997,6 +1003,7 @@ function updatePlay(dt) {
   updateTelegraphs(gdt);
   updateCorruption(gdt);
   updateModifiers(gdt);
+  tickPostMortem(gdt); // what explains a death later (postmortem.js, ADR 0092)
   tickFightRec(gdt); // dev mode: record fights for Claude (fightrec.js)
   trialTick(); // Depth Trials: foe life multipliers, the trial's counters
   runToolsTick(gdt); // TUNED badge (runtools.js)

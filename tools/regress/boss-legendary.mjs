@@ -61,7 +61,7 @@ try {
   await page.waitForFunction(() => window.__save && localStorage.length > 2); await page.waitForTimeout(1500);
   await page.evaluate(() => { const p = window.__G.player; p.iframes = 0; p.hp = 0; p.dead = true; p.deadT = 0; });
   await page.waitForFunction(() => window.__G.mode === 'dead', null, { timeout: 30000 }).catch(() => {});
-  await page.waitForTimeout(1500); await page.keyboard.press('Enter');
+  await page.waitForFunction(() => !window.__pm.revealing(), null, { timeout: 60000 }); await page.keyboard.press('Enter');
   await page.waitForFunction(() => window.__G.mode === 'play' && window.__G.player && !window.__G.player.dead, null, { timeout: 60000 });
   check(await loot() === l0 && await page.evaluate(() => window.__G.run.deaths) === 1, 'a death does not roll again');
 

@@ -467,8 +467,10 @@ export const pauseSel = { i: 0 };
 export function renderPause() { document.querySelectorAll('#pause .opt').forEach((el, i) => el.classList.toggle('sel', i === pauseSel.i)); }
 
 export function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
-export function renderRunStats(id) {
+// short: a death the hero rises from; the run goes on, so only where it happened and how often (ADR 0092)
+export function renderRunStats(id, short = false) {
   const r = G.run, p = G.player;
+  if (short) { $(id).innerHTML = `<div><span>Depth</span><b>${G.level} / ${MAX_LEVEL}</b></div><div><span>Deaths</span><b>${r.deaths || 0}</b></div>`; return; }
   $(id).innerHTML = `<div><span>Depth reached</span><b>${G.level} / ${MAX_LEVEL}</b></div><div><span>Difficulty</span><b style="color:${RUN.diff.css}">${RUN.diff.name}</b></div><div><span>Path</span><b>${esc(heroName(p))} (${esc(PATHS[p.path].name)}) · level ${p.lvl}</b></div>
     <div><span>Enemies slain</span><b>${r.kills}</b></div><div><span>Time</span><b>${fmtTime((performance.now() - r.startTime) / 1000)}</b></div>
     <div><span>Magic dust</span><b>✦ ${r.dust ?? 0}</b></div><div><span>Named elites slain</span><b>${r.elites || 0} of ${r.eliteTotal || 0}</b></div><div><span>Secret chambers found</span><b>${r.secrets || 0}</b></div>

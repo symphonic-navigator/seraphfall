@@ -656,11 +656,26 @@ body[data-controls=wasd] .ctlNotMouse,body[data-controls=click] .ctlNotMouse{dis
 .runstats{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;margin:14px 0 20px;text-align:left}
 .runstats div{display:flex;justify-content:space-between;border-bottom:1px solid #ffffff15;padding:3px 0}
 #dead{background:radial-gradient(ellipse at center,#3a000088,#000d)}
-#dead h2{color:#ff6a6a;font-size:clamp(40px,7cqw,72px)}
+#dead h2{color:#ff6a6a;font-size:clamp(36px,5.5cqw,60px)}
+#dead .menu{width:min(1040px,100%);max-height:calc(100cqh - 120px);overflow-y:auto;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:0 34px;align-items:start}
+#dead #deadHint{grid-column:1/-1;margin-top:14px;min-height:62px;position:sticky;bottom:-26px;padding:6px 0 10px;background:#100e1e}
+body:has(#dead.show) #recBadge{top:12px!important}
+#dead .runstats{grid-template-columns:1fr;gap:2px;margin:14px 0 0;font-size:13px}
+@media(max-width:820px){#dead .menu{grid-template-columns:minmax(0,1fr)}}
+.pm{text-align:left}
+.pm h3{font-family:Cinzel,serif;font-size:22px;color:#ffd8d0;margin:0 0 6px}
+.pm-row{display:grid;grid-template-columns:82px 1fr;gap:14px;align-items:baseline;padding:7px 0;border-bottom:1px solid #ffffff14}
+.pm-val{font-family:Cinzel,serif;font-weight:800;font-size:24px;line-height:1.1;color:var(--gold2);text-align:right;white-space:nowrap}
+.pm-row[data-pm=killer] .pm-val{color:#ff6a6a}
+.pm-text{font-size:15px;line-height:1.35;color:#f2e6d8}
+.pm-text i{color:#e8c890;font-style:normal}
+.pm-text small{font-size:13px;color:#c8b8a8}
+.pm-text>small:last-child{display:block;margin-top:1px}
+.pm-text .rc-boss{color:#ff8ad8}.pm-text .rc-elite{color:#d080ff}
+.pm-step{opacity:0;transform:translateY(8px);transition:opacity .55s ease-out,transform .55s ease-out}
+.pm-step.on{opacity:1;transform:none}
 .recap{text-align:left;margin:6px 0 4px;max-width:560px}
 .recap:empty{display:none}
-.recap .rc-head{font-family:Cinzel,serif;font-size:18px;color:#ffd8d0;margin-bottom:4px}
-.recap .rc-num{color:#ff6a6a}
 .recap .rc-boss{color:#ff8ad8}.recap .rc-elite{color:#d080ff}
 .recap small{color:#c8b8a8;font-size:12px}
 .recap i{color:#e8c890;font-style:normal}
@@ -790,7 +805,7 @@ html:not(.dev) .devOnly{display:none}
     <div id="cxHint" class="muted"></div>
   </div>
 </div>
-<div id="dead" class="screen"><h2 id="deadTitle">You have fallen</h2><div class="menu"><div class="recap" id="deadRecap"></div><div class="runstats" id="deadStats"></div><div id="deadHint">Press <span data-glyph="confirm" class="glyph g-attack">A</span> to begin a new descent · <span data-glyph="back" class="glyph g-dodge">B</span> title</div></div></div>
+<div id="dead" class="screen"><h2 id="deadTitle">You have fallen</h2><div class="menu"><div class="pm" id="deadPm"></div><div class="pm-side"><div class="recap pm-step" id="deadHits"></div><div class="runstats" id="deadStats"></div></div><div id="deadHint">Press <span data-glyph="confirm" class="glyph g-attack">A</span> to begin a new descent · <span data-glyph="back" class="glyph g-dodge">B</span> title</div></div></div>
 <div id="win" class="screen"><h2>Heaven is cleansed</h2><p style="font-family:Cinzel,serif;font-size:18px;text-shadow:0 2px 6px #0008" id="winText">The Fallen Archon is no more. Light returns to the halls above.</p><div class="menu"><div class="runstats" id="winStats"></div><div class="choices" id="winChoices"></div></div></div>
 <div id="debug" class="screen" style="background:#000a"><div class="menu"><h2>Debug</h2><div id="debugList"></div><div class="muted" style="margin-top:12px;font-size:14px">F2 / B closes · ◀ ▶ picks the depth, difficulty or song</div></div></div>
 <div id="vignette"></div>

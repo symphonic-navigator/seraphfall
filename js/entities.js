@@ -30,6 +30,7 @@ import { modEnemySpawn, modEnemyKill, modDrops, modDealt, modTaken, modStats, ke
 import { rollDrop, updateUpgradeMark, pickupToast, tickLuck } from './upgrades.js';
 import { updateLock, lockAngle, noteHit } from './lock.js';
 import { noteHurt, foeSrc, attackName } from './recap.js';
+import { pmHit, pmHurt, pmDodged, pmCast, pmMana, pmHealDenied } from './postmortem.js';
 import { CL, logHit, logHurt, logCast, logEvent, foeId } from './combatlog.js';
 import { noteKill } from './massacre.js';
 import { rollRes, rollTriple, noteProc, tickRes, resStrength, RES_HEX, RES_COLORS, RES_NAMES } from './resonance.js';
@@ -300,6 +301,7 @@ export function updatePlayer(dt) {
     if (p.path === 'bow') { p.rollFrom = new Set([...(p.redSeen?.keys() ?? []), ...telegraphsAt(p.pos.x, p.pos.z, p.r)]); p.rollFromT = PLAYER.dodgeTime + PLAYER.fury.after; }
     p.atkT = 0; p.face = dirAngle(d.x, d.z);
     if (CL.on) logCast('dodge', p);
+    pmCast('dodge', 0);
     sfx('dodge');
     spawnParticles(p.pos.x, 0.2, p.pos.z, 8, 0xd8ccb8, { speed: 2, up: 1, life: 0.4 });
   }
@@ -345,6 +347,7 @@ export function updatePlayer(dt) {
         const c = PLAYER.cleave;
         p.mana -= s.cleaveCost; p.cleaveCd = c.cd; p.cleaving = true; p.combo = 0; p.comboT = 0; p.guardFresh = false;
         if (CL.on) logCast('cleave', p);
+        pmCast('cleave', s.cleaveCost);
         p.atkDur = c.time / s.atkSpd.main; p.atkT = p.atkDur; p.hitDone = false;
         p.face = aimAt(3.6, 1.6);
         heroAct(p, 'slash3', p.atkDur);
@@ -375,6 +378,7 @@ export function updatePlayer(dt) {
         const a = aimAt(PLAYER.charge.dist + 1.5, 0.9);
         p.mana -= s.chargeCost; p.chargeCd = PLAYER.charge.cd;
         if (CL.on) logCast('charge', p);
+        pmCast('charge', s.chargeCost);
         p.face = a; p.chargeT = PLAYER.charge.time; p.chargeDir = { x: Math.sin(a), z: Math.cos(a) }; p.chargeHit = new Set(); p.chargeHits = 0; heroAct(p, 'slash1', PLAYER.charge.time);
         p.chargeMul = parryMul(); p.blocking = false;
         p.atkT = 0; p.hitDone = true; p.iframes = Math.max(p.iframes, PLAYER.charge.time);
@@ -384,7 +388,7 @@ export function updatePlayer(dt) {
     } else if (blade && tapped && p.chargeCd > 0 && !p.guardHits) { sfx('nomana'); toast(`Shield Charge ready in ${Math.ceil(p.chargeCd)} s`); }
     // ---- spellbook: Arcane Nova (Mystic off hand)
     if (tome && In.pressed.bow && p.novaCd <= 0) {
-      if (p.mana >= s.novaCost) { p.mana -= s.novaCost; p.novaCd = PLAYER.novaCd; p.castShow = 0.4; heroAct(p, 'nova'); if (CL.on) logCast('nova', p); arcaneNova(); }
+      if (p.mana >= s.novaCost) { p.mana -= s.novaCost; p.novaCd = PLAYER.novaCd; p.castShow = 0.4; heroAct(p, 'nova'); if (CL.on) logCast('nova', p); pmCast('nova', s.novaCost); arcaneNova(); }
       else { sfx('nomana'); toast('Not enough mana'); }
     }
     // ---- bow: the Hunter shoots on A (held); nobody else carries a bow any more
@@ -405,6 +409,7 @@ export function updatePlayer(dt) {
       const ms = PLAYER.multishot, a = aimAt(12, 1.0), n = ms.arrows;
       p.mana -= Math.round(ms.cost * s.costMul);
       if (CL.on) logCast('multishot', p);
+      pmCast('multishot', Math.round(ms.cost * s.costMul));
       p.face = a;
       const volley = { hits: new Map() }; // arrows of one fan that hit the same foe again deal ms.repeat x less each
       for (let i = 0; i < n; i++) fireArrow(a + (i - (n - 1) / 2) * (ms.spread * 2 / (ms.arrows - 1)) * (n > ms.arrows ? 0.75 : 1), 'main', ms.dmg, volley);
@@ -416,13 +421,14 @@ export function updatePlayer(dt) {
     if (archer && In.pressed.spell) {
       const r = placeTrap();
       if (r === 'mana') { sfx('nomana'); toast('Not enough mana'); }
-      else if (r === true && CL.on) logCast('trap', p);
+      else if (r === true) { if (CL.on) logCast('trap', p); pmCast('trap', TRAP.cost); }
     }
     // ---- spells (only the Mystic casts the Burst; the Hunter sets traps, the Blade charges)
     if (In.pressed.spell && p.spellCd <= 0 && !archer && !blade) {
       if (p.mana >= s.spellCost) {
         p.mana -= s.spellCost; p.spellCd = p.path === 'magic' ? PLAYER.mystic.spellCd : PLAYER.spellCd; p.castShow = 0.3;
         if (CL.on) logCast('burst', p);
+        pmCast('burst', s.spellCost);
         heroAct(p, 'throw');
         const a = aimAt(13, 0.8);
         p.face = a;
@@ -436,6 +442,7 @@ export function updatePlayer(dt) {
         p.mana -= s.healCost; p.healCd = PLAYER.healCd[p.path]; p.castShow = 0.4;
         heroAct(p, 'heal');
         const amt = Math.round(s.maxHp * PLAYER.healFrac * (p.path === 'magic' ? PLAYER.mystic.heal : 1));
+        pmCast('heal', s.healCost, Math.min(amt, s.maxHp - p.hp));
         p.hp = Math.min(s.maxHp, p.hp + amt);
         if (CL.on) logCast('heal', p, { amt });
         dmgNum(p.pos, `+${amt}`, '#6dff8a', true);
@@ -444,7 +451,7 @@ export function updatePlayer(dt) {
         flashRing(p.pos.x, p.pos.z, 1.8, 0x7dffa0, 0.5);
         sfx('heal');
       } else if (p.hp >= s.maxHp) toast('Already at full life');
-      else { sfx('nomana'); toast('Not enough mana'); }
+      else { pmHealDenied(); sfx('nomana'); toast('Not enough mana'); }
     }
     // ---- move
     let sp = s.speed * (p.atkT > 0 ? 0.35 : 1) * (p.bowShow > 0 ? 0.6 : 1) * (p.jRushT > 0 ? 1 + p.jRush : 1);
@@ -787,7 +794,7 @@ function shieldGuard(fx, fz, ranged) {
     dmgNum(p.pos, 'Guard broken', '#ff8a5a', true); sfx('nomana');
     return k;
   }
-  p.mana -= B.mana;
+  p.mana -= B.mana; pmCast('block', B.mana);
   spawnParticles(sx, 1, sz, 6, [0xd8ccb8, 0xffffff], { tex: 'spark', speed: 4, up: 1.2, life: 0.25, size: 0.06 });
   sfx('hit');
   return k * (1 - B.reduce);
@@ -903,7 +910,7 @@ function hitEnemy(e, base, src, o = {}) {
   const myth = base * s.mythic[src];
   if (myth > 0) dealt += damageEnemy(e, myth, 'myth', { silent: true, noKb: true, crit: !!e.lastCrit, skill: `${o.skill || src}+mythic` });
   leech(e, dealt, s.lifesteal[src]);
-  if (s.manaOnHit[src] > 0) p.mana = Math.min(s.maxMana, p.mana + s.manaOnHit[src]);
+  if (s.manaOnHit[src] > 0) { pmMana(Math.min(s.manaOnHit[src], s.maxMana - p.mana)); p.mana = Math.min(s.maxMana, p.mana + s.manaOnHit[src]); }
   // Ruby rings (ADR 0077): the hit may carry on to the nearest other foe close by (never chains further)
   if (!o.carried && s.j.pass > 0 && Math.random() < s.j.pass * jewelShare(e)) carryHit(e, base, src, o);
 }
@@ -927,6 +934,7 @@ export function damagePlayer(amount, fromX, fromZ, src, opts = {}) {
   const p = G.player;
   if (p.dead || p.iframes > 0 || G.mode !== 'play' || G.god) {
     if (CL.on && !p.dead) logEvent({ k: 'avoid', from: src?.e ? foeId(src.e) : null, what: src?.what || 'Hit', raw: Math.round(amount), why: p.iframes > 0 ? (p.dodgeT > 0 ? 'roll' : p.chargeT > 0 ? 'charge' : 'iframes') : 'god' });
+    if (!p.dead && p.iframes > 0 && p.dodgeT > 0) pmDodged(src);
     return false;
   }
   if (!G.lab) amount *= trialDmgMul(src?.e); // depth tuning: a trial's multipliers, else the shipped DEPTH_TUNE (trialmul.js)
@@ -936,6 +944,7 @@ export function damagePlayer(amount, fromX, fromZ, src, opts = {}) {
   amount *= modTaken() * guard * (p.momentumT > 0 ? 1 - PLAYER.chargeX.after.guard : 1);
   const dr = p.stats.armor / (p.stats.armor + 60);
   const dmg = Math.max(1, Math.round(amount * (1 - dr)));
+  pmHurt(src, amount, dmg);
   p.sleepT = 0; // pain wakes
   p.hp -= dmg; p.hurtT = 0.2; p.iframes = 0.45; p.lastHurtT = G.time;
   if (TM.on) TM.taken += dmg;
@@ -1198,7 +1207,7 @@ export function damageEnemy(e, amount, type, o = {}) {
   const lethal = e.hp - dmg <= 0;
   noteHit(e); escapeHit(e);
   e.overkill = lethal ? (dmg - Math.max(0, e.hp)) / (e.maxHp || 1) : 0;
-  e.hp -= dmg; e.flash = 0.12;
+  e.hp -= dmg; e.flash = 0.12; pmHit(e, dmg);
   if (e.onDamage) e.onDamage(dmg);
   e.lastCrit = crit;
   if (CL.on) logHit(e, dmg, type, { ...o, crit }, lethal);
