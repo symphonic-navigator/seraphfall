@@ -5,13 +5,13 @@
   "won": 24,
   "died": 0,
   "timeouts": 0,
-  "time": 53.46,
-  "timeMed": 53.87,
-  "perKill": 8.267,
+  "time": 52.65,
+  "timeMed": 52.62,
+  "perKill": 7.159,
   "foes": 1,
-  "takenPct": 1.033,
-  "hpLeftPct": 0.54,
-  "lowMed": 0.38
+  "takenPct": 1.051,
+  "hpLeftPct": 0.615,
+  "lowMed": 0.36
  },
  "rootwife": {
   "depth": 2,
@@ -19,13 +19,13 @@
   "won": 23,
   "died": 1,
   "timeouts": 0,
-  "time": 55.56,
-  "timeMed": 56.56,
-  "perKill": 4.19,
+  "time": 59.8,
+  "timeMed": 60.46,
+  "perKill": 4.217,
   "foes": 1,
-  "takenPct": 1.307,
-  "hpLeftPct": 0.614,
-  "lowMed": 0.27
+  "takenPct": 1.489,
+  "hpLeftPct": 0.635,
+  "lowMed": 0.2
  },
  "moth": {
   "depth": 2,
@@ -33,12 +33,12 @@
   "won": 24,
   "died": 0,
   "timeouts": 0,
-  "time": 55.83,
-  "timeMed": 55.51,
-  "perKill": 55.833,
+  "time": 61.14,
+  "timeMed": 60.99,
+  "perKill": 61.143,
   "foes": 1,
-  "takenPct": 0.799,
-  "hpLeftPct": 0.625,
+  "takenPct": 0.77,
+  "hpLeftPct": 0.61,
   "lowMed": 0.36
  },
  "bell": {

@@ -47,9 +47,9 @@ yardstick: it knows the gimmicks but has no surprise to get over, so the real nu
 
 | Depth | Boss | Gimmick | Won | Time | Lowest life (median) |
 |---|---|---|---|---|---|
-| 2 | Old Mattock, the Sexton | digs after you by lantern light; shoot the lantern and he is blind | 24/24 | 53 s | 38 % |
-| 2 | The Rootwife | hangs out of reach until three sap-hearts burst, then crawls | 23/24 | 56 s | 27 % |
-| 2 | The Moth Bride | can only be hurt in candlelight, and snuffs the candles | 24/24 | 56 s | 36 % |
+| 2 | Old Mattock, the Sexton | digs after you by lantern light; shoot the lantern and he is blind | 24/24 | 53 s | 36 % |
+| 2 | The Rootwife | hangs out of reach until three sap-hearts burst, then crawls | 23/24 | 60 s | 20 % |
+| 2 | The Moth Bride | can only be hurt in candlelight, and snuffs the candles | 24/24 | 61 s | 36 % |
 | 4 | The Bellfounder | rings shockwaves with one gap, faster the hotter he gets; quench him in the basin | 24/24 | 62 s | 34 % |
 | 4 | The Tallow Abbot | his wax slows and burns; shoot out the wick to stop the fire | 24/24 | 56 s | 28 % |
 | 4 | The Tithe-Taker | takes a socketed gem per hit; free the chained debtors to win it back | 24/24 | 56 s | 40 % |
@@ -66,6 +66,16 @@ better gear than the difficulty accounts for (without it the Sexton lasted 7 s i
 - Nightmare, 6 fights per boss: 70 of 72 won, 53 to 65 s, median lowest life 21 to 38 %.
 - Judgement, 8 fights per boss at depths 2 and 4, 6 at depths 6 and 8: 81 of 84 won, 49 to 71 s, median lowest life
   17 to 39 %.
+
+### Play tests
+
+2026-12-22, Chris, Normal depth 2, well-geared Ranger, before the change below (from the fight recorder):
+
+- Old Mattock: beaten once in 33 s after several deaths. Good and hard, life -5 % (1470 to 1400).
+- The Rootwife and the Moth Bride: beaten in 21 s each, too short. Life +10 % (1130 to 1240, 800 to 880).
+- With the extra life the bot lost too often to the Rootwife in Nightmare, so the damage factor there fell from 2.2 to
+  1.95. The bot, 24 fights per boss at depth 2: Nightmare 62 of 72 won, 53 to 63 s; Judgement 62 of 72 won, 52 to 61 s.
+- A good player with good gear is two to three times as fast as the bot, so bot times are an upper bound.
 
 ## Consequences
 

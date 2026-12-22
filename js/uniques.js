@@ -41,7 +41,7 @@ export const UNIQUE = {
   // so the early bosses need more than the difficulty adds. Fitted like the table below (tools/curve/uniques.mjs --tier)
   tiers: [
     {},
-    { 2: [5.5, 2.2], 4: [1.8, 1.3], 6: [1.28, 1.0], 8: [1, 1] },
+    { 2: [5.5, 1.95], 4: [1.8, 1.3], 6: [1.28, 1.0], 8: [1, 1] },
     { 2: [6.8, 2.1], 4: [2.05, 1.25], 6: [1.6, 1.0], 8: [1.15, 0.95] },
   ],
 };
@@ -51,11 +51,11 @@ export const UNIQUE_DEPTHS = [2, 4, 6, 8];
 // Every other number belongs to the boss's own moves. All of them are Lab knobs (tuning.js, group "Uniques").
 export const UNIQUES = {
   sexton: { depth: 2, name: 'Old Mattock, the Sexton', epithet: 'Gravedigger of both sides', quote: 'Another one for the garden!', height: 2.5, r: 0.7, look: [0x5a4a34, 0x8a8a94, 0xffb040],
-    hp: 1470, dmg: 13, speed: 2.7, lanternHp: 0.09, blindFor: 11, blindTaken: 1.35, blindDealt: 1.3, burst: 1.5, tell: 0.8, dead: 2, cap: 6, ring: 6.5 },
+    hp: 1400, dmg: 13, speed: 2.7, lanternHp: 0.09, blindFor: 11, blindTaken: 1.35, blindDealt: 1.3, burst: 1.5, tell: 0.8, dead: 2, cap: 6, ring: 6.5 },
   rootwife: { depth: 2, name: 'The Rootwife', epithet: 'Mother of the Hollow', quote: 'Stay. Everyone stays.', height: 3.0, r: 0.85, look: [0x4a3626, 0xa8a8a0, 0xff9a2a],
-    hp: 1130, dmg: 31, speed: 3.3, heartHp: 0.2, lash: 1.1, hold: 0.8, wireHold: 1, pods: 2, cap: 6 },
+    hp: 1240, dmg: 31, speed: 3.3, heartHp: 0.2, lash: 1.1, hold: 0.8, wireHold: 1, pods: 2, cap: 6 },
   moth: { depth: 2, name: 'The Moth Bride', epithet: 'Left at the altar', quote: 'You came. You came after all.', height: 2.5, r: 0.6, look: [0xe8e0d4, 0x3a3030, 0xffd890],
-    hp: 800, dmg: 23, speed: 3.6, candles: 5, light: 4, darkTaken: 0.25, dive: 1.4, dust: 0.55, snuff: 7, darkHeal: 0.012 },
+    hp: 880, dmg: 23, speed: 3.6, candles: 5, light: 4, darkTaken: 0.25, dive: 1.4, dust: 0.55, snuff: 7, darkHeal: 0.012 },
   bell: { depth: 4, name: 'The Bellfounder', epithet: 'Who rang for them', quote: 'Listen! They’re answering!', height: 2.7, r: 0.95, look: [0x4a4448, 0xa07868, 0xff6a1a],
     hp: 5510, dmg: 18, speed: 2.1, heatFor: 24, cool: 4.5, coolTaken: 1.8, ringDmg: 1.1, ringSpeed: 6.2, gap: 1.25, hammer: 1.4 },
   abbot: { depth: 4, name: 'The Tallow Abbot', epithet: 'Keeper of the vigil', quote: 'Burn with me. It’s warm.', height: 2.9, r: 1.0, look: [0x4a3020, 0xf0d8a0, 0xffb030],
