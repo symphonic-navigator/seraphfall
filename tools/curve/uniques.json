@@ -30,15 +30,15 @@
  "moth": {
   "depth": 2,
   "n": 24,
-  "won": 23,
-  "died": 1,
+  "won": 24,
+  "died": 0,
   "timeouts": 0,
-  "time": 81.47,
-  "timeMed": 81.18,
-  "perKill": 81.47,
+  "time": 81.13,
+  "timeMed": 82.09,
+  "perKill": 81.125,
   "foes": 1,
-  "takenPct": 1.141,
-  "hpLeftPct": 0.603,
+  "takenPct": 1.439,
+  "hpLeftPct": 0.571,
   "lowMed": 0.32
  },
  "bell": {

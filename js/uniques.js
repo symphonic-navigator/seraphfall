@@ -55,7 +55,7 @@ export const UNIQUES = {
   rootwife: { depth: 2, name: 'The Rootwife', epithet: 'Mother of the Hollow', quote: 'Stay. Everyone stays.', height: 3.0, r: 0.85, look: [0x4a3626, 0xa8a8a0, 0xff9a2a],
     hp: 1700, dmg: 31, speed: 3.3, heartHp: 0.2, lash: 1.1, hold: 0.8, wireHold: 1, pods: 2, cap: 6 },
   moth: { depth: 2, name: 'The Moth Bride', epithet: 'Left at the altar', quote: 'You came. You came after all.', height: 2.5, r: 0.6, look: [0xe8e0d4, 0x3a3030, 0xffd890],
-    hp: 1200, dmg: 23, speed: 3.6, candles: 5, light: 4, darkTaken: 0.25, dive: 1.4, dust: 0.55, snuff: 7, darkHeal: 0.012 },
+    hp: 1200, dmg: 25, speed: 3.6, candles: 5, light: 4, darkTaken: 0.25, dive: 1.4, dives: [2, 3], lead: 0.4, dust: 0.55, moths: [4, 6], snuff: 1, darkHeal: 0.012 },
   bell: { depth: 4, name: 'The Bellfounder', epithet: 'Who rang for them', quote: 'Listen! They’re answering!', height: 2.7, r: 0.95, look: [0x4a4448, 0xa07868, 0xff6a1a],
     hp: 5510, dmg: 18, speed: 2.1, heatFor: 24, cool: 4.5, coolTaken: 1.8, ringDmg: 1.1, ringSpeed: 6.2, gap: 1.25, hammer: 1.4 },
   abbot: { depth: 4, name: 'The Tallow Abbot', epithet: 'Keeper of the vigil', quote: 'Burn with me. It’s warm.', height: 2.9, r: 1.0, look: [0x4a3020, 0xf0d8a0, 0xffb030],
@@ -595,19 +595,24 @@ const BOSSES = {
     *script(e, S) {
       const U = UNIQUES.moth, p = hero(), lit = S.candles.filter((c) => c.lit);
       yield* hover(e, 5, 0.8);
-      // the dive: at the light nearest to the hero, or at the hero
-      const near = lit.filter((c) => dist(c, p.pos) < 5).sort((a, b) => dist(a, p.pos) - dist(b, p.pos))[0];
-      const a = near && Math.random() < 0.5 ? ang(near.x - e.pos.x, near.z - e.pos.z) : aimAt(e, 0.2), len = Math.min(13, dist(p.pos, e.pos) + 4);
-      const x0 = e.pos.x, z0 = e.pos.z;
-      const ok = yield* strike(e, { shape: 'line', tell: 0.75, len, width: 1.9, angle: a, dmg: U.dive, what: 'Dive', fx: beamFx(0xe8d8b0) });
-      if (ok) for (let t = 0.28; t > 0;) { const dt = yield; t -= dt; moveCircle(e, Math.sin(a) * (len / 0.28) * dt, Math.cos(a) * (len / 0.28) * dt); if (Math.hypot(e.pos.x - x0, e.pos.z - z0) > len) break; }
-      yield 0.9;
+      // the dives: the first at the light nearest to the hero or at the hero, the rest quickly after each other where the
+      // hero is running to
+      const near = lit.filter((c) => dist(c, p.pos) < 5).sort((a, b) => dist(a, p.pos) - dist(b, p.pos))[0], n = U.dives[S.phase - 1];
+      for (let i = 0; i < n; i++) {
+        const a = !i && near && Math.random() < 0.5 ? ang(near.x - e.pos.x, near.z - e.pos.z) : aimAt(e, i ? U.lead : 0.2), len = Math.min(13, dist(p.pos, e.pos) + 4);
+        const x0 = e.pos.x, z0 = e.pos.z;
+        const ok = yield* strike(e, { shape: 'line', tell: i ? 0.6 : 0.75, len, width: 1.9, angle: a, dmg: U.dive, what: 'Dive', fx: beamFx(0xe8d8b0) });
+        if (ok) for (let t = 0.28; t > 0;) { const dt = yield; t -= dt; moveCircle(e, Math.sin(a) * (len / 0.28) * dt, Math.cos(a) * (len / 0.28) * dt); if (Math.hypot(e.pos.x - x0, e.pos.z - z0) > len) break; }
+        if (!ok) break;
+      }
+      yield 0.7;
       yield* strike(e, { shape: 'cone', tell: 0.7, r: 8, half: 0.6, dmg: U.dust, what: 'Wing dust', color: 0xc8b48a, ranged: true, onHit: () => { S.dust = 1; }, fx: (t) => { for (let i = 0; i < 26; i++) { const b = t.angle + rand(-t.half, t.half), r = rand(1, t.r); spawnParticles(t.x + Math.sin(b) * r, 1, t.z + Math.cos(b) * r, 1, [0xe8dcc0, 0xb8a888], { tex: 'smoke', speed: 0.6, up: 0.4, life: 1, size: 0.5 }); } sfx('ghostGlide'); } });
-      fan(e, S.phase === 2 ? 5 : 3, 0.3, { dmg: 0.6, speed: 4.6, homing: 1.2, life: 3, color: 0xe8d8a0, what: 'Moths' });
+      fan(e, U.moths[S.phase - 1], 0.3, { dmg: 0.6, speed: 5, homing: 1.2, life: 3, color: 0xe8d8a0, what: 'Moths' });
       yield 0.6;
-      S.sinceSnuff += 3.8;
-      if (S.sinceSnuff >= U.snuff && lit.length) {
-        S.sinceSnuff = 0; const c = lit.sort((m, n) => dist(m, e.pos) - dist(n, e.pos))[0];
+      S.sinceSnuff++; // in rounds: she goes for a light every time
+      const burning = S.candles.filter((c) => c.lit);
+      if (S.sinceSnuff >= U.snuff && burning.length) {
+        S.sinceSnuff = 0; const c = burning.sort((m, n) => dist(m, e.pos) - dist(n, e.pos))[0];
         for (let t = 3; t > 0 && dist(c, e.pos) > 1.2;) { const dt = yield; t -= dt; step(e, c.x, c.z, e.speed * 1.4, dt); }
         yield* cast(e, 1.1, 'Snuff'); if (dist(c, e.pos) < 2.2) { c.lit = false; spawnParticles(c.x, 1.5, c.z, 12, 0x8a8088, { tex: 'smoke', speed: 0.8, up: 1.6, life: 1, size: 0.35 }); sfx('ghostFlicker'); }
         yield* calm(e, 0.6);
@@ -950,6 +955,7 @@ function* swarm(e, S) { // the Moth Bride comes apart and gathers again where it
     const dt = yield; t -= dt; tick -= dt; const p = hero(); step(e, p.pos.x, p.pos.z, 4.1, dt);
     spawnParticles(e.pos.x + rand(-1, 1), rand(0.5, 1.8), e.pos.z + rand(-1, 1), 2, [0xe8dcc0, 0xc8b890, 0x8a7a68], { speed: 1.6, up: 0.5, life: 0.45, size: 0.16 });
     if (tick <= 0 && dist(p.pos, e.pos) < 1.5) { tick = 0.6; hurt(e, 0.6, 'The swarm'); }
+    for (const c of S.candles) if (c.lit && dist(c, e.pos) < 1.4) { c.lit = false; sfx('ghostFlicker'); } // it puts out what it flies over
   }
   const p = hero(), lit = S.candles.filter((c) => c.lit).sort((a, b) => dist(a, p.pos) - dist(b, p.pos))[0], at = lit ? nearFree(lit.x + 1, lit.z + 1) : spot(e, 0, 4);
   e.pos.x = at.x; e.pos.z = at.z; mark(e, { x: at.x, z: at.z, r: 3, tell: 0.9, dmg: 1.2, what: 'Gathering', fx: slamFx(0xe8dcc0) }); yield 0.9;

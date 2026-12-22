@@ -49,7 +49,7 @@ yardstick: it knows the gimmicks but has no surprise to get over, so the real nu
 |---|---|---|---|---|---|
 | 2 | Old Mattock, the Sexton | digs after you by lantern light; shoot the lantern and he is blind | 24/24 | 53 s | 36 % |
 | 2 | The Rootwife | hangs out of reach until three sap-hearts burst, then crawls | 23/24 | 81 s | 27 % |
-| 2 | The Moth Bride | can only be hurt in candlelight, and snuffs the candles | 23/24 | 81 s | 32 % |
+| 2 | The Moth Bride | can only be hurt in candlelight, and snuffs the candles | 24/24 | 81 s | 32 % |
 | 4 | The Bellfounder | rings shockwaves with one gap, faster the hotter he gets; quench him in the basin | 24/24 | 62 s | 34 % |
 | 4 | The Tallow Abbot | his wax slows and burns; shoot out the wick to stop the fire | 24/24 | 56 s | 28 % |
 | 4 | The Tithe-Taker | takes a socketed gem per hit; free the chained debtors to win it back | 24/24 | 56 s | 40 % |
@@ -80,6 +80,11 @@ better gear than the difficulty accounts for (without it the Sexton lasted 7 s i
   Rootwife is the hardest of the three later on: 8 of 12 in Nightmare, 7 of 12 in Judgement (Moth Bride 11 and 10).
 - Principle (Chris): the bosses are optional, so they should be hefty. If one is still too tame, raise its danger next,
   not its life.
+- Third step, the Moth Bride's danger (Chris agreed): in his three fights no Dive ever hit and the first candle went out
+  after 16 to 18 s, so her darkness never mattered. Now she dives twice in a row (three times in phase 2), the later
+  dives aim at where the hero is running, she goes for a candle every round, her swarm puts out the candles it flies over,
+  and she sends more moths; hit 23 to 25, life unchanged. The bot takes 144 % of its life instead of 114 % on Normal and
+  wins 24 of 24, 17 of 24 in Nightmare, 8 of 12 in Judgement.
 - A good player with good gear is two to three times as fast as the bot, so bot times are an upper bound.
 
 ### Sap-hearts
