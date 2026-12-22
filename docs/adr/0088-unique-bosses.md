@@ -1,0 +1,76 @@
+# ADR 0088: Twelve Unique bosses for depths 2, 4, 6 and 8
+
+- Status: accepted, not released (`UNIQUE.released` in `js/uniques.js` is off)
+- Date: 2026-12-22
+
+## Context
+
+Chris wanted memorable optional foes half way down some depths, a tier above the Uber Elites. From twelve concepts
+(three per depth 2, 4, 6 and 8) he decided on 2026-12-22 to build all of them, first only for the dev tools and the
+Balancing Lab, because they need balancing. In the finished game every run draws one of the three per depth, and nobody
+meets the same one twice on the way through Normal, Nightmare and Judgement: three difficulties, twelve bosses.
+
+## Decision
+
+1. **`js/uniques.js` holds everything** about them: the table `UNIQUES` (life, damage, every number of their moves; all of
+   it Lab knobs, group "Uniques"), the draw, the placement and the fights. `js/uniquefx.js` holds their meshes and the
+   bar at the top of the screen. The bar names the gimmick in one sentence and shows its meter, because the game never
+   hides from the player what they can do.
+2. **A fight is a generator.** A boss is an ordinary entry of `G.enemies` with `unique: id`; `updateEnemies` hands it to
+   `stepUnique`. Its `script` yields the seconds to wait, `tick` runs beside it for meters and orbiting things. What can
+   be shot (hearts, lanterns, cradles) is a small foe with `prop: true`. Shockwaves, pools and shrinking arenas are
+   hazards (`HZ`) that die with the fight.
+3. **A chamber of its own.** Side chambers are too small for these fights. `generate(L, { lair })` carves one of
+   16-18 x 14-16 tiles about half way between start and stairs, only when the depth has a boss, so every other map stays
+   as it was for its seed. A map without room for it is rolled again.
+4. **The draw** (`drawUnique`) is pure: from the depth's three it leaves out those in `G.run.uniques.seen`. What was drawn
+   and slain is saved with the run. It is off until release; a dev browser can switch it on in the F7 panel.
+5. **What a depth was built with** (`G.levelBuild.uq`) is saved like pack size and omens (ADR 0087), so a reload finds
+   the same boss.
+6. **Trial multipliers do not touch them.** `DEPTH_TUNE` belongs to the depth's own foes. A boss's life and damage are
+   its table values times threat and difficulty, so the Lab and a run show the same fight.
+7. **Loot:** three items rolled one depth deeper, 33 % for a normal gem of the best tier the altar gives, and
+   independently 10 % for a legendary gem (not on a reset depth, never in the Lab).
+8. **Losing gems is a loan.** The Tithe-Taker's gems stay in their sockets and are only marked dark (`G.darkGems`), so no
+   crash, death or reload can lose one.
+9. **Models:** twelve generated bodies, rigged with our humanoid rig. Bone heat needs dozens of hand-placed capsules for
+   robes and wings, so `rig_humanoid.py` got **envelope weights** (weights by distance over radius per bone); see
+   tools/models/README.md. The rigs are `lazy`: about 1.4 MB each, fetched when a boss is about to appear. A plain
+   figure stands in until then.
+
+## Balance
+
+Target for the Hunter with the gear carried into the depth: 45-75 s, life down to about a third in a typical fight, no
+single hit above 40 % of it, nearly always winnable for an average player. `tools/curve/uniques-fit.mjs` fits life and damage with
+the Lab bot, `tools/curve/uniques.mjs` measures. Results for Normal are in `tools/curve/uniques.json`. The bot is a
+yardstick: it knows the gimmicks but has no surprise to get over, so the real numbers come from playing them.
+
+| Depth | Boss | Gimmick | Won | Time | Lowest life (median) |
+|---|---|---|---|---|---|
+| 2 | Old Mattock, the Sexton | digs after you by lantern light; shoot the lantern and he is blind | 24/24 | 53 s | 38 % |
+| 2 | The Rootwife | hangs out of reach until three sap-hearts burst, then crawls | 23/24 | 56 s | 27 % |
+| 2 | The Moth Bride | can only be hurt in candlelight, and snuffs the candles | 24/24 | 56 s | 36 % |
+| 4 | The Bellfounder | rings shockwaves with one gap, faster the hotter he gets; quench him in the basin | 24/24 | 62 s | 34 % |
+| 4 | The Tallow Abbot | his wax slows and burns; shoot out the wick to stop the fire | 24/24 | 56 s | 28 % |
+| 4 | The Tithe-Taker | takes a socketed gem per hit; free the chained debtors to win it back | 24/24 | 56 s | 40 % |
+| 6 | Sister Concord | two halves, two life bars; bring both down together or she sews one back on | 24/24 | 56 s | 33 % |
+| 6 | Warden Halter | lanterns hold angels that attack whoever is closest, him included | 21/24 | 53 s | 24 % |
+| 6 | The Ashen Pilgrim | walks to the light to heal; your hits slow it, a snare drags it back | 24/24 | 57 s | 40 % |
+| 8 | The Recording Angel | your own echo repeats your shots four seconds later | 24/24 | 54 s | 34 % |
+| 8 | The Lullaby Nurse | standing still puts you to sleep; cradles hatch cherubs | 24/24 | 53 s | 37 % |
+| 8 | The Last Herald | each blast breaks the ground away and throws you at the edge | 24/24 | 53 s | 34 % |
+
+Nightmare and Judgement: `UNIQUE.tiers` raises the bosses of depths 2 to 6, because a hero returns there with much
+better gear than the difficulty accounts for (without it the Sexton lasted 7 s in Judgement). Results of the same bot:
+
+- Nightmare, 6 fights per boss: 70 of 72 won, 53 to 65 s, median lowest life 21 to 38 %.
+- Judgement, 8 fights per boss at depths 2 and 4, 6 at depths 6 and 8: 81 of 84 won, 49 to 71 s, median lowest life
+  17 to 39 %.
+
+## Consequences
+
+- Release: play and tune, set `UNIQUE.released = true`, add their achievements (left out for now: they would show in the
+  list and spoil the bosses) and a compendium entry.
+- Whoever edits main.js keeps: `uniqueToBuild` before `generate`, `placeBuiltUnique` after `tagLevel`, `updateUniques`
+  after `updateElites`, `clearUniques` in `disposeLevel`, and `G.run.uniques` in `ascend`.
+- Test: `node tools/regress/uniques.mjs` (parts 1-5).

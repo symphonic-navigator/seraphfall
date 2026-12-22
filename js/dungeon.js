@@ -58,7 +58,7 @@ export function straightMouths(doorTiles, w, cw = LAYOUT.corridorW) {
 export function generate(L, opts = {}) { // opts.lair: carve a Unique boss's chamber (ADR 0088)
   for (let attempt = 0; attempt < 60; attempt++) {
     const m = tryGenerate(L, opts);
-    if (m) return m;
+    if (m && (!opts.lair || attempt > 30 || m.rooms.some((r) => r.lair))) return m; // one map in sixty has no room for it: roll again
   }
   throw new Error('dungeon generation failed');
 }

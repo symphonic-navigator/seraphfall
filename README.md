@@ -349,6 +349,17 @@ Changed values belong to the run: they are saved with it, survive a death, a res
 in the HUD, are noted in recorded fights (`context.tuned`), and end the run's achievements. Other modules add rows with
 `addToolSection` (`js/runtools.js`). `window.__tools` works in the console; `node tools/regress/runtools.mjs` checks it.
 
+**Unique bosses** ([ADR 0088](docs/adr/0088-unique-bosses.md)): twelve optional bosses, three each for depths 2, 4, 6
+and 8, a tier above the Uber Elites. They are not in the released game yet; dev mode reaches them in two ways:
+
+- **In a run:** `F7`, section *Unique boss*. *Put here now* stands one in front of the hero. *Boss of depth N* builds one
+  into the depth on its next restart, in a chamber of its own half way down. *One drawn boss* plays with the draw of the
+  finished game: one of three per depth, never one already met in an earlier difficulty.
+- **In the Balancing Lab:** the *Unique* list beside the foe picker (this depth's three first), or the ready situations
+  `Unique D2 ...` to `Unique D8 ...`. Their numbers are knobs under *Experiments*, group *Uniques*.
+
+`node tools/curve/uniques.mjs` simulates all twelve, `node tools/regress/uniques.mjs` tests them.
+
 **Life graph** ([ADR 0063](docs/adr/0063-life-graph.md)): `F8` in dev mode (or the debug menu row) shows a small
 chart in the bottom-right corner with the hero's life over the last 15 s to 5 min (click the window label to
 cycle): falling stretches red, rising stretches green, the lowest point dotted with a dashed line. Below it: now,

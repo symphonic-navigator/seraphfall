@@ -37,6 +37,13 @@ export const UNIQUE = {
   leaveFor: 4,         // seconds outside its lair before it gives up and walks home
   heal: 0.05,          // share of its life it regains per second while the hero is gone
   phase2: 0.5,         // life share at which the second phase starts
+  // life and damage factors per difficulty and depth: a hero comes back to depth 2 of Nightmare with the gear of depth 8,
+  // so the early bosses need more than the difficulty adds. Fitted like the table below (tools/curve/uniques.mjs --tier)
+  tiers: [
+    {},
+    { 2: [5.5, 2.2], 4: [1.8, 1.3], 6: [1.28, 1.0], 8: [1, 1] },
+    { 2: [6.8, 2.1], 4: [2.05, 1.25], 6: [1.6, 1.0], 8: [1.15, 0.95] },
+  ],
 };
 export const UNIQUE_DEPTHS = [2, 4, 6, 8];
 
@@ -104,6 +111,8 @@ export function placeBuiltUnique() {
   setTimeout(() => { if (!e.dead && G.enemies.includes(e)) toast(`Something old waits in the ${G.biome.title || 'dark'}`, 'boss'); }, 5200);
   return e;
 }
+// a resumed run is restored after its depth was built (save.js restoreRun): the one it had slain here goes again
+export function dropSlainUnique() { const id = G.run?.uniques?.dead?.[deadKey()]; if (id && G.enemies.some((e) => e.home4run && e.unique === id && !e.dead)) removeUnique(); }
 export const lairOf = (map) => map.rooms.find((r) => r.lair) || null;
 export function placeInLair(id) {
   const room = lairOf(G.map); if (!room) return null;
@@ -125,10 +134,11 @@ export function makeUnique(id, x, z, room = null, L = G.level) {
   const U = UNIQUES[id]; if (!U) return null;
   const rig = hasRig(rigOf(id)), model = rig ? makeRiggedModel(rigOf(id)) : standIn(U);
   const w = room ? room.w : 16, h = room ? room.h : 14;
+  const [th, td] = UNIQUE.tiers[RUN.tier]?.[U.depth] || [1, 1];
   const e = {
     type: 'unique', unique: id, name: U.name, pos: new THREE.Vector3(x, 0, z), r: U.r,
     def: { kind: 'unique', hp: U.hp, speed: U.speed, dmg: U.dmg, range: 3, windup: 0.8, cd: 2, r: U.r, resPhys: 0, myth: 1, xp: 90 },
-    hp: Math.round(U.hp * enemyHpMul(L) * RUN.diff.hp), dmg: U.dmg * enemyDmgMul(L) * RUN.diff.dmg, speed: U.speed * RUN.diff.speed,
+    hp: Math.round(U.hp * th * enemyHpMul(L) * RUN.diff.hp), dmg: U.dmg * td * enemyDmgMul(L) * RUN.diff.dmg, speed: U.speed * RUN.diff.speed,
     room: room ? room.id : -1, active: false, state: 'chase', t: 0, cd: 0, face: rand(0, PI2), model, scale: 1, flash: 0, kbx: 0, kbz: 0,
     dead: false, deathT: 0, bob: 0, strafe: 1, bar: null, telegraph: null, home: { x, z }, leash: 0, wanderT: 0, senseT: 0, alertT: 0, slot: 0, lift: 0,
     lair: { cx: room ? room.x + w / 2 - 0.5 : x, cz: room ? room.y + h / 2 - 0.5 : z, w, h }, barColor: EMBER,
