@@ -95,6 +95,7 @@ better gear than the difficulty accounts for (without it the Sexton lasted 7 s i
     fights, as they do for the Archon.
   - Bot damage taken on Normal: Mattock 105 to 77 % of life, Moth Bride 144 to 89 %. Nightmare 16 of 16 each; Judgement
     16 of 16 and 13 of 16.
+  - Old Mattock's hint line now explains the burning trench of phase 2; the ring's meaning was not clear in play.
 - A good player with good gear is two to three times as fast as the bot, so bot times are an upper bound.
 
 ### Sap-hearts

@@ -465,10 +465,10 @@ const BOSSES = {
       const U = UNIQUES.sexton;
       S.dealt = S.blind > 0 ? U.blindDealt : 1;
       if (S.blind > 0) {
-        S.blind -= dt; e.takeMul = U.blindTaken; S.hint = 'Blind: he cannot dig, but he swings wildly. Hit him now!';
+        S.blind -= dt; e.takeMul = U.blindTaken; S.hint = S.edge ? 'Blind: hit him now, but stay inside the ring, the trench burns!' : 'Blind: he cannot dig, but he swings wildly. Hit him now!';
         S.meter = { k: S.blind / U.blindFor, label: 'Blind', color: '#ffc23a' };
       } else {
-        S.meter = null; S.hint = 'Shoot his lantern: without it he cannot dig after you';
+        S.meter = null; S.hint = S.edge ? 'Stay inside the ring, the trench burns. Shoot his lantern to blind him' : 'Shoot his lantern: without it he cannot dig after you';
         if (!S.lamp || S.lamp.dead) S.lamp = prop(e, { name: 'His lantern', mesh: PROPS.lantern(), x: e.pos.x, z: e.pos.z, r: 0.38, hp: U.lanternHp, barY: 1.7, onBreak: () => { S.blind = U.blindFor; S.lamp = null; say(e, 'Blind!'); if (e.telegraph) e.telegraph.dead = true; e.invuln = e.ghost = false; e.lift = 0; S.co = null; S.wait = 0.8; e.state = 'chase'; },
           follow: (q) => { const a = e.face + 1.25; q.pos.set(e.pos.x + Math.sin(a) * 1.15, 0, e.pos.z + Math.cos(a) * 1.15); q.invuln = !!e.ghost; q.model.group.visible = !e.ghost; } });
       }
