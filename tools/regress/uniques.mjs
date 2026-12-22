@@ -43,13 +43,13 @@ async function rules() {
       const seen = { [d]: [] };
       for (let tier = 0; tier < 3; tier++) { const id = U.drawUnique(seen, d); if (seen[d].includes(id) || U.UNIQUES[id].depth !== d) bad++; seen[d].push(id); met.add(id); }
     }
-    localStorage.setItem('seraphfall.uniques', '1'); const player = U.uniqueDepths().length; localStorage.clear();
+    localStorage.setItem('seraphfall.uniques', '1'); const player = U.uniqueDepths().join(), shipped = U.UNIQUE.released; localStorage.clear();
     // depth 2 released alone, for a player: it draws over the three difficulties, the others don't, the set is not complete
     const G = window.__G, was = G.run; U.UNIQUE.released = [2]; let twice = 0; const met2 = new Set();
     for (let i = 0; i < 200; i++) { G.run = {}; const ids = [0, 1, 2].map((t) => U.uniqueOfDepth(2, t)); ids.forEach((x) => met2.add(x)); if (new Set(ids).size !== 3) twice++; }
     G.run = {}; const one = { on: [2, 4, 6, 8].map((d) => U.uniqueDrawOn(d)), all: U.uniqueDrawOn(), built: [1, 2, 4, 6, 8].map((d) => !!U.uniqueToBuild({}, d)), twice, met: met2.size };
     G.run = {}; one.kept = U.uniqueToBuild({}, 2, true) === null && !G.run.uniques?.seen?.[2]; G.run = was;
-    U.UNIQUE.released = [2, 4, 6, 8]; one.full = U.uniqueDrawOn(); U.UNIQUE.released = [];
+    U.UNIQUE.released = [2, 4, 6, 8]; one.full = U.uniqueDrawOn(); U.UNIQUE.released = shipped;
     const lairs = {};
     for (const L of U.UNIQUE_DEPTHS) {
       lairs[L] = { n: 0, small: 0, none: 0, onPath: 0 };
@@ -58,10 +58,10 @@ async function rules() {
         if (U.lairOf(D.generate(L))) lairs[L].none++;
       }
     }
-    return { bad, met: met.size, ids: U.UNIQUE_IDS.length, player, released: U.UNIQUE.released.length, one, lairs };
+    return { bad, met: met.size, ids: U.UNIQUE_IDS.length, player, released: shipped.join(), one, lairs };
   });
   check(r.bad === 0 && r.met === 12 && r.ids === 12, `500 full playthroughs: no repeat over the three difficulties, ${r.met} of 12 bosses met`);
-  check(!r.released && !r.player, 'a player gets none, even with the draw switched on in storage');
+  check(r.player === r.released, `a player gets the released depths only (${r.released}), even with the draw switched on in storage`);
   check(r.one.on.join() === 'true,false,false,false' && r.one.built.join() === 'false,true,false,false,false' && !r.one.all && r.one.full && !r.one.twice && r.one.met === 3 && r.one.kept, `depth 2 released alone: one of its three per difficulty, no repeat, no boss below, not the full set (${JSON.stringify(r.one)})`);
   for (const [L, x] of Object.entries(r.lairs)) check(x.n === 60 && !x.small && !x.onPath && !x.none, `depth ${L}: ${x.n} of 60 maps carve the lair, none without being asked (${JSON.stringify(x)})`);
   await page.context().close();
@@ -108,7 +108,7 @@ async function run() {
   await page.keyboard.press('F7'); await page.waitForTimeout(400);
   // depth 2 with the Sexton
   await page.evaluate(() => window.__dbg.down()); await inPlay(page, 2);
-  check(await page.evaluate(() => !window.__G.enemies.some((e) => e.unique)), 'depth 2 as shipped has none');
+  check(await page.evaluate(() => window.__G.enemies.filter((e) => e.unique).length === 1), 'depth 2 as shipped has one');
   await page.evaluate(async () => { const R = await import('./js/runtools.js'); R.editTune((t) => { t.uq = 'sexton'; }); });
   await page.evaluate(() => { window.__G.player.iframes = 1e9; });
   await page.waitForFunction(() => window.__tools.checkpoints().some((x) => x.L === 2), null, { timeout: 30000 });
@@ -191,7 +191,7 @@ async function lab(half) {
 // one on Nightmare; the elites' legendary chances stay as they are
 async function release() {
   const page = await open('?wisp=off&dev=1', () => window.__G && window.__save && ['title', 'pause'].includes(window.__G.mode));
-  await page.evaluate(async () => { (await import('./js/uniques.js')).setUniqueDraw('ready'); document.getElementById('pause').classList.remove('show'); window.__dbg.run('bow', 'archer'); });
+  await page.evaluate(async () => { (await import('./js/uniques.js')).UNIQUE.released = [2]; document.getElementById('pause').classList.remove('show'); window.__dbg.run('bow', 'archer'); });
   await inPlay(page, 1);
   const at = () => page.evaluate(async () => { const U = await import('./js/uniques.js'), E = await import('./js/elites.js'), G = window.__G; return { id: G.enemies.find((e) => e.unique && !e.dead)?.unique || null, met: (G.run.uniques?.seen?.[2] || []).filter(Boolean), lair: !!U.lairOf(G.map), uber: E.eliteLegendaryChance?.({ uber: true }) ?? null, want: E.ELITES.uber.legendary }; });
   const one = await at();
