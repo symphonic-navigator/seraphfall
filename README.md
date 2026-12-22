@@ -352,6 +352,8 @@ in the HUD, are noted in recorded fights (`context.tuned`), and end the run's ac
 **Unique bosses** ([ADR 0088](docs/adr/0088-unique-bosses.md)): twelve optional bosses, three each for depths 2, 4, 6
 and 8, a tier above the Uber Elites. They are not in the released game yet; dev mode reaches them in two ways:
 
+- **Reference set:** `F7`, section *Unique boss*, *Wear the reference set of depth N* (Normal, Hunter) puts on the gear
+  the bosses are tuned against; it stays on over deaths and restarts, and your own gear comes back with the same row.
 - **In a run:** `F7`, section *Unique boss*. *Put here now* stands one in front of the hero. *Boss of depth N* builds one
   into the depth on its next restart, in a chamber of its own half way down. *One drawn boss* plays with the draw of the
   finished game: one of three per depth, never one already met in an earlier difficulty.

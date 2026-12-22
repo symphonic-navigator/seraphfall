@@ -108,7 +108,7 @@ export function placeBuiltUnique() {
   const id = G.levelBuild?.uq; if (!UNIQUES[id] || G.run.uniques?.dead?.[deadKey()] === id) return null;
   const e = placeInLair(id); if (!e) return null;
   e.home4run = true;
-  setTimeout(() => { if (!e.dead && G.enemies.includes(e)) toast(`Something old waits in the ${G.biome.title || 'dark'}`, 'boss'); }, 5200);
+  setTimeout(() => { if (!e.dead && G.enemies.includes(e)) toast(`Something old waits in ${G.biome.title || "the dark"}`, 'boss'); }, 5200);
   return e;
 }
 // a resumed run is restored after its depth was built (save.js restoreRun): the one it had slain here goes again

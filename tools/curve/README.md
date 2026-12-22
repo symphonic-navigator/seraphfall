@@ -23,8 +23,11 @@ hall pack, named elite and Uber Elite fights per depth, the trial default hero),
 
 ## Unique bosses (ADR 0088)
 
+On Normal the bot wears the depth's reference set (`bossSet` in `js/trial.js`); `--gear start` is the older, weaker set.
+
 ```sh
 node tools/curve/uniques.mjs --seeds 24 --by            # time, wins, life lost and what took it, per boss
 node tools/curve/uniques.mjs --tier 1 --only bell,abbot # Nightmare (2: Judgement); --skill, --path sword|magic
+(cd tools/balance && node --import ./register.mjs ../curve/bossgear.mjs --runs 250) # what a Hunter wears half way down
 node tools/curve/uniques-fit.mjs --only herald          # life and damage multipliers that hit the target
 ```

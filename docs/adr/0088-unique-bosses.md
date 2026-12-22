@@ -96,6 +96,20 @@ better gear than the difficulty accounts for (without it the Sexton lasted 7 s i
   - Bot damage taken on Normal: Mattock 105 to 77 % of life, Moth Bride 144 to 89 %. Nightmare 16 of 16 each; Judgement
     16 of 16 and 13 of 16.
   - Old Mattock's hint line now explains the burning trench of phase 2; the ring's meaning was not clear in play.
+- Fifth step, a fixed reference set (Chris, 2026-12-22: "what do we tune against?"). The Rootwife suddenly felt much
+  harder although nothing of hers had changed: his gear changes from fight to fight. From now on the bosses of a depth
+  are tuned against **one set per depth** and judged by Chris' fights in it, without fountain. Goal: with this set a win
+  every second or third try, clearly easier with top gear, and weak gear may lose.
+  - The set (`bossSet` in `js/trial.js`): the finds of the depth itself in every slot, as the balance simulator's Hunter
+    wears them half way down (`tools/curve/bossgear.mjs`, 221 runs), with the gems of the 80 % model (ADR 0067) after
+    half of the depth's drops. Depth 2: item level 2, bow 15, quiver 16, armor 18, rings 12 + 12, amulet 20; Flawless
+    sapphire in the bow, Flawless and Chipped topaz in the quiver, Flawless and Chipped ruby in the armor.
+  - The bot in it, 24 fights each, all won: Old Mattock 17 s, 19 % of life taken; Rootwife 33 s, 67 %; Moth Bride 28 s,
+    39 %. The bot numbers above are from the older, weaker set (item level 1, no amulet) and not comparable.
+  - His eight recorded Rootwife fights (3 won, 5 lost) had 93 to 125 damage per second on the gear sheet against 121 of
+    the set, but only 120 life against 165: he wears topaz in the armor, not ruby.
+  - `F7`, section *Unique boss*: *Wear the reference set* (`js/refset.js`). It stays on over a death, a restart and a
+    reload; the hero's own gear is kept with the run and comes back with the same row.
 - A good player with good gear is two to three times as fast as the bot, so bot times are an upper bound.
 
 ### Sap-hearts

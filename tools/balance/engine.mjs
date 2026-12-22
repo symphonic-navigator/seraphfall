@@ -554,6 +554,7 @@ function playDepth(L, stats, opts) {
       c._tried = true;
       if (Math.random() < sk.secretFind) { const [x, y] = c.tiles[0]; hitCracksAt(x, y, 1.5, 99); stats.secrets++; openChests(stats); collectPickups(stats, stats.t, 0, true); noteDrops(stats); }
     }
+    opts.onRoom?.({ L, done: i + 1, rooms: tour.length, player: p }); // for studies that look at the hero half way down
   }
   // the boss: a damage race estimate (form 1 + the Seraphfall form)
   if (map.isBoss && !p.dead) {

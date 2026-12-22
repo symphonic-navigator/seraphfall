@@ -64,6 +64,8 @@ export const TRIAL = {
     { main: [3], off: [3, 3], armor: [3, 3, 3] },
     { main: [4], off: [4, 4], armor: [4, 4, 4] },
   ],
+  // the same half way down a depth with a Unique (ADR 0088): half of that depth's drops too (tools/curve/bossgear.mjs)
+  bossGems: { 2: { main: [2], off: [2, 1], armor: [2, 1, 0] }, 4: { main: [3], off: [3, 3], armor: [3, 3, 2] }, 6: { main: [3], off: [3, 3], armor: [3, 3, 3] }, 8: { main: [4], off: [4, 4], armor: [4, 4, 4] } },
 };
 const KNOB_ROWS = [
   { k: 'nd', label: 'Normal foes · damage' }, { k: 'nh', label: 'Normal foes · life' },
@@ -173,6 +175,18 @@ export function defaultSet(path, depth, tier = 0) {
   ch.from = `Default for depth ${depth}: end of depth ${depth - 1}${tiers ? ', 80 % gem set' : ''}`;
   return ch;
 }
+// the reference set the Unique bosses of a Normal depth are tuned against: half way down it, a hero wears finds of the
+// depth itself in every slot (tools/curve/bossgear.mjs: item level = depth, both rings, the amulet)
+export function bossSet(path, depth) {
+  const gems = TRIAL.bossGems[depth]; if (!gems) return null;
+  const ch = defaultSet(path, depth + 1, 0), il = depth, order = TRIAL.picks[path];
+  ch.lvl = TRIAL.level[0][depth - 1]; ch.picks = {};
+  for (let i = 0; i < ch.lvl - 1; i++) ch.picks[order[i % order.length]] = (ch.picks[order[i % order.length]] || 0) + 1;
+  for (const k of ['ring1', 'ring2', 'amulet']) ch.gear[k] = { kind: k === 'amulet' ? 'amulet' : 'ring', school: path, il, roll: TRIAL.jewelRoll };
+  for (const [k, tiers] of Object.entries(gems)) { const c = ch.gear[k].gems[0]?.c; ch.gear[k].gems = c ? tiers.filter((t) => t > 0).map((t) => ({ c, t })) : []; }
+  ch.from = `Reference for the bosses of depth ${depth}`;
+  return ch;
+}
 // the sets to choose from for a path / tier / depth: [{ id, label, ch }]
 export function setChoices(path, tier, depth) {
   const out = [{ id: 'default', label: depth === 1 && tier === 0 ? 'Default: fresh hero' : `Default: best gear by the end of depth ${depth - 1}` }];
@@ -236,7 +250,7 @@ export function initTrial(h) {
     state: () => (T ? { ...T, ch: undefined, mults: multsFor(T.tier, T.depth), time: r2(G.time - T.t0) } : null),
     setup: () => clone(load().setup), mults: multsFor, setMults, table: tuningTable, results: () => clone(load().results),
     start: (o = {}) => { const s = { ...load().setup, ...o }; load().setup = s; persist(); return begin(s); },
-    defaultSet, open: () => openSetup(), panel: () => openPanel(), end: (o = 'given up') => finish(o), replay: (fresh) => replay(fresh),
+    defaultSet, bossSet, open: () => openSetup(), panel: () => openPanel(), end: (o = 'given up') => finish(o), replay: (fresh) => replay(fresh),
   };
 }
 

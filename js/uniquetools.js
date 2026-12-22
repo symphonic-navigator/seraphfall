@@ -1,4 +1,5 @@
 // Dev mode: the Unique bosses (ADR 0088) in a normal run, as a section of the playtest tools (F7, runtools.js).
+//   wear the reference set the bosses are tuned against (refset.js)
 //   put one here now, a few steps in front of the hero, or take it away again
 //   give this depth one: it gets its own chamber half way down when the depth is restarted (kept in the run)
 //   play with the draw of the finished game: one of three per depth 2, 4, 6, 8, never one met in an earlier difficulty
@@ -9,6 +10,7 @@ import { freeAt, lineClear, roomAt } from './dungeon.js';
 import { toast } from './ui.js';
 import { cheated } from './achievements.js';
 import { addToolSection, arrows, editTune, tuneOf } from './runtools.js';
+import { refRow, refTick } from './refset.js';
 import { UNIQUES, UNIQUE_IDS, UNIQUE_DEPTHS, uniquesFor, uniqueLabel, uniqueDrawOn, setUniqueDraw, makeUnique, removeUnique, livingUnique, lairOf } from './uniques.js';
 
 let here = null; // the boss the "put here" row shows
@@ -31,7 +33,7 @@ export function putHere(id) {
 export function uniqueDebug(id) { cheated(); return id ? putHere(id) : removeUnique(); }
 
 function rows() {
-  const L = G.level, order = uniqueOrder(L), fixed = tuneOf()?.uq, out = [];
+  const L = G.level, order = uniqueOrder(L), fixed = tuneOf()?.uq, out = [refRow()].filter(Boolean);
   if (!here || !UNIQUES[here]) here = order[0];
   if (!G.map.isTown) {
     out.push({
@@ -55,4 +57,4 @@ function rows() {
   if (uniqueDrawOn() && seen && Object.keys(seen).length) out.push({ label: () => `<small>Drawn so far: ${UNIQUE_DEPTHS.filter((d) => seen[d]?.[RUN.tier]).map((d) => `D${d} ${uniqueLabel(seen[d][RUN.tier])}`).join(', ') || 'none yet'}; still to come here: ${uniquesFor(L).filter((id) => !(seen[L] || []).includes(id)).map(uniqueLabel).join(', ') || 'none'}</small>` });
   return out;
 }
-export function initUniqueTools() { addToolSection({ id: 'uniques', title: 'Unique boss', rows }); }
+export function initUniqueTools() { addToolSection({ id: 'uniques', title: 'Unique boss', rows, tick: refTick }); }

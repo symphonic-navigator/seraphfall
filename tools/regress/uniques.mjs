@@ -92,11 +92,27 @@ async function run() {
   const where = () => page.evaluate(async () => { const { lairOf } = await import('./js/uniques.js'); const G = window.__G, q = lairOf(G.map), e = G.enemies.find((x) => x.unique && !x.dead); return q && { id: e?.unique, inside: !!e && e.pos.x > q.x && e.pos.x < q.x + q.w && e.pos.z > q.y && e.pos.z < q.y + q.h, others: G.enemies.filter((x) => !x.unique && !x.prop && x.room === q.id).length }; });
   const a = await where();
   check(a?.id === 'sexton' && a.inside && a.others === 0, `the restarted depth has him alone in his chamber (${JSON.stringify(a)})`);
+  // the reference set: on, kept over a restart and a reload, off again with nothing of the hero's own lost
+  const gear = () => page.evaluate(() => { const p = window.__G.player; return { on: Object.values(p.eq).filter((it) => it?.ref).length, bagRef: p.bag.filter((it) => it?.ref).length, bag: p.bag.length, own: JSON.stringify([p.lvl, p.xp, p.picks, Object.values(p.eq).map((it) => it && [it.kind, it.name, it.il, it.gems])]), hp: p.stats.maxHp, dmg: p.eq.main.dmg }; });
+  const g0 = await gear();
+  await page.keyboard.press('F7'); await page.waitForTimeout(400);
+  await page.evaluate(() => [...document.querySelectorAll('#runTools .rt')].find((x) => /^Wear the reference set/.test(x.textContent)).click()); await page.waitForTimeout(200);
+  await shot(page, 'uniques-refset.png');
+  await page.keyboard.press('F7'); await page.waitForTimeout(400);
+  const g1 = await gear();
+  check(g1.on === 6 && g1.dmg > g0.dmg && g1.hp > g0.hp && g1.bag === g0.bag, `F7 puts the reference set on (bow ${g0.dmg} to ${g1.dmg}, life ${g0.hp} to ${g1.hp})`);
+  await page.evaluate(() => window.__tools.restart(2)); await inPlay(page, 2); await page.waitForTimeout(1500);
+  const g2 = await gear();
+  check(g2.on === 6 && g2.hp === g1.hp, `a restart of the depth keeps it on (${g2.on} pieces)`);
   await page.evaluate(() => window.__save.now()); await page.reload();
   const back = async () => { await page.waitForFunction(() => window.__G?.player && ['pause', 'play'].includes(window.__G.mode), null, { timeout: 90000 }); if (await page.evaluate(() => window.__G.mode === 'pause')) await page.keyboard.press('Enter'); await inPlay(page, 2); await page.waitForTimeout(500); };
   await back();
   const b = await where();
   check(b?.id === 'sexton' && b.inside, 'a reload keeps him');
+  await page.waitForTimeout(1000); const g3 = await gear();
+  await page.evaluate(async () => { (await import('./js/refset.js')).dropRef(); }); await page.waitForTimeout(1500);
+  const g4 = await gear();
+  check(g3.on === 6 && g4.on === 0 && !g4.bagRef && g4.own === g0.own, 'so does a reload, and the own gear, level and picks come back as they were');
   const c = await page.evaluate(async () => {
     const { damageEnemy } = await import('./js/entities.js'), G = window.__G, e = G.enemies.find((x) => x.unique), n = G.pickups.length;
     window.__G.player.iframes = 1e9; e.active = true; e.invuln = false; e.takeMul = 1; for (let i = 0; i < 40 && !e.dead; i++) damageEnemy(e, e.maxHp, 'phys', { noMod: true });
