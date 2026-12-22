@@ -15,11 +15,11 @@ export const DEPTH_TUNE = {
     1: { nd: 1.10, nh: 1.05, ed: 1.05, eh: 1.05, pk: 1.10 },
     2: { nd: 1.15, nh: 1.05, ed: 1.00, eh: 1.00, ud: 1.50, uh: 1.50, pk: 1.25 }, // 2026-12-20: "echt gut", Uber phase 2 + combos on
     3: { nd: 1.35, nh: 1.10, ed: 1.15, eh: 1.60, ud: 1.00, uh: 0.75, pk: 1.25 }, // 2026-12-20 #347
-    4: { nd: 1.58, nh: 3.01, ed: 1.32, eh: 4.60, ud: 1.00, uh: 1.24, pk: 1.30 }, // ADR 0067 curve, shipped for testing 2026-12-21
-    5: { nd: 1.67, nh: 3.15, ed: 1.40, eh: 5.10, ud: 1.00, uh: 1.42, pk: 1.35 }, // ADR 0067 curve, shipped for testing 2026-12-21
-    6: { nd: 1.68, nh: 3.06, ed: 1.41, eh: 6.18, ud: 1.00, uh: 1.15, pk: 1.40 }, // ADR 0067 curve, shipped for testing 2026-12-21
-    7: { nd: 1.60, nh: 2.75, ed: 1.34, eh: 5.52, ud: 1.00, uh: 1.46, pk: 1.45 }, // ADR 0067 curve, shipped for testing 2026-12-21
-    8: { nd: 1.77, nh: 3.36, ed: 1.49, eh: 6.23, ud: 1.00, uh: 1.53, pk: 1.50 }, // ADR 0067 curve, shipped for testing 2026-12-21
+    4: { nd: 1.63, nh: 1.91, ed: 1.42, eh: 2.75, ud: 1.00, uh: 1.24, pk: 1.30 }, // 2026-12-23: Chris' live values from his run (trash life -37 %, elite life -40 %, damage up), ADR 0093
+    5: { nd: 1.72, nh: 2.00, ed: 1.51, eh: 3.05, ud: 1.00, uh: 1.42, pk: 1.35 }, // 2026-12-23: changed in step with depth 4, ADR 0093
+    6: { nd: 1.73, nh: 1.94, ed: 1.52, eh: 3.70, ud: 1.00, uh: 1.15, pk: 1.40 }, // 2026-12-23: changed in step with depth 4, ADR 0093
+    7: { nd: 1.65, nh: 1.75, ed: 1.44, eh: 3.30, ud: 1.00, uh: 1.46, pk: 1.45 }, // 2026-12-23: changed in step with depth 4, ADR 0093
+    8: { nd: 1.83, nh: 2.13, ed: 1.60, eh: 3.75, ud: 1.00, uh: 1.53, pk: 1.50 }, // 2026-12-23: changed in step with depth 4, ADR 0093
   },
 };
 export const shipFor = (tier, depth) => ({ nd: 1, nh: 1, ed: 1, eh: 1, ud: 1, uh: 1, pk: 1, ...(DEPTH_TUNE[tier]?.[depth] || {}) });
