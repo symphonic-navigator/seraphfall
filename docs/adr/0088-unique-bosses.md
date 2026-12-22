@@ -164,6 +164,22 @@ better gear than the difficulty accounts for (without it the Sexton lasted 7 s i
     | Good, topaz in the quiver (16) | 16 won, 22 s, 33 % | 15 won, 31 s, 83 % | 15 won, 24 s, 53 % |
 
     The bot makes little of speed; a good player may make more. His fights decide.
+- Ninth step: two gems of the good set swapped (Chris), no boss changed. With the set above he won 2 of 2 against Old
+  Mattock, 1 of 3 against the Rootwife and 0 of 3 against the Moth Bride.
+  - He ran out of mana. The reference set's bow holds a sapphire (mana on hit); the ruby took its place, and the Moth
+    Bride brings no foes that drop orbs. During 62 to 92 % of those fights he could not pay for a heal (28 mana): 1, 1
+    and 3 heals instead of 4 to 6. Life steal gave about 35 to 50 life a fight.
+  - Now a sapphire in the bow and one ruby for one of the topazes in the armor: 103 damage a second against a boss, 150
+    life, 16 mana a second instead of 1.6. Wins of the bot with little skill (`--skill novice`, 40 fights a boss; the
+    average bot wins nearly all):
+
+    | Set | Old Mattock | The Rootwife | The Moth Bride |
+    |---|---|---|---|
+    | Reference | 40 | 9 | 34 |
+    | Good, before | 37 | 22 | 25 |
+    | Good, now | 40 | 34 | 39 |
+
+  - Chris' learning: a boss rewards a balanced build, not min-maxing.
 - A good player with good gear is two to three times as fast as the bot, so bot times are an upper bound.
 
 ### Sap-hearts

@@ -25,6 +25,7 @@ hall pack, named elite and Uber Elite fights per depth, the trial default hero),
 
 On Normal the bot wears the depth's reference set (`bossSet` in `js/trial.js`); `--gear good` is the good set (depth 2 only,
 narrow it with `--only sexton,rootwife,moth`), `--gear start` the older, weaker set.
+`--skill novice` tells sets apart; the average bot wins nearly every fight.
 
 ```sh
 node tools/curve/uniques.mjs --seeds 24 --by            # time, wins, life lost and what took it, per boss

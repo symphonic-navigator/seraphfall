@@ -128,7 +128,9 @@ async function run() {
   await page.keyboard.press('F7'); await page.waitForTimeout(400);
   const good = () => page.evaluate(() => { const p = window.__G.player; return { names: Object.values(p.eq).every((it) => /^Good /.test(it?.name)), gems: Object.fromEntries(Object.entries(p.eq).map(([k, it]) => [k, it.gems.map((g) => g && g.gem + g.t).join()])), crit: [p.stats.j.critMul, p.stats.j.critChance].map((v) => +v.toFixed(2)).join() }; });
   const q = await good(), gg = await gear();
-  check(q.names && gg.on === 6 && !gg.bagRef && gg.dmg === g1.dmg && q.gems.main === 'ruby2' && q.gems.off === 'emerald2,emerald2' && q.gems.armor === 'topaz2,topaz2,topaz2' && ['ring1', 'ring2', 'amulet'].every((k) => q.gems[k] === 'amethyst2') && q.crit === '0.4,0.08', `straight on to the good set, same pieces, other gems, jewellery sockets at work (${JSON.stringify(q)})`);
+  check(q.names && gg.on === 6 && !gg.bagRef && gg.dmg === g1.dmg && q.gems.main === 'sapphire2' && q.gems.off === 'emerald2,emerald2' && q.gems.armor === 'ruby2,topaz2,topaz2' && ['ring1', 'ring2', 'amulet'].every((k) => q.gems[k] === 'amethyst2') && q.crit === '0.4,0.08', `straight on to the good set, same pieces, other gems, jewellery sockets at work (${JSON.stringify(q)})`);
+  const old = await page.evaluate(async () => { const G = window.__G, t = G.run.tune, e = Object.values(t).find((x) => x?.ref); e.ref.gems = 'older'; G.player.eq.main.gems = [null]; for (let i = 0; i < 100 && !G.player.eq.main.gems[0]; i++) await new Promise((ok) => setTimeout(ok, 200)); return { gem: G.player.eq.main.gems[0]?.gem, bag: G.player.bag.length }; });
+  check(old.gem === 'sapphire' && old.bag === gg.bag, `a good set from before its gems changed gets the new ones (${JSON.stringify(old)})`);
   await page.evaluate(() => { window.__before = window.__G.player; window.__tools.restart(2); }); // the hero is made anew
   await page.waitForFunction(() => { const G = window.__G; return G.mode === 'play' && G.player !== window.__before && G.player.eq.main?.ref; }, null, { timeout: 30000 }).catch(() => {});
   const g2 = await gear();

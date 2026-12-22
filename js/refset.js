@@ -23,12 +23,13 @@ export const wearsRef = (p = G.player) => !!p && (SLOTS.some((k) => p.eq[k]?.ref
 const refit = (p) => { computeStats(); setHeroWeapons(); p.hp = p.stats.maxHp; p.mana = p.stats.maxMana; };
 
 const mark = (it, k, kind) => { if (it) { it.ref = k; it.name = `${SETS[kind].tag} ${it.name.replace(/ \(lab.*\)$/, '')}`; } return it || null; };
-export function wearRef(kind = 'ref') {
+const gemsOf = (ch) => JSON.stringify(SLOTS.map((k) => ch.gear[k]?.gems || []));
+export function wearRef(kind = 'ref', again = false) {
   const p = G.player, ch = refSetFor(G.level, kind), worn = wearsRef(p), aside = own || tuneOf()?.ref;
-  if (!ch || (worn && (kindOn() === kind || !aside))) return false;
+  if (!ch || (worn && ((kindOn() === kind && !again) || !aside))) return false;
   // from one set straight to the other: the hero's own gear is already put aside, only the set's pieces go
-  if (worn) { hold(p); p.bag = p.bag.filter((it) => !it?.ref); own = { ...aside, set: kind }; }
-  else own = clone({ set: kind, L: G.level, lvl: p.lvl, xp: p.xp, picks: p.picks, eq: Object.fromEntries(SLOTS.map((k) => [k, p.eq[k] || null])) });
+  if (worn) { hold(p); p.bag = p.bag.filter((it) => !it?.ref); own = { ...aside, set: kind, gems: gemsOf(ch) }; }
+  else own = clone({ set: kind, gems: gemsOf(ch), L: G.level, lvl: p.lvl, xp: p.xp, picks: p.picks, eq: Object.fromEntries(SLOTS.map((k) => [k, p.eq[k] || null])) });
   editTune((t) => { t.ref = own; });
   const kit = characterKit(ch, p.path, p.eq);
   for (const k of SLOTS) p.eq[k] = mark(kit.eq[k], k, kind);
@@ -63,12 +64,16 @@ export function dropRef() {
 export function refTick() {
   const p = G.player; if (!p || p.dead || G.mode !== 'play' || G.lab || G.trial || !G.run) return;
   const on = !!tuneOf()?.ref, worn = wearsRef(p);
-  if (on && !worn) wearRef(kindOn()); else if (!on && worn) dropRef(); else if (on) hold(p);
+  if (on && !worn) wearRef(kindOn()); else if (!on && worn) dropRef(); else if (on) {
+    // a good set put on before its gems were changed gets the new ones
+    const kind = kindOn(), ch = kind === 'ref' ? null : refSetFor(G.level, kind);
+    if (ch && tuneOf().ref.gems !== gemsOf(ch)) wearRef(kind, true); else hold(p);
+  }
 }
 const val = (it) => it.dmg ?? it.power ?? it.armor;
 const ABOUT = {
   ref: { note: 'what the bosses here are tuned against', title: 'A good, not perfect Hunter half way down this depth' },
-  good: { note: 'the same pieces with speed, life steal and crit gems instead of life and attack speed; the bosses are not tuned against it', title: 'The gems of a Hunter who has worked them out' },
+  good: { note: 'the same pieces with speed, life steal and crit gems; the bosses are not tuned against it', title: 'The gems of a Hunter who has worked them out' },
 };
 // one row per set of this depth
 export function refRows() {

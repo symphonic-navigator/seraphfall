@@ -66,8 +66,10 @@ export const TRIAL = {
   ],
   // the same half way down a depth with a Unique (ADR 0088): half of that depth's drops too (tools/curve/bossgear.mjs)
   bossGems: { 2: { main: [2], off: [2, 1], armor: [2, 1, 0] }, 4: { main: [3], off: [3, 3], armor: [3, 3, 2] }, 6: { main: [3], off: [3, 3], armor: [3, 3, 3] }, 8: { main: [4], off: [4, 4], armor: [4, 4, 4] } },
-  // the good set: the same pieces, but a player who has worked out the gems (Chris' own pick for depth 2): [colour, tiers]
-  goodGems: { 2: { main: ['ruby', [2]], off: ['emerald', [2, 2]], armor: ['topaz', [2, 2, 2]], ring1: ['amethyst', [2]], ring2: ['amethyst', [2]], amulet: ['amethyst', [2]] } },
+  // the good set: the same pieces, but a player who has worked out the gems (Chris' own pick for depth 2, with a sapphire
+  // in the bow, or there is no mana to heal with on a boss without orbs): colours per socket, all of tier `goodTier`
+  goodTier: { 2: 2 },
+  goodGems: { 2: { main: ['sapphire'], off: ['emerald', 'emerald'], armor: ['ruby', 'topaz', 'topaz'], ring1: ['amethyst'], ring2: ['amethyst'], amulet: ['amethyst'] } },
 };
 const KNOB_ROWS = [
   { k: 'nd', label: 'Normal foes · damage' }, { k: 'nh', label: 'Normal foes · life' },
@@ -187,7 +189,7 @@ export function bossSet(path, depth, kind = 'ref') {
   for (let i = 0; i < ch.lvl - 1; i++) ch.picks[order[i % order.length]] = (ch.picks[order[i % order.length]] || 0) + 1;
   for (const k of ['ring1', 'ring2', 'amulet']) ch.gear[k] = { kind: k === 'amulet' ? 'amulet' : 'ring', school: path, il, roll: TRIAL.jewelRoll };
   for (const [k, tiers] of Object.entries(gems)) { const c = ch.gear[k].gems[0]?.c; ch.gear[k].gems = c ? tiers.filter((t) => t > 0).map((t) => ({ c, t })) : []; }
-  if (kind === 'good') for (const [k, [c, tiers]] of Object.entries(TRIAL.goodGems[depth])) ch.gear[k].gems = tiers.map((t) => ({ c, t }));
+  if (kind === 'good') for (const [k, cs] of Object.entries(TRIAL.goodGems[depth])) ch.gear[k].gems = cs.map((c) => ({ c, t: TRIAL.goodTier[depth] }));
   ch.from = `${kind === 'good' ? 'Good set' : 'Reference'} for the bosses of depth ${depth}`;
   return ch;
 }
