@@ -23,7 +23,8 @@ hall pack, named elite and Uber Elite fights per depth, the trial default hero),
 
 ## Unique bosses (ADR 0088)
 
-On Normal the bot wears the depth's reference set (`bossSet` in `js/trial.js`); `--gear start` is the older, weaker set.
+On Normal the bot wears the depth's reference set (`bossSet` in `js/trial.js`); `--gear good` is the good set (depth 2 only,
+narrow it with `--only sexton,rootwife,moth`), `--gear start` the older, weaker set.
 
 ```sh
 node tools/curve/uniques.mjs --seeds 24 --by            # time, wins, life lost and what took it, per boss

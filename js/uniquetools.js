@@ -10,7 +10,7 @@ import { freeAt, lineClear, roomAt } from './dungeon.js';
 import { toast } from './ui.js';
 import { cheated } from './achievements.js';
 import { addToolSection, arrows, editTune, tuneOf } from './runtools.js';
-import { refRow, refTick } from './refset.js';
+import { refRows, refTick } from './refset.js';
 import { UNIQUES, UNIQUE_IDS, UNIQUE_DEPTHS, uniquesFor, uniqueLabel, uniqueDrawOn, setUniqueDraw, makeUnique, removeUnique, livingUnique, lairOf } from './uniques.js';
 
 let here = null; // the boss the "put here" row shows
@@ -33,7 +33,7 @@ export function putHere(id) {
 export function uniqueDebug(id) { cheated(); return id ? putHere(id) : removeUnique(); }
 
 function rows() {
-  const L = G.level, order = uniqueOrder(L), fixed = tuneOf()?.uq, out = [refRow()].filter(Boolean);
+  const L = G.level, order = uniqueOrder(L), fixed = tuneOf()?.uq, out = refRows();
   if (!here || !UNIQUES[here]) here = order[0];
   if (!G.map.isTown) {
     out.push({

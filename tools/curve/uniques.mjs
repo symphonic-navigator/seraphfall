@@ -2,20 +2,22 @@
 // Simulates the Unique bosses (ADR 0088): the Lab bot as the Hunter with the gear carried into that depth, alone with
 // each boss in a room of the size of its lair. Target: 45-75 s, dangerous (life drops well below half) but winnable.
 //
-//   node tools/curve/uniques.mjs [--seeds 12] [--only sexton,bell] [--tier 0] [--skill average] [--path bow] [--gear boss|start] [--by] [--json out.json]
+//   node tools/curve/uniques.mjs [--seeds 12] [--only sexton,bell] [--tier 0] [--skill average] [--path bow] [--gear boss|good|start] [--by] [--json out.json]
 import { writeFile } from 'node:fs/promises';
 import { makePool, summarize } from './pool.mjs';
 
 const arg = (k, d) => { const i = process.argv.indexOf(`--${k}`); return i >= 0 ? process.argv[i + 1] : d; };
 const N = +arg('seeds', 12), tier = +arg('tier', 0), skill = arg('skill', 'average'), path = arg('path', 'bow');
-const only = arg('only', '').split(',').filter(Boolean), by = process.argv.includes('--by');
+const only = arg('only', '').split(',').filter(Boolean), by = process.argv.includes('--by'), gear = arg('gear', 'boss');
+if (gear === 'good' && (tier || path !== 'bow')) throw new Error('--gear good: Normal, bow only');
 const pool = await makePool(4);
 const seeds = Array.from({ length: N }, (_, i) => 100 + i);
 const list = Object.entries(await pool.eval(() => window.__lab.catalogue().uniques)).filter(([id]) => !only.length || only.includes(id));
 const pct = (v) => `${Math.round(v * 100)}%`, out = {};
 await Promise.all(list.map(async ([id, u]) => {
-  // Normal: the reference set of the depth (bossSet); --gear start: what the hero brought into the depth
-  const character = path === 'bow' && tier === 0 && arg('gear', 'boss') === 'boss' ? await pool.eval((d) => window.__trial.bossSet('bow', d), u.depth) : path === 'bow' ? null : await pool.eval(([p, d, t]) => window.__trial.defaultSet(p, d, t), [path, u.depth, tier]);
+  // Normal: the reference set of the depth (bossSet), or its good set (--gear good, depth 2 only); --gear start: what the hero brought into the depth
+  const character = path === 'bow' && tier === 0 && ['boss', 'good'].includes(gear) ? await pool.eval(([d, k]) => window.__trial.bossSet('bow', d, k), [u.depth, gear === 'good' ? 'good' : 'ref']) : path === 'bow' ? null : await pool.eval(([p, d, t]) => window.__trial.defaultSet(p, d, t), [path, u.depth, tier]);
+  if (gear === 'good' && !character) throw new Error(`no good set for depth ${u.depth}: narrow it with --only`);
   out[id] = await pool.measure({ d: u.depth, id, kind: 'unique', tier, skill, character, maxTime: 180 }, seeds, 3);
 }));
 const rows = {};

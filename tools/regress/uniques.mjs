@@ -121,10 +121,18 @@ async function run() {
   check(g1.on === 6 && g1.dmg > g0.dmg && g1.hp > g0.hp && g1.bag === g0.bag, `F7 puts the reference set on (bow ${g0.dmg} to ${g1.dmg}, life ${g0.hp} to ${g1.hp})`);
   const held = await page.evaluate(async () => { const { makeWeapon } = await import('./js/data.js'), p = window.__G.player, it = makeWeapon('bow', 9), n = p.bag.length; p.bag.push(p.eq.main); p.eq.main = it; for (let i = 0; i < 100 && !p.eq.main.ref; i++) await new Promise((ok) => setTimeout(ok, 200)); return { ref: !!p.eq.main.ref, dmg: p.eq.main.dmg, kept: p.bag.includes(it), more: p.bag.length - n }; });
   check(held.ref && held.dmg === g1.dmg && held.kept && held.more === 1, `a better bow put on goes to the bag, the set stays whole (${JSON.stringify(held)})`);
+  // from the reference set straight to the good one: only the gems differ, and it is the good one that stays on
+  await page.keyboard.press('F7'); await page.waitForTimeout(400);
+  await page.evaluate(() => [...document.querySelectorAll('#runTools .rt')].find((x) => /^Wear the good set/.test(x.textContent)).click()); await page.waitForTimeout(200);
+  await shot(page, 'uniques-goodset.png');
+  await page.keyboard.press('F7'); await page.waitForTimeout(400);
+  const good = () => page.evaluate(() => { const p = window.__G.player; return { names: Object.values(p.eq).every((it) => /^Good /.test(it?.name)), gems: Object.fromEntries(Object.entries(p.eq).map(([k, it]) => [k, it.gems.map((g) => g && g.gem + g.t).join()])), crit: [p.stats.j.critMul, p.stats.j.critChance].map((v) => +v.toFixed(2)).join() }; });
+  const q = await good(), gg = await gear();
+  check(q.names && gg.on === 6 && !gg.bagRef && gg.dmg === g1.dmg && q.gems.main === 'ruby2' && q.gems.off === 'emerald2,emerald2' && q.gems.armor === 'topaz2,topaz2,topaz2' && ['ring1', 'ring2', 'amulet'].every((k) => q.gems[k] === 'amethyst2') && q.crit === '0.4,0.08', `straight on to the good set, same pieces, other gems, jewellery sockets at work (${JSON.stringify(q)})`);
   await page.evaluate(() => { window.__before = window.__G.player; window.__tools.restart(2); }); // the hero is made anew
   await page.waitForFunction(() => { const G = window.__G; return G.mode === 'play' && G.player !== window.__before && G.player.eq.main?.ref; }, null, { timeout: 30000 }).catch(() => {});
   const g2 = await gear();
-  check(g2.on === 6 && g2.hp === g1.hp, `a restart of the depth keeps it on (${g2.on} pieces)`);
+  check(g2.on === 6 && g2.hp === gg.hp && (await good()).names, `a restart of the depth keeps the good set on (${g2.on} pieces)`);
   await page.evaluate(() => window.__save.now()); await page.reload();
   const back = async () => { await page.waitForFunction(() => window.__G?.player && ['pause', 'play'].includes(window.__G.mode), null, { timeout: 90000 }); if (await page.evaluate(() => window.__G.mode === 'pause')) await page.keyboard.press('Enter'); await inPlay(page, 2); await page.waitForTimeout(500); };
   await back();
@@ -133,7 +141,7 @@ async function run() {
   await page.waitForTimeout(1000); const g3 = await gear();
   await page.evaluate(async () => { (await import('./js/refset.js')).dropRef(); }); await page.waitForTimeout(1500);
   const g4 = await gear();
-  check(g3.on === 6 && g4.on === 0 && !g4.bagRef && g4.own === g0.own, 'so does a reload, and the own gear, level and picks come back as they were');
+  check(g3.on === 6 && g3.hp === gg.hp && g4.on === 0 && !g4.bagRef && g4.own === g0.own, 'so does a reload, and the own gear, level and picks come back as they were');
   const c = await page.evaluate(async () => {
     const { damageEnemy } = await import('./js/entities.js'), G = window.__G, e = G.enemies.find((x) => x.unique), n = G.pickups.length;
     window.__G.player.iframes = 1e9; e.active = true; e.invuln = false; e.takeMul = 1; for (let i = 0; i < 40 && !e.dead; i++) damageEnemy(e, e.maxHp, 'phys', { noMod: true });

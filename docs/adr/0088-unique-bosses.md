@@ -138,6 +138,32 @@ better gear than the difficulty accounts for (without it the Sexton lasted 7 s i
   - Bug: after 4 s outside the lair a boss gives up, and the fight started over while her life stayed low. The Rootwife
     hung up three new hearts, each worth 12 % of her life, and died without a second phase. Now hearts, halves (Sister
     Concord) and phase stay as the hero left them; only when the boss has healed to full life at home does it start over.
+- Eighth step: no boss changed. Chris is content after nine fights in the reference set (no omens, full set):
+
+  | Boss | Won | Time | Lowest life of 165 |
+  |---|---|---|---|
+  | Old Mattock | 3 of 3 | 56, 57, 58 s | 108, 103, 46 |
+  | The Rootwife | 3 of 3 | 64, 52, 68 s | 26, 59, 33 |
+  | The Moth Bride | 2 of 3 | 58, 42 s (lost at 53 s, she had 97 life left) | 19, 3 |
+
+  - That is easier than the aim of a win every second or third try, but close: four of the eight wins took him to a fifth
+    of his life or less. He knows all three by now.
+  - A second row in `F7` puts on the **good set** (depth 2 only; `TRIAL.goodGems`, `bossSet('bow', 2, 'good')`): the same
+    pieces with Chris' own gem pick, all tier II: ruby in the bow, two emeralds in the quiver, three topazes in the
+    armor, amethysts in both rings and the amulet. It should feel clearly easier, but still a boss fight. The bosses are
+    not tuned against it.
+  - The numbers say it is not stronger against a boss. Gear sheet: 93 damage a second against 121, 120 life against
+    165; in return 8 % life steal, 21 % more move speed and a dodge roll every 0.72 instead of 0.92 s. The sheet leaves
+    the amethysts out; against bosses they work at a third (`JEWEL.eliteShare`, ADR 0077). The bot, average skill, Normal:
+
+    | Set | Old Mattock | The Rootwife | The Moth Bride |
+    |---|---|---|---|
+    | Reference (24 fights) | 24 won, 28 s, 48 % of life taken | 24 won, 37 s, 72 % | 23 won, 29 s, 47 % |
+    | Good (24) | 24 won, 32 s, 68 % | 23 won, 38 s, 82 % | 24 won, 32 s, 58 % |
+    | Good, ruby in the armor (16) | 16 won, 32 s, 45 % | 16 won, 39 s, 66 % | 16 won, 31 s, 35 % |
+    | Good, topaz in the quiver (16) | 16 won, 22 s, 33 % | 15 won, 31 s, 83 % | 15 won, 24 s, 53 % |
+
+    The bot makes little of speed; a good player may make more. His fights decide.
 - A good player with good gear is two to three times as fast as the bot, so bot times are an upper bound.
 
 ### Sap-hearts

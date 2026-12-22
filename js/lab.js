@@ -122,7 +122,7 @@ export function resolveExperiment(x) {
 const fightExperiment = (spec, ch) => resolveExperiment(spec.experiment !== undefined ? spec.experiment : ch.experiment);
 
 // ---------------------------------------------------------------- specs
-// gear piece: weapons { kind, il, roll, gems }, armor { il, roll, gems }, jewels { kind: 'ring'|'amulet', school, il, roll }
+// gear piece: weapons { kind, il, roll, gems }, armor { il, roll, gems }, jewels { kind: 'ring'|'amulet', school, il, roll, gems }
 // gem: { c: 'ruby', t: 1..6 } or a legendary { c: 'ruby', c2: 'topaz', t }. A raw game item (from a save) is
 // kept as it is: { item: {...} }.
 export function defaultCharacter(path = 'sword') {
@@ -178,7 +178,7 @@ function buildItem(slot, s, path) {
   if (slot === 'armor') return socket(makeArmor(il, { roll, name: `Armor (lab, il ${il})` }), s.gems);
   const kind = slot === 'amulet' ? 'amulet' : 'ring', school = SCHOOL_NAME[s.school] ? s.school : path;
   const power = Math.max(1, Math.round((kind === 'ring' ? 6 + 2.5 * il : 10 + 4 * il) * roll));
-  return { id: nextId(), kind, il, school, power, gems: [null], name: `${kind === 'ring' ? 'Ring' : 'Amulet'} of ${SCHOOL_NAME[school]} (lab)` };
+  return socket({ id: nextId(), kind, il, school, power, gems: [null], name: `${kind === 'ring' ? 'Ring' : 'Amulet'} of ${SCHOOL_NAME[school]} (lab)` }, s.gems);
 }
 // a hero (the live G.player) to a character spec: gear is kept as raw items
 export function characterFromHero(p, name) {
