@@ -8,7 +8,7 @@ import {
 } from './data.js';
 import { moveCircle, walkable, passable, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, tileAt, W, H, T } from './dungeon.js';
 import { LAVA } from './lava.js';
-import { TM, trialDmgMul, trialPack, shipFor } from './trialmul.js';
+import { TM, trialDmgMul, trialPack, runShip } from './trialmul.js';
 import { GEO, part, toonC, basicC, spawnParticles, addTelegraph, flashRing, slashArc, FX, telegraphsAt, telegraphCovers } from './gfx.js';
 import { placeTrap } from './trap.js';
 import { makeRiggedHero, heroReady, heroAct, updateHeroRig, ensureHeroModel } from './heroes.js';
@@ -950,7 +950,7 @@ export function damagePlayer(amount, fromX, fromZ, src, opts = {}) {
 // ================================================================ enemies
 export function spawnEnemiesForLevel() {
   const map = G.map, L = map.L, T = threat(L), keyNames = new Set();
-  TM.ship = G.lab ? null : shipFor(RUN.tier, L); // the depth's shipped tuning (trialmul.js DEPTH_TUNE)
+  TM.ship = G.lab ? null : runShip(RUN.tier, L, G.run?.tune, G.levelBuild); // the depth's shipped tuning (trialmul.js DEPTH_TUNE), or the run's own
   for (const r of map.rooms) {
     if (r.start || r.boss || r.secret) continue;
     const n = Math.round((r.side ? randi(1, 2) + Math.floor(T * 0.3) : Math.min(10, randi(3, 4) + Math.floor(T * 0.6))) * RUN.diff.count * trialPack()); // side chambers: a few guards + a named elite

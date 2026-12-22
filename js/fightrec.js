@@ -159,7 +159,7 @@ function startFight(t) {
     t0: t, lastCombat: t, at: new Date().toISOString(), depth: G.level, combat: 0, actions: 0, foes: {}, events: [],
     context: {
       depth: G.level, biome: G.biome?.id || null, tier: tier?.name || RUN.tier, omens: modSummary() || null,
-      experiment: runExperiment()?.name || null, trial: TM.tag ? { ...TM.tag, mults: { ...TM.tag.mults } } : null, god: !!G.god, room: G.map?.isTown ? 'town' : G.map?.isBoss ? 'boss' : null,
+      experiment: runExperiment()?.name || null, trial: TM.tag ? { ...TM.tag, mults: { ...TM.tag.mults } } : null, tuned: (!G.trial && !G.lab && G.run?.tune?.[`${RUN.tier}:${G.level}`]) || null, god: !!G.god, room: G.map?.isTown ? 'town' : G.map?.isBoss ? 'boss' : null,
     },
     hero0: heroSheet(p),
   };

@@ -22,6 +22,7 @@ node tools/regress/companion.mjs [shot_dir]  # animal companions: pet appears, f
 node tools/regress/gains.mjs  # upgrade gain floaters on close + quick upgrade on D-pad up / U (ADR 0062)
 node tools/regress/achievements.mjs  # achievements: earned in real runs only, survive a reload, title page (ADR 0066)
 node tools/regress/checkpoints.mjs   # depth checkpoints: death rises at the depth start, reload can't skip it; Hardcore ends the run (ADR 0086)
+node tools/regress/runtools.mjs [shot_dir] [part]  # playtest tools (F7 in a dev run): live foe values and omens, restart / earlier depths, build saved (ADR 0087)
 node tools/regress/loot-labels.mjs  # ground labels with icons, faceted SVG gems, three beam grades (ADR 0081)
 node tools/regress/new-loot.mjs  # "+N since you last looked", Gems n/legendary count, legendary sweep (ADR 0068)
 node tools/regress/pouch-lift.mjs  # gem pouch at every interface size: page badges and hints inside the panel (ADR 0068, 0080)

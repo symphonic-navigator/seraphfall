@@ -22,19 +22,19 @@
 // that just felt wrong can be replayed as a trial. A trial never touches the save slots; a reload during a trial
 // starts it again from the depth's start.
 import { G } from './state.js';
-import { TM, trialFitHp, shipFor, proposedFor, curveFor } from './trialmul.js';
+import { TM, trialFitHp, shipFor, runShip, proposedFor, curveFor } from './trialmul.js';
 import {
   PATHS, PLAYER, HEROES, HERO_ORDER, DIFFICULTIES, RUN, MAX_LEVEL, MAX_GEM_TIER, SLOT_KINDS, GEMS, GEM_TIERS, LEVEL_CHOICES, XP_TABLE, dropTierFor,
   LEGENDARY, pairOrder, legendaryName, nextId, bagAdd,
 } from './data.js';
-import { characterFromHero, characterKit, defaultCharacter, listLib, getLib, putLib } from './lab.js';
+import { heroSheet, characterFromHero, characterKit, defaultCharacter, listLib, getLib, putLib } from './lab.js';
 import { gearSheet, SIM_COLOURS } from './gearsim.js';
 import { computeStats, setHeroWeapons } from './entities.js';
 import { DEV } from './dev.js';
 import { In } from './input.js';
 import { show, toast } from './ui.js';
 import { sfx } from './audio.js';
-import { MODIFIERS } from './modifiers.js';
+import { MODIFIERS, syncOmenFoes } from './modifiers.js';
 import { recOn, setRec } from './fightrec.js';
 
 // ---------------------------------------------------------------- constants
@@ -190,6 +190,19 @@ function resolveSet(id, path, tier, depth) {
   return defaultSet(path, depth, tier);
 }
 
+// the live hero's build by name: into the character library (Depth Trials and Balancing Lab list it as a set) and the
+// artifact database, for Claude: `trials`, id build-..., kind 'build'. Resolves to whether the database took it.
+export function saveBuild(name, depth) {
+  const p = G.player, at = new Date();
+  const ch = { ...characterFromHero(p), from: name };
+  putLib('characters', name, ch);
+  const gems = p.bag.filter((it) => it.kind === 'gem').map((g) => ({ name: g.name, t: g.t, n: g.n || 1 }));
+  return dbSave(`build-${at.getTime().toString(36)}`, clone({
+    kind: 'build', name, at: at.toISOString(), tier: DIFFICULTIES[RUN.tier].name, depth: G.level, path: p.path, hero: p.hero, lvl: p.lvl,
+    run: { hardcore: !!G.run?.hardcore, deaths: G.run?.deaths || 0, dust: G.run?.dust || 0 }, foes: depth, sheet: heroSheet(p), gems, ch,
+  }));
+}
+
 // a character spec onto the live hero (level, picks, gear, full life and mana)
 export function applyKit(p, ch) {
   if (!ch.fresh) {
@@ -216,7 +229,7 @@ export function initTrial(h) {
   addEventListener('keydown', (e) => {
     if (e.code !== 'F7' || !DEV) return;
     e.preventDefault();
-    if (G.mode === 'play' && G.player && G.map && !G.lab) openPanel();
+    if (G.mode === 'play' && G.player && G.map && !G.lab) { if (T) openPanel(); else host.runTools(); } // a normal run: the playtest tools (runtools.js)
     else if (G.mode === 'trial' && ui.view === 'run') closePanel();
   });
   window.__trial = {
@@ -278,7 +291,7 @@ function begin(s) {
 }
 // called by main.js at the end of loadLevel for every new (not revisited) depth
 export function trialDepthStart(L, opts = {}) {
-  TM.ship = G.lab ? null : shipFor(RUN.tier, L); // also for a kept depth revisited (no new spawn)
+  TM.ship = G.lab ? null : runShip(RUN.tier, L, G.run?.tune, G.levelBuild); // also for a kept depth revisited (no new spawn)
   const p = G.player;
   if (!p || G.lab) return;
   if (T) { // also on a kept depth walked into again: the trial follows the hero to it
@@ -305,7 +318,8 @@ export function trialDepthStart(L, opts = {}) {
 // per frame while playing (main.js updatePlay)
 export function trialTick() {
   if (!T) { // a normal run: new foes get the depth's shipped life tuning (DEPTH_TUNE)
-    if (TM.ship && !G.lab) for (const e of G.enemies) if (!e.dead && e._trialHp === undefined) trialFitHp(e);
+    // and follow the playtest tools when they change it mid-depth (runtools.js)
+    if (TM.ship && !G.lab) { syncOmenFoes(); for (const e of G.enemies) if (!e.dead) trialFitHp(e); }
     return;
   }
   if (T.ended) return;
