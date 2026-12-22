@@ -411,7 +411,7 @@ export function updateMinimap(dt, force) {
   // unspent omen fountains and healing springs once seen (ADR 0085): small diamonds
   if (!map.isTown) for (const s of G.built?.shrines || []) if (!s.used && rev[s.z * W + s.x]) { c.fillStyle = s.type === 'heal' ? '#4affc8' : '#' + s.color.toString(16).padStart(6, '0'); c.beginPath(); c.moveTo(s.x * S, s.z * S - 3); c.lineTo(s.x * S + 3, s.z * S); c.lineTo(s.x * S, s.z * S + 3); c.lineTo(s.x * S - 3, s.z * S); c.closePath(); c.fill(); }
   for (const pk of G.pickups) if (pk.kind === 'key' || pk.kind === 'item') { c.fillStyle = pk.kind === 'key' ? '#ffd24a' : '#ffffff'; c.fillRect(pk.x * S - 1.5, pk.z * S - 1.5, 3, 3); }
-  for (const e of G.enemies) if (!e.dead && rev[Math.floor(e.pos.z + 0.5) * W + Math.floor(e.pos.x + 0.5)]) { c.fillStyle = e.uber ? '#ffd24a' : e.named ? '#d080ff' : e.guardian ? '#ff9a2a' : '#ff4a4a'; c.fillRect(e.pos.x * S - 1.5, e.pos.z * S - 1.5, 3, 3); }
+  for (const e of G.enemies) if (!e.dead && rev[Math.floor(e.pos.z + 0.5) * W + Math.floor(e.pos.x + 0.5)]) { c.fillStyle = e.unique ? '#ff7a3a' : e.uber ? '#ffd24a' : e.named ? '#d080ff' : e.guardian ? '#ff9a2a' : '#ff4a4a'; c.fillRect(e.pos.x * S - 1.5, e.pos.z * S - 1.5, 3, 3); }
   c.fillStyle = '#ffffff'; c.strokeStyle = '#000'; c.lineWidth = 1.5;
   c.beginPath(); c.arc(p.pos.x * S, p.pos.z * S, 3.5, 0, 7); c.fill(); c.stroke();
   c.restore();

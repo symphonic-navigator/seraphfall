@@ -11,6 +11,7 @@ import { KNOBS, KNOB_GROUPS, knobLabel, experimentRows, experimentSummary, resto
 import { WEAPONS, SLOT_KINDS, GEMS, GEM_TIERS, LEVEL_CHOICES, HEROES, HERO_ORDER, PATHS, SKINS, ENEMIES, MAX_CHAR_LEVEL, MAX_LEVEL, DIFFICULTIES, SCHOOL_NAME, scaleFor, SHIELD_ARMOR, MAX_GEM_TIER, threat } from './data.js';
 import { AFFIXES } from './elites.js';
 import { MODIFIERS } from './modifiers.js';
+import { UNIQUES, UNIQUE_IDS, uniquesFor } from './uniques.js';
 import { listSlots } from './save.js';
 import { In } from './input.js';
 import { show, toast } from './ui.js';
@@ -27,7 +28,7 @@ const GEAR_SLOTS = ['main', 'off', 'armor', 'ring1', 'ring2', 'amulet'];
 
 let host = null;
 const ui = {
-  open: false, ch: null, chName: '', sit: null, sitName: '', sel: -1, tool: 'place', placeType: 'warrior', placeSkin: '', placeElite: '',
+  open: false, ch: null, chName: '', sit: null, sitName: '', sel: -1, tool: 'place', placeType: 'warrior', placeSkin: '', placeElite: '', placeUnique: '',
   seed: 1, skill: 'average', maxTime: LAB.maxTime, speed: 1, batch: 10, last: null, batchRes: null, drag: null, preview: false, dirty: { ch: false, sit: false, exp: false },
   // the experiment editor (js/tuning.js): open, the experiment being edited, which knobs are listed; cmp: the last comparison
   expOpen: false, exp: { note: '', knobs: {} },
@@ -388,13 +389,20 @@ function renderSit() {
   ${[['place', 'place foe'], ['pillar', 'pillar'], ['hero', 'hero']].map(([k, l]) => `<label><input type="radio" name="labTool" data-f="tool" value="${k}" ${ui.tool === k ? 'checked' : ''}> ${l}</label>`).join('')}
   <select id="labPlaceType">${Object.keys(ENEMIES).map((t) => opt(t, `${t} (${SKINS[ui.placeSkin || a.biome]?.[t]?.[0] || t})`, t === ui.placeType)).join('')}</select>
   <select id="labPlaceSkin">${opt('', 'arena skin', !ui.placeSkin)}${cat.biomes.map((b) => opt(b, `${b} skin`, b === ui.placeSkin)).join('')}</select>
-  <select id="labPlaceElite">${opt('', 'normal', !ui.placeElite)}${opt('*', 'elite (pick affixes)', ui.placeElite === '*')}${opt('!', 'Uber Elite (key)', ui.placeElite === '!')}${listLib('elites').map((n) => opt(`t:${n}`, `elite: ${n}`, ui.placeElite === `t:${n}`)).join('')}</select></div>
+  <select id="labPlaceElite">${opt('', 'normal', !ui.placeElite)}${opt('*', 'elite (pick affixes)', ui.placeElite === '*')}${opt('!', 'Uber Elite (key)', ui.placeElite === '!')}${listLib('elites').map((n) => opt(`t:${n}`, `elite: ${n}`, ui.placeElite === `t:${n}`)).join('')}</select>
+  <select id="labPlaceUnique" title="Put down a Unique boss instead of a normal foe. The ones for this depth come first; life and damage follow the situation's depth.">${uniqueOptions(ui.placeUnique, +s.depth, 'no Unique')}</select></div>
 <canvas id="labMap" height="360"></canvas>
 <div class="muted" style="margin:4px 0">Drag to move · right-click or Delete removes · ${s.foes.length} foes${sel ? ` · selected #${ui.sel + 1}` : ''}</div>
 <table><tr><th>#</th><th>foe</th><th>at</th><th></th></tr>${s.foes.map((f, i) => `<tr style="${i === ui.sel ? 'background:#f2c04822' : ''}"><td><a href="#" data-a="pick" data-i="${i}">${i + 1}</a></td><td>${esc(foeLabel(f))}</td><td>${(+f.x).toFixed(1)}, ${(+f.z).toFixed(1)}</td><td><button data-a="delFoe" data-i="${i}">✕</button></td></tr>`).join('')}</table>`;
   drawMap();
 }
+// the bosses made for this depth first, the others below with their own depth
+function uniqueOptions(cur, depth, none) {
+  const fit = uniquesFor(depth), rest = UNIQUE_IDS.filter((id) => !fit.includes(id)), row = (id) => opt(id, `${UNIQUES[id].name} (D${UNIQUES[id].depth})`, id === cur);
+  return (none ? opt('', none, !cur) : '') + (fit.length ? `<optgroup label="Made for depth ${depth}">${fit.map(row).join('')}</optgroup>` : '') + `<optgroup label="${fit.length ? 'Other depths' : 'Unique bosses'}">${rest.map(row).join('')}</optgroup>`;
+}
 function foeLabel(f) {
+  if (UNIQUES[f.unique]) return `Unique: ${UNIQUES[f.unique].name}${f.hp && f.hp !== 1 ? ` · life×${f.hp}` : ''}${f.dmg && f.dmg !== 1 ? ` · dmg×${f.dmg}` : ''}${f.depth ? ` · depth ${f.depth}` : ''}`;
   const skin = f.skin || ui.sit.arena.biome, name = SKINS[skin]?.[f.type]?.[0] || f.type;
   const el = f.elite ? (f.elite.template ? ` · elite “${f.elite.template}”` : ` · elite ${(f.elite.affixes || []).map((k) => AFFIXES[k]?.label || k).join('/')}`) : f.keybearer ? ' · Uber Elite' : '';
   const mul = (f.hp && f.hp !== 1 ? ` · life×${f.hp}` : '') + (f.dmg && f.dmg !== 1 ? ` · dmg×${f.dmg}` : '') + (f.depth ? ` · depth ${f.depth}` : '');
@@ -404,7 +412,15 @@ function foeLabel(f) {
 function renderSide() {
   const s = ui.sit, f = ui.sel >= 0 ? s.foes[ui.sel] : null, cat = catalogue();
   let html = '';
-  if (f) {
+  if (f && UNIQUES[f.unique]) {
+    const U = UNIQUES[f.unique];
+    html += `<h3>Foe #${ui.sel + 1}: Unique</h3>
+<div class="row"><label>Boss <select data-e="unique">${uniqueOptions(f.unique, +s.depth)}</select></label>
+  <label title="Blank: the situation's depth">Depth <select data-e="depth">${opt('', 'same', !f.depth)}${Array.from({ length: MAX_LEVEL }, (_, i) => opt(i + 1, i + 1, i + 1 === +f.depth)).join('')}</select></label></div>
+<div class="row"><label>Life × <input type="number" data-e="hp" min="0.05" max="50" step="0.05" value="${f.hp ?? 1}"></label>
+  <label>Damage × <input type="number" data-e="dmg" min="0.05" max="50" step="0.05" value="${f.dmg ?? 1}"></label></div>
+<p class="muted">${esc(U.epithet || '')} · made for depth ${U.depth}. One Unique fights at a time; the arena should be at least 15×13. Its other numbers are knobs under Experiments, group “Uniques”.</p>`;
+  } else if (f) {
     const aff = f.elite?.template ? (getLib('elites', f.elite.template)?.affixes || []) : f.elite?.affixes || [];
     html += `<h3>Foe #${ui.sel + 1}</h3>
 <div class="row"><label>Type <select data-e="type">${Object.keys(ENEMIES).map((t) => opt(t, t, t === f.type)).join('')}</select></label>
@@ -480,9 +496,10 @@ function drawMap() {
   c.beginPath(); c.arc(P(h.x), P(h.z), 0.45 * K, 0, 7); c.fill();
   c.fillStyle = '#000'; c.font = `${Math.round(0.6 * K)}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('H', P(h.x), P(h.z));
   ui.sit.foes.forEach((f, i) => {
-    const r = (ENEMIES[f.type]?.r || 0.4) * (f.elite || f.keybearer ? 1.35 : 1) * (f.keybearer ? 1.12 : 1);
-    c.fillStyle = TYPE_COLOR[f.type] || '#ccc';
+    const U = UNIQUES[f.unique], r = U ? U.r : (ENEMIES[f.type]?.r || 0.4) * (f.elite || f.keybearer ? 1.35 : 1) * (f.keybearer ? 1.12 : 1);
+    c.fillStyle = U ? '#ff6a2a' : TYPE_COLOR[f.type] || '#ccc';
     c.beginPath(); c.arc(P(f.x), P(f.z), r * K, 0, 7); c.fill();
+    if (U) { c.strokeStyle = '#ffd890'; c.lineWidth = 2 * d; c.stroke(); }
     if (f.elite || f.keybearer) { c.strokeStyle = f.keybearer ? '#ffd24a' : '#c070ff'; c.lineWidth = 3 * d; c.stroke(); }
     if (i === ui.sel) { c.strokeStyle = '#fff'; c.lineWidth = 2 * d; c.beginPath(); c.arc(P(f.x), P(f.z), r * K + 4 * d, 0, 7); c.stroke(); }
     c.fillStyle = '#000'; c.font = `${Math.round(0.5 * K)}px sans-serif`; c.fillText(String(i + 1), P(f.x), P(f.z));
@@ -509,7 +526,11 @@ function wireMap(cv) {
       const i = list.findIndex(([px, pz]) => px === tx && pz === tz);
       if (i >= 0) list.splice(i, 1); else if (tx > 0 && tz > 0 && tx < a.w - 1 && tz < a.h - 1) list.push([tx, tz]);
     } else if (ui.tool === 'hero') { ui.sit.hero = { x, z }; }
-    else {
+    else if (ui.placeUnique) {
+      if (ui.sit.foes.some((f) => f.unique)) toast('One Unique at a time: the old one makes room', 'warn');
+      ui.sit.foes = ui.sit.foes.filter((f) => !f.unique);
+      ui.sit.foes.push({ unique: ui.placeUnique, x, z }); ui.sel = ui.sit.foes.length - 1;
+    } else {
       const f = { type: ui.placeType, x, z };
       if (ui.placeSkin) f.skin = ui.placeSkin;
       if (ui.placeElite === '!') f.keybearer = true;
@@ -542,6 +563,7 @@ function onChange(ev) {
   else if (t.id === 'labPlaceType') ui.placeType = t.value;
   else if (t.id === 'labPlaceSkin') { ui.placeSkin = t.value; renderSit(); }
   else if (t.id === 'labPlaceElite') ui.placeElite = t.value;
+  else if (t.id === 'labPlaceUnique') ui.placeUnique = t.value;
   else if (t.id === 'labChName') ui.chName = t.value.trim();
   else if (t.id === 'labSitName') ui.sitName = t.value.trim();
   else if (t.id === 'simTarget') { ui.simTarget = t.value; if (ui.gemOpen) renderGems(); else renderChar(); }
@@ -598,7 +620,8 @@ function sitField(t) {
 function foeField(t) {
   const f = ui.sit.foes[ui.sel]; if (!f) return;
   const k = t.dataset.e;
-  if (k === 'type') f.type = t.value;
+  if (k === 'unique') f.unique = t.value;
+  else if (k === 'type') f.type = t.value;
   else if (k === 'skin') { if (t.value) f.skin = t.value; else delete f.skin; }
   else if (k === 'depth') { if (t.value) f.depth = +t.value; else delete f.depth; }
   else if (k === 'hp' || k === 'dmg') { const v = Math.max(0.05, Math.min(50, +t.value || 1)); if (v === 1) delete f[k]; else f[k] = v; }

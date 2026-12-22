@@ -16,11 +16,11 @@ import { dmgNum } from './ui.js';
 import { shake } from './juice.js';
 
 
-const tough = (e) => !!(e.named || e.elite || e.keybearer || e.guardian);
+const tough = (e) => !!(e.unique || e.named || e.elite || e.keybearer || e.guardian);
 const airborne = (e) => e.glide?.phase === 'dash' || e.gap?.phase === 'air';
 // winding up a red attack, or telling / running a pounce, rush or leap
 const threatening = (e) => e.state === 'windup' || e.gap?.phase === 'tell' || e.gap?.phase === 'run';
-const pullable = (e) => !e.dead && !e.isBoss && !tough(e) && !airborne(e) && (e.r || 0.5) <= TRAP.pull.maxR;
+const pullable = (e) => !e.dead && !e.isBoss && !e.prop && !tough(e) && !airborne(e) && (e.r || 0.5) <= TRAP.pull.maxR;
 
 function makeTrapMesh() {
   const g = new THREE.Group();
@@ -52,7 +52,7 @@ export function placeTrap() {
   // emergency switch: the nearest foe in reach that is about to strike gets the trap thrown under it
   let target = null, best = TRAP.snapReach;
   for (const e of G.enemies) {
-    if (e.dead || e.isBoss || airborne(e) || (e.snareT || 0) > 0 || !threatening(e)) continue;
+    if (e.dead || e.isBoss || e.prop || (e.unique && e.ghost) || airborne(e) || (e.snareT || 0) > 0 || !threatening(e)) continue;
     const d = Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) - (e.r || 0.5);
     if (d <= best) { best = d; target = e; }
   }
@@ -105,7 +105,7 @@ export function updateTraps(dt) {
     glow.material.opacity = armed ? 0.25 + 0.15 * Math.sin(t.t * 4) : 0.08;
     if (!armed) continue;
     for (const e of G.enemies) {
-      if (e.dead || e.isBoss || airborne(e) || (e.snareT || 0) > 0) continue;
+      if (e.dead || e.isBoss || e.prop || (e.unique && e.ghost) || airborne(e) || (e.snareT || 0) > 0) continue;
       if (Math.hypot(e.pos.x - t.x, e.pos.z - t.z) > TRAP.radius + e.r * 0.5) continue;
       spring(t, e);
       break;

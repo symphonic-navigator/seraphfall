@@ -1,0 +1,140 @@
+#!/usr/bin/env node
+// Smoke test: the Unique bosses (ADR 0088). Part 1: the draw shows all twelve over the three difficulties and never
+// repeats, players never meet one, every depth finds room for the lair. Part 2: F7 in a dev run puts one here and takes
+// it away, builds one into a depth, a reload keeps it, its death pays and stays. Part 3: the Lab's picker; 4 and 5: all
+// twelve fights end in the Lab (six each), nothing of them stays behind, the Tithe-Taker gives every gem back.
+//   node tools/regress/uniques.mjs [shot_dir] [part]   (default all; run the parts side by side to save time.
+// Serves the repo itself; needs playwright.)
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const shots = process.argv[2], part = +(process.argv[3] || 0);
+const { chromium } = createRequire(import.meta.url)('playwright');
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.glb': 'model/gltf-binary', '.mp3': 'audio/mpeg' };
+const server = createServer(async (req, res) => {
+  const p = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/\/$/, '/index.html'));
+  let body;
+  try { body = await readFile(p); } catch { res.writeHead(404); res.end(); return; }
+  res.writeHead(200, { 'content-type': types[path.extname(p)] || 'application/octet-stream' }); res.end(body);
+}).listen(0);
+const url = `http://localhost:${server.address().port}/`;
+const browser = await chromium.launch({ args: ['--use-gl=swiftshader'] });
+let fail = 0;
+const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fail++; };
+const open = async (q, wait) => {
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
+  page.on('pageerror', (e) => { console.log('pageerror', e.stack); fail++; });
+  await page.goto(url + q); await page.waitForFunction(wait, null, { timeout: 90000 });
+  return page;
+};
+const shot = async (page, name) => { if (shots) await page.screenshot({ path: path.join(shots, name) }); };
+const inPlay = (page, L) => page.waitForFunction((l) => { const G = window.__G; return G.mode === 'play' && G.level === l && G.player && !G.player.dead; }, L, { timeout: 60000 });
+
+async function rules() {
+  const page = await open('?wisp=off', () => window.__G && window.__save && window.__G.mode === 'title');
+  const r = await page.evaluate(async () => {
+    const U = await import('./js/uniques.js'), D = await import('./js/dungeon.js');
+    let bad = 0; const met = new Set();
+    for (let run = 0; run < 500; run++) for (const d of U.UNIQUE_DEPTHS) {
+      const seen = { [d]: [] };
+      for (let tier = 0; tier < 3; tier++) { const id = U.drawUnique(seen, d); if (seen[d].includes(id) || U.UNIQUES[id].depth !== d) bad++; seen[d].push(id); met.add(id); }
+    }
+    localStorage.setItem('seraphfall.uniques', '1'); const player = U.uniqueDrawOn(); localStorage.clear();
+    const lairs = {};
+    for (const L of U.UNIQUE_DEPTHS) {
+      lairs[L] = { n: 0, small: 0, none: 0, onPath: 0 };
+      for (let i = 0; i < 60; i++) {
+        const m = D.generate(L, { lair: 'x' }), q = U.lairOf(m); if (q) lairs[L].n++; if (q && (q.w < 16 || q.h < 14)) lairs[L].small++; if (q && (q.start || q.stairs || q.boss)) lairs[L].onPath++;
+        if (U.lairOf(D.generate(L))) lairs[L].none++;
+      }
+    }
+    return { bad, met: met.size, ids: U.UNIQUE_IDS.length, player, released: U.UNIQUE.released, lairs };
+  });
+  check(r.bad === 0 && r.met === 12 && r.ids === 12, `500 full playthroughs: no repeat over the three difficulties, ${r.met} of 12 bosses met`);
+  check(!r.released && !r.player, 'a player gets none, even with the draw switched on in storage');
+  for (const [L, x] of Object.entries(r.lairs)) check(x.n === 60 && !x.small && !x.onPath && !x.none, `depth ${L}: ${x.n} of 60 maps carve the lair, none without being asked (${JSON.stringify(x)})`);
+  await page.context().close();
+}
+
+async function run() {
+  const page = await open('?wisp=off&dev=1', () => window.__G && window.__save && ['title', 'pause'].includes(window.__G.mode));
+  await page.evaluate(() => { document.getElementById('pause').classList.remove('show'); window.__dbg.run('bow', 'archer'); });
+  await inPlay(page, 1);
+  await page.evaluate(() => { for (const e of window.__G.enemies) e.active = false; window.__G.player.iframes = 1e9; });
+  await page.keyboard.press('F7'); await page.waitForTimeout(500);
+  const panel = await page.evaluate(() => document.getElementById('runTools').innerText);
+  check(/Unique boss/i.test(panel) && /Put here now/.test(panel) && /Boss of depth 1/.test(panel), 'F7 shows the Unique rows');
+  await shot(page, 'uniques-panel.png');
+  await page.evaluate(() => [...document.querySelectorAll('#runTools .rt')].find((x) => /^Put here now/.test(x.textContent)).click()); await page.waitForTimeout(200);
+  check(await page.evaluate(() => window.__G.enemies.filter((e) => e.unique && !e.dead).length === 1 && window.__G.run.cheat === true), 'one stands in front of the hero, the run is marked');
+  await page.evaluate(() => window.__dbg.unique('bell')); await page.evaluate(() => window.__dbg.unique('abbot'));
+  check(await page.evaluate(() => window.__G.enemies.filter((e) => e.unique && !e.dead).map((e) => e.unique).join() === 'abbot'), 'a second one replaces the first');
+  await page.evaluate(() => window.__dbg.unique());
+  check(await page.evaluate(() => !window.__G.enemies.some((e) => (e.unique || e.prop) && !e.dead)), 'and it can be taken away');
+  await page.keyboard.press('F7'); await page.waitForTimeout(400);
+  // depth 2 with the Sexton
+  await page.evaluate(() => window.__dbg.down()); await inPlay(page, 2);
+  check(await page.evaluate(() => !window.__G.enemies.some((e) => e.unique)), 'depth 2 as shipped has none');
+  await page.evaluate(async () => { const R = await import('./js/runtools.js'); R.editTune((t) => { t.uq = 'sexton'; }); });
+  await page.evaluate(() => { window.__G.player.iframes = 1e9; });
+  await page.waitForFunction(() => window.__tools.checkpoints().some((x) => x.L === 2), null, { timeout: 30000 });
+  await page.evaluate(() => window.__tools.restart(2));
+  await page.waitForFunction(() => window.__G.mode === 'play' && window.__G.enemies.some((e) => e.unique), null, { timeout: 60000 });
+  const where = () => page.evaluate(async () => { const { lairOf } = await import('./js/uniques.js'); const G = window.__G, q = lairOf(G.map), e = G.enemies.find((x) => x.unique && !x.dead); return q && { id: e?.unique, inside: !!e && e.pos.x > q.x && e.pos.x < q.x + q.w && e.pos.z > q.y && e.pos.z < q.y + q.h, others: G.enemies.filter((x) => !x.unique && !x.prop && x.room === q.id).length }; });
+  const a = await where();
+  check(a?.id === 'sexton' && a.inside && a.others === 0, `the restarted depth has him alone in his chamber (${JSON.stringify(a)})`);
+  await page.evaluate(() => window.__save.now()); await page.reload();
+  const back = async () => { await page.waitForFunction(() => window.__G?.player && ['pause', 'play'].includes(window.__G.mode), null, { timeout: 90000 }); if (await page.evaluate(() => window.__G.mode === 'pause')) await page.keyboard.press('Enter'); await inPlay(page, 2); await page.waitForTimeout(500); };
+  await back();
+  const b = await where();
+  check(b?.id === 'sexton' && b.inside, 'a reload keeps him');
+  const c = await page.evaluate(async () => {
+    const { damageEnemy } = await import('./js/entities.js'), G = window.__G, e = G.enemies.find((x) => x.unique), n = G.pickups.length;
+    window.__G.player.iframes = 1e9; e.active = true; e.invuln = false; e.takeMul = 1; for (let i = 0; i < 40 && !e.dead; i++) damageEnemy(e, e.maxHp, 'phys', { noMod: true });
+    return { dead: e.dead, drops: G.pickups.length - n, rec: JSON.stringify(G.run.uniques.dead) };
+  });
+  check(c.dead && c.drops >= 3, `he dies and pays (${JSON.stringify(c)})`);
+  await page.waitForTimeout(1200); await page.evaluate(() => window.__save.now()); await page.reload(); await back();
+  check(!(await where())?.id, 'after another reload he stays dead');
+  await page.context().close();
+}
+
+async function lab(half) {
+  const page = await open('?lab&nosave&mods=off&dev=1', () => !!window.__lab);
+  await page.evaluate(() => window.__lab.ready?.());
+  if (!half) {
+  // the place toolbar offers this depth's three first
+  const opts = await page.evaluate(() => [...document.querySelectorAll('#labPlaceUnique option')].map((o) => o.textContent));
+  check(opts.length === 13, `the Lab offers all twelve to place (${opts.length - 1})`);
+  await page.evaluate(() => { const d = document.querySelector('[data-s="depth"]'); d.value = 6; d.dispatchEvent(new Event('change', { bubbles: true })); });
+  const first = await page.evaluate(() => { const s = document.querySelector('#labPlaceUnique'), g = s.querySelector('optgroup'); const o = { label: g.label, n: g.children.length }; s.value = 'warden'; s.dispatchEvent(new Event('change', { bubbles: true })); return o; });
+  check(/depth 6/.test(first.label) && first.n === 3, 'the three made for the depth come first');
+  await page.locator('#labMap').scrollIntoViewIfNeeded(); await page.locator('#labMap').click({ position: { x: 180, y: 40 } });
+  check(await page.evaluate(() => /Unique: Warden Halter/.test(document.getElementById('labSit').textContent) && !!document.querySelector('#labSide [data-e="unique"]')), 'a click places one, the side panel edits it');
+  await shot(page, 'uniques-lab.png');
+  }
+  const all = half ? await page.evaluate(() => Object.keys(window.__lab.catalogue().uniques)) : [], ids = all.filter((_, i) => i % 2 === half - 1);
+  for (const id of ids) {
+    const r = await page.evaluate(async (k) => {
+      const U = await import('./js/uniques.js'), cat = window.__lab.catalogue().uniques[k], name = window.__lab.list('situations').find((n) => n.startsWith('Unique ') && n.endsWith(cat.name));
+      const log = window.__lab.run({ character: window.__trial.defaultSet('bow', cat.depth, 0), situation: window.__lab.get('situations', name), seed: 11, bot: { skill: 'average' }, maxTime: 180 });
+      const G = window.__G; return { o: log.result.outcome, t: log.result.time, hz: U.HZ.length, dark: G.darkGems?.size || 0, props: G.enemies.filter((e) => e.prop && !e.dead).length };
+    }, id);
+    check(['victory', 'death'].includes(r.o) && r.t > 20 && r.t < 150 && !(r.o === 'victory' && (r.hz || r.dark || r.props)), `${id}: ${r.o} after ${r.t} s, nothing left behind (${JSON.stringify(r)})`);
+  }
+  await page.context().close();
+}
+try {
+  if (!part || part === 1) await rules();
+  if (!part || part === 2) await run();
+  if (!part || part === 3) await lab(0);
+  if (!part || part === 4) await lab(1);
+  if (!part || part === 5) await lab(2);
+} catch (e) { console.log('FAIL', e.stack); fail++; }
+await browser.close(); server.close();
+console.log(fail ? `${fail} failed` : 'all good');
+process.exit(fail ? 1 : 0);

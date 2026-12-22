@@ -20,8 +20,9 @@ export async function makePool(n = Math.max(1, os.cpus().length)) {
     for (let i = 0; i < seeds.length; i += chunk) parts.push(batch({ ...job, seeds: seeds.slice(i, i + chunk) }));
     return (await Promise.all(parts)).flat();
   }
+  const evaluate = async (f, a) => { const g = await take(); try { return await g.page.evaluate(f, a); } finally { give(g); } };
   const errors = () => games.flatMap((g) => g.errors);
-  return { batch, measure, errors, close: () => Promise.all(games.map((g) => g.close())) };
+  return { batch, measure, eval: evaluate, errors, close: () => Promise.all(games.map((g) => g.close())) };
 }
 
 // summary of a list of fight results

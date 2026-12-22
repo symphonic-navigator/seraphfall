@@ -52,6 +52,8 @@ import { listLib, getLib } from './lab.js';
 import { DEV, initDevToggle } from './dev.js';
 import { initRunTools, openRunTools, handleRunTools, runToolsTick } from './runtools.js';
 import { buildOf } from './trialmul.js';
+import { updateUniques, clearUniques, uniqueToBuild, placeBuiltUnique, fetchUniqueRig } from './uniques.js';
+import { initUniqueTools, uniqueDebug } from './uniquetools.js';
 import { initHpGraph, hpGraphOn, setHpGraph } from './hpgraph.js';
 import { initFightRec, tickFightRec, recOn, setRec, download as downloadFights } from './fightrec.js';
 import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioState, VOL, setVol, MUSIC_TRACKS, currentTrack, trackPos, nearSeam } from './audio.js';
@@ -137,6 +139,7 @@ function init() {
   // Depth Trials (trial.js, ADR 0059): a reload during a trial starts it again from the depth's start
   setOmenRelight(() => applyLighting(G.biome)); // an omen stirred by the key mid-depth (ADR 0082)
   initRunTools({ restart: restartDepth, relight: () => applyLighting(G.biome) }); // F7 in a normal run (ADR 0087)
+  initUniqueTools(); // its Unique boss section (ADR 0088)
   initTrial({ runTools: openRunTools, begin: beginTrial, teardown: teardownRun, openTitle, leaveRun: () => { saveNow(); leaveSlot(); }, descend: () => zoneTravel(() => goToDepth(G.level + 1, 1)), omens: (ids) => { setModifiers(ids); applyLighting(G.biome); } });
   const live = liveSlot();
   const wantLab = /[?&]lab\b/.test(location.search); // ?lab opens the Balancing Lab straight away
@@ -301,7 +304,7 @@ function ascend() {
   disposeZone(G.townStash); disposeZone(G.dungeonStash);
   if (G.zone === 'town') { disposeLevel(); G.levelGroup = null; G.built = null; }
   G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
-  clearRecap(); resetMassacre(); G.run = { uberFree: true, kills: 0, startTime: performance.now(), dust: G.run.dust ?? 0, hardcore: !!G.run.hardcore };
+  clearRecap(); resetMassacre(); G.run = { uberFree: true, kills: 0, startTime: performance.now(), dust: G.run.dust ?? 0, hardcore: !!G.run.hardcore, ...(G.run.uniques ? { uniques: G.run.uniques } : {}) }; // which Uniques this hero has met: the next tier draws others
   G.deepest = 1; G.fountainUsed = new Set(); G.depths = {};
   $('hud').classList.add('show'); updateRunBadge();
   loadLevel(1);
@@ -423,7 +426,7 @@ function disposeGroup(group, built) {
 function disposeLevel() {
   disposeGroup(G.levelGroup, G.built);
   G.enemies = []; G.projs = []; G.pickups = []; G.chests = []; G.doors = [];
-  clearTelegraphs(); clearParticles(); clearFlashes(); clearNums();
+  clearTelegraphs(); clearParticles(); clearFlashes(); clearNums(); clearUniques();
 }
 
 // ---------------------------------------------------------------- zones (dungeon <-> town)
@@ -598,13 +601,16 @@ function loadLevel(L, seed = newSeed(), opts = {}) {
   LOOT_CAP.il = G.depthReset ? lootLevel(L) : 0;
   // the depth is built from a seed, so a saved run can rebuild it exactly (save.js)
   G.levelSeed = seed; seedRandom(seed);
-  const map = generate(L);
+  // what the depth is built with: its shipped tuning or the run's own (ADR 0087); a rebuilt depth keeps what it had
+  G.levelBuild = opts.build || buildOf(RUN.tier, L, G.run?.tune);
+  const uq = uniqueToBuild(G.levelBuild, L); // its Unique boss, if it has one (ADR 0088)
+  if (uq) fetchUniqueRig(uq);
+  if (uq && !opts.build) G.levelBuild.uq = uq;
+  const map = generate(L, { lair: G.levelBuild.uq });
   map.doorsOpen = false;
   G.map = map; G.level = L; G.biome = biomeFor(L);
   G._bossDark = 0; G.gaze = 0; G.keyHeld = false; G.boss = null; G.bossActive = false; G._corrK = 0; G._bossCleansed = false;
   G.revealed = new Uint8Array(W * H);
-  // what the depth is built with: its shipped tuning or the run's own (ADR 0087); a rebuilt depth keeps what it had
-  G.levelBuild = opts.build || buildOf(RUN.tier, L, G.run?.tune);
   rollModifiers(L, map.isBoss);
   // each step gets its own stream: a step that draws a different amount (first-time caches) can't shift the next
   seedRandom(seed + 1);
@@ -634,6 +640,7 @@ function loadLevel(L, seed = newSeed(), opts = {}) {
   // waypoint pillars (ADR 0084): placed from the seeded level and its named elites, no randomness of their own
   placeWaypoints(map, G.enemies); buildWaypoints(map, G.levelGroup, built.decor, b);
   tagLevel();
+  placeBuiltUnique(); // after tagLevel: its death is kept in the run, not with the depth's foes
   computeFlow(p.pos.x, p.pos.z);
   setTrack(b.music);
   const name = map.isBoss ? 'The Archon’s Sanctum' : b.title;
@@ -986,6 +993,7 @@ function updatePlay(dt) {
   updateDoors(gdt);
   updateBranches(gdt);
   updateElites(gdt);
+  updateUniques(gdt); // shockwaves, pools, sinking edges (ADR 0088)
   updateTelegraphs(gdt);
   updateCorruption(gdt);
   updateModifiers(gdt);
@@ -1222,6 +1230,7 @@ addEventListener('click', (e) => {
 
 // ---------------------------------------------------------------- debug hooks (for testing)
 window.__dbg = {
+  unique: uniqueDebug, // (id) stands one in front of the hero, () removes it (uniquetools.js)
   pet: () => companionState(),
   petHurry: (s) => petHurry(s),
   petForget: () => petForget(),

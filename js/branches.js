@@ -17,6 +17,8 @@ export const BRANCHES = {
   side: { base: 3, perDepth: 2, max: 8, w: [6, 8], h: [5, 7], corridor: [2, 5] },
   // secret rooms per depth: `base` plus a chance for one more; their passage stays a narrow 2 tiles
   secret: { base: 1, extraChance: 0.55, extraFromDepth: 3, w: [4, 5], h: [4, 5], corridor: [2, 3], corridorW: 2 },
+  // a Unique boss's lair (uniques.js, ADR 0088): one big optional chamber about half way down, only when the depth has one
+  lair: { w: [16, 18], h: [14, 16], corridor: [2, 6] },
   crackHp: 3, // sword hit 1 (finisher 2), arrow 1, Mythic Burst 3
   secretDust: [25, 60], // magic dust per depth found in a secret room
 };
@@ -25,18 +27,22 @@ const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 // ---------------------------------------------------------------- generation
 // Carves side chambers and secret rooms into a generated map (mutates it). Called from tryGenerate.
-export function carveBranches(map) {
+export function carveBranches(map, lair = false) {
   const { grid, roomId, rooms, W, H, L } = map;
   map.cracks = []; map.crackSet = new Set();
   const isFloor = (t) => t === T.FLOOR || t === T.PILLAR;
   const parents = rooms.filter((r) => !r.stairs && !r.boss && !r.branch);
   if (!parents.length) return;
 
+  // for the lair: the halls ordered by how close they are to half the way from the start to the stairs
+  const S = rooms.find((r) => r.start) || rooms[0], E = rooms.find((r) => r.stairs || r.boss) || S, far = (r) => Math.hypot(r.cx - S.cx, r.cy - S.cy), mid = Math.hypot(E.cx - S.cx, E.cy - S.cy) / 2;
+  const midway = parents.filter((r) => !r.start).sort((a, b) => Math.abs(far(a) - mid) - Math.abs(far(b) - mid));
+
   const tryBranch = (kind) => {
     const cfg = BRANCHES[kind];
     const cw = cfg.corridorW ?? LAYOUT.corridorW, lanes = Array.from({ length: cw }, (_, i) => i);
-    for (let attempt = 0; attempt < 120; attempt++) {
-      const parent = kind === 'side' ? pick(parents.filter((r) => !r.start)) || pick(parents) : pick(parents);
+    for (let attempt = 0; attempt < (kind === 'lair' ? 600 : 120); attempt++) {
+      const parent = kind === 'lair' ? midway[Math.floor(attempt / 100) % 2 ? randi(0, midway.length - 1) : randi(0, Math.min(3, midway.length - 1))] : kind === 'side' ? pick(parents.filter((r) => !r.start)) || pick(parents) : pick(parents);
       const [dx, dy] = pick(DIRS);
       const horiz = dx !== 0, s = dx || dy;
       const span0 = horiz ? parent.y : parent.x, spanLen = horiz ? parent.h : parent.w;
@@ -104,6 +110,7 @@ export function carveBranches(map) {
     return null;
   };
 
+  if (lair && midway.length) tryBranch('lair'); // first: it needs the most room
   const sc = BRANCHES.side, nSide = Math.min(sc.max, sc.base + Math.floor((L - 1) / sc.perDepth));
   for (let i = 0; i < nSide; i++) tryBranch('side');
   const se = BRANCHES.secret;

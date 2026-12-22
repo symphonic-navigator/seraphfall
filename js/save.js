@@ -12,6 +12,7 @@
 // If a newer build generates a different depth from the same seed (the dungeon code changed), the layout
 // signature no longer matches: the hero keeps everything they carry and starts that depth afresh.
 // The Archon fight itself is not saved: on the boss depth the Archon starts over.
+import { dropSlainUnique } from './uniques.js';
 import { G } from './state.js';
 import { RUN, MAX_LEVEL, bumpId, isRanged, makeWeapon, mergeGemStacks, ensureJewelSocket } from './data.js';
 import { syncGemLocks } from './pouch.js';
@@ -219,6 +220,7 @@ function carryRun(s) {
   if (G.run?.tune) s.run.tune = G.run.tune;
   if (G.run?.cheat) s.run.cheat = true;
   const tier = s.tier || 0, want = buildOf(tier, s.level, s.run.tune), had = s.build || buildOf(tier, s.level);
+  if (had.uq && !want.uq) want.uq = had.uq; // a drawn Unique stays with its depth
   if (JSON.stringify(want) !== JSON.stringify(had)) { delete s.mods; delete s.build; }
   s.t = Date.now();
 }
@@ -429,6 +431,7 @@ export function restoreRun(s, exact) {
     run.elites = Math.max(0, (run.elites || 0) - slainHere);
   }
   G.run = run;
+  dropSlainUnique();
 }
 
 // ---------------------------------------------------------------- slots

@@ -1,0 +1,243 @@
+{
+ "name": "unique_sexton",
+ "comment": "Old Mattock: hunched giant under a hood, the shovel upright beside his right fist. Landmarks in metres after normalisation, facing -Y, left = +X.",
+ "source": {
+  "concept": "Higgsfield job f43b1c07-6d86-46ea-81b9-31ac46771d7c (unique_sexton_concept.jpg)",
+  "mesh": "Higgsfield tripo image-to-3D job 1692af99-7e25-4bce-b050-386a35bd6ab8"
+ },
+ "import_rotate_z": -90,
+ "height": 2.5,
+ "bones": {
+  "spine": [
+   [
+    0,
+    0.2,
+    1.05
+   ],
+   [
+    0,
+    0.22,
+    1.25
+   ]
+  ],
+  "spine.001": [
+   null,
+   [
+    0,
+    0.22,
+    1.5
+   ]
+  ],
+  "spine.002": [
+   null,
+   [
+    0,
+    0.18,
+    1.75
+   ]
+  ],
+  "spine.003": [
+   null,
+   [
+    0,
+    0.08,
+    2.0
+   ]
+  ],
+  "spine.004": [
+   null,
+   [
+    0,
+    -0.03,
+    2.08
+   ]
+  ],
+  "spine.005": [
+   null,
+   [
+    0,
+    -0.14,
+    2.14
+   ]
+  ],
+  "spine.006": [
+   null,
+   [
+    0,
+    -0.42,
+    2.2
+   ]
+  ],
+  "shoulder.L": [
+   [
+    0.08,
+    0.1,
+    1.95
+   ],
+   [
+    0.42,
+    0.12,
+    2.0
+   ]
+  ],
+  "upper_arm.L": [
+   [
+    0.5,
+    0.1,
+    2.0
+   ],
+   [
+    0.74,
+    0.1,
+    1.62
+   ]
+  ],
+  "forearm.L": [
+   null,
+   [
+    0.83,
+    -0.02,
+    1.32
+   ]
+  ],
+  "hand.L": [
+   null,
+   [
+    0.81,
+    -0.08,
+    1.08
+   ]
+  ],
+  "breast.L": [
+   [
+    0.1,
+    0.18,
+    1.75
+   ],
+   [
+    0.1,
+    0.06,
+    1.75
+   ]
+  ],
+  "pelvis.L": [
+   [
+    0,
+    0.2,
+    1.05
+   ],
+   [
+    0.12,
+    0.12000000000000001,
+    1.1300000000000001
+   ]
+  ],
+  "thigh.L": [
+   [
+    0.24,
+    0.2,
+    1.0
+   ],
+   [
+    0.27,
+    0.2,
+    0.55
+   ]
+  ],
+  "shin.L": [
+   null,
+   [
+    0.3,
+    0.28,
+    0.12
+   ]
+  ],
+  "foot.L": [
+   null,
+   [
+    0.36,
+    0.05,
+    0.04
+   ]
+  ],
+  "toe.L": [
+   null,
+   [
+    0.38,
+    -0.07,
+    0.03
+   ]
+  ],
+  "heel.02.L": [
+   [
+    0.24,
+    0.36000000000000004,
+    0
+   ],
+   [
+    0.36,
+    0.36000000000000004,
+    0
+   ]
+  ]
+ },
+ "rigid": [
+  {
+   "comment": "shovel: shaft, moved into the fist",
+   "bone": "DEF-hand.R",
+   "box": [
+    [
+     -1.1,
+     -0.6,
+     0.62
+    ],
+    [
+     -0.68,
+     -0.22,
+     2.7
+    ]
+   ],
+   "move": [
+    0.03,
+    0.22,
+    0
+   ],
+   "hard": true
+  },
+  {
+   "comment": "shovel: blade",
+   "bone": "DEF-hand.R",
+   "box": [
+    [
+     -1.1,
+     -0.8,
+     -0.1
+    ],
+    [
+     -0.47,
+     -0.2,
+     0.62
+    ]
+   ],
+   "move": [
+    0.03,
+    0.22,
+    0
+   ],
+   "hard": true
+  }
+ ],
+ "envelope": {
+  "torso": 0.42,
+  "neck": 0.14,
+  "head": 0.24,
+  "arm": 0.15,
+  "hand": 0.15,
+  "leg": 0.15
+ },
+ "anim": {
+  "hunch": 4,
+  "attack": "chop",
+  "arm_in": 4
+ }
+}

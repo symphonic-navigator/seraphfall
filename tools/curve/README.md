@@ -20,3 +20,11 @@ python3 tools/curve/apply_ui.py
 
 Files: `page.mjs` (opens the game headless in Lab mode), `pool.mjs` (four pages in parallel), `harness.js` (in-page:
 hall pack, named elite and Uber Elite fights per depth, the trial default hero), `gemset.py` (gem economy model).
+
+## Unique bosses (ADR 0088)
+
+```sh
+node tools/curve/uniques.mjs --seeds 24 --by            # time, wins, life lost and what took it, per boss
+node tools/curve/uniques.mjs --tier 1 --only bell,abbot # Nightmare (2: Judgement); --skill, --path sword|magic
+node tools/curve/uniques-fit.mjs --only herald          # life and damage multipliers that hit the target
+```

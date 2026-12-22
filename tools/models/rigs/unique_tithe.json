@@ -1,0 +1,375 @@
+{
+ "name": "unique_tithe",
+ "comment": "The Tithe-Taker: lean, a chest of ledgers on his back, a quill as long as a spear in the right hand. Landmarks in metres after normalisation, facing -Y, left = +X.",
+ "source": {
+  "concept": "Higgsfield job c8f61cc3-8bde-4c66-959c-0a8175e3cc30 (unique_tithe_concept.jpg)",
+  "mesh": "Higgsfield tripo image-to-3D job 0c3d4efb-8f22-4595-94d0-dbdb0a47e394"
+ },
+ "import_rotate_z": -90,
+ "height": 2.6,
+ "bones": {
+  "spine": [
+   [
+    0,
+    0,
+    1.15
+   ],
+   [
+    0,
+    0,
+    1.3
+   ]
+  ],
+  "spine.001": [
+   null,
+   [
+    0,
+    0,
+    1.5
+   ]
+  ],
+  "spine.002": [
+   null,
+   [
+    0,
+    0.01,
+    1.7
+   ]
+  ],
+  "spine.003": [
+   null,
+   [
+    0,
+    0.02,
+    1.98
+   ]
+  ],
+  "spine.004": [
+   null,
+   [
+    0,
+    0.01,
+    2.07
+   ]
+  ],
+  "spine.005": [
+   null,
+   [
+    0,
+    -0.01,
+    2.14
+   ]
+  ],
+  "spine.006": [
+   null,
+   [
+    0,
+    -0.04,
+    2.42
+   ]
+  ],
+  "shoulder.L": [
+   [
+    0.04,
+    0.02,
+    1.92
+   ],
+   [
+    0.17,
+    0.02,
+    1.92
+   ]
+  ],
+  "upper_arm.L": [
+   [
+    0.22,
+    0.02,
+    1.9
+   ],
+   [
+    0.44,
+    -0.02,
+    1.62
+   ]
+  ],
+  "forearm.L": [
+   null,
+   [
+    0.72,
+    -0.18,
+    1.46
+   ]
+  ],
+  "hand.L": [
+   null,
+   [
+    0.88,
+    -0.26,
+    1.37
+   ]
+  ],
+  "breast.L": [
+   [
+    0.1,
+    0.01,
+    1.7
+   ],
+   [
+    0.1,
+    -0.11,
+    1.7
+   ]
+  ],
+  "pelvis.L": [
+   [
+    0,
+    0,
+    1.15
+   ],
+   [
+    0.12,
+    -0.08,
+    1.23
+   ]
+  ],
+  "thigh.L": [
+   [
+    0.14,
+    0.02,
+    1.1
+   ],
+   [
+    0.2,
+    -0.02,
+    0.6
+   ]
+  ],
+  "shin.L": [
+   null,
+   [
+    0.28,
+    0.08,
+    0.12
+   ]
+  ],
+  "foot.L": [
+   null,
+   [
+    0.33,
+    -0.08,
+    0.04
+   ]
+  ],
+  "toe.L": [
+   null,
+   [
+    0.36,
+    -0.2,
+    0.03
+   ]
+  ],
+  "heel.02.L": [
+   [
+    0.22000000000000003,
+    0.16,
+    0
+   ],
+   [
+    0.34,
+    0.16,
+    0
+   ]
+  ],
+  "shoulder.R": [
+   [
+    -0.04,
+    0.02,
+    1.92
+   ],
+   [
+    -0.17,
+    0.02,
+    1.92
+   ]
+  ],
+  "upper_arm.R": [
+   [
+    -0.22,
+    0.02,
+    1.9
+   ],
+   [
+    -0.4,
+    -0.02,
+    1.7
+   ]
+  ],
+  "forearm.R": [
+   null,
+   [
+    -0.55,
+    -0.16,
+    1.6
+   ]
+  ],
+  "hand.R": [
+   null,
+   [
+    -0.66,
+    -0.22,
+    1.62
+   ]
+  ],
+  "breast.R": [
+   [
+    -0.1,
+    0.01,
+    1.7
+   ],
+   [
+    -0.1,
+    -0.11,
+    1.7
+   ]
+  ],
+  "pelvis.R": [
+   [
+    0,
+    0,
+    1.15
+   ],
+   [
+    -0.12,
+    -0.08,
+    1.23
+   ]
+  ],
+  "thigh.R": [
+   [
+    -0.14,
+    0.02,
+    1.1
+   ],
+   [
+    -0.2,
+    -0.02,
+    0.6
+   ]
+  ],
+  "shin.R": [
+   null,
+   [
+    -0.28,
+    0.08,
+    0.12
+   ]
+  ],
+  "foot.R": [
+   null,
+   [
+    -0.33,
+    -0.08,
+    0.04
+   ]
+  ],
+  "toe.R": [
+   null,
+   [
+    -0.36,
+    -0.2,
+    0.03
+   ]
+  ],
+  "heel.02.R": [
+   [
+    -0.22000000000000003,
+    0.16,
+    0
+   ],
+   [
+    -0.34,
+    0.16,
+    0
+   ]
+  ]
+ },
+ "rigid": [
+  {
+   "comment": "quill: shaft",
+   "bone": "DEF-hand.R",
+   "a": [
+    -0.67,
+    -0.22,
+    1.75
+   ],
+   "b": [
+    -0.3,
+    -0.44,
+    0.15
+   ],
+   "radius": 0.06,
+   "hard": true
+  },
+  {
+   "comment": "quill: feather",
+   "bone": "DEF-hand.R",
+   "a": [
+    -0.7,
+    -0.2,
+    1.8
+   ],
+   "b": [
+    -0.92,
+    -0.14,
+    2.55
+   ],
+   "radius": 0.13,
+   "hard": true
+  },
+  {
+   "comment": "ledgers on the back",
+   "bone": "DEF-spine.003",
+   "a": [
+    0.0,
+    0.3,
+    1.4
+   ],
+   "b": [
+    0.0,
+    0.3,
+    2.05
+   ],
+   "radius": 0.2,
+   "hard": true
+  },
+  {
+   "comment": "ledgers, left half",
+   "bone": "DEF-spine.003",
+   "a": [
+    0.32,
+    0.28,
+    1.4
+   ],
+   "b": [
+    0.32,
+    0.28,
+    2.05
+   ],
+   "radius": 0.2,
+   "hard": true
+  }
+ ],
+ "envelope": {
+  "torso": 0.28,
+  "neck": 0.09,
+  "head": 0.14,
+  "arm": 0.09,
+  "hand": 0.1,
+  "leg": 0.1
+ },
+ "anim": {
+  "hunch": 8,
+  "attack": "chop",
+  "arm_in": 6
+ }
+}
