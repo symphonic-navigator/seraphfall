@@ -55,15 +55,15 @@ export function straightMouths(doorTiles, w, cw = LAYOUT.corridorW) {
 }
 
 // ---------------------------------------------------------------- generation
-export function generate(L) {
+export function generate(L, opts = {}) { // opts.lair: carve a Unique boss's chamber (ADR 0088)
   for (let attempt = 0; attempt < 60; attempt++) {
-    const m = tryGenerate(L);
-    if (m) return m;
+    const m = tryGenerate(L, opts);
+    if (m && (!opts.lair || attempt > 30 || m.rooms.some((r) => r.lair))) return m; // one map in sixty has no room for it: roll again
   }
   throw new Error('dungeon generation failed');
 }
 
-function tryGenerate(L) {
+function tryGenerate(L, opts) {
   const grid = new Uint8Array(W * H);
   const roomId = new Int16Array(W * H).fill(-1);
   const rooms = [];
@@ -230,7 +230,7 @@ function tryGenerate(L) {
   rooms[start].cleared = true; rooms[start].start = true;
   rooms[stairs].stairs = true;
   const map = { L, W, H, grid, roomId, rooms, start, stairs, keyRoom, doorTiles, doorSet, isBoss };
-  carveBranches(map); // optional side chambers and secret rooms (js/branches.js)
+  carveBranches(map, !!opts.lair); // optional side chambers and secret rooms (js/branches.js)
   if (!isBoss && biomeFor(L).id === 'hell') carveLava(map, T); // pools, rivers and falls of lava (js/lava.js)
   return map;
 }

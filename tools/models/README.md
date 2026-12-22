@@ -238,3 +238,9 @@ blender -b -P tools/models/archon_parts.py -- mask <mask.glb> /tmp/mask.glb && t
   and dropped 0.64 m. Thigh `Y -70` puts the legs straight out to the sides, shin `X -100` brings the feet down (a plus
   bends them up into the air), thigh `Z` swings a leg fore and aft (left forward is -Z), upper arm `X` reaches.
 - Voxel for the crawler: 0.016 or 0.018 (0.012, 0.014 and 0.02 weight nothing).
+- **Envelope weights** (the Unique bosses, `rigs/unique_*.json`): `"envelope": {"torso": .3, "arm": .09, ...}` replaces
+  bone heat with weights from distance over radius per bone. Robes, wings and wax follow the trunk without a single
+  hand-placed capsule, and nothing leaks from an arm into a sleeve or wing beside it. `"body": "DEF-spine.003"` keeps a
+  bell or breastplate stiff. Use it for anything mostly made of cloth or armour; the radii are half the limb's width.
+- **Rigid boxes:** a rigid part may be `"box": [min, max]` instead of a capsule, and `"move": [x, y, z]` shifts it first
+  (the Sexton's shovel stood beside his fist and now sits in it).

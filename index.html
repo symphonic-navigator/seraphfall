@@ -412,7 +412,7 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 
 <style>
 #inv{background:#05040ad8;z-index:22;padding:16px}
-.invp{width:min(1100px,100%);max-height:calc(100cqh - 32px);overflow:auto;background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:16px 20px;text-align:left}
+.invp{width:min(1100px,100%);max-height:calc(100cqh / var(--ui,1) - 32px);overflow:auto;background:var(--panel);border:2px solid var(--line);border-radius:18px;padding:16px 20px;text-align:left}
 .invhead{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-bottom:12px}
 .invhead h2{color:var(--gold2);font-size:24px}
 #filters{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
@@ -523,25 +523,27 @@ span.ic.gem.svg svg{width:100%;height:100%;display:block;overflow:visible}
 #gemGrid.legp{display:block}#gemGrid.legp[hidden]{display:none}
 /* gem pouch (ADR 0050): the bag column is a fixed-height column; the grid keeps its natural (fixed per page) height and
    the detail box takes all the room left, so it never jumps between gems and rarely needs to scroll (no visible bar) */
-#inv.pouch .bagcol{display:flex;flex-direction:column;height:min(calc(100cqh - 140px),780px)}
+/* cqh ignores the zoom of the interface size (ADR 0080), so divide by it or the hints fall below the panel */
+#inv.pouch .bagcol{display:flex;flex-direction:column;height:min(calc(100cqh / var(--ui,1) - 140px),780px)}
 #inv.pouch .bagcol>h3,#inv.pouch #gemGrid,#inv.pouch #invHints{flex:none}
 #inv.pouch #gemGrid{max-height:none;overflow:visible}
 #inv.pouch #detail{flex:1 1 0;min-height:90px;overflow-y:auto;scrollbar-width:none}
 #inv.pouch #detail::-webkit-scrollbar{display:none}
 /* Chris, 2026-12-21: the pouch moves up beside the tabs (when the header has room there, inventory.js liftPouch)
    and its cells get a little smaller, so the per-socket comparison below has room */
-#inv.pouch.lift .bagcol{margin-top:var(--lift,0px);height:min(calc(100cqh - 140px - var(--lift,0px)),calc(780px - var(--lift,0px)))}
+#inv.pouch.lift .bagcol{margin-top:var(--lift,0px);height:min(calc(100cqh / var(--ui,1) - 140px - var(--lift,0px)),calc(780px - var(--lift,0px)))}
 #inv.pouch #gemGrid{gap:4px;grid-template-columns:minmax(84px,max-content) repeat(var(--tiers,4),44px)}
 #inv.pouch #gemGrid .cell{width:44px;height:44px;border-radius:10px}
 #inv.pouch #gemGrid .prow{padding:2px 8px}
 #inv.pouch #detail{margin-top:8px;padding:8px 12px}
 #inv.pouch #invHints{margin-top:8px;padding-top:7px;gap:6px 16px}
 /* what each tier of a colour / pair gives, for the tiers seen so far */
-#detail .tiertab{border-collapse:collapse;font-size:13.5px;margin:4px 0 6px}
+#detail .tiertab{width:100%;border-collapse:collapse;font-size:13.5px;margin:4px 0 6px}
 #detail .tiertab th,#detail .tiertab td{padding:2px 8px 2px 0;text-align:left;vertical-align:top;white-space:nowrap}
 #detail .tiertab th{color:#cdbf9f;font-weight:800}
 #detail .tiertab th.t{font:800 12px Cinzel,serif;color:var(--gold);text-align:right;min-width:44px}
 #detail .tiertab td:not(.st){text-align:right;font-weight:800}
+#detail .tiertab th:first-child{width:66px}
 #detail .tiertab td.st{color:#d8d0c0;white-space:normal}
 #detail .tiertab tr.first>*{border-top:1px solid #ffffff14;padding-top:4px}
 #detail .tiertab tr.dead td{opacity:.45}#detail .tiertab tr.dead i{font-style:normal}
@@ -553,11 +555,29 @@ span.ic.gem.svg svg{width:100%;height:100%;display:block;overflow:visible}
 #gemGrid .cell.pf small{font-size:10.5px;line-height:1;font-weight:800;opacity:.85}
 #gemGrid .cell.pf.none .ic{opacity:.3}
 #gemGrid .cell.pf.sel{border-color:#ffd86a;background:#ffd86a14}
-#gemGrid .pstrip{margin-top:6px;padding-top:6px;border-top:1px solid #ffffff18}
-#gemGrid .pyname{display:flex;align-items:center;gap:7px;font-weight:800;font-size:13px;color:#ffd86a;margin-bottom:5px}
+/* the tiers of the chosen pair stand in the free space beside the pyramid (ADR 0089) */
+#gemGrid .pyrow{display:flex;gap:14px;align-items:flex-start}
+#gemGrid .pstrip{flex:1}
+#gemGrid .pyname{display:flex;align-items:center;gap:7px;font-weight:800;font-size:14px;height:18px;color:#ffd86a;margin-bottom:2px;white-space:nowrap}
 #gemGrid .pyname .ic{width:18px;height:18px}
-#gemGrid .pst{display:grid;grid-template-columns:repeat(var(--tiers,4),46px);gap:5px}
-#gemGrid .pst .cell{width:46px;height:46px}
+#gemGrid .pst{display:grid;grid-template-columns:repeat(var(--tiers,4),44px);gap:4px}
+/* one gem (ADR 0089): gear | what it gives | what changes against the gem there now */
+.gi{display:inline-block;margin-right:3px}
+#detail .gi .ic{display:block;width:29px;height:29px;border-radius:7px;background-color:#ffffff1c;filter:brightness(1.5)}
+.gsr{display:grid;grid-template-columns:66px minmax(0,1fr) minmax(0,1.12fr);gap:0 4px;align-items:center;padding:4px 0;border-top:1px solid #ffffff14}
+.gsr.gsh{border:0;padding:0 0 3px;font:800 12px Cinzel,serif;color:var(--gold)}
+.gsg,.gsn{line-height:1.4}.gsg .dead{opacity:.5}.gsn{font-size:14px}
+.gsn>div{display:flex;gap:8px;align-items:flex-start}
+.gsn .up,.gsn .down{white-space:nowrap}.gsn .up,.gsn .down,.gsn .muted{margin-right:6px}
+.gsd{display:flex;gap:7px;flex:none;width:42px;justify-content:flex-end;padding:3px 3px 0 0}.gsd .sock.mini{width:13px;height:13px}
+#detail .gsn .gi{vertical-align:-5px;margin-right:4px}#detail .gsn .gi .ic{width:20px;height:20px;border-radius:5px}
+/* a full hero at a big interface size: closer lines, same letters (inventory.js fitDetail) */
+#inv.pouch #detail.tight{padding:4px 12px}#detail.tight h4{margin-bottom:1px}#detail.tight .gsr{padding:2px 0}#detail.tight .gsr.gsh{padding:0 0 1px}#detail.tight .gsg,#detail.tight .gsn,#detail.tight .gsf{line-height:1.2}#detail.tight .gsf{padding-top:2px}
+#detail.tight .tiertab{margin:0 0 3px;line-height:1.25}#detail.tight .tiertab td,#detail.tight .tiertab th{padding-top:1px;padding-bottom:1px}
+#detail.tight .gsd{padding-top:2px}#detail.tight .gsn .gi .ic{width:16px;height:16px}#detail.tight .gsn .gi{vertical-align:-3px}
+#inv.pouch.big #gemGrid{gap:3px}#inv.pouch.big #gemGrid .cell:not(.pf){width:40px;height:40px}#inv.pouch.big #gemGrid:not(.legp){grid-template-columns:minmax(84px,max-content) repeat(var(--tiers,4),40px)}
+.gsn .star{color:var(--gold2)}
+.gsf{border-top:1px solid #ffffff14;padding-top:4px;font-size:14px;line-height:1.35}.gsf>span{white-space:nowrap}.gsf .lockc{color:#9ab8ff}.gsf .trashc{color:#e0a070}
 .ppages{display:inline-flex;align-items:center;gap:6px;font-size:13px}
 .ppage{padding:3px 10px;border-radius:14px;border:1px solid #ffffff22;font-weight:800;cursor:pointer;opacity:.7;font-family:inherit}
 .ppage.on{background:var(--gold);color:#1a1008;border-color:var(--gold);opacity:1}
@@ -743,6 +763,7 @@ html:not(.dev) .devOnly{display:none}
     <div class="opt" id="optControls">Controls</div>
     <div class="opt">Compendium (all rules)</div>
     <div class="opt devOnly">Debug menu (F2)</div>
+    <div class="opt devOnly">Playtest tools (F7)</div>
     <div class="opt">Save and quit to title</div>
     <div class="opt">Abandon run</div>
     <div class="muted" style="font-size:13px;margin-top:6px">Keyboard anytime: , and . change music volume · Ctrl + M mutes all sound · F9 switches the controls</div>

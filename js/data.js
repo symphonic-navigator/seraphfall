@@ -317,18 +317,19 @@ export const dropTierFor = (L) => biomeTier(L) + 1;
 // stats so the
 // inventory can add them up and compare two gems stat by stat. `GEMS[c].w(t)` etc. still return the effect text.
 // GEM_STATS: label, unit, d = decimals, fixed = always show the decimals, inv = shown with a minus (a reduction
-// that helps), plain = no sign in the effect text.
+// that helps), plain = no sign in the effect text. `short` = the label where space is tight (statShort, ADR 0089),
+// with sUnit / sInv in place of unit / inv there; the Compendium has the full sentences.
 export const GEM_STATS = {
   wdmg:      { label: 'weapon damage', unit: '%', d: 1 },
   manaHit:   { label: 'mana on hit', unit: '', d: 1 },
   lsteal:    { label: 'life steal', unit: '%', d: 1, plain: true },
   aspd:      { label: 'attack speed', unit: '%', d: 1 },
-  critDmg:   { label: 'critical hit damage', unit: '%', d: 1 },
-  critChance: { label: 'critical hit chance', unit: '%', d: 1 },
+  critDmg:   { label: 'critical hit damage', short: 'crit damage', unit: '%', d: 1 },
+  critChance: { label: 'critical hit chance', short: 'crit chance', unit: '%', d: 1 },
   life:      { label: 'max life', unit: '', d: 0 },
   mana:      { label: 'max mana', unit: '', d: 0 },
   regen:     { label: 'life per second', unit: '', d: 1, fixed: true },
-  rollRec:   { label: 'dodge roll recovery', unit: '%', d: 1 },
+  rollRec:   { label: 'dodge roll recovery', short: 'dodge recovery', unit: '%', d: 1 },
   move:      { label: 'move speed', unit: '%', d: 1 },
   sdmg:      { label: 'spell damage', unit: '%', d: 1 },
   manaCost:  { label: 'spell mana cost', unit: '%', d: 1, inv: true },
@@ -337,15 +338,15 @@ export const GEM_STATS = {
   area:      { label: 'spell area', unit: '%', d: 1 },
   // jewellery ("Schmuck", ADR 0077): full against normal foes, JEWEL.eliteShare against the tough ones
   jDmg:      { label: 'damage', unit: '%', d: 1 },
-  jPass:     { label: 'chance a hit carries on to one more foe', unit: '%', d: 1 },
+  jPass:     { label: 'chance a hit carries on to one more foe', short: 'hit reaches one more foe', unit: '%', d: 1 },
   jLifeKill: { label: 'life per kill', unit: '', d: 1 },
-  jWind:     { label: 'chance on kill to restore 5% life', unit: '%', d: 1 },
+  jWind:     { label: 'chance on kill to restore 5% life', short: 'restore 5% life on kill', unit: '%', d: 1 },
   jRush:     { label: 'move speed for 2 s after a kill', unit: '%', d: 1 },
-  jRoll:     { label: 'chance on kill to reset the dodge roll', unit: '%', d: 1 },
-  jCritDmg:  { label: 'critical hit damage', unit: '%', d: 1 },
-  jCritChance: { label: 'critical hit chance', unit: '%', d: 1 },
-  jCdKill:   { label: 's off running skill cooldowns per kill', unit: '', d: 2 },
-  jCdReset:  { label: 'chance on kill to reset the shortest skill cooldown', unit: '%', d: 1 },
+  jRoll:     { label: 'chance on kill to reset the dodge roll', short: 'dodge roll reset on kill', unit: '%', d: 1 },
+  jCritDmg:  { label: 'critical hit damage', short: 'crit damage', unit: '%', d: 1 },
+  jCritChance: { label: 'critical hit chance', short: 'crit chance', unit: '%', d: 1 },
+  jCdKill:   { label: 's off running skill cooldowns per kill', short: 'skill cooldowns per kill', sUnit: ' s', sInv: true, unit: '', d: 2 },
+  jCdReset:  { label: 'chance on kill to reset the shortest skill cooldown', short: 'cooldown reset on kill', unit: '%', d: 1 },
 };
 // Jewellery sockets (Chris, 2026-12-21, ADR 0077): every ring and the amulet carry one socket, open only while the
 // hero is resonant (two rings and the amulet of their own path). The amulet says how much, the rings say how
@@ -366,6 +367,13 @@ const roundTo = (v, d) => { const m = 10 ** d; return Math.round(v * m) / m; };
 const numText = (st, v) => (st.fixed ? Math.abs(v).toFixed(st.d) : String(Math.abs(roundTo(v, st.d))));
 // effect text of one stat: "+15 max life", "-6% spell mana cost", "2% life steal"
 export const statText = (id, v) => { const st = GEM_STATS[id]; return `${st.plain ? '' : st.inv ? '-' : '+'}${numText(st, v)}${st.unit} ${st.label}`; };
+// one stat in short form: { num: "+3.2%", label: "cooldown reset on kill" }. `delta`: v is a change in "more is
+// better" terms and always carries its sign
+export function statShort(id, v, delta = false) {
+  const st = GEM_STATS[id], minus = (st.sInv ?? st.inv) ? v > 0 : v < 0;
+  const sign = !delta && st.plain ? '' : minus ? '-' : '+';
+  return { num: `${sign}${numText(st, v)}${st.sUnit ?? st.unit}`, label: st.short ?? st.label };
+}
 // change of one stat, `d` in "more is better" terms: { text: "+7.1% weapon damage", sign: 1 | -1 | 0 }
 export function statDelta(id, d) {
   const st = GEM_STATS[id], r = roundTo(d, st.d), sign = Math.sign(r);

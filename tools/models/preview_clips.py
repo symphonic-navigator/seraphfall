@@ -30,6 +30,9 @@ if arm is None:
         sc.render.filepath = os.path.join(out, f'view_{name}.png')
         bpy.ops.render.render(write_still=True)
     sys.exit(0)
+# taller than a common foe (the 2.6 m frame): step back until the whole body and a held tool fit
+top = max((o.matrix_world @ Vector(c)).z for o in sc.objects if o.type == 'MESH' for c in o.bound_box)
+if top > 2.3: cam.data.ortho_scale = top * 1.5; cam.location = Vector((0, 0, top * 0.48)) + d * 9
 arm.animation_data_create()
 for act in bpy.data.actions:
     arm.animation_data.action = act

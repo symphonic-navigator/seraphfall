@@ -22,8 +22,11 @@ node tools/regress/companion.mjs [shot_dir]  # animal companions: pet appears, f
 node tools/regress/gains.mjs  # upgrade gain floaters on close + quick upgrade on D-pad up / U (ADR 0062)
 node tools/regress/achievements.mjs  # achievements: earned in real runs only, survive a reload, title page (ADR 0066)
 node tools/regress/checkpoints.mjs   # depth checkpoints: death rises at the depth start, reload can't skip it; Hardcore ends the run (ADR 0086)
+node tools/regress/runtools.mjs [shot_dir] [part]  # playtest tools (F7 in a dev run): live foe values and omens, restart / earlier depths, build saved (ADR 0087)
+node tools/regress/uniques.mjs [shot_dir] [part]  # the twelve Unique bosses: draw, lair, F7, reload, Lab picker, all fights end (ADR 0088)
 node tools/regress/loot-labels.mjs  # ground labels with icons, faceted SVG gems, three beam grades (ADR 0081)
 node tools/regress/new-loot.mjs  # "+N since you last looked", Gems n/legendary count, legendary sweep (ADR 0068)
+node tools/regress/pouch-lift.mjs  # gem pouch at every interface size: page badges and hints inside the panel (ADR 0068, 0080)
 node tools/regress/throwaway.mjs  # throwaway gems once a Gems-page lock exists, never legendaries (ADR 0070)
 node tools/regress/pickup-reach.mjs  # loot glides in from 2.8 m, full bag, dropped items stay (ADR 0071)
 node --import ./tools/balance/register.mjs tools/regress/smart-loot.mjs  # smart loot odds per path, no browser (ADR 0078)
@@ -32,6 +35,7 @@ node tools/regress/jewel-sockets.mjs  # jewellery sockets open at Resonance 3/3,
 node tools/regress/key-omen.mjs [shot.png]  # the keybearer's key adds one omen, NEW chip + banner, foes catch up (ADR 0082)
 node tools/regress/stage.mjs [shot_dir]  # 16:9 stage on five window shapes, interface size 80-130 % (ADR 0080)
 node tools/regress/waypoints.mjs [shot_dir]  # waypoint pillars: exit gate, keybearer, up to 3 elites spread out; waking, travel list, depth record (ADR 0084)
+node tools/regress/gem-sheet.mjs [shot_dir]  # every gem description fits its box, all paths, 100-130 % (ADR 0089)
 node tools/regress/shrines.mjs  # omen fountains + healing springs: counts, spread, biome looks, omen chip and blink, springs, depth record (ADR 0085)
 ```
 

@@ -148,7 +148,7 @@ export function killBurst(e, col, overkill = 0) {
   flashRing(x, z, 1.4 * big, 0xfff2c0, 0.22);
   splat(x, z, dark, dir, 0.7 * big * (1 + overkill * 0.4));
   sfx('killBurst');
-  const elite = e.named || e.elite || e.guardian;
+  const elite = e.unique || e.named || e.elite || e.guardian;
   hitstop(elite ? FEEL.stopElite : FEEL.stopKill);
   shake(elite ? 0.45 : 0.18 + Math.min(0.2, overkill * 0.2));
 }

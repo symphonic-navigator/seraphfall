@@ -64,15 +64,23 @@
       : { type, x: 20, z: 10, elite: { affixes }, hp: m.eh, dmg: m.ed };
     return { ...window.__lab.defaultSituation(), arena: { w: 30, h: 20, biome: BIOME_AT[d], pillars: [[11, 6], [11, 14]] }, depth: d, hero: { x: 3, z: 10 }, foes: [foe] };
   }
+  // what hurt the hero, by source, and how low the life got
+  function hits(log) {
+    const by = {}, max = log.hero?.maxHp || 1; let low = 1, top = 0, topBy = '';
+    for (const e of log.events) if (e.k === 'hurt') { by[e.what] = (by[e.what] || 0) + e.dmg; low = Math.min(low, e.hp / max); if (e.dmg / max > top) { top = e.dmg / max; topBy = e.what; } }
+    return { by, low, top, topBy };
+  }
+  // one Unique boss (ADR 0088) in a room of the size of its lair
+  const unique = (d, id, m) => ({ ...window.__lab.defaultSituation(), arena: { w: 17, h: 15, biome: BIOME_AT[d], pillars: [] }, depth: d, hero: { x: 3, z: 7 }, foes: [{ unique: id, x: 11, z: 7, hp: m?.hp || 1, dmg: m?.dmg || 1 }] });
   // run `seeds` fights of one kind; returns per-fight results
-  function batch({ d, m, kind, seeds, gems, skill = 'average', maxTime = 120 }) {
-    const ch = hero(d, gems);
+  function batch({ d, m, kind, seeds, gems, id, character, tier = 0, skill = 'average', maxTime = 120 }) {
+    const ch = character || (tier ? window.__trial.defaultSet('bow', d, tier) : hero(d, gems));
     const out = [];
     for (const seed of seeds) {
-      const sit = kind === 'trash' ? trash(d, m, seed) : elite(d, m, seed, kind === 'uber');
+      const sit = kind === 'unique' ? { ...unique(d, id, m), tier } : kind === 'trash' ? trash(d, m, seed) : elite(d, m, seed, kind === 'uber');
       const log = window.__lab.run({ character: ch, situation: sit, seed, bot: { skill }, maxTime });
       const r = log.result;
-      out.push({ seed, outcome: r.outcome, time: r.time, taken: r.taken, maxHp: r.maxHp ?? log.hero?.maxHp, hp: r.hp, kills: r.kills, foes: sit.foes.length, dealt: r.dealt, leeched: r.leeched || 0, healed: r.healed || 0 });
+      out.push({ seed, outcome: r.outcome, time: r.time, taken: r.taken, maxHp: r.maxHp ?? log.hero?.maxHp, hp: r.hp, kills: r.kills, foes: sit.foes.length, dealt: r.dealt, leeched: r.leeched || 0, healed: r.healed || 0, ...(kind === 'unique' ? hits(log) : {}) });
     }
     return out;
   }

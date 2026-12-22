@@ -8,7 +8,7 @@ import {
 } from './data.js';
 import { moveCircle, walkable, passable, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, tileAt, W, H, T } from './dungeon.js';
 import { LAVA } from './lava.js';
-import { TM, trialDmgMul, trialPack, shipFor } from './trialmul.js';
+import { TM, trialDmgMul, trialPack, runShip } from './trialmul.js';
 import { GEO, part, toonC, basicC, spawnParticles, addTelegraph, flashRing, slashArc, FX, telegraphsAt, telegraphCovers } from './gfx.js';
 import { placeTrap } from './trap.js';
 import { makeRiggedHero, heroReady, heroAct, updateHeroRig, ensureHeroModel } from './heroes.js';
@@ -34,6 +34,7 @@ import { CL, logHit, logHurt, logCast, logEvent, foeId } from './combatlog.js';
 import { noteKill } from './massacre.js';
 import { rollRes, rollTriple, noteProc, tickRes, resStrength, RES_HEX, RES_COLORS, RES_NAMES } from './resonance.js';
 import { legendaryFly } from './legendfx.js';
+import { stepUnique, stepProp, onUniqueDeath } from './uniques.js';
 
 const V = new THREE.Vector3();
 const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
@@ -102,7 +103,7 @@ function gemStat(s, id, v, ws) {
   }
 }
 function socketGems(s, gems, k, ws) {
-  for (const gm of gems) for (const [c, t] of gm ? gemParts(gm) : []) for (const [id, per] of Object.entries(gemSpec(c, k))) gemStat(s, id, per * t, ws);
+  for (const gm of gems) for (const [c, t] of gm && !G.darkGems?.has(gm) ? gemParts(gm) : []) /* darkGems: held by the Tithe-Taker */ for (const [id, per] of Object.entries(gemSpec(c, k))) gemStat(s, id, per * t, ws);
 }
 // gems in body armor (the Blade's shield uses 's', which falls back to armor except for amethyst, ADR 0060)
 const armorGems = (s, gems) => socketGems(s, gems, 'a');
@@ -229,7 +230,7 @@ export const xpProgress = () => {
   return Math.max(0, Math.min(1, (p.xp - a) / (b - a)));
 };
 
-function targetables() { return G.enemies.filter((e) => !e.dead && e.active); }
+function targetables() { return G.enemies.filter((e) => !e.dead && e.active && !(e.unique && e.ghost)); }
 function autoTarget(x, z, face, maxD, cone) {
   let best = null, bs = 1e9;
   for (const e of targetables()) {
@@ -253,6 +254,7 @@ export function updatePlayer(dt) {
     m.body.position.y = Math.max(-0.2, -p.deadT * 0.3);
     return;
   }
+  if (p.sleepT > 0) { p.sleepT -= dt; In.move.x = In.move.y = 0; In.held = {}; In.pressed = {}; } // the Lullaby Nurse (uniques.js)
   // timers
   p.atkT -= dt; p.comboT -= dt; p.bowCd -= dt; p.multiCd = (p.multiCd || 0) - dt; p.spellCd -= dt; p.healCd -= dt; p.novaCd = (p.novaCd || 0) - dt;
   p.cleaveCd = (p.cleaveCd || 0) - dt; p.chargeCd = (p.chargeCd || 0) - dt; p.guardBreakT = (p.guardBreakT || 0) - dt;
@@ -447,6 +449,7 @@ export function updatePlayer(dt) {
     // ---- move
     let sp = s.speed * (p.atkT > 0 ? 0.35 : 1) * (p.bowShow > 0 ? 0.6 : 1) * (p.jRushT > 0 ? 1 + p.jRush : 1);
     if (p.blocking) sp *= PLAYER.block.move;
+    sp *= (p.slowK ?? 1) * (p.slowM ?? 1); // wax, moth dust (uniques.js)
     if (p.rootT > 0) sp = 0;
     if (mvLen > 0.05) { moveCircle(p, mv.x * sp * dt, mv.z * sp * dt); p.walkT += dt * mvLen * 11; }
     m.body.position.y = mvLen > 0.05 && !m.rig ? Math.abs(Math.sin(p.walkT)) * 0.08 : 0; // the rig's run clip bobs on its own
@@ -592,7 +595,7 @@ function updateCharge(dt) {
 // ---- Shield Charge as the Blade's centrepiece (ADR 0038)
 // a wind-up with a red warning on the ground (a slam circle or a pounce, rush or leap mark)
 const redWindup = (e) => e.state === 'windup' && !!(e.telegraph || e.gap?.mark);
-const toughFoe = (e) => e.named || e.elite || e.keybearer || e.guardian;
+const toughFoe = (e) => e.unique || e.named || e.elite || e.keybearer || e.guardian;
 // The slam where the rush ends: everything around takes a blow, small foes are hurled away from the hero
 function chargeSlam() {
   const p = G.player, X = PLAYER.chargeX, S = X.slam;
@@ -933,6 +936,7 @@ export function damagePlayer(amount, fromX, fromZ, src, opts = {}) {
   amount *= modTaken() * guard * (p.momentumT > 0 ? 1 - PLAYER.chargeX.after.guard : 1);
   const dr = p.stats.armor / (p.stats.armor + 60);
   const dmg = Math.max(1, Math.round(amount * (1 - dr)));
+  p.sleepT = 0; // pain wakes
   p.hp -= dmg; p.hurtT = 0.2; p.iframes = 0.45; p.lastHurtT = G.time;
   if (TM.on) TM.taken += dmg;
   if (CL.on) logHurt(src, amount, dmg, { ...(blocked ? { blocked: true } : guard < 1 ? { shield: true } : {}), ...(opts.ranged ? { ranged: true } : {}) }, p);
@@ -950,9 +954,9 @@ export function damagePlayer(amount, fromX, fromZ, src, opts = {}) {
 // ================================================================ enemies
 export function spawnEnemiesForLevel() {
   const map = G.map, L = map.L, T = threat(L), keyNames = new Set();
-  TM.ship = G.lab ? null : shipFor(RUN.tier, L); // the depth's shipped tuning (trialmul.js DEPTH_TUNE)
+  TM.ship = G.lab ? null : runShip(RUN.tier, L, G.run?.tune, G.levelBuild); // the depth's shipped tuning (trialmul.js DEPTH_TUNE), or the run's own
   for (const r of map.rooms) {
-    if (r.start || r.boss || r.secret) continue;
+    if (r.start || r.boss || r.secret || r.lair) continue;
     const n = Math.round((r.side ? randi(1, 2) + Math.floor(T * 0.3) : Math.min(10, randi(3, 4) + Math.floor(T * 0.6))) * RUN.diff.count * trialPack()); // side chambers: a few guards + a named elite
     for (let i = 0; i < n; i++) {
       const pos = randomRoomSpot(r, 1.5);
@@ -1143,6 +1147,26 @@ export function spawnEnemy(type, x, z, room, biome, L, elite = false) {
 }
 
 // hp bar billboard
+export function barStep(e, y) {
+  if (e.hp >= e.maxHp) return;
+  ensureBar(e);
+  e.bar.visible = true;
+  e.bar.position.set(e.pos.x, y, e.pos.z);
+  e.bar.quaternion.copy(G.camera.quaternion);
+  const k = Math.max(0, e.hp / e.maxHp);
+  e.bar.userData.fg.scale.x = Math.max(0.001, k); e.bar.userData.fg.position.x = -(1 - k) / 2;
+}
+// the white blink of a hit
+export function flashStep(e) {
+  const fl = e.flash > 0;
+  if (fl === e._fl) return;
+  e._fl = fl;
+  e.model.group.traverse((o) => {
+    if (!o.isMesh || !o.material || o.material.side === THREE.BackSide || o.userData.own || o.userData.still) return;
+    if (fl) { o.userData.mat = o.userData.mat || o.material; o.material = basicC(0xffffff); }
+    else if (o.userData.mat) o.material = o.userData.mat;
+  });
+}
 function ensureBar(e) {
   if (e.bar) return;
   const g = new THREE.Group();
@@ -1154,9 +1178,11 @@ function ensureBar(e) {
 }
 
 export function damageEnemy(e, amount, type, o = {}) {
-  if (e.dead || e.invuln) return 0;
+  if (e.dead) return 0;
+  if (e.invuln) { if (e.unique && !o.silent && !e.ghost && G.time - (e._immT || 0) > 0.6) { e._immT = G.time; dmgNum(e.pos, 'Immune', '#c8c0b0', false); } return 0; }
   let mult = type === 'phys' ? 1 - (e.def?.resPhys ?? 0) : (e.def?.myth ?? 1);
   if (e.isBoss && e.shield) mult *= 0.3;
+  if (e.takeMul) mult *= e.takeMul; // a Unique's windows (uniques.js)
   if (!o.noMod) mult *= modDealt() * (G.player ? pathTune(G.player.path).power : 1);
   // an elite held in the Hunter's trap is exposed (ADR 0045); trap.js sets and runs down e.exposedT
   const exposed = e.exposedT > 0;
@@ -1173,6 +1199,7 @@ export function damageEnemy(e, amount, type, o = {}) {
   noteHit(e); escapeHit(e);
   e.overkill = lethal ? (dmg - Math.max(0, e.hp)) / (e.maxHp || 1) : 0;
   e.hp -= dmg; e.flash = 0.12;
+  if (e.onDamage) e.onDamage(dmg);
   e.lastCrit = crit;
   if (CL.on) logHit(e, dmg, type, { ...o, crit }, lethal);
   if (!o.silent && crit) { critNum(e.pos, dmg, type === 'myth' ? '#e7a6ff' : '#ffe14a', lethal); critHitFx(e); sfx('crit'); if (exposed) exposedHitFx(e); }
@@ -1185,7 +1212,7 @@ export function damageEnemy(e, amount, type, o = {}) {
   if (!o.silent && e.state === 'windup' && e.telegraph && !lethal && rollInterrupt(e)) interruptAttack(e);
   // sparks fly away from the attacker; big hits get a shock ring and a deeper squash (juice.js)
   if (!o.silent) e.lastHeavy = impactFx(e, dmg, type, o.big || crit);
-  if (!o.noKb && o.kb && !e.isBoss && e.type !== 'brute') {
+  if (!o.noKb && o.kb && !e.isBoss && !e.unique && !e.prop && e.type !== 'brute') {
     const dx = e.pos.x - o.fromX, dz = e.pos.z - o.fromZ, l = Math.hypot(dx, dz) || 1;
     e.kbx += dx / l * o.kb; e.kbz += dz / l * o.kb;
   }
@@ -1212,6 +1239,8 @@ function exposedHitFx(e) {
 
 function killEnemy(e) {
   e.dead = true; e.deathT = 0;
+  if (e.onDeath) e.onDeath(e);
+  if (e.prop) return; // a lantern, a cradle: no kill, no XP, no drops
   if (CL.on) logEvent({ k: 'kill', id: foeId(e), name: e.name });
   G.run.kills++;
   noteKill(e); // kill streaks (massacre.js)
@@ -1224,6 +1253,7 @@ function killEnemy(e) {
   else killBurst(e, col, e.overkill || 0);
   sfx('enemyDie');
   if (e.isBoss) return;
+  if (e.unique) { onUniqueDeath(e); return; }
   modEnemyKill(e);
   // drops (omens scale the chances)
   const r = Math.random(), dm = modDrops();
@@ -1306,6 +1336,8 @@ export function updateEnemies(dt) {
       if (e.deathT > 0.2) { G.levelGroup.remove(m.group); if (e.bar) G.levelGroup.remove(e.bar); G.enemies.splice(i, 1); }
       continue;
     }
+    if (e.unique) { stepUnique(e, dt); continue; }
+    if (e.prop) { stepProp(e, dt); continue; }
     e.flash -= dt; e.cd -= dt; e.bob += dt;
     squashEnemy(e, dt);
     // knockback
@@ -1316,7 +1348,7 @@ export function updateEnemies(dt) {
       if (e.state === 'windup') interruptAttack(e);
     }
     else if (e.glide && !p.dead) updateGlide(e, dt);
-    else if (e.active && !p.dead) aiStep(e, dt);
+    else if (e.active && !p.dead) { if (!e.mind?.(e, dt)) aiStep(e, dt); }
     else if (!p.dead) idleStep(e, dt);
     m.group.position.set(e.pos.x, e.lift || 0, e.pos.z);
     m.group.rotation.y = e.face;
@@ -1345,19 +1377,19 @@ export function updateEnemies(dt) {
   // separation
   const act = G.enemies;
   for (let i = 0; i < act.length; i++) {
-    const a = act[i]; if (a.dead || a.glide?.phase === 'dash' || a.gap?.phase === 'air') continue;
+    const a = act[i]; if (a.dead || a.ghost || a.glide?.phase === 'dash' || a.gap?.phase === 'air') continue;
     for (let j = i + 1; j < act.length; j++) {
-      const b = act[j]; if (b.dead || b.glide?.phase === 'dash' || b.gap?.phase === 'air') continue;
+      const b = act[j]; if (b.dead || b.ghost || b.glide?.phase === 'dash' || b.gap?.phase === 'air') continue;
       const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d = Math.hypot(dx, dz), min = a.r + b.r;
       if (d < min && d > 0.001) {
         const push = (min - d) * 0.5;
-        const wa = a.isBoss ? 0 : 1, wb = b.isBoss ? 0 : 1;
+        const wa = a.isBoss || a.unique ? 0 : 1, wb = b.isBoss || b.unique ? 0 : 1;
         moveCircle(a, -dx / d * push * wa, -dz / d * push * wa); moveCircle(b, dx / d * push * wb, dz / d * push * wb);
       }
     }
     if (!p.dead && p.dodgeT <= 0) {
       const dx = p.pos.x - a.pos.x, dz = p.pos.z - a.pos.z, d = Math.hypot(dx, dz), min = a.r + p.r;
-      if (d < min && d > 0.001) { const push = (min - d); moveCircle(p, dx / d * push * 0.6, dz / d * push * 0.6); if (!a.isBoss) moveCircle(a, -dx / d * push * 0.4, -dz / d * push * 0.4); }
+      if (d < min && d > 0.001) { const push = (min - d); moveCircle(p, dx / d * push * 0.6, dz / d * push * 0.6); if (!a.isBoss && !a.unique) moveCircle(a, -dx / d * push * 0.4, -dz / d * push * 0.4); }
     }
   }
 }
@@ -1474,12 +1506,12 @@ function aiStep(e, dt) {
 // unannounced, the moment the hold ended.
 // chance that one landed hit breaks a red wind-up (PLAYER.interrupt); the Archon never
 export function rollInterrupt(e) {
-  if (e.isBoss) return false;
+  if (e.isBoss || e.unique) return false;
   const c = PLAYER.interrupt, tough = e.named || e.elite || e.keybearer || e.guardian;
   return Math.random() < (tough ? c.tough : c.chance);
 }
 
-function interruptAttack(e) {
+export function interruptAttack(e) {
   if (e.telegraph) { e.telegraph.dead = true; e.telegraph = null; }
   e.state = 'chase'; e.t = 0; e.slamAt = null;
   e.cd = Math.max(e.cd, (e.snareT || 0) + (e.def?.cd ?? 1) * 0.5); // half a cooldown after the stun ends
@@ -1636,7 +1668,7 @@ export function updateProjs(dt) {
           }
         }
       } else if (!p.dead && Math.hypot(p.pos.x - nx, p.pos.z - nz) <= p.r + pr.r) {
-        if (p.iframes <= 0) { damagePlayer(pr.dmg, nx - pr.vx, nz - pr.vz, pr.by, { ranged: true }); dead = true; }
+        if (p.iframes <= 0) { if (damagePlayer(pr.dmg, nx - pr.vx, nz - pr.vz, pr.by, { ranged: true })) pr.onHero?.(); dead = true; }
       }
     }
     if (dead) {

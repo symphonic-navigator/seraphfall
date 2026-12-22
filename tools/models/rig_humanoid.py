@@ -11,6 +11,8 @@
 #      (a held weapon) are bound 100 % to one bone
 #   5. keyframe the clips on Rigify's FK controls (anims_humanoid.py), push them to NLA
 #   6. export only DEF bones + mesh, every action baked by sampling
+import re
+import numpy as np
 import bpy, bmesh, sys, os, json, math, importlib.util
 from mathutils import Vector, Matrix
 
@@ -85,40 +87,84 @@ for pb in rig.pose.bones:
 meta.hide_set(True); meta.hide_render = True
 
 # ---------------------------------------------------------------- 4. weights
-activate(body)
-bpy.ops.object.duplicate()
-proxy = bpy.context.object; proxy.name = 'weight_proxy'
-for mat_slot in proxy.material_slots: mat_slot.material = None
-rm = proxy.modifiers.new('remesh', 'REMESH'); rm.mode = 'VOXEL'; rm.voxel_size = cfg.get('voxel', 0.012)
-bpy.ops.object.modifier_apply(modifier='remesh')
-if len(proxy.data.polygons) > 60000:
-    dec = proxy.modifiers.new('dec', 'DECIMATE'); dec.ratio = 60000 / len(proxy.data.polygons)
-    bpy.ops.object.modifier_apply(modifier='dec')
-activate(proxy, rig)
-bpy.context.view_layer.objects.active = rig
-# Bone heat weighting is numerically fragile at metre scale: solve at 10x.
-for o in (proxy, rig): o.scale = (10, 10, 10)
-bpy.context.view_layer.update()
-bpy.ops.object.parent_set(type='ARMATURE_AUTO')
-for o in (proxy, rig): o.scale = (1, 1, 1)
-print('proxy: %d polys, %d of %d verts weighted' % (len(proxy.data.polygons), sum(1 for v in proxy.data.vertices if v.groups), len(proxy.data.vertices)))
+def seg_t(P, a, b):
+    ab = b - a; t = np.clip((P - a) @ ab / (ab @ ab), 0, 1)
+    return np.linalg.norm(P - (a + t[:, None] * ab), axis=1)
+def envelope_weights(env):
+    """Weights from distances instead of bone heat, for bodies that are mostly cloth, wings, wax or armour: every bone
+    pulls with (distance / radius)^-power and reaches no farther than `reach` radii, so a wing or a robe hem always follows the
+    torso and never the arm that happens to hang beside it, and no weight can leak through touching surfaces.
+    {"torso": .4, "head": .2, "neck": .12, "arm": .12, "hand": .14, "leg": .15 (0 = no leg weights), "power": 5,
+     "reach": 2.2, "body": "DEF-spine.003" (one stiff torso bone above the hips), "smooth": 6}"""
+    pw, reach = env.get('power', 5), env.get('reach', 2.2)
+    P = np.array([v.co[:] for v in body.data.vertices]); names, N = [], []
+    kinds = [(r'DEF-spine(\.00[1-3])?$', 'torso'), (r'DEF-spine\.00[45]$', 'neck'), (r'DEF-spine\.006$', 'head'),
+             (r'DEF-(upper_arm|forearm)', 'arm'), (r'DEF-hand\.', 'hand'), (r'DEF-(thigh|shin|foot|toe)', 'leg')]
+    for bn in rig.data.bones:
+        k = next((k for pat, k in kinds if re.match(pat, bn.name)), None)
+        if not k or not env.get(k): continue
+        d = seg_t(P, np.array((rig.matrix_world @ bn.head_local)[:]), np.array((rig.matrix_world @ bn.tail_local)[:])) / env[k]
+        if k != 'torso': d = np.where(d > reach, np.inf, d)
+        names.append(bn.name); N.append(d)
+    W = 1.0 / (np.array(N).T + 0.05) ** pw
+    if env.get('body'):  # a bell, a breastplate: one bone carries the whole trunk
+        to = names.index(env['body'])
+        for i, n in enumerate(names):
+            if re.match(r'DEF-spine\.00[1-3]$', n) and i != to: W[:, to] += W[:, i]; W[:, i] = 0
+    W /= W.sum(1, keepdims=True); W[W < 0.06] = 0; W /= W.sum(1, keepdims=True)
+    E = np.array([e.vertices[:] for e in body.data.edges]); deg = np.bincount(E.ravel(), minlength=len(P)).astype(float)
+    for _ in range(env.get('smooth', 6)):
+        acc = np.zeros_like(W); np.add.at(acc, E[:, 0], W[E[:, 1]]); np.add.at(acc, E[:, 1], W[E[:, 0]])
+        has = deg > 0; W[has] = 0.5 * W[has] + 0.5 * acc[has] / deg[has][:, None]
+    for i, n in enumerate(names):
+        g = body.vertex_groups.new(name=n)
+        for vi in np.nonzero(W[:, i] > 1e-3)[0]: g.add([int(vi)], float(W[vi, i]), 'REPLACE')
+    print('envelope weights:', len(names), 'bones,', len(P), 'verts')
 
-activate(body)
-dt = body.modifiers.new('xfer', 'DATA_TRANSFER')
-dt.object = proxy; dt.use_object_transform = False; dt.use_vert_data = True; dt.data_types_verts = {'VGROUP_WEIGHTS'}
-dt.vert_mapping = 'POLYINTERP_NEAREST'
-dt.layers_vgroup_select_src = 'ALL'; dt.layers_vgroup_select_dst = 'NAME'
-bpy.ops.object.datalayout_transfer(modifier='xfer')
-bpy.ops.object.modifier_apply(modifier='xfer')
-bpy.data.objects.remove(proxy)
+if cfg.get('envelope'): envelope_weights(cfg['envelope']); activate(body)
+else:
+    activate(body)
+    bpy.ops.object.duplicate()
+    proxy = bpy.context.object; proxy.name = 'weight_proxy'
+    for mat_slot in proxy.material_slots: mat_slot.material = None
+    rm = proxy.modifiers.new('remesh', 'REMESH'); rm.mode = 'VOXEL'; rm.voxel_size = cfg.get('voxel', 0.012)
+    bpy.ops.object.modifier_apply(modifier='remesh')
+    if len(proxy.data.polygons) > 60000:
+        dec = proxy.modifiers.new('dec', 'DECIMATE'); dec.ratio = 60000 / len(proxy.data.polygons)
+        bpy.ops.object.modifier_apply(modifier='dec')
+    activate(proxy, rig)
+    bpy.context.view_layer.objects.active = rig
+    # Bone heat weighting is numerically fragile at metre scale: solve at 10x.
+    for o in (proxy, rig): o.scale = (10, 10, 10)
+    bpy.context.view_layer.update()
+    bpy.ops.object.parent_set(type='ARMATURE_AUTO')
+    for o in (proxy, rig): o.scale = (1, 1, 1)
+    print('proxy: %d polys, %d of %d verts weighted' % (len(proxy.data.polygons), sum(1 for v in proxy.data.vertices if v.groups), len(proxy.data.vertices)))
+
+    activate(body)
+    dt = body.modifiers.new('xfer', 'DATA_TRANSFER')
+    dt.object = proxy; dt.use_object_transform = False; dt.use_vert_data = True; dt.data_types_verts = {'VGROUP_WEIGHTS'}
+    dt.vert_mapping = 'POLYINTERP_NEAREST'
+    dt.layers_vgroup_select_src = 'ALL'; dt.layers_vgroup_select_dst = 'NAME'
+    bpy.ops.object.datalayout_transfer(modifier='xfer')
+    bpy.ops.object.modifier_apply(modifier='xfer')
+    bpy.data.objects.remove(proxy)
 
 def seg_dist(p, a, b):
     ab = b - a; t = max(0, min(1, (p - a).dot(ab) / ab.length_squared))
     return (p - (a + ab * t)).length
+# a rigid part is a capsule (a, b, radius) or a box ("box": [min, max]); "move" shifts its vertices first (a tool the
+# generator stood beside the fist goes into it)
 def bind_rigid(r):
-    a, b = Vector(r['a']), Vector(r['b'])
     vg = body.vertex_groups.get(r['bone']) or body.vertex_groups.new(name=r['bone'])
-    hit = [v.index for v in body.data.vertices if seg_dist(v.co, a, b) < r['radius']]
+    if 'hit' in r: hit = r['hit']
+    elif 'box' in r:
+        lo, hi = r['box']; hit = [v.index for v in body.data.vertices if all(lo[i] <= v.co[i] <= hi[i] for i in range(3))]
+    else:
+        a, b = Vector(r['a']), Vector(r['b']); hit = [v.index for v in body.data.vertices if seg_dist(v.co, a, b) < r['radius']]
+    if r.get('move') and 'hit' not in r:
+        for i in hit: body.data.vertices[i].co += Vector(r['move'])
+    r['hit'] = hit  # bound again after smoothing: the same vertices
     for g in body.vertex_groups:
         if g.name != r['bone']: g.remove(hit)
     vg.add(hit, 1.0, 'REPLACE')

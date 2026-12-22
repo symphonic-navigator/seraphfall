@@ -237,7 +237,7 @@ try {
     return { on: tm.TM.on, nd: tm.TM.ship?.nd, pk: tm.TM.ship?.pk, fit: n?._trialHp, mul: tm.trialDmgMul(n) };
   });
   check(!ship.on && ship.nd === 1.1 && ship.pk === 1.1 && ship.fit === 1.05 && ship.mul === 1.1, `a normal run uses the shipped depth-1 tuning (${JSON.stringify(ship)})`);
-  await page.keyboard.press('F7');
+  await page.evaluate(() => window.__trial.panel()); // F7 opens the playtest tools in a normal run (ADR 0087)
   await page.waitForTimeout(300);
   const snapTxt = await page.evaluate(() => document.getElementById('trial').innerText);
   check(/Replay depth 1 as a trial/.test(snapTxt), 'a dev run offers to replay its depth as a trial');

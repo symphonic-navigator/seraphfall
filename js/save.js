@@ -12,13 +12,16 @@
 // If a newer build generates a different depth from the same seed (the dungeon code changed), the layout
 // signature no longer matches: the hero keeps everything they carry and starts that depth afresh.
 // The Archon fight itself is not saved: on the boss depth the Archon starts over.
+import { dropSlainUnique } from './uniques.js';
 import { G } from './state.js';
-import { RUN, bumpId, isRanged, makeWeapon, mergeGemStacks, ensureJewelSocket } from './data.js';
+import { RUN, MAX_LEVEL, bumpId, isRanged, makeWeapon, mergeGemStacks, ensureJewelSocket } from './data.js';
 import { syncGemLocks } from './pouch.js';
 import { seenForSave, seenFromSave } from './seen.js';
 import { computeStats, setHeroWeapons, spawnChest, spawnPickup } from './entities.js';
 import { dropPlate, countsAsElite } from './elites.js';
 import { shrineState, restoreShrines } from './shrines.js';
+import { DEV } from './dev.js';
+import { buildOf } from './trialmul.js';
 
 // Save slots (ADR 0018): each slot holds exactly one run, overwritten as it goes, so several heroes can be on
 // their way at once. Victory and abandoning end the slot's run and empty it.
@@ -110,7 +113,7 @@ const r2 = (v) => Math.round(v * 100) / 100;
 
 // ---------------------------------------------------------------- snapshot
 // Only between depths (transition), during play and in the menus that pause it.
-const SAVE_MODES = new Set(['play', 'inv', 'pause', 'levelup', 'altar', 'debug', 'codex']);
+const SAVE_MODES = new Set(['play', 'inv', 'pause', 'levelup', 'altar', 'debug', 'codex', 'tools']);
 function snapshot() {
   const p = G.player;
   if (!p || p.dead || !G.map || !G.levelSig) return null;
@@ -127,7 +130,7 @@ function snapshot() {
     tier: RUN.tier, level: G.level, seed: G.levelSeed, sig: G.levelSig,
     deepest: G.deepest, fountain: [...(G.fountainUsed || [])], keyHeld: !!G.keyHeld, mods: G.mods || [], modNew: G.modNew || null,
     inTown, portal: G.portal && G.portal.level === G.level ? { x: r2(G.portal.x), z: r2(G.portal.z) } : null,
-    reset: !!G.depthReset, depths,
+    reset: !!G.depthReset, build: G.levelBuild || null, depths,
     run,
     player: {
       path: p.path, hero: p.hero ?? null, hp: p.hp, mana: p.mana, lvl: p.lvl, xp: p.xp, levelUps: p.levelUps,
@@ -159,13 +162,13 @@ function depthChanges(Z, map) {
 export function depthRecord() {
   if (!G.map || G.map.isTown || !G.levelSig) return null;
   return {
-    seed: G.levelSeed, sig: G.levelSig, keyHeld: !!G.keyHeld, mods: G.mods || [], modNew: G.modNew || null, reset: !!G.depthReset,
+    seed: G.levelSeed, sig: G.levelSig, keyHeld: !!G.keyHeld, mods: G.mods || [], modNew: G.modNew || null, reset: !!G.depthReset, build: G.levelBuild || null,
     portal: G.portal && G.portal.level === G.level ? { x: r2(G.portal.x), z: r2(G.portal.z) } : null,
     depth: depthChanges(G, G.map),
   };
 }
 
-let lastSave = 0, suspended = false, cpWanted = false;
+let lastSave = 0, suspended = false, cpWanted = false, cpFirst = false;
 export function saveNow() {
   if (G.lab || G.trial) return false; // the Balancing Lab's arena and a Depth Trial are never a run to save
   if (OFF || suspended || !(SAVE_MODES.has(G.mode) || G.mode === 'transition')) return false;
@@ -174,14 +177,65 @@ export function saveNow() {
     if (!s) return false;
     const json = JSON.stringify(s);
     localStorage.setItem(slotKey(SAVE.slot), json);
-    if (cpWanted) { localStorage.setItem(cpKey(SAVE.slot), json); cpWanted = false; }
+    if (cpWanted) { localStorage.setItem(cpKey(SAVE.slot), json); cpWanted = false; if (cpFirst) keepStart(s.level, json); }
     setLive(SAVE.slot);
     return true;
   } catch (e) { console.warn('[save] autosave failed', e); return false; }
 }
 // The hero just arrived on a depth (main.js: a new run, the stairs, ascending): the next save is also the depth's
 // checkpoint, the point a death sends the run back to (ADR 0086). Call it right before that saveNow.
-export function markCheckpoint() { if (!G.lab && !G.trial) cpWanted = true; }
+// `first`: the hero sees this depth for the first time; dev mode then also keeps the snapshot as the depth's start.
+export function markCheckpoint(first = false) { if (!G.lab && !G.trial) { cpWanted = true; cpFirst = first; } }
+
+// Dev mode keeps the start of every depth of the run, not only the latest (ADR 0087): `seraphfall.slot.<n>.cp.<depth>`.
+// The playtest tools (runtools.js) go back to any of them.
+const startKey = (n, L) => `${cpKey(n)}.${L}`;
+function keepStart(L, json) {
+  if (!DEV) return;
+  try { localStorage.setItem(startKey(SAVE.slot, L), json); } catch (e) { console.warn('[save] depth start not kept', e); }
+}
+export function forgetStarts(slot = SAVE.slot) {
+  try { for (let L = 1; L <= MAX_LEVEL; L++) localStorage.removeItem(startKey(slot, L)); } catch (e) { /* storage unavailable */ }
+}
+const parse = (k) => { try { const s = JSON.parse(localStorage.getItem(k) || 'null'); return s?.player && s.level && s.v === SAVE.version ? s : null; } catch (e) { return null; } };
+// the depth in play restarts from the checkpoint a death would use; another depth from the start kept for it
+function startOf(L) {
+  const cp = parse(cpKey(SAVE.slot)), st = parse(startKey(SAVE.slot, L));
+  const fit = (s) => (s && s.level === L && (s.tier || 0) === RUN.tier ? s : null);
+  return L === G.level ? fit(cp) || fit(st) : fit(st) || fit(cp);
+}
+// the depths of this run that can be started again: [{ L, lvl, t }]
+export function checkpointList() {
+  const out = [];
+  if (OFF || G.lab || G.trial) return out;
+  for (let L = 1; L <= MAX_LEVEL; L++) { const s = startOf(L); if (s) out.push({ L, lvl: s.player.lvl, t: s.t }); }
+  return out;
+}
+// what a hero sent back to a checkpoint keeps from the run as it is now: the time played, the depths' own values and
+// the cheat mark. A depth whose values changed since it was built is built anew with them.
+function carryRun(s) {
+  s.run = s.run || {};
+  if (G.run?.startTime) s.run.elapsed = performance.now() - G.run.startTime;
+  s.run.deaths = G.run?.deaths || 0;
+  if (G.run?.tune) s.run.tune = G.run.tune;
+  if (G.run?.cheat) s.run.cheat = true;
+  const tier = s.tier || 0, want = buildOf(tier, s.level, s.run.tune), had = s.build || buildOf(tier, s.level);
+  if (had.uq && !want.uq) want.uq = had.uq; // a drawn Unique stays with its depth
+  if (JSON.stringify(want) !== JSON.stringify(had)) { delete s.mods; delete s.build; }
+  s.t = Date.now();
+}
+// put the start of depth L into the slot; resumeRun(slot, { rise: true }) then plays from there
+export function rewindTo(L) {
+  if (OFF || G.lab || G.trial) return false;
+  const s = startOf(L); if (!s) return false;
+  carryRun(s);
+  try {
+    const json = JSON.stringify(s);
+    localStorage.setItem(slotKey(SAVE.slot), json); localStorage.setItem(cpKey(SAVE.slot), json);
+    cpWanted = false;
+    return true;
+  } catch (e) { console.warn('[save] could not go back', e); return false; }
+}
 export function hasCheckpoint(slot = SAVE.slot) {
   try { return !!localStorage.getItem(cpKey(slot)); } catch (e) { return false; }
 }
@@ -201,10 +255,8 @@ export function onHeroDeath() {
   try {
     const s = JSON.parse(localStorage.getItem(cpKey(SAVE.slot)) || 'null');
     if (!s || !s.player) { clearSave(); return 0; } // no checkpoint to rise from (should not happen): the run ends
-    s.run = s.run || {};
-    s.run.deaths = (G.run?.deaths || 0) + 1;
-    if (G.run?.startTime) s.run.elapsed = performance.now() - G.run.startTime; // the time played stays played
-    s.t = Date.now();
+    carryRun(s); // the time played stays played
+    s.run.deaths++;
     const json = JSON.stringify(s);
     localStorage.setItem(slotKey(SAVE.slot), json);
     localStorage.setItem(cpKey(SAVE.slot), json);
@@ -223,6 +275,7 @@ export function tickSave() {
 // end a slot's run (death, victory, abandon): the slot is empty again
 export function clearSave(slot = SAVE.slot) {
   try { localStorage.removeItem(slotKey(slot)); localStorage.removeItem(cpKey(slot)); } catch (e) { /* storage unavailable */ }
+  forgetStarts(slot);
   if (slot === SAVE.slot) cpWanted = false;
   if (slot === SAVE.slot) setLive(null);
 }
@@ -378,6 +431,7 @@ export function restoreRun(s, exact) {
     run.elites = Math.max(0, (run.elites || 0) - slainHere);
   }
   G.run = run;
+  dropSlainUnique();
 }
 
 // ---------------------------------------------------------------- slots

@@ -49,6 +49,19 @@ export const RIGS = {
   // Same rig height, so the crawler is the same creature with everything torn away.
   archon: { height: 3.3, hitAt: 14 / 30, walkSpeed: 2.0, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5], float: true },
   seraphfall: { height: 3.3, hitAt: 14 / 30, walkSpeed: 3.2, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5] },
+  // the Unique bosses (js/uniques.js, ADR 0088). `lazy`: fetched with loadRig() when one is about to appear, never ahead
+  unique_sexton: { height: 2.5, glow: 0.9, hitAt: 14 / 30, walkSpeed: 2.4, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5], lazy: true },
+  unique_rootwife: { height: 3.0, glow: 0.6, hitAt: 14 / 30, walkSpeed: 2.8, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5], lazy: true },
+  unique_moth: { height: 2.5, glow: 0.3, hitAt: 14 / 30, walkSpeed: 2.8, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5], lazy: true, float: true },
+  unique_bell: { height: 2.7, glow: 0.8, hitAt: 14 / 30, walkSpeed: 2.0, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5], lazy: true },
+  unique_abbot: { height: 2.9, glow: 0.3, hitAt: 14 / 30, walkSpeed: 1.8, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5], lazy: true, float: true },
+  unique_tithe: { height: 2.6, glow: 0.8, hitAt: 14 / 30, walkSpeed: 2.6, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5], lazy: true },
+  unique_concord: { height: 2.7, glow: 0.35, hitAt: 14 / 30, walkSpeed: 2.4, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5], lazy: true, float: true },
+  unique_warden: { height: 2.9, glow: 0.9, hitAt: 14 / 30, walkSpeed: 2.2, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5], lazy: true },
+  unique_pilgrim: { height: 2.8, glow: 0.7, hitAt: 14 / 30, walkSpeed: 1.9, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5], lazy: true },
+  unique_recorder: { height: 3.0, glow: 0.15, hitAt: 14 / 30, walkSpeed: 2.4, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5], lazy: true, float: true },
+  unique_nurse: { height: 2.8, glow: 0.15, hitAt: 14 / 30, walkSpeed: 2.4, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5], lazy: true, float: true },
+  unique_herald: { height: 3.3, glow: 0.7, hitAt: 14 / 30, walkSpeed: 2.2, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5], lazy: true, float: true },
 };
 // biome -> archetype -> rig
 export const RIGGED_SKINS = {
@@ -123,16 +136,26 @@ export function prepSkinned(gltf, height) {
   for (const c of gltf.animations) clips[c.name] = c;
   return { scene, k, clips };
 }
-function prep(name, gltf) { templates.set(name, prepSkinned(gltf, RIGS[name].height)); }
+function prep(name, gltf) {
+  const t = prepSkinned(gltf, RIGS[name].height), k = RIGS[name].glow;
+  // glow: the texture shines a little by itself, so a dark figure stands out from a dark hall
+  if (k) t.scene.traverse((o) => { if (o.isSkinnedMesh && !o.userData.hull && o.material.map) { o.material.emissive = new THREE.Color(0xffffff); o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = k; o.material.needsUpdate = true; } });
+  templates.set(name, t);
+}
 
 // `which` picks the rigs to load (the game waits only for the cellar's, the rest stream in behind).
 export function loadRigs(base = 'assets/models/', which = () => true) {
-  const loader = new GLTFLoader();
-  return Promise.all(Object.keys(RIGS).filter(which).map((n) => fetch(`${base}${n}.json`)
-    .then((r) => r.json())
-    .then((j) => parseGlb(loader, Uint8Array.from(atob(j.data), (c) => c.charCodeAt(0)).buffer, true))
-    .then((g) => lodReady.then(() => prep(n, g)))
-    .catch((e) => console.warn(`rig ${n} not loaded:`, e))));
+  return Promise.all(Object.keys(RIGS).filter((n) => !RIGS[n].lazy && which(n)).map((n) => loadRig(n, base)));
+}
+const loading = new Map();
+export function loadRig(n, base = 'assets/models/') {
+  if (!loading.has(n)) {
+    loading.set(n, fetch(`${base}${n}.json`).then((r) => r.json())
+      .then((j) => parseGlb(new GLTFLoader(), Uint8Array.from(atob(j.data), (c) => c.charCodeAt(0)).buffer, true))
+      .then((g) => lodReady.then(() => prep(n, g)))
+      .catch((e) => { loading.delete(n); console.warn(`rig ${n} not loaded:`, e); }));
+  }
+  return loading.get(n);
 }
 
 const orbGeo = new THREE.SphereGeometry(1, 16, 12);

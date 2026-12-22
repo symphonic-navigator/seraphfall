@@ -42,4 +42,6 @@ up. His rule for the whole game applies: never withhold information from the pla
 ## Consequences
 
 - Gems bought or fused in town also count as new on the Gems tab (they did arrive); the sweep is for pickups only.
-- Check: `node tools/regress/new-loot.mjs`.
+- The lift is measured in screen pixels but applied inside the interface-size zoom (ADR 0080), so it is divided by the
+  zoom; the pouch title sits level with the filter tabs.
+- Check: `node tools/regress/new-loot.mjs`, `node tools/regress/pouch-lift.mjs` (interface sizes 80-130 %).
