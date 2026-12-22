@@ -82,6 +82,13 @@ better gear than the difficulty accounts for (without it the Sexton lasted 7 s i
   not its life.
 - A good player with good gear is two to three times as fast as the bot, so bot times are an upper bound.
 
+### Sap-hearts
+
+Chris, 2026-12-22: ovals built from hexagon plates (`PROPS.heart` in `js/uniquefx.js`) with glowing seams between them.
+While a heart is alive its seams glow slowly up and down (2.4 s) and it swells a little; asleep before the fight, or
+burst, the seams stay in their darkest state. A hit flares the seams instead of the usual white flash. A burst heart
+stays as an open husk, so one sees what is done.
+
 ## Consequences
 
 - Release: play and tune, set `UNIQUE.released = true`, add their achievements (left out for now: they would show in the

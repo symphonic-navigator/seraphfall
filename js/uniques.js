@@ -284,6 +284,7 @@ export function stepProp(q, dt) {
   const g = q.model.group;
   g.position.set(q.pos.x, q.lift || 0, q.pos.z);
   if (g.userData.pulse || q.mesh?.userData.pulse) { const m = q.mesh.userData.pulse; m.userData.s0 ??= m.scale.clone(); m.scale.copy(m.userData.s0).multiplyScalar(1 + Math.sin(q.t * 6) * 0.08); }
+  q.mesh?.userData.beat?.(q.t, 1, q.flash > 0 ? 0.9 : 0);
   if (q.mesh?.userData.rock) q.mesh.rotation.z = Math.sin(q.t * 4) * 0.22;
   flashStep(q); barStep(q, q.barY || 1.9);
 }
@@ -524,13 +525,16 @@ const BOSSES = {
         m.rotation.y = h.angle; m.position.x = (a.x + b.x) / 2; m.position.z = (a.z + b.z) / 2; S.wires = [...(S.wires || []), h];
       }
       S.idleHang = true;
+      S.asleep = at.map((s) => meshes(e, PROPS.heart(), s.x, s.z)); // dark until she wakes
     },
     tick(e, S, dt) {
       const U = UNIQUES.rootwife;
       if (!S.armed) {
         S.armed = true;
+        for (const m of S.asleep) unmesh(e, m);
         for (const h of S.wires) { G.levelGroup.add(h.mesh); HZ.push(h); }
         S.hearts = S.spots.map((s, i) => prop(e, { name: `Sap-heart ${i + 1}`, mesh: PROPS.heart(), x: s.x, z: s.z, r: 0.6, hp: U.heartHp, barY: 2.1, colors: [0xff8a1a, 0xffc060], onBreak: () => {
+          meshes(e, PROPS.heart(true), s.x, s.z); // an open, cold husk stays
           const left = S.props.filter((q) => !q.dead && q.name.startsWith('Sap')).length;
           e.hp = Math.max(1, e.hp - e.maxHp * 0.12); e.flash = 0.2; sfx('scream'); shake?.(0.3); say(e, left ? `${left} hearts left` : 'She falls!'); S.sink = left * 0.8;
           if (!left) { toPhase2(e, S); e.lift = 1.2; e.invuln = e.ghost = true; }

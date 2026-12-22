@@ -3,7 +3,7 @@
 // Only meshes and DOM live here; what they do is in uniques.js.
 import * as THREE from 'three';
 import { G } from './state.js';
-import { GEO, part, toonC, basicC } from './gfx.js';
+import { GEO, part, toon, toonC, basicC } from './gfx.js';
 import { makeHero } from './models.js';
 
 const flat = (color, opacity, additive = false) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending });
@@ -49,6 +49,49 @@ export function lineMesh(len, width, color, opacity = 0.5) {
 // ---------------------------------------------------------------- props
 const glow = (r, color, o = 0.5) => { const m = new THREE.Mesh(GEO.sphere, basicC(color, o, true)); m.scale.setScalar(r); return m; };
 const ball = (r, color, em = 0.9) => { const m = new THREE.Mesh(GEO.sphere, toonC(color, color, em)); m.scale.setScalar(r); return m; };
+
+const OVAL = [0.52, 0.7], SAP_BEAT = 2.4; // half width and half height; seconds from dark to dark
+const SAP_DARK = new THREE.Color(0x2c0d05), SAP_GLOW = new THREE.Color(0xff6a10), SAP_HOT = new THREE.Color(0xffdc84);
+const HALF = new THREE.SphereGeometry(1, 18, 8, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5);
+let dot = null;
+function softDot() {
+  if (dot) return dot;
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const x = c.getContext('2d'), f = x.createRadialGradient(32, 32, 4, 32, 32, 32);
+  f.addColorStop(0, 'rgba(255,255,255,1)'); f.addColorStop(0.45, 'rgba(255,255,255,.35)'); f.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = f; x.fillRect(0, 0, 64, 64);
+  return (dot = new THREE.CanvasTexture(c));
+}
+// Hexagon plates around an oval: the dual of a finely split icosahedron (12 of its 92 cells are pentagons, one sits on
+// top and one below). `burst` keeps the lower half, its rim bent open. Built once, shared by all hearts.
+const hexCache = {};
+function hexOval(burst) {
+  if (hexCache[burst]) return hexCache[burst];
+  const src = new THREE.IcosahedronGeometry(1, 2).attributes.position, cells = new Map(), v = [0, 1, 2].map(() => new THREE.Vector3());
+  const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, (1 + Math.sqrt(5)) / 2).normalize(), new THREE.Vector3(0, 1, 0));
+  for (let i = 0; i < src.count; i += 3) {
+    v.forEach((p, j) => p.fromBufferAttribute(src, i + j).applyQuaternion(turn).normalize());
+    const mid = v[0].clone().add(v[1]).add(v[2]).normalize();
+    for (const p of v) { const k = p.toArray().map((n) => Math.round(n * 1e3)).join(); if (!cells.has(k)) cells.set(k, { c: p.clone(), ring: [] }); cells.get(k).ring.push(mid); }
+  }
+  const out = [], put = (p) => out.push(p.x * OVAL[0], p.y * OVAL[1], p.z * OVAL[0]), tri = (a, b, c) => { put(a); put(b); put(c); };
+  for (const { c, ring } of cells.values()) {
+    if (burst && c.y > 0.2) continue;
+    const ax = new THREE.Vector3(0, 1, 0).cross(c); if (ax.lengthSq() < 1e-6) ax.set(1, 0, 0); ax.normalize();
+    const ay = c.clone().cross(ax), at = (p) => Math.atan2(p.dot(ay), p.dot(ax));
+    ring.sort((a, b) => at(a) - at(b));
+    const open = burst && c.y > -0.25 ? 1.16 : 1; // torn plates stand off the core
+    const lay = (inset, r) => ring.map((p) => p.clone().lerp(c, inset).multiplyScalar(r * open));
+    const low = lay(0.19, 0.94), edge = lay(0.21, 1.0), top = lay(0.4, 1.045), tip = c.clone().multiplyScalar(1.055 * open);
+    for (let i = 0; i < ring.length; i++) {
+      const j = (i + 1) % ring.length;
+      tri(low[i], low[j], edge[j]); tri(low[i], edge[j], edge[i]);
+      tri(edge[i], edge[j], top[j]); tri(edge[i], top[j], top[i]); tri(top[i], top[j], tip);
+    }
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3)); g.computeVertexNormals();
+  return (hexCache[burst] = g);
+}
 export const PROPS = {
   lantern(color = 0xffb040) {
     const g = new THREE.Group(), iron = toonC(0x2a2422);
@@ -56,12 +99,24 @@ export const PROPS = {
     for (let i = 0; i < 4; i++) g.add(part(GEO.cyl, iron, 0.02, 0.46, 0.02, Math.cos(i * 1.57) * 0.18, 0, Math.sin(i * 1.57) * 0.18, false));
     g.position.y = 1.15; return g;
   },
-  heart() {
-    const g = new THREE.Group(), bark = toonC(0x4a3322);
-    const h = ball(0.46, 0xff9a2a, 0.75); h.scale.set(0.44, 0.58, 0.42); h.position.y = 1.05; g.add(h);
-    const gl = glow(0.85, 0xff8a1a, 0.28); gl.position.y = 1.05; g.add(gl);
-    for (let i = 0; i < 6; i++) { const a = i * 1.047, r = part(GEO.cone, bark, 0.13, 1.5, 0.13, Math.cos(a) * 0.5, 0.55, Math.sin(a) * 0.5, false); r.rotation.set(-Math.sin(a) * 0.5, 0, Math.cos(a) * 0.5); g.add(r); }
-    g.userData.pulse = h; return g;
+  // A Sap-heart (Chris, 2026-12-22): an oval of hexagon plates over a molten core. The seams between them glow: slowly up
+  // and down while the heart is alive, in their darkest state while it sleeps or is burst. `beat(t, on, hit)` drives it.
+  heart(burst = false) {
+    const g = new THREE.Group(), bark = toonC(0x4a3322), body = new THREE.Group(); body.position.y = 1.12; g.add(body);
+    const plateM = toon(0x5e2c12, { emissive: 0xff5a10, emissiveIntensity: 0 }), coreM = new THREE.MeshBasicMaterial({ color: SAP_DARK }), haloM = new THREE.SpriteMaterial({ map: softDot(), color: 0xff7a18, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+    if (burst) plateM.side = coreM.side = THREE.DoubleSide; // one looks into it
+    const plates = new THREE.Mesh(hexOval(burst), plateM); plates.castShadow = true;
+    const core = new THREE.Mesh(burst ? HALF : GEO.sphere, coreM); core.scale.set(OVAL[0], OVAL[1], OVAL[0]).multiplyScalar(0.96);
+    const halo = new THREE.Sprite(haloM); halo.scale.set(OVAL[0] * 4.6, OVAL[1] * 4.2, 1);
+    body.add(core, plates, halo);
+    for (let i = 0; i < 6; i++) { const a = i * 1.047, r = part(GEO.cone, bark, 0.13, 1.5, 0.13, Math.cos(a) * 0.52, 0.5, Math.sin(a) * 0.52, false); r.rotation.set(-Math.sin(a) * 0.5, 0, Math.cos(a) * 0.5); g.add(r); }
+    g.traverse((m) => { if (m.isMesh) m.userData.still = true; }); // a hit flares the seams instead of a white flash
+    g.userData.beat = (t, on = 1, hit = 0) => {
+      const k = Math.max(on * (0.5 - 0.5 * Math.cos((t / SAP_BEAT) * Math.PI * 2)), hit);
+      coreM.color.copy(SAP_DARK).lerp(SAP_GLOW, Math.min(1, k * 1.6)).lerp(SAP_HOT, Math.max(0, k * 1.6 - 1));
+      plateM.emissiveIntensity = k * 0.14; haloM.opacity = k * 0.55; halo.visible = k > 0.01; body.scale.setScalar(1 + k * 0.07);
+    };
+    g.userData.beat(0, 0); return g;
   },
   wick() { const g = new THREE.Group(); const f = new THREE.Mesh(GEO.cone, basicC(0xffc23a, 0.95, true)); f.scale.set(0.2, 0.75, 0.2); f.position.y = 0.3; g.add(f, glow(0.6, 0xff8a1a, 0.35)); g.userData.pulse = f; return g; },
   debtor() {
