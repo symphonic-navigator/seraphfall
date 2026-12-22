@@ -1,6 +1,6 @@
 # ADR 0088: Twelve Unique bosses for depths 2, 4, 6 and 8
 
-- Status: accepted, not released (`UNIQUE.released` in `js/uniques.js` is off)
+- Status: accepted, not released yet (`UNIQUE.released` in `js/uniques.js` is empty; depth 2 is ready)
 - Date: 2026-12-22
 
 ## Context
@@ -202,8 +202,14 @@ stays as an open husk, so one sees what is done.
 
 ## Consequences
 
-- Release: play and tune, set `UNIQUE.released = true`, add their achievements (left out for now: they would show in the
-  list and spoil the bosses) and a compendium entry.
+- Release goes depth by depth (Chris, 2026-12-22: depth 2 first, the others when they are balanced). `UNIQUE.released`
+  lists the depths where every run draws one of its three bosses, for every player; `UNIQUE.ready` those that are tuned
+  and wait for Chris' word. To release depth 2: `released: [2]`. `F7`, *One drawn boss*, plays it that way beforehand.
+  - No repeat over the three difficulties holds for each depth on its own, so it does not depend on the others.
+  - The elites' lower legendary chances (ADR 0090) wait until all four depths are out: `uniqueDrawOn()` without a depth
+    asks for the full set, `uniqueDrawOn(L)` for one depth.
+  - A depth that was built before the release keeps its old layout and draws nothing, so no boss counts as met unseen.
+  - The compendium explains the bosses as soon as a depth is released. Achievements are still missing.
 - Whoever edits main.js keeps: `uniqueToBuild` before `generate`, `placeBuiltUnique` after `tagLevel`, `updateUniques`
   after `updateElites`, `clearUniques` in `disposeLevel`, and `G.run.uniques` in `ascend`.
-- Test: `node tools/regress/uniques.mjs` (parts 1-5).
+- Test: `node tools/regress/uniques.mjs` (parts 1-6).

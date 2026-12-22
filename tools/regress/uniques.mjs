@@ -187,12 +187,35 @@ async function lab(half) {
   }
   await page.context().close();
 }
+// depth 2 released alone, as a run meets it: a boss on depth 2, the same one after a reload, none on depth 4, another
+// one on Nightmare; the elites' legendary chances stay as they are
+async function release() {
+  const page = await open('?wisp=off&dev=1', () => window.__G && window.__save && ['title', 'pause'].includes(window.__G.mode));
+  await page.evaluate(async () => { (await import('./js/uniques.js')).setUniqueDraw('ready'); document.getElementById('pause').classList.remove('show'); window.__dbg.run('bow', 'archer'); });
+  await inPlay(page, 1);
+  const at = () => page.evaluate(async () => { const U = await import('./js/uniques.js'), E = await import('./js/elites.js'), G = window.__G; return { id: G.enemies.find((e) => e.unique && !e.dead)?.unique || null, met: (G.run.uniques?.seen?.[2] || []).filter(Boolean), lair: !!U.lairOf(G.map), uber: E.eliteLegendaryChance?.({ uber: true }) ?? null, want: E.ELITES.uber.legendary }; });
+  const one = await at();
+  await page.evaluate(() => window.__dbg.down()); await inPlay(page, 2);
+  const two = await at();
+  check(!one.id && two.id && two.lair && two.met.join() === two.id && (two.uber === null || two.uber === two.want), `none on depth 1, one on depth 2, elites as before (${JSON.stringify(two)})`);
+  await page.evaluate(() => window.__save.now()); await page.reload();
+  await page.waitForFunction(() => window.__G?.player && ['pause', 'play'].includes(window.__G.mode), null, { timeout: 90000 }); if (await page.evaluate(() => window.__G.mode === 'pause')) await page.keyboard.press('Enter'); await inPlay(page, 2);
+  check((await at()).id === two.id, 'a reload brings the same one back');
+  const rest = await page.evaluate(async () => {
+    const U = await import('./js/uniques.js'), { RUN, setTier } = await import('./js/data.js'), G = window.__G, out = {};
+    window.__dbg.goto(4); out.four = !!G.enemies.find((e) => e.unique) || !!U.lairOf(G.map);
+    const was = RUN.tier; if (setTier) setTier(1); else RUN.tier = 1; window.__dbg.goto(2); out.night = G.enemies.find((e) => e.unique)?.unique || null; out.met = G.run.uniques.seen[2].filter(Boolean).length; if (setTier) setTier(was); else RUN.tier = was; return out;
+  });
+  check(!rest.four && rest.night && rest.night !== two.id && rest.met === 2, `none on depth 4, another one on depth 2 of Nightmare (${JSON.stringify(rest)})`);
+  await page.context().close();
+}
 try {
   if (!part || part === 1) await rules();
   if (!part || part === 2) await run();
   if (!part || part === 3) await lab(0);
   if (!part || part === 4) await lab(1);
   if (!part || part === 5) await lab(2);
+  if (!part || part === 6) await release();
 } catch (e) { console.log('FAIL', e.stack); fail++; }
 await browser.close(); server.close();
 console.log(fail ? `${fail} failed` : 'all good');

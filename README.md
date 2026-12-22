@@ -356,8 +356,9 @@ and 8, a tier above the Uber Elites. They are not in the released game yet; dev 
   the bosses are tuned against; it stays on over deaths and restarts, and your own gear comes back with the same row. Depth 2
   has a second row, the *good set*: the same pieces with other gems, to compare. One switches straight between the two.
 - **In a run:** `F7`, section *Unique boss*. *Put here now* stands one in front of the hero. *Boss of depth N* builds one
-  into the depth on its next restart, in a chamber of its own half way down. *One drawn boss* plays with the draw of the
-  finished game: one of three per depth, never one already met in an earlier difficulty.
+  into the depth on its next restart, in a chamber of its own half way down. *One drawn boss* switches between
+  the game as shipped, as after the next release (depth 2 only) and all four depths: one of three per depth, never one
+  already met in an earlier difficulty. A depth is released with `UNIQUE.released` in `js/uniques.js`.
 - **In the Balancing Lab:** the *Unique* list beside the foe picker (this depth's three first), or the ready situations
   `Unique D2 ...` to `Unique D8 ...`. Their numbers are knobs under *Experiments*, group *Uniques*.
 
