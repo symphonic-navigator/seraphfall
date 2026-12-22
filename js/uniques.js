@@ -51,7 +51,7 @@ export const UNIQUE_DEPTHS = [2, 4, 6, 8];
 // Every other number belongs to the boss's own moves. All of them are Lab knobs (tuning.js, group "Uniques").
 export const UNIQUES = {
   sexton: { depth: 2, name: 'Old Mattock, the Sexton', epithet: 'Gravedigger of both sides', quote: 'Another one for the garden!', height: 2.5, r: 0.7, look: [0x5a4a34, 0x8a8a94, 0xffb040],
-    hp: 2100, dmg: 20, speed: 2.7, lanternHp: 0.09, blindFor: 8, blindTaken: 1.35, blindDealt: 1.15, burst: 1.5, tell: 0.8, dead: 2, cap: 6, ring: 6.5 },
+    hp: 2100, dmg: 21.5, speed: 2.7, lanternHp: 0.09, blindFor: 8, blindTaken: 1.35, blindDealt: 1.15, burst: 1.5, tell: 0.8, dead: 2, cap: 6, ring: 6.5 },
   rootwife: { depth: 2, name: 'The Rootwife', epithet: 'Mother of the Hollow', quote: 'Stay. Everyone stays.', height: 3.0, r: 0.85, look: [0x4a3626, 0xa8a8a0, 0xff9a2a],
     hp: 1850, dmg: 33, speed: 3.3, heartHp: 0.2, lash: 1.1, hold: 0.8, wireHold: 1, pods: 2, cap: 6 },
   moth: { depth: 2, name: 'The Moth Bride', epithet: 'Left at the altar', quote: 'You came. You came after all.', height: 2.5, r: 0.6, look: [0xe8e0d4, 0x3a3030, 0xffd890],

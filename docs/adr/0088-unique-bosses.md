@@ -180,6 +180,17 @@ better gear than the difficulty accounts for (without it the Sexton lasted 7 s i
     | Good, now | 40 | 34 | 39 |
 
   - Chris' learning: a boss rewards a balanced build, not min-maxing.
+- Tenth step: Old Mattock's hit 20 to 21.5 (+7 %, Chris: "a few percent"); the good set fits now. His seven fights in it
+  (150 life, no omens; mana for a heal nearly all the time):
+
+  | Boss | Won | Time | Lowest life of 150 |
+  |---|---|---|---|
+  | Old Mattock | 2 of 2 | 45, 60 s | 59, 88 |
+  | The Rootwife | 2 of 3 | 63, 84 s (lost once, straight after Old Mattock) | 62, 49 |
+  | The Moth Bride | 2 of 2 | 40, 49 s | 34, 17 |
+
+  - Bot against Old Mattock with 21.5, 40 fights a set: average skill 40 won in both sets; novice 37 in the reference set
+    (40 with 20) and 40 in the good one.
 - A good player with good gear is two to three times as fast as the bot, so bot times are an upper bound.
 
 ### Sap-hearts
