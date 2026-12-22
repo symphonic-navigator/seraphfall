@@ -424,15 +424,18 @@ export function renderInventory() {
 
   // stats
   const dr = Math.round(s.armor / (s.armor + 60) * 100);
-  const mainName = KIND_NAME[e.main.kind], hit = weaponDamage('main');
-  const offCell = e.off.kind === 'tome' ? `<div><span>Nova</span><b>${Math.round(spellDamage() * PLAYER.novaMul)}</b></div>`
-    : e.off.kind === 'quiver' ? `<div><span>Multishot</span><b>${PLAYER.multishot.arrows} × ${Math.round(weaponDamage('main') * PLAYER.multishot.dmg)}</b></div>`
-    : `<div><span>Cleave</span><b>${Math.round(weaponDamage('main') * PLAYER.cleave.dmg)}</b></div>`;
+  // the jewellery gems (ADR 0077) are kept apart in s.j because they work in full only against normal foes: the numbers
+  // here are those, the crit row adds what is left against elites and bosses (JEWEL.eliteShare)
+  const j = s.j, jd = 1 + j.dmg, critAt = (sh) => `${+(Math.min(1, s.critChance + j.critChance * sh) * 100).toFixed(1)}% <small>× ${+(s.critMul + j.critMul * sh).toFixed(2)}${sh === 1 ? ' damage' : ''}</small>`;
+  const mainName = KIND_NAME[e.main.kind], hit = weaponDamage('main') * jd;
+  const offCell = e.off.kind === 'tome' ? `<div><span>Nova</span><b>${Math.round(spellDamage() * PLAYER.novaMul * jd)}</b></div>`
+    : e.off.kind === 'quiver' ? `<div><span>Multishot</span><b>${PLAYER.multishot.arrows} × ${Math.round(hit * PLAYER.multishot.dmg)}</b></div>`
+    : `<div><span>Cleave</span><b>${Math.round(hit * PLAYER.cleave.dmg)}</b></div>`;
   $('stats').innerHTML = `
     <div class="wide lvlrow"><span>Level ${p.lvl}${p.lvl >= MAX_CHAR_LEVEL ? ' (max)' : ''}</span><b>${p.lvl >= MAX_CHAR_LEVEL ? `${p.xp} XP` : `${p.xp} / ${XP_NEXT(p)} XP`}</b></div>
     <div><span>Life</span><b>${s.maxHp}</b></div><div><span>Mana</span><b>${s.maxMana}</b></div><div><span>Armor</span><b>${s.armor} <small>${dr}%</small></b></div>
-    <div><span>${mainName}</span><b>${Math.round(hit)} <small>${Math.round(hit * weaponSpeed('main') / (e.main.kind === 'wand' ? PLAYER.boltCd : isRanged(e.main.kind) ? PLAYER.bowCd : PLAYER.swordTime))}/s</small></b></div>${offCell}${p.path === 'magic' ? `<div><span>Burst</span><b>${Math.round(spellDamage())}</b></div>` : p.path === 'sword' ? `<div><span>Charge</span><b>${Math.round(weaponDamage('main') * PLAYER.charge.dmg)}</b></div>` : ''}
-    <div class="wide crit"><span>Critical hit</span><b>${+(Math.min(1, s.critChance) * 100).toFixed(1)}% <small>× ${+s.critMul.toFixed(2)} damage</small></b></div>
+    <div><span>${mainName}</span><b>${Math.round(hit)} <small>${Math.round(hit * weaponSpeed('main') / (e.main.kind === 'wand' ? PLAYER.boltCd : isRanged(e.main.kind) ? PLAYER.bowCd : PLAYER.swordTime))}/s</small></b></div>${offCell}${p.path === 'magic' ? `<div><span>Burst</span><b>${Math.round(spellDamage() * jd)}</b></div>` : p.path === 'sword' ? `<div><span>Charge</span><b>${Math.round(hit * PLAYER.charge.dmg)}</b></div>` : ''}
+    <div class="wide crit"><span>Critical hit</span><b title="Gems in rings and the amulet work at ${Math.round(JEWEL.eliteShare * 100)}% against elites and bosses">${critAt(1)}${j.critChance || j.critMul || j.dmg ? ` <small>· elites, bosses:</small> ${j.dmg ? `<small>${mainName}</small> ${Math.round(weaponDamage('main') * (1 + j.dmg * JEWEL.eliteShare))}<small>,</small> ` : ''}${critAt(JEWEL.eliteShare)}` : ''}</b></div>
     <div class="wide res ${s.resonant ? 'on' : ''}"><span>Resonance of ${esc(PATHS[p.path].name)}</span><b>${s.resonance}/3${s.resonant ? ' — active' : ''}</b></div>${resRow(p, s)}`;
 
   ensureFocus();

@@ -148,7 +148,7 @@ const CHAPTERS = [
       ${table([
         row('Sword / axe', `The axe hits ~30% harder per blow (alpha strike), the sword keeps ~7% more damage per second.`),
         row('Bow / crossbow', 'The same trade for the Hunter: the crossbow is the axe.'),
-        row('Sockets', `Weapons ${w.sword.sockets}, armor 3, spellbook and quiver ${w.tome.sockets}. Jewelry has none.`),
+        row('Sockets', `Weapons ${w.sword.sockets}, armor 3, spellbook and quiver ${w.tome.sockets}. Rings and the amulet 1 each, open at Resonance 3/3.`),
         row('Spellbook, quiver, shield', 'Passive off-hand items: no attack of their own. The spellbook and quiver add power to your spells or bow, the shield adds armor; gems in a shield work like gems in body armor.'),
         row('Off-path loot', 'Items of other paths still drop; sacrifice them at the altar for dust.'),
       ])}

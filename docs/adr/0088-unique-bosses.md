@@ -152,9 +152,9 @@ better gear than the difficulty accounts for (without it the Sexton lasted 7 s i
     pieces with Chris' own gem pick, all tier II: ruby in the bow, two emeralds in the quiver, three topazes in the
     armor, amethysts in both rings and the amulet. It should feel clearly easier, but still a boss fight. The bosses are
     not tuned against it.
-  - The numbers say it is not stronger against a boss. Gear sheet: 93 damage a second against 121, 120 life against
-    165; in return 8 % life steal, 21 % more move speed and a dodge roll every 0.72 instead of 0.92 s. The sheet leaves
-    the amethysts out; against bosses they work at a third (`JEWEL.eliteShare`, ADR 0077). The bot, average skill, Normal:
+  - The numbers say it is not stronger against a boss. Gear sheet, target boss: 94 damage a second against 121,
+    120 life against 165; in return life steal (8 %, half of it against a boss), 21 % more move speed and a dodge roll
+    every 0.72 instead of 0.92 s. The amethysts work at a third there (`JEWEL.eliteShare`, ADR 0077). The bot, average skill, Normal:
 
     | Set | Old Mattock | The Rootwife | The Moth Bride |
     |---|---|---|---|
