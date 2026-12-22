@@ -47,9 +47,9 @@ yardstick: it knows the gimmicks but has no surprise to get over, so the real nu
 
 | Depth | Boss | Gimmick | Won | Time | Lowest life (median) |
 |---|---|---|---|---|---|
-| 2 | Old Mattock, the Sexton | digs after you by lantern light; shoot the lantern and he is blind | 24/24 | 53 s | 36 % |
+| 2 | Old Mattock, the Sexton | digs after you by lantern light; shoot the lantern and he is blind | 24/24 | 52 s | 45 % |
 | 2 | The Rootwife | hangs out of reach until three sap-hearts burst, then crawls | 23/24 | 81 s | 27 % |
-| 2 | The Moth Bride | can only be hurt in candlelight, and snuffs the candles | 24/24 | 81 s | 32 % |
+| 2 | The Moth Bride | can only be hurt in candlelight, and snuffs the candles | 24/24 | 70 s | 38 % |
 | 4 | The Bellfounder | rings shockwaves with one gap, faster the hotter he gets; quench him in the basin | 24/24 | 62 s | 34 % |
 | 4 | The Tallow Abbot | his wax slows and burns; shoot out the wick to stop the fire | 24/24 | 56 s | 28 % |
 | 4 | The Tithe-Taker | takes a socketed gem per hit; free the chained debtors to win it back | 24/24 | 56 s | 40 % |
@@ -85,6 +85,16 @@ better gear than the difficulty accounts for (without it the Sexton lasted 7 s i
   dives aim at where the hero is running, she goes for a candle every round, her swarm puts out the candles it flies over,
   and she sends more moths; hit 23 to 25, life unchanged. The bot takes 144 % of its life instead of 114 % on Normal and
   wins 24 of 24, 17 of 24 in Nightmare, 8 of 12 in Judgement.
+- Fourth step, slightly better than average gear (iron bow of item level 2 to 3): the Moth Bride was too hard, Old Mattock
+  only fell with a fountain running, the Rootwife is right as she is.
+  - Old Mattock: 60 to 80 % of his damage came from the blind sweeps, in the very phase that is meant as the reward for
+    shooting the lantern. They come slower (0.6 s warning, longer pause), reach a little less and hit about 18 % softer.
+  - Moth Bride, halfway back: one dive in phase 1 and two in phase 2, a candle every second round, the swarm puts out one
+    light, fewer moths; hit 25 to 22, life 1200 to 1050.
+  - In the lost fight a pack of three dealt 92 of 156 damage. Hunting packs (`updateHunters`) now wait while a Unique
+    fights, as they do for the Archon.
+  - Bot damage taken on Normal: Mattock 105 to 77 % of life, Moth Bride 144 to 89 %. Nightmare 16 of 16 each; Judgement
+    16 of 16 and 13 of 16.
 - A good player with good gear is two to three times as fast as the bot, so bot times are an upper bound.
 
 ### Sap-hearts

@@ -73,7 +73,12 @@ async function run() {
   check(await page.evaluate(() => window.__G.enemies.filter((e) => e.unique && !e.dead).length === 1 && window.__G.run.cheat === true), 'one stands in front of the hero, the run is marked');
   await page.evaluate(() => window.__dbg.unique('bell')); await page.evaluate(() => window.__dbg.unique('abbot'));
   check(await page.evaluate(() => window.__G.enemies.filter((e) => e.unique && !e.dead).map((e) => e.unique).join() === 'abbot'), 'a second one replaces the first');
+  const hunters = () => page.evaluate(async () => { const { updateHunters } = await import('./js/entities.js'), G = window.__G; for (let i = 0; i < 5; i++) { G.hunt = { t: 0 }; updateHunters(0.1); } return G.enemies.filter((e) => e.hunter && !e.dead).length; });
+  await page.evaluate(() => { window.__G.enemies.find((e) => e.unique && !e.dead).active = true; });
+  const during = await hunters();
   await page.evaluate(() => window.__dbg.unique());
+  const after = await hunters();
+  check(during === 0 && after > 0, `no hunting pack joins a boss fight (${during}), they come again afterwards (${after})`);
   check(await page.evaluate(() => !window.__G.enemies.some((e) => (e.unique || e.prop) && !e.dead)), 'and it can be taken away');
   await page.keyboard.press('F7'); await page.waitForTimeout(400);
   // depth 2 with the Sexton
