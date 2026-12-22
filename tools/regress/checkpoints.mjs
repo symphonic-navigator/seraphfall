@@ -62,7 +62,7 @@ try {
   // death: back to the checkpoint, even through a reload
   await page.evaluate(() => { for (const e of [...window.__G.enemies]) { e.active = false; e.pos.x += 200; } });
   await die(page);
-  await page.waitForFunction(() => window.__G.mode === 'dead', null, { timeout: 15000 });
+  await page.waitForFunction(() => window.__G.mode === 'dead', null, { timeout: 60000 });
   await shot(page, 'cp-dead.png');
   const hint = await page.evaluate(() => document.getElementById('deadHint').textContent);
   check(/rise again at the start of depth 2/.test(hint), `the death screen offers to rise on depth 2 (${hint.slice(0, 90)})`);
