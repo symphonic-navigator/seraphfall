@@ -101,7 +101,10 @@ async function run() {
   await page.keyboard.press('F7'); await page.waitForTimeout(400);
   const g1 = await gear();
   check(g1.on === 6 && g1.dmg > g0.dmg && g1.hp > g0.hp && g1.bag === g0.bag, `F7 puts the reference set on (bow ${g0.dmg} to ${g1.dmg}, life ${g0.hp} to ${g1.hp})`);
-  await page.evaluate(() => window.__tools.restart(2)); await inPlay(page, 2); await page.waitForTimeout(1500);
+  const held = await page.evaluate(async () => { const { makeWeapon } = await import('./js/data.js'), p = window.__G.player, it = makeWeapon('bow', 9), n = p.bag.length; p.bag.push(p.eq.main); p.eq.main = it; for (let i = 0; i < 100 && !p.eq.main.ref; i++) await new Promise((ok) => setTimeout(ok, 200)); return { ref: !!p.eq.main.ref, dmg: p.eq.main.dmg, kept: p.bag.includes(it), more: p.bag.length - n }; });
+  check(held.ref && held.dmg === g1.dmg && held.kept && held.more === 1, `a better bow put on goes to the bag, the set stays whole (${JSON.stringify(held)})`);
+  await page.evaluate(() => { window.__before = window.__G.player; window.__tools.restart(2); }); // the hero is made anew
+  await page.waitForFunction(() => { const G = window.__G; return G.mode === 'play' && G.player !== window.__before && G.player.eq.main?.ref; }, null, { timeout: 30000 }).catch(() => {});
   const g2 = await gear();
   check(g2.on === 6 && g2.hp === g1.hp, `a restart of the depth keeps it on (${g2.on} pieces)`);
   await page.evaluate(() => window.__save.now()); await page.reload();

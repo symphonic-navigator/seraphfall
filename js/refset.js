@@ -18,15 +18,27 @@ export const refSetFor = (L = G.level) => (RUN.tier === 0 && G.player?.path === 
 export const wearsRef = (p = G.player) => !!p && (SLOTS.some((k) => p.eq[k]?.ref) || p.bag.some((it) => it?.ref));
 const refit = (p) => { computeStats(); setHeroWeapons(); p.hp = p.stats.maxHp; p.mana = p.stats.maxMana; };
 
+const mark = (it, k) => { if (it) { it.ref = k; it.name = `Reference ${it.name.replace(/ \(lab.*\)$/, '')}`; } return it || null; };
 export function wearRef() {
   const p = G.player, ch = refSetFor(); if (!ch || wearsRef(p)) return false;
   own = clone({ L: G.level, lvl: p.lvl, xp: p.xp, picks: p.picks, eq: Object.fromEntries(SLOTS.map((k) => [k, p.eq[k] || null])) });
   editTune((t) => { t.ref = own; });
   const kit = characterKit(ch, p.path, p.eq);
-  for (const k of SLOTS) { const it = kit.eq[k]; if (it) { it.ref = true; it.name = `Reference ${it.name.replace(/ \(lab.*\)$/, '')}`; } p.eq[k] = it || null; }
+  for (const k of SLOTS) p.eq[k] = mark(kit.eq[k], k);
   p.lvl = kit.lvl; p.picks = kit.picks; p.xp = XP_TABLE[p.lvl - 1] ?? 0; p.levelUps = 0;
   refit(p); toast(`Reference set of depth ${G.level} on`, 'gold');
   return true;
+}
+// a better find put on (by hand or by "upgrade all") would move the yardstick: it goes to the bag, the set stays whole
+function hold(p) {
+  const loose = SLOTS.filter((k) => !p.eq[k]?.ref); if (!loose.length) return;
+  const fresh = characterKit(refSetFor(), p.path, p.eq).eq;
+  for (const k of loose) {
+    if (p.eq[k]) p.bag.push(p.eq[k]);
+    const i = p.bag.findIndex((it) => it?.ref === k);
+    p.eq[k] = i >= 0 ? p.bag.splice(i, 1)[0] : mark(fresh[k], k);
+  }
+  computeStats(); setHeroWeapons(); toast('The reference set stays on; your find is in the bag', 'warn');
 }
 export function dropRef() {
   const p = G.player; if (!p || !wearsRef(p)) return false;
@@ -44,7 +56,7 @@ export function dropRef() {
 export function refTick() {
   const p = G.player; if (!p || p.dead || G.mode !== 'play' || G.lab || G.trial || !G.run) return;
   const on = !!tuneOf()?.ref, worn = wearsRef(p);
-  if (on && !worn) wearRef(); else if (!on && worn) dropRef();
+  if (on && !worn) wearRef(); else if (!on && worn) dropRef(); else if (on) hold(p);
 }
 const val = (it) => it.dmg ?? it.power ?? it.armor;
 export function refRow() {
