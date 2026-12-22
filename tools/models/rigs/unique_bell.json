@@ -1,0 +1,249 @@
+{
+ "name": "unique_bell",
+ "comment": "The Bellfounder: the cracked bell is his trunk and head, one stiff bone. Landmarks in metres after normalisation, facing -Y, left = +X.",
+ "source": {
+  "concept": "Higgsfield job 2d07db6a-f441-478e-8f6f-325e7699a5f1 (unique_bell_concept.jpg)",
+  "mesh": "Higgsfield tripo image-to-3D job 5e48bbcf-0c04-4fb4-8c76-b8b83d0bb3f0"
+ },
+ "import_rotate_z": -90,
+ "height": 2.7,
+ "bones": {
+  "spine": [
+   [
+    0,
+    0,
+    0.75
+   ],
+   [
+    0,
+    0,
+    0.92
+   ]
+  ],
+  "spine.001": [
+   null,
+   [
+    0,
+    0,
+    1.25
+   ]
+  ],
+  "spine.002": [
+   null,
+   [
+    0,
+    0,
+    1.6
+   ]
+  ],
+  "spine.003": [
+   null,
+   [
+    0,
+    0,
+    2.0
+   ]
+  ],
+  "spine.004": [
+   null,
+   [
+    0,
+    0,
+    2.2
+   ]
+  ],
+  "spine.005": [
+   null,
+   [
+    0,
+    0,
+    2.4
+   ]
+  ],
+  "spine.006": [
+   null,
+   [
+    0,
+    0,
+    2.7
+   ]
+  ],
+  "shoulder.L": [
+   [
+    0.1,
+    0,
+    1.95
+   ],
+   [
+    0.5,
+    0.05,
+    2.0
+   ]
+  ],
+  "upper_arm.L": [
+   [
+    0.62,
+    0.1,
+    1.95
+   ],
+   [
+    0.94,
+    0.1,
+    1.5
+   ]
+  ],
+  "forearm.L": [
+   null,
+   [
+    1.13,
+    -0.02,
+    1.1
+   ]
+  ],
+  "hand.L": [
+   null,
+   [
+    1.1,
+    -0.06,
+    0.82
+   ]
+  ],
+  "breast.L": [
+   [
+    0.1,
+    0,
+    1.6
+   ],
+   [
+    0.1,
+    -0.12,
+    1.6
+   ]
+  ],
+  "pelvis.L": [
+   [
+    0,
+    0,
+    0.75
+   ],
+   [
+    0.12,
+    -0.08,
+    0.83
+   ]
+  ],
+  "thigh.L": [
+   [
+    0.3,
+    0.05,
+    0.75
+   ],
+   [
+    0.42,
+    -0.02,
+    0.45
+   ]
+  ],
+  "shin.L": [
+   null,
+   [
+    0.5,
+    0.08,
+    0.12
+   ]
+  ],
+  "foot.L": [
+   null,
+   [
+    0.55,
+    -0.15,
+    0.05
+   ]
+  ],
+  "toe.L": [
+   null,
+   [
+    0.57,
+    -0.3,
+    0.03
+   ]
+  ],
+  "heel.02.L": [
+   [
+    0.44,
+    0.16,
+    0
+   ],
+   [
+    0.56,
+    0.16,
+    0
+   ]
+  ]
+ },
+ "rigid": [
+  {
+   "comment": "the bell",
+   "bone": "DEF-spine.003",
+   "a": [
+    0,
+    0,
+    1.35
+   ],
+   "b": [
+    0,
+    0,
+    2.4
+   ],
+   "radius": 0.5,
+   "hard": true
+  },
+  {
+   "comment": "its lip",
+   "bone": "DEF-spine.003",
+   "box": [
+    [
+     -0.84,
+     -0.84,
+     0.72
+    ],
+    [
+     0.84,
+     0.84,
+     1.12
+    ]
+   ],
+   "hard": true
+  },
+  {
+   "comment": "its crown",
+   "bone": "DEF-spine.003",
+   "a": [
+    0,
+    0,
+    2.3
+   ],
+   "b": [
+    0,
+    0,
+    2.65
+   ],
+   "radius": 0.4,
+   "hard": true
+  }
+ ],
+ "envelope": {
+  "torso": 0.72,
+  "power": 9,
+  "smooth": 3,
+  "arm": 0.19,
+  "hand": 0.24,
+  "leg": 0.2,
+  "body": "DEF-spine.003"
+ },
+ "anim": {
+  "hunch": 2,
+  "attack": "slam",
+  "arm_in": 2
+ }
+}

@@ -1,0 +1,215 @@
+{
+ "name": "unique_warden",
+ "comment": "Warden Halter: spiked plate, a cage for a head. Landmarks in metres after normalisation, facing -Y, left = +X.",
+ "source": {
+  "concept": "Higgsfield job 945dda39-806c-4d02-ab5a-466f9010e1cd (unique_warden_concept.jpg)",
+  "mesh": "Higgsfield tripo image-to-3D job b2e1faa6-c9c2-416a-bdad-46ee9ad88f63"
+ },
+ "import_rotate_z": -90,
+ "height": 2.9,
+ "bones": {
+  "spine": [
+   [
+    0,
+    0,
+    1.15
+   ],
+   [
+    0,
+    0,
+    1.35
+   ]
+  ],
+  "spine.001": [
+   null,
+   [
+    0,
+    0,
+    1.6
+   ]
+  ],
+  "spine.002": [
+   null,
+   [
+    0,
+    0,
+    1.85
+   ]
+  ],
+  "spine.003": [
+   null,
+   [
+    0,
+    -0.02,
+    2.2
+   ]
+  ],
+  "spine.004": [
+   null,
+   [
+    0,
+    -0.02,
+    2.3
+   ]
+  ],
+  "spine.005": [
+   null,
+   [
+    0,
+    -0.03,
+    2.4
+   ]
+  ],
+  "spine.006": [
+   null,
+   [
+    0,
+    -0.03,
+    2.85
+   ]
+  ],
+  "shoulder.L": [
+   [
+    0.1,
+    0,
+    2.1
+   ],
+   [
+    0.45,
+    0,
+    2.15
+   ]
+  ],
+  "upper_arm.L": [
+   [
+    0.55,
+    0,
+    2.1
+   ],
+   [
+    0.82,
+    0,
+    1.7
+   ]
+  ],
+  "forearm.L": [
+   null,
+   [
+    0.95,
+    -0.12,
+    1.4
+   ]
+  ],
+  "hand.L": [
+   null,
+   [
+    0.95,
+    -0.2,
+    1.15
+   ]
+  ],
+  "breast.L": [
+   [
+    0.1,
+    0,
+    1.85
+   ],
+   [
+    0.1,
+    -0.12,
+    1.85
+   ]
+  ],
+  "pelvis.L": [
+   [
+    0,
+    0,
+    1.15
+   ],
+   [
+    0.12,
+    -0.08,
+    1.23
+   ]
+  ],
+  "thigh.L": [
+   [
+    0.28,
+    0,
+    1.1
+   ],
+   [
+    0.38,
+    -0.05,
+    0.6
+   ]
+  ],
+  "shin.L": [
+   null,
+   [
+    0.47,
+    0.02,
+    0.15
+   ]
+  ],
+  "foot.L": [
+   null,
+   [
+    0.5,
+    -0.2,
+    0.05
+   ]
+  ],
+  "toe.L": [
+   null,
+   [
+    0.5,
+    -0.33,
+    0.03
+   ]
+  ],
+  "heel.02.L": [
+   [
+    0.41,
+    0.1,
+    0
+   ],
+   [
+    0.53,
+    0.1,
+    0
+   ]
+  ]
+ },
+ "rigid": [
+  {
+   "comment": "cage",
+   "bone": "DEF-spine.006",
+   "a": [
+    0,
+    -0.03,
+    2.6
+   ],
+   "b": [
+    0,
+    -0.03,
+    2.85
+   ],
+   "radius": 0.26,
+   "hard": true
+  }
+ ],
+ "envelope": {
+  "torso": 0.42,
+  "neck": 0.16,
+  "head": 0.24,
+  "arm": 0.17,
+  "hand": 0.18,
+  "leg": 0.16
+ },
+ "anim": {
+  "hunch": 8,
+  "attack": "slam",
+  "arm_in": 4
+ }
+}

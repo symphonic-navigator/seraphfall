@@ -18,7 +18,7 @@ import { RUN, enemyHpMul, enemyDmgMul, ENEMIES, SKINS, pick, rand, clamp, rollLo
 import { freeAt, moveCircle, lineClear, flowStep } from './dungeon.js';
 import { addTelegraph, telegraphCovers, spawnParticles, flashRing, slashArc, FX } from './gfx.js';
 import { spawnEnemy, spawnProj, spawnPickup, damagePlayer, damageEnemy, interruptAttack, flashStep, barStep, computeStats } from './entities.js';
-import { hasRig, makeRiggedModel, updateRig } from './rigged.js';
+import { hasRig, loadRig, makeRiggedModel, updateRig } from './rigged.js';
 import { squashEnemy, shake } from './juice.js';
 import { foeSrc } from './recap.js';
 import { showBanner, toast, dmgNum } from './ui.js';
@@ -44,29 +44,29 @@ export const UNIQUE_DEPTHS = [2, 4, 6, 8];
 // Every other number belongs to the boss's own moves. All of them are Lab knobs (tuning.js, group "Uniques").
 export const UNIQUES = {
   sexton: { depth: 2, name: 'Old Mattock, the Sexton', epithet: 'He buried the dead so that neither side could claim them', quote: 'Another one for the garden!', height: 2.5, r: 0.7, look: [0x5a4a34, 0x8a8a94, 0xffb040],
-    hp: 700, dmg: 15, speed: 2.7, lanternHp: 0.09, blindFor: 11, blindTaken: 1.35, blindDealt: 1.3, burst: 1.5, tell: 0.8, dead: 2, cap: 6, ring: 6.5 },
+    hp: 1470, dmg: 14, speed: 2.7, lanternHp: 0.09, blindFor: 11, blindTaken: 1.35, blindDealt: 1.3, burst: 1.5, tell: 0.8, dead: 2, cap: 6, ring: 6.5 },
   rootwife: { depth: 2, name: 'The Rootwife', epithet: 'Mother of the Hollow', quote: 'Stay. Everyone stays.', height: 3.0, r: 0.85, look: [0x4a3626, 0xa8a8a0, 0xff9a2a],
-    hp: 520, dmg: 15, speed: 3.3, heartHp: 0.2, lash: 1.1, hold: 0.8, wireHold: 1, pods: 2, cap: 6 },
+    hp: 1090, dmg: 28, speed: 3.3, heartHp: 0.2, lash: 1.1, hold: 0.8, wireHold: 1, pods: 2, cap: 6 },
   moth: { depth: 2, name: 'The Moth Bride', epithet: 'Left at the altar', quote: 'You came. You came after all.', height: 2.5, r: 0.6, look: [0xe8e0d4, 0x3a3030, 0xffd890],
-    hp: 560, dmg: 14, speed: 3.6, candles: 5, light: 4, darkTaken: 0.25, dive: 1.4, dust: 0.55, snuff: 7, darkHeal: 0.012 },
+    hp: 800, dmg: 27, speed: 3.6, candles: 5, light: 4, darkTaken: 0.25, dive: 1.4, dust: 0.55, snuff: 7, darkHeal: 0.012 },
   bell: { depth: 4, name: 'The Bellfounder', epithet: 'Who rang for them', quote: 'Listen! They’re answering!', height: 2.7, r: 0.95, look: [0x4a4448, 0xa07868, 0xff6a1a],
-    hp: 900, dmg: 15, speed: 2.1, heatFor: 24, cool: 4.5, coolTaken: 1.8, ringDmg: 1.1, ringSpeed: 6.2, gap: 1.25, hammer: 1.4 },
+    hp: 4590, dmg: 28, speed: 2.1, heatFor: 24, cool: 4.5, coolTaken: 1.8, ringDmg: 1.1, ringSpeed: 6.2, gap: 1.25, hammer: 1.4 },
   abbot: { depth: 4, name: 'The Tallow Abbot', epithet: 'Keeper of the vigil', quote: 'Burn with me. It’s warm.', height: 2.9, r: 1.0, look: [0x4a3020, 0xf0d8a0, 0xffb030],
-    hp: 900, dmg: 15, speed: 1.7, wickHp: 0.07, douse: 3, relight: 8, dousedTaken: 1.35, poolR: 1.9, slow: 0.55, burn: 0.45, burnFor: 4, feed: 0.012, effigies: 2, effigyHp: 1.4 },
+    hp: 4680, dmg: 32, speed: 1.7, wickHp: 0.07, douse: 3, relight: 8, dousedTaken: 1.35, poolR: 1.9, slow: 0.55, burn: 0.45, burnFor: 4, feed: 0.012, effigies: 2, effigyHp: 1.4 },
   tithe: { depth: 4, name: 'The Tithe-Taker', epithet: 'Everything is owed', quote: 'Everything is owed.', height: 2.6, r: 0.55, look: [0x1c1a20, 0xb8a8b8, 0xffd24a],
-    hp: 850, dmg: 14, speed: 3.0, maxTithe: 3, perGem: 0.08, debtorHp: 0.05, back: 14, lunge: 1.3, scales: 1.6 },
+    hp: 2890, dmg: 18, speed: 3.0, maxTithe: 3, perGem: 0.08, debtorHp: 0.05, back: 14, lunge: 1.3, scales: 1.6 },
   concord: { depth: 6, name: 'Sister Concord', epithet: 'The Stitched Saint', quote: 'Heaven and hell. One cloth.', height: 2.7, r: 0.7, look: [0xe8e0d0, 0xd8b0a0, 0xff3a3a],
-    hp: 1000, dmg: 15, speed: 2.3, turn: 6, mend: 8, mendTo: 0.5, beam: 1.4, cone: 1.3, seam: 0.8, seamTurn: 0.55 },
+    hp: 4500, dmg: 30, speed: 2.3, turn: 6, mend: 8, mendTo: 0.5, beam: 1.4, cone: 1.3, seam: 0.8, seamTurn: 0.55 },
   warden: { depth: 6, name: 'Warden Halter', epithet: 'The Lampkeeper', quote: 'Mind the lights. They bite.', height: 2.9, r: 0.95, look: [0x3a3438, 0x5a5058, 0xff7a1a],
-    hp: 1050, dmg: 16, speed: 2.1, lanterns: 4, lanternHp: 0.035, relight: 12, sweep: 1.2, hook: 0.7, slam: 1.5, angelHp: 1.2, bite: 0.012, pool: 0.4 },
+    hp: 7350, dmg: 27, speed: 2.1, lanterns: 4, lanternHp: 0.035, relight: 12, sweep: 1.2, hook: 0.7, slam: 1.5, angelHp: 1.2, bite: 0.012, pool: 0.4 },
   pilgrim: { depth: 6, name: 'The Ashen Pilgrim', epithet: 'A thousand years on its knees', quote: 'Let me through. Just let me through.', height: 2.8, r: 0.9, look: [0x5a5048, 0x8a8a90, 0xffd060],
-    hp: 820, dmg: 15, speed: 1.75, stagger: 0.7, reach: [0.25, 0.2, 0.15, 0.1], aura: 6, auraTaken: 0.75, sweep: 1.4, bomb: 1.2, bombs: 3, bolt: 0.7 },
+    hp: 2870, dmg: 28, speed: 1.75, stagger: 0.7, reach: [0.25, 0.2, 0.15, 0.1], aura: 6, auraTaken: 0.75, sweep: 1.4, bomb: 1.2, bombs: 3, bolt: 0.7 },
   recorder: { depth: 8, name: 'The Recording Angel', epithet: 'It is written', quote: 'It is written. All of it.', height: 3.0, r: 0.8, look: [0xf0ece0, 0xf8f4ee, 0xffe08a],
-    hp: 1000, dmg: 15, speed: 2.2, delay: 4, echoShot: 0.6, echoEvery: 0.45, quill: 0.7, ringDmg: 0.9, ringShots: 20 },
+    hp: 5600, dmg: 26, speed: 2.2, delay: 4, echoShot: 0.6, echoEvery: 0.45, quill: 0.7, ringDmg: 0.9, ringShots: 20 },
   nurse: { depth: 8, name: 'The Lullaby Nurse', epithet: 'Hush now', quote: 'Hush now. Hush.', height: 2.8, r: 0.65, look: [0xf4f0f4, 0xf8f4f4, 0xff9ad8],
-    hp: 950, dmg: 15, speed: 2.3, fill: 0.2, drain: 0.5, still: 1.3, sleep: 2, hatch: 6, cradleHp: 0.045, note: 0.6, slap: 1.4, cap: 5 },
+    hp: 4940, dmg: 30, speed: 2.3, fill: 0.2, drain: 0.5, still: 1.3, sleep: 2, hatch: 6, cradleHp: 0.045, note: 0.6, slap: 1.4, cap: 5 },
   herald: { depth: 8, name: 'The Last Herald', epithet: 'Who blows the end', quote: '', height: 3.3, r: 0.95, look: [0x2a2030, 0xd8d0b8, 0xffd060],
-    hp: 1050, dmg: 16, speed: 2.0, blast: 1.2, push: 20, half: 0.42, step: 1.2, min: 5.5, fall: 1.3, feather: 0.65, bounce: 0.9, regrow: 16 },
+    hp: 5250, dmg: 16, speed: 2.0, blast: 1.2, push: 20, half: 0.42, step: 1.2, min: 5.5, fall: 1.3, feather: 0.65, bounce: 0.9, regrow: 16 },
 };
 export const UNIQUE_IDS = Object.keys(UNIQUES);
 export const uniquesFor = (L) => UNIQUE_IDS.filter((id) => UNIQUES[id].depth === L);
@@ -139,7 +139,19 @@ export function makeUnique(id, x, z, room = null, L = G.level) {
   G.levelGroup.add(model.group); G.enemies.push(e);
   e.S = fresh(e);
   BOSSES[id].setup?.(e, e.S);
+  if (!rig) wearRig(e);
   return e;
+}
+// The models are fetched when a boss is about to appear; a plain figure stands in until its own has arrived.
+export const fetchUniqueRig = (id) => (UNIQUES[id] ? loadRig(rigOf(id)) : null);
+function wearRig(e) {
+  fetchUniqueRig(e.unique).then(() => {
+    if (e.dead || e.gone || !hasRig(rigOf(e.unique)) || !G.enemies.includes(e)) return;
+    const old = e.model, m = makeRiggedModel(rigOf(e.unique)); old.group.remove(old.body);
+    for (const o of [...old.group.children]) m.group.add(o);
+    m.group.position.copy(old.group.position); m.group.rotation.copy(old.group.rotation); m.group.visible = old.group.visible;
+    old.group.parent?.add(m.group); old.group.removeFromParent(); e.model = m; e.S.ghostly = undefined;
+  });
 }
 const fresh = () => ({ phase: 1, t: 0, wait: 0, co: null, awayT: 0, minions: [], props: [], meter: null, hint: '' });
 export const activeUnique = () => G.enemies?.find((e) => e.unique && !e.dead && e.active) || null;
@@ -323,7 +335,8 @@ export function updateUniques(dt) {
   p.slowK = 1;
   if (!activeUnique()) { if (HZ.length) clearHazards(); drawBar(null); return; }
   for (let i = HZ.length - 1; i >= 0; i--) {
-    const h = HZ[i], d = Math.hypot(p.pos.x - h.x, p.pos.z - h.z);
+    const h = HZ[i]; if (!h) continue; // the light just killed the boss, and its hazards went with it
+    const d = Math.hypot(p.pos.x - h.x, p.pos.z - h.z);
     if (h.k === 'ring') {
       const before = h.r; h.r += h.speed * dt; h.mesh.scale.set(h.r, 1, h.r);
       if (!h.hit && !p.dead && d > before - 0.35 && d < h.r + 0.25) {
@@ -699,22 +712,22 @@ const BOSSES = {
   // ---------------------------------------------------------------- depth 6
   concord: {
     float: true, ownPhase: true,
-    setup(e, S) { S.light = S.dark = e.maxHp / 2; S.side = 'light'; S.turnT = UNIQUES.concord.turn; e.onDamage = (dmg) => { const k = S.side; S[k] -= dmg; if (S[k] <= 0) S[k] = 0; e.hp = S.light + S.dark; if (e.hp > 0) return; e.hp = 0; }; },
+    setup(e, S) { S.light = S.dark = 1; S.side = 'light'; S.turnT = UNIQUES.concord.turn; e.onDamage = (dmg) => { const k = S.side; S[k] = Math.max(0, S[k] - dmg / (e.maxHp / 2)); e.hp = (S.light + S.dark) * e.maxHp / 2; }; },
     tick(e, S, dt, p) {
-      const U = UNIQUES.concord, max = e.maxHp / 2, other = S.side === 'light' ? 'dark' : 'light';
+      const U = UNIQUES.concord, other = S.side === 'light' ? 'dark' : 'light';
       S.turnT -= dt;
       if (S.light > 0 && S.dark > 0) { S.mendT = 0; if (S.turnT <= 0 && e.state === 'chase') { S.side = other; S.turnT = U.turn; say(e, S.side === 'light' ? 'Heaven faces you' : 'Hell faces you', S.side === 'light' ? '#fff0b0' : '#ff6a5a'); sfx('ghostGlide'); } }
       else {
         if (S[S.side] <= 0) { S.side = other; S.turnT = U.turn; }
         S.mendT = (S.mendT || 0) + dt;
-        if (S.mendT >= U.mend) { S.mendT = 0; const k = S.light > 0 ? 'dark' : 'light'; S[k] = max * U.mendTo; e.hp = S.light + S.dark; say(e, 'Sewn back together'); sfx('heal'); flashRing(e.pos.x, e.pos.z, 3, 0xffffff, 0.5); }
+        if (S.mendT >= U.mend) { S.mendT = 0; const k = S.light > 0 ? 'dark' : 'light'; S[k] = U.mendTo; e.hp = (S.light + S.dark) * e.maxHp / 2; say(e, 'Sewn back together'); sfx('heal'); flashRing(e.pos.x, e.pos.z, 3, 0xffffff, 0.5); }
       }
       e.yaw = (e.yaw || 0) + ((S.side === 'light' ? 0.7 : -0.7) - (e.yaw || 0)) * Math.min(1, dt * 5);
       e.ring.userData.disc.material.color.setHex(S.side === 'light' ? 0xfff0b0 : 0xff2a2a);
-      S.bars = [{ k: S.light / max, color: 'linear-gradient(90deg,#c8a040,#fff4c8)' }, { k: S.dark / max, color: 'linear-gradient(90deg,#5a0010,#ff3a2a)' }];
+      S.bars = [{ k: S.light, color: 'linear-gradient(90deg,#c8a040,#fff4c8)' }, { k: S.dark, color: 'linear-gradient(90deg,#5a0010,#ff3a2a)' }];
       S.hint = S.mendT > 0 ? 'Finish the other half before it sews the dead one back on!' : 'You hurt the half that faces you. Bring both down together';
       S.meter = S.mendT > 0 ? { k: S.mendT / U.mend, label: 'Mending', color: '#ffffff' } : null;
-      if (S.phase === 1 && S.light <= max * UNIQUE.phase2 && S.dark <= max * UNIQUE.phase2) toPhase2(e, S);
+      if (S.phase === 1 && S.light <= UNIQUE.phase2 && S.dark <= UNIQUE.phase2) toPhase2(e, S);
       if (S.seam) {
         const h = S.seam; h.warm -= dt; h.a += U.seamTurn * dt * h.dir; h.mesh.position.set(e.pos.x, 0.08, e.pos.z); h.mesh.rotation.y = h.a; h.mesh.material.opacity = h.warm > 0 ? 0.15 + Math.sin(S.t * 16) * 0.1 : 0.55 + Math.sin(S.t * 9) * 0.1; h.tick -= dt;
         const dx = p.pos.x - e.pos.x, dz = p.pos.z - e.pos.z, off = Math.abs(dx * Math.cos(h.a) - dz * Math.sin(h.a)), along = Math.abs(dx * Math.sin(h.a) + dz * Math.cos(h.a));

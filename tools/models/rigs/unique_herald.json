@@ -1,0 +1,456 @@
+{
+ "name": "unique_herald",
+ "comment": "The Last Herald: the trumpet is the face, six wings, a torn gown that never touches the ground. Landmarks in metres after normalisation, facing -Y, left = +X.",
+ "source": {
+  "concept": "Higgsfield job 17921a79-b147-49bc-ae44-bbba07cf8104 (unique_herald_concept.jpg)",
+  "mesh": "Higgsfield tripo image-to-3D job 78cae314-46a6-4cbc-b69e-8cd45ef4b680"
+ },
+ "import_rotate_z": -90,
+ "height": 3.3,
+ "bones": {
+  "spine": [
+   [
+    0,
+    0,
+    1.3
+   ],
+   [
+    0,
+    0,
+    1.5
+   ]
+  ],
+  "spine.001": [
+   null,
+   [
+    0,
+    0,
+    1.7
+   ]
+  ],
+  "spine.002": [
+   null,
+   [
+    0,
+    0,
+    1.9
+   ]
+  ],
+  "spine.003": [
+   null,
+   [
+    0,
+    0,
+    2.25
+   ]
+  ],
+  "spine.004": [
+   null,
+   [
+    0,
+    0,
+    2.35
+   ]
+  ],
+  "spine.005": [
+   null,
+   [
+    0,
+    0,
+    2.42
+   ]
+  ],
+  "spine.006": [
+   null,
+   [
+    0,
+    -0.08,
+    2.66
+   ]
+  ],
+  "shoulder.L": [
+   [
+    0.04,
+    0,
+    2.2
+   ],
+   [
+    0.16,
+    0,
+    2.22
+   ]
+  ],
+  "upper_arm.L": [
+   [
+    0.2,
+    0,
+    2.2
+   ],
+   [
+    0.42,
+    0.0,
+    1.9
+   ]
+  ],
+  "forearm.L": [
+   null,
+   [
+    0.62,
+    -0.1,
+    1.76
+   ]
+  ],
+  "hand.L": [
+   null,
+   [
+    0.8,
+    -0.2,
+    1.7
+   ]
+  ],
+  "breast.L": [
+   [
+    0.1,
+    0,
+    1.9
+   ],
+   [
+    0.1,
+    -0.12,
+    1.9
+   ]
+  ],
+  "pelvis.L": [
+   [
+    0,
+    0,
+    1.3
+   ],
+   [
+    0.12,
+    -0.08,
+    1.3800000000000001
+   ]
+  ],
+  "thigh.L": [
+   [
+    0,
+    0.02,
+    1.25
+   ],
+   [
+    0,
+    -0.02,
+    0.65
+   ]
+  ],
+  "shin.L": [
+   null,
+   [
+    0,
+    0.02,
+    0.12
+   ]
+  ],
+  "foot.L": [
+   null,
+   [
+    0,
+    -0.06,
+    0.04
+   ]
+  ],
+  "toe.L": [
+   null,
+   [
+    0,
+    -0.14,
+    0.03
+   ]
+  ],
+  "heel.02.L": [
+   [
+    -0.06,
+    0.1,
+    0
+   ],
+   [
+    0.06,
+    0.1,
+    0
+   ]
+  ],
+  "shoulder.R": [
+   [
+    -0.04,
+    0,
+    2.2
+   ],
+   [
+    -0.16,
+    0,
+    2.22
+   ]
+  ],
+  "upper_arm.R": [
+   [
+    -0.2,
+    0,
+    2.2
+   ],
+   [
+    -0.42,
+    0.0,
+    1.9
+   ]
+  ],
+  "forearm.R": [
+   null,
+   [
+    -0.62,
+    -0.1,
+    1.76
+   ]
+  ],
+  "hand.R": [
+   null,
+   [
+    -0.8,
+    -0.2,
+    1.7
+   ]
+  ],
+  "breast.R": [
+   [
+    -0.1,
+    0,
+    1.9
+   ],
+   [
+    -0.1,
+    -0.12,
+    1.9
+   ]
+  ],
+  "pelvis.R": [
+   [
+    0,
+    0,
+    1.3
+   ],
+   [
+    -0.12,
+    -0.08,
+    1.3800000000000001
+   ]
+  ],
+  "thigh.R": [
+   [
+    0,
+    0.02,
+    1.25
+   ],
+   [
+    0,
+    -0.02,
+    0.65
+   ]
+  ],
+  "shin.R": [
+   null,
+   [
+    0,
+    0.02,
+    0.12
+   ]
+  ],
+  "foot.R": [
+   null,
+   [
+    0,
+    -0.06,
+    0.04
+   ]
+  ],
+  "toe.R": [
+   null,
+   [
+    0,
+    -0.14,
+    0.03
+   ]
+  ],
+  "heel.02.R": [
+   [
+    0.06,
+    0.1,
+    0
+   ],
+   [
+    -0.06,
+    0.1,
+    0
+   ]
+  ]
+ },
+ "rigid": [
+  {
+   "comment": "trumpet: pipe",
+   "bone": "DEF-spine.006",
+   "a": [
+    0,
+    -0.1,
+    2.6
+   ],
+   "b": [
+    0.25,
+    -0.6,
+    2.75
+   ],
+   "radius": 0.2,
+   "hard": true
+  },
+  {
+   "comment": "trumpet: bell",
+   "bone": "DEF-spine.006",
+   "a": [
+    0.25,
+    -0.6,
+    2.75
+   ],
+   "b": [
+    0.42,
+    -1.1,
+    3.0
+   ],
+   "radius": 0.36,
+   "hard": true
+  },
+  {
+   "comment": "ring behind the head",
+   "bone": "DEF-spine.003",
+   "a": [
+    0,
+    0.23,
+    2.45
+   ],
+   "b": [
+    0,
+    0.23,
+    2.8
+   ],
+   "radius": 0.22,
+   "hard": true
+  },
+  {
+   "comment": "left upper wing",
+   "bone": "DEF-spine.003",
+   "a": [
+    0.2,
+    0.4,
+    2.45
+   ],
+   "b": [
+    1.6,
+    0.9,
+    2.65
+   ],
+   "radius": 0.22,
+   "hard": true
+  },
+  {
+   "comment": "right upper wing",
+   "bone": "DEF-spine.003",
+   "a": [
+    -0.2,
+    0.4,
+    2.45
+   ],
+   "b": [
+    -1.6,
+    0.9,
+    2.65
+   ],
+   "radius": 0.22,
+   "hard": true
+  },
+  {
+   "comment": "left middle wing",
+   "bone": "DEF-spine.003",
+   "a": [
+    0.2,
+    0.35,
+    2.3
+   ],
+   "b": [
+    1.5,
+    1.0,
+    1.7
+   ],
+   "radius": 0.2,
+   "hard": true
+  },
+  {
+   "comment": "right middle wing",
+   "bone": "DEF-spine.003",
+   "a": [
+    -0.2,
+    0.35,
+    2.3
+   ],
+   "b": [
+    -1.5,
+    1.0,
+    1.7
+   ],
+   "radius": 0.2,
+   "hard": true
+  },
+  {
+   "comment": "left lower wing",
+   "bone": "DEF-spine.003",
+   "a": [
+    0.2,
+    0.35,
+    2.2
+   ],
+   "b": [
+    1.0,
+    1.2,
+    0.8
+   ],
+   "radius": 0.2,
+   "hard": true
+  },
+  {
+   "comment": "right lower wing",
+   "bone": "DEF-spine.003",
+   "a": [
+    -0.2,
+    0.35,
+    2.2
+   ],
+   "b": [
+    -1.0,
+    1.2,
+    0.8
+   ],
+   "radius": 0.2,
+   "hard": true
+  }
+ ],
+ "envelope": {
+  "torso": 0.28,
+  "neck": 0.1,
+  "head": 0.15,
+  "arm": 0.08,
+  "hand": 0.1,
+  "leg": 0.5
+ },
+ "anim": {
+  "hunch": 2,
+  "attack": "cast",
+  "style": "float",
+  "arm_in": 0
+ }
+}
