@@ -194,13 +194,16 @@ async function release() {
   await page.evaluate(async () => { (await import('./js/uniques.js')).UNIQUE.released = [2]; document.getElementById('pause').classList.remove('show'); window.__dbg.run('bow', 'archer'); });
   await inPlay(page, 1);
   const at = () => page.evaluate(async () => { const U = await import('./js/uniques.js'), E = await import('./js/elites.js'), G = window.__G; return { id: G.enemies.find((e) => e.unique && !e.dead)?.unique || null, met: (G.run.uniques?.seen?.[2] || []).filter(Boolean), lair: !!U.lairOf(G.map), uber: E.eliteLegendaryChance?.({ uber: true }) ?? null, want: E.ELITES.uber.legendary }; });
+  const layout = () => page.evaluate(() => [...window.__G.map.grid].join('') + JSON.stringify((window.__G.map.pillars || []).map((p) => [p.x, p.z])));
   const one = await at();
   await page.evaluate(() => window.__dbg.down()); await inPlay(page, 2);
   const two = await at();
   check(!one.id && two.id && two.lair && two.met.join() === two.id && (two.uber === null || two.uber === two.want), `none on depth 1, one on depth 2, elites as before (${JSON.stringify(two)})`);
+  const built = await layout();
   await page.evaluate(() => window.__save.now()); await page.reload();
   await page.waitForFunction(() => window.__G?.player && ['pause', 'play'].includes(window.__G.mode), null, { timeout: 90000 }); if (await page.evaluate(() => window.__G.mode === 'pause')) await page.keyboard.press('Enter'); await inPlay(page, 2);
   check((await at()).id === two.id, 'a reload brings the same one back');
+  check(await layout() === built, 'on the same map: the draw takes nothing from the dice the depth is built with');
   const rest = await page.evaluate(async () => {
     const U = await import('./js/uniques.js'), { RUN, setTier } = await import('./js/data.js'), G = window.__G, out = {};
     window.__dbg.goto(4); out.four = !!G.enemies.find((e) => e.unique) || !!U.lairOf(G.map);

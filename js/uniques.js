@@ -88,6 +88,9 @@ export function drawUnique(seen, depth, rng = Math.random) {
   const from = left.length ? left : pool;
   return from[Math.floor(rng() * from.length) % from.length];
 }
+// The run's draws happen while a depth is built, when Math.random is the depth's own seeded stream (save.js): they bring
+// their own dice, or the depth would come out differently when a reload builds it again without drawing.
+const dice = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
 // a dev-mode browser can play with the draw on before the release (F7 panel)
 const DRAW_KEY = 'seraphfall.uniques';
 const drawFlag = () => { try { return DEV ? localStorage.getItem(DRAW_KEY) : null; } catch (e) { return null; } };
@@ -106,7 +109,7 @@ export function setUniqueDraw(on) { try { if (on) localStorage.setItem(DRAW_KEY,
 export function uniqueOfDepth(L, tier = RUN.tier) {
   if (!UNIQUE_DEPTHS.includes(L) || !G.run) return null;
   const u = (G.run.uniques ??= { seen: {}, dead: {} }), list = (u.seen[L] ??= []);
-  if (!list[tier]) list[tier] = drawUnique({ [L]: list.filter(Boolean) }, L);
+  if (!list[tier]) list[tier] = drawUnique({ [L]: list.filter(Boolean) }, L, dice);
   return list[tier];
 }
 // What a depth is built with: the playtest panel's choice, else the draw, else nothing. main.js loadLevel asks this
