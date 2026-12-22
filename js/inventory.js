@@ -171,6 +171,10 @@ export const upgradeGain = (it) => compareItem(it).gain;
 // as good as an empty socket.
 // Ground labels and pickups still use isUpgrade.
 const upgradeGroup = (it) => (WEAPONS[it.kind] ? WEAPONS[it.kind].slot : it.kind);
+// Several pieces for an empty slot all gain Infinity: then the stronger one is the better one (else Upgrade all put
+// on the first, and a second press the next, regress refset-upgrade)
+const pieceValue = (it) => (isWeapon(it) && !isPassive(it.kind) ? dps(it) : it.power ?? it.armor ?? 0);
+const beats = (it, g, cur) => !cur || g > cur.g || (g === cur.g && pieceValue(it) > pieceValue(cur.it));
 export function bagUpgrades() {
   const best = new Map(), gems = [];
   for (const it of G.player?.bag ?? []) {
@@ -178,11 +182,21 @@ export function bagUpgrades() {
     const g = upgradeGain(it); if (!(g > 0)) continue;
     if (it.kind === 'gem') { gems.push(it); continue; }
     const k = upgradeGroup(it), cur = best.get(k);
-    if (!cur || g > cur.g) best.set(k, { it, g });
+    if (beats(it, g, cur)) best.set(k, { it, g });
   }
   return new Set([...best.values()].map((b) => b.it).concat(gems));
 }
 export const isBagUpgrade = (it) => bagUpgrades().has(it);
+
+// A fixed gear set of the playtest tools (js/refset.js, dev mode) stays whole while it is on: nothing is put on over it,
+// nothing socketed into it. It used to take a find for a moment and then put its own piece back, with the gems left
+// in the find: "Upgrade all" had something to do for ever (Chris, 2026-12-22). Finds keep their ▲, the "+N" is 0.
+const setOn = () => Object.values(G.player?.eq ?? {}).some((it) => it?.ref);
+function setHolds() {
+  if (!setOn()) return false;
+  toast('Your gear set stays as it is. Take it off in F7 to equip or socket', 'warn'); sfx('nomana');
+  return true;
+}
 
 // One short line comparing an item with what you wear, for ground labels and pickup toasts.
 // cls: 'up' (better), 'down' (worse), 'muted' (no comparison)
@@ -752,8 +766,36 @@ function navigable() {
   if (S.mode === 'socket') return [...document.querySelectorAll('#inv [data-key^="sock:"]')];
   return [...document.querySelectorAll('#inv [data-key^="slot:"], #inv [data-key^="bag:"], #inv [data-key^="empty:"], #inv [data-key^="gem:"], #inv [data-key^="gemrow:"], #inv [data-key^="gempair:"]')];
 }
+// Choosing a socket walks a fixed plan instead of the nearest-neighbour search below: the diamonds sit too close and
+// too crooked for it (it skipped sockets and didn't lead back). Rows: amulet / armor / off hand + weapon / rings.
+// Left-right is one line, off hand - armor - weapon, and the two rings; every open socket can be reached.
+function socketStep(key, dx, dy) {
+  const keys = (k) => sockets().filter((s) => s.k === k).map((s) => `sock:${s.k}:${s.i}`);
+  const am = keys('amulet'), ar = keys('armor'), off = keys('off'), main = keys('main'), r1 = keys('ring1'), r2 = keys('ring2');
+  const row = [am, ar, [...off, ...main], [...r1, ...r2]].findIndex((r) => r.includes(key));
+  if (row < 0) return null;
+  if (dx) {
+    const line = row === 3 ? [...r1, ...r2] : [...off, ...ar, ...main];
+    if (row === 0) return (dx < 0 ? off.at(-1) : main[0]) ?? null;
+    return line[line.indexOf(key) + dx] ?? null;
+  }
+  const mid = (ar.length - 1) / 2, i = ar.indexOf(key), right = row === 1 ? i > mid : [...main, ...r2].includes(key);
+  const down = [ar[Math.floor(mid)], right ? main[0] ?? off.at(-1) : off.at(-1) ?? main[0], right ? r2[0] ?? r1[0] : r1[0] ?? r2[0]];
+  const up = [am[0], right ? ar.at(-1) : ar[0], right ? main[0] : off.at(-1)];
+  // the next row that has a socket
+  if (dy > 0) return down.slice(row).find(Boolean) ?? null;
+  return up.slice(0, row).reverse().find(Boolean) ?? null;
+}
+function moveSocket(dx, dy) {
+  // straight back leads to where the cursor came from
+  const b = S.sockBack, to = b && b.at === S.focus && b.dx === -dx && b.dy === -dy ? b.from : socketStep(S.focus, dx, dy);
+  if (!to) return;
+  S.sockBack = { at: to, from: S.focus, dx, dy };
+  S.focus = to; sfx('menu'); renderInventory();
+}
 const center = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
 function moveFocus(dx, dy) {
+  if (S.mode === 'socket') { moveSocket(dx, dy); return; }
   const els = navigable();
   const cur = els.find((el) => el.dataset.key === S.focus) || els[0];
   if (!cur) return;
@@ -843,11 +885,12 @@ function equipItem(it, slot) {
 function useBagItem(it) {
   const p = G.player, e = p.eq;
   if (!canEquip(it, p.path)) { toast(`${PATHS[p.path].name}s can't use a ${KIND_NAME[it.kind].toLowerCase()}`); sfx('nomana'); return; }
+  if (setHolds()) return;
   if (it.kind !== 'gem') {
     const { slot, old } = equipItem(it);
     equipped(it, slot, old, it.kind === 'ring' && old ? `, replacing the weaker ${old.name} (+${old.power}%)` : '');
   } else {
-    S.mode = 'socket'; S.pending = it;
+    S.mode = 'socket'; S.pending = it; S.sockBack = null;
     // suggest the socket where it adds the most of what the path can use (an empty socket beats a dead gem);
     // if it helps nowhere, the weakest socket
     let best = null, bs = -1e9;
@@ -945,7 +988,7 @@ export function planUpgrades(withGear = true) {
     if (it.kind === 'gem' || it.kind === 'ring' || it.locked) continue;
     const g = upgradeGain(it); if (!(g > 0)) continue;
     const k = upgradeGroup(it), cur = best.get(k);
-    if (!cur || g > cur.g) best.set(k, { it, g });
+    if (beats(it, g, cur)) best.set(k, { it, g });
   }
   for (const { it } of best.values()) {
     const slot = isWeapon(it) ? slotOf(it.kind, path) : it.kind;
@@ -980,13 +1023,13 @@ export function planUpgrades(withGear = true) {
 }
 // Upgrade all puts on gear only (Chris, 2026-12-20: gems are socketed by hand, at least in this iteration).
 // The gem part of the plan only counts: the HUD's gem "+N" and the glowing Gems tab.
-export const upgradeCount = () => planUpgrades().gear.length;
+export const upgradeCount = () => (setOn() ? 0 : planUpgrades().gear.length);
 // (on the sockets as they are now, not after Upgrade all)
-export const gemUpgradeCount = () => planUpgrades(false).gems.length;
+export const gemUpgradeCount = () => (setOn() ? 0 : planUpgrades(false).gems.length);
 
 function upgradeAllAction(soft = false) {
   const p = G.player, e = p.eq;
-  if (S.mode !== 'browse') return;
+  if (S.mode !== 'browse' || setHolds()) return;
   const plan = planUpgrades();
   if (!plan.gear.length) {
     // nothing to upgrade and nothing for the pet either: LT / U just close. D-pad up doesn't (it used to move the
@@ -1011,7 +1054,7 @@ function upgradeAllAction(soft = false) {
 // opening the inventory, and the gains pop at once (ADR 0062). Gems stay hand-socketed, as in Upgrade all.
 export function quickUpgrade() {
   const p = G.player;
-  if (!p || p.dead) return false;
+  if (!p || p.dead || setHolds()) return false;
   const plan = planUpgrades();
   if (!plan.gear.length) { toast(gemUpgradeCount() ? 'No item upgrades. Gem upgrades: socket them in the inventory' : 'No upgrades in your bag'); sfx('nomana'); return false; }
   const from = gainSnapshot();
@@ -1032,6 +1075,7 @@ function discardAction() {
     dropItem(f.item);
     finish(`Dropped ${f.item.name} on the floor`);
   } else if (f.kind === 'slot' && f.item && (f.slot.startsWith('ring') || f.slot === 'amulet')) {
+    if (setHolds()) return;
     if (gearCount(p.bag) >= PLAYER.bagSize) { toast('Bag is full'); return; }
     p.bag.push(f.item); p.eq[f.slot] = null;
     finish(`Took off ${f.item.name}`);
@@ -1040,7 +1084,8 @@ function discardAction() {
 
 export function handleInventoryInput() {
   // D-pad up = Upgrade all here, as in play (quick upgrade); the stick and arrow keys still move up
-  if (In.nav.up && !In.navPadUp) moveFocus(0, -1);
+  // (while choosing a socket there is nothing to upgrade, so there it moves up like the other directions)
+  if (In.nav.up && (!In.navPadUp || S.mode === 'socket')) moveFocus(0, -1);
   if (In.nav.down) moveFocus(0, 1);
   // in the gem pouch, the D-pad / arrow keys left-right flip the page instead; the stick and A/D still move
   const flips = inPouch() && S.mode === 'browse' && S.focus.startsWith('gem');
