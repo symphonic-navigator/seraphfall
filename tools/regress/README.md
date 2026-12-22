@@ -10,7 +10,7 @@ node tools/regress/fight-recorder.mjs   # dev-mode fight recorder: numbered figh
 node tools/regress/caster-escape.mjs  # casters glide away when targeted (ADR 0049)
 node tools/regress/levelup-calm.mjs   # level-up choice waits until the fight is over (ADR 0075)
 node tools/regress/gearsim.mjs 5 3   # gear sheet + gem study for all three paths (depth-5 gear, Perfect gems), ADR 0051
-node tools/regress/gem-pouch.mjs  # fixed gem pouch pages, pyramid, colour order (ADR 0050)
+node tools/regress/gem-pouch.mjs  # fixed gem pouch pages, pyramid, colour order (ADR 0050), direct pick of legendaries (ADR 0090)
 node tools/regress/upgrade-all.mjs  # Upgrade all (LT/U), close rules with the pet errand, HUD +N, glowing pill (ADR 0061)
 node tools/regress/bigmap.mjs [shot_dir]  # full-screen map: D-pad down / N toggle, drawing, game keeps running (ADR 0064)
 node tools/regress/hud-hints.mjs [shot_dir]  # skill bar: trap blink near elites, Map/Upgrade slots, D-pad up = Upgrade all in the inventory

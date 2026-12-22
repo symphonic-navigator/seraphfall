@@ -117,6 +117,9 @@ const S = { filter: 0, focus: 'slot:armor', mode: 'browse', pending: null, page:
 const PAGE_NAME = { normal: 'Gems', legendary: 'Legendary' };
 // the legendary pairing whose tiers the strip under the pyramid shows (ADR 0050)
 S.pair = null;
+const pairTiers = (gk) => pouchTiers('legendary').filter((t) => stackAt(gk, t)); // the tiers of a pair the hero owns
+// where the cursor enters a pair's strip: the strongest gem there, else the first tier
+const stripKey = (gk) => `gem:${gk}:${pairTiers(gk).at(-1) ?? pouchTiers('legendary')[0]}`;
 const pairNow = () => S.pair || LEGENDARY_KINDS.find((k) => pouchTiers('legendary').some((t) => stackAt(k, t))) || LEGENDARY_KINDS[0];
 
 const eq = () => G.player.eq;
@@ -403,7 +406,11 @@ export function renderInventory() {
   $('inv').classList.toggle('pouch', inPouch());
   if (inPouch()) {
     const fk = /^gem(?:row|pair)?:([^:]+)/.exec(S.focus)?.[1];
-    if (fk) { S.page = pageOf(fk); if (isLegendaryKind(fk)) S.pair = fk; }
+    if (fk) {
+      S.page = pageOf(fk);
+      // walking across an empty pair leaves the strip on the pair whose gems it shows, so they can be reached on foot (ADR 0090)
+      if (isLegendaryKind(fk) && (!S.focus.startsWith('gempair:') || pairTiers(fk).length || !pairTiers(pairNow()).length)) S.pair = fk;
+    }
     if (S.page === 'legendary') renderPyramid(ups); else renderPouch(ups);
   }
   let cells = '';
@@ -494,7 +501,8 @@ function renderPouch(ups) {
 
 // The Legendary page (ADR 0050, Chris' pick "pyramid"): a triangle of colour x colour, one field per pairing
 // (4 + 3 + 2 + 1 = 10) with its count and top tier; beside it (ADR 0089) a strip with the tiers III-VI of the selected pair.
-// Moving onto a field selects that pair; Y on a field locks the whole pair, on a tier cell just that cell.
+// Moving onto a field with gems selects that pair (an empty one only by A or a click), A sockets its gem at once when
+// there is only one tier, else enters the strip (ADR 0090); Y on a field locks the whole pair, on a tier cell just that cell.
 function renderPyramid(ups) {
   const cols = pouchRows('normal'), tiers = pouchTiers('legendary'), top = pageTopTier('legendary'), sel = pairNow();
   const lockI = '<i class="lockb" title="Locked: never sacrificed or dropped">🔒</i>';
@@ -723,7 +731,7 @@ function renderHints() {
     } else if (f.kind === 'gemcell') H.push(['lockItem', cellLocked(f.cell.gk, f.cell.t) ? 'Unlock' : 'Lock in advance']);
     else if (f.kind === 'gemrow') {
       const what = isLegendaryKind(f.gk) ? 'pair' : 'colour';
-      if (f.pair) H.push(['confirm', 'Tiers']);
+      if (f.pair) H.push(['confirm', pairTiers(f.gk).length === 1 ? 'Socket…' : 'Tiers']);
       H.push(['lockItem', rowLocked(f.gk) ? `Unlock ${what}` : `Lock ${what}`]);
     }
     else if (f.kind === 'slot') {
@@ -766,7 +774,11 @@ function moveFocus(dx, dy) {
     if (sc < bs) { bs = sc; best = el; }
   }
   if (best) {
-    S.focus = best.dataset.key;
+    const from = S.focus, to = best.dataset.key, leg = (k) => k.startsWith('gem:') && isLegendaryKind(k.split(':')[1]);
+    S.focus = to;
+    // between pyramid and strip (ADR 0090): in onto the pair's strongest gem, out onto the pair the gems belong to
+    if (from.startsWith('gempair:') && leg(to)) S.focus = stripKey(to.split(':')[1]);
+    else if (leg(from) && to.startsWith('gempair:')) S.focus = `gempair:${from.split(':')[1]}`;
     const bagCells = [...document.querySelectorAll('#bagGrid .cell')];
     const bi = bagCells.indexOf(best); if (bi >= 0) S._lastBagIndex = bi;
     sfx('menu'); renderInventory();
@@ -837,14 +849,15 @@ function equipItem(it, slot) {
   return { slot, old };
 }
 
-function useBagItem(it) {
+// `back`: where the cursor returns after socketing or cancelling (default: the gem's own cell)
+function useBagItem(it, back) {
   const p = G.player, e = p.eq;
   if (!canEquip(it, p.path)) { toast(`${PATHS[p.path].name}s can't use a ${KIND_NAME[it.kind].toLowerCase()}`); sfx('nomana'); return; }
   if (it.kind !== 'gem') {
     const { slot, old } = equipItem(it);
     equipped(it, slot, old, it.kind === 'ring' && old ? `, replacing the weaker ${old.name} (+${old.power}%)` : '');
   } else {
-    S.mode = 'socket'; S.pending = it;
+    S.mode = 'socket'; S.pending = it; S.back = back ?? null;
     // suggest the socket where it adds the most of what the path can use (an empty socket beats a dead gem);
     // if it helps nowhere, the weakest socket
     let best = null, bs = -1e9;
@@ -866,15 +879,16 @@ function confirmAction() {
     delete g.locked; delete g.trash; // lock and throwaway guard the bag stack, not the socketed gem
     e[f.slot].gems[f.i] = g;
     S.mode = 'browse'; S.pending = null;
-    S.focus = cellKeyOf(st);
+    S.focus = S.back ?? cellKeyOf(st);
     finish(`Socketed ${g.name}`, 'gem');
     return;
   }
   if (f.kind === 'bag' && f.item) useBagItem(f.item);
   else if (f.kind === 'gemrow' && f.pair) {
-    // A on a pyramid field: down into its tier strip, onto the lowest tier the hero owns
-    const ts = pouchTiers('legendary'), t = ts.find((x) => stackAt(f.gk, x)) ?? ts[0];
-    S.focus = `gem:${f.gk}:${t}`; sfx('menu'); renderInventory();
+    // A on a pyramid field: one tier owned = socket it right away, else into the tier strip (ADR 0090)
+    const ts = pairTiers(f.gk);
+    if (ts.length === 1) useBagItem(stackAt(f.gk, ts[0]), S.focus);
+    else { S.focus = stripKey(f.gk); sfx('menu'); renderInventory(); }
   }
   else if (f.kind === 'gemrow') lockFocused();
   else if (f.kind === 'slot') {
@@ -1048,7 +1062,7 @@ export function handleInventoryInput() {
   }
   if (S.mode !== 'browse') {
     if (In.pressed.confirm) confirmAction();
-    else if (In.pressed.back || In.pressed.inv) { S.mode = 'browse'; S.focus = S.pending.kind === 'gem' ? cellKeyOf(S.pending) : `bag:${S.pending.id}`; S.pending = null; sfx('menu'); renderInventory(); }
+    else if (In.pressed.back || In.pressed.inv) { S.mode = 'browse'; S.focus = S.pending.kind === 'gem' ? S.back ?? cellKeyOf(S.pending) : `bag:${S.pending.id}`; S.pending = null; sfx('menu'); renderInventory(); }
     return;
   }
   if (In.pressed.inv || In.pressed.back || In.pressed.pause) { closeInventory(); return; }
@@ -1078,7 +1092,11 @@ addEventListener('click', (ev) => {
   const el = ev.target.closest('#inv [data-key]');
   if (!el || !navigable().includes(el)) return;
   if (el.dataset.key === S.focus) confirmAction();
-  else { S.focus = el.dataset.key; sfx('menu'); renderInventory(); }
+  else {
+    S.focus = el.dataset.key;
+    if (S.focus.startsWith('gempair:')) S.pair = S.focus.slice(8); // a click is a choice, also on an empty pair
+    sfx('menu'); renderInventory();
+  }
 });
 // right click does the main action, like Diablo: equip, socket, show the slot's items (ADR 0072).
 // It used to drop the item on the floor; dropping is X / Delete or a click on the "Drop on floor" hint now.
