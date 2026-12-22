@@ -7,23 +7,45 @@
 ## Context
 
 On his first real run into Normal depth 4 Chris found trash and elites far too tanky, while the damage was low enough to
-play half AFK. His fight logs (#846-#853) show three effects on top of each other:
+play half AFK. His fight logs (#846-#865) show three effects on top of each other:
 
 - **The depth's own multiplier**: foe life x3.01 against x1.10 on depth 3.
 - **The Ironhide omen**: another x1.5, on elites too. A brute had 1625 life and took 30 hits, against 8 to 10 on depth 3.
-- **The hero of a real run hits softer** than the reference hero of the curve: weapon damage 53 against 90 in his depth 4
-  trials of 2026-12-21 (level 2 instead of 3, other gems).
+- **The curve assumed too strong a hero.** Compared by gear sheet with his real run:
 
-The Lab bot also needs 33 to 46 % longer per trash kill than when ADR 0067 was fitted.
+  | | real run | hero of the curve |
+  | --- | --- | --- |
+  | Depth 4, damage per second | 167 on arrival, 198 later | 182 |
+  | Depth 4, effective life | 231-242 | 321 |
+  | Level on arrival, depth 4 | 2, reaches 3 there | 3 |
+  | Growth of damage, depth 3 to 4 | about x1.35 | x1.65 |
+
+  The level table is about one depth early, every piece had a good roll, and the armor carried three rubies where he
+  wears one ruby and two topazes. Elite life grew x3.3 from depth 3 to 4 while his damage grew x1.35.
 
 ## Decision
 
-Depth 4 takes the values Chris set live. Depths 5-8 change by the same share: trash life -37 %, elite life -40 % (Uber
-Elites with them), trash damage +3 %, elite damage +8 %. Pack sizes stay. With that the bot is back near the times ADR
-0067 planned.
+Depth 4 takes the values Chris set live: nd 1.63, nh 1.91, ed 1.42, eh 1.95, uh 1.09. Keeping elite fights as long as on
+depth 3 for his real damage gives about x1.9, so his value and the calculation agree.
+
+Depths 5-8 follow from depth 4 for a corrected hero (one level later from depth 4 to 6, average rolls, one ruby and two topazes):
+
+- elite life grows with the hero's damage, all damage with the hero's effective life;
+- trash life stays below that growth (2.00 / 1.94 / 1.75 / 2.13), so trash falls faster on deeper levels;
+- pack sizes stay.
+
+Lab bot with the corrected hero, 16 fights each, depths 4 / 5 / 6 / 7 / 8:
+
+| | 4 | 5 | 6 | 7 | 8 |
+| --- | --- | --- | --- | --- | --- |
+| Trash, seconds per kill | 1.22 | 0.98 | 1.00 | 0.70 | 0.70 |
+| Named elite, seconds | 9.9 | 10.1 | 7.2 | 8.7 | 11.3 |
+| Uber Elite, seconds | 16.6 | 19.6 | 18.5 | 19.9 | 22.5 |
+| Uber Elite, won of 16 | 10 | 10 | 10 | 14 | 11 |
 
 ## Consequences
 
 - Ironhide keeps its +50 %.
-- Normal depth 8 is the anchor of the scaling test (ADR 0092), so its Nightmare values follow.
-- Depths 5-8 are derived, not played yet.
+- Normal depth 8 is the anchor of the scaling test (ADR 0092), so its Nightmare values follow. The test still wears the
+  stronger set, so Normal 8 plays a little easier there than in a run.
+- Depths 5-8 are derived, not played yet. No recent real run reaches them, so the corrected hero is a guess there.

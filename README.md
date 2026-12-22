@@ -330,7 +330,7 @@ yardstick is a Hunter with a fairly good gem set: a gem-economy model (`tools/cu
 makes 80 % of the keep / fuse calls right gives the gem tiers per depth, which the Depth Trials' default sets now
 use on Normal. Life multipliers were fitted with Balancing Lab bot fights; `DEPTH_TUNE` ships them about 5 % harder,
 `DEPTH_CURVE` keeps the raw fit (trial panel: *Curve proposal*). Chris retunes each depth after playing it: since
-`docs/adr/0093` foes on depths 4-8 live clearly shorter (trash -37 %, elites -40 %) and hit a little harder.
+`docs/adr/0093` foes on depths 4-8 live clearly shorter (trash about a third less life, elites about half) and depths 4-5 hit a little harder.
 
 ## Debugging
 
