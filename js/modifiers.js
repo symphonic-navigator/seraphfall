@@ -81,7 +81,8 @@ const forced = (() => {
 export function rollModifiers(L, isBoss) {
   G.modT = 0; G.modNew = null;
   G.mods = rolled(L, isBoss); G.modsRolled = [...G.mods];
-  const fixed = trialOmens();
+  // a Depth Trial's omens, or the set a dev run chose for this depth (runtools.js, ADR 0087)
+  const fixed = trialOmens() || (!G.trial && !G.lab ? G.levelBuild?.om : null);
   if (fixed) G.mods = fixed.filter((k) => MODIFIERS[k]);
   return G.mods;
 }
@@ -129,8 +130,21 @@ export function modStats(s) {
 // ---------------------------------------------------------------- enemies
 export function modEnemySpawn(e) {
   if (!active() || e.isBoss) return;
-  if (hasMod('frenzy')) { e.speed *= 1.3; e.cdMul = (e.cdMul ?? 1) * 0.7; }
-  if (hasMod('ironhide')) e.hp = Math.round(e.hp * 1.5);
+  if (hasMod('frenzy')) frenzied(e, true);
+  if (hasMod('ironhide')) { e.hp = Math.round(e.hp * 1.5); e._ironhide = true; } // before spawnEnemy copies it to maxHp
+}
+// Frenzy and Ironhide sit on the foe itself; the marks let them be put on and taken off again
+function frenzied(e, on) { const k = on ? 1 : -1; e.speed *= 1.3 ** k; e.cdMul = (e.cdMul ?? 1) * 0.7 ** k; e._frenzy = on; }
+function ironhided(e, on) { const k = on ? 1.5 : 1 / 1.5; e.hp = Math.max(1, Math.round(e.hp * k)); e.maxHp = Math.max(1, Math.round(e.maxHp * k)); e._ironhide = on; }
+// a normal run's foes follow the depth's omens as they stand now: chosen in the playtest tools, or restored from a save
+export function syncOmenFoes() {
+  if (!active() || G.trial || G.lab) return;
+  const f = G.mods.includes('frenzy'), i = G.mods.includes('ironhide');
+  for (const e of G.enemies) {
+    if (e.dead || e.isBoss) continue;
+    if (!!e._frenzy !== f) frenzied(e, f);
+    if (!!e._ironhide !== i) ironhided(e, i);
+  }
 }
 export function modDrops() {
   const d = { hp: 1, mana: 1, item: 1 };
@@ -236,8 +250,8 @@ export function keyOmen() {
 // foes already on the depth were built without the new omen: give them what modEnemySpawn would have
 function catchUp(id) {
   const alive = G.enemies.filter((e) => !e.dead && !e.isBoss);
-  if (id === 'frenzy') for (const e of alive) { e.speed *= 1.3; e.cdMul = (e.cdMul ?? 1) * 0.7; }
-  if (id === 'ironhide') for (const e of alive) { e.hp = Math.round(e.hp * 1.5); e.maxHp = Math.round(e.maxHp * 1.5); }
+  if (id === 'frenzy') for (const e of alive) if (!e._frenzy) frenzied(e, true);
+  if (id === 'ironhide') for (const e of alive) if (!e._ironhide) ironhided(e, true);
   if (id === 'horde') {
     const rooms = new Set(alive.map((e) => e.room).filter((r) => r != null));
     for (const ri of rooms) { const r = G.map.rooms[ri]; if (r && !r.start && !r.boss) hordePack(r, 8); }

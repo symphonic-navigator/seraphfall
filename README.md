@@ -115,6 +115,7 @@ The public site is deployed by `.github/workflows/pages.yml` on every push to `m
 | Debug menu (dev mode only) | via Pause | F2 | F2 |
 | FPS counter (frame times, GPU time, render scale, draw calls, shadow lights; dev mode only) | via debug menu | F3 (or `?fps`, which works for anyone) | F3 |
 | Shadows on/off (for comparing performance; dev mode only) | via debug menu | F4 | F4 |
+| Playtest tools (restart depths, foe values, omens, save build; dev mode only) | via Pause | F7 | F7 |
 | Life graph (life over time, min/max, drops; dev mode only) | via debug menu | F8 | F8 |
 | Music volume | via Pause | `,` `.` | `,` `.` |
 | Mute all sound (remembered in this browser) | speaker button on the title screen | Ctrl + M | Ctrl + M |
@@ -287,7 +288,7 @@ node run.mjs --experiment "Mystic +20 % power" --compare --seeds 10   # with and
 
 ## Depth Trials
 
-Dev mode only (title screen *Depth Trials*, debug menu, `F7` in play, `window.__trial`). Play **one depth for real**
+Dev mode only (title screen *Depth Trials*, debug menu, the last rows of the `F7` panel in a run, `window.__trial`). Play **one depth for real**
 to tune how hard it is (`docs/adr/0059`):
 
 1. Pick hero (the Hunter is the reference class), difficulty, depth and a **gear set**: the depth's default (the
@@ -331,6 +332,22 @@ too (handy where the URL can't carry a query, like the Claude artifact). It is n
 Dev mode also opens the Blade and the Mystic on the hero screen and lets their saved runs be resumed (ADR 0057).
 URL test switches (`?lab`, `?fps`, `?mods`, `?nosave`, `?fow`, `?torches`, `?tex`, `?res`, `?lod=off`, `?shadows=every`) and the console hooks
 (`window.__dbg`, `__lab`, `__save`, `__G`) work with or without it.
+
+**Playtest tools** ([ADR 0087](docs/adr/0087-playtest-tools.md)): `F7` in a normal dev run, or Pause → *Playtest
+tools*, opens a panel for testing whole playthroughs (pad, keys or mouse; the game pauses):
+
+- **Life graph** on / off (same as `F8`).
+- **Restart this depth** from its checkpoint, or **go to the start of an earlier depth**, with the hero as they were
+  then. Dev mode keeps the start of every depth of the run (from the first depth entered with this build on). Asks once more.
+- **Foe values of this depth**: damage and life of foes, elites and Uber Elites and the Uber Elites' reinforcements
+  act at once; the pack size on the next restart. Confirm on a row goes back to the shipped value.
+- **Omens of this depth**: switch each one on or off (The Horde on the next restart), none, or as rolled.
+- **Save this build for dev**: hero, level, picks and gear by name, as a set for Depth Trials and the Balancing Lab,
+  and in the artifact database for Claude (`trials`, documents with `kind: "build"`).
+
+Changed values belong to the run: they are saved with it, survive a death, a restart and a reload, show as *TUNED*
+in the HUD, are noted in recorded fights (`context.tuned`), and end the run's achievements. Other modules add rows with
+`addToolSection` (`js/runtools.js`). `window.__tools` works in the console; `node tools/regress/runtools.mjs` checks it.
 
 **Life graph** ([ADR 0063](docs/adr/0063-life-graph.md)): `F8` in dev mode (or the debug menu row) shows a small
 chart in the bottom-right corner with the hero's life over the last 15 s to 5 min (click the window label to

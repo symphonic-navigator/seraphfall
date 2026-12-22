@@ -24,6 +24,17 @@ export const DEPTH_TUNE = {
 };
 export const shipFor = (tier, depth) => ({ nd: 1, nh: 1, ed: 1, eh: 1, ud: 1, uh: 1, pk: 1, ...(DEPTH_TUNE[tier]?.[depth] || {}) });
 
+// A normal run can carry its own values per depth (dev mode, runtools.js, ADR 0087): G.run.tune['tier:depth'] =
+// { nd, nh, ed, eh, ud, uh, pk, sm, om }, only what differs from the shipped tuning. `build` is what the depth in play
+// was built with ({ pk, om }): its pack size stays until the depth is built again, or a reload would find other foes.
+export const tuneKey = (tier, depth) => `${tier}:${depth}`;
+export function runShip(tier, depth, tune, build) {
+  const m = { ...shipFor(tier, depth), ...(tune?.[tuneKey(tier, depth)] || {}) };
+  if (build) m.pk = build.pk;
+  return m;
+}
+export const buildOf = (tier, depth, tune) => { const m = runShip(tier, depth, tune); return { pk: m.pk, om: Array.isArray(m.om) ? [...m.om] : null }; };
+
 // The difficulty curve (ADR 0067, 2026-12-21): the Normal depths 4-8 derived from the approved depths 1-3 with Balancing
 // Lab simulations (tools/curve). Chris' goals: trash dies faster with every depth (the Rambo feeling back in hell), an
 // elite fight lasts about as long as on depths 1-3, a hit hurts as much as on depth 3; Hunter with a fairly good gem
