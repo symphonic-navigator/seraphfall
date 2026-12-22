@@ -48,8 +48,8 @@ yardstick: it knows the gimmicks but has no surprise to get over, so the real nu
 | Depth | Boss | Gimmick | Won | Time | Lowest life (median) |
 |---|---|---|---|---|---|
 | 2 | Old Mattock, the Sexton | digs after you by lantern light; shoot the lantern and he is blind | 24/24 | 53 s | 36 % |
-| 2 | The Rootwife | hangs out of reach until three sap-hearts burst, then crawls | 23/24 | 60 s | 20 % |
-| 2 | The Moth Bride | can only be hurt in candlelight, and snuffs the candles | 24/24 | 61 s | 36 % |
+| 2 | The Rootwife | hangs out of reach until three sap-hearts burst, then crawls | 23/24 | 81 s | 27 % |
+| 2 | The Moth Bride | can only be hurt in candlelight, and snuffs the candles | 23/24 | 81 s | 32 % |
 | 4 | The Bellfounder | rings shockwaves with one gap, faster the hotter he gets; quench him in the basin | 24/24 | 62 s | 34 % |
 | 4 | The Tallow Abbot | his wax slows and burns; shoot out the wick to stop the fire | 24/24 | 56 s | 28 % |
 | 4 | The Tithe-Taker | takes a socketed gem per hit; free the chained debtors to win it back | 24/24 | 56 s | 40 % |
@@ -75,6 +75,11 @@ better gear than the difficulty accounts for (without it the Sexton lasted 7 s i
 - The Rootwife and the Moth Bride: beaten in 21 s each, too short. Life +10 % (1130 to 1240, 800 to 880).
 - With the extra life the bot lost too often to the Rootwife in Nightmare, so the damage factor there fell from 2.2 to
   1.95. The bot, 24 fights per boss at depth 2: Nightmare 62 of 72 won, 53 to 63 s; Judgement 62 of 72 won, 52 to 61 s.
+- Same day, second step: his recorded kills were far shorter than the bot's, so both went to +50 % of their first life
+  (1700 and 1200), about as long as Old Mattock for him. The bot now needs about 80 s and wins 23 of 24 (Normal). The
+  Rootwife is the hardest of the three later on: 8 of 12 in Nightmare, 7 of 12 in Judgement (Moth Bride 11 and 10).
+- Principle (Chris): the bosses are optional, so they should be hefty. If one is still too tame, raise its danger next,
+  not its life.
 - A good player with good gear is two to three times as fast as the bot, so bot times are an upper bound.
 
 ## Consequences
