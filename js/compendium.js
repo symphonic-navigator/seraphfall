@@ -14,6 +14,7 @@ import {
   dustValue, unlockedTier, RUN, GEM_SPEC, JEWEL,
 } from './data.js';
 import { MODIFIERS, modName } from './modifiers.js';
+import { MIMIC } from './mimic.js';
 import { AFFIXES, ELITES } from './elites.js';
 import { BRANCHES } from './branches.js';
 import { BREAK } from './breakables.js';
@@ -219,6 +220,7 @@ const CHAPTERS = [
         row('Side chambers', 'Optional rooms off the main path, each guarded by a named elite.'),
         row('Secret rooms', `Hidden behind cracked, crumbling walls. A wall breaks after ${B.crackHp} hits: a sword or arrow hit counts 1, a combo finisher or Cleave 2, a Mythic Burst ${B.crackHp}. Each secret room holds ${B.secretDust[0]}-${B.secretDust[1]} magic dust.`),
         row('Chests', 'Every cleared hall (except the exit) leaves a chest.'),
+        row('Mimics', `From depth ${MIMIC.minLevel} on, about one chest in ${Math.round(1 / MIMIC.chance)} is a monster. Watch it for a moment: now and then the lid of a mimic lifts a crack and something glows inside. Walk up to it and it wakes with a bite. Shoot or strike it first and it is the one caught out, stunned for ${MIMIC.caught} s. It is about as strong as a named elite, bites, leaps, spits cursed coins and drags you in with its tongue (roll to tear free; a tongue that misses leaves it open). It drops what the chest would have held and stays out of the elite counter.`),
         row('Omen fountains', `${SHRINES.boosts[0]}-${SHRINES.boosts[1]} per depth, a slim pillar with an orb glowing in the colour of its omen. Walk into one and its positive omen holds for you for ${SHRINES.omen.t} s: ${Object.keys(SHRINES.omen.pool).map((k) => MODIFIERS[k].name).join(', ')} (see Omens). Each fountain of a depth gives a different one, never one the depth already has, and works once: save it for a hard fight. Its omen shows at the top with a bar that shrinks and blinks in its last ${SHRINES.omen.blink} s. It rests while you are in town.`),
         row('Healing springs', `${SHRINES.springs[0]}-${SHRINES.springs[1]} per depth, a small basin of glowing water. Walk into one while hurt and it restores your life and mana, once. At full strength it keeps its water for later. Fountains and springs stand far apart and show on both maps (diamonds) until they are spent.`),
         row('Lava', `Many halls of hell hold lava: pools, rivers, and lava pouring over a wall. Nobody can walk through it, but shots fly over it. Knock a foe into it (at ${LAVA.hurlSpeed} m/s or more: Shield Charge and its slam, Cleave, Nova, a Mythic Burst) and it burns at once. Its loot stays on the bank. The Archon never burns.`),

@@ -230,7 +230,7 @@ export function updateBigmap(dt) {
   // the destination picked in the travel list pulses, so the names in the list find their place on the map
   const pick = map.pillars?.[waypointPick()];
   if (pick) ring(X(pick.x, pick.z), Y(pick.x, pick.z), r * 2.6, C.wayp, t);
-  for (const ch of G.chests) if (!ch.open && seen(ch.x, ch.z)) { sq(X(ch.x, ch.z), Y(ch.x, ch.z), r * 0.7, C.chest); used.add('chest'); }
+  for (const ch of G.chests) if (!ch.open && !ch.foe && seen(ch.x, ch.z)) { sq(X(ch.x, ch.z), Y(ch.x, ch.z), r * 0.7, C.chest); used.add('chest'); }
   // unspent omen fountains (in their omen's colour) and healing springs (ADR 0085)
   if (!map.isTown) for (const s of G.built?.shrines || []) if (!s.used && seen(s.x, s.z)) { diamond(X(s.x, s.z), Y(s.x, s.z), r * 0.85, s.type === 'heal' ? C.spring : '#' + s.color.toString(16).padStart(6, '0')); used.add(s.type === 'heal' ? 'spring' : 'shrine'); }
   for (const pk of G.pickups) {
@@ -244,7 +244,7 @@ export function updateBigmap(dt) {
     if (e.prop) continue;
     if (e.unique) { skull(x, y, r * 1.35, '#ff7a3a'); used.add('unique'); }
     else if (e.uber || e.keybearer) { crown(x, y, r * 1.05, C.uber); if (e.keybearer) keyIcon(x + r * 1.3, y + r * 0.9, r * 0.7, C.key); used.add('uber'); }
-    else if (e.named) { dot(x, y, r * 0.6, C.elite); used.add('elite'); }
+    else if (e.named || e.mimic) { dot(x, y, r * 0.6, C.elite); used.add('elite'); }
     else if (e.guardian) { dot(x, y, r * 0.5, C.guardian); used.add('guardian'); }
     else { dot(x, y, Math.max(2, r * 0.32), C.foe, false); used.add('foe'); }
   }

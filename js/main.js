@@ -603,6 +603,7 @@ function loadLevel(L, seed = newSeed(), opts = {}) {
   G.levelSeed = seed; seedRandom(seed);
   // what the depth is built with: its shipped tuning or the run's own (ADR 0087); a rebuilt depth keeps what it had
   G.levelBuild = opts.build || buildOf(RUN.tier, L, G.run?.tune);
+  if (!opts.build) G.levelBuild.nasty = 1; // the omen pool of this depth knows Nasty Surprise (modifiers.js)
   const uq = uniqueToBuild(G.levelBuild, L); // its Unique boss, if it has one (ADR 0088)
   if (uq) fetchUniqueRig(uq);
   if (uq && !opts.build) G.levelBuild.uq = uq;
@@ -1308,10 +1309,12 @@ window.__dbg = {
   clearAll: () => { for (const e of [...G.enemies]) if (!e.dead && !e.isBoss) damageEnemy(e, 99999, 'myth'); for (const r of G.map.rooms) { r.cleared = true; r.visited = true; } },
   secrets: () => (G.map.cracks || []).map((c) => ({ x: c.tiles[0][0], z: c.tiles[0][1], broken: c.broken, room: c.room })),
   branches: () => G.map.rooms.filter((r) => r.branch).map((r) => ({ id: r.id, kind: r.branch, x: r.cx, z: r.cy })),
+  // a mimic in its disguise at an offset from the hero (mimic.js)
+  mimic: (dx = 4, dz = 0) => { const p = G.player.pos; spawnChest({ cx: p.x, cy: p.z, id: -1 }, true); const c = G.chests.at(-1); c.x = p.x + dx; c.z = p.z + dz; c.g.position.set(c.x, 0, c.z); return c; },
   // model showcase: a chest and one of every pickup around the player, none collected until you walk off
   props: () => {
     const p = G.player.pos;
-    spawnChest({ cx: p.x, cy: p.z, id: -1 }); const c = G.chests.at(-1); c.x = p.x + 1.6; c.z = p.z - 1.0; c.g.position.set(c.x, 0, c.z);
+    spawnChest({ cx: p.x, cy: p.z, id: -1 }, false); const c = G.chests.at(-1); c.x = p.x + 1.6; c.z = p.z - 1.0; c.g.position.set(c.x, 0, c.z);
     const L = G.level;
     const items = [makeWeapon('sword', L), makeWeapon('shield', L), makeArmor(L), makeJewel('ring', L, 'magic'), makeJewel('amulet', L, 'sword'), makeGem(L), makeGem(L)];
     const kinds = [['hp'], ['mana'], ['key'], ...items.map((it) => ['item', it])];

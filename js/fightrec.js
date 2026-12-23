@@ -144,7 +144,7 @@ function describeFoe(e) {
   const p = G.player.pos;
   return {
     id: foeId(e), name: e.name, type: e.type, skin: e.skin || G.biome?.id || null, elite: e.affixes ? e.affixes.slice() : null,
-    boss: !!e.isBoss, keybearer: !!e.elite, hp: Math.round(e.hp), maxHp: Math.round(e.maxHp), dmg: r2(e.dmg), speed: r2(e.speed),
+    boss: !!e.isBoss, keybearer: !!e.elite && !e.mimic, hp: Math.round(e.hp), maxHp: Math.round(e.maxHp), dmg: r2(e.dmg), speed: r2(e.speed),
     dist: r2(Math.hypot(e.pos.x - p.x, e.pos.z - p.z)),
   };
 }

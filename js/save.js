@@ -149,7 +149,7 @@ function depthChanges(Z, map) {
     doorsOpen: !!map.doorsOpen,
     foes: alive.map((e) => [e.sid, r2(e.pos.x), r2(e.pos.z), Math.round(e.hp), e.active ? 1 : 0]),
     named: alive.filter(countsAsElite).length,
-    chests: Z.chests.map((c) => [c.room, r2(c.x), r2(c.z), c.open ? 1 : 0]),
+    chests: Z.chests.map((c) => [c.room, r2(c.x), r2(c.z), c.open ? 1 : 0, ...(c.mimic ? [1, r2(c.foe ? c.foe.hp / c.foe.maxHp : c.hpK || 1)] : [])]), // a mimic: 1 and its share of life (ADR 0096)
     drops: Z.pickups.map((pk) => [pk.kind, r2(pk.x), r2(pk.z), pk.item ?? null]),
     crates: (Z.built?.breakables || []).map((b) => (b.broken ? 1 : 0)).join(''),
     cracks: (map.cracks || []).map((c) => (c.broken ? 1 : 0)).join(''),
@@ -390,11 +390,12 @@ export function restoreDepth(s) {
   // chests (they appear when a room is cleared, so all of them come from the save)
   for (const c of G.chests) G.levelGroup.remove(c.g);
   G.chests = [];
-  for (const [room, x, z, open] of d.chests || []) {
+  for (const [room, x, z, open, mimic, hpK] of d.chests || []) {
     const r = map.rooms[room] || { cx: x, cy: z, id: room };
-    spawnChest({ cx: r.cx, cy: r.cy, id: room });
+    spawnChest({ cx: r.cx, cy: r.cy, id: room }, !!mimic); // an awake mimic is back in its disguise, as wounded as it was
     const c = G.chests.at(-1);
     c.x = x; c.z = z; c.g.position.set(x, 0, z); c.t = 1;
+    if (mimic) c.hpK = hpK;
     if (open) { c.open = true; c.ot = 1; c.lid.rotation[c.openAxis] = c.openTo; }
   }
   // loot on the floor

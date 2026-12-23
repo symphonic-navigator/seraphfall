@@ -34,6 +34,7 @@ import { CL, logHit, logHurt, logCast, logEvent, foeId } from './combatlog.js';
 import { noteKill } from './massacre.js';
 import { rollRes, rollTriple, noteProc, tickRes, resStrength, RES_HEX, RES_COLORS, RES_NAMES } from './resonance.js';
 import { legendaryFly } from './legendfx.js';
+import { rollMimic, makeMimicModel, stepDisguise } from './mimic.js';
 import { stepUnique, stepProp, onUniqueDeath } from './uniques.js';
 
 const V = new THREE.Vector3();
@@ -1120,12 +1121,13 @@ export function randomRoomSpot(r, margin) {
   }
   return null;
 }
-export function spawnEnemy(type, x, z, room, biome, L, elite = false) {
+// body: a ready-made model instead of the type's own (the mimic wakes in the chest it already is)
+export function spawnEnemy(type, x, z, room, biome, L, elite = false, body = null) {
   const def = ENEMIES[type];
   const [name, color] = SKINS[biome][type];
   const tune = SKIN_TUNE[biome]?.[type] || {};
-  const rigName = riggedFor(biome, type);
-  const model = rigName ? makeRiggedModel(rigName, elite ? 0xffd24a : null) : makeEnemyModel(type, biome, elite ? 0xffd24a : color);
+  const rigName = body ? null : riggedFor(biome, type);
+  const model = body || (rigName ? makeRiggedModel(rigName, elite ? 0xffd24a : null) : makeEnemyModel(type, biome, elite ? 0xffd24a : color));
   const sc = elite ? 1.3 : 1; // elite = the Uber Elite look (gold; 'key' adds the key); elites.js sets its size and numbers
   model.group.scale.setScalar(sc);
   const e = {
@@ -1255,6 +1257,7 @@ function killEnemy(e) {
   if (e.isBoss) return;
   if (e.unique) { onUniqueDeath(e); return; }
   modEnemyKill(e);
+  if (e.mimic) { chestLoot(e.pos.x, e.pos.z); return; } // exactly what the chest would have held (mimic.js)
   // drops (omens scale the chances)
   const r = Math.random(), dm = modDrops();
   if (r < 0.28 * dm.hp) spawnPickup('hp', e.pos.x, e.pos.z);
@@ -1353,6 +1356,7 @@ export function updateEnemies(dt) {
     m.group.position.set(e.pos.x, e.lift || 0, e.pos.z);
     m.group.rotation.y = e.face;
     if (m.rig) updateRig(e, dt);
+    else e.anim?.(e, dt); // the mimic's jaws (mimic.js)
     // flash
     const fl = e.flash > 0;
     if (fl !== e._fl) {
@@ -1394,7 +1398,7 @@ export function updateEnemies(dt) {
   }
 }
 
-function moveToward(e, tx, tz, speed, dt) {
+export function moveToward(e, tx, tz, speed, dt) {
   // unstick: if we barely moved for a while, sidestep for a moment
   if (e._side > 0) {
     e._side -= dt;
@@ -1856,18 +1860,21 @@ export function dropItem(item) {
 }
 
 // ================================================================ chests
-export function spawnChest(room) {
+// mimic: this chest is a monster in disguise (mimic.js, ADR 0096); rolled unless the caller knows (a restored save)
+export function spawnChest(room, mimic = rollMimic()) {
   let pos = null;
   for (let t = 0; t < 20 && !pos; t++) {
     const x = Math.floor(room.cx) + randi(-1, 1), z = Math.floor(room.cy) + randi(-1, 1);
     if (freeAt(x, z, 0.6)) pos = { x, z };
   }
   if (!pos) pos = { x: room.cx, z: room.cy };
-  const g = new THREE.Group();
+  let g = new THREE.Group();
   const biome = G.biome?.id === 'hell' || G.biome?.id === 'heaven' ? G.biome.id : 'cellar';
-  const model = getModel(`chest_${biome}`, 1.2);
+  const beast = mimic ? makeMimicModel(biome) : null; // null: no generated chest to hide in, so it stays a chest
+  const model = beast ? null : getModel(`chest_${biome}`, 1.2);
   let lid = model && model.getObjectByName('lid'), openAxis = 'z', openTo = 1.15;
-  if (lid) {
+  if (beast) { g = beast.group; g.rotation.y = Math.PI / 6 + rand(-0.35, 0.35); lid = beast.mimic.lid; } // same angles: its front is +Z
+  else if (lid) {
     // generated chest: front (lock) faces local +X, the lid pivots on its back edge
     g.add(model); g.rotation.y = -Math.PI / 3 + rand(-0.35, 0.35);
   } else {
@@ -1883,13 +1890,21 @@ export function spawnChest(room) {
   g.scale.setScalar(0.01);
   G.levelGroup.add(g);
   spawnParticles(pos.x, 0.5, pos.z, 20, [0xffd860, 0xffffff], { speed: 3, up: 3, life: 0.7 });
-  G.chests.push({ g, lid, openAxis, openTo, x: pos.x, z: pos.z, open: false, t: 0, room: room.id });
+  G.chests.push({ g, lid, openAxis, openTo, x: pos.x, z: pos.z, open: false, t: 0, room: room.id, ...(beast ? { mimic: true, model: beast } : {}) });
+}
+// what a chest holds; a slain mimic drops the same
+function chestLoot(x, z) {
+  const n = Math.random() < 0.35 ? 2 : 1;
+  for (let i = 0; i < n; i++) spawnPickup('item', x + rand(-0.6, 0.6), z + rand(-0.6, 0.6), rollDrop());
+  spawnPickup(Math.random() < 0.5 ? 'hp' : 'mana', x, z);
 }
 export function updateChests(dt) {
   const p = G.player;
   for (const c of G.chests) {
+    if (c.foe) { c.x = c.foe.pos.x; c.z = c.foe.pos.z; continue; } // an awake mimic: updateEnemies runs it
     c.t += dt;
     c.g.scale.setScalar(Math.min(1, c.t * 4));
+    if (c.mimic) { stepDisguise(c, dt); continue; }
     if (c.open) {
       // ease the lid open on its hinge, with a little overshoot-free settle
       c.ot = Math.min(1, (c.ot || 0) + dt * 2.2);
@@ -1899,9 +1914,7 @@ export function updateChests(dt) {
     }
     if (!p.dead && Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < 1.25) {
       c.open = true; sfx('chest');
-      const n = Math.random() < 0.35 ? 2 : 1;
-      for (let i = 0; i < n; i++) spawnPickup('item', c.x + rand(-0.6, 0.6), c.z + rand(-0.6, 0.6), rollDrop());
-      spawnPickup(Math.random() < 0.5 ? 'hp' : 'mana', c.x, c.z);
+      chestLoot(c.x, c.z);
       spawnParticles(c.x, 0.7, c.z, 24, [0xffd860, 0xffffff], { speed: 3, up: 5, life: 0.8 });
     }
   }
