@@ -163,7 +163,7 @@ export function volleyFor(e) {
 //            within guardR m of the spot counts as guardW m of extra distance
 export const ESCAPE = { notice: 0.5, hitFocus: 0.25, forget: 0.6, cone: 0.2, reach: 15, min: 4.5, max: 7.5, away: 6, tell: 0.3, cd: [6, 8.5], guardR: 3, guardW: 2, minThreat: 0 };
 
-const angDiff = (a, b) => { let d = (a - b) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; else if (d < -Math.PI) d += Math.PI * 2; return d; }; // no loop: ends for any number (ADR 0099)
+const angDiff = (a, b) => { let d = (a - b) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; else if (d < -Math.PI) d += Math.PI * 2; return d; }; // no loop: ends for any number (ADR 0100)
 
 // is the hero targeting this foe right now?
 function targeted(e, d) {

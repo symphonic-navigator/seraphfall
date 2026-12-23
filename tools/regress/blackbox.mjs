@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Crash and freeze recorder (ADR 0099), in a real browser: an exception in one step does not stop the picture and
+// Crash and freeze recorder (ADR 0100), in a real browser: an exception in one step does not stop the picture and
 // is noted once; an endless loop is named after the next start; NaN can't hang the path search.
 //   node tools/regress/blackbox.mjs [root]
 import { createServer } from 'node:http';

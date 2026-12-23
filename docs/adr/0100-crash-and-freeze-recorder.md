@@ -1,4 +1,4 @@
-# ADR 0099: Crash and freeze recorder
+# ADR 0100: Crash and freeze recorder
 
 - Status: accepted
 - Date: 2026-12-23

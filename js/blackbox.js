@@ -1,4 +1,4 @@
-// Flight recorder for crashes and freezes (ADR 0099): when the game freezes, the next start says where.
+// Flight recorder for crashes and freezes (ADR 0100): when the game freezes, the next start says where.
 //
 // Three things can stop the picture, and each leaves a different trace:
 //   1. an exception: `guarded()` around the parts of a frame catches it, notes the stack and lets the rest of the

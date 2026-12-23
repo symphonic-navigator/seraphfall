@@ -102,7 +102,7 @@ function init() {
   initHpGraph(); // F8 in dev mode: life graph for balancing (hpgraph.js)
   initFightRec(); // F6: fight recorder for Claude (fightrec.js, ADR 0048)
 
-  // crash and freeze recorder (blackbox.js, ADR 0099)
+  // crash and freeze recorder (blackbox.js, ADR 0100)
   initBlackbox({ canvas: renderer.domElement, toast, info: () => ({ gpu: { ...renderer.info.memory, programs: renderer.info.programs?.length } }) });
   initParticles(scene);
   initAudio();
@@ -847,7 +847,7 @@ function loop(now) {
   if (In.pressed.controls) { cycleControlPreset(1); toast(`Controls: ${CONTROL_NAMES[CONTROLS.preset]}`); renderVolumes(); }
   $('soundHint').classList.toggle('show', !AudioState.unlocked && !AudioState.muted && G.mode !== 'loading');
 
-  // each part on its own: an exception in one is noted (blackbox.js, ADR 0099) and the others still run
+  // each part on its own: an exception in one is noted (blackbox.js, ADR 0100) and the others still run
   guarded('mode', stepMode, dt, rawDt);
   guarded('visuals', stepVisuals, dt);
   guarded('draw', drawFrame, dt, rawDt);
