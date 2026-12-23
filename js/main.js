@@ -2,6 +2,7 @@
 import { renderRecap, clearRecap } from './recap.js';
 import * as THREE from 'three';
 import { G } from './state.js';
+import { initRunLog, beginLeg, endLeg, dropLeg, tickRunLog, rlDust } from './runlog.js';
 import { openCompendium, handleCompendiumInput, initCompendium } from './compendium.js';
 import { animateBleed } from './bleed.js';
 import { initBackdrop, resizeBackdrop, updateBackdrop, renderFrame, forceShadow } from './backdrop.js';
@@ -45,10 +46,10 @@ import { newSeed, seedRandom, unseedRandom, tagLevel, saveNow, tickSave, clearSa
 import { initSlots, openTitle, handleTitleInput, handleSlotsInput } from './slots.js';
 import { achTick, achWin, cheated, initAchievements, handleAchInput, seedFromSaves } from './achievements.js';
 import { initLab, openLab, labTick, showRunExperiment } from './labui.js';
-import { initTrial, openSetup as openTrialSetup, trialPanel, trialDepthStart, trialTick, trialOutcome, handleTrialInput, trialPending, trialResume, trialStop, applyKit } from './trial.js';
+import { initTrial, openSetup as openTrialSetup, trialPanel, trialDepthStart, trialTick, trialOutcome, handleTrialInput, trialPending, trialResume, trialStop, applyKit, keepHero } from './trial.js';
 import { initCompanions, loadCompanions, updateCompanion, removeCompanion, companionState, petHurry, giveToPet, petForget } from './companion.js';
 import { setRunExperiment, runExperiment, experimentSummary } from './tuning.js';
-import { listLib, getLib } from './lab.js';
+import { listLib, getLib, heroSheet } from './lab.js';
 import { DEV, initDevToggle } from './dev.js';
 import { initRunTools, openRunTools, handleRunTools, runToolsTick } from './runtools.js';
 import { buildOf } from './trialmul.js';
@@ -64,6 +65,7 @@ import {
   renderInventory, setInventoryRenderer, glyph, quickUpgrade,
 } from './ui.js';
 import { updateBigmap, toggleBigmap, BIGMAP, MAP_PREFS, setMapOpacity } from './bigmap.js';
+import { isUpgrade } from './inventory.js';
 import { stageW, stageH, VIEW, UI_PREFS, stepUiScale } from './view.js';
 import { placeWaypoints, buildWaypoints, updateWaypoints, hideWaypoints } from './waypoints.js';
 
@@ -99,6 +101,7 @@ function init() {
   initWisp(scene); // the guiding wisp that shows the way to the current objective (wisp.js)
   initPerf(); // F3: FPS overlay, F4: shadows on/off (perf.js)
   initHpGraph(); // F8 in dev mode: life graph for balancing (hpgraph.js)
+  initRunLog({ heroSheet, isUpgrade, toast, slot: () => SAVE.slot, keepHero }); // whole-run counts for balancing (runlog.js, ADR 0101)
   initFightRec(); // F6: fight recorder for Claude (fightrec.js, ADR 0048)
 
   initParticles(scene);
@@ -183,6 +186,7 @@ function quitToTitle() {
 }
 // drop the run in play (player, depth, town) so another one can be resumed or started
 function teardownRun() {
+  dropLeg();
   disposeZone(G.townStash); disposeZone(G.dungeonStash);
   try { disposeLevel(); } catch (e) { /* nothing built */ }
   G.levelGroup = null; G.built = null; G.map = null; G.boss = null;
@@ -194,6 +198,7 @@ function teardownRun() {
 
 // a new hero for the current slot (SAVE.slot): the run in it is over, abandoned or the slot was empty
 function goClassSelect() {
+  endLeg('abandoned');
   unlockAudio();
   clearSave(); // the run is over or abandoned
   for (const id of ['title', 'slots', 'dead', 'win', 'pause', 'inv']) show(id, false);
@@ -266,6 +271,7 @@ function restartDepth(L) {
   if (!DEV || !G.player || G.lab || G.trial) return false;
   if (G.run.hardcore) cheated(); // a second chance a Hardcore run doesn't have
   if (!rewindTo(L)) return false;
+  endLeg('restart');
   const n = SAVE.slot;
   teardownRun();
   if (!resumeRun(n, { rise: true, restart: true })) { openTitle(); return false; }
@@ -275,6 +281,7 @@ const winSel = { i: 0, opts: [] };
 function showWin() {
   if (G.trial && trialOutcome('won')) return;
   const next = DIFFICULTIES[RUN.tier + 1];
+  endLeg('won');
   achWin(); // before clearSave: the hero's gems still count
   const fresh = next && unlockTier(RUN.tier + 1);
   clearSave(); // a won run is not resumed; ascending starts a new save
@@ -307,7 +314,7 @@ function ascend() {
   clearRecap(); resetMassacre(); G.run = { uberFree: true, kills: 0, startTime: performance.now(), dust: G.run.dust ?? 0, hardcore: !!G.run.hardcore, ...(G.run.uniques ? { uniques: G.run.uniques } : {}) }; // which Uniques this hero has met: the next tier draws others
   G.deepest = 1; G.fountainUsed = new Set(); G.depths = {};
   $('hud').classList.add('show'); updateRunBadge();
-  loadLevel(1);
+  loadLevel(1); beginLeg('ascend');
   G.mode = 'play'; forgetStarts(); markCheckpoint(true); saveNow();
   setTimeout(() => toast(`${RUN.diff.name}: ${RUN.diff.blurb}`, 'boss'), 2000);
 }
@@ -322,7 +329,7 @@ function beginTrial(t) {
   scene.add(p.model.group);
   applyKit(p, t.ch);
   G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
-  clearRecap(); resetMassacre(); G.run = { uberFree: true, kills: 0, startTime: performance.now(), dust: 0 };
+  clearRecap(); resetMassacre(); G.run = { uberFree: true, kills: 0, startTime: performance.now(), dust: t.ch?.carry?.dust || 0 };
   G.deepest = t.depth; G.fountainUsed = new Set(); G.depths = {};
   heroHud(p);
   loadLevel(t.depth, t.seed);
@@ -344,7 +351,7 @@ function startRun(path, hero = null) {
   clearRecap(); resetMassacre(); G.run = { uberFree: true, kills: 0, startTime: performance.now(), dust: 0, hardcore: hcPick };
   G.deepest = 1; G.fountainUsed = new Set(); G.depths = {};
   heroHud(p); updateRunBadge();
-  loadLevel(1);
+  loadLevel(1); beginLeg('start');
   G.mode = 'play';
   forgetStarts(); markCheckpoint(true); // depth 1 is the run's first checkpoint (ADR 0086)
   saveNow();
@@ -389,6 +396,7 @@ function resumeRun(slot, opts = {}) {
       G.portalArmed = false;
       if (s.inTown && G.portal) enterTown();
     }
+    beginLeg(opts.restart ? 'restart' : opts.rise ? 'rise' : 'resume');
     updateMinimap(0, true); updateHud(); updateRunBadge();
     if (opts.rise) {
       G.mode = 'play'; G.player.iframes = 2;
@@ -696,6 +704,7 @@ function updateStairWalk(dt) {
 // walking back finds it as it was. Going down forgets every depth two or more above the new one: walking back
 // there finds it rebuilt, with fresh foes and no top-end loot (Chris, 2026-12-19: no farming the upper depths).
 function goToDepth(L, dir) {
+  endMassacre(); endLeg(dir > 0 ? 'down' : 'up'); // a streak's dust still belongs to the depth it was earned on
   const here = depthRecord();
   if (here) G.depths[G.level] = here;
   if (dir > 0) for (const k of Object.keys(G.depths)) if (+k <= L - 2) G.depths[k] = { forgotten: true };
@@ -715,6 +724,7 @@ function goToDepth(L, dir) {
     setTimeout(() => toast('This depth has shifted since you left it. Its foes have returned, its finest treasures have not.', 'warn'), 1500);
   } else loadLevel(L);
   if (dir < 0) arriveFromBelow();
+  beginLeg(dir > 0 ? 'down' : 'up');
   G.stairsArmed = false;
   updateMinimap(0, true); updateHud();
 }
@@ -904,6 +914,7 @@ function loop(now) {
   gpuEnd();
   updateResScale(rawDt);
   updatePerf(rawDt);
+  tickRunLog(rawDt); // runlog.js
   achTick(rawDt); // achievements: depth reached, legendary gems (once a second, real runs only)
 }
 
@@ -1154,7 +1165,7 @@ const DBG_ROWS = [
   { label: () => 'Drop showcase: plain, notable and glorious loot', run: () => { closeDebug(); window.__dbg.drops(); } },
   { label: () => 'Call the guiding wisp now', run: () => { closeDebug(); callWisp(); } },
   { label: () => 'Kill all enemies on this depth', run: () => window.__dbg.killRoom(), cheat: true },
-  { label: () => 'Give 500 magic dust', run: () => { G.run.dust += 500; toast('+500 magic dust', 'gold'); }, cheat: true },
+  { label: () => 'Give 500 magic dust', run: () => { G.run.dust += 500; rlDust(500, 'debug'); toast('+500 magic dust', 'gold'); }, cheat: true },
   { label: () => 'Open a town portal here', run: () => { closeDebug(); if (!G.map.isTown) { openPortalHere(); zoneTravel(enterTown); } } },
   { label: () => 'Reroll level omens', run: () => { rollModifiers(G.level, G.map.isBoss); applyLighting(G.biome); toast(modSummary() || 'No omens', 'gold'); } },
   { label: () => `Fight recorder for Claude: ${recOn() ? 'ON' : 'off'}  (Shift+F6)`, run: () => setRec(!recOn()) },

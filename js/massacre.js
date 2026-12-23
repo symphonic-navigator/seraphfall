@@ -4,6 +4,7 @@
 //   dust = round(perKill * kills * depth * tier bonus), credited at once (no mote to chase)
 // Not in town, not in the Balancing Lab, and foes the Archon summons don't count (e.summoned).
 import { G } from './state.js';
+import { rlDust } from './runlog.js';
 import { sfx } from './audio.js';
 import { dmgNum, toast } from './ui.js';
 import { spawnParticles } from './particles.js';
@@ -66,7 +67,7 @@ function finish() {
   const p = G.player;
   if (k < 0 || !p || p.dead) return;
   const dust = streakDust(n, G.level || 1);
-  G.run.dust = (G.run.dust || 0) + dust;
+  G.run.dust = (G.run.dust || 0) + dust; rlDust(dust, 'kill streaks');
   G.run.bestStreak = Math.max(G.run.bestStreak || 0, n);
   dmgNum(p.pos, `+✦ ${dust}`, '#ffd86a', true);
   toast(`${MASSACRE.tiers[k].name}! ${n} kills · +${dust} magic dust`, 'gold');

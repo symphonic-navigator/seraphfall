@@ -14,6 +14,7 @@
 // The Archon fight itself is not saved: on the boss depth the Archon starts over.
 import { dropSlainUnique } from './uniques.js';
 import { G } from './state.js';
+import { keepLeg, endLeg } from './runlog.js';
 import { RUN, MAX_LEVEL, bumpId, dustValue, isRanged, makeWeapon, mergeGemStacks, ensureJewelSocket } from './data.js';
 import { syncGemLocks } from './pouch.js';
 import { seenForSave, seenFromSave } from './seen.js';
@@ -177,7 +178,7 @@ export function saveNow() {
     const s = snapshot();
     if (!s) return false;
     const json = JSON.stringify(s);
-    localStorage.setItem(slotKey(SAVE.slot), json);
+    localStorage.setItem(slotKey(SAVE.slot), json); keepLeg(); // the run log's counts, same moment (runlog.js)
     if (cpWanted) { localStorage.setItem(cpKey(SAVE.slot), json); cpWanted = false; if (cpFirst) keepStart(s.level, json); }
     setLive(SAVE.slot);
     return true;
@@ -251,7 +252,7 @@ export function onHeroDeath() {
   const p = G.player;
   if (!p || G.lab || G.trial) return 0;
   if (p.deathHandled !== undefined) return p.deathHandled;
-  p.deathHandled = 0;
+  p.deathHandled = 0; endLeg('death');
   if (G.run?.hardcore || OFF) { clearSave(); return 0; }
   try {
     const s = JSON.parse(localStorage.getItem(cpKey(SAVE.slot)) || 'null');

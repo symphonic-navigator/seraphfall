@@ -1,6 +1,7 @@
 // Player, enemies, projectiles, pickups, chests, doors and the boss.
 import * as THREE from 'three';
 import { G } from './state.js';
+import { rlHit, rlKill, rlSource, rlDrop, rlPicked, rlOrb, rlHurt, rlCount } from './runlog.js';
 import {
   rand, randi, pick, clamp, ENEMIES, SKINS, SKIN_TUNE, rollEnemyType, enemyHpMul, enemyDmgMul, PLAYER, PATHS, GEMS,
   GEM_SPEC, gemSpec, JEWEL, JEWEL_SLOTS, jewelSockKind, makeWeapon, makeArmor, makeJewel, rollLoot, scaleFor, ITEM_COLOR, biomeFor, foeBiomeFor, MAX_LEVEL, RUN, lootLevel, gemPower, gemParts,
@@ -938,6 +939,7 @@ export function damagePlayer(amount, fromX, fromZ, src, opts = {}) {
   const dmg = Math.max(1, Math.round(amount * (1 - dr)));
   p.sleepT = 0; // pain wakes
   p.hp -= dmg; p.hurtT = 0.2; p.iframes = 0.45; p.lastHurtT = G.time;
+  rlHurt(src, dmg);
   if (TM.on) TM.taken += dmg;
   if (CL.on) logHurt(src, amount, dmg, { ...(blocked ? { blocked: true } : guard < 1 ? { shield: true } : {}), ...(opts.ranged ? { ranged: true } : {}) }, p);
   dmgNum(p.pos, `-${dmg}`, '#ff5a5a', dmg > 20);
@@ -1129,7 +1131,7 @@ export function spawnEnemy(type, x, z, room, biome, L, elite = false) {
   const sc = elite ? 1.3 : 1; // elite = the Uber Elite look (gold; 'key' adds the key); elites.js sets its size and numbers
   model.group.scale.setScalar(sc);
   const e = {
-    type, def, name, pos: new THREE.Vector3(x, 0, z), r: def.r * sc,
+    type, def, name, base: name, pos: new THREE.Vector3(x, 0, z), r: def.r * sc,
     hp: Math.round(def.hp * (tune.hp ?? 1) * enemyHpMul(L) * RUN.diff.hp), dmg: def.dmg * (tune.dmg ?? 1) * enemyDmgMul(L) * RUN.diff.dmg,
     speed: def.speed * SCALING.move * RUN.diff.speed * rand(0.92, 1.08), room: room ? room.id : -1, active: false, state: 'chase', t: 0, cd: rand(0.4, 1.4),
     face: rand(0, Math.PI * 2), model, elite, scale: sc, flash: 0, kbx: 0, kbz: 0, dead: false, deathT: 0, bob: rand(0, 6),
@@ -1199,6 +1201,7 @@ export function damageEnemy(e, amount, type, o = {}) {
   noteHit(e); escapeHit(e);
   e.overkill = lethal ? (dmg - Math.max(0, e.hp)) / (e.maxHp || 1) : 0;
   e.hp -= dmg; e.flash = 0.12;
+  rlHit(e, dmg, o); // run log (runlog.js)
   if (e.onDamage) e.onDamage(dmg);
   e.lastCrit = crit;
   if (CL.on) logHit(e, dmg, type, { ...o, crit }, lethal);
@@ -1242,7 +1245,7 @@ function killEnemy(e) {
   if (e.onDeath) e.onDeath(e);
   if (e.prop) return; // a lantern, a cradle: no kill, no XP, no drops
   if (CL.on) logEvent({ k: 'kill', id: foeId(e), name: e.name });
-  G.run.kills++;
+  G.run.kills++; rlKill(e);
   noteKill(e); // kill streaks (massacre.js)
   if (!e.isBoss) jewelKill(e);
   if (!e.isBoss && e.def) gainXp((e.def.xp ?? 4) * xpMul(G.level) * (e.guardian && !e.named ? 2 : 1) * (e.xpMul ?? 1));
@@ -1253,8 +1256,9 @@ function killEnemy(e) {
   else killBurst(e, col, e.overkill || 0);
   sfx('enemyDie');
   if (e.isBoss) return;
+  rlSource(e); // the loot below is this foe's
   if (e.unique) { onUniqueDeath(e); return; }
-  modEnemyKill(e);
+  modEnemyKill(e); rlSource(e); // again: a volatile burst may have killed others in between
   // drops (omens scale the chances)
   const r = Math.random(), dm = modDrops();
   if (r < 0.28 * dm.hp) spawnPickup('hp', e.pos.x, e.pos.z);
@@ -1727,6 +1731,7 @@ function pickupModel(kind, item) {
   return centred(m);
 }
 export function spawnPickup(kind, x, z, item, quiet = false) {
+  if (!quiet) rlDrop(kind, item);
   const g = new THREE.Group();
   let color = 0xffffff;
   const model = pickupModel(kind, item);
@@ -1817,6 +1822,7 @@ export function updatePickups(dt) {
     }
     if (d > (orb ? PICKUP.orbGrab : full ? 0.95 : PICKUP.grab)) continue;
     let taken = true;
+    if (orb) rlOrb(pk.kind);
     if (pk.kind === 'hp') { const a = Math.round(p.stats.maxHp * 0.15); p.hp = Math.min(p.stats.maxHp, p.hp + a); if (CL.on) logCast('orb-life', p, { amt: a }); dmgNum(p.pos, `+${a}`, '#6dff8a'); sfx('pickup'); }
     else if (pk.kind === 'mana') { const a = Math.round(p.stats.maxMana * 0.25); p.mana = Math.min(p.stats.maxMana, p.mana + a); if (CL.on) logCast('orb-mana', p, { amt: a }); dmgNum(p.pos, `+${a}`, '#6ab0ff'); sfx('pickup'); }
     else if (pk.kind === 'key') { G.keyHeld = true; toast('You found the key! Find the sealed gate.', 'gold'); sfx('key'); keyOmen(); } // the key stirs an omen (ADR 0082)
@@ -1838,7 +1844,7 @@ export function updatePickups(dt) {
 // (js/companion.js), which fetches gems for the hero.
 export function collectPickup(pk) {
   const p = G.player, m = pk.mesh;
-  pickupToast(pk.item); bagAdd(p.bag, pk.item, PLAYER.bagSize);
+  rlPicked(pk.item); pickupToast(pk.item); bagAdd(p.bag, pk.item, PLAYER.bagSize);
   if (pk.item.gem2) legendaryFly(pk.item); // a legendary sweeps across the screen (ADR 0068)
   // valuable = the drop announced itself (notable or glorious grade, ADR 0044)
   sfx((pk.fx?.grade ?? 0) >= 1 && !pk.fx?.quiet ? 'pickValuable' : 'pickItem'); onInventoryChanged();
@@ -1898,7 +1904,7 @@ export function updateChests(dt) {
       continue;
     }
     if (!p.dead && Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < 1.25) {
-      c.open = true; sfx('chest');
+      c.open = true; sfx('chest'); rlSource('chest'); rlCount('chests opened');
       const n = Math.random() < 0.35 ? 2 : 1;
       for (let i = 0; i < n; i++) spawnPickup('item', c.x + rand(-0.6, 0.6), c.z + rand(-0.6, 0.6), rollDrop());
       spawnPickup(Math.random() < 0.5 ? 'hp' : 'mana', c.x, c.z);
