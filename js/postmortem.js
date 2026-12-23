@@ -7,7 +7,7 @@
 // A fight starts with the first blow either way and ends after PM.quiet seconds without one; it never ends while a
 // boss is awake. The hooks (pm*) are called from entities.js, tickPostMortem from main.js updatePlay.
 import { G } from './state.js';
-import { PLAYER, TRAP } from './data.js';
+import { PLAYER, TRAP, RUN, DIFFICULTIES, MAX_ALTAR_TIER, fuseCap, refineCap } from './data.js';
 import { deathRecap, fmtSrc, esc, renderHits } from './recap.js';
 import { sfx } from './audio.js';
 
@@ -113,6 +113,20 @@ const times = (n) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
 const plural = (n, one, many) => (n === 1 ? one : many);
 const tough = (e) => e.isBoss || e.unique || e.named || e.guardian || e.elite;
 
+// Socketed gems that lag behind (Chris, 2026-12-23): below what could be made during the depth before this one, so a
+// tier that has only just opened never counts against the hero. On the first depth of a harder difficulty the bar is
+// the last depth of the one before; on depth 1 of Normal there is none. Legendary gems are refined, not fused, and
+// have their own cap. Jewellery sockets only count while they are open ("active").
+export function laggingGems(p = G.player, L = G.level) {
+  const prev = L > 1 ? null : DIFFICULTIES[RUN.tier - 1];
+  if (L <= 1 && !prev) return { n: 0, of: 0 };
+  const fuse = prev ? Math.max(MAX_ALTAR_TIER, prev.fuseTo || 0) : fuseCap(L - 1);
+  const refine = Math.min(fuse, prev ? prev.refineTo.at(-1)[1] : refineCap(L - 1));
+  const slots = ['main', 'off', 'armor', ...(p.stats.resonant ? ['ring1', 'ring2', 'amulet'] : [])];
+  const gems = slots.flatMap((k) => p.eq[k]?.gems || []).filter(Boolean);
+  return { n: gems.filter((g) => g.t < (g.gem2 ? refine : fuse)).length, of: gems.length };
+}
+
 // extra: what other modules know at the moment of death: { upgrades, gemUpgrades }
 // Returns [{ id, w, val, text, sub }]: the killing blow, the state of the fight, then the rest, weightiest first.
 export function postMortem(extra = {}) {
@@ -182,6 +196,8 @@ export function postMortem(extra = {}) {
   // what lay ready and was not used
   if (extra.upgrades > 0) add('upgrades', 0.7, extra.upgrades, `item ${plural(extra.upgrades, 'upgrade', 'upgrades')} waited in your bag`);
   if (extra.gemUpgrades > 0) add('gems', 0.62, extra.gemUpgrades, `${plural(extra.gemUpgrades, 'gem', 'gems')} in your pouch would have improved a socket`);
+  const lag = laggingGems(p);
+  if (lag.n) add('gemtier', 0.5 + 0.3 * lag.n / lag.of, lag.n, `underleveled active ${plural(lag.n, 'gem', 'gems')}`);
   if (T >= PM.unused) {
     const idle = Object.keys(SKILLS[p.path] || {}).filter((id) => !f.casts[id] && (f.rich[id] || 0) > T * 0.5).map(skillName);
     if (!f.casts.dodge) idle.push('Roll');

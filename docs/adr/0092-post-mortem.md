@@ -26,6 +26,12 @@ statistics: a list presented point by point, each fading in with a sound, showin
 5. The last hits stay as the closing point. A death the hero rises from shows only depth and deaths beside it; the full
    run stats remain for the end of a run.
 
+6. **"Underleveled active gems: N"** (Chris, 2026-12-23; a longer line naming the tiers was too "in your face"). A hero
+   who neglects the gear may fail, and this says so in three words. It counts socketed gems below the tier that could be
+   fused during **the depth before** (legendaries: refined), so a tier that opened a moment ago is never held against
+   the hero: tier II is expected from depth 2, III from depth 4, IV from depth 8. The first depth of a harder difficulty
+   is measured by the last depth of the one before. Empty and closed sockets don't count.
+
 ## Consequences
 
 - A new way to spend mana or to be hurt needs `pmCast` / a `src` to be named; a new skill goes into `SKILLS`.

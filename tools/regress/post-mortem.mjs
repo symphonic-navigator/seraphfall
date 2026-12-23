@@ -69,6 +69,24 @@ try {
   for (let i = 0; i < 40 && !(await page.evaluate(() => window.__G.mode === 'play' && !!window.__G.player)); i++) { await page.keyboard.press('Enter'); await page.waitForTimeout(1500); }
   await mode('play');
 
+  // underleveled active gems: measured against what could be made during the depth before (no fight needed)
+  const lag = await page.evaluate(async () => {
+    const { laggingGems } = await import('./js/postmortem.js'), D = await import('./js/data.js'), t0 = D.RUN.tier, out = {};
+    const g = (t, x = {}) => ({ kind: 'gem', gem: 'ruby', t, ...x }), leg = (t) => g(t, { gem2: 'topaz' });
+    const hero = (gems, jewel = [], resonant = false) => ({ stats: { resonant }, eq: { main: { gems: gems.slice(0, 1) }, off: { gems: gems.slice(1, 3) }, armor: { gems: gems.slice(3) }, ring1: { gems: jewel } } });
+    const at = (tier, L, p) => { D.RUN.tier = tier; D.RUN.diff = D.DIFFICULTIES[tier]; return laggingGems(p, L).n; };
+    const caps = []; for (let L = 1; L <= 8; L++) caps.push([1, 2, 3, 4].map((t) => at(0, L, hero([g(t)]))).join(''));
+    out.normal = caps.join(' ');
+    out.mixed = at(0, 8, hero([g(2), g(4), null, g(3), leg(3), leg(4)]));
+    out.closed = at(0, 8, hero([g(4)], [g(1)])); out.open = at(0, 8, hero([g(4)], [g(1)], true));
+    out.nm = [at(1, 1, hero([g(3), g(4)])), at(1, 2, hero([g(4), leg(4)])), at(2, 1, hero([g(4), g(5)]))].join();
+    D.RUN.tier = t0; D.RUN.diff = D.DIFFICULTIES[t0]; return out;
+  });
+  check(lag.normal === '0000 1000 1000 1100 1100 1100 1100 1110', `Normal: which tiers I-IV lag on depths 1-8 (${lag.normal})`);
+  check(lag.mixed === 3, `empty sockets and gems up to date don't count, legendaries do (${lag.mixed})`);
+  check(lag.closed === 0 && lag.open === 1, 'jewellery gems count only while their sockets are open');
+  check(lag.nm === '1,1,1', `harder difficulties: arrival is measured by the difficulty before (${lag.nm})`);
+
   // 1. a boss, no mana for a heal: the starved death
   const a = await fight({ boss: true, T: 30, every: 5, hit: 12, mana: 9, dodge: true, spend: true });
   say(a);
@@ -107,11 +125,17 @@ try {
   await page.waitForTimeout(700); await shot('pm-3-pack.png');
   await page.keyboard.press('Enter'); await mode('play');
 
-  // 3. one blow from full life in a short fight: little to say
+  // 3. one blow from full life in a short fight: little to say, except that two of three gems lag behind on depth 4
+  await page.evaluate(() => { const G = window.__G, e = G.player.eq, g = (t) => ({ kind: 'gem', gem: 'ruby', t }); G.level = 4; e.main.gems = [g(1)]; e.armor = { ...e.main, kind: 'armor', gems: [g(2), g(3)] }; if (e.off) e.off.gems = []; });
   const c = await fight({ T: 1, every: 50, hit: 5, mana: 60, used: true, dodge: true });
   say(c);
   check(!ids(c).some((x) => ['noheal', 'mana', 'healready', 'healed', 'unused', 'crowd', 'attack', 'armor'].includes(x)), `a one-blow death stays short (${ids(c)})`);
-  await mode('dead');
+  const gem = c.points.find((x) => x.id === 'gemtier');
+  check(gem?.val === '2' && gem.text === 'underleveled active gems' && !gem.sub, 'underleveled active gems: a bare count, no advice');
+  check(![...ids(a), ...ids(b)].includes('gemtier'), 'and nothing about gems on depth 1');
+  await mode('dead'); await page.waitForFunction(() => !window.__pm.revealing(), null, { timeout: 30000 }); await page.waitForTimeout(700);
+  check(/2\s*underleveled active gems/i.test(await page.evaluate(() => document.getElementById('deadPm').textContent)), 'the death screen shows it');
+  await shot('pm-4-gems.png');
 } catch (e) { console.log('FAIL', e.message); fail++; } finally { await browser.close(); server.close(); }
 console.log(fail ? `${fail} check(s) failed` : 'all checks passed');
 process.exit(fail ? 1 : 0);
