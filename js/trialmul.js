@@ -15,11 +15,11 @@ export const DEPTH_TUNE = {
     1: { nd: 1.10, nh: 1.05, ed: 1.05, eh: 1.05, pk: 1.10 },
     2: { nd: 1.15, nh: 1.05, ed: 1.00, eh: 1.00, ud: 1.50, uh: 1.50, pk: 1.25 }, // 2026-12-20: "echt gut", Uber phase 2 + combos on
     3: { nd: 1.35, nh: 1.10, ed: 1.15, eh: 1.60, ud: 1.00, uh: 0.75, pk: 1.25 }, // 2026-12-20 #347
-    4: { nd: 1.63, nh: 1.91, ed: 1.42, eh: 1.95, ud: 1.00, uh: 1.09, pk: 1.30 }, // 2026-12-23: Chris' live values from his run (less life, more damage), ADR 0093
-    5: { nd: 1.76, nh: 2.00, ed: 1.53, eh: 2.36, ud: 1.00, uh: 1.09, pk: 1.35 }, // 2026-12-23: from depth 4, for a hero as strong as Chris' real one, ADR 0093
-    6: { nd: 1.65, nh: 1.94, ed: 1.44, eh: 2.56, ud: 1.00, uh: 1.09, pk: 1.40 }, // 2026-12-23: from depth 4, for a hero as strong as Chris' real one, ADR 0093
-    7: { nd: 1.57, nh: 1.75, ed: 1.37, eh: 2.89, ud: 1.00, uh: 1.09, pk: 1.45 }, // 2026-12-23: from depth 4, for a hero as strong as Chris' real one, ADR 0093
-    8: { nd: 1.63, nh: 2.13, ed: 1.42, eh: 3.36, ud: 1.00, uh: 1.09, pk: 1.50 }, // 2026-12-23: from depth 4, for a hero as strong as Chris' real one, ADR 0093
+    4: { nd: 1.63, nh: 1.76, ed: 1.42, eh: 1.95, ud: 1.00, uh: 1.09, pk: 1.30 }, // 2026-12-23: Chris' live values from his run (less life, more damage), ADR 0093
+    5: { nd: 1.76, nh: 1.84, ed: 1.53, eh: 2.36, ud: 1.00, uh: 1.09, pk: 1.35 }, // 2026-12-23: from depth 4, for a hero as strong as Chris' real one, ADR 0093
+    6: { nd: 1.65, nh: 1.79, ed: 1.44, eh: 2.56, ud: 1.00, uh: 1.09, pk: 1.40 }, // 2026-12-23: from depth 4, for a hero as strong as Chris' real one, ADR 0093
+    7: { nd: 1.57, nh: 1.61, ed: 1.37, eh: 2.89, ud: 1.00, uh: 1.09, pk: 1.45 }, // 2026-12-23: from depth 4, for a hero as strong as Chris' real one, ADR 0093
+    8: { nd: 1.63, nh: 1.96, ed: 1.42, eh: 3.36, ud: 1.00, uh: 1.09, pk: 1.50 }, // 2026-12-23: from depth 4, for a hero as strong as Chris' real one, ADR 0093
   },
 };
 export const shipFor = (tier, depth) => ({ nd: 1, nh: 1, ed: 1, eh: 1, ud: 1, uh: 1, pk: 1, ...(DEPTH_TUNE[tier]?.[depth] || {}) });

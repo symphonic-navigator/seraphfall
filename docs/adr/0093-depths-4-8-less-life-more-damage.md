@@ -43,6 +43,15 @@ Lab bot with the corrected hero, 16 fights each, depths 4 / 5 / 6 / 7 / 8:
 | Uber Elite, seconds | 16.6 | 19.6 | 18.5 | 19.9 | 22.5 |
 | Uber Elite, won of 16 | 10 | 10 | 10 | 14 | 11 |
 
+### Update 2026-12-23, evening: trash life down once more
+
+In his second run Chris lowered trash life on depth 4 from x1.91 to **x1.76**. His gear on arrival was again near the
+corrected hero (157 damage per second, 255 effective life), this time without borrowed gems, but trash took about 1.5 s
+per kill and brutes 15 hits. Depths 5-8 follow by the same 8 %: 1.84 / 1.79 / 1.61 / 1.96. Elites stay: at x1.95 most named ones fell in 4 to 16 s.
+
+Bot, 16 fights each, trash seconds per kill on depths 4-8: 1.16 / 0.97 / 0.86 / 0.63 / 0.63. The table and the trash
+values above show the state before this change.
+
 ## Consequences
 
 - Ironhide keeps its +50 %.
