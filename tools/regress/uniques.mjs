@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Smoke test: the Unique bosses (ADR 0088). Part 1: the draw shows all twelve over the three difficulties and never
 // repeats, players never meet one, every depth finds room for the lair. Part 2: F7 in a dev run puts one here and takes
-// it away, builds one into a depth, a reload keeps it, its death pays and stays. Part 3: the Lab's picker; 4 and 5: all
+// it away, builds one into a depth, a reload keeps it, its death pays and stays. Parts 7 and 8: leaving the depth heals it. Part 3: the Lab's picker; 4 and 5: all
 // twelve fights end in the Lab (six each), nothing of them stays behind, the Tithe-Taker gives every gem back.
 //   node tools/regress/uniques.mjs [shot_dir] [part]   (default all; run the parts side by side to save time.
 // Serves the repo itself; needs playwright.)
@@ -187,6 +187,51 @@ async function lab(half) {
   }
   await page.context().close();
 }
+// leaving the depth heals: through the town portal, down and up the stairs, a reload
+async function leaving() {
+  const page = await open('?wisp=off&dev=1', () => window.__G && window.__save && ['title', 'pause'].includes(window.__G.mode));
+  await page.evaluate(() => { document.getElementById('pause').classList.remove('show'); window.__dbg.run('bow', 'archer'); });
+  await inPlay(page, 1); await page.evaluate(() => window.__dbg.down()); await inPlay(page, 2);
+  // wake the boss next to the hero and take 60 % of its life; one frame of its fight has to run
+  const hurt = () => page.evaluate(async () => { const G = window.__G, p = G.player, e = G.enemies.find((x) => x.unique && !x.dead); for (const x of G.enemies) if (x !== e) x.active = false; p.iframes = 1e9; p.pos.x = e.pos.x + 2.5; p.pos.z = e.pos.z; e.active = true; await new Promise((ok) => setTimeout(ok, 1500)); e.hp = e.maxHp * 0.4; await new Promise((ok) => setTimeout(ok, 800)); return { on: !!e.S.on, share: e.hp / e.maxHp }; });
+  const state = () => page.evaluate(() => { const G = window.__G, e = G.enemies.find((x) => x.unique && !x.dead); return e && { id: e.unique, share: +(e.hp / e.maxHp).toFixed(3), active: e.active, phase: e.S.phase, n: G.enemies.filter((x) => x.unique).length, off: +Math.hypot(e.pos.x - e.home.x, e.pos.z - e.home.z).toFixed(2) }; });
+  const whole = (s) => s?.share === 1 && s.phase === 1 && s.n === 1;
+  const h = await hurt(); check(h.on && h.share < 0.6, `the boss of depth 2 is woken and hurt (${JSON.stringify(h)})`);
+  await page.evaluate(() => { const G = window.__G, st = G.map.rooms.find((r, i) => i !== G.map.start && i !== G.map.stairs && !r.lair && !r.start && !r.stairs); window.__dbg.tp(Math.floor(st.cx), Math.floor(st.cy)); window.__dbg.town(); });
+  await page.waitForFunction(() => window.__G.map?.isTown && window.__G.mode === 'play', null, { timeout: 60000 });
+  await page.waitForTimeout(500);
+  check(await page.evaluate(() => /recovers fully/i.test(document.body.innerText)), 'the town says so');
+  await page.evaluate(() => { const G = window.__G, [x, z] = G.built.town.spots.portal; G.portalArmed = true; window.__dbg.tp(x, z); });
+  await page.waitForFunction(() => !window.__G.map?.isTown && window.__G.mode === 'play', null, { timeout: 60000 });
+  const s1 = await state(); check(whole(s1) && !s1.active && s1.off < 1, `back from the town he is whole and asleep at home (${JSON.stringify(s1)})`);
+  await hurt(); await page.evaluate(() => window.__dbg.down()); await inPlay(page, 3); await page.evaluate(() => window.__dbg.up()); await inPlay(page, 2);
+  const s2 = await state(); check(whole(s2) && s2.id === s1.id, `so is he after the stairs (${JSON.stringify(s2)})`);
+  await hurt(); await page.evaluate(() => window.__save.now()); await page.reload();
+  await page.waitForFunction(() => window.__G?.player && ['pause', 'play'].includes(window.__G.mode), null, { timeout: 90000 }); if (await page.evaluate(() => window.__G.mode === 'pause')) await page.keyboard.press('Enter'); await inPlay(page, 2);
+  const s3 = await state(); check(whole(s3) && s3.id === s1.id, `and after a reload (${JSON.stringify(s3)})`);
+  await page.context().close();
+}
+// all twelve, hurt into phase 2, start over at full life
+async function resting() {
+  const page = await open('?wisp=off&dev=1', () => window.__G && window.__save && ['title', 'pause'].includes(window.__G.mode));
+  await page.evaluate(() => { document.getElementById('pause').classList.remove('show'); window.__dbg.run('bow', 'archer'); });
+  await inPlay(page, 1);
+  const all = await page.evaluate(async () => {
+    const U = await import('./js/uniques.js'), G = window.__G, bad = []; let n = 0;
+    for (const id of U.UNIQUE_IDS) {
+      U.removeUnique(); window.__dbg.unique(id); const e = G.enemies.find((x) => x.unique === id); if (!e) { bad.push(`${id}: missing`); continue; }
+      const born = JSON.stringify([e.invuln || false, e.ghost || false, e.lift || 0]); G.player.iframes = 1e9; e.active = true; await new Promise((ok) => setTimeout(ok, 700)); e.hp = e.maxHp * 0.3; await new Promise((ok) => setTimeout(ok, 700));
+      const foes = G.enemies.filter((x) => !x.dead).length; U.restUniques(); n++;
+      const left = e.S.minions.length + e.S.props.length;
+      if (e.hp !== e.maxHp || e.active || e.S.phase !== 1 || left || JSON.stringify([e.invuln || false, e.ghost || false, e.lift || 0]) !== born || G.darkGems?.size) bad.push(`${id}: ${JSON.stringify([e.hp / e.maxHp, e.active, e.S.phase, left, foes])}`);
+      await new Promise((ok) => setTimeout(ok, 150));
+      if (e.active === false && e.hp !== e.maxHp) bad.push(`${id}: not whole a moment later`);
+    }
+    return { n, bad };
+  });
+  check(all.n === 12 && !all.bad.length, `all twelve start over at full life (${JSON.stringify(all)})`);
+  await page.context().close();
+}
 // depth 2 released alone, as a run meets it: a boss on depth 2, the same one after a reload, none on depth 4, another
 // one on Nightmare; the elites' legendary chances stay as they are
 async function release() {
@@ -219,6 +264,8 @@ try {
   if (!part || part === 4) await lab(1);
   if (!part || part === 5) await lab(2);
   if (!part || part === 6) await release();
+  if (!part || part === 7) await leaving();
+  if (!part || part === 8) await resting();
 } catch (e) { console.log('FAIL', e.stack); fail++; }
 await browser.close(); server.close();
 console.log(fail ? `${fail} failed` : 'all good');

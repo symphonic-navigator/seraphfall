@@ -52,7 +52,7 @@ import { listLib, getLib } from './lab.js';
 import { DEV, initDevToggle } from './dev.js';
 import { initRunTools, openRunTools, handleRunTools, runToolsTick } from './runtools.js';
 import { buildOf } from './trialmul.js';
-import { updateUniques, clearUniques, uniqueToBuild, placeBuiltUnique, fetchUniqueRig } from './uniques.js';
+import { updateUniques, clearUniques, restUniques, uniqueToBuild, placeBuiltUnique, fetchUniqueRig } from './uniques.js';
 import { initUniqueTools, uniqueDebug } from './uniquetools.js';
 import { initHpGraph, hpGraphOn, setHpGraph } from './hpgraph.js';
 import { initFightRec, tickFightRec, recOn, setRec, download as downloadFights } from './fightrec.js';
@@ -462,7 +462,7 @@ function placePlayer(x, z) {
 }
 
 function enterTown() {
-  endMassacre();
+  endMassacre(); restUniques(); // a Unique boss does not stay wounded (ADR 0088)
   G.dungeonStash = stashZone();
   if (G.townStash) restoreZone(G.townStash);
   else {

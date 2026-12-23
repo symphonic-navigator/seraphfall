@@ -202,6 +202,20 @@ function disengage(e) {
   endFight(e);
   const old = e.S; e.S = fresh(); e.S.carried = true; BOSSES[e.unique].setup?.(e, e.S, old);
 }
+// The hero leaves the depth for the town (main.js enterTown): a boss he has hurt or woken is whole again when he comes
+// back, and the fight starts from the beginning (Chris, 2026-12-23). Stairs and a reload build the depth anew, so it
+// stands there fresh anyway; within the depth, leaving its lair only lets it heal slowly.
+export function restUniques() {
+  for (const e of G.enemies) {
+    if (!e.unique || e.dead || (!e.active && !e.S.carried && e.hp >= e.maxHp)) continue;
+    e.active = false; e.invuln = false; e.ghost = false; e.lift = 0; e.state = 'chase'; e.takeMul = 1; e.snareT = 0;
+    if (e.telegraph) { e.telegraph.dead = true; e.telegraph = null; }
+    endFight(e);
+    e.hp = e.maxHp; e.S = fresh(); BOSSES[e.unique].setup?.(e, e.S);
+    e.pos.x = e.home.x; e.pos.z = e.home.z; e.model.group.position.copy(e.pos);
+    toast(`${e.name} recovers fully while you are away`, 'warn');
+  }
+}
 // everything the fight brought goes; the hero gets back what it took
 function endFight(e) {
   const S = e.S;

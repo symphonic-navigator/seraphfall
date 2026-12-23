@@ -210,9 +210,13 @@ stays as an open husk, so one sees what is done.
     asks for the full set, `uniqueDrawOn(L)` for one depth.
   - A depth that was built before the release keeps its old layout and draws nothing, so no boss counts as met unseen.
   - The compendium explains the bosses as soon as a depth is released. Achievements are still missing.
-- Whoever edits main.js keeps: `uniqueToBuild` before `generate`, `placeBuiltUnique` after `tagLevel`, `updateUniques`
+- Leaving the depth heals (Chris, 2026-12-23): through a portal or to another depth, the boss is back at full life and
+  the fight starts from the beginning. Not locked: a trip to the merchant is allowed, chipping it down is not. Stairs and
+  a reload build the depth anew, so it stood there fresh already; only the town keeps the depth as it was, so
+  `restUniques()` runs at the start of `enterTown`. Leaving only its lair stays as it was: it heals 5 % a second.
+- Whoever edits main.js keeps: `restUniques` in `enterTown`, `uniqueToBuild` before `generate`, `placeBuiltUnique` after `tagLevel`, `updateUniques`
   after `updateElites`, `clearUniques` in `disposeLevel`, and `G.run.uniques` in `ascend`.
-- Test: `node tools/regress/uniques.mjs` (parts 1-6).
+- Test: `node tools/regress/uniques.mjs` (parts 1-8).
 
 ### Depth 4: a reference set from a real run (2026-12-22)
 
