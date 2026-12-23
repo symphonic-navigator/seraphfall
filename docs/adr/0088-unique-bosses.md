@@ -265,3 +265,16 @@ fights in the reference set, which he called right.
 - Bot, reference set, 24 fights each: all won. The novice loses 3.1 / 3.6 / 4.6 % of its life per second, against
   2.3 to 4.8 % on depth 2.
 - Nightmare and Judgement multiply the same base, so they came down too; they need their own look before release.
+
+### Depth 4, second round (2026-12-23)
+
+Chris: Bellfounder and Tallow Abbot "could do a little more damage"; the Tithe-Taker is fine. Again his own gear and
+Crumbling Vaults (left out below): #996 Bellfounder won in 55 s at 2.0 % of his life per second, #997 Tallow Abbot won in
+72 s at about 4 to 4.6 %, then the Tithe-Taker lost after about 60 s with 28 % left, at 5.0 %.
+
+- Bellfounder: hit 18 to 21 (+17 %). Tallow Abbot: hit 29 to 32 (+10 %). Life unchanged.
+- Bot, novice, reference set, 12 fights each: 11/12 in 48 s and 12/12 in 41 s, losing 3.6 and 4.3 % per second (before:
+  3.1 and 3.6). The Tithe-Taker is at 4.6 %, so the three sit closer together.
+- In #997 mana fell from a steady 60 to under 12 for the last 17 s, most likely because the sapphire in the bow was one of
+  the held gems. That is the mechanic, but nothing outside the fight's own meter said so. The inventory now marks a held
+  gem: dark and struck through in gold in its socket, a line on the gem and on its item, and a row above the stats.

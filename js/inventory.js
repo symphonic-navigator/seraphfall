@@ -322,8 +322,11 @@ function mainStat(it) {
   return '';
 }
 // socketed gems show their tier (I-IV) right on the diamond
+// a gem the Tithe-Taker holds (uniques.js): still in its socket, but it gives nothing until it is won back
+const isHeld = (g) => !!g && !!G.darkGems?.has(g);
+const HELD_LINE = '<div class="heldline">Held by the Tithe-Taker: gives nothing until you win it back. Free a chained debtor, or end the fight.</div>';
 function gemDiamond(g, key, cls = '') {
-  return `<span class="sock ${g ? `full t${g.t}${g.gem2 ? ' leg' : ''}` : ''} ${cls}" data-key="${key}" ${g ? `style="${gemStyle(g)}" title="${esc(g.name)}"` : ''}>${g ? `<i>${GEM_NUMERALS[g.t - 1]}</i>` : ''}</span>`;
+  return `<span class="sock ${g ? `full t${g.t}${g.gem2 ? ' leg' : ''}${isHeld(g) ? ' held' : ''}` : ''} ${cls}" data-key="${key}" ${g ? `style="${gemStyle(g)}" title="${esc(g.name)}${isHeld(g) ? ' (held by the Tithe-Taker)' : ''}"` : ''}>${g ? `<i>${GEM_NUMERALS[g.t - 1]}</i>` : ''}</span>`;
 }
 const isTarget = (key) => S.mode === 'socket' && key.startsWith('sock:');
 // a jewellery socket below Resonance 3/3: not selectable, greyed, a lock on it (its gem, if any, shows silent)
@@ -431,7 +434,8 @@ export function renderInventory() {
   const offCell = e.off.kind === 'tome' ? `<div><span>Nova</span><b>${Math.round(spellDamage() * PLAYER.novaMul * jd)}</b></div>`
     : e.off.kind === 'quiver' ? `<div><span>Multishot</span><b>${PLAYER.multishot.arrows} × ${Math.round(hit * PLAYER.multishot.dmg)}</b></div>`
     : `<div><span>Cleave</span><b>${Math.round(hit * PLAYER.cleave.dmg)}</b></div>`;
-  $('stats').innerHTML = `
+  $('stats').innerHTML = `${G.darkGems?.size ? `
+    <div class="wide heldrow"><span>Held by the Tithe-Taker</span><b>${[...G.darkGems].map((g) => esc(g.name)).join(', ')}</b></div>` : ''}
     <div class="wide lvlrow"><span>Level ${p.lvl}${p.lvl >= MAX_CHAR_LEVEL ? ' (max)' : ''}</span><b>${p.lvl >= MAX_CHAR_LEVEL ? `${p.xp} XP` : `${p.xp} / ${XP_NEXT(p)} XP`}</b></div>
     <div><span>Life</span><b>${s.maxHp}</b></div><div><span>Mana</span><b>${s.maxMana}</b></div><div><span>Armor</span><b>${s.armor} <small>${dr}%</small></b></div>
     <div><span>${mainName}</span><b>${Math.round(hit)} <small>${Math.round(hit * weaponSpeed('main') / (e.main.kind === 'wand' ? PLAYER.boltCd : isRanged(e.main.kind) ? PLAYER.bowCd : PLAYER.swordTime))}/s</small></b></div>${offCell}${p.path === 'magic' ? `<div><span>Burst</span><b>${Math.round(spellDamage() * jd)}</b></div>` : p.path === 'sword' ? `<div><span>Charge</span><b>${Math.round(hit * PLAYER.charge.dmg)}</b></div>` : ''}
@@ -593,12 +597,12 @@ function describe(it, equipped) {
       L.push(open ? `<span class="up">1 socket, open: you are resonant</span> <span class="muted">· ${it.kind === 'amulet' ? 'the amulet says how much' : 'rings say how often'}, ${JEWEL_RULE()}</span>`
         : `<span class="muted">1 socket · opens at Resonance 3/3 (you: ${p.stats.resonance}/3) · ${it.kind === 'amulet' ? 'the amulet says how much' : 'rings say how often'}, ${JEWEL_RULE()}</span>`);
       const g = it.gems[0];
-      if (g) L.push(`<span class="sockline ${open ? '' : 'silent'}" style="${gemStyle(g)}"><i>${GEM_NUMERALS[g.t - 1]}</i> ${esc(g.name)}: <b>${gemEffect(g, k)}</b>${open ? '' : ' <span class="muted">(silent until Resonance 3/3)</span>'}</span>`);
+      if (g) L.push(`<span class="sockline ${open && !isHeld(g) ? '' : 'silent'}" style="${gemStyle(g)}"><i>${GEM_NUMERALS[g.t - 1]}</i> ${esc(g.name)}: <b>${gemEffect(g, k)}</b>${open ? '' : ' <span class="muted">(silent until Resonance 3/3)</span>'}</span>${isHeld(g) ? HELD_LINE : ''}`);
     }
   }
   if (equipped && it.gems && it.gems.some(Boolean) && it.kind !== 'ring' && it.kind !== 'amulet') {
     const slot = isWeapon(it) ? slotOf(it.kind, p.path) : 'armor';
-    for (const g of it.gems) if (g) L.push(`<span class="sockline" style="${gemStyle(g)}"><i>${GEM_NUMERALS[g.t - 1]}</i> ${esc(g.name)}: <b>${gemText(g, slot)}</b></span>`);
+    for (const g of it.gems) if (g) L.push(`<span class="sockline ${isHeld(g) ? 'silent' : ''}" style="${gemStyle(g)}"><i>${GEM_NUMERALS[g.t - 1]}</i> ${esc(g.name)}: <b>${gemText(g, slot)}</b></span>${isHeld(g) ? HELD_LINE : ''}`);
   }
   if (!usable) L.push(`<span class="down">${esc(PATHS[p.path].name)}s can't use this. Sacrifice it at the altar for magic dust.</span>`);
   return `<h4>${esc(it.name)} <small>${tag}${it.il ? ` · level ${it.il}` : ''}</small></h4>` + L.map((l) => `<div>${l}</div>`).join('');
@@ -636,7 +640,7 @@ function renderDetail() {
   else if (f.kind === 'slot') html = f.item ? describe(f.item, true) : `<h4>${f.slot.startsWith('ring') ? 'Ring' : 'Amulet'} slot</h4><div class="muted">Empty — press the button below to see what fits.</div>`;
   else if (f.kind === 'sock') {
     const where = sockets().find((s) => s.k === f.slot && s.i === f.i)?.label ?? '';
-    html = f.gem ? `<h4>${esc(f.gem.name)} <small>tier ${GEM_NUMERALS[f.gem.t - 1]} · ${where}</small></h4><div><b>${gemText(f.gem, f.slot)}</b></div>` : `<h4>Empty socket <small>${where}</small></h4>`;
+    html = f.gem ? `<h4>${esc(f.gem.name)} <small>tier ${GEM_NUMERALS[f.gem.t - 1]} · ${where}</small></h4><div><b>${gemText(f.gem, f.slot)}</b></div>${isHeld(f.gem) ? HELD_LINE : ''}` : `<h4>Empty socket <small>${where}</small></h4>`;
   }
   else if (f.kind === 'empty') html = '<div class="muted">Empty bag slot. Loot drops from enemies and chests.</div>';
   $('detail').innerHTML = html;

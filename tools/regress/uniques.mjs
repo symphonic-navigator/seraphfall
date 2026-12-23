@@ -232,6 +232,27 @@ async function resting() {
   check(all.n === 12 && !all.bad.length, `all twelve start over at full life (${JSON.stringify(all)})`);
   await page.context().close();
 }
+// a gem the Tithe-Taker holds shows as held in the inventory: its socket, its item, the stats; again whole at the end
+async function held() {
+  const page = await open('?wisp=off&dev=1', () => window.__G && window.__save && ['title', 'pause'].includes(window.__G.mode));
+  await page.evaluate(() => { document.getElementById('pause').classList.remove('show'); window.__dbg.run('bow', 'archer'); });
+  await inPlay(page, 1);
+  await page.evaluate(async () => { const G = window.__G, D = await import('./js/data.js'), p = G.player, gem = (c) => ({ id: 1e6 + Math.floor(Math.random() * 1e6), kind: 'gem', gem: c, t: 2, il: 4, name: `Flawed ${D.GEMS[c].name}` }); p.eq.main.gems[0] = gem('sapphire'); p.eq.armor.gems[0] = gem('ruby'); window.__dbg.unique('tithe'); G.enemies.find((e) => e.unique).active = true; window.__keep = setInterval(() => { p.hp = p.stats.maxHp; }, 30); });
+  await page.waitForFunction(() => window.__G.darkGems?.size >= 2, null, { timeout: 120000 });
+  const see = () => page.evaluate(async () => { const I = await import('./js/inventory.js'), G = window.__G; I.openInventory(); await new Promise((ok) => setTimeout(ok, 300)); return { dark: G.darkGems?.size || 0, socks: document.querySelectorAll('#inv .sock.held').length, row: document.querySelector('#stats .heldrow')?.innerText || '' }; });
+  const during = await see();
+  check(during.socks === during.dark && /Tithe-Taker/i.test(during.row) && /Sapphire/.test(during.row) && /Ruby/.test(during.row), `held gems are marked in the inventory (${JSON.stringify(during)})`);
+  await page.click('#inv .sock.held'); await page.waitForTimeout(200);
+  check(/Held by the Tithe-Taker/.test(await page.evaluate(() => document.getElementById('detail').innerText)), 'the gem says who holds it');
+  await shot(page, 'uniques-held-gem.png');
+  await page.evaluate(() => document.querySelector('#inv [data-key="slot:armor"]').dispatchEvent(new MouseEvent('click', { bubbles: true }))); await page.waitForTimeout(200);
+  check(/Held by the Tithe-Taker/.test(await page.evaluate(() => document.getElementById('detail').innerText)), 'so does the item it sits in');
+  await shot(page, 'uniques-held-item.png');
+  await page.evaluate(async () => { (await import('./js/inventory.js')).closeInventory(); (await import('./js/uniques.js')).restUniques(); });
+  const after = await see();
+  check(!after.dark && !after.socks && !after.row, `nothing is marked once the fight is over (${JSON.stringify(after)})`);
+  await page.context().close();
+}
 // depth 2 released alone, as a run meets it: a boss on depth 2, the same one after a reload, none on depth 4, another
 // one on Nightmare; the elites' legendary chances stay as they are
 async function release() {
@@ -266,6 +287,7 @@ try {
   if (!part || part === 6) await release();
   if (!part || part === 7) await leaving();
   if (!part || part === 8) await resting();
+  if (!part || part === 9) await held();
 } catch (e) { console.log('FAIL', e.stack); fail++; }
 await browser.close(); server.close();
 console.log(fail ? `${fail} failed` : 'all good');

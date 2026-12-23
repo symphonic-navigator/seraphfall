@@ -363,7 +363,7 @@ balanced. Dev mode reaches them all:
 - **In the Balancing Lab:** the *Unique* list beside the foe picker (this depth's three first), or the ready situations
   `Unique D2 ...` to `Unique D8 ...`. Their numbers are knobs under *Experiments*, group *Uniques*.
 
-`node tools/curve/uniques.mjs` simulates all twelve, `node tools/regress/uniques.mjs` tests them.
+Gems the Tithe-Taker holds are marked in the inventory until they are won back. `node tools/curve/uniques.mjs` simulates all twelve, `node tools/regress/uniques.mjs` tests them.
 
 **Life graph** ([ADR 0063](docs/adr/0063-life-graph.md)): `F8` in dev mode (or the debug menu row) shows a small
 chart in the bottom-right corner with the hero's life over the last 15 s to 5 min (click the window label to
