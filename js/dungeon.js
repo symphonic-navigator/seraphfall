@@ -307,7 +307,8 @@ export function findPath(x0, z0, x1, z1) {
   const grid = G.map.grid, doors = G.map.doorSet, open = G.map.doorsOpen, block = G.map.blockSet;
   const prev = new Int32Array(W * H).fill(-1);
   const si = sz * W + sx, ti = tz * W + tx;
-  if (si < 0 || ti < 0 || si >= W * H || ti >= W * H) return null;
+  // written so that NaN fails too: with a NaN target the walk back below would never end (ADR 0099)
+  if (!(si >= 0 && ti >= 0 && si < W * H && ti < W * H)) return null;
   const q = new Int32Array(W * H); let h = 0, t = 0; q[t++] = si; prev[si] = si;
   while (h < t) {
     const c = q[h++]; if (c === ti) break;

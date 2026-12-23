@@ -37,7 +37,7 @@ import { legendaryFly } from './legendfx.js';
 import { stepUnique, stepProp, onUniqueDeath } from './uniques.js';
 
 const V = new THREE.Vector3();
-const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
+const angDiff = (a, b) => { let d = (a - b) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; else if (d < -Math.PI) d += Math.PI * 2; return d; }; // no loop: ends for any number (ADR 0099)
 const dirAngle = (x, z) => Math.atan2(x, z);
 
 // ================================================================ player

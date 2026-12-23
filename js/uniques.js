@@ -126,7 +126,7 @@ function nearFree(x, z) {
 // ---------------------------------------------------------------- making one
 const PI2 = Math.PI * 2;
 const ang = (x, z) => Math.atan2(x, z);
-const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= PI2; while (d < -Math.PI) d += PI2; return d; };
+const angDiff = (a, b) => { let d = (a - b) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; else if (d < -Math.PI) d += Math.PI * 2; return d; }; // no loop: ends for any number (ADR 0099)
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const EMBER = 0xff6a2a;
 

@@ -27,6 +27,7 @@ setPortalSight(sightAt);
 const _fp = new THREE.Vector3();
 import { initWeather, updateWeather, skyInfo, setTimeOfDay, setWeather, forceStrike, weatherKinds, timeLabel, currentWeather } from './weather.js';
 import { initWisp, updateWisp, callWisp, wispInfo } from './wisp.js';
+import { initBlackbox, guarded, mark, endFrame } from './blackbox.js';
 import { initPerf, updatePerf, setPerfOverlay, perfOverlayOn, toggleShadows } from './perf.js';
 import { initParticles, updateParticles, clearParticles, updateTelegraphs, clearTelegraphs, updateFlashes, clearFlashes, spawnParticles, FX } from './gfx.js';
 import {
@@ -101,6 +102,8 @@ function init() {
   initHpGraph(); // F8 in dev mode: life graph for balancing (hpgraph.js)
   initFightRec(); // F6: fight recorder for Claude (fightrec.js, ADR 0048)
 
+  // crash and freeze recorder (blackbox.js, ADR 0099)
+  initBlackbox({ canvas: renderer.domElement, toast, info: () => ({ gpu: { ...renderer.info.memory, programs: renderer.info.programs?.length } }) });
   initParticles(scene);
   initAudio();
   addEventListener('resize', resize); resize();
@@ -844,6 +847,13 @@ function loop(now) {
   if (In.pressed.controls) { cycleControlPreset(1); toast(`Controls: ${CONTROL_NAMES[CONTROLS.preset]}`); renderVolumes(); }
   $('soundHint').classList.toggle('show', !AudioState.unlocked && !AudioState.muted && G.mode !== 'loading');
 
+  // each part on its own: an exception in one is noted (blackbox.js, ADR 0099) and the others still run
+  guarded('mode', stepMode, dt, rawDt);
+  guarded('visuals', stepVisuals, dt);
+  guarded('draw', drawFrame, dt, rawDt);
+  endFrame(rawDt);
+}
+function stepMode(dt, rawDt) {
   switch (G.mode) {
     case 'title': handleTitleInput(); break;
     case 'slots': handleSlotsInput(); break;
@@ -889,15 +899,19 @@ function loop(now) {
       if (In.pressed.confirm) winConfirm();
       break;
   }
+}
+function stepVisuals(dt) {
   if (G.player && G.map) {
     updateVisuals(dt);
-    updateHud();
+    mark('hud'); updateHud();
   }
   updateBigmap(dt); // full-screen map overlay, D-pad down (ADR 0064)
   if (G.mode !== 'play') hideWaypoints(); // the travel list only shows in play
   updateWeather(dt, G.mode === 'play' && !G.lab && !!G.map); // after updateVisuals: it steers the town's sun
   updateNums(G.mode === 'play' || G.mode === 'transition' ? dt : 0);
-  tickSave();
+  mark('save'); tickSave();
+}
+function drawFrame(dt, rawDt) {
   gpuBegin(); // GPU time of the sky and the scene, for the adaptive resolution (resscale.js)
   updateBackdrop(renderer, camera, camTarget, dt);
   renderFrame(renderer, scene, camera); // backdrop over the window, the level in the 16:9 stage (backdrop.js, ADR 0080)
@@ -976,31 +990,31 @@ function updatePlay(dt) {
   if (!inTown && updateWaypoints(dt, { calm: !inCombat(), travel: waypointTravel })) In.pressed.attack = false;
   updatePortal(gdt);
   if (G.mode !== 'play') return;
-  updatePlayer(gdt);
-  updateCompanion(gdt); // the pet follows and fetches gems (companion.js)
+  mark('player'); updatePlayer(gdt);
+  mark('pet'); updateCompanion(gdt); // the pet follows and fetches gems (companion.js)
   flowT -= gdt;
   if (flowT <= 0) { flowT = 0.25; computeFlow(p.pos.x, p.pos.z); }
-  updateEnemies(gdt);
+  mark('foes'); updateEnemies(gdt);
   if (!inTown) updateHunters(gdt);
-  updateBoss(gdt);
-  updateProjs(gdt);
-  updatePickups(gdt);
+  mark('boss'); updateBoss(gdt);
+  mark('shots'); updateProjs(gdt);
+  mark('pickups'); updatePickups(gdt);
   updateChests(gdt);
   updateBreakables(gdt);
   updateShrines(gdt); // omen fountains + healing springs (ADR 0085): omen timers, touch, prompt
-  updateMassacre(gdt);
+  mark('traps'); updateMassacre(gdt);
   updateTraps(gdt);
   updateDoors(gdt);
   updateBranches(gdt);
-  updateElites(gdt);
-  updateUniques(gdt); // shockwaves, pools, sinking edges (ADR 0088)
+  mark('elites'); updateElites(gdt);
+  mark('uniques'); updateUniques(gdt); // shockwaves, pools, sinking edges (ADR 0088)
   updateTelegraphs(gdt);
   updateCorruption(gdt);
-  updateModifiers(gdt);
-  tickFightRec(gdt); // dev mode: record fights for Claude (fightrec.js)
+  mark('omens'); updateModifiers(gdt);
+  mark('fightlog'); tickFightRec(gdt); // dev mode: record fights for Claude (fightrec.js)
   trialTick(); // Depth Trials: foe life multipliers, the trial's counters
   runToolsTick(gdt); // TUNED badge (runtools.js)
-  updateMinimap(dt);
+  mark('map'); updateMinimap(dt);
   updateWisp(gdt);
   // stairs up and down
   const map = G.map;

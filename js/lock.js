@@ -18,7 +18,7 @@ export const LOCK = {
   flick: 0.6,         // right stick deflection that counts as a switch flick
 };
 
-const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
+const angDiff = (a, b) => { let d = (a - b) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; else if (d < -Math.PI) d += Math.PI * 2; return d; }; // no loop: ends for any number (ADR 0099)
 const dirAngle = (x, z) => Math.atan2(x, z);
 
 let marker = null, flickArmed = true;
