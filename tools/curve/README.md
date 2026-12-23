@@ -19,7 +19,8 @@ python3 tools/curve/apply_ui.py
 ```
 
 Files: `page.mjs` (opens the game headless in Lab mode), `pool.mjs` (four pages in parallel), `harness.js` (in-page:
-hall pack, named elite and Uber Elite fights per depth, the trial default hero), `gemset.py` (gem economy model).
+hall pack, named elite and Uber Elite fights per depth, the trial default hero), `gemset.py` (gem economy model),
+`gemset9.py` (the same for all nine sockets and five colours: when is tier IV everywhere reachable?).
 
 ## Unique bosses (ADR 0088)
 

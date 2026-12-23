@@ -66,11 +66,42 @@ heroes at level 2, as the new level curve (ADR 0098) gives on arrival. Bot, 20 f
 | His depth 4 bow gear, level 2 | 190 | 1.20 | 11.4 | 24.1 | 16 |
 | Corrected hero, level 2 | 216 | 1.23 | 8.6 | 19.2 | 11 |
 
-So they hold; a fresh hero needs up to a fifth longer per trash foe. Depths 6-8 are unchanged until Chris decides.
+So they hold; a fresh hero needs up to a fifth longer per trash foe. Depths 6-8 follow below.
+
+### Update 2026-12-23, late night: depths 6-8 for tier IV gems
+
+Two targets from Chris: the player is expected to wear tier IV gems in every socket on depth 7 (rather ask for more
+merging than for less; upgrading gear is part of the game like dodging), and from depth 5 on the average kill time of
+trash falls slightly while elites, Uber Elites and bosses stay level.
+
+Fitted from depth 5 with a hero at the arrival level (3 / 3 / 4) who wears tier III in all nine sockets on depth 6 and
+tier IV on depths 7-8 (sapphire bow, emerald quiver, ruby and topaz armor, amethyst jewellery):
+
+| Depth | nd | nh | ed | eh | uh | before (nd / nh / ed / eh / uh) |
+| --- | --- | --- | --- | --- | --- | --- |
+| 6 | 1.84 | 2.40 | 1.58 | 2.94 | 1.08 | 1.65 / 1.79 / 1.44 / 2.56 / 1.09 |
+| 7 | 2.00 | 3.00 | 1.72 | 3.25 | 0.96 | 1.57 / 1.61 / 1.37 / 2.89 / 1.09 |
+| 8 | 1.92 | 3.45 | 1.65 | 3.40 | 0.96 | 1.63 / 1.96 / 1.42 / 3.36 / 1.09 |
+
+Bot, seeds 9000+; trash 40 fights per cell, elites and Ubers 32 (depth 5: 40). Elites and Ubers do not depend on nh,
+which was fine-tuned after their runs:
+
+| Depth, gems | trash, s per kill | elite, s | Uber, s | Uber won |
+| --- | --- | --- | --- | --- |
+| 5, tier III | 1.29 | 11.4 | 25.5 | 29 of 40 |
+| 6, tier III | 1.19 | 12.1 | 24.9 | 28 of 32 |
+| 7, tier IV | 1.12 | 10.9 | 26.8 | 31 of 32 |
+| 8, tier IV | 1.10 | 12.7 | 24.0 | 25 of 32 |
+
+A hero with tier III everywhere wins 15 of 24 Uber fights on depth 7 and 17 of 24 on depth 8. That is intended.
+
+Reachability (`tools/curve/gemset9.py`): tier IV can only be fused once depth 7 has been reached, so nobody arrives
+there with it. A player who makes 80 % of the calls right (a perfect one) has tier IV in 5 (7) of nine sockets halfway
+through depth 7 and in 7 (8) on arrival at depth 8. Gems, not dust, are the limit. Unique bosses skip these values.
 
 ## Consequences
 
 - Ironhide keeps its +50 %.
 - Normal depth 8 is the anchor of the scaling test (ADR 0092), so its Nightmare values follow. The test still wears the
   stronger set, so Normal 8 plays a little easier there than in a run.
-- Depths 5-8 are derived, not played yet. No recent real run reaches them, so the corrected hero is a guess there.
+- Depths 6-8 are derived, not played yet. No recent real run reaches them, so the corrected hero is a guess there.
