@@ -168,15 +168,19 @@ function prep(name, scene) {
   templates.set(name, { root, top, size: hb.getSize(new THREE.Vector3()) });
 }
 
-export function loadAssets(base = 'assets/models/') {
-  if (ASSETS.promise) return ASSETS.promise;
-  const loader = new GLTFLoader();
-  ASSETS.promise = Promise.all(MODEL_NAMES.map((n) => fetch(`${base}${n}.json`)
+// One model, fetched once. The game loads MODEL_NAMES ahead; what only one boss needs (unique_debtor) is asked for
+// when that boss is about to appear.
+const fetched = new Map();
+export function loadModel(n, base = 'assets/models/') {
+  if (!fetched.has(n)) fetched.set(n, fetch(`${base}${n}.json`)
     .then((r) => r.json())
-    .then((j) => parseGlb(loader, Uint8Array.from(atob(j.data), (c) => c.charCodeAt(0)).buffer))
+    .then((j) => parseGlb(new GLTFLoader(), Uint8Array.from(atob(j.data), (c) => c.charCodeAt(0)).buffer))
     .then((g) => prep(n, g.scene))
-    .catch((e) => console.warn(`model ${n} not loaded:`, e))))
-    .then(() => { ASSETS.ready = true; });
+    .catch((e) => console.warn(`model ${n} not loaded:`, e)));
+  return fetched.get(n);
+}
+export function loadAssets(base = 'assets/models/') {
+  ASSETS.promise ??= Promise.all(MODEL_NAMES.map((n) => loadModel(n, base))).then(() => { ASSETS.ready = true; });
   return ASSETS.promise;
 }
 

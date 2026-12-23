@@ -278,3 +278,22 @@ Crumbling Vaults (left out below): #996 Bellfounder won in 55 s at 2.0 % of his 
 - In #997 mana fell from a steady 60 to under 12 for the last 17 s, most likely because the sapphire in the bow was one of
   the held gems. That is the mechanic, but nothing outside the fight's own meter said so. The inventory now marks a held
   gem: dark and struck through in gold in its socket, a line on the gem and on its item, and a row above the stats.
+
+### Tithe-Taker, second phase (2026-12-23)
+
+Chris: "the second phase is rather... powerful". Three recorded fights (#997 lost at 28 %, #1004 won in 54 s, #1005 lost at
+16 %), split at the phase change:
+
+| | Life he took per second, phase 1 / 2 | Chris' damage per second, phase 1 / 2 | Mana, phase 1 / 2 |
+|---|---|---|---|
+| #997 lost | 7.6 / 8.5 | 101 / 59 | 32 / 14 |
+| #1004 won | 6.1 / 3.2 | 113 / 121 | 58 / 57 |
+| #1005 lost | 9.3 / 8.1 (debris included) | 102 / 56 | 53 / 43 |
+
+His hits are not the problem: in the lost fights the hero's damage halves, most likely because the gems that matter are gone
+and there is no quiet moment to win them back. Phase 2 only:
+
+- Every held gem falls out when the scales tip, so phase 2 starts with whole gear.
+- Two quill lunges in a row instead of three; 2.2 s of rest after the scales instead of 1.4 s.
+- Bot, novice, reference set, 24 fights: all won before and after; it loses 4.0 instead of 4.6 % of its life per second and
+  its lowest point rises from 27 to 44 %. That puts him between the Bellfounder (3.6) and the Tallow Abbot (4.3).

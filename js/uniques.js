@@ -19,6 +19,7 @@ import { addTelegraph, telegraphCovers, spawnParticles, flashRing, slashArc, FX 
 import { spawnEnemy, spawnProj, spawnPickup, damagePlayer, damageEnemy, interruptAttack, flashStep, barStep, computeStats } from './entities.js';
 import { hasRig, loadRig, makeRiggedModel, updateRig } from './rigged.js';
 import { squashEnemy, shake } from './juice.js';
+import { loadModel } from './assets.js';
 import { foeSrc } from './recap.js';
 import { showBanner, toast, dmgNum } from './ui.js';
 import { sfx, setTrack, currentTrack } from './audio.js';
@@ -61,7 +62,7 @@ export const UNIQUES = {
   abbot: { depth: 4, name: 'The Tallow Abbot', epithet: 'Keeper of the vigil', quote: 'Burn with me. It’s warm.', height: 2.9, r: 1.0, look: [0x4a3020, 0xf0d8a0, 0xffb030],
     hp: 3700, dmg: 32, speed: 1.7, wickHp: 0.07, douse: 3, relight: 8, dousedTaken: 1.35, poolR: 1.9, slow: 0.55, burn: 0.45, burnFor: 4, feed: 0.012, effigies: 2, effigyHp: 1.4 },
   tithe: { depth: 4, name: 'The Tithe-Taker', epithet: 'Everything is owed', quote: 'Everything is owed.', height: 2.6, r: 0.55, look: [0x1c1a20, 0xb8a8b8, 0xffd24a],
-    hp: 2400, dmg: 10.2, speed: 3.0, maxTithe: 3, perGem: 0.08, debtorHp: 0.05, back: 14, lunge: 1.3, scales: 1.6 },
+    hp: 2400, dmg: 10.2, speed: 3.0, maxTithe: 3, perGem: 0.08, debtorHp: 0.05, back: 14, lunges2: 2, rest2: 2.2, lunge: 1.3, scales: 1.6 },
   concord: { depth: 6, name: 'Sister Concord', epithet: 'The Stitched Saint', quote: 'Heaven and hell. One cloth.', height: 2.7, r: 0.7, look: [0xe8e0d0, 0xd8b0a0, 0xff3a3a],
     hp: 4950, dmg: 17, speed: 2.3, turn: 6, mend: 8, mendTo: 0.5, beam: 1.4, cone: 1.3, seam: 0.8, seamTurn: 0.55 },
   warden: { depth: 6, name: 'Warden Halter', epithet: 'The Lampkeeper', quote: 'Mind the lights. They bite.', height: 2.9, r: 0.95, look: [0x3a3438, 0x5a5058, 0xff7a1a],
@@ -168,7 +169,7 @@ export function makeUnique(id, x, z, room = null, L = G.level) {
   return e;
 }
 // The models are fetched when a boss is about to appear; a plain figure stands in until its own has arrived.
-export const fetchUniqueRig = (id) => (UNIQUES[id] ? loadRig(rigOf(id)) : null);
+export const fetchUniqueRig = (id) => { if (id === 'tithe') loadModel('unique_debtor'); return UNIQUES[id] ? loadRig(rigOf(id)) : null; };
 function wearRig(e) {
   fetchUniqueRig(e.unique).then(() => {
     if (e.dead || e.gone || !hasRig(rigOf(e.unique)) || !G.enemies.includes(e)) return;
@@ -734,18 +735,18 @@ const BOSSES = {
     setup(e, S) { S.owed = []; S.debtors = []; S.backT = 0; S.spots = around(e, 3, half(e) * 0.8, 0.9); },
     tick(e, S, dt) {
       const U = UNIQUES.tithe;
-      if (S.backT > 0 && (S.backT -= dt) <= 0 || !S.placed) { S.placed = true; for (const s of S.spots) prop(e, { name: 'Chained debtor', mesh: PROPS.debtor(), x: s.x, z: s.z, r: 0.5, hp: U.debtorHp, barY: 1.6, lure: false, colors: [0xffd24a, 0xffffff], sound: 'chest', onBreak: (q) => { payBack(e, S, q); if (!S.props.some((x) => !x.dead && x.name === 'Chained debtor' && x !== q)) S.backT = U.back; } }); }
-      for (const q of S.props) if (q.name === 'Chained debtor') q.lure = S.owed.length > 0;
+      if (S.backT > 0 && (S.backT -= dt) <= 0 || !S.placed) { S.placed = true; for (const s of S.spots) { const mesh = PROPS.debtor(); mesh.rotation.y = Math.atan2(e.lair.cx - s.x, e.lair.cz - s.z); prop(e, { name: 'Chained debtor', mesh, x: s.x, z: s.z, r: 0.5, hp: U.debtorHp, barY: 1.95, lure: false, colors: [0xffd24a, 0xffffff], sound: 'chest', onBreak: (q) => { payBack(e, S, q); if (!S.props.some((x) => !x.dead && x.name === 'Chained debtor' && x !== q)) S.backT = U.back; } }); } }
+      for (const q of S.props) if (q.name === 'Chained debtor') { q.lure = S.owed.length > 0; q.mesh.userData.owe(q.lure); }
       S.dealt = 1 + S.owed.length * U.perGem;
       S.meter = { k: S.owed.length / U.maxTithe, label: `Owed: ${S.owed.length} of ${U.maxTithe} gems`, color: '#ffd24a' };
       S.hint = S.owed.length ? 'He holds your gems. Free a chained debtor to get one back' : 'Every hit he lands takes one of your gems until you win it back';
     },
     cleanup(e, S) { S.owed.length = 0; },
-    *phase2(e) { say(e, 'The scales tip'); yield 0.8; },
+    *phase2(e, S) { say(e, 'The scales tip'); while (S.owed.length) payBack(e, S); yield 0.8; }, // everything he holds falls out: a fresh start
     *script(e, S) {
       const U = UNIQUES.tithe, take = () => tithe(e, S);
       yield* approach(e, 6.5, 1.5, 1.2);
-      const jabs = S.phase === 2 ? 3 : 1;
+      const jabs = S.phase === 2 ? U.lunges2 : 1;
       for (let i = 0; i < jabs; i++) {
         const a = aimAt(e, 0.15), len = 7.5;
         const ok = yield* strike(e, { shape: 'line', tell: i ? 0.45 : 0.62, len, width: 1.4, angle: a, dmg: U.lunge, what: 'Quill lunge', onHit: take, fx: beamFx(0xffd24a) });
@@ -758,7 +759,7 @@ const BOSSES = {
       yield* cast(e, 0.35, 'The scales'); const p = hero(), a = aimAt(e);
       mark(e, { x: p.pos.x, z: p.pos.z, r: 2.9, tell: 0.95, dmg: U.scales, what: 'The scales', color: 0xffb020, onHit: take, fx: slamFx(0xffd24a, 1.2) });
       if (S.phase === 2) { yield 0.5; for (const s of [-1, 1]) mark(e, { x: p.pos.x + Math.cos(a) * 4.4 * s, z: p.pos.z - Math.sin(a) * 4.4 * s, r: 2.9, tell: 0.95, dmg: U.scales, what: 'The scales', color: 0xffb020, onHit: take, fx: slamFx(0xffd24a, 1.2) }); }
-      yield* calm(e, 1.4);
+      yield* calm(e, S.phase === 2 ? U.rest2 : 1.4); // phase 2: time to shoot, or to free a debtor
     },
   },
 
