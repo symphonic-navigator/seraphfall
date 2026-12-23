@@ -1,4 +1,4 @@
-# 0096: Secret walls cave in when the hero walks past
+# 0097: Secret walls cave in when the hero walks past
 
 Date: 2026-12-23. Status: accepted (Chris asked for it).
 

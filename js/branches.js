@@ -19,7 +19,7 @@ export const BRANCHES = {
   secret: { base: 1, extraChance: 0.55, extraFromDepth: 3, w: [4, 5], h: [4, 5], corridor: [2, 3], corridorW: 2 },
   // a Unique boss's lair (uniques.js, ADR 0088): one big optional chamber about half way down, only when the depth has one
   lair: { w: [16, 18], h: [14, 16], corridor: [2, 6] },
-  crackNear: 1, // metres between the hero's body and the wall at which it caves in by itself (ADR 0096)
+  crackNear: 1, // metres between the hero's body and the wall at which it caves in by itself (ADR 0097)
   crackHp: 3, // sword hit 1 (finisher 2), arrow 1, Mythic Burst 3
   secretDust: [25, 60], // magic dust per depth found in a secret room
 };

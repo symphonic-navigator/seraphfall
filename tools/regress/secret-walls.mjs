@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Regression: a secret room's crumbling wall caves in when the hero passes within 1 m of it (ADR 0096), not from
+// Regression: a secret room's crumbling wall caves in when the hero passes within 1 m of it (ADR 0097), not from
 // further away, not twice, and hits still break it from a distance. Checked on several depths.
 //   node tools/regress/secret-walls.mjs     (serves the repo itself; needs playwright, see tools/lab)
 import { createServer } from 'node:http';
