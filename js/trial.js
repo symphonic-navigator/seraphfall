@@ -45,8 +45,8 @@ export const TRIAL = {
   min: 0.25, max: 10,            // multiplier range (ADR 0067: the curve's elite life reaches x6.75)
   keepResults: 300,              // results kept in this browser
   // character level a hero could have by the end of the depth before (index = depth - 1), per difficulty tier;
-  // XP_TABLE's plan: level 2 in depth 3 ... 5 in depth 6 on Normal, 6-7 on Nightmare, 8 on Judgement
-  level: [[1, 1, 2, 3, 4, 5, 5, 5], [5, 5, 6, 6, 6, 7, 7, 7], [7, 7, 7, 7, 8, 8, 8, 8]],
+  // XP_TABLE's plan (ADR 0098): 2 in depth 3, 3 in depth 5, 4 late in depth 7 on Normal, 5-6 on Nightmare, 7-8 on Judgement
+  level: [[1, 1, 1, 2, 2, 3, 3, 4], [4, 4, 4, 5, 5, 5, 6, 6], [6, 6, 7, 7, 7, 8, 8, 8]],
   roll: 1.12, jewelRoll: 1.1,    // "best realistically": good rolls, not perfect ones (drops roll 0.9-1.18)
   // level-up picks in order, per path
   picks: { sword: ['might', 'life', 'armor'], bow: ['might', 'life', 'roll'], magic: ['might', 'mana', 'life'] },
