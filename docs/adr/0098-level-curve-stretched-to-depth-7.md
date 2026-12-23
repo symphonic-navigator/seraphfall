@@ -25,7 +25,7 @@ bosses added by hand, one per boss depth):
 
 | Level | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
 |---|---|---|---|---|---|---|---|
-| Before | end of N D2 | end of N D3 | N D4-5 | N D5-6 | N D7-8 | NM D1-2 | J D1 |
+| Before | start of N D3 | end of N D3 | end of N D4 | N D5-6 | N D7-8 | NM D1-3 | NM D7 to J D3 |
 | Now | N D3, a third in | N D5, two thirds in | N D7, 70 % in | NM D2-3 | NM D6 | around J D2 | J D5 |
 
 That is a level every 2.3 depths on Normal and every 3.4 after it. Level 8 is back near the middle of Judgement,
