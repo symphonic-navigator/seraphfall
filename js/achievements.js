@@ -4,7 +4,7 @@
 // their next run from it (never withhold information from the player). Five groups:
 //   - Depths:     one per depth reached, counted across the tiers like Chris counts them: Normal 1-8,
 //                 Nightmare 9-16, Judgement 17-24
-//   - Legendary:  one per legendary gem pair found (5 colours = 10 pairs), wherever it sits (bag, socket, stash)
+//   - Legendary:  one per legendary gem pair found (5 colours = 10 pairs), wherever it sits (bag, socket)
 //   - Refining:   the first legendary gem at Seraphic (IV), Halcyonic (V) and Empyrean (VI), the three tiers past
 //                 the altar's grant
 //   - Victories:  slaying the Archon with each path on each tier (depth 8, 16 and 24)
@@ -114,9 +114,9 @@ export function cheated() {
   toast('Debug cheat used: this run earns no achievements', 'gold');
 }
 
-// every gem a hero holds: bag, stash, gear sockets (and the gems' own stacks)
+// every gem a hero holds: bag, gear sockets (and the gems' own stacks)
 function* gemsOf(p) {
-  const items = [...Object.values(p.eq || {}), ...(p.bag || []), ...(p.stash || [])];
+  const items = [...Object.values(p.eq || {}), ...(p.bag || [])];
   for (const it of items) {
     if (!it) continue;
     if (it.kind === 'gem') yield it;

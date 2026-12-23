@@ -10,7 +10,7 @@ import { In } from './input.js';
 import { gemSvg } from './gemart.js';
 import { sfx } from './audio.js';
 import { toast, glyph } from './ui.js';
-import { petErrand, giveToPet } from './companion.js';
+import { petErrand, giveToPet, offeringValue } from './companion.js';
 import { uiScale } from './view.js';
 import { newUpgrades, markUpgrades, newGems, markGems, gemTotals, noteEverSeen, everTiers } from './seen.js';
 import { resLine, nextRes } from './resonance.js';
@@ -735,7 +735,7 @@ function renderHints() {
     const gn = gemUpgradeCount();
     if (gn) H.push(['note', `◆ ${gn} gem upgrade${gn > 1 ? 's' : ''}: socket by hand`]);
     const pe = petErrand();
-    if (pe.ok) { const n = errandItems().length; if (n) H.push(['givePet', `${pe.name}: ${n} to town`]); }
+    if (pe.ok) { const junk = errandItems(); if (junk.length) H.push(['givePet', `${pe.name}: sacrifice ${junk.length} for ✦ ${offeringValue(junk)}`]); }
     else if (pe.why) H.push(['note', pe.why]);
     if (inPouch()) H.push(['pages', S.page === 'normal' ? 'Legendary' : 'Gems']);
     if (inPouch() && S.page === 'normal' && trashOn()) H.push(['note', '🗑 Unlocked gems: throwaway']);
@@ -889,12 +889,13 @@ function confirmAction() {
 }
 
 // The companion's errand (js/companion.js, Chris 2026-12-20): one button sends everything in the bag that is not
-// an upgrade, not locked and not a gem to town. It waits at the Altar of Sacrifice; nothing is sold or offered.
+// an upgrade, not locked and not a gem to town, where it is sacrificed at once (ADR 0099). Gear that still holds a
+// gem stays in the bag: that gem would be gone without a word.
 // Nor anything "Upgrade all" would put on (a second ring, or the best unlocked armor when a locked one is better).
 export function errandItems() {
   const ups = bagUpgrades();
   for (const { it } of planUpgrades().gear) ups.add(it);
-  return G.player.bag.filter((it) => it.kind !== 'gem' && !it.locked && !ups.has(it));
+  return G.player.bag.filter((it) => it.kind !== 'gem' && !it.locked && !ups.has(it) && !it.gems?.some(Boolean));
 }
 // can the companion take something to town right now?
 // is there still junk in the bag (gear that is no upgrade, not locked)? Then the inventory stays open after LT,
@@ -909,14 +910,15 @@ function givePetAction() {
   if (!items.length) {
     // nothing left to do here at all: RT just closes (ADR 0061)
     if (!upgradeCount()) { closeInventory(); return; }
-    toast('Nothing to send: only upgrades, locked items and gems in the bag'); sfx('nomana'); return;
+    toast('Nothing to send: only upgrades, locked items, gems and gear holding gems in the bag'); sfx('nomana'); return;
   }
-  if (!giveToPet(items)) return;
+  const dust = giveToPet(items);
+  if (dust === false) return;
   for (const it of items) p.bag.splice(p.bag.indexOf(it), 1);
   computeStats(); onInventoryChanged();
   // Close rule (Chris, 2026-12-20, ADR 0061): RT and LT close the inventory once there is nothing left to do.
   // Upgrades still waiting: stay open for LT; otherwise close, the pet sets off at once.
-  if (upgradeCount()) { toast(`${pe.name} will carry ${items.length} item${items.length > 1 ? 's' : ''} to town`); sfx('confirm'); refocusBag(); renderInventory(); }
+  if (upgradeCount()) { toast(`${items.length} item${items.length > 1 ? 's' : ''} for the altar: +${dust} magic dust`, 'gold'); sfx('confirm'); refocusBag(); renderInventory(); }
   else closeInventory();
 }
 

@@ -113,7 +113,7 @@ const CHAPTERS = [
       <li>It has a nose for secrets: in a room with a crumbling wall it runs to the wall and gives tongue (the wolf barks, the puma chirps, the owl hoots). Break the wall to find the hidden chamber.</li>
       <li>If it falls far behind, it finds its way back to your side.</li>
       <li>Stand still for a moment and it settles beside you.</li>
-      <li><b>Errand:</b> in the inventory, ${g('givePet')} sends your companion to town with everything in your bag that is not an upgrade, not locked and not a gem. The inventory closes (unless upgrades are still waiting) and it is gone for ${COMPANION.errand.time} s. It only carries: the items wait for you at the Altar of Sacrifice in town (marked 🐾), where you can offer them or take them back. You still have to go to town for that.</li></ul>`;
+      <li><b>Errand:</b> in the inventory, ${g('givePet')} sends your companion to town with everything in your bag that is not an upgrade, not locked and not a gem (gear that still holds a gem stays too). It is <b>sacrificed</b> there for the same dust you would get by hand, and the dust is yours at once: the ✦ on the screen tells you when a trip to town pays off. The inventory closes (unless upgrades are still waiting) and it is gone for ${COMPANION.errand.time} s. What it takes is gone for good, so lock what you want to keep. Spending the dust (fusing, refining, gambling) still takes you to town.</li></ul>`;
   } },
 
   { id: 'levels', title: 'Levels & thoroughness', html() {
