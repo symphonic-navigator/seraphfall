@@ -1,6 +1,6 @@
 # ADR 0093: Depths 4-8: less foe life, a little more damage
 
-- Status: proposed (Chris is still tuning depth 4 live; his last values count)
+- Status: live since 2026-12-23, depths 5-8 not played yet
 - Date: 2026-12-23
 - Changes: ADR 0067 (the shipped values of depths 4-8)
 
