@@ -156,12 +156,12 @@ function prep(name, scene) {
   for (const o of meshes) {
     const src = o.material;
     if (src.name === 'chest_wood' || src.name === 'chest_metal') o.material = chestMaterial(name, src.name, o);
-    else o.material = src.map ? toon(0xffffff, { map: src.map }) : toon(src.name === 'chest_inner' ? 0x2a170c : (src.color?.getHex() ?? 0xffffff));
+    else o.material = src.map ? toon(0xffffff, name === 'unique_debtor' ? { map: src.map, emissive: 0xffffff, emissiveMap: src.map, emissiveIntensity: 0.3 } : { map: src.map }) : toon(src.name === 'chest_inner' ? 0x2a170c : (src.color?.getHex() ?? 0xffffff));
     o.castShadow = true;
     if (name.startsWith('chest_')) o.receiveShadow = true; // the lid shades the cavity
-    // ~1.2% of the model's size, expressed in this mesh's local units
+    // ~1.2% of the model's size (less where rags and chains would drown in it), expressed in this mesh's local units
     const s = new THREE.Vector3(); o.matrixWorld.decompose(new THREE.Vector3(), new THREE.Quaternion(), s);
-    const hull = new THREE.Mesh(hullGeometry(o.geometry, (name.startsWith('gear_') ? 0.007 : 0.012) / s.x), outlineMat);
+    const hull = new THREE.Mesh(hullGeometry(o.geometry, (name.startsWith('gear_') ? 0.007 : name === 'unique_debtor' ? 0.005 : 0.012) / s.x), outlineMat);
     hull.castShadow = false; hull.userData.hull = true;
     o.add(hull);
   }

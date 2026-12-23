@@ -93,7 +93,7 @@ function hexOval(burst) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3)); g.computeVertexNormals();
   return (hexCache[burst] = g);
 }
-const DEBTOR_SIZE = 1.6, DEBTOR_TURN = -Math.PI / 2; // metres on his longest side; the model looks along +X
+const DEBTOR_SIZE = 1.75; // metres, with the slab he kneels on
 export const PROPS = {
   lantern(color = 0xffb040) {
     const g = new THREE.Group(), iron = toonC(0x2a2422);
@@ -127,9 +127,9 @@ export const PROPS = {
     const g = new THREE.Group(), man = new THREE.Group(), skin = toonC(0x9a9088), rag = toonC(0x4a4038), iron = toonC(0x6a6058);
     man.add(part(GEO.cone, rag, 0.42, 0.8, 0.42, 0, 0.4, 0), part(GEO.sphereLo, skin, 0.2, 0.24, 0.2, 0, 0.98, 0.14));
     for (let i = 0; i < 7; i++) man.add(part(GEO.torus, iron, 0.1, 0.1, 0.1, Math.cos(i) * 0.46, 0.25 + i * 0.09, Math.sin(i) * 0.46, false));
-    const light = discMesh(0xffd24a, 1.05, 0.28, true, 0xffd24a), halo = glow(0.95, 0xffd24a, 0.16); halo.position.y = 0.75; halo.userData.still = true; light.add(halo);
+    const light = discMesh(0xffd24a, 1.05, 0.28, true, 0xffd24a), halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot(), color: 0xffc040, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending })); halo.scale.setScalar(3.4); halo.position.y = 0.8; light.add(halo);
     g.add(man, light);
-    const dress = () => { const m = getModel('unique_debtor', DEBTOR_SIZE); if (!m) return false; g.remove(man); m.rotation.y = DEBTOR_TURN; g.add(m); return true; };
+    const dress = () => { const m = getModel('unique_debtor', DEBTOR_SIZE); if (!m) return false; g.remove(man); g.add(m); return true; };
     if (!dress()) loadModel('unique_debtor').then(dress);
     g.userData.owe = (on) => { light.visible = on; }; g.userData.owe(false); return g;
   },

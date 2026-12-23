@@ -735,7 +735,7 @@ const BOSSES = {
     setup(e, S) { S.owed = []; S.debtors = []; S.backT = 0; S.spots = around(e, 3, half(e) * 0.8, 0.9); },
     tick(e, S, dt) {
       const U = UNIQUES.tithe;
-      if (S.backT > 0 && (S.backT -= dt) <= 0 || !S.placed) { S.placed = true; for (const s of S.spots) { const mesh = PROPS.debtor(); mesh.rotation.y = Math.atan2(e.lair.cx - s.x, e.lair.cz - s.z); prop(e, { name: 'Chained debtor', mesh, x: s.x, z: s.z, r: 0.5, hp: U.debtorHp, barY: 1.95, lure: false, colors: [0xffd24a, 0xffffff], sound: 'chest', onBreak: (q) => { payBack(e, S, q); if (!S.props.some((x) => !x.dead && x.name === 'Chained debtor' && x !== q)) S.backT = U.back; } }); } }
+      if (S.backT > 0 && (S.backT -= dt) <= 0 || !S.placed) { S.placed = true; for (const s of S.spots) { const mesh = PROPS.debtor(); const d = Math.hypot(e.lair.cx - s.x, e.lair.cz - s.z) || 1; mesh.rotation.y = Math.atan2((e.lair.cx - s.x) / d + 0.9, (e.lair.cz - s.z) / d + 0.9); /* begs towards the middle, his face to the camera */ prop(e, { name: 'Chained debtor', mesh, x: s.x, z: s.z, r: 0.5, hp: U.debtorHp, barY: 1.95, lure: false, colors: [0xffd24a, 0xffffff], sound: 'chest', onBreak: (q) => { payBack(e, S, q); if (!S.props.some((x) => !x.dead && x.name === 'Chained debtor' && x !== q)) S.backT = U.back; } }); } }
       for (const q of S.props) if (q.name === 'Chained debtor') { q.lure = S.owed.length > 0; q.mesh.userData.owe(q.lure); }
       S.dealt = 1 + S.owed.length * U.perGem;
       S.meter = { k: S.owed.length / U.maxTithe, label: `Owed: ${S.owed.length} of ${U.maxTithe} gems`, color: '#ffd24a' };

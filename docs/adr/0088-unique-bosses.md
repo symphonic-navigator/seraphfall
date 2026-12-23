@@ -297,3 +297,5 @@ and there is no quiet moment to win them back. Phase 2 only:
 - Two quill lunges in a row instead of three; 2.2 s of rest after the scales instead of 1.4 s.
 - Bot, novice, reference set, 24 fights: all won before and after; it loses 4.0 instead of 4.6 % of its life per second and
   its lowest point rises from 27 to 44 %. That puts him between the Bellfounder (3.6) and the Tallow Abbot (4.3).
+- His chained debtors have a model of their own, an old man on his knees in chains, facing the camera. A ring of gold light
+  shows around them only while he holds a gem, so it says when freeing one pays off.

@@ -239,6 +239,8 @@ async function held() {
   await inPlay(page, 1);
   await page.evaluate(async () => { const G = window.__G, D = await import('./js/data.js'), p = G.player, gem = (c) => ({ id: 1e6 + Math.floor(Math.random() * 1e6), kind: 'gem', gem: c, t: 2, il: 4, name: `Flawed ${D.GEMS[c].name}` }); p.eq.main.gems[0] = gem('sapphire'); p.eq.armor.gems[0] = gem('ruby'); window.__dbg.unique('tithe'); G.enemies.find((e) => e.unique).active = true; window.__keep = setInterval(() => { p.hp = p.stats.maxHp; }, 30); });
   await page.waitForFunction(() => window.__G.darkGems?.size >= 2, null, { timeout: 120000 });
+  await page.waitForFunction(() => window.__G.enemies.filter((e) => e.name === 'Chained debtor' && !e.dead).every((e) => e.mesh.children.some((c) => c.userData.dims)), null, { timeout: 60000 });
+  check(true, 'the debtors wear their model');
   const see = () => page.evaluate(async () => { const I = await import('./js/inventory.js'), G = window.__G; I.openInventory(); await new Promise((ok) => setTimeout(ok, 300)); return { dark: G.darkGems?.size || 0, socks: document.querySelectorAll('#inv .sock.held').length, row: document.querySelector('#stats .heldrow')?.innerText || '' }; });
   const during = await see();
   check(during.socks === during.dark && /Tithe-Taker/i.test(during.row) && /Sapphire/.test(during.row) && /Ruby/.test(during.row), `held gems are marked in the inventory (${JSON.stringify(during)})`);
