@@ -32,14 +32,15 @@ export const TOWN_BIOME = {
   accent: 0x6ab8ff, bars: 0x55555f, music: 'town',
 };
 
-// Layout (Chris, 2026-12-19, ADR 0025): the portal stands in the middle of the plaza, the arrival campfire just
-// south of it; in the north a semicircle faces the portal: the folk priest at the Altar of Sacrifice (west), the
+// Layout (Chris, ADR 0025, 0095): you arrive in the middle of the plaza, the campfire south of you and the portal to
+// the south-west, off every way to the townsfolk, so walking on never takes you straight back; in the north a semicircle faces the arrival spot: the folk priest at the Altar of Sacrifice (west), the
 // healing well at the apex, the wise woman before her hut (east). The pirate gambler keeps his wrecked ship in an
 // alcove off the east edge, a little apart from the honest square.
 const PX = 20, PY = 21, PW = 26, PH = 22;          // plaza bounds (tiles): x 20-45, y 21-42, centre (33, 32)
 const NOOK = { x: 46, y: 29, w: 6, h: 9 };          // the gambler's alcove east of the plaza
 const SPOTS = {
-  portal: [33, 32],
+  arrival: [33, 32],
+  portal: [31, 35],
   fire: [33, 37.5],
   fountain: [33, 25],
   sacrifice: [26.5, 26.5],   // the altar
@@ -181,10 +182,10 @@ export function buildTown(map) {
   at('fire', makeCampfire());
   const portal = at('portal', makeTownPortal());
   const hut = at('hut', getModel('town_hut', 3.4) || makeHutFallback());
-  hut.rotation.y = -0.35; // the door looks toward the portal
+  hut.rotation.y = -0.35; // the door looks toward the arrival spot
   const ship = at('ship', getModel('town_ship', 4.3) || makeShipFallback());
   ship.rotation.y = Math.PI / 2 + 0.25; // bow points north-west, its deck toward the plaza
-  // the townsfolk, turned toward the portal
+  // the townsfolk, turned toward the arrival spot
   const npcs = NPCS.map((n) => {
     const { group: g, rig } = makeNpc(n);
     g.position.set(n.at[0], 0, n.at[1]);
@@ -223,8 +224,8 @@ export function buildTown(map) {
 // talk to a townsperson: their window of the altar (ADR 0021/0025)
 export function openNpc(n) { openAltar(n.kind, 0, { tabs: n.tabs, who: n.name, title: n.title, sub: n.sub, at: n.at }); }
 
-// spawn spot in town (next to the return portal)
-export const townArrival = () => ({ x: SPOTS.portal[0], z: SPOTS.portal[1] + 2.4 }); // between portal and campfire
+// spawn spot in town: north-east of the return portal, out of its reach (ADR 0095)
+export const townArrival = () => ({ x: SPOTS.arrival[0], z: SPOTS.arrival[1] });
 
 // ---------------------------------------------------------------- fountain
 export function fountainUsed() { return G.fountainUsed.has(G.level); }
