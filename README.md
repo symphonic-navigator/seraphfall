@@ -350,8 +350,8 @@ in the HUD, are noted in recorded fights (`context.tuned`), and end the run's ac
 `addToolSection` (`js/runtools.js`). `window.__tools` works in the console; `node tools/regress/runtools.mjs` checks it.
 
 **Unique bosses** ([ADR 0088](docs/adr/0088-unique-bosses.md)): twelve optional bosses, three each for depths 2, 4, 6
-and 8, a tier above the Uber Elites. Every run meets one of the three on depth 2; depths 4, 6 and 8 follow as they are
-balanced. Dev mode reaches them all:
+and 8, a tier above the Uber Elites. Every run meets one of the three on depth 2 and one on depth 4; depths 6 and 8 follow as
+they are balanced. Dev mode reaches them all:
 
 - **Reference set:** `F7`, section *Unique boss*, *Wear the reference set of depth N* (Normal, Hunter) puts on the gear
   the bosses are tuned against; it stays on over deaths and restarts, and your own gear comes back with the same row. Depth 2

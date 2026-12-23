@@ -29,7 +29,7 @@ import { PROPS, ringMesh, discMesh, edgeMesh, lineMesh, echoMesh, standIn, ember
 
 // ---------------------------------------------------------------- the switch, loot and shared numbers
 export const UNIQUE = {
-  released: [2],       // depths where every run meets one of its three, e.g. [2]; Chris decides when one is balanced
+  released: [2, 4],    // depths where every run meets one of its three; Chris decides when one is balanced
   ready: [],           // tuned, waiting for his word: F7 can play them as if they were released
   legendary: 0.10,     // chance of a legendary gem (Chris, 2026-12-21); none on a reset depth, none in the Lab
   topGem: 0.33,        // chance of a normal gem of the best tier the altar gives at the deepest depth reached

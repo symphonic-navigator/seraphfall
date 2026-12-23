@@ -259,7 +259,7 @@ async function held() {
 // one on Nightmare; the elites' legendary chances stay as they are
 async function release() {
   const page = await open('?wisp=off&dev=1', () => window.__G && window.__save && ['title', 'pause'].includes(window.__G.mode));
-  await page.evaluate(async () => { (await import('./js/uniques.js')).UNIQUE.released = [2]; document.getElementById('pause').classList.remove('show'); window.__dbg.run('bow', 'archer'); });
+  await page.evaluate(async () => { const { UNIQUE } = await import('./js/uniques.js'); sessionStorage.shipped = JSON.stringify(UNIQUE.released); UNIQUE.released = [2]; document.getElementById('pause').classList.remove('show'); window.__dbg.run('bow', 'archer'); });
   await inPlay(page, 1);
   const at = () => page.evaluate(async () => { const U = await import('./js/uniques.js'), E = await import('./js/elites.js'), G = window.__G; return { id: G.enemies.find((e) => e.unique && !e.dead)?.unique || null, met: (G.run.uniques?.seen?.[2] || []).filter(Boolean), lair: !!U.lairOf(G.map), uber: E.eliteLegendaryChance?.({ uber: true }) ?? null, want: E.ELITES.uber.legendary }; });
   const layout = () => page.evaluate(() => [...window.__G.map.grid].join('') + JSON.stringify((window.__G.map.pillars || []).map((p) => [p.x, p.z])));
@@ -274,10 +274,14 @@ async function release() {
   check(await layout() === built, 'on the same map: the draw takes nothing from the dice the depth is built with');
   const rest = await page.evaluate(async () => {
     const U = await import('./js/uniques.js'), { RUN, setTier } = await import('./js/data.js'), G = window.__G, out = {};
+    U.UNIQUE.released = [2]; // the reload brought the shipped list back
     window.__dbg.goto(4); out.four = !!G.enemies.find((e) => e.unique) || !!U.lairOf(G.map);
     const was = RUN.tier; if (setTier) setTier(1); else RUN.tier = 1; window.__dbg.goto(2); out.night = G.enemies.find((e) => e.unique)?.unique || null; out.met = G.run.uniques.seen[2].filter(Boolean).length; if (setTier) setTier(was); else RUN.tier = was; return out;
   });
   check(!rest.four && rest.night && rest.night !== two.id && rest.met === 2, `none on depth 4, another one on depth 2 of Nightmare (${JSON.stringify(rest)})`);
+  // as shipped: every released depth has its boss, kept over a reload; the others have none
+  const ship = await page.evaluate(async () => { const { UNIQUE } = await import('./js/uniques.js'); UNIQUE.released = JSON.parse(sessionStorage.shipped); const G = window.__G, U = await import('./js/uniques.js'), out = {}; for (const d of [4, 6, 8]) { window.__dbg.goto(d); const e = G.enemies.find((x) => x.unique && !x.dead); out[d] = e ? [e.unique, U.UNIQUES[e.unique].depth] : null; } window.__dbg.goto(4); out.again = G.enemies.find((x) => x.unique && !x.dead)?.unique || null; out.list = UNIQUE.released; return out; });
+  check([4, 6, 8].every((d) => ship.list.includes(d) ? ship[d]?.[1] === d : !ship[d]) && (!ship[4] || ship.again === ship[4][0]), `as shipped, a boss on every released depth and on no other (${JSON.stringify(ship)})`);
   await page.context().close();
 }
 try {

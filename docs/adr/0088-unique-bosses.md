@@ -1,6 +1,6 @@
 # ADR 0088: Twelve Unique bosses for depths 2, 4, 6 and 8
 
-- Status: accepted, depth 2 released on 2026-12-22, depths 4, 6 and 8 to follow (`UNIQUE.released` in `js/uniques.js`)
+- Status: accepted, depth 2 released on 2026-12-22, depth 4 on 2026-12-23, depths 6 and 8 to follow (`UNIQUE.released` in `js/uniques.js`)
 - Date: 2026-12-22
 
 ## Context
@@ -204,7 +204,7 @@ stays as an open husk, so one sees what is done.
 
 - Release goes depth by depth (Chris, 2026-12-22: depth 2 first, the others when they are balanced). `UNIQUE.released`
   lists the depths where every run draws one of its three bosses, for every player; `UNIQUE.ready` those that are tuned
-  and wait for Chris' word. Depth 2 is out since that evening; add 4, 6 and 8 as they are balanced. `F7`, *One drawn boss*, plays it that way beforehand.
+  and wait for Chris' word. Depth 2 is out since that evening, depth 4 since 2026-12-23; add 6 and 8 as they are balanced. `F7`, *One drawn boss*, plays it that way beforehand.
   - No repeat over the three difficulties holds for each depth on its own, so it does not depend on the others.
   - The elites' lower legendary chances (ADR 0090) wait until all four depths are out: `uniqueDrawOn()` without a depth
     asks for the full set, `uniqueDrawOn(L)` for one depth.
@@ -299,3 +299,19 @@ and there is no quiet moment to win them back. Phase 2 only:
   its lowest point rises from 27 to 44 %. That puts him between the Bellfounder (3.6) and the Tallow Abbot (4.3).
 - His chained debtors have a model of their own, an old man on his knees in chains, facing the camera. A ring of gold light
   shows around them only while he holds a gem, so it says when freeing one pays off.
+
+### Depth 4 released (2026-12-23)
+
+Chris, after beating all three: "I think we can take this, the build is fairly optimised". His fights, own gear (all tier II
+gems, close to the reference set; a better crossbow against the Abbot):
+
+| | Time | Life he lost to the boss per second |
+|---|---|---|
+| Tithe-Taker #1008 | 55 s | 3.8 % |
+| Bellfounder #1008 | 48 s | 4.0 % |
+| Tallow Abbot #1010 | 48 s | 2.1 % |
+
+- Reference set, novice bot: 11/12, 12/12 and 24/24 won (Bellfounder, Tallow Abbot, Tithe-Taker).
+- Nightmare and Judgement keep their factors. Novice bot, 12 fights each: Bellfounder 9 and 9, Tallow Abbot 10 and 6,
+  Tithe-Taker 11 and 10 won, 42 to 49 s. Harder than Normal, still winnable; nobody has played them yet.
+- The same bot wins only 1 to 5 of 12 against the depth 2 bosses there. That is worth a look when Nightmare is played.
