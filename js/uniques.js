@@ -57,11 +57,11 @@ export const UNIQUES = {
   moth: { depth: 2, name: 'The Moth Bride', epithet: 'Left at the altar', quote: 'You came. You came after all.', height: 2.5, r: 0.6, look: [0xe8e0d4, 0x3a3030, 0xffd890],
     hp: 1100, dmg: 29, speed: 3.6, candles: 5, light: 4, darkTaken: 0.25, dive: 1.25, dives: [1, 2], lead: 0.3, dust: 0.55, moths: [3, 5], snuff: 2, darkHeal: 0.012 },
   bell: { depth: 4, name: 'The Bellfounder', epithet: 'Who rang for them', quote: 'Listen! They’re answering!', height: 2.7, r: 0.95, look: [0x4a4448, 0xa07868, 0xff6a1a],
-    hp: 5510, dmg: 18, speed: 2.1, heatFor: 24, cool: 4.5, coolTaken: 1.8, ringDmg: 1.1, ringSpeed: 6.2, gap: 1.25, hammer: 1.4 },
+    hp: 4150, dmg: 18, speed: 2.1, heatFor: 24, cool: 4.5, coolTaken: 1.8, ringDmg: 0.9, ringSpeed: 6.2, gap: 1.5, second: 0.75, hammer: 1.4 },
   abbot: { depth: 4, name: 'The Tallow Abbot', epithet: 'Keeper of the vigil', quote: 'Burn with me. It’s warm.', height: 2.9, r: 1.0, look: [0x4a3020, 0xf0d8a0, 0xffb030],
-    hp: 4820, dmg: 41, speed: 1.7, wickHp: 0.07, douse: 3, relight: 8, dousedTaken: 1.35, poolR: 1.9, slow: 0.55, burn: 0.45, burnFor: 4, feed: 0.012, effigies: 2, effigyHp: 1.4 },
+    hp: 3700, dmg: 29, speed: 1.7, wickHp: 0.07, douse: 3, relight: 8, dousedTaken: 1.35, poolR: 1.9, slow: 0.55, burn: 0.45, burnFor: 4, feed: 0.012, effigies: 2, effigyHp: 1.4 },
   tithe: { depth: 4, name: 'The Tithe-Taker', epithet: 'Everything is owed', quote: 'Everything is owed.', height: 2.6, r: 0.55, look: [0x1c1a20, 0xb8a8b8, 0xffd24a],
-    hp: 2830, dmg: 12, speed: 3.0, maxTithe: 3, perGem: 0.08, debtorHp: 0.05, back: 14, lunge: 1.3, scales: 1.6 },
+    hp: 2400, dmg: 10.2, speed: 3.0, maxTithe: 3, perGem: 0.08, debtorHp: 0.05, back: 14, lunge: 1.3, scales: 1.6 },
   concord: { depth: 6, name: 'Sister Concord', epithet: 'The Stitched Saint', quote: 'Heaven and hell. One cloth.', height: 2.7, r: 0.7, look: [0xe8e0d0, 0xd8b0a0, 0xff3a3a],
     hp: 4950, dmg: 17, speed: 2.3, turn: 6, mend: 8, mendTo: 0.5, beam: 1.4, cone: 1.3, seam: 0.8, seamTurn: 0.55 },
   warden: { depth: 6, name: 'Warden Halter', epithet: 'The Lampkeeper', quote: 'Mind the lights. They bite.', height: 2.9, r: 0.95, look: [0x3a3438, 0x5a5058, 0xff7a1a],
@@ -679,7 +679,7 @@ const BOSSES = {
         sfx('bossShot'); shake?.(0.3); flashRing(e.pos.x, e.pos.z, 2.4, 0xffb060, 0.3);
         const gapA = aimAt(e) + rand(-1.5, 1.5), o = { speed: U.ringSpeed * (1 + S.heat * 0.3), dmg: e.dmg * U.ringDmg, what: 'Toll of the bell', gapW: U.gap, color: S.heat > 0.6 ? 0xff5a1a : 0xffa050, max: Math.hypot(e.lair.w, e.lair.h) * 0.75 };
         wave(e, { ...o, gapA });
-        if (S.phase === 2) { yield 0.42; wave(e, { ...o, gapA: gapA + (Math.random() < 0.5 ? 1 : -1) * rand(0.7, 1.2) }); }
+        if (S.phase === 2) { yield U.second; wave(e, { ...o, gapA: gapA + (Math.random() < 0.5 ? 1 : -1) * rand(0.7, 1.2) }); }
         yield* calm(e, 0.75 - S.heat * 0.35);
       }
       yield* approach(e, 4.3, 1.5, 1.2);

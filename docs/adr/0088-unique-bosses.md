@@ -243,3 +243,25 @@ calculated set was far too strong, mostly too tough:
 
 - All three sit in the 45-75 s band. Chris' play test decides the rest. The sets of depths 6 and 8 rest on the same
   assumptions and should get a real run too.
+
+### Depth 4, first step down (2026-12-23)
+
+Chris: "still a bit overtuned". Three recorded fights, all in his own gear (not the reference set) and with Crumbling
+Vaults running: #984 Bellfounder won in 81 s, #985 Tallow Abbot lost after 32 s with 62 % left, #990 Bellfounder lost
+after 77 s with 33 % left. The falling debris took 17 to 28 % of his damage, so it is left out below. Yardstick: his depth 2
+fights in the reference set, which he called right.
+
+| | Boss damage per second, share of his life | Time |
+|---|---|---|
+| Depth 2, reference set | 1.6 to 4.3 % | 42 to 64 s |
+| Bellfounder | 5.2 to 6.1 % | 81 s, about 113 s for the lost one |
+| Tallow Abbot | 9.0 % | about 80 s for the lost one |
+
+- Bellfounder: life 5510 to 4150 (-25 %). The toll dealt most of the damage and hit about 3 times in 10 s: its damage
+  1.1 to 0.9, the gap a fifth wider, and in phase 2 the second ring follows after 0.75 s instead of 0.42 s, so a hero
+  can answer both.
+- Tallow Abbot: life 4820 to 3700 (-23 %), hit 41 to 29 (-29 %). One fight only, so the damage is not cut all the way.
+- Tithe-Taker: not played yet. Lowered by 15 % in life and hit, to stay level with the other two.
+- Bot, reference set, 24 fights each: all won. The novice loses 3.1 / 3.6 / 4.6 % of its life per second, against
+  2.3 to 4.8 % on depth 2.
+- Nightmare and Judgement multiply the same base, so they came down too; they need their own look before release.
