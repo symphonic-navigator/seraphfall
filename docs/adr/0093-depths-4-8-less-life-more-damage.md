@@ -52,6 +52,22 @@ per kill and brutes 15 hits. Depths 5-8 follow by the same 8 %: 1.84 / 1.79 / 1.
 Bot, 16 fights each, trash seconds per kill on depths 4-8: 1.16 / 0.97 / 0.86 / 0.63 / 0.63. The table and the trash
 values above show the state before this change.
 
+### Update 2026-12-23, night: depth 5 at Chris' values
+
+Depth 5 trash felt too easy, first because of the Glass Cannon omen, then still without it. Chris raised it live and
+liked the result, so depth 5 ships his last values: nd 1.96, nh 2.44, ed 1.68, eh 2.56, uh 1.04 (before: 1.76 / 1.84 /
+1.53 / 2.36 / 1.09). His hero was ahead of plan (level 4, 244 damage per second), so the values were checked with
+heroes at level 2, as the new level curve (ADR 0098) gives on arrival. Bot, 20 fights each:
+
+| Hero on arrival | damage per second | trash, s per kill | elite, s | Uber, s | Uber won |
+| --- | --- | --- | --- | --- | --- |
+| Chris' gear, level 4 | 244 | 1.02 | 9.3 | 17.9 | 16 |
+| Chris' gear, level 2 | 219 | 1.05 | 10.2 | 20.8 | 17 |
+| His depth 4 bow gear, level 2 | 190 | 1.20 | 11.4 | 24.1 | 16 |
+| Corrected hero, level 2 | 216 | 1.23 | 8.6 | 19.2 | 11 |
+
+So they hold; a fresh hero needs up to a fifth longer per trash foe. Depths 6-8 are unchanged until Chris decides.
+
 ## Consequences
 
 - Ironhide keeps its +50 %.
