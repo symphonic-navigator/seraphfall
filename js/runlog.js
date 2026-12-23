@@ -38,7 +38,7 @@ const store = {
   set(k, v) { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
 };
 
-let host = { heroSheet: () => null, isUpgrade: () => false, toast: () => {}, slot: () => 1, keepHero: () => null };
+let host = { deathFacts: () => ({}), heroSheet: () => null, isUpgrade: () => false, toast: () => {}, slot: () => 1, keepHero: () => null };
 let cur = null;    // the leg in progress
 let src = null;    // what is dropping loot right now (a tier of foe, a chest, a secret room)
 let scanT = 0, lastG = 0, wasLow = false, lastHurt = null;
@@ -103,6 +103,22 @@ export function beginLeg(how) {
 const stand = (p) => ({ lvl: p.lvl, xp: Math.round(p.xp), dust: G.run.dust || 0, bag: p.bag.filter((it) => it.kind !== 'gem').length, gems: gemsHeld(p) });
 
 // why: 'down' | 'up' | 'death' | 'won' | 'restart' | 'abandoned' | 'lost'
+// the post mortem of this death (postmortem.js, ADR 0092) as plain text: every fact that applied, `shown` marks the
+// ones on the death screen; `fight` is what the facts were worked out from. New facts there show up here by themselves.
+function postMortemNow() {
+  const pm = window.__pm;
+  if (!pm?.points) return null;
+  const most = pm.PM.max, plain = (s) => String(s ?? '').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&');
+  try {
+    const extra = host.deathFacts(), shown = new Set(pm.points(extra).map((o) => o.id));
+    pm.PM.max = 99;
+    const facts = pm.points(extra).map((o) => ({ id: o.id, shown: shown.has(o.id), w: r2(o.w), val: plain(o.val), text: plain(o.text), sub: plain(o.sub) }));
+    // the plain counters of the fight; its lists of foes and attacks are in `taken` and in the recorded fight
+    const f = pm.fight?.(), fight = f && {};
+    for (const [k, v] of Object.entries(f || {})) if (typeof v === 'number') fight[k] = r2(v); else if (k === 'casts' || k === 'spent') fight[k] = { ...v };
+    return { facts, fight: fight || null };
+  } catch (e) { console.warn('run log: no post mortem', e); return null; } finally { pm.PM.max = most; }
+}
 export function endLeg(why, gone = false) {
   if (!cur || (!gone && !live())) return null;
   if (!gone) scan();
@@ -113,7 +129,7 @@ export function endLeg(why, gone = false) {
     // everything the hero owns, so a trial can start from exactly here (trial.js keepHero, applyKit `carry`)
     c.end = { ...stand(p), foesLeft: foeCount(), fight: fightNo(), sheet: host.heroSheet(p), carry: JSON.parse(JSON.stringify({ bag: p.bag, gemLocks: p.gemLocks || [], dust: G.run.dust || 0, xp: p.xp, levelUps: p.levelUps || 0 })) };
     if (why === 'down' || why === 'won') { try { c.keptAs = host.keepHero(); } catch (e) { console.warn('run log: hero not kept', e); } }
-    if (why === 'death') c.killedBy = lastHurt;
+    if (why === 'death') { c.killedBy = lastHurt; c.postMortem = postMortemNow(); }
     c.god = !!G.god; c.cheat = !!G.run.cheat;
     // whatever moved the dust without telling us (should be 0)
     const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);

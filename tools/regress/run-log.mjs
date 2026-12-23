@@ -106,6 +106,7 @@ try {
     G.player.iframes = 0; const s = G.enemies.find((e) => !e.dead); ent.damagePlayer(1e6, s.pos.x, s.pos.z, recap.foeSrc(s, 'Slash'));
   });
   await until(() => window.__G.mode === 'dead');
+  await page.evaluate(() => { if (window.__pm) window.__pmSeen = { ids: [...document.querySelectorAll('#deadPm .pm-row')].map((r) => r.dataset.pm).join(), max: window.__pm.PM.max }; });
   check((await legs()).length === 0 && await page.evaluate(() => window.__runlog.done().filter((d) => !d.sent).length === 1), 'without the database the leg waits in the browser');
   await page.evaluate(() => localStorage.removeItem('test.down'));
   await play();
@@ -124,6 +125,13 @@ try {
   const L = await legs();
   check(L.length === 2 && L[0].outcome === 'death' && L[1].outcome === 'down' && L[0].run === L[1].run, `one document per death and per depth (${L.map((d) => `${d.id} ${d.outcome}`).join(', ')})`);
   check(L[0]?.killedBy?.by.endsWith(': Slash'), `the death names its killer (${L[0]?.killedBy?.by})`);
+  // the post mortem module may not be in this tree yet
+  const pm = await page.evaluate(() => window.__pmSeen);
+  if (pm) {
+    const P = L[0]?.postMortem, on = P?.facts.filter((o) => o.shown).map((o) => o.id).join();
+    check(P && on === pm.ids && !JSON.stringify(P).includes('</'), `the post mortem is in the log as shown (${on}; ${P?.facts.length} facts applied)`);
+    check(pm.max < 99 && !L[1].postMortem, 'the death screen keeps its own limit, only deaths have a post mortem');
+  }
   check(L.every((d) => Math.abs(d.dustUnexplained) < 0.01), `every bit of dust is accounted for (${L.map((d) => d.dustUnexplained)})`);
   check(spent > 0 && L[1]?.dustOut.fuse === spent, `dust spent on fusing: ${spent}`);
   check(L.every((d) => d.omens.every((o) => o.to !== undefined)) && L[0].summary.byTier.trash?.n > 0, 'omens are closed, the summary has the foes by kind');

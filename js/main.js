@@ -65,7 +65,7 @@ import {
   renderInventory, setInventoryRenderer, glyph, quickUpgrade,
 } from './ui.js';
 import { updateBigmap, toggleBigmap, BIGMAP, MAP_PREFS, setMapOpacity } from './bigmap.js';
-import { isUpgrade } from './inventory.js';
+import { isUpgrade, upgradeCount, gemUpgradeCount } from './inventory.js';
 import { stageW, stageH, VIEW, UI_PREFS, stepUiScale } from './view.js';
 import { placeWaypoints, buildWaypoints, updateWaypoints, hideWaypoints } from './waypoints.js';
 
@@ -101,7 +101,7 @@ function init() {
   initWisp(scene); // the guiding wisp that shows the way to the current objective (wisp.js)
   initPerf(); // F3: FPS overlay, F4: shadows on/off (perf.js)
   initHpGraph(); // F8 in dev mode: life graph for balancing (hpgraph.js)
-  initRunLog({ heroSheet, isUpgrade, toast, slot: () => SAVE.slot, keepHero }); // whole-run counts for balancing (runlog.js, ADR 0101)
+  initRunLog({ heroSheet, isUpgrade, toast, slot: () => SAVE.slot, keepHero, deathFacts: () => ({ upgrades: upgradeCount(), gemUpgrades: gemUpgradeCount() }) }); // whole-run counts for balancing (runlog.js, ADR 0101)
   initFightRec(); // F6: fight recorder for Claude (fightrec.js, ADR 0048)
 
   initParticles(scene);

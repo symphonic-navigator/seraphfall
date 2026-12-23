@@ -39,6 +39,9 @@ for (const depth of [...new Set(legs.map((d) => d.depth))].sort((a, b) => a - b)
 console.log('## Damage taken by foe\n');
 const hurt = {}; for (const d of legs) for (const [k, w] of Object.entries(d.taken.bySource)) { const o = (hurt[k] ||= { hits: 0, dmg: 0 }); o.hits += w.hits; o.dmg += w.dmg; }
 table(['source', 'hits', 'damage', 'per hit'], Object.entries(hurt).sort((a, b) => b[1].dmg - a[1].dmg).slice(0, 20).map(([k, o]) => [k, o.hits, o.dmg, o.dmg / o.hits]));
+const dead = legs.filter((d) => d.postMortem);
+if (dead.length) console.log('## Post mortems (facts not on the death screen in brackets)\n');
+for (const d of dead) console.log(`Leg ${d.leg}, depth ${d.depth}:\n\n${d.postMortem.facts.map((o) => { const l = `${o.val} ${o.text}${o.sub ? `. ${o.sub}` : ''}`; return `- ${o.shown ? l : `(${l})`}`; }).join('\n')}\n`);
 console.log('## Drops\n');
 const drops = dropTable(legs.flatMap((d) => d.drops)), kills = killTable(legs.flatMap((d) => d.kills), 'tier'), counts = total('counts');
 const per = { chest: counts['chests opened'], secret: counts['secret rooms'] };

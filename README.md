@@ -380,7 +380,7 @@ debug menu row) switches it off and on; *Download the last recorded fight* saves
 
 **Run log** ([ADR 0101](docs/adr/0101-run-log.md)): in dev mode a whole run is also counted from above. After every
 death and every depth one document goes to the artifact database: time exploring and fighting, every kill with its time
-to kill, what dropped from what, where the dust came from and went, damage taken by source, and which omens held when.
+to kill, what dropped from what, where the dust came from and went, damage taken by source, which omens held when, and the post mortem of a death.
 `node tools/runlog/report.mjs legs.json` prints the tables. When the hero takes the stairs down, they are also kept with
 gear, bag, gem pouch and dust: Depth Trials offer them as *Your hero* for the next depth.
 

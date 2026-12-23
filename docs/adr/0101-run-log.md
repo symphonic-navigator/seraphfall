@@ -28,6 +28,9 @@ the hero as they left a depth, to tune the next one with exactly that gear.
 8. **The hero is kept at the end of each depth** (`keepHero` in `js/trial.js`): gear, bag, gem pouch with its locks,
    dust, level and XP. It goes to the character library, so Depth Trials list it as *Your hero* for the next depth and
    the Lab can use it too. The newest 24 stay. `carry` holds what a plain gear set lacks; `applyKit` puts it on.
+9. **Each death carries its post mortem** (ADR 0092): every fact that applied, with `shown` on the ones the death screen
+   had room for, and the counters of the fight behind them. The log asks `window.__pm` at the moment of death, so facts
+   added there later are logged without a change here.
 
 ## Consequences
 
@@ -36,5 +39,7 @@ the hero as they left a depth, to tune the next one with exactly that gear.
 - New code that drops loot calls `rlSource(...)` right before `spawnPickup`, else the drop is listed under `other`.
 - Whoever edits `js/main.js` keeps `initRunLog`, `beginLeg`, `endLeg`, `dropLeg` and `tickRunLog`; in `js/save.js`
   `keepLeg` belongs to the autosave and `endLeg('death')` to `onHeroDeath`.
+- A fact that needs something new from other modules gets it through `deathFacts` in `initRunLog` (`js/main.js`), next
+  to the same values for the death screen.
 - What a leg ending in a death or a restart brought in is lost to the hero, so sums over a run count it twice. The
   report shows each leg's outcome.
