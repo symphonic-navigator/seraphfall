@@ -925,11 +925,12 @@ function stepVisuals(dt) {
   mark('save'); tickSave();
 }
 function drawFrame(dt, rawDt) {
+  mark('gpu timers');
   gpuBegin(); // GPU time of the sky and the scene, for the adaptive resolution (resscale.js)
-  updateBackdrop(renderer, camera, camTarget, dt);
-  renderFrame(renderer, scene, camera); // backdrop over the window, the level in the 16:9 stage (backdrop.js, ADR 0080)
-  gpuEnd();
-  updateResScale(rawDt);
+  mark('sky'); updateBackdrop(renderer, camera, camTarget, dt);
+  mark('draw'); renderFrame(renderer, scene, camera); // backdrop over the window, the level in the 16:9 stage (backdrop.js, ADR 0080)
+  mark('gpu timers'); gpuEnd(); // may wait for the graphics process
+  mark('stats'); updateResScale(rawDt);
   updatePerf(rawDt);
   achTick(rawDt); // achievements: depth reached, legendary gems (once a second, real runs only)
 }

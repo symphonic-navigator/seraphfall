@@ -7,14 +7,16 @@
 //      writes its name to localStorage before it starts, and the frame ends with 'idle'. A start that finds another
 //      name there knows the step the last session hung in, plus the snapshot of the fight taken at most a second before.
 //   3. a lost graphics context: noted by its event.
+//   4. a stall that ends by itself: the next frame sees the gap and notes how long it was and what stood still, our own
+//      step, the browser's main thread, or only the picture (no frame was asked for: graphics process or desktop).
 // The step names and snapshots are written in dev mode only (they cost a little every frame); errors always are.
 // Reports stay in localStorage (`seraphfall.crashes`, window.__crashes()), and in dev mode go to the artifact's
 // database: collection `fightlogs`, documents with kind 'crash' (no fight number, so the fight list ignores them).
 import { G } from './state.js';
 import { DEV } from './dev.js';
 
-export const BLACKBOX = { keep: 20, beat: 1, near: 16, collection: 'fightlogs' };
-const LOG = 'seraphfall.crashes', STEP = 'seraphfall.bb.step', SNAP = 'seraphfall.bb.snap';
+export const BLACKBOX = { keep: 20, beat: 1, stall: 1.5, stallsKept: 15, near: 16, collection: 'fightlogs' };
+const LOG = 'seraphfall.crashes', STEP = 'seraphfall.bb.step', SNAP = 'seraphfall.bb.snap', STILL = 'seraphfall.bb.still';
 
 const read = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 const write = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* storage full or unavailable */ } };
@@ -22,10 +24,13 @@ const parse = (s) => { try { return JSON.parse(s); } catch (e) { return null; } 
 const r2 = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 100) / 100 : String(v)); // NaN must stay visible
 
 let step = 'idle', extra = () => ({}), tell = () => {}, on = false;
+let markAt = performance.now(), slow = { step: 'idle', ms: 0 }, slowBefore = slow; // the slowest step of this frame and of the one before
 const seen = new Map(); // error text -> its report
 
 /** The step of the frame that starts now ('idle' = the frame is done). */
 export function mark(name) {
+  const n = performance.now(); if (step !== 'idle' && n - markAt > slow.ms) slow = { step, ms: n - markAt };
+  markAt = n;
   step = name;
   if (on) write(STEP, name);
 }
@@ -85,13 +90,60 @@ export function noteError(e, where = step) {
 export function autopsy() {
   const last = read(STEP), snap = parse(read(SNAP));
   if (!last || last === 'closed') return null;
-  return report(last === 'idle' ? 'gone' : 'hang', { step: last, snap });
+  const still = +read(STILL) || 0; // seconds without a frame, while the tab was in view, when the session ended
+  return report(last === 'idle' ? 'gone' : 'hang', { step: last, snap, ...(still ? { noFrames: still } : {}) });
+}
+
+// ---- stalls that end by themselves
+// A timer runs beside the frames. If it kept running, the page was alive and only the picture stood still.
+let frameAt = performance.now(), timerAt = performance.now(), timerGap = 0, hiddenAt = 0, hidden = 0, stalls = 0, still = 0;
+let long = []; // long tasks and animation frames the browser reports, with the script behind them
+function watch() {
+  const n = performance.now();
+  timerGap = Math.max(timerGap, n - timerAt); timerAt = n;
+  const s = document.hidden || hidden ? 0 : Math.floor((n - frameAt) / 1000);
+  if (s !== still && (s >= 2 || still)) { still = s >= 2 ? s : 0; write(STILL, String(still)); }
+}
+function initStalls() {
+  hiddenAt = document.hidden ? performance.now() : 0;
+  document.addEventListener('visibilitychange', () => {
+    const n = performance.now();
+    if (document.hidden) hiddenAt = n; else if (hiddenAt) { hidden += n - hiddenAt; hiddenAt = 0; }
+  });
+  write(STILL, '0');
+  setInterval(watch, 250);
+  for (const type of ['longtask', 'long-animation-frame']) try {
+    new PerformanceObserver((l) => { for (const e of l.getEntries()) if (e.duration > 300) long.push({ type, at: e.startTime, ms: Math.round(e.duration), scripts: (e.scripts || []).slice(0, 4).map((s) => `${s.invoker || s.name} ${s.sourceURL || ''} ${Math.round(s.duration)} ms`) }); long = long.slice(-20); }).observe({ type });
+  } catch (e) { /* this browser doesn't report them */ }
+}
+/** What stood still in a gap of `ms`, given the slowest step, the longest gap of the timer and the time out of view. */
+export function stallKind({ ms, slowMs, timerMs, hiddenMs }) {
+  if (ms - hiddenMs < BLACKBOX.stall * 1000) return null; // the tab was out of view: no frames is how it should be
+  if (slowMs > ms / 2) return 'step';
+  return timerMs > (ms - hiddenMs) / 2 ? 'main thread' : 'picture';
+}
+function noteStall(dt) {
+  const n = performance.now(); watch();
+  const d = { ms: Math.round(dt * 1000), hiddenMs: Math.round(hidden), timerMs: Math.round(timerGap), slowStep: slowBefore.step, slowMs: Math.round(slowBefore.ms) };
+  const kind = G.mode === 'loading' ? null : stallKind(d), from = frameAt - slowBefore.ms - 100;
+  if (kind && stalls < BLACKBOX.stallsKept) {
+    stalls++;
+    const snap = snapshot(), at = new Date(Date.now() - d.ms).toISOString();
+    // the browser hands in its long tasks a moment later
+    setTimeout(() => report('stall', { stood: kind, step: d.slowStep, from: at, ...d, tasks: long.filter((t) => t.at + t.ms > from && t.at < n), snap }), 1500);
+    if (d.ms - d.hiddenMs > 3000) tell(`The picture stood still for ${Math.round((d.ms - d.hiddenMs) / 1000)} s (${kind === 'step' ? `our step "${d.slowStep}"` : kind === 'picture' ? 'the browser drew no frames' : 'the browser was blocked'}). Noted for Claude.`);
+  }
 }
 
 let beatT = 0;
 /** Once per frame, after everything else: the frame is done. `dt` = real seconds. */
 export function endFrame(dt) {
   mark('idle');
+  if (on) {
+    if (dt > BLACKBOX.stall) noteStall(dt);
+    // `dt` runs from the start of the frame before to the start of this one: the steps of this frame belong to the next gap
+    frameAt = performance.now(); timerGap = 0; hidden = 0; slowBefore = slow; slow = { step: 'idle', ms: 0 };
+  }
   if (!on || (beatT -= dt) > 0) return;
   beatT = BLACKBOX.beat;
   write(SNAP, JSON.stringify(snapshot()));
@@ -114,6 +166,7 @@ export function initBlackbox({ canvas, info, toast, more = () => ({}) } = {}) {
   if (typeof window !== 'undefined') window.__crashes = crashes;
   const found = DEV ? autopsy() : null;
   on = DEV;
+  if (on) initStalls();
   if (found?.what === 'hang') tell(`The last session froze in "${found.step}". Noted for Claude.`);
   return found;
 }

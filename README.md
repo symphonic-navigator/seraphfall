@@ -207,7 +207,7 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `tools/balance/` | Headless balance simulator: plays thousands of runs with the real game code and writes a report (`pnpm all`), see its README and `docs/adr/0005` |
 | `js/lab.js`, `js/labui.js`, `js/combatlog.js` | The Balancing Lab: one exact, seeded fight (hero, arena, foes, elites, omens), the bot that plays it, the combat log, the editor and `window.__lab`; see `docs/adr/0035` |
 | `js/fightrec.js` | Dev-mode fight recorder: real fights, numbered, saved to the artifact database for Claude; see `docs/adr/0048` |
-| `js/blackbox.js` | Crash and freeze recorder: keeps the picture going through an exception, names the step a frozen session hung in; see `docs/adr/0100` |
+| `js/blackbox.js` | Crash and freeze recorder: keeps the picture going through an exception, names the step a frozen session hung in, notes stalls that end by themselves; see `docs/adr/0100` |
 | `js/gpufree.js` | Gives graphics memory back: foes when their corpse is gone, a depth once the next one stands; see `docs/adr/0112` |
 | `js/gfxguard.js` | Lost graphics context: the game stands still, comes back in the pause menu, or saves and reloads once; see `docs/adr/0112` |
 | `js/tuning.js` | Experiments: every tunable number (`KNOBS`), putting an experiment in force and back (`useExperiment`), the run's experiment; see `docs/adr/0037` |

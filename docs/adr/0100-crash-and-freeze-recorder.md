@@ -26,6 +26,12 @@ huge angle.
      counts, heap, GPU objects). A start that finds a step name other than `idle` reports a hang in that step. `idle`
      without a proper close is reported as `gone` (the tab died).
    - **A lost graphics context**, by its event.
+   - **A stall that ends by itself** (added 2026-12-24). The first frame after a gap of more than 1.5 s in view reports
+     `stall` with its length and what stood still: `step` (our own code, by name), `main thread` (something else blocked
+     the page) or `picture` (the page was alive, but the browser asked for no frame: graphics process, driver or
+     desktop). A timer beside the frames tells the last two apart, and the browser's long tasks are attached. Time in a
+     hidden tab does not count. Occasion: fight #1345 stood still for up to 54 s while our script time stayed at 11 ms
+     per frame, and nothing had noted it.
 2. Reports stay in localStorage (`seraphfall.crashes`, 20 at most, `window.__crashes()`). In dev mode they also go to
    the artifact's database: collection `fightlogs`, `kind: 'crash'`, without a fight number.
 3. Step names and snapshots are written in dev mode only: about 0.1 ms per frame, measured headless. Errors are always noted.
@@ -43,4 +49,4 @@ huge angle.
 - After an exception the game goes on with a half-finished step. That can look odd, but it can be played and saved, and
   dev mode shows a toast.
 - Read reports: `db_query(slug, "fightlogs", where: {kind: "crash"})`.
-- Test: `node tools/regress/blackbox.mjs`.
+- Tests: `node tools/regress/blackbox.mjs`, `node tools/regress/stall.mjs`.

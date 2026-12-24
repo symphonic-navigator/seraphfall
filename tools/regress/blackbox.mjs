@@ -54,7 +54,7 @@ check(ex.n === 1 && ex.step === 'shots' && /broken shots/.test(ex.stack), `noted
 // normal end: nothing to report
 await page.waitForTimeout(1500);
 await page.reload(); await page.waitForFunction(() => window.__G && window.__G.mode !== 'loading' && window.__crashes, null, { timeout: 90000 });
-check((await page.evaluate(() => __crashes().filter((c) => c.what !== 'error').length)) === 0, 'a normal reload is no crash');
+check((await page.evaluate(() => __crashes().filter((c) => c.what === 'gone' || c.what === 'hang').length)) === 0, 'a normal reload is no crash');
 
 // an endless loop while the foes move, then the tab is killed and the game started again
 await page.waitForFunction(() => window.__G.player || window.__G.mode === 'title', null, { timeout: 60000 });
