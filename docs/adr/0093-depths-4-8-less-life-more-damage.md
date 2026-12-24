@@ -1,6 +1,6 @@
 # ADR 0093: Depths 4-8: less foe life, a little more damage
 
-- Status: live since 2026-12-23, depths 5-8 not played yet
+- Status: live since 2026-12-23, depth 5 approved by Chris 2026-12-24, depths 6-8 not played yet
 - Date: 2026-12-23
 - Changes: ADR 0067 (the shipped values of depths 4-8)
 
@@ -133,6 +133,13 @@ The average is `GLASS.avg` 13 (about a warrior's strike) x the depth's scaling; 
 | Pit Fiend slam, #1173 | 109 / 163 | 75 / 98 |
 
 Test: `tools/regress/brute-blow.mjs`.
+
+## Depth 5 approved (2026-12-24)
+
+Chris played depth 5 through and approved it, with one change: the Uber Elites lived a little too long, so their life
+drops by 6 % (`uh` 1.04 to 0.98). In his run Gor'thul (warrior, Stoneskin) took 31 s from first hit to death and Azkhar
+(brute) 21 s; the bot had predicted 25 s. The approval holds for a run with Bloodless, Glass Cannon and Quicksilver.
+Depths 6-8 keep their values until he has played them.
 
 ## Consequences
 
