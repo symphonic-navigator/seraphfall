@@ -117,7 +117,7 @@ function poseBounds(o, geo) {
 }
 
 // Toon materials, outline hulls and the scale to `height` for a loaded skinned GLB (also used by js/heroes.js).
-export function prepSkinned(gltf, height) {
+export function prepSkinned(gltf, height, foe = false) {
   const scene = gltf.scene;
   const skinned = [];
   scene.traverse((o) => { if (o.isSkinnedMesh) skinned.push(o); });
@@ -131,14 +131,14 @@ export function prepSkinned(gltf, height) {
     o.material = toon(0xffffff, { map: src.map || null });
     o.castShadow = true; poseBounds(o, o.geometry);
     o.parent.add(skinnedHull(o, 0.012 / k));
-    addShadowLod(o.geometry); // shadows from a 20 % stand-in (lod.js)
+    addShadowLod(o.geometry, foe); // shadows from a 20 % stand-in, monsters themselves from a 30 % one (lod.js)
   }
   const clips = {};
   for (const c of gltf.animations) clips[c.name] = c;
   return { scene, k, clips };
 }
 function prep(name, gltf) {
-  const t = prepSkinned(gltf, RIGS[name].height), k = RIGS[name].glow;
+  const t = prepSkinned(gltf, RIGS[name].height, true), k = RIGS[name].glow;
   // glow: the texture shines a little by itself, so a dark figure stands out from a dark hall
   if (k) t.scene.traverse((o) => { if (o.isSkinnedMesh && !o.userData.hull && o.material.map) { o.material.emissive = new THREE.Color(0xffffff); o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = k; o.material.needsUpdate = true; } });
   templates.set(name, t);
@@ -267,7 +267,8 @@ export function updateRig(e, dt) {
     else if (r.spd > 0.25) play(r, 'walk', FADE, THREE.MathUtils.clamp(r.spd / r.cfg.walkSpeed, 0.45, r.cfg.maxRate ?? 1.7));
     else play(r, 'idle', 0.25);
   }
-  r.mixer.update(dt);
+  if (m.group._parked) { r.owed = (r.owed || 0) + dt; return; } // nobody sees it (parkfoes.js): catch up later
+  r.mixer.update(dt + (r.owed || 0)); r.owed = 0;
 }
 
 // ---------------------------------------------------------------- corpses
@@ -292,7 +293,7 @@ export function updateCorpses(dt) {
     const c = corpses[i];
     c.t += dt;
     if (!c.g.parent) { corpses.splice(i, 1); continue; } // level was torn down
-    c.r.mixer.update(dt);
+    if (!c.still) { c.r.mixer.update(dt); c.still = c.r.actions.death.paused; } // the fall is over: the body lies still
     if (c.t > CORPSE.lie) c.g.position.y = -Math.min(1, (c.t - CORPSE.lie) / CORPSE.sink) * 0.7;
     if (c.t > CORPSE.lie + CORPSE.sink) { c.g.parent.remove(c.g); retire(c.g); corpses.splice(i, 1); }
   }

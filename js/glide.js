@@ -135,7 +135,12 @@ const pools = new Map(), live = new Map(), bodyPools = new WeakMap(), bodyLive =
 const poolsOf = (key) => (typeof key === 'string' ? pools : bodyPools);
 const liveOf = (key) => (typeof key === 'string' ? live : bodyLive);
 function cloneBody(src, rigged) {
+  // three.js copies userData through JSON, and a flashed or ghosted mesh keeps its material there (userData.mat): the copy
+  // would encode every texture of the foe as a PNG, in the middle of the fight. The clone needs none of it.
+  const kept = [];
+  src.traverse((o) => { kept.push([o, o.userData]); o.userData = {}; });
   const c = rigged ? SkeletonUtils.clone(src) : src.clone(true);
+  for (const [o, data] of kept) o.userData = data;
   const meshes = [];
   let bones = null;
   c.traverse((o) => {
