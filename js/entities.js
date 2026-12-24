@@ -32,6 +32,7 @@ import { updateLock, lockAngle, noteHit } from './lock.js';
 import { noteHurt, foeSrc, attackName } from './recap.js';
 import { CL, logHit, logHurt, logCast, logEvent, foeId } from './combatlog.js';
 import { noteKill } from './massacre.js';
+import { retire } from './gpufree.js';
 import { rollRes, rollTriple, noteProc, tickRes, resStrength, RES_HEX, RES_COLORS, RES_NAMES } from './resonance.js';
 import { legendaryFly } from './legendfx.js';
 import { stepUnique, stepProp, onUniqueDeath } from './uniques.js';
@@ -1167,11 +1168,12 @@ export function flashStep(e) {
     else if (o.userData.mat) o.material = o.userData.mat;
   });
 }
+const BAR_GEO = new THREE.PlaneGeometry(1, 0.12); // every life bar draws the same plane
 function ensureBar(e) {
   if (e.bar) return;
   const g = new THREE.Group();
-  const bg = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.12), new THREE.MeshBasicMaterial({ color: 0x1a0a0a, depthTest: false, transparent: true }));
-  const fg = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.12), new THREE.MeshBasicMaterial({ color: e.barColor ?? (e.elite ? 0xffd24a : 0xff3a3a), depthTest: false, transparent: true }));
+  const bg = new THREE.Mesh(BAR_GEO, new THREE.MeshBasicMaterial({ color: 0x1a0a0a, depthTest: false, transparent: true }));
+  const fg = new THREE.Mesh(BAR_GEO, new THREE.MeshBasicMaterial({ color: e.barColor ?? (e.elite ? 0xffd24a : 0xff3a3a), depthTest: false, transparent: true }));
   fg.position.z = 0.001; bg.renderOrder = 10; fg.renderOrder = 11;
   g.add(bg, fg); g.userData.fg = fg;
   G.levelGroup.add(g); e.bar = g;
@@ -1333,7 +1335,7 @@ export function updateEnemies(dt) {
       const bs = e._bs ?? e.scale ?? 1, k = e.deathT;
       m.group.scale.setScalar(Math.max(0.01, k < 0.05 ? bs * (1 + k * 6) : bs * 1.3 * (1 - (k - 0.05) * 7)));
       if (e.bar) e.bar.visible = false;
-      if (e.deathT > 0.2) { G.levelGroup.remove(m.group); if (e.bar) G.levelGroup.remove(e.bar); G.enemies.splice(i, 1); }
+      if (e.deathT > 0.2) { G.levelGroup.remove(m.group); retire(m.group); if (e.bar) G.levelGroup.remove(e.bar); G.enemies.splice(i, 1); }
       continue;
     }
     if (e.unique) { stepUnique(e, dt); continue; }

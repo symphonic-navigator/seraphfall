@@ -47,7 +47,7 @@ function ensure() {
   cv = document.createElement('canvas'); cv.id = 'bigmap';
   document.body.appendChild(cv);
   ctx = cv.getContext('2d');
-  plan = document.createElement('canvas'); pctx = plan.getContext('2d');
+  plan = document.createElement('canvas'); pctx = plan.getContext('2d', { willReadFrequently: true }); // kept by the CPU: survives a graphics loss (ADR 0112)
 }
 
 export function bigmapOpen() { return !!G.bigmap; }

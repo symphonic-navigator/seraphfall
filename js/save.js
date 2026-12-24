@@ -21,6 +21,7 @@ import { computeStats, setHeroWeapons, spawnChest, spawnPickup } from './entitie
 import { dropPlate, countsAsElite } from './elites.js';
 import { shrineState, restoreShrines } from './shrines.js';
 import { DEV } from './dev.js';
+import { retire } from './gpufree.js';
 import { buildOf } from './trialmul.js';
 
 // Save slots (ADR 0018): each slot holds exactly one run, overwritten as it goes, so several heroes can be on
@@ -357,7 +358,7 @@ export function restoreDepth(s) {
     const f = alive.get(e.sid);
     if (!f) {
       e.dead = true;
-      G.levelGroup.remove(e.model.group);
+      G.levelGroup.remove(e.model.group); retire(e.model.group);
       if (e.bar) G.levelGroup.remove(e.bar);
       dropPlate(e);
       G.enemies.splice(i, 1);

@@ -20,14 +20,16 @@ import { loadRigs, RIGGED_SKINS } from './rigged.js';
 import { loadArchonParts } from './archon.js';
 import { loadHero } from './heroes.js';
 import { updateFire } from './fire.js';
-import { initResScale, updateResScale, gpuBegin, gpuEnd, cycleResMode, resModeLabel } from './resscale.js';
+import { initResScale, updateResScale, gpuBegin, gpuEnd, cycleResMode, resModeLabel, resInfo } from './resscale.js';
 import { initLighting, updateLighting, lightingInfo, LIGHT, sightAt } from './lighting.js';
 import { portalColors, setPortalSight, makeBiomePortal } from './portal.js';
 setPortalSight(sightAt);
 const _fp = new THREE.Vector3();
 import { initWeather, updateWeather, skyInfo, setTimeOfDay, setWeather, forceStrike, weatherKinds, timeLabel, currentWeather } from './weather.js';
 import { initWisp, updateWisp, callWisp, wispInfo } from './wisp.js';
-import { initBlackbox, guarded, mark, endFrame } from './blackbox.js';
+import { initBlackbox, noteGraphics, guarded, mark, endFrame } from './blackbox.js';
+import { retire, sweepGpu, textureMB, gpuFreed } from './gpufree.js';
+import { initGfxGuard, gfxStep } from './gfxguard.js';
 import { initPerf, updatePerf, setPerfOverlay, perfOverlayOn, toggleShadows } from './perf.js';
 import { initParticles, updateParticles, clearParticles, updateTelegraphs, clearTelegraphs, updateFlashes, clearFlashes, spawnParticles, FX } from './gfx.js';
 import {
@@ -103,7 +105,11 @@ function init() {
   initFightRec(); // F6: fight recorder for Claude (fightrec.js, ADR 0048)
 
   // crash and freeze recorder (blackbox.js, ADR 0100)
-  initBlackbox({ canvas: renderer.domElement, toast, info: () => ({ gpu: { ...renderer.info.memory, programs: renderer.info.programs?.length } }) });
+  initBlackbox({ canvas: renderer.domElement, toast,
+    info: () => { const g = renderer.getContext(); return { gpu: { ...renderer.info.memory, programs: renderer.info.programs?.length, buffer: `${g.drawingBufferWidth}x${g.drawingBufferHeight}`, resizes: resInfo.changes, up: Math.round(performance.now() / 1000) } }; },
+    more: () => ({ textureMB: textureMB(scene), freed: { ...gpuFreed } }) });
+  // a lost graphics context: stand still, recover into the pause menu, or reload into the autosave (gfxguard.js, ADR 0112)
+  initGfxGuard(renderer.domElement, { save: saveNow, report: noteGraphics, resume: () => { if (G.mode === 'play' && !G.lab) openPause(); } });
   initParticles(scene);
   initAudio();
   addEventListener('resize', resize); resize();
@@ -422,7 +428,7 @@ function resumeRun(slot, opts = {}) {
 
 function disposeGroup(group, built) {
   if (!group) return;
-  scene.remove(group);
+  scene.remove(group); retire(group); // its graphics memory goes back once the next level stands (gpufree.js, ADR 0112)
   if (built) for (const m of built.mats) { for (const k of ['floor', 'wall', 'cap']) { forgetSurface(m[k]); m[k].dispose(); } }
   group.traverse((o) => { if (o.isInstancedMesh) o.dispose(); });
 }
@@ -448,6 +454,8 @@ function restoreZone(z) {
   for (const k of ZONE_KEYS) G[k] = z[k];
   scene.add(G.levelGroup);
 }
+// everything that is still part of the game: the scene and the parked zones
+function sweepLevel() { sweepGpu([scene, G.dungeonStash?.levelGroup, G.townStash?.levelGroup]); }
 function disposeZone(z) { if (z) disposeGroup(z.levelGroup, z.built); }
 function applyLighting(b) {
   G.hemi.color.set(b.hemiSky); G.hemi.groundColor.set(b.hemiGround); G.hemi.intensity = b.hemiI;
@@ -655,6 +663,7 @@ function loadLevel(L, seed = newSeed(), opts = {}) {
     if (L === 1) setTimeout(() => toast('Find the Uber Elite who carries the key, take it, open the sealed gate.'), 1800);
     if (b.id === 'heaven' && L === 7) setTimeout(() => toast('Heaven lies corrupted. Clear each hall to cleanse it.', 'gold'), 1800);
   }
+  sweepLevel();
   updateMinimap(0, true);
   updateHud();
   trialDepthStart(L, opts); // Depth Trials: the trial's depth starts, or a dev run's snapshot of it
@@ -729,7 +738,7 @@ function arriveFromBelow() {
     for (let i = G.enemies.length - 1; i >= 0; i--) {
       const e = G.enemies[i];
       if (e.room !== r.id || e.isBoss) continue;
-      e.dead = true; G.levelGroup.remove(e.model.group); if (e.bar) G.levelGroup.remove(e.bar); dropPlate(e);
+      e.dead = true; G.levelGroup.remove(e.model.group); retire(e.model.group); if (e.bar) G.levelGroup.remove(e.bar); dropPlate(e);
       G.enemies.splice(i, 1);
     }
     r.enemies = []; r.cleared = true; r.visited = true;
@@ -846,6 +855,10 @@ function loop(now) {
   if (In.pressed.mute) { toast(toggleMute() ? 'Sound off' : 'Sound on'); renderMute(); }
   if (In.pressed.controls) { cycleControlPreset(1); toast(`Controls: ${CONTROL_NAMES[CONTROLS.preset]}`); renderVolumes(); }
   $('soundHint').classList.toggle('show', !AudioState.unlocked && !AudioState.muted && G.mode !== 'loading');
+
+  // graphics lost: the game stands still until the picture is back (gfxguard.js, ADR 0112)
+  const may = gfxStep(rawDt, In.pressed.confirm);
+  if (may !== 'ok') { if (may === 'draw') guarded('draw', drawFrame, 0, 0); endFrame(rawDt); return; }
 
   // each part on its own: an exception in one is noted (blackbox.js, ADR 0100) and the others still run
   guarded('mode', stepMode, dt, rawDt);
@@ -970,10 +983,11 @@ function pauseConfirm() {
   sfx('confirm');
 }
 
+function openPause() { G.mode = 'pause'; pauseSel.i = 0; renderPause(); renderVolumes(); show('pause'); sfx('menu'); }
 function updatePlay(dt) {
   const p = G.player;
   if (In.pressed.debug) { openDebug(); return; }
-  if (In.pressed.pause) { G.mode = 'pause'; pauseSel.i = 0; renderPause(); renderVolumes(); show('pause'); sfx('menu'); return; }
+  if (In.pressed.pause) { openPause(); return; }
   if (In.pressed.inv && !p.dead) { openInventory(); return; }
   if (In.pressed.quickUpgrade && !p.dead) quickUpgrade(); // D-pad up / U (inventory.js, ADR 0062)
   if (In.pressed.map) { toggleBigmap(); sfx('menu'); }

@@ -208,6 +208,8 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `js/lab.js`, `js/labui.js`, `js/combatlog.js` | The Balancing Lab: one exact, seeded fight (hero, arena, foes, elites, omens), the bot that plays it, the combat log, the editor and `window.__lab`; see `docs/adr/0035` |
 | `js/fightrec.js` | Dev-mode fight recorder: real fights, numbered, saved to the artifact database for Claude; see `docs/adr/0048` |
 | `js/blackbox.js` | Crash and freeze recorder: keeps the picture going through an exception, names the step a frozen session hung in; see `docs/adr/0100` |
+| `js/gpufree.js` | Gives graphics memory back: foes when their corpse is gone, a depth once the next one stands; see `docs/adr/0112` |
+| `js/gfxguard.js` | Lost graphics context: the game stands still, comes back in the pause menu, or saves and reloads once; see `docs/adr/0112` |
 | `js/tuning.js` | Experiments: every tunable number (`KNOBS`), putting an experiment in force and back (`useExperiment`), the run's experiment; see `docs/adr/0037` |
 | `tools/regress/` | Browser regression checks (`node tools/regress/<name>.mjs`): fuse cap, companions, levels, stair gates, fight recorder, caster escape, gear sim, full-screen map |
 | `js/trial.js`, `js/trialmul.js` | Depth Trials: play one depth for real with a gear set, tune four foe multipliers per depth (damage and life of normal foes and of elites), replay from the same start; see `docs/adr/0059` |
@@ -377,6 +379,10 @@ debug menu row) switches it off and on; *Download the last recorded fight* saves
 (`last()`, `list()`, `download()`, `status()`) works in the console. Claude reads fights with
 `db_query(slug, "fightlogs", orderBy: "-no", limit: 5)` or `where: {no: 527}` (slug
 `3658e926-427d-4fcf-aedb-6b14e6d99c9b`). Outside the artifact (local server) fights stay in localStorage.
+
+**Graphics memory and lost graphics** ([ADR 0112](docs/adr/0112-graphics-memory-and-lost-context.md)): foes and depths give
+their buffers and textures back. If the browser takes the graphics context away, the game stops at once, returns to the pause
+menu when the picture is back, or saves and reloads itself once when it does not come back.
 
 **Crash and freeze recorder** ([ADR 0100](docs/adr/0100-crash-and-freeze-recorder.md)): an exception in one part of a
 frame is noted and the rest of the frame still runs. In dev mode the game also keeps track of the step it is in, so the

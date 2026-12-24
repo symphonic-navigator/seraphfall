@@ -376,7 +376,7 @@ export function updateMinimap(dt, force) {
   for (let y = pz - 7; y <= pz + 7; y++) for (let x = px - 7; x <= px + 7; x++) if (x >= 0 && y >= 0 && x < W && y < H) rev[y * W + x] = 1;
   const pr = map.roomId[pz * W + px];
   if (pr >= 0) { const r = map.rooms[pr]; for (let y = r.y - 1; y <= r.y + r.h; y++) for (let x = r.x - 1; x <= r.x + r.w; x++) rev[y * W + x] = 1; }
-  const cv = $('mini'), c = cv.getContext('2d');
+  const cv = $('mini'), c = cv.getContext('2d', { willReadFrequently: true }); // drawn by the CPU: survives a graphics loss (ADR 0112)
   // the depths are 128 x 128 now: show a window of VIEW tiles around the player
   const VIEW = Math.min(W, 72);
   const S = cv.width / VIEW;

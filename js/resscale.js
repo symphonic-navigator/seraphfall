@@ -33,12 +33,16 @@ let active = null;
 let acc = { t: 0, n: 0, gpu: 0, gpuN: 0 };
 let trial = null;           // without timers: { from, before } after a step down, to check it helped
 let lockUntil = 0, lockAt = 1;
-export const resInfo = { scale: 1, gpuMs: null, refMs: 1000 / 60, timer: false, mode: 'auto' };
+export const resInfo = { scale: 1, gpuMs: null, refMs: 1000 / 60, timer: false, mode: 'auto', changes: 0 };
 
 export function initResScale(r) {
   renderer = r; gl = r.getContext();
   ext = gl.getExtension?.('EXT_disjoint_timer_query_webgl2') || null;
   resInfo.timer = !!ext;
+  // a lost context takes its timers with it; asking the old ones is an error on every frame (ADR 0112)
+  const drop = () => { queries.length = 0; active = null; ext = null; };
+  r.domElement.addEventListener('webglcontextlost', drop);
+  r.domElement.addEventListener('webglcontextrestored', () => { drop(); ext = gl.getExtension?.('EXT_disjoint_timer_query_webgl2') || null; });
   base = Math.min(devicePixelRatio || 1, RES.maxRatio);
   const q = new URLSearchParams(location.search).get('res');
   let saved = null; try { saved = localStorage.getItem(KEY); } catch (e) { /* storage unavailable */ }
@@ -127,5 +131,5 @@ export function updateResScale(rawDt) {
     }
     if (!easy) resInfo.easyT = 0;
   }
-  if (next !== scale) { scale = next; apply(); }
+  if (next !== scale) { scale = next; resInfo.changes++; apply(); }
 }

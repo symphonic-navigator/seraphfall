@@ -97,13 +97,18 @@ export function endFrame(dt) {
   write(SNAP, JSON.stringify(snapshot()));
 }
 
-/** opts: canvas (graphics context events), info() -> extra snapshot fields, toast(text) */
-export function initBlackbox({ canvas, info, toast } = {}) {
+/** How a graphics loss ended (gfxguard.js). */
+export function noteGraphics(data) { return report('graphics-end', { step, snap: snapshot(), ...data }); }
+
+/** opts: canvas (graphics context events), info() -> extra snapshot fields, more() -> extra fields of a graphics report (may be slow), toast(text) */
+export function initBlackbox({ canvas, info, toast, more = () => ({}) } = {}) {
   if (info) extra = info;
   if (toast) tell = toast;
   addEventListener('error', (ev) => { if (ev.error) noteError(ev.error, `outside the frame (${step})`); });
   addEventListener('unhandledrejection', (ev) => { if (ev.reason instanceof Error) noteError(ev.reason, 'promise'); });
-  canvas?.addEventListener('webglcontextlost', () => { report('graphics', { step, snap: snapshot() }); tell('The graphics driver dropped the picture. It should come back by itself; reload if it does not.'); });
+  // one report per incident: a browser that restores and loses the context every second would write one a second
+  let lostAt = -1e9;
+  canvas?.addEventListener('webglcontextlost', () => { const n = performance.now(); if (n - lostAt > 30000) report('graphics', { step, snap: snapshot(), ...more() }); lostAt = n; });
   addEventListener('pagehide', () => { if (on) write(STEP, 'closed'); });
   addEventListener('pageshow', () => { if (on) write(STEP, step); });
   if (typeof window !== 'undefined') window.__crashes = crashes;

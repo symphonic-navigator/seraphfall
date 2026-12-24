@@ -11,6 +11,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { toon } from './gfx.js';
 import { parseGlb } from './assets.js';
 import { lodReady, lodIndex, addShadowLod } from './lod.js';
+import { retire } from './gpufree.js';
 
 // Per rig: game height, the moment the attack clip lands its blow (seconds, clip time), the
 // walk clip's ground speed at timeScale 1 (units/s), where a guardian's crown sits on the head bone.
@@ -293,6 +294,6 @@ export function updateCorpses(dt) {
     if (!c.g.parent) { corpses.splice(i, 1); continue; } // level was torn down
     c.r.mixer.update(dt);
     if (c.t > CORPSE.lie) c.g.position.y = -Math.min(1, (c.t - CORPSE.lie) / CORPSE.sink) * 0.7;
-    if (c.t > CORPSE.lie + CORPSE.sink) { c.g.parent.remove(c.g); corpses.splice(i, 1); }
+    if (c.t > CORPSE.lie + CORPSE.sink) { c.g.parent.remove(c.g); retire(c.g); corpses.splice(i, 1); }
   }
 }
