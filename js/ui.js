@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { G } from './state.js';
 import { DEV } from './dev.js';
 import { RELEASED_PATHS, HEROES, HERO_ORDER, heroName, GEMS, PATHS, SCHOOL_NAME, PLAYER, GEM_TIERS, RUN, MAX_LEVEL, MAX_CHAR_LEVEL, TRAP, TOWN, gearCount } from './data.js';
-import { computeStats, spellDamage, weaponDamage, xpProgress } from './entities.js';
+import { computeStats, spellDamage, weaponDamage, xpProgress, oldOnes } from './entities.js';
 import { In, CONTROLS, CONTROL_NAMES } from './input.js';
 import { sfx } from './audio.js';
 import { W, H, T } from './dungeon.js';
@@ -287,7 +287,8 @@ export function updateHud() {
   cdSlot('skPortal', 0, { blocked: !G.channel && !!G.portalWhy, chan: G.channel ? G.channel.t / TOWN.portalChannel : -1 });
   $('skLock').classList.toggle('on', !!p.lock);
   // D-pad down = map (lit while open), D-pad up = quick upgrade (glows while an item upgrade waits; ADR 0064/0062)
-  setCls('skMap', 'on', !!G.bigmap);
+  setCls('skMap', 'on', !!G.bigmap && !G.bigmapHeld);
+  setCls('skMap', 'held', !!G.bigmapHeld); // open, but a fight hides it: it comes back by itself
   const upN = G.upgradesN || 0;
   setCls('skUpg', 'glow', upN > 0 && !p.dead);
   const ub = $('skUpgN'), ut = upN > 0 ? `+${upN}` : '';
@@ -340,16 +341,19 @@ const GLYPHS = {
   pad: { attack: 'A', bow: 'X', spell: 'Y', heal: 'LB', portal: 'RB', dodge: 'B', lock: 'LT', inv: 'View', pause: 'Menu', confirm: 'A', discard: 'X', back: 'B', tabL: 'LB', tabR: 'RB', nav: '✚', lockItem: 'Y', givePet: 'RT', upgradeAll: '▲', quickUpgrade: '▲', pageL: '◀', pageR: '▶', map: '▼', interact: 'A', rt: 'RT' },
   // PlayStation (DualSense / DualShock, picked by the pad's id in input.js, ADR 0079): same buttons, Sony names
   ps: { attack: '✕', bow: '□', spell: '△', heal: 'L1', portal: 'R1', dodge: '○', lock: 'L2', inv: 'Create', pause: 'Options', confirm: '✕', discard: '□', back: '○', tabL: 'L1', tabR: 'R1', nav: '✚', lockItem: '△', givePet: 'R2', upgradeAll: '▲', quickUpgrade: '▲', pageL: '◀', pageR: '▶', map: '▼', interact: '✕', rt: 'R2' },
-  kb: { attack: 'LMB', bow: 'RMB', spell: '1', heal: 'Q', portal: 'T', dodge: 'Space', lock: 'MMB', inv: 'I', pause: 'Esc', confirm: 'Enter', discard: 'X', back: 'Esc', tabL: 'Q', tabR: 'E', nav: 'Arrows', lockItem: 'R', givePet: 'G', upgradeAll: 'U', quickUpgrade: 'U', pageL: '←', pageR: '→', map: 'Tab', interact: 'F', rt: 'RT' },
+  kb: { attack: 'LMB', bow: 'RMB', spell: '1', heal: 'Q', portal: 'T', dodge: 'Space', lock: 'MMB / F', inv: 'I', pause: 'Esc', confirm: 'Enter', discard: 'X', back: 'Esc', tabL: 'Q', tabR: 'E', nav: 'Arrows', lockItem: 'R', givePet: 'G', upgradeAll: 'U', quickUpgrade: 'U', pageL: '←', pageR: '→', map: 'Tab', interact: 'F', rt: 'RT' },
   keys: { attack: 'J', bow: 'K', spell: 'L', heal: 'Q', portal: 'T', dodge: 'Space', lock: 'F', inv: 'I', pause: 'Esc', confirm: 'Enter', discard: 'X', back: 'Esc', tabL: 'Q', tabR: 'E', nav: 'Arrows', lockItem: 'R', givePet: 'G', upgradeAll: 'U', quickUpgrade: 'U', pageL: '←', pageR: '→', map: 'Tab', interact: 'J', rt: 'RT' },
 };
+// mouse buttons are drawn, not named: a mouse with the button lit (ADR 0109); the name stays in the text for screen readers
+const MOUSE_ICON = { LMB: 'M7 1.2A5.8 5.8 0 0 0 1.2 7v2H7z', RMB: 'M7 1.2A5.8 5.8 0 0 1 12.8 7v2H7z', MMB: 'M5.4 3h3.2v5H5.4z' };
+const face = (txt) => txt.replace(/\b[LRM]MB\b/, (b) => `<svg class="mbtn" viewBox="0 0 14 20" aria-hidden="true"><rect x="1.2" y="1.2" width="11.6" height="17.6" rx="5.8"/><path class="on" d="${MOUSE_ICON[b]}"/><path d="M1.2 9h11.6M7 1.2V9"/></svg><i class="sr">${b}</i>`);
 let lastDev = null;
 const GMAP = { confirm: 'attack', discard: 'bow', back: 'dodge', tabL: 'heal', tabR: 'heal', nav: 'heal', portal: 'heal', lock: 'heal', lockItem: 'spell', givePet: 'heal', upgradeAll: 'heal', quickUpgrade: 'heal', pageL: 'heal', pageR: 'heal', map: 'heal', interact: 'attack', rt: 'heal' };
 const glyphSet = () => In.lastDevice === 'pad' ? (In.padType === 'ps' ? 'ps' : 'pad') : CONTROLS.preset === 'keys' ? 'keys' : 'kb';
 const isPadSet = (set) => set === 'pad' || set === 'ps';
 export function glyph(name) {
   const dev = glyphSet();
-  return `<span data-glyph="${name}" class="glyph g-${isPadSet(dev) ? (GMAP[name] || name) : 'kb'}">${GLYPHS[dev][name]}</span>`;
+  return `<span data-glyph="${name}" class="glyph g-${isPadSet(dev) ? (GMAP[name] || name) : 'kb'}">${face(GLYPHS[dev][name])}</span>`;
 }
 let renderInventoryLazy = () => {};
 export function setInventoryRenderer(fn) { renderInventoryLazy = fn; }
@@ -359,7 +363,7 @@ export function updateGlyphs() {
   lastDev = key;
   if (G.mode === 'inv') renderInventoryLazy();
   const g = GLYPHS[set];
-  document.querySelectorAll('[data-glyph]').forEach((el) => { el.textContent = g[el.dataset.glyph]; el.className = 'glyph g-' + (isPadSet(set) ? (GMAP[el.dataset.glyph] || el.dataset.glyph) : 'kb'); });
+  document.querySelectorAll('[data-glyph]').forEach((el) => { el.innerHTML = face(g[el.dataset.glyph]); el.className = 'glyph g-' + (isPadSet(set) ? (GMAP[el.dataset.glyph] || el.dataset.glyph) : 'kb'); });
   document.body.dataset.device = isPadSet(set) ? 'pad' : 'kb';
   document.body.dataset.pad = In.padType; // PlayStation glyph colours (index.html)
   document.body.dataset.controls = isPadSet(set) ? 'pad' : CONTROLS.preset;
@@ -376,7 +380,7 @@ export function updateMinimap(dt, force) {
   for (let y = pz - 7; y <= pz + 7; y++) for (let x = px - 7; x <= px + 7; x++) if (x >= 0 && y >= 0 && x < W && y < H) rev[y * W + x] = 1;
   const pr = map.roomId[pz * W + px];
   if (pr >= 0) { const r = map.rooms[pr]; for (let y = r.y - 1; y <= r.y + r.h; y++) for (let x = r.x - 1; x <= r.x + r.w; x++) rev[y * W + x] = 1; }
-  const cv = $('mini'), c = cv.getContext('2d');
+  const cv = $('mini'), c = cv.getContext('2d', { willReadFrequently: true }); // drawn by the CPU: survives a graphics loss (ADR 0112)
   // the depths are 128 x 128 now: show a window of VIEW tiles around the player
   const VIEW = Math.min(W, 72);
   const S = cv.width / VIEW;
@@ -469,10 +473,10 @@ export function renderPause() { document.querySelectorAll('#pause .opt').forEach
 export function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 // short: a death the hero rises from; the run goes on, so only where it happened and how often (ADR 0092)
 export function renderRunStats(id, short = false) {
-  const r = G.run, p = G.player;
+  const r = G.run, p = G.player, old = oldOnes();
   if (short) { $(id).innerHTML = `<div><span>Depth</span><b>${G.level} / ${MAX_LEVEL}</b></div><div><span>Deaths</span><b>${r.deaths || 0}</b></div>`; return; }
   $(id).innerHTML = `<div><span>Depth reached</span><b>${G.level} / ${MAX_LEVEL}</b></div><div><span>Difficulty</span><b style="color:${RUN.diff.css}">${RUN.diff.name}</b></div><div><span>Path</span><b>${esc(heroName(p))} (${esc(PATHS[p.path].name)}) · level ${p.lvl}</b></div>
     <div><span>Enemies slain</span><b>${r.kills}</b></div><div><span>Time</span><b>${fmtTime((performance.now() - r.startTime) / 1000)}</b></div>
-    <div><span>Magic dust</span><b>✦ ${r.dust ?? 0}</b></div><div><span>Named elites slain</span><b>${r.elites || 0} of ${r.eliteTotal || 0}</b></div><div><span>Secret chambers found</span><b>${r.secrets || 0}</b></div>
+    <div><span>Magic dust</span><b>✦ ${r.dust ?? 0}</b></div><div><span>Named elites slain</span><b>${r.elites || 0} of ${r.eliteTotal || 0}</b></div>${old.met ? `<div><span>Old ones slain</span><b>${old.slain} of ${old.met}</b></div>` : ''}<div><span>Secret chambers found</span><b>${r.secrets || 0}</b></div>
     <div><span>${r.hardcore ? 'Mode' : 'Deaths'}</span><b>${r.hardcore ? '<span style="color:#ff6a6a">☠ Hardcore</span>' : r.deaths || 0}</b></div>`;
 }

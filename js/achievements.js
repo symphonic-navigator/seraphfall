@@ -8,7 +8,7 @@
 //   - Refining:   the first legendary gem at Seraphic (IV), Halcyonic (V) and Empyrean (VI), the three tiers past
 //                 the altar's grant
 //   - Victories:  slaying the Archon with each path on each tier (depth 8, 16 and 24)
-//   - Apotheosis: the thorough win on the last tier
+//   - Apotheosis: the secret ending on the last tier (ADR 0106)
 //   - Hardcore (ADR 0086): the depths, victories and Apotheosis again, earned only by a Hardcore run (one life).
 //                 A Hardcore run earns the plain ones as well.
 //
@@ -69,7 +69,7 @@ DIFFICULTIES.forEach((d, ti) => PATH_ORDER.forEach((p) => {
     desc: `Slay the Archon on ${d.name} (depth ${(ti + 1) * MAX_LEVEL}) as a ${PATHS[p].name}.`, css: PATHS[p].css, tcss: d.css });
 }));
 ACHIEVEMENTS.push({ id: 'apotheosis', group: 'apo', name: 'Apotheosis',
-  desc: `Win ${DIFFICULTIES[DIFFICULTIES.length - 1].name} thoroughly: slay every named elite of the run, then the Archon.` });
+  desc: `Win ${DIFFICULTIES[DIFFICULTIES.length - 1].name} thoroughly: slay every named elite and every old one of the run, then the Archon.` });
 // the Hardcore twins (ADR 0086): same targets, earned only in a Hardcore run
 for (const a of ACHIEVEMENTS.filter((x) => ['depth', 'win', 'apo'].includes(x.group))) {
   ACHIEVEMENTS.push({ ...a, id: `hc.${a.id}`, group: `hc${a.group}`, hc: true,

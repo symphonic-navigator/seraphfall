@@ -34,6 +34,7 @@ node tools/regress/uniques.mjs [shot_dir] [part]  # the twelve Unique bosses: dr
 node tools/regress/boss-legendary.mjs [draw|pay]  # Unique bosses' legendaries: 1-2 of 4, kept over reload and death, extra one from the fourth (ADR 0090)
 node tools/regress/refset-upgrade.mjs  # Upgrade all with a fixed gear set on, and 400 random bags without (ADR 0093)
 node tools/regress/socket-nav.mjs  # D-pad through the gem sockets: all reachable, the way back leads back (ADR 0093)
+node tools/regress/secret-ending.mjs [shot_dir] [part]  # the secret ending needs all elites and all old ones met: rule, reload, the Archon's death on Normal and Judgement (ADR 0106)
 node tools/regress/loot-labels.mjs  # ground labels with icons, faceted SVG gems, three beam grades (ADR 0081)
 node tools/regress/new-loot.mjs  # "+N since you last looked", Gems n/legendary count, legendary sweep (ADR 0068)
 node tools/regress/pouch-lift.mjs  # gem pouch at every interface size: page badges and hints inside the panel (ADR 0068, 0080)
