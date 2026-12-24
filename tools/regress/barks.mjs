@@ -19,7 +19,7 @@ const server = createServer(async (req, res) => {
   try { body = await readFile(p); } catch { res.writeHead(404); res.end(); return; }
   res.writeHead(200, { 'content-type': types[path.extname(p)] || 'application/octet-stream' }); res.end(body);
 }).listen(0);
-const url = `http://localhost:${server.address().port}/?wisp=off&pet=off`;
+const url = `http://localhost:${server.address().port}/?dev=1&wisp=off&pet=off`;
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--autoplay-policy=no-user-gesture-required'] });
 let fail = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fail++; };
