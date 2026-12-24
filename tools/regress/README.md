@@ -34,7 +34,7 @@ node tools/regress/ps-glyphs.mjs  # PlayStation glyphs from the pad id, back to 
 node tools/regress/jewel-sockets.mjs  # jewellery sockets open at Resonance 3/3, amulet = how much, rings = how often (ADR 0077)
 node tools/regress/key-omen.mjs [shot.png]  # the keybearer's key adds one omen, NEW chip + banner, foes catch up (ADR 0082)
 node tools/regress/stage.mjs [shot_dir]  # 16:9 stage on five window shapes, interface size 80-130 % (ADR 0080)
-node tools/regress/waypoints.mjs [shot_dir]  # waypoint pillars: exit gate, keybearer, up to 3 elites spread out; waking, travel list, depth record (ADR 0084)
+node tools/regress/waypoints.mjs [shot_dir]  # waypoint pillars: exit gate, keybearer, up to 3 elites spread out; waking, travel list, depth record (ADR 0084), a model per biome and state (ADR 0103)
 node tools/regress/gem-sheet.mjs [shot_dir]  # every gem description fits its box, all paths, 100-130 % (ADR 0089)
 node tools/regress/shrines.mjs  # omen fountains + healing springs: counts, spread, biome looks, omen chip and blink, springs, depth record (ADR 0085)
 ```

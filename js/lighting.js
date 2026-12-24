@@ -46,6 +46,8 @@ export const LIGHT = {
     omen_arcane:   { color: 0x5a8aff, intensity: 11, distance: 6, decay: 1.6, steady: true },
     omen_haste:    { color: 0x7affd8, intensity: 10, distance: 6, decay: 1.6, steady: true },
     omen_hoard:    { color: 0xffc23a, intensity: 10, distance: 6, decay: 1.6, steady: true },
+    // an awake waypoint pillar's crystal (waypoints.js, ADR 0103)
+    waypoint:      { color: 0x6af0ff, intensity: 2.6, distance: 6, decay: 1.6, steady: true },
     spring_forest: { color: 0x4affc8, intensity: 10, distance: 6, decay: 1.6, steady: true },
     spring_cellar: { color: 0x6ac4ff, intensity: 10, distance: 6, decay: 1.6, steady: true },
     spring_hell:   { color: 0xff3a1a, intensity: 11, distance: 6, decay: 1.6, steady: true },
@@ -271,6 +273,7 @@ export function updateLighting(dt) {
   const dimK = (G.biome?.lightK ?? 1) * (1 - 0.85 * (G.skyDim || 0)) * (1 - 0.95 * (G._bossDark || 0)) * (G.flameK ?? 1);
   const cand = [];
   if (!LIGHTS_OFF) for (const s of sources) {
+    if (s.obj?.userData.lightMul === 0) continue; // a dormant waypoint takes no light from the pool
     const vis = fow ? lit[s.tile] : 1;
     if (vis < 0.02) continue;
     const d = Math.hypot(s.x - p.x, s.z - p.z);
