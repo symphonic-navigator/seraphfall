@@ -46,8 +46,11 @@ function setEyeOpen(e, k) {
   if (e.userData.hideShut) e.visible = k > 0.04;
 }
 
+// true once both bodies and the wings/mask are in: the rigged Archon can be built
+export const archonRigReady = () => hasRig('archon') && hasRig('seraphfall') && parts.size === 2;
+
 export function makeArchonModel() {
-  if (hasRig('archon') && hasRig('seraphfall') && parts.size === 2) return makeRiggedArchon();
+  if (archonRigReady()) return makeRiggedArchon();
   const g = new THREE.Group();
   const body = new THREE.Group(); g.add(body);
   const skin = toonC(SKIN), robe = toonC(ROBE), stain = toonC(ICHOR), gold = toonC(0xc9a54a, 0x604010, 0.3);

@@ -166,7 +166,7 @@ function resize() {
 
 // ---------------------------------------------------------------- run / level flow
 // the depth is rebuilt from its seed, so every monster model must be there first, as it was then
-const rigsReady = () => Promise.race([laterRigs, new Promise((r) => setTimeout(r, 20000))]);
+const rigsReady = () => Promise.race([Promise.all([laterRigs, archonParts]), new Promise((r) => setTimeout(r, 20000))]);
 // Continue / pick a slot on the title: resume that slot's run
 function continueSlot(n) {
   unlockAudio();
@@ -1331,5 +1331,5 @@ const firstRigs = (n) => n.endsWith('_forest'); // depth 1 is the forest
 Promise.race([Promise.all([loadAssets(), loadRigs(undefined, firstRigs)]), new Promise((r) => setTimeout(r, 12000))]).then(init);
 loadCompanions(); // the pets stream in behind, like the later monsters
 const laterRigs = loadRigs(undefined, (n) => !firstRigs(n)); // cellar, hell and heaven monsters load in the background
-loadArchonParts(); // the Fallen Archon's wings and mask (its two bodies come with the rigs above)
+const archonParts = loadArchonParts(); // the Fallen Archon's wings and mask (its two bodies come with the rigs above)
 HERO_ORDER.forEach((id) => loadHero(id)); // the six rigged heroes stream in while the title screen shows
