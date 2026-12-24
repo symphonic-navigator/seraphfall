@@ -63,7 +63,7 @@ export const ELITES = {
 export const AFFIXES = {
   swift: { label: 'Swift', color: 0x6af0ff, desc: 'Moves 45% faster, attacks 25% more often and winds up quicker.', apply: (e) => { e.speed *= 1.45; e.def = { ...e.def, cd: e.def.cd * 0.75, windup: e.def.windup * 0.8 }; } },
   mighty: { label: 'Mighty', color: 0xff5a3a, desc: 'Hits 40% harder.', apply: (e) => { e.dmg *= 1.4; } },
-  stoneskin: { label: 'Stoneskin', color: 0xc8b48a, desc: '+40% physical resistance (up to 75%): blades and arrows bite less.', apply: (e) => { e.def = { ...e.def, resPhys: Math.min(0.75, (e.def.resPhys || 0) + 0.4) }; } },
+  stoneskin: { label: 'Stoneskin', color: 0xc8b48a, desc: '+40% physical resistance (up to 75%), +20% on the big slammers: blades and arrows bite less.', apply: (e) => { e.def = { ...e.def, resPhys: Math.min(0.75, (e.def.resPhys || 0) + (e.type === 'brute' ? 0.2 : 0.4)) }; } }, // brutes start at 15 %: with +40 they took twice as long (ADR 0093)
   warded: { label: 'Spellwarded', color: 0x8a6aff, desc: 'Takes less than half damage from mythic spells and wand bolts.', apply: (e) => { e.def = { ...e.def, myth: (e.def.myth ?? 1) * 0.45 }; } },
   regenerating: { label: 'Regenerating', color: 0x6dff8a, desc: 'Heals 3% of its life per second after 2.5 s without being hit. Keep up the pressure.' },
   searing: { label: 'Searing', color: 0xff9a20, desc: 'A burning aura: standing within 2.4 m hurts every 0.8 s.' },

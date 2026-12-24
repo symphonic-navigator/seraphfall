@@ -146,6 +146,17 @@ reach a warrior. Chris liked the fight and wanted 7 % off the combo as a precaut
 the Follow-up of warrior Uber Elites on depth 5 only. Under Glass Cannon the drop is about 5 %, because the omen's share
 of a heavy blow is a fixed amount.
 
+## Depth 7: brutes fall faster (2026-12-24)
+
+In Chris' first nine fights on depth 7 (Ironhide at +50 %) two named brutes with Stoneskin took 60 and 56 s, longer than an
+Uber Elite on depth 6; a normal Colossus took 21 hits, a Pit Fiend on depth 6 took 13. Brutes start at 15 % physical
+resistance, so Stoneskin's +40 brought them to 55 % and nearly doubled the fight. Chris chose both changes:
+
+- `bh` 0.85 on depth 7: normal and named brutes have 15 % less life, Uber Elites keep theirs.
+- Stoneskin gives a brute +20 instead of +40 points, on every depth and difficulty; other foes keep +40.
+
+Expected from his fights with Ironhide at +30 %: about 30 s for a named brute with Stoneskin, 23 s without the omen.
+
 ## Consequences
 
 - Ironhide gives foes +30 % life instead of +50 % on every depth (Chris, 2026-12-24); its loot bonus stays. Depths 4 and 7
