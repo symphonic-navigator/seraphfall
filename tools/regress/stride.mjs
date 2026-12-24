@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Regression: the swift stride (js/stride.js, ADR 0102). Out of danger the hero walks 50 % faster with a faint trail
+// Regression: the swift stride (js/stride.js, ADR 0102). Out of danger the hero walks 75 % faster (never above STRIDE.cap) with a faint trail
 // and the pet keeps up; an alerted foe, a sleeping foe in sight, an attack and the threshold of a new room bring the
 // normal pace back at once, and a foe at the edge of the range does not make the pace flicker.
 //   node tools/regress/stride.mjs [shot_dir] [root]          (serves the repo itself, or another build; needs playwright)
@@ -98,8 +98,8 @@ try {
   await gameTime(2.6);
   let s = await since();
   const top = Math.max(...s.slice(-8).map((o) => o.v));
-  check(Math.abs(top - 1.5) < 0.06, `walks at x${top.toFixed(2)} out of danger`);
-  if (Math.abs(top - 1.5) >= 0.06) console.log('    ', await page.evaluate(() => { const G = window.__G, p = G.player; return JSON.stringify({ mode: G.mode, line: window.__line, dir: window.__dir, pos: p.pos, k: p.stride, wait: p.strideWait, combat: G.inCombat }); }));
+  check(Math.abs(top - 1.75) < 0.06, `walks at x${top.toFixed(2)} out of danger`);
+  if (Math.abs(top - 1.75) >= 0.06) console.log('    ', await page.evaluate(() => { const G = window.__G, p = G.player; return JSON.stringify({ mode: G.mode, line: window.__line, dir: window.__dir, pos: p.pos, k: p.stride, wait: p.strideWait, combat: G.inCombat }); }));
   const ghosts = await page.evaluate(() => { let n = 0; window.__G.levelGroup.traverse((o) => { if (o.isMesh && o.visible && o.material?.blending === 2 && o.material.color?.getHex() === 0xa8c4ff && o.isSkinnedMesh) n++; }); return n; });
   check(ghosts > 0, `a trail follows (${ghosts} afterimage meshes)`);
   if (shots) { await page.evaluate(() => { window.__G.renderer.render = window.__draw; for (const id of ['title', 'titleScreen']) document.getElementById(id)?.classList.remove('show'); }); await gameTime(0.6); }
@@ -144,7 +144,15 @@ try {
   await gameTime(Math.min(2, len / 9)); s = await since(); // one run down the line, no jump back in between
   check(s.at(-1).pet < 4, `the pet keeps up (${s.at(-1).pet?.toFixed(1)} m behind)`);
   const log = await page.evaluate(() => window.__runlog?.current()?.stride);
-  check(log && log.t > 1 && Math.abs(log.saved / log.t - 0.5) < 0.05, `run log: ${JSON.stringify(log)}`);
+  check(log && log.t > 1 && Math.abs(log.saved / log.t - 0.75) < 0.09, `run log: ${JSON.stringify(log)}`);
+
+  // ---- the speed limit: a hero so quick that the full stride would pass it
+  await page.evaluate(() => { const G = window.__G, l = window.__line, p = G.player; p.stats.speed = 13; p.pos.x = l.x; p.pos.z = l.z; });
+  await gameTime(0.5); await since(); await gameTime(0.5); s = await since();
+  const vmax = Math.max(...s.filter((o) => o.v < 5).map((o) => o.v)) * 13; // the jump back to the start of the line does not count
+  check(Math.abs(vmax - 16.4) < 0.3, `never faster than the limit (${vmax.toFixed(1)} m/s instead of ${(13 * 1.75).toFixed(1)})`);
+  const book = await page.evaluate(async () => { const C = await import('./js/compendium.js'), b = document.body; C.openCompendium(); await new Promise((r) => setTimeout(r, 300)); return [...b.querySelectorAll('tr')].map((t) => t.textContent).filter((t) => /^(Swift stride|Speed limit)/.test(t)); });
+  console.log('     ' + book.join('\n     ')); check(book.length === 2 && !/NaN|undefined/.test(book.join('')), 'the Compendium explains stride and limit');
 } finally { await browser.close(); server.close(); }
 console.log(fail ? `${fail} check(s) failed` : 'all checks passed');
 process.exit(fail ? 1 : 0);

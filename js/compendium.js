@@ -8,7 +8,7 @@ import { glyph, show, RING } from './ui.js';
 import { sfx } from './audio.js';
 import { DEV } from './dev.js';
 import { LAVA } from './lava.js';
-import { STRIDE,
+import { STRIDE, SCALING,
   SHRINES, PATHS, HEROES, PLAYER, TRAP, LEVEL_CHOICES, LEVELUP, XP_TABLE, MAX_CHAR_LEVEL, THOROUGH, GEMS, GEM_TIERS, GEM_NUMERALS,
   LEGENDARY, WEAPONS, SLOT_KINDS, TOWN, DIFFICULTIES, LUCK, BIOMES, SKINS, SKIN_TUNE, ENEMIES, THREAT_SHIFT, MAX_LEVEL, dropTierFor,
   dustValue, unlockedTier, RUN, GEM_SPEC, JEWEL,
@@ -27,6 +27,7 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pct = (v) => `${Math.round(v * 100)}%`;
 const sec = (v) => `${Math.round(v * 100) / 100} s`;
+const r1 = (v) => Math.round(v * 10) / 10;
 const g = glyph;
 const KIND_NAME = { sword: 'sword', axe: 'axe', wand: 'wand', bow: 'bow', crossbow: 'crossbow', tome: 'spellbook', quiver: 'quiver', shield: 'shield' };
 const kinds = (list) => list.map((k) => KIND_NAME[k] || k).join(' or ');
@@ -58,6 +59,7 @@ const CHAPTERS = [
         row(g('map'), 'Full-screen map of the depth; the game keeps running.'),
         row(g('portal'), `Town portal: stand still for ${TOWN.portalChannel} s. Not while an alerted enemy is within ${TOWN.portalAlertRange} m; a hit cancels it.`),
         row('Swift stride', `As long as the town portal would open and no foe is in sight, you walk ${pct(STRIDE.boost)} faster, with a faint trail behind you, in town too. Danger, an attack or the threshold of a new room brings your normal pace back at once. Push the stick only a little to walk slowly.`),
+        row('Speed limit', `Nobody walks faster than ${STRIDE.cap} m/s, whatever adds up. A hero without bonuses walks ${r1(PLAYER.speed * SCALING.move)} m/s, ${r1(PLAYER.speed * SCALING.move * (1 + STRIDE.boost))} in swift stride. The limit is reached in swift stride with ${pct(STRIDE.cap / (PLAYER.speed * SCALING.move * (1 + STRIDE.boost)) - 1)} move speed from topazes, or ${pct(STRIDE.cap / (PLAYER.speed * SCALING.move * (1 + STRIDE.boost) * 1.2) - 1)} under the omen Quicksilver.${p?.stats ? ` <b>You:</b> ${r1(Math.min(STRIDE.cap, p.stats.speed))} m/s, ${r1(Math.min(STRIDE.cap, p.stats.speed * (1 + STRIDE.boost)))} in swift stride${p.stats.speed * (1 + STRIDE.boost) > STRIDE.cap ? ' (at the limit)' : ''}.` : ''}`),
         row(g('inv'), 'Inventory: gear, gems, jewelry, sockets.'),
         row(g('pause'), 'Pause menu, settings and this Compendium.'),
       ])}

@@ -23,6 +23,19 @@ Chris, while playing: walking around when nothing happens is sometimes tedious. 
 7. **The run log records it** (ADR 0101): `stride.from` (when the leg first knew it), `t` (seconds at full stride) and
    `saved` (seconds of walking saved). Legs without the field were played without it.
 
+## Amendment, 2026-12-24: 75 % and a speed limit
+
+Chris liked it and asked for 75 %, plus an absolute limit at what three topazes could reach in theory that day.
+
+- Without bonuses a hero walks 5.94 m/s. Move speed comes from topazes in body armor, 3.5 % per tier of power. The most is
+  three Empyrean ones, awakened on Judgement: power 8, +28 % each, +84 %. With the 50 % stride of that day this is
+  5.94 x 1.84 x 1.5 = 16.4 m/s, now `STRIDE.cap`, a plain number.
+- `walkSpeed()` applies it to everything that adds up: gems, Quicksilver, the after-kill dash, the stride. Attacking,
+  blocking and slows then reduce the result. Rolls and the Shield Charge are bursts, not walking, and are not limited.
+- With the 75 % stride (10.4 m/s without gems) the limit is reached at 58 % move speed from topazes, so not on Normal
+  (three Seraphic topazes: 42 %, 14.8 m/s), or at 31 % under Quicksilver. Outside the stride it is out of reach.
+- The Compendium states the limit, where it starts to matter and the hero's own speed.
+
 ## Consequences
 
 - Minutes per depth before and after 2026-12-24 compare only after adding `stride.saved`.

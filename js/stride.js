@@ -44,8 +44,14 @@ export function updateStride(p, dt, x, z, len, busy) {
   p.stride = Math.max(0, Math.min(1, k));
 }
 
-// how much faster the hero walks right now, 1 = normal
+// how much faster the stride makes the hero right now, 1 = normal, before the limit
 export const strideMul = (p) => { const k = p.stride || 0; return 1 + STRIDE.boost * k * k * (3 - 2 * k); };
+// walking speed in m/s with gems, omens, the after-kill dash and the stride, never above the limit (STRIDE.cap)
+export function walkSpeed(p) {
+  const base = p.stats.speed * (p.jRushT > 0 ? 1 + p.jRush : 1), v = Math.min(STRIDE.cap, base * strideMul(p));
+  p.strideGain = Math.max(0, v / base - 1); // what the stride really adds, for the run log
+  return v;
+}
 
 // the look: a thin veil of afterimages, the wraiths' glide (glide.js) turned down
 export function strideTrail(p, dt, moving) {

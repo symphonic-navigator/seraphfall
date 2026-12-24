@@ -15,7 +15,7 @@
 // over what it needs (initRunLog).
 import { G } from './state.js';
 import { DEV } from './dev.js';
-import { RUN, STRIDE, DIFFICULTIES, dustValue, gemKind, stackCount } from './data.js';
+import { RUN, DIFFICULTIES, dustValue, gemKind, stackCount } from './data.js';
 import { TM, tuneKey } from './trialmul.js';
 
 export const RUNLOG = {
@@ -181,8 +181,8 @@ export function tickRunLog(rawDt) {
   cur.clock += g;
   cur.time[G.map?.isTown ? 'town' : G.inCombat ? 'combat' : 'explore'] += g;
   // swift stride (ADR 0102): since when this leg knows it, seconds walked with it, and the walking time it saved
-  const q = (cur.stride ||= { from: r1(cur.clock), t: 0, saved: 0 }), e = G.player.stride || 0, k = e * e * (3 - 2 * e);
-  if (g && k > 0) { q.t += g * k; q.saved += g * k * STRIDE.boost; }
+  const q = (cur.stride ||= { from: r1(cur.clock), t: 0, saved: 0 }), e = G.player.stride || 0;
+  if (g && e > 0) { q.t += g * e; q.saved += g * (G.player.strideGain || 0); }
   if ((scanT -= d) <= 0) { scanT = RUNLOG.scan; scan(); }
 }
 function scan() {

@@ -240,7 +240,11 @@ export const LEVELUP = {
 };
 // Swift stride (Chris 2026-12-24, stride.js, ADR 0102): out of danger the hero walks faster, with a faint trail.
 export const STRIDE = {
-  boost: 0.5,   // +50 % walking speed at full stride
+  boost: 0.75,  // +75 % walking speed at full stride (50 % until Chris asked for more on 2026-12-24)
+  // The fastest a hero ever walks (m/s), whatever adds up: gems, omens, stride. Chris 2026-12-24: what three topazes
+  // could reach at the most that day, i.e. three Empyrean ones awakened on Judgement (power 8: +84 %) with the 50 %
+  // stride: 5.94 x 1.84 x 1.5. A plain number, so later tuning of gems or stride does not move the limit.
+  cap: 16.4,
   calm: 1.2,    // s without danger before the hero picks up speed again (keeps the pace steady at the edge of a fight)
   short: 0.35,  // s of normal pace after an attack or a spell, and on the threshold of a new room
   rise: 0.7,    // s to reach full stride

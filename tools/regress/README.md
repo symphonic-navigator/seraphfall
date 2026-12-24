@@ -38,7 +38,7 @@ node tools/regress/key-omen.mjs [shot.png]  # the keybearer's key adds one omen,
 node tools/regress/stage.mjs [shot_dir]  # 16:9 stage on five window shapes, interface size 80-130 % (ADR 0080)
 node tools/regress/waypoints.mjs [shot_dir]  # waypoint pillars: exit gate, keybearer, up to 3 elites spread out; waking, travel list, depth record (ADR 0084)
 node tools/regress/gem-sheet.mjs [shot_dir]  # every gem description fits its box, all paths, 100-130 % (ADR 0089)
-node tools/regress/stride.mjs [shot_dir] [root]  # swift stride: x1.5 out of danger, brakes for foes, attacks and new rooms, no flicker, pet and run log (ADR 0102)
+node tools/regress/stride.mjs [shot_dir] [root]  # swift stride: x1.75 out of danger, the speed limit, brakes for foes, attacks and new rooms, no flicker, pet and run log (ADR 0102)
 node tools/regress/shrines.mjs  # omen fountains + healing springs: counts, spread, biome looks, omen chip and blink, springs, depth record (ADR 0085)
 ```
 

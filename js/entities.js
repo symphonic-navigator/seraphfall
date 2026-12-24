@@ -25,7 +25,7 @@ import { hitBreakablesArc, hitBreakablesAt, hitBreakablesShot } from './breakabl
 import { shotHits } from './screenhit.js';
 import { spawnElites, onEliteDeath, makeElite, ELITES, uberStream } from './elites.js';
 import { hitstop, shake, camKick, onEnemyHit, squashEnemy, killBurst, impactFx, shotLanded, onPlayerHurt, dropGrade, dropFx, updateDropFx, dropLanded, FEEL } from './juice.js';
-import { updateStride, strideMul, strideTrail } from './stride.js';
+import { updateStride, walkSpeed, strideTrail } from './stride.js';
 import { startGlide, updateGlide, updateAfterimages, GLIDE } from './glide.js';
 import { tryPressure, updatePressure, endPressure, volleyFor, ATTACK_NAMES, tryEscape, escapeHit } from './pressure.js';
 import { modEnemySpawn, modEnemyKill, modDrops, modDealt, modTaken, modStats, keyOmen } from './modifiers.js';
@@ -452,11 +452,10 @@ export function updatePlayer(dt) {
       else { sfx('nomana'); toast('Not enough mana'); }
     }
     // ---- move
-    let sp = s.speed * (p.atkT > 0 ? 0.35 : 1) * (p.bowShow > 0 ? 0.6 : 1) * (p.jRushT > 0 ? 1 + p.jRush : 1);
+    let sp = walkSpeed(p) * (p.atkT > 0 ? 0.35 : 1) * (p.bowShow > 0 ? 0.6 : 1); // gems, omens, stride, up to the speed limit
     if (p.blocking) sp *= PLAYER.block.move;
     sp *= (p.slowK ?? 1) * (p.slowM ?? 1); // wax, moth dust (uniques.js)
     if (p.rootT > 0) sp = 0;
-    sp *= strideMul(p);
     if (mvLen > 0.05) { const x0 = p.pos.x, z0 = p.pos.z, want = mvLen * sp * dt; moveCircle(p, mv.x * sp * dt, mv.z * sp * dt); p.strideGo = want > 0 ? Math.hypot(p.pos.x - x0, p.pos.z - z0) / want : 0; p.walkT += dt * mvLen * 11; }
     m.body.position.y = mvLen > 0.05 && !m.rig ? Math.abs(Math.sin(p.walkT)) * 0.08 : 0; // the rig's run clip bobs on its own
   }
@@ -486,7 +485,7 @@ export function updatePlayer(dt) {
   m.bow.visible = p.eq.main.kind === 'bow';
   m.orb.visible = p.castShow > 0;
   m.cape.rotation.x = 0.15 + Math.min(0.5, mvLen * 0.4);
-  if (m.rig) updateHeroRig(p, dt, p.dodgeT > 0 ? s.speed : mvLen > 0.05 && p.rootT <= 0 ? s.speed * strideMul(p) * mvLen * (p.atkT > 0 ? 0.35 : 1) * (p.bowShow > 0 ? 0.6 : 1) : 0);
+  if (m.rig) updateHeroRig(p, dt, p.dodgeT > 0 ? s.speed : mvLen > 0.05 && p.rootT <= 0 ? walkSpeed(p) * mvLen * (p.atkT > 0 ? 0.35 : 1) * (p.bowShow > 0 ? 0.6 : 1) : 0);
   strideTrail(p, dt, mvLen > 0.05 && p.dodgeT <= 0);
   m.group.visible = !(p.hurtT <= 0 && p.iframes > 0 && p.dodgeT <= 0 && Math.floor(G.time * 20) % 2 === 0);
 }
