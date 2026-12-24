@@ -21,6 +21,30 @@ export const LINES = {
     mana: [['mana', "Mana's fucked!"]],
     life: [['life1', 'Ow! Ya wee fucker!'], ['life2', "I'm leakin'! I'm fuckin' leakin'!"], ['life3', "Is that aw ye've got, ya dick?"], ['life4', "Right. Noo I'm ragin'."]],
   },
+  mage: { // Russian: haughty, smug, surrounded by idiots
+    town: [['town', 'Ah, civilisation. Somebody bring wine. Not the local piss. Wine.']],
+    depth1: [['depth1', 'A forest. Everything pisses on everything. Charming.']],
+    mana: [['mana', 'No mana? Blyat!']],
+    life: [['life1', 'My blood! Do you know what this robe cost?'], ['life2', 'You touch me? With those filthy paws?'], ['life3', 'Enough. Now I am pissed off.'], ['life4', 'Pah! Cheap vodka hurts more.']],
+  },
+  witch: { // Russian: flawless manners, filthy mouth
+    town: [['town', 'What a charming little shithole. Do try not to touch me.']],
+    depth1: [['depth1', 'Dark, wet and ugly. Like my second husband.']],
+    mana: [['mana', 'No mana. Suka!']],
+    life: [['life1', 'You hit me? You ugly little shit!'], ['life2', 'Blood on my dress. Somebody dies for this.'], ['life3', 'Is that all? My mother hits harder.'], ['life4', 'Careful, darling. Now I am a bitch.']],
+  },
+  warrior: { // Norwegian: a huge, deadpan fisherman turned Viking
+    town: [['town', 'A fire. Beer. Nobody is screaming. I give it five minutes.']],
+    depth1: [['depth1', 'Trees. Fog. Wolf shit. Just like home.']],
+    mana: [['mana', 'No mana. Faen.']],
+    life: [['life1', 'Hm. That is my blood. Shit.'], ['life2', 'I have cut myself worse shaving.'], ['life3', 'Ow. There. I said it. Happy?'], ['life4', 'Not dead. Just fucking annoyed.']],
+  },
+  valkyrie: { // Norwegian: bone-dry, unbothered, sick of the living
+    town: [['town', 'A town. People. Small talk. Take me back to the demons.']],
+    depth1: [['depth1', 'Dark forest. Dead things. Finally some fucking peace.']],
+    mana: [['mana', 'No mana. Fy faen.']],
+    life: [['life1', 'If I die here, I must carry myself. Shit.'], ['life2', 'That hurt. Good. I was getting bored.'], ['life3', 'Dead men hit harder than you.'], ['life4', 'You will regret that. Briefly.']],
+  },
 };
 export const BARKS = {
   gap: 8,        // seconds of silence after any line before the next one

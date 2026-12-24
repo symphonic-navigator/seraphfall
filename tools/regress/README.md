@@ -9,6 +9,7 @@ node tools/regress/stair-gates.mjs  # one gate per entrance of the stairs hall, 
 node tools/regress/gate-shots.mjs  # nothing gets through the closed gate, at 60, 30 and 20 fps: shots, blasts, chains, traps, foe hits (ADR 0105)
 node tools/regress/fight-recorder.mjs   # dev-mode fight recorder: numbered fights saved to the database (ADR 0048)
 node tools/regress/run-log.mjs   # run log: legs per death and depth, drops, dust, omens, reload, kept hero in a trial (ADR 0101)
+node tools/regress/loot-omens.mjs # loot omens together stay at x2.5 (ADR 0118)
 node tools/regress/caster-escape.mjs  # casters glide away when targeted (ADR 0049)
 node tools/regress/levelup-calm.mjs   # level-up choice waits until the fight is over (ADR 0075)
 node tools/regress/gearsim.mjs 5 3   # gear sheet + gem study for all three paths (depth-5 gear, Perfect gems), ADR 0051

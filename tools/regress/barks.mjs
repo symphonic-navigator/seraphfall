@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Regression: the Hunters' barks (ADR 0108). Plays the Archer and the Ranger: every line has its clip, the first
+// Regression: the heroes' barks (ADR 0108). Plays all six heroes, two at a time: every line has its clip, the first
 // depth and the first town visit speak once, the empty mana pool and life below 25 % keep their cooldowns (3-4 min;
 // one per minute against trash after life was above 90 %, never with an elite around), no line twice in a row, no two
 // lines at once, a muted game keeps one-time lines for later, and a reload or a death remembers what was said.
-//   node tools/regress/barks.mjs [root]     (serves the repo itself; needs playwright, see tools/lab)
+//   node tools/regress/barks.mjs [root] [hero,hero]     (all heroes by default; serves the repo itself; needs playwright, see tools/lab)
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -19,7 +19,7 @@ const server = createServer(async (req, res) => {
   try { body = await readFile(p); } catch { res.writeHead(404); res.end(); return; }
   res.writeHead(200, { 'content-type': types[path.extname(p)] || 'application/octet-stream' }); res.end(body);
 }).listen(0);
-const url = `http://localhost:${server.address().port}/?wisp=off&pet=off`;
+const url = `http://localhost:${server.address().port}/?dev=1&wisp=off&pet=off`;
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--autoplay-policy=no-user-gesture-required'] });
 let fail = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fail++; };
@@ -53,8 +53,8 @@ const helpers = () => page.evaluate(async () => {
 });
 try {
   {
-    await page.goto(url); await ready();
-    await page.evaluate((h) => window.__dbg.run('bow', h), hero);
+    const path = await (async () => { await page.goto(url); await ready(); return page.evaluate(async (h) => (await import('./js/data.js')).HEROES[h].path, hero); })();
+    await page.evaluate(([w, h]) => window.__dbg.run(w, h), [path, hero]);
     await page.waitForFunction(() => window.__G.mode === 'play' && window.__G.player, null, { timeout: 60000 });
     check(await page.evaluate(() => window.__G.player.hero) === hero, `${hero}: playing`);
     await page.waitForFunction(() => window.__G.run.barks?.t > 0, null, { timeout: 60000 }); // the game's own loop drives them
@@ -141,7 +141,8 @@ try {
   check(errors.length === 0, `${hero}: no page errors (${errors.length})`);
 } catch (e) { console.log('FAIL', hero, e.message); fail++; }
 }
-await Promise.all(['archer', 'ranger'].map(play));
+const heroes = (process.argv[3] || 'archer,ranger,mage,witch,warrior,valkyrie').split(',');
+for (let i = 0; i < heroes.length; i += 2) await Promise.all(heroes.slice(i, i + 2).map(play));
 await browser.close(); server.close();
 console.log(fail ? `${fail} check(s) failed` : 'all checks passed');
 process.exit(fail ? 1 : 0);
