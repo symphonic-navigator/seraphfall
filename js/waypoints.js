@@ -270,7 +270,7 @@ function draw(force) {
   else body = `<div class="wpl">${glyph('pageL')}${cur.list.map((i) => {
     const p = map.pillars[i];
     return `<span class="wpc ${i === sel.id ? 'sel' : ''} k-${p.kind}" data-i="${i}">${label(p)}</span>`;
-  }).join('')}${glyph('pageR')}</div><div class="wph">${glyph('interact')} Travel</div>`;
+  }).join('')}${glyph('pageR')}</div><div class="wph">${glyph('interact')} Travel<span class="ctlMouse"> · or click a waypoint</span></div>`;
   const html = `<div class="wpt">Waypoint · ${label(here)}</div>${body}`;
   if (force || html !== lastHtml) { e.innerHTML = html; lastHtml = html; }
   e.classList.add('show');

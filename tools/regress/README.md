@@ -20,6 +20,7 @@ node tools/regress/low-life.mjs [shot_dir] [root]  # screen edges pulse red belo
 node tools/regress/elite-legendary.mjs  # named elites 2 % / Uber Elites 9 % legendary drops, none on reset depths or in the Lab (ADR 0065)
 node tools/regress/depth-trials.mjs  # Depth Trials: default sets, foe multipliers, replay, outcomes, slots untouched (ADR 0059)
 node tools/regress/hpgraph.mjs    # life graph statistics: min, drop, taken/gained, pauses (ADR 0063); plain Node, no browser
+node tools/regress/kb-newcomer.mjs [root] [shot.png]  # first steps, two mouse buttons at once, held Multishot, F lock, pad unchanged (ADR 0109)
 node tools/regress/controls.mjs  # keyboard + mouse presets, click-to-move, right-click equip, Blade hold combo (ADR 0072)
 node tools/regress/pet-offering.mjs [shot_dir]  # what the pet takes to town is dust at once; locked items, upgrades, gems stay; old saves (ADR 0099)
 node tools/regress/companion.mjs [shot_dir]  # animal companions: pet appears, fetches gems, leaves gear, idle tricks (ADR 0054)
