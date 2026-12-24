@@ -16,6 +16,7 @@ import { makeHero, makeEnemyModel, makeKeyMesh, makeCrown, CROWN_AT } from './mo
 import { riggedFor, makeRiggedModel, updateRig, leaveCorpse, updateCorpses, crownRigged } from './rigged.js';
 import { In, stickToWorld } from './input.js';
 import { sfx, setTrack, duckMusic } from './audio.js';
+import { barkNoMana } from './barks.js';
 import { makeArchonModel, animateArchon, fallArchon, mendArchon } from './archon.js';
 import { getModel, getTinted } from './assets.js';
 import { dmgNum, critNum, toast, onInventoryChanged, showBanner } from './ui.js';
@@ -340,7 +341,7 @@ export function updatePlayer(dt) {
     }
     // ---- Cleave (the Blade's X): one wide, heavy sweep that hits everything in a broad arc
     if (blade && In.pressed.bow && p.atkT <= 0 && p.cleaveCd <= 0) {
-      if (p.mana < s.cleaveCost) { sfx('nomana'); toast('Not enough mana'); }
+      if (p.mana < s.cleaveCost) noMana();
       else {
         const c = PLAYER.cleave;
         p.mana -= s.cleaveCost; p.cleaveCd = c.cd; p.cleaving = true; p.combo = 0; p.comboT = 0; p.guardFresh = false;
@@ -370,7 +371,7 @@ export function updatePlayer(dt) {
     p.blocking = blade && p.guardHeld && p.atkT <= 0 && p.guardBreakT <= 0;
     // ---- Shield Charge (the Blade's Y, tapped): a short dash shield-first; foes in the way are bowled over and stunned
     if (blade && tapped && p.chargeCd <= 0) {
-      if (p.mana < s.chargeCost) { sfx('nomana'); toast('Not enough mana'); }
+      if (p.mana < s.chargeCost) noMana();
       else {
         const a = aimAt(PLAYER.charge.dist + 1.5, 0.9);
         p.mana -= s.chargeCost; p.chargeCd = PLAYER.charge.cd;
@@ -385,7 +386,7 @@ export function updatePlayer(dt) {
     // ---- spellbook: Arcane Nova (Mystic off hand)
     if (tome && In.pressed.bow && p.novaCd <= 0) {
       if (p.mana >= s.novaCost) { p.mana -= s.novaCost; p.novaCd = PLAYER.novaCd; p.castShow = 0.4; heroAct(p, 'nova'); if (CL.on) logCast('nova', p); arcaneNova(); }
-      else { sfx('nomana'); toast('Not enough mana'); }
+      else noMana();
     }
     // ---- bow: the Hunter shoots on A (held); nobody else carries a bow any more
     const bs = 'main';
@@ -400,7 +401,7 @@ export function updatePlayer(dt) {
       sfx('bow');
     }
     // ---- Multishot (the Hunter's X): a fan of weaker arrows (each rolls the Resonance procs like any arrow)
-    if (archer && In.pressed.bow && (p.multiCd || 0) <= 0 && p.atkT <= 0 && p.mana < Math.round(PLAYER.multishot.cost * s.costMul)) { sfx('nomana'); toast('Not enough mana'); }
+    if (archer && In.pressed.bow && (p.multiCd || 0) <= 0 && p.atkT <= 0 && p.mana < Math.round(PLAYER.multishot.cost * s.costMul)) noMana();
     else if (archer && In.pressed.bow && (p.multiCd || 0) <= 0 && p.atkT <= 0) {
       const ms = PLAYER.multishot, a = aimAt(12, 1.0), n = ms.arrows;
       p.mana -= Math.round(ms.cost * s.costMul);
@@ -415,7 +416,7 @@ export function updatePlayer(dt) {
     // ---- the Hunter's snare trap (in place of Burst)
     if (archer && In.pressed.spell) {
       const r = placeTrap();
-      if (r === 'mana') { sfx('nomana'); toast('Not enough mana'); }
+      if (r === 'mana') noMana();
       else if (r === true && CL.on) logCast('trap', p);
     }
     // ---- spells (only the Mystic casts the Burst; the Hunter sets traps, the Blade charges)
@@ -428,7 +429,7 @@ export function updatePlayer(dt) {
         p.face = a;
         spawnProj({ kind: 'burst', owner: 'p', x: p.pos.x + Math.sin(a) * 0.6, z: p.pos.z + Math.cos(a) * 0.6, a, speed: PLAYER.spellSpeed, dmg: spellDamage(), type: 'myth', life: 0.85, r: 0.3 });
         sfx('spell');
-      } else { sfx('nomana'); toast('Not enough mana'); }
+      } else noMana();
     }
     if (In.pressed.heal && p.healCd > 0) { sfx('nomana'); toast(`Heal ready in ${Math.ceil(p.healCd)} s`); }
     if (In.pressed.heal && p.healCd <= 0) {
@@ -444,7 +445,7 @@ export function updatePlayer(dt) {
         flashRing(p.pos.x, p.pos.z, 1.8, 0x7dffa0, 0.5);
         sfx('heal');
       } else if (p.hp >= s.maxHp) toast('Already at full life');
-      else { sfx('nomana'); toast('Not enough mana'); }
+      else noMana();
     }
     // ---- move
     let sp = s.speed * (p.atkT > 0 ? 0.35 : 1) * (p.bowShow > 0 ? 0.6 : 1) * (p.jRushT > 0 ? 1 + p.jRush : 1);
@@ -919,6 +920,9 @@ function carryHit(e, base, src, o) {
   spawnParticles(best.pos.x, 0.9, best.pos.z, 6, [0xff3a52, 0xffffff], { tex: 'star', speed: 2.8, up: 1.5, life: 0.3 });
   hitEnemy(best, base / buffMul(), src, { ...o, carried: true, kb: 0, skill: `${o.skill || src}+carry` });
 }
+
+// a cast failed for lack of mana
+function noMana() { sfx('nomana'); toast('Not enough mana'); barkNoMana(); }
 
 // `src` names who hurt the player and with what, for the death recap (recap.js foeSrc)
 // opts.ranged: a shot, beam or wave (the Blade's shield stops part of it from the front, ADR 0020);

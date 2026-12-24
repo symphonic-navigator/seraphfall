@@ -57,6 +57,7 @@ import { initUniqueTools, uniqueDebug } from './uniquetools.js';
 import { initHpGraph, hpGraphOn, setHpGraph } from './hpgraph.js';
 import { initFightRec, tickFightRec, recOn, setRec, download as downloadFights } from './fightrec.js';
 import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioState, VOL, setVol, MUSIC_TRACKS, currentTrack, trackPos, nearSeam } from './audio.js';
+import { updateBarks, barkTown, barkDepth } from './barks.js';
 import { updateMassacre, endMassacre, resetMassacre } from './massacre.js';
 import {
   updateHud, updateNums, clearNums, toast, showBanner, setLevelLabel, updateGlyphs, updateMinimap,
@@ -304,7 +305,7 @@ function ascend() {
   disposeZone(G.townStash); disposeZone(G.dungeonStash);
   if (G.zone === 'town') { disposeLevel(); G.levelGroup = null; G.built = null; }
   G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
-  clearRecap(); resetMassacre(); G.run = { uberFree: true, kills: 0, startTime: performance.now(), dust: G.run.dust ?? 0, hardcore: !!G.run.hardcore, ...(G.run.uniques ? { uniques: G.run.uniques } : {}) }; // which Uniques this hero has met: the next tier draws others
+  clearRecap(); resetMassacre(); G.run = { uberFree: true, kills: 0, startTime: performance.now(), dust: G.run.dust ?? 0, hardcore: !!G.run.hardcore, ...(G.run.barks ? { barks: G.run.barks } : {}), ...(G.run.uniques ? { uniques: G.run.uniques } : {}) }; // which Uniques this hero has met: the next tier draws others
   G.deepest = 1; G.fountainUsed = new Set(); G.depths = {};
   $('hud').classList.add('show'); updateRunBadge();
   loadLevel(1);
@@ -497,7 +498,7 @@ function zoneTravel(fn) {
   if (G.mode !== 'play') return;
   G.mode = 'transition'; sfx('stairs'); G.channel = null;
   $('fade').classList.add('on');
-  setTimeout(() => { fn(); $('fade').classList.remove('on'); G.mode = 'play'; saveNow(); }, 650);
+  setTimeout(() => { fn(); if (fn === enterTown) barkTown(); $('fade').classList.remove('on'); G.mode = 'play'; saveNow(); }, 650);
 }
 // fast travel between the waypoint pillars of a depth: a short fade, the hero reappears in front of the pillar
 function waypointTravel(x, z, arrived) {
@@ -648,6 +649,7 @@ function loadLevel(L, seed = newSeed(), opts = {}) {
   const omens = modSummary();
   showBanner(name, (L === MAX_LEVEL ? `Depth ${L} — the final trial` : `Depth ${L} of ${MAX_LEVEL}`) + diffTag() + (omens ? `  ·  ${omens}` : ''));
   if (!opts.revisit) {
+    barkDepth(L); // the hero's line for a depth he sees for the first time (barks.js, ADR 0108)
     modDescriptions().forEach((m, i) => setTimeout(() => toast(m.text, m.kind === 'boon' ? 'gold' : 'warn'), 3400 + i * 900));
     if (L === 1) setTimeout(() => toast('Find the Uber Elite who carries the key, take it, open the sealed gate.'), 1800);
     if (b.id === 'heaven' && L === 7) setTimeout(() => toast('Heaven lies corrupted. Clear each hall to cleanse it.', 'gold'), 1800);
@@ -998,6 +1000,7 @@ function updatePlay(dt) {
   updateCorruption(gdt);
   updateModifiers(gdt);
   tickFightRec(gdt); // dev mode: record fights for Claude (fightrec.js)
+  updateBarks(dt); // the hero's rare spoken lines (barks.js, ADR 0108)
   trialTick(); // Depth Trials: foe life multipliers, the trial's counters
   runToolsTick(gdt); // TUNED badge (runtools.js)
   updateMinimap(dt);

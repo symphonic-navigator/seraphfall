@@ -243,7 +243,34 @@ function playSample(name) {
   src.playbackRate.value = VOICE_LINES.has(name) ? 1 : 0.93 + Math.random() * 0.14;
   const g = ctx.createGain(); g.gain.value = SAMPLE_GAIN[name] ?? 0.75;
   src.connect(g); g.connect(sfxBus); src.start();
+  if (VOICE_LINES.has(name)) voiceEnd = Math.max(voiceEnd, ctx.currentTime + b.duration);
   return true;
+}
+// ---- the heroes' barks (barks.js, ADR 0108): sfx/barks/<hero>_<key>.mp3, fetched once that hero plays
+const BARK_GAIN = 0.7;
+const voices = {}, voicesRequested = new Set();
+let voiceEnd = 0; // when the voice speaking now (a bark or the Archon) falls silent, on the audio clock
+export function loadVoice(hero, keys) {
+  if (!ctx || voicesRequested.has(hero)) return;
+  voicesRequested.add(hero);
+  for (const k of keys) {
+    fetch(`sfx/barks/${hero}_${k}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
+      .then((ab) => ctx.decodeAudioData(ab)).then((b) => { voices[`${hero}_${k}`] = b; })
+      .catch(() => { /* this line stays unsaid */ });
+  }
+}
+export const voiceBusy = () => !!ctx && ctx.currentTime < voiceEnd;
+// is anybody going to hear it? With the sound off a one-time line is kept for later
+export const voiceAudible = () => !AudioState.muted && VOL.sfx > 0;
+// speaks the line and returns its length in seconds, or 0 while it can't (still loading, audio locked)
+export function playVoice(hero, key) {
+  const b = voices[`${hero}_${key}`];
+  if (!b || ctx.state !== 'running') return 0;
+  const src = ctx.createBufferSource(), g = ctx.createGain();
+  src.buffer = b; g.gain.value = BARK_GAIN;
+  src.connect(g); g.connect(sfxBus); src.start();
+  voiceEnd = ctx.currentTime + b.duration;
+  return b.duration;
 }
 
 const last = {};
