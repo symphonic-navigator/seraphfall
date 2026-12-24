@@ -14,6 +14,8 @@
 import { sceneTarget, present } from './fsr.js';
 import { renderScale, resInfo } from './resscale.js';
 import * as THREE from 'three';
+import { parkFoes, unparkFoes } from './parkfoes.js';
+import { stageRect } from './view.js';
 import { G } from './state.js';
 import { W, H } from './dungeon.js';
 import { skyState } from './weather.js';
@@ -367,7 +369,7 @@ let fillScene, fillMat;
 const win = { w: 1, h: 1 }, stg = { x: 0, y: 0, w: 1, h: 1 };
 function measure() {
   win.w = innerWidth; win.h = innerHeight;
-  const r = document.body.getBoundingClientRect();
+  const r = stageRect();
   stg.x = r.left; stg.y = r.top; stg.w = r.width || win.w; stg.h = r.height || win.h;
 }
 export function renderFrame(renderer, scene, camera) {
@@ -395,7 +397,8 @@ export function renderFrame(renderer, scene, camera) {
   // 1) the level, 16:9, small; behind it the part of the backdrop that lies under the stage
   rt.texture.offset.set(x0, y0); rt.texture.repeat.set(x1 - x0, y1 - y0);
   renderer.setRenderTarget(sceneTarget(renderer, pw, ph, renderScale()));
-  renderer.render(scene, camera);
+  parkFoes(camera); // far and unseen foes stay out of it
+  try { renderer.render(scene, camera); } finally { unparkFoes(); }
   resInfo.calls = renderer.info.render.calls; resInfo.tris = renderer.info.render.triangles; // the passes below reset them
   // 2) the backdrop over the whole window, then the level's picture into the stage
   renderer.setRenderTarget(null);

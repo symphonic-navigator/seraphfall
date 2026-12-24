@@ -179,6 +179,7 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `js/perf.js` | Performance overlay: FPS, frame times, draw calls, triangles, shadow lights, render scale and GPU time; shadows on/off |
 | `js/resscale.js` | Adaptive render resolution: draws the level below full resolution when the GPU misses the refresh (timer queries), `?res=auto\|full\|0.8` (`docs/adr/0083`) |
 | `js/fsr.js` | FSR 1 upscaling: brings the smaller picture back to full resolution (EASU + RCAS), `?up=fsr\|smooth` (`docs/adr/0113`) |
+| `js/parkfoes.js` | Foes outside the picture or in the dark are left out of matrices, drawing, shadows and animation; `?park=off` (`docs/adr/0113`) |
 | `js/lod.js` | Low-poly stand-ins (20 %) for rigged models: shadow passes, outline hulls, glide afterimages; monsters themselves at 30 % (`js/vendor/meshopt_simplifier.js`, MIT; `docs/adr/0083`, `0113`) |
 | `js/lighting.js` | Torch light pool with shadows, the hero's light, line-of-sight darkness (visibility map + global shader patch) |
 | `js/portal.js` | Animated biome-themed portals: vortex shader, themed frames (leaves, roots, masonry, inferno, wings), particles and light (`makeBiomePortal`) |
@@ -334,7 +335,7 @@ aren't spoiled. Open the game once with `?dev=1` (for example `index.html?dev=1`
 site) and this browser remembers it; `?dev=0` switches it off again. Typing `dev` on the title screen toggles it
 too (handy where the URL can't carry a query, like the Claude artifact). It is not a secret, just out of the way.
 Dev mode also opens the Blade and the Mystic on the hero screen and lets their saved runs be resumed (ADR 0057).
-URL test switches (`?lab`, `?fps`, `?mods`, `?nosave`, `?fow`, `?torches`, `?tex`, `?res`, `?up`, `?lod=off`, `?lod=shadow`, `?shadows=every`) and the console hooks
+URL test switches (`?lab`, `?fps`, `?mods`, `?nosave`, `?fow`, `?torches`, `?tex`, `?res`, `?up`, `?lod=off`, `?lod=shadow`, `?park=off`, `?shadows=every`) and the console hooks
 (`window.__dbg`, `__lab`, `__save`, `__G`) work with or without it.
 
 **Playtest tools** ([ADR 0087](docs/adr/0087-playtest-tools.md)): `F7` in a normal dev run, or Pause → *Playtest

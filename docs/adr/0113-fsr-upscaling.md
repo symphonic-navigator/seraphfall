@@ -75,3 +75,36 @@ coordinates and normals taken into account (`LOD.foe` in `js/lod.js`). The 20 % 
 this: it ignores texture seams, and patterns on robes and skin broke up. With eight foes on depth 5 the main pass falls
 from 296k to 147k triangles. It costs about 20 ms per model at load. Heroes and pets keep their full meshes.
 `?lod=shadow` shows the previous state.
+
+## Second addendum, same day: the script was the limit, foes out of sight are parked
+
+The next 42 fights (depths 7 and 8), now with the script time measured correctly, correct the reading above.
+
+| depth 8, 20+ foes within 16 m | before the lighter monsters | after |
+|---|---|---|
+| fps (mean / lowest second) | 49 / 29 | 52 / 38 |
+| GPU ms | 11.8 | 11.1 |
+| render scale | 64 % | 79 % |
+| script ms | not known | 17-20 |
+
+The lighter monsters mostly bought resolution. Frame time follows the script (correlation 0.99), not the GPU (0.67), and
+17-20 ms of script can't fit into 13.3 ms. Fewer triangles would not help further.
+
+Where the script time went (CPU profile of a crowded fight, draw calls stubbed out):
+
+- **The whole depth was in every frame.** Depth 7 holds about 360 foes, 15,000 of the scene's 16,000 objects, most of
+  them bones. three.js updated every matrix, and every foe's animation ran, however far away. `js/parkfoes.js` now parks
+  foes that are outside the picture (with 9 m to spare for shadows) or in the dark: no matrices, no picture, no shadow
+  passes, animation paused. `visible` is restored right after the render, so game code sees no difference, and a foe that
+  comes back catches up on its animation first. `?park=off` shows the previous state.
+- **Afterimages encoded textures.** three.js' `clone()` copies `userData` through JSON, and a flashed or ghosted mesh keeps
+  its material there (`userData.mat`). Every new afterimage of a gliding wraith turned all textures of the body into PNGs
+  in the middle of the fight. `cloneBody` in `js/glide.js` hides `userData` during the copy. Rule: never clone a foe with
+  its `userData` in place.
+- **The stage size was asked for several times a frame**, which made the browser lay out the page each time.
+  `stageRect()` in `js/view.js` remembers it until the window changes.
+- **Corpses kept animating** after the fall was over.
+
+In the profile a frame of that fight went from 26 to 21 ms of script (slow test machine, so read the share, not the
+milliseconds). `tools/regress/parkfoes.mjs` checks that the picture is identical pixel for pixel with and without parking.
+What it brings on real hardware has to come from the next fight logs.

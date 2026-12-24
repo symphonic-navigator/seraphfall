@@ -267,7 +267,8 @@ export function updateRig(e, dt) {
     else if (r.spd > 0.25) play(r, 'walk', FADE, THREE.MathUtils.clamp(r.spd / r.cfg.walkSpeed, 0.45, r.cfg.maxRate ?? 1.7));
     else play(r, 'idle', 0.25);
   }
-  r.mixer.update(dt);
+  if (m.group._parked) { r.owed = (r.owed || 0) + dt; return; } // nobody sees it (parkfoes.js): catch up later
+  r.mixer.update(dt + (r.owed || 0)); r.owed = 0;
 }
 
 // ---------------------------------------------------------------- corpses
@@ -292,7 +293,7 @@ export function updateCorpses(dt) {
     const c = corpses[i];
     c.t += dt;
     if (!c.g.parent) { corpses.splice(i, 1); continue; } // level was torn down
-    c.r.mixer.update(dt);
+    if (!c.still) { c.r.mixer.update(dt); c.still = c.r.actions.death.paused; } // the fall is over: the body lies still
     if (c.t > CORPSE.lie) c.g.position.y = -Math.min(1, (c.t - CORPSE.lie) / CORPSE.sink) * 0.7;
     if (c.t > CORPSE.lie + CORPSE.sink) { c.g.parent.remove(c.g); retire(c.g); corpses.splice(i, 1); }
   }

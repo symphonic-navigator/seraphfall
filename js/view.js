@@ -32,8 +32,26 @@ UI_PREFS.scale = +clampUi(UI_PREFS.scale).toFixed(2);
 applyUiScale();
 
 // the stage size in CSS pixels (the body box); falls back to the window before the body exists
-export const stageW = () => document.body?.clientWidth || innerWidth;
-export const stageH = () => document.body?.clientHeight || innerHeight;
+// Asking the browser makes it lay out the page on the spot, several times a frame after the HUD has changed. The box only
+// changes with the window, so it is measured then and remembered.
+let box = null;
+const forget = () => { box = null; };
+if (typeof window !== 'undefined') {
+  addEventListener('resize', forget, true); // this module loads first: before anyone else hears of the new size
+  document.addEventListener('fullscreenchange', forget, true);
+  const watch = () => new ResizeObserver(forget).observe(document.body);
+  if (document.body) watch(); else addEventListener('DOMContentLoaded', watch);
+}
+/** The stage in the window, in CSS pixels: { left, top, width, height, w, h } (w, h = whole pixels). */
+export function stageRect() {
+  if (box) return box;
+  const b = document.body; if (!b) return { left: 0, top: 0, width: innerWidth, height: innerHeight, w: innerWidth, h: innerHeight };
+  const r = b.getBoundingClientRect(), v = { left: r.left, top: r.top, width: r.width, height: r.height, w: b.clientWidth || innerWidth, h: b.clientHeight || innerHeight };
+  if (r.width > 0) box = v;
+  return v;
+}
+export const stageW = () => stageRect().w;
+export const stageH = () => stageRect().h;
 
 // debug / test hook
 if (typeof window !== 'undefined') window.__view = { VIEW, UI_PREFS, setUiScale, stageW, stageH };
