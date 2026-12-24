@@ -99,6 +99,27 @@ Reachability (`tools/curve/gemset9.py`): tier IV can only be fused once depth 7 
 there with it. A player who makes 80 % of the calls right (a perfect one) has tier IV in 5 (7) of nine sockets halfway
 through depth 7 and in 7 (8) on arrival at depth 8. Gems, not dust, are the limit. Unique bosses skip these values.
 
+### Update 2026-12-24: a limit for the hardest single blow of an elite
+
+Fight #1166 (depth 5, Glass Cannon): an Uber Elite took a full-life hero (197) down with one follow-up for 204. The
+bonuses multiply: Pit Fiend 84 x elite 1.2 x mighty 1.4 x Uber 1.1 = 155, x follow-up 0.8 x ed 1.68 x Glass Cannon 1.5 =
+313 before armor. The follow-up warns for 0.5 s; walking out of it takes about 0.3 s, so in practice only the roll helps.
+
+`DEPTH_TUNE` gets `blow` on Normal depths 5-8 (90 / 99 / 95 / 105): the highest own hit of an elite, before `ed` and the
+share of the single attack. A strike then costs a hero in the depth's normal gear about half the life at most, and even
+an opening charge (x1.3) under Glass Cannon is survived from full life. The same follow-up now deals 118.
+
+- A flat limit in damage, not in per cent of the hero's life: weak gear is still punished.
+- It is applied before `ed`, so raising `ed` in the F7 panel still makes every elite hit harder.
+- Lighter elites (a mighty warrior: 72), trash and all life values are untouched. An Uber brute's slam is now a little
+  below a normal brute's of the same depth; it attacks far more often.
+- Depths 2-4 are tuned by hand and keep their feel. They only get a ceiling (`top`: 138 / 187 / 257 before armor, omens
+  included), about 90 % of the life a hero arrives with. Before, a mighty brute Uber Elite could kill from full life with
+  its slam or charge under Glass Cannon on depths 3-4, and on depth 2 even without it (133 %). Without Glass Cannon nothing
+  changes on depths 3-4. Depth 1 needs no ceiling (86 % at worst). It also holds when `ed` is raised in the F7 panel.
+- Nightmare and Judgement have no limit yet.
+- Test: `tools/regress/elite-blow.mjs`.
+
 ## Consequences
 
 - Ironhide keeps its +50 %.
