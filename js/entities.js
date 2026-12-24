@@ -4,7 +4,7 @@ import { G } from './state.js';
 import {
   rand, randi, pick, clamp, ENEMIES, SKINS, SKIN_TUNE, rollEnemyType, enemyHpMul, enemyDmgMul, PLAYER, PATHS, GEMS,
   GEM_SPEC, gemSpec, JEWEL, JEWEL_SLOTS, jewelSockKind, makeWeapon, makeArmor, makeJewel, rollLoot, scaleFor, ITEM_COLOR, biomeFor, foeBiomeFor, MAX_LEVEL, RUN, lootLevel, gemPower, gemParts,
-  WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, archonLastWords, archonLastWordsVoice, ARCHON_FADE, relicLevel, DIFFICULTIES, TRAP, bowSlot, isPassive, isRanged, threat, bagAdd, gearCount, SCALING,
+  WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, archonNormal, archonLastWords, archonLastWordsVoice, ARCHON_FADE, relicLevel, DIFFICULTIES, TRAP, bowSlot, isPassive, isRanged, threat, bagAdd, gearCount, SCALING,
 } from './data.js';
 import { moveCircle, walkable, passable, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, tileAt, W, H, T } from './dungeon.js';
 import { LAVA } from './lava.js';
@@ -1940,7 +1940,7 @@ export function updateDoors(dt) {
 //   sanctum gone dark but for a few pools of light, lunges, vanishes into the dark, and the halo's fingers
 //   lie on the floor as grasping hands. In death the mask reforms and it says: "Thank you."
 export const BOSS = {
-  hp: 3900,            // form 1 life on Normal (times the tier's bossHp); was 2600 before the threat shift
+  hp: 3900,            // form 1 life (times the tier's bossHp, on Normal also ARCHON_NORMAL); was 2600 before the threat shift
   dmg: 1.18,           // all Archon damage; follows depth 8's foes (enemyDmgMul at threat 10 vs 8)
   unboundHp: 0.6,      // form 2 life as a fraction of form 1
   transform: 4.2,      // seconds of the Seraphfall
@@ -1948,11 +1948,11 @@ export const BOSS = {
   hands: 8, handRoot: 0.9, handCd: 4,          // grasping hands (form 2)
   pools: 4, poolR: 3.0,                        // pools of light in the dark (form 2)
 };
-const bd = (x) => x * BOSS.dmg * RUN.diff.dmg * (G.boss?.thorough ? THOROUGH.bossDmg : 1);
+const bd = (x) => x * BOSS.dmg * archonNormal(RUN.tier, 'dmg') * RUN.diff.dmg * (G.boss?.thorough ? THOROUGH.bossDmg : 1);
 
 export function spawnBoss(room) {
   const model = makeArchonModel();
-  const hp = Math.round(BOSS.hp * RUN.diff.bossHp);
+  const hp = Math.round(BOSS.hp * archonNormal(RUN.tier, 'hp') * RUN.diff.bossHp);
   const b = {
     isBoss: true, name: 'The Fallen Archon', type: 'boss', def: { resPhys: 0, myth: 1 },
     pos: new THREE.Vector3(room.cx - 0.5, 0, room.cy - 0.5), r: 1.0, hp, maxHp: hp, form: 1,

@@ -331,7 +331,8 @@ makes 80 % of the keep / fuse calls right gives the gem tiers per depth, which t
 use on Normal. Life multipliers were fitted with Balancing Lab bot fights; `DEPTH_TUNE` ships them about 5 % harder,
 `DEPTH_CURVE` keeps the raw fit (trial panel: *Curve proposal*). Chris retunes each depth after playing it: since
 `docs/adr/0093` elites on depths 4-8 live clearly shorter and foes hit harder. From depth 5 on trash dies slightly faster
-per depth while elites and Uber Elites take about as long; depths 7-8 expect tier IV gems in every socket.
+per depth while elites and Uber Elites take about as long; depths 7-8 expect tier IV gems in every socket. The Archon has
+its own Normal-only factors (`ARCHON_NORMAL` in `js/data.js`).
 
 ## Debugging
 

@@ -9,7 +9,7 @@ import { sfx } from './audio.js';
 import { DEV } from './dev.js';
 import { LAVA } from './lava.js';
 import {
-  SHRINES, PATHS, HEROES, PLAYER, TRAP, LEVEL_CHOICES, LEVELUP, XP_TABLE, MAX_CHAR_LEVEL, THOROUGH, GEMS, GEM_TIERS, GEM_NUMERALS,
+  SHRINES, PATHS, HEROES, PLAYER, TRAP, LEVEL_CHOICES, LEVELUP, XP_TABLE, MAX_CHAR_LEVEL, THOROUGH, archonNormal, GEMS, GEM_TIERS, GEM_NUMERALS,
   LEGENDARY, WEAPONS, SLOT_KINDS, TOWN, DIFFICULTIES, LUCK, BIOMES, SKINS, SKIN_TUNE, ENEMIES, THREAT_SHIFT, MAX_LEVEL, dropTierFor,
   dustValue, unlockedTier, RUN, GEM_SPEC, JEWEL,
 } from './data.js';
@@ -258,7 +258,7 @@ const CHAPTERS = [
     const un = unlockedTier();
     return `<p>Slaying the Archon unlocks the next tier; you can ascend with the same hero from the victory screen. Pick the tier on the hero screen.</p>
       ${table(DIFFICULTIES.map((d, i) => row(`<span style="color:${d.css}">${d.name}</span>${i > un ? ' <small>(locked)</small>' : ''}${run() && RUN.tier === i ? youTag(true, 'now') : ''}`,
-        `${esc(d.blurb)}<br><small>Foes ${d.hp}x life, ${d.dmg}x damage, ${d.speed}x speed, ${d.count}x numbers · Archon ${d.bossHp}x life${d.il ? ` · items +${Math.round(d.il * MAX_LEVEL)} levels` : ''}${d.seraphic ? ` · Seraphic drops ${pct(d.seraphic)}` : ''}</small>`)))}
+        `${esc(d.blurb)}<br><small>Foes ${d.hp}x life, ${d.dmg}x damage, ${d.speed}x speed, ${d.count}x numbers · Archon ${+(d.bossHp * archonNormal(i, 'hp') / archonNormal(0, 'hp')).toFixed(1)}x life${d.il ? ` · items +${Math.round(d.il * MAX_LEVEL)} levels` : ''}${d.seraphic ? ` · Seraphic drops ${pct(d.seraphic)}` : ''}</small>`)))}
       <p>A thorough win on ${DIFFICULTIES[DIFFICULTIES.length - 1].name} ends in the Apotheosis.</p>`;
   } },
 ];

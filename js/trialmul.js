@@ -14,7 +14,7 @@
 //   2026-12-24: one follow-up for more than a full life). Factors on their damage only (ADR 0093):
 //   br  all brutes    bm  mighty ones (x1.4 becomes x1.2)    bu  Uber Elites (their x1.1, on depth 2 also ud, is taken back)
 //   bc  the opening charge (x1.3 becomes x1)
-//   bh  life of brutes, normal and named ones (not Uber Elites)
+//   bh / sh  life of brutes / shades, normal and named ones (not Uber Elites)
 //   wc  a warrior Uber Elite's combo: its Strike and Follow-up (fight #1200: 282 damage in 2.5 s; Chris: 7 % off, no more)
 //   Aim: without an omen no blow takes much more than half the life of a hero in the depth's normal gear.
 export const DEPTH_TUNE = {
@@ -25,8 +25,8 @@ export const DEPTH_TUNE = {
     4: { nd: 1.63, nh: 1.76, ed: 1.42, eh: 1.95, ud: 1.00, uh: 1.09, pk: 1.30, bm: 0.86, bu: 0.91, bc: 0.77 }, // 2026-12-23: Chris' live values from his run (less life, more damage), ADR 0093
     5: { nd: 1.96, nh: 2.44, ed: 1.68, eh: 2.56, ud: 1.00, uh: 0.98, pk: 1.35, br: 0.70, bm: 0.86, bu: 0.91, bc: 0.77, wc: 0.93 }, // 2026-12-23: Chris' live values from his run (fights #1048-#1057); uh 1.04 -> 0.98 after his run of 2026-12-24, depth 5 approved, ADR 0093
     6: { nd: 1.84, nh: 2.40, ed: 1.58, eh: 2.94, ud: 1.00, uh: 1.08, pk: 1.40, br: 0.70, bm: 0.86, bu: 0.91, bc: 0.77 }, // 2026-12-23: from depth 5, for tier III gems in every socket, ADR 0093
-    7: { nd: 2.00, nh: 3.00, ed: 1.72, eh: 3.25, ud: 1.00, uh: 0.96, pk: 1.45, br: 0.60, bm: 0.86, bu: 0.91, bc: 0.77, bh: 0.85 }, // 2026-12-23: from depth 5, for tier IV gems in every socket, ADR 0093
-    8: { nd: 1.92, nh: 3.45, ed: 1.65, eh: 3.40, ud: 1.00, uh: 0.96, pk: 1.50, br: 0.60, bm: 0.86, bu: 0.91, bc: 0.77 }, // 2026-12-23: from depth 5, for tier IV gems in every socket, ADR 0093
+    7: { nd: 2.40, nh: 2.45, ed: 1.90, eh: 2.90, ud: 0.91, uh: 1.08, pk: 1.45, br: 0.60, bm: 0.86, bu: 0.91, bc: 0.77, bh: 0.85, sh: 0.75 }, // 2026-12-24: after Chris' run ("sehr zäh", but too easy), ADR 0093
+    8: { nd: 2.25, nh: 2.70, ed: 1.85, eh: 3.40, ud: 0.89, uh: 0.86, pk: 1.50, br: 0.60, bm: 0.83, bu: 0.91, bc: 0.77, bh: 0.85, sh: 0.75 }, // 2026-12-24: after Chris' run (no omens: a bit slow, a touch too easy), ADR 0093
   },
 };
 export const shipFor = (tier, depth) => ({ nd: 1, nh: 1, ed: 1, eh: 1, ud: 1, uh: 1, pk: 1, ...(DEPTH_TUNE[tier]?.[depth] || {}) });
@@ -97,7 +97,7 @@ function typeMul(e, what) {
 export function trialHpMul(e) {
   const m = cur();
   if (!m || !e || e.isBoss || e.unique || e.prop || e.master) return 1;
-  const big = e.type === 'brute' && !trialUber(e) ? TM.ship?.bh ?? 1 : 1; // from the shipped row, like the brutes' damage
+  const big = trialUber(e) ? 1 : (e.type === 'brute' ? TM.ship?.bh : e.type === 'shade' ? TM.ship?.sh : 1) ?? 1; // from the shipped row, like the brutes' damage
   return (trialElite(e) ? (m.eh ?? 1) * (trialUber(e) ? m.uh ?? 1 : 1) : m.nh ?? 1) * big;
 }
 // bring a foe's life to the multiplier in force (on spawn, and again when the multipliers change mid-depth):

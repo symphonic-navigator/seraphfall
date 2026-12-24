@@ -1,6 +1,6 @@
 # ADR 0093: Depths 4-8: less foe life, a little more damage
 
-- Status: live since 2026-12-23, depth 5 approved by Chris 2026-12-24, depths 6-8 not played yet
+- Status: live since 2026-12-23, depth 5 approved by Chris 2026-12-24, depth 6 played and liked, depths 7-8 retuned after his run and not replayed yet
 - Date: 2026-12-23
 - Changes: ADR 0067 (the shipped values of depths 4-8)
 
@@ -157,6 +157,26 @@ resistance, so Stoneskin's +40 brought them to 55 % and nearly doubled the fight
 
 Expected from his fights with Ironhide at +30 %: about 30 s for a named brute with Stoneskin, 23 s without the omen.
 
+## Depths 7 and 8 after Chris' whole run (2026-12-24)
+
+Depth 7 felt "very tough" and still "too easy", depth 8 (old values, no omens) "a bit slow" and "a touch" too easy. His
+log agrees: 1.96 s of combat per kill on depth 7 (Ironhide on) and 1.64 s on depth 8, against 1.15 s on depth 6 and a
+planned 1.1 s; no death on either, lowest life 37 % and 17 %.
+
+| | nd | nh | ed | eh | ud | uh | bm | new |
+|---|---|---|---|---|---|---|---|---|
+| Depth 7 | 2.00 to 2.40 | 3.00 to 2.45 | 1.72 to 1.90 | 3.25 to 2.90 | 1.00 to 0.91 | 0.96 to 1.08 | 0.86 | `sh` 0.75 |
+| Depth 8 | 1.92 to 2.25 | 3.45 to 2.70 | 1.65 to 1.85 | 3.40 | 1.00 to 0.89 | 0.96 to 0.86 | 0.86 to 0.83 | `bh` 0.85, `sh` 0.75 |
+
+- `sh`: life of normal and named shades. They resist 60 % of physical damage by nature and were the slowest foes to kill.
+- `ud` offsets `ed`, so Uber Elites' blows stay where they were. Depth 7's `uh` offsets `eh`; depth 8's Uber Elites lose 10 % life.
+- Depth 8 gets less extra damage than first proposed (+17 % instead of +28 %): omens are coming to depth 8 (ADR 0114).
+
+**The Archon on Normal** has 80 % more life and deals 25 % more damage (`ARCHON_NORMAL` in `js/data.js`). Both forms fell in
+29 s without bringing Chris below 70 % life, and its hardest hit cost less than a normal Oracle's bolt. The bot with his
+gear needed 29 s before and 45-47 s now, and won all 32 fights. Nightmare and Judgement keep their numbers, so their
+Archon is now 1.3x and 2.5x Normal's life instead of 2.4x and 4.5x; the compendium shows that.
+
 ## Consequences
 
 - Ironhide gives foes +30 % life instead of +50 % on every depth (Chris, 2026-12-24); its loot bonus stays. Depths 4 and 7
@@ -164,4 +184,3 @@ Expected from his fights with Ironhide at +30 %: about 30 s for a named brute wi
   1.12 s at +50 %, 0.97 s at +30 %; depth 6 was 0.77-0.87 s. The life values of depth 7 stay.
 - Normal depth 8 is the anchor of the scaling test (ADR 0092), so its Nightmare values follow. The test still wears the
   stronger set, so Normal 8 plays a little easier there than in a run.
-- Depths 6-8 are derived, not played yet. No recent real run reaches them, so the corrected hero is a guess there.
