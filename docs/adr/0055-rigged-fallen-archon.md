@@ -38,3 +38,6 @@ concept (`archon-concept/phase3-seraphfall.png`).
   chest positions in `makeRiggedArchon()`).
 - The death clip of the crawler is unused for now (the death swaps back to the robed body); it is there for the
   clip contract.
+## Amendment (2026-12-24): late models
+
+The Archon is built when depth 8 loads. If its bodies or wings/mask were still loading then (a fast descent, a resumed save), the procedural stand-in stayed for the whole fight. Now `updateBoss` swaps in the rigged model as soon as `archonRigReady()` is true, as long as the fight hasn't begun, and resuming a save waits for the wings and mask too.
