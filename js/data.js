@@ -220,7 +220,7 @@ export const MAX_CHAR_LEVEL = 8;
 // from `relicDepth` of the next tier. On Judgement, a thorough win ends in the Apotheosis.
 export const THOROUGH = { bossHp: 1.25, bossDmg: 1.15, relicDepth: 2 };
 // The Archon on Normal, on top of BOSS (entities.js); the harder tiers keep their own life and damage (ADR 0093)
-export const ARCHON_NORMAL = { hp: 1.8, dmg: 1.25 };
+export const ARCHON_NORMAL = { hp: 1.8, dmg: 2.25 };
 export const archonNormal = (tier, k) => (tier === 0 ? ARCHON_NORMAL[k] : 1);
 // The Archon's last whisper after a thorough win (Chris, 2026-12-20). Only heroes who left no named elite
 // alive hear it. On Normal and Nightmare it follows the "Thank you"; on Judgement it replaces it and the

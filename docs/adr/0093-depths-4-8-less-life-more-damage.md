@@ -1,6 +1,6 @@
 # ADR 0093: Depths 4-8: less foe life, a little more damage
 
-- Status: live since 2026-12-23, depth 5 approved by Chris 2026-12-24, depth 6 played and liked, depths 7-8 retuned after his run and not replayed yet
+- Status: live since 2026-12-23, depths 5, 7 and 8 approved by Chris 2026-12-24, depth 6 played and liked; the Archon's last damage raise not replayed yet
 - Date: 2026-12-23
 - Changes: ADR 0067 (the shipped values of depths 4-8)
 
@@ -175,10 +175,17 @@ planned 1.1 s; no death on either, lowest life 37 % and 17 %.
   fine by then (1.19 and 1.26 s per kill), other named elites fell in 5-8 s, but named brutes with Stoneskin (5069-5135
   life, 35 % resistance) still held for 19-31 s. Expected now: about 14 s when focused.
 
-**The Archon on Normal** has 80 % more life and deals 25 % more damage (`ARCHON_NORMAL` in `js/data.js`). Both forms fell in
+**The Archon on Normal** has 80 % more life and deals 2.25x damage (`ARCHON_NORMAL` in `js/data.js`). Both forms fell in
 29 s without bringing Chris below 70 % life, and its hardest hit cost less than a normal Oracle's bolt. The bot with his
-gear needed 29 s before and 45-47 s now, and won all 32 fights. Nightmare and Judgement keep their numbers, so their
-Archon is now 1.3x and 2.5x Normal's life instead of 2.4x and 4.5x; the compendium shows that.
+gear needed 29 s before and 45-47 s now.
+The damage started at 1.25x: Chris then took 43 s and never fell below 77 % life, so he chose 80 % more. At 2.25x the weak
+bot wins 16 of 16 fights and falls to 35 % life on average; at 2.5x it wins 12 of 16. Nightmare and Judgement keep their numbers, so their
+Archon is now 1.3x and 2.5x Normal's life instead of 2.4x and 4.5x; the compendium shows that. Their damage factors (1.6x and 2.3x) now lie below and level with Normal's 2.25x: raise them when
+those tiers are tuned.
+
+**Approval (2026-12-24):** Chris approved depths 7 and 8 after a second run with the hero he had at the end of depth 6. Depth 7:
+1.19 s per kill with Ironhide, Lights Out and Arcane Tide, one death. Depth 8: 1.11 s with Lights Out, Wrath from Above and,
+from the key, Bloodthirst, one death; he wore 222 life, 48 armor and tier IV gems in nearly every socket.
 
 ## Consequences
 
