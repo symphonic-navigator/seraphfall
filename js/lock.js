@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { G } from './state.js';
 import { In, CAM_YAW } from './input.js';
-import { lineClear } from './dungeon.js';
+import { lineClear, gateBetween } from './dungeon.js';
 import { sfx } from './audio.js';
 
 export const LOCK = {
@@ -25,7 +25,7 @@ let marker = null, flickArmed = true;
 
 const valid = (e, p, maxD) => e && !e.dead && e.active && G.enemies.includes(e)
   && Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) <= maxD;
-const seen = (e, p) => lineClear(p.pos.x, p.pos.z, e.pos.x, e.pos.z) || Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < 1.5;
+const seen = (e, p) => lineClear(p.pos.x, p.pos.z, e.pos.x, e.pos.z) || (Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < 1.5 && !gateBetween(p.pos.x, p.pos.z, e.pos.x, e.pos.z));
 
 // Mark an enemy as the last one the player hit (called from damageEnemy).
 export function noteHit(e) {
