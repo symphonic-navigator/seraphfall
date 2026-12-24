@@ -8,7 +8,7 @@
 //   - Refining:   the first legendary gem at Seraphic (IV), Halcyonic (V) and Empyrean (VI), the three tiers past
 //                 the altar's grant
 //   - Victories:  slaying the Archon with each path on each tier (depth 8, 16 and 24)
-//   - Apotheosis: the secret ending on the last tier (ADR 0105)
+//   - Apotheosis: the secret ending on the last tier (ADR 0106)
 //   - Hardcore (ADR 0086): the depths, victories and Apotheosis again, earned only by a Hardcore run (one life).
 //                 A Hardcore run earns the plain ones as well.
 //

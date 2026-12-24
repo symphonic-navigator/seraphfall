@@ -1277,7 +1277,7 @@ window.__dbg = {
   win: () => showWin(),
   // mark every named elite of the run as slain (opens the top level, makes the Archon fight the thorough one)
   thorough: () => { G.run.eliteTotal = Math.max(1, G.run.eliteTotal || 0); G.run.elites = G.run.eliteTotal; gainXp(0); },
-  // mark every Unique boss the run has met on this difficulty as slain (with thorough(): the secret ending, ADR 0105)
+  // mark every Unique boss the run has met on this difficulty as slain (with thorough(): the secret ending, ADR 0106)
   oldOnes: () => { const u = G.run.uniques; for (const L in u?.seen || {}) if (u.seen[L][RUN.tier]) u.dead[`${RUN.tier}:${L}`] = u.seen[L][RUN.tier]; },
   elite: () => makeElite(G.player.pos.x + 2, G.player.pos.z, null, G.level),
   // an awake enemy at an offset from the player (target lock tests)

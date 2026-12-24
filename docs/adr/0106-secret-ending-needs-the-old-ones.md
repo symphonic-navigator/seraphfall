@@ -1,4 +1,4 @@
-# ADR 0105: The secret ending needs the old ones too
+# ADR 0106: The secret ending needs the old ones too
 
 - Status: accepted
 - Date: 2026-12-24

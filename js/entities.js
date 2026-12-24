@@ -203,7 +203,7 @@ export function oldOnes() {
   const u = G.run?.uniques, met = Object.keys(u?.seen || {}).filter((L) => u.seen[L]?.[RUN.tier]);
   return { met: met.length, slain: met.filter((L) => u.dead?.[`${RUN.tier}:${L}`]).length };
 }
-// The secret ending (the Archon's last words, on Judgement the Apotheosis) asks for every named elite and every old one (ADR 0105)
+// The secret ending (the Archon's last words, on Judgement the Apotheosis) asks for every named elite and every old one (ADR 0106)
 export const earnedSecretEnding = () => { const o = oldOnes(); return isThorough() && o.slain >= o.met; };
 export function gainXp(n) {
   const p = G.player;

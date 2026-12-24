@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Smoke test: the secret ending (ADR 0105) asks for every named elite and every Unique boss ("old one") the run has met
+// Smoke test: the secret ending (ADR 0106) asks for every named elite and every Unique boss ("old one") the run has met
 // on this difficulty. Checks the rule itself, that a kill survives a reload, and the Archon's real death on Normal
 // and Judgement with an old one left alive, with all slain, and in a run from before the bosses existed.
 //   node tools/regress/secret-ending.mjs [shot_dir] [part]   (1 rule and reload, 2 Normal, 3 Judgement, 4 a run from before the bosses; default all, run them side by side to save time; serves the repo itself; needs playwright; ROOT=dir serves another copy)
