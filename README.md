@@ -365,6 +365,11 @@ they are balanced. Dev mode reaches them all:
 
 Gems the Tithe-Taker holds are marked in the inventory until they are won back. `node tools/curve/uniques.mjs` simulates all twelve, `node tools/regress/uniques.mjs` tests them.
 
+**Boss test** (dev mode, top of the Depth Trials setup, `js/bosstest.js`): fight one Unique with one hero, as often as it
+takes. The hero kept at the end of the depth before is picked if there is one (run log), else the reference set. The boss is
+alone on its depth, no omens, the hero starts in front of its chamber; the fight ends when one of them falls and goes to
+`trials` with `boss` and `slain` / `died`. The run in the slot is not touched. `node tools/regress/boss-test.mjs` tests it.
+
 **Life graph** ([ADR 0063](docs/adr/0063-life-graph.md)): `F8` in dev mode (or the debug menu row) shows a small
 chart in the bottom-right corner with the hero's life over the last 15 s to 5 min (click the window label to
 cycle): falling stretches red, rising stretches green, the lowest point dotted with a dashed line. Below it: now,

@@ -630,12 +630,14 @@ function loadLevel(L, seed = newSeed(), opts = {}) {
   p.dodgeT = 0; p.atkT = 0; p.kbx = p.kbz = 0; p.iframes = 1.0;
   camTarget.copy(p.pos);
   if (b.id === 'heaven') st.cleanseT = 99;
-  seedRandom(seed + 2); spawnEnemiesForLevel();
-  seedRandom(seed + 3); spawnPatrols();
-  seedRandom(seed + 4); populateModifiers();
+  if (!G.trial?.boss) { // the boss test (bosstest.js): nobody but the boss
+    seedRandom(seed + 2); spawnEnemiesForLevel();
+    seedRandom(seed + 3); spawnPatrols();
+    seedRandom(seed + 4); populateModifiers();
+  }
   G.hunt = null;
   seedRandom(seed + 5);
-  if (map.isBoss) spawnBoss(map.rooms[map.stairs]);
+  if (map.isBoss && !G.trial?.boss) spawnBoss(map.rooms[map.stairs]);
   unseedRandom();
   // waypoint pillars (ADR 0084): placed from the seeded level and its named elites, no randomness of their own
   placeWaypoints(map, G.enemies); buildWaypoints(map, G.levelGroup, built.decor, b);

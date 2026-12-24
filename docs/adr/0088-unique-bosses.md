@@ -315,3 +315,15 @@ gems, close to the reference set; a better crossbow against the Abbot):
 - Nightmare and Judgement keep their factors. Novice bot, 12 fights each: Bellfounder 9 and 9, Tallow Abbot 10 and 6,
   Tithe-Taker 11 and 10 won, 42 to 49 s. Harder than Normal, still winnable; nobody has played them yet.
 - The same bot wins only 1 to 5 of 12 against the depth 2 bosses there. That is worth a look when Nightmare is played.
+
+### Boss test for depths 6 and 8 (2026-12-24)
+
+Chris tests these six in a second pass, with the hero the run log keeps at the end of depth 5 and depth 7 (ADR 0101), not
+in the run that tunes depths 5 to 8. Depth Trials could load that hero but had no bosses, the F7 panel had bosses but only
+inside the run, so the trials' setup got a boss test (`js/bosstest.js`): real chamber, nobody else, no omens.
+
+- The kept hero is as they arrive on the depth, the boss stands half way down: slightly behind the reference set.
+- No numbers changed. Since the level curve (ADR 0098) the reference sets are level 3 and 4 instead of 5. Bot, 12 fights each,
+  average / novice wins: Sister Concord 12/6, Warden Halter 12/9, Ashen Pilgrim 12/8, Recording Angel 12/11,
+  Lullaby Nurse 12/8, Last Herald 12/12, all 45 to 56 s. The Herald looks tame, Concord and the Nurse hard.
+- Chris' rule (2026-12-24): without an omen no blow far above half the life of a hero in the depth's normal gear.

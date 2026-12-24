@@ -117,7 +117,7 @@ export function uniqueOfDepth(L, tier = RUN.tier) {
 // before the level is generated, because the boss's chamber is carved with it (branches.js) and nobody else lives there.
 // `kept`: the depth comes back as it was built (a save, a visit), so nothing is drawn for it: a boss drawn there would
 // count as met without ever standing anywhere.
-export const uniqueToBuild = (build, L, kept = false) => (build.uq ? (UNIQUES[build.uq] ? build.uq : null) : !kept && uniqueDrawOn(L) && !G.trial && !G.lab ? uniqueOfDepth(L) : null);
+export const uniqueToBuild = (build, L, kept = false) => (G.trial?.boss ? (UNIQUES[G.trial.boss]?.depth === L ? G.trial.boss : null) : build.uq ? (UNIQUES[build.uq] ? build.uq : null) : !kept && uniqueDrawOn(L) && !G.trial && !G.lab ? uniqueOfDepth(L) : null);
 const deadKey = (L = G.level) => `${RUN.tier}:${L}`;
 // after the depth's own foes: puts the boss into its chamber, unless this run has slain it here already
 export function placeBuiltUnique() {
