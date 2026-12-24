@@ -312,7 +312,14 @@ body.bigmap-open #wayp{bottom:142px}
 .critshard{position:absolute;left:0;top:0;font:900 24px sans-serif;text-shadow:0 0 8px #ffb020,0 0 2px #000;pointer-events:none}
 body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8;box-shadow:inset 0 0 120px #ff000088;animation:hurt .4s ease-out forwards}
 @keyframes hurt{to{opacity:0}}
-#hud.lowhp::before{content:'';position:fixed;inset:0;box-shadow:inset 0 0 160px #c0000066;animation:pulse 1s ease-in-out infinite}
+/* life below 25 % (RING.edgeHp, ADR 0104): the screen edges pulse in a deep crimson. Edges only, so the red ground
+   warnings in the playfield stay readable; the outer element fades it in and out, the inner one pulses */
+#lowLife{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .3s}
+#hud.lowhp #lowLife{opacity:1}
+#lowLife::before{content:'';position:absolute;inset:0;opacity:.2;box-shadow:inset 0 0 26cqh #b00018c0,inset 0 0 9cqh #d8001ce0}
+#hud.lowhp #lowLife::before{animation:lowLife .9s ease-in-out infinite}
+@keyframes lowLife{0%,100%{opacity:.2}45%{opacity:1}}
+@media (prefers-reduced-motion:reduce){#lowLife::before{opacity:.7}}
 #banner{position:fixed;left:0;right:0;top:28%;text-align:center;z-index:12;pointer-events:none;opacity:0}
 #banner.show{animation:banner 3.4s ease-out forwards}
 #banner h2{font-size:clamp(34px,6cqw,64px);color:var(--gold2);text-shadow:0 0 24px #f2c04866,0 4px 12px #000}
@@ -368,6 +375,7 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 @media(max-width:700px){.sk{width:52px;height:52px}#skills{gap:6px}#invHint{display:none}#lvl{top:auto;bottom:84px;font-size:13px}#mods{top:auto;bottom:108px}}
 </style>
 <div id="hud">
+  <div id="lowLife"></div>
   <svg id="ring" viewBox="0 0 120 120" aria-hidden="true">
     <path class="tr" id="trBag"/><path class="tr trHp" id="trHp"/><path class="tr" id="trXp"/><path class="tr" id="trMp"/>
     <path class="fl" id="ringBag" pathLength="1"/><path class="fl" id="ringHpL" pathLength="1"/><path class="fl" id="ringHp" pathLength="1"/><path class="fl" id="ringXp" pathLength="1"/><path class="fl" id="ringMp" pathLength="1"/>
