@@ -80,7 +80,7 @@ try {
       for (const it of [...G.player.bag]) if (it.kind === 'gem' || inv.isBagUpgrade(it)) G.player.bag.splice(G.player.bag.indexOf(it), 1);
       G.player.bag.push(data.makeWeapon(off, 1), data.makeWeapon(off, 2));
       window.__want = inv.errandItems();
-      return { dust0: G.run.dust, n: window.__want.length };
+      return { dust0: G.run.dust, n: window.__want.length, worth: window.__want.reduce((s, it) => s + data.dustValue(it), 0) };
     });
     await page.keyboard.press('KeyI'); await page.waitForTimeout(700);
     const paused = await page.evaluate(() => { const e = document.getElementById('invPaused'); return !!e && e.style.display !== 'none'; });
@@ -98,8 +98,8 @@ try {
     await page.evaluate(() => window.__dbg.petHurry(0.5));
     // SwiftShader runs game time far slower than the clock: wait on the game, not on the clock
     await page.waitForFunction(() => window.__dbg.pet().state !== 'away', null, { timeout: 40000 }).catch(() => {});
-    const back = await page.evaluate(() => { const p = window.__G.player; return { pet: window.__dbg.pet(), dust: window.__G.run.dust, stashed: window.__want.every((it) => p.stash.includes(it) && !p.bag.includes(it)) }; });
-    check(er.n >= 2 && back.pet.state !== 'away' && back.pet.visible && back.stashed && back.dust === er.dust0, `${real}: back from town, ${er.n} items wait in the town stash, no dust (stashed ${back.stashed}, dust +${back.dust - er.dust0})`);
+    const back = await page.evaluate(() => { const p = window.__G.player; return { pet: window.__dbg.pet(), dust: window.__G.run.dust, gone: window.__want.every((it) => !p.bag.includes(it)) }; });
+    check(er.n >= 2 && back.pet.state !== 'away' && back.pet.visible && back.gone && er.worth > 0 && back.dust === er.dust0 + er.worth, `${real}: back from town, ${er.n} items sacrificed (gone ${back.gone}, dust +${back.dust - er.dust0} of ${er.worth})`);
     // a fight: an awake foe next to the hero makes the pet step aside and fade
     await page.evaluate(() => { const G = window.__G, e = G.enemies[0]; if (e) { e.active = true; e.pos.x = G.player.pos.x + 3; e.pos.z = G.player.pos.z; e.frozenT = 99; } });
     await page.waitForFunction(() => { const s = window.__dbg.pet(); return s.state === 'shy' && s.alpha < 0.5; }, null, { timeout: 40000 }).catch(() => {});

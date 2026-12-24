@@ -25,7 +25,7 @@ animal should do small, endearing idle things. Models, rigging and animation wer
   away from the foes' centre (the owl flies higher) and fades to `shy.opacity` (0.3). `shy.calm` (1.5 s) after the
   last foe it fades back in and fetches again. Each pet clones its materials (also the shared outline) so it can fade
   on its own; they stay `transparent` and only `opacity`/`depthWrite` change, so no shader recompiles.
-- **Errand to town** (Chris, 2026-12-20). One inventory button (`givePet`: `G` / RT) hands over everything in the bag
+- **Errand to town** (Chris, 2026-12-20; since 2026-12-23 the items are sacrificed at once, see ADR 0099). One inventory button (`givePet`: `G` / RT) hands over everything in the bag
   that is not an upgrade (`bagUpgrades()`), not locked and not a gem (`errandItems()` in `js/inventory.js`). Gems stay
   out for now; Chris wants to think about gems a hero can never use first. When the game runs again the pet leaves in
   a puff and is gone for `COMPANION.errand.time` (60 s); the items go into `G.player.stash` at once (saved with the

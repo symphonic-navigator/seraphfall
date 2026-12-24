@@ -14,12 +14,13 @@
 // The Archon fight itself is not saved: on the boss depth the Archon starts over.
 import { dropSlainUnique } from './uniques.js';
 import { G } from './state.js';
-import { RUN, MAX_LEVEL, bumpId, isRanged, makeWeapon, mergeGemStacks, ensureJewelSocket } from './data.js';
+import { RUN, MAX_LEVEL, bumpId, dustValue, isRanged, makeWeapon, mergeGemStacks, ensureJewelSocket } from './data.js';
 import { syncGemLocks } from './pouch.js';
 import { seenForSave, seenFromSave } from './seen.js';
 import { computeStats, setHeroWeapons, spawnChest, spawnPickup } from './entities.js';
 import { dropPlate, countsAsElite } from './elites.js';
 import { shrineState, restoreShrines } from './shrines.js';
+import { toast } from './ui.js';
 import { DEV } from './dev.js';
 import { buildOf } from './trialmul.js';
 
@@ -134,7 +135,7 @@ function snapshot() {
     run,
     player: {
       path: p.path, hero: p.hero ?? null, hp: p.hp, mana: p.mana, lvl: p.lvl, xp: p.xp, levelUps: p.levelUps,
-      picks: p.picks, eq: p.eq, bag: p.bag, stash: p.stash || [], gemLocks: p.gemLocks || [], seen: seenForSave(p), face: p.face, x: r2(pos.x), z: r2(pos.z),
+      picks: p.picks, eq: p.eq, bag: p.bag, gemLocks: p.gemLocks || [], seen: seenForSave(p), face: p.face, x: r2(pos.x), z: r2(pos.z),
     },
     depth: depthChanges(Z, map),
   };
@@ -296,6 +297,7 @@ export function loadSave(slot = SAVE.slot) {
 
 // ---------------------------------------------------------------- restore
 // the hero's own state onto a freshly created player of the same path
+const oldStash = (sp) => (Array.isArray(sp?.stash) ? sp.stash.filter(Boolean) : []);
 export function restorePlayer(p, sp) {
   for (const k of ['lvl', 'xp', 'levelUps', 'face']) if (typeof sp[k] === 'number') p[k] = sp[k];
   if (sp.picks) Object.assign(p.picks, sp.picks);
@@ -315,17 +317,17 @@ export function restorePlayer(p, sp) {
     if (Array.isArray(sp.bag)) sp.bag.push(old);
   }
   // gem pouch (ADR 0031): one stack per kind and tier; locks per pouch cell (older saves: stack locks move there)
-  if (Array.isArray(sp.bag)) p.bag = mergeGemStacks(sp.bag);
-  p.stash = Array.isArray(sp.stash) ? sp.stash : []; // what the companion carried to town (js/companion.js)
+  // gear the companion left at the altar in older saves is dust now (restoreRun, ADR 0099); gems in it go to the pouch
+  if (Array.isArray(sp.bag)) p.bag = mergeGemStacks([...sp.bag, ...oldStash(sp).flatMap((it) => (it.gems || []).filter(Boolean))]);
   p.gemLocks = Array.isArray(sp.gemLocks) ? sp.gemLocks.filter((k) => typeof k === 'string') : [];
   p.seen = seenFromSave(sp.seen); // "+N since you last looked" (ADR 0068)
   syncGemLocks();
   // rings and amulets saved before their socket (ADR 0077) get it now
-  Object.values(p.eq).forEach(ensureJewelSocket); p.bag.forEach(ensureJewelSocket); p.stash.forEach(ensureJewelSocket);
+  Object.values(p.eq).forEach(ensureJewelSocket); p.bag.forEach(ensureJewelSocket);
   // item ids must stay unique: new loot continues after the highest saved id
   let top = 0;
   const seen = (it) => { if (it && typeof it.id === 'number') top = Math.max(top, it.id); };
-  Object.values(p.eq).forEach(seen); p.bag.forEach(seen); p.stash.forEach(seen);
+  Object.values(p.eq).forEach(seen); p.bag.forEach(seen);
   bumpId(top);
   computeStats();
   setHeroWeapons();
@@ -431,6 +433,10 @@ export function restoreRun(s, exact) {
     run.eliteTotal = Math.max(0, (run.eliteTotal || 0) - before + (G.levelSig?.named ?? 0));
     run.elites = Math.max(0, (run.elites || 0) - slainHere);
   }
+  // saves from before ADR 0099: what waited at the altar is sacrificed now
+  const waiting = oldStash(s.player), dust = waiting.reduce((n, it) => n + dustValue(it), 0);
+  run.dust = (run.dust || 0) + dust;
+  if (waiting.length) setTimeout(() => toast(`The altar took the ${waiting.length} item${waiting.length > 1 ? 's' : ''} your companion had brought: +${dust} magic dust`, 'gold'), 1200);
   G.run = run;
   dropSlainUnique();
 }
