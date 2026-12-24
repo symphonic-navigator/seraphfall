@@ -136,7 +136,7 @@ export function endLeg(why, gone = false) {
     c.dustUnexplained = r2(c.end.dust - c.start.dust - sum(c.dustIn) + sum(c.dustOut));
   }
   for (const k of ['clock', 'wall']) c[k] = r1(c[k]);
-  for (const o of [c.time, c.menus]) for (const k in o) o[k] = r1(o[k]);
+  for (const o of [c.time, c.menus, c.stride || {}]) for (const k in o) o[k] = r1(o[k]);
   c.killCols = KILL_COLS; c.dropCols = DROP_COLS;
   c.summary = summarize(c);
   const done = store.get(DONE) || [];
@@ -180,6 +180,9 @@ export function tickRunLog(rawDt) {
   const g = step > 0 && step < 1 ? step : 0;
   cur.clock += g;
   cur.time[G.map?.isTown ? 'town' : G.inCombat ? 'combat' : 'explore'] += g;
+  // swift stride (ADR 0102): since when this leg knows it, seconds walked with it, and the walking time it saved
+  const q = (cur.stride ||= { from: r1(cur.clock), t: 0, saved: 0 }), e = G.player.stride || 0;
+  if (g && e > 0) { q.t += g * e; q.saved += g * (G.player.strideGain || 0); }
   if ((scanT -= d) <= 0) { scanT = RUNLOG.scan; scan(); }
 }
 function scan() {

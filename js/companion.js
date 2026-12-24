@@ -13,6 +13,7 @@
 // (G.flow, recomputed by the game every 0.25 s); the owl flies over everything. A pet that falls far
 // behind (stairs, portal, a long dodge chain) blinks back to the hero's side in a puff.
 import * as THREE from 'three';
+import { walkSpeed } from './stride.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { G } from './state.js';
@@ -339,7 +340,7 @@ export function updateCompanion(dt) {
   const heroMove = o.pos.distanceTo(P.lastP) / Math.max(dt, 1e-4);
   P.lastP.copy(o.pos);
   P.still = heroMove < 0.3 ? P.still + dt : 0;
-  const run = (o.stats?.speed ?? 5.4);
+  const run = o.stats ? walkSpeed(o) : 5.4; // keeps up with the hero's swift stride (ADR 0102)
   const dHero = Math.hypot(o.pos.x - P.pos.x, o.pos.z - P.pos.z);
   if (dHero > COMPANION.leash) placeNear(P);
 
