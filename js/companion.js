@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { G } from './state.js';
+import { rlGiven } from './runlog.js';
 import { freeAt, flowStep, findPath, roomAt } from './dungeon.js';
 import { parseGlb } from './assets.js';
 import { prepSkinned } from './rigged.js';
@@ -315,6 +316,7 @@ export function giveToPet(items) {
   if (!petErrand().ok || !items.length) return false;
   const dust = offeringValue(items);
   G.run.dust = (G.run.dust || 0) + dust;
+  rlGiven(items, dust, 'pet');
   pet.parcel = { n: items.length, dust };
   return dust;
 }

@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { makeFire } from './fire.js';
 import { makeBiomePortal, portalTheme } from './portal.js';
 import { G } from './state.js';
+import { rlGiven, rlSpend, rlCount } from './runlog.js';
 import { W, H, T, buildLevel, makeTorch } from './dungeon.js';
 import { toonC, basicC, GEO, part, spawnParticles } from './gfx.js';
 import { texMat } from './textures.js';
@@ -232,7 +233,7 @@ export function fountainUsed() { return G.fountainUsed.has(G.level); }
 export function useFountain() {
   const p = G.player;
   if (fountainUsed()) { toast('The fountain lies still. It will flow again once you descend deeper.'); sfx('menu'); return; }
-  G.fountainUsed.add(G.level);
+  G.fountainUsed.add(G.level); rlCount('town fountain');
   p.hp = p.stats.maxHp; p.mana = p.stats.maxMana;
   sfx('heal'); toast('The Fountain of Renewal restores you', 'gold');
   const [x, z] = SPOTS.fountain;
@@ -478,6 +479,7 @@ function sacrifice() {
     const i = p.bag.indexOf(it); if (i >= 0) p.bag.splice(i, 1);
   }
   const n = A.marked.size;
+  rlGiven([...A.marked], total, 'altar');
   A.marked.clear();
   G.run.dust += total;
   sfx('burst'); toast(`${who()} accepts ${n} offering${n > 1 ? 's' : ''}: +${total} magic dust`, 'gold');
@@ -496,7 +498,7 @@ export function fuseStack(st) {
   G.run.dust -= cost;
   const n = stackCount(st) - TOWN.fuseCount;
   if (n > 0) st.n = n; else p.bag.splice(p.bag.indexOf(st), 1);
-  const gem = fusedGem(st);
+  const gem = fusedGem(st); rlSpend(cost, 'fuse', gem);
   if (!bagAdd(p.bag, gem, PLAYER.bagSize)) { dropItem(gem); toast('Your bag is full: the gem lies at your feet'); }
   A.last = gem;
   onInventoryChanged(); computeStats();
@@ -518,7 +520,7 @@ export function refineLegendary(gm) {
   let one = gm;
   if (inBag && stackCount(gm) > 1) one = takeOneGem(p.bag, gm);
   else if (inBag) p.bag.splice(p.bag.indexOf(gm), 1);
-  one.t += 1; one.name = legendaryName(one);
+  one.t += 1; one.name = legendaryName(one); rlSpend(cost, 'refine', one);
   if (inBag && !bagAdd(p.bag, one, PLAYER.bagSize)) { dropItem(one); toast('Your bag is full: the gem lies at your feet'); }
   onInventoryChanged(); computeStats();
   const top = one.t >= 4;
@@ -539,7 +541,7 @@ function gamble() {
   // legendary gems come at the tier of the depth (ADR 0021), not the roll's; refining takes them higher
   const leg = Math.random() < (s.legendary || 0);
   const gem = leg ? makeLegendaryGem(G.deepest, legendaryTierFor(G.deepest)) : makeGem(G.deepest, t);
-  A.last = gem;
+  A.last = gem; rlSpend(s.cost, `gamble: ${s.name}`, gem);
   const p = G.player;
   if (bagAdd(p.bag, gem, PLAYER.bagSize)) onInventoryChanged();
   else { dropItem(gem); toast('Your bag is full: the gem lies at your feet'); }

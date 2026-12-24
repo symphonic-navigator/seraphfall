@@ -3,6 +3,7 @@
 // and never changes the start -> key -> exit route.
 import * as THREE from 'three';
 import { G } from './state.js';
+import { rlDust, rlSource, rlCount } from './runlog.js';
 import { rand, randi, pick, rollLoot, lootLevel } from './data.js';
 import { T, LAYOUT } from './dungeon.js';
 import { GEO, part, basicC, spawnParticles, flashRing } from './gfx.js';
@@ -252,10 +253,10 @@ function breakCrack(c) {
   toast('The wall crumbles: a secret chamber!', 'gold');
   G.run.secrets = (G.run.secrets || 0) + 1;
   // the treasure: a chest, a better item and some magic dust
-  spawnChest(room);
+  spawnChest(room); rlSource('secret'); rlCount('secret rooms');
   spawnPickup('item', room.cx - 0.5 + rand(-1, 1), room.cy - 0.5 + rand(-1, 1), rollLoot(lootLevel(G.level) + 1, G.player.path));
   const dust = randi(...BRANCHES.secretDust) * map.L;
-  G.run.dust = (G.run.dust || 0) + dust;
+  G.run.dust = (G.run.dust || 0) + dust; rlDust(dust, 'secret rooms');
   setTimeout(() => toast(`+${dust} magic dust`, 'gold'), 900);
   if (G.biome?.id === 'heaven') room.cleanseT = 0; // a hidden sanctuary the corruption never reached
 }

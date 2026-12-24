@@ -25,9 +25,9 @@ import { G } from './state.js';
 import { TM, trialFitHp, shipFor, runShip, proposedFor, curveFor } from './trialmul.js';
 import {
   PATHS, PLAYER, HEROES, HERO_ORDER, DIFFICULTIES, RUN, MAX_LEVEL, MAX_GEM_TIER, SLOT_KINDS, GEMS, GEM_TIERS, LEVEL_CHOICES, XP_TABLE, dropTierFor,
-  LEGENDARY, pairOrder, legendaryName, nextId, bagAdd,
+  LEGENDARY, pairOrder, legendaryName, nextId, bumpId, bagAdd,
 } from './data.js';
-import { heroSheet, characterFromHero, characterKit, defaultCharacter, listLib, getLib, putLib } from './lab.js';
+import { heroSheet, characterFromHero, characterKit, defaultCharacter, listLib, getLib, putLib, deleteLib } from './lab.js';
 import { gearSheet, SIM_COLOURS } from './gearsim.js';
 import { computeStats, setHeroWeapons } from './entities.js';
 import { DEV } from './dev.js';
@@ -41,6 +41,7 @@ import { BOSS_REF, isBossTest, bossSets, bossPick, bossTestHtml, bossNextHtml, p
 
 // ---------------------------------------------------------------- constants
 export const TRIAL = {
+  keepHeroes: 24, // heroes kept automatically at the end of a depth
   store: 'seraphfall.trial',     // localStorage: multipliers, setup, seeds, snapshots, results
   live: 'seraphfall.trial.live', // sessionStorage: a trial is being played in this tab (a reload restarts it)
   collection: 'trials',          // artifact database collection for results and the tuning table
@@ -212,10 +213,13 @@ export function setChoices(path, tier, depth) {
   const snap = load().snaps[`${path}:${tier}:${depth}`];
   if (path === 'bow' && tier === 0 && TRIAL.bossGems[depth]) out.push({ id: BOSS_REF, label: `Reference set for the bosses of depth ${depth}` });
   if (snap) out.push({ id: 'snap', label: `Your last dev run: start of depth ${depth} (${new Date(snap.at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })})` });
-  for (const name of listLib('characters')) {
-    const ch = getLib('characters', name);
-    if (ch?.path === path) out.push({ id: `lib:${name}`, label: `Set: ${name}` });
-  }
+  // heroes kept at the end of a depth (keepHero): the ones coming from the depth before this one first, newest on top
+  const lib = listLib('characters').map((name) => ({ name, ch: getLib('characters', name) })).filter((x) => x.ch?.path === path);
+  const from = (x) => !!x.ch.kept && x.ch.kept.next === key(tier, depth);
+  const newest = (a, b) => (a.ch.kept.at < b.ch.kept.at ? 1 : -1);
+  for (const x of lib.filter(from).sort(newest)) out.push({ id: `lib:${x.name}`, label: `Your hero: ${x.name}` });
+  for (const x of lib.filter((x) => !x.ch.kept)) out.push({ id: `lib:${x.name}`, label: `Set: ${x.name}` });
+  for (const x of lib.filter((x) => x.ch.kept && !from(x)).sort(newest)) out.push({ id: `lib:${x.name}`, label: `Other depth: ${x.name}` });
   return out;
 }
 function resolveSet(id, path, tier, depth) {
@@ -238,6 +242,20 @@ export function saveBuild(name, depth) {
   }));
 }
 
+// The hero as they leave a depth (runlog.js, ADR 0101): everything they own, kept in the character library so that the
+// next depth can be tuned with exactly this hero. `carry` holds what a plain gear set does not: bag, gem pouch, dust, XP.
+export const heroCarry = (p) => clone({ bag: p.bag, gemLocks: p.gemLocks || [], dust: G.run?.dust || 0, xp: p.xp, levelUps: p.levelUps || 0 });
+export function keepHero() {
+  const p = G.player; if (!p) return null;
+  const d = new Date(), two = (n) => String(n).padStart(2, '0'), L = G.level, last = L >= MAX_LEVEL;
+  const name = `${RUN.tier ? `${DIFFICULTIES[RUN.tier].name} ` : ''}end of depth ${L} · ${(HEROES[p.hero]?.name || p.path).replace('The ', '')} L${p.lvl + (p.levelUps || 0)} · ${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}:${two(d.getMinutes())}`;
+  putLib('characters', name, { ...characterFromHero(p), from: name, carry: heroCarry(p), kept: { at: d.toISOString(), next: last ? key(RUN.tier + 1, 1) : key(RUN.tier, L + 1) } });
+  // only the newest stay; named sets are never touched
+  const old = listLib('characters').map((n) => [n, getLib('characters', n)?.kept?.at]).filter((x) => x[1]).sort((a, b) => (a[1] < b[1] ? 1 : -1)).slice(TRIAL.keepHeroes);
+  for (const [n] of old) deleteLib('characters', n);
+  return name;
+}
+
 // a character spec onto the live hero (level, picks, gear, full life and mana)
 export function applyKit(p, ch) {
   if (!ch.fresh) {
@@ -247,8 +265,15 @@ export function applyKit(p, ch) {
     p.lvl = Math.max(1, ch.lvl | 0 || 1);
     for (const [k, v] of Object.entries(ch.picks || {})) p.picks[k] = v;
   }
-  p.xp = XP_TABLE[p.lvl - 1] ?? 0; p.levelUps = 0;
-  p.bag = [];
+  const c = ch.carry;
+  p.xp = c?.xp ?? XP_TABLE[p.lvl - 1] ?? 0; p.levelUps = c?.levelUps || 0;
+  p.bag = c ? clone(c.bag || []) : [];
+  if (c) { // a kept hero brings everything: bag, pouch with its locks, dust
+    p.gemLocks = [...(c.gemLocks || [])];
+    if (G.run) G.run.dust = c.dust || 0;
+    let top = 0; for (const it of [...p.bag, ...Object.values(p.eq)]) if (typeof it?.id === 'number') top = Math.max(top, it.id);
+    bumpId(top);
+  }
   for (const g of load().setup.gems || []) giveGems(p, g); // the setup's "gems to bring" land in the pouch
   computeStats(); setHeroWeapons();
   p.hp = p.stats.maxHp; p.mana = p.stats.maxMana;

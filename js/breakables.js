@@ -3,6 +3,7 @@
 // Rarely they hold a pinch of magic dust (the town altar currency).
 import * as THREE from 'three';
 import { G } from './state.js';
+import { rlDust, rlCount } from './runlog.js';
 import { rand, randi } from './data.js';
 import { GEO, part, spawnParticles, toon } from './gfx.js';
 import { sfx } from './audio.js';
@@ -85,7 +86,7 @@ function damageBreakable(b, power, fromX, fromZ) {
 }
 
 function shatter(b, fromX, fromZ) {
-  b.broken = true;
+  b.broken = true; rlCount('crates broken');
   const m = b.mesh;
   m.parent?.remove(m);
   sfx(b.kind === 'vase' ? 'potBreak' : 'woodBreak');
@@ -202,7 +203,7 @@ export function updateBreakables(dt) {
     const dx = p.pos.x - d.g.position.x, dz = p.pos.z - d.g.position.z, dist = Math.hypot(dx, dz);
     if (dist < 3.5) { const k = Math.min(1, dt * (4 + 8 / Math.max(0.3, dist))); d.g.position.x += dx * k; d.g.position.z += dz * k; }
     if (dist < 0.6) {
-      G.run.dust = (G.run.dust || 0) + d.amount;
+      G.run.dust = (G.run.dust || 0) + d.amount; rlDust(d.amount, 'crates');
       dmgNum(p.pos, `+✦ ${d.amount}`, '#ffd86a', true);
       sfx('pickup');
       spawnParticles(p.pos.x, 0.9, p.pos.z, 14, [0xffe9a0, 0xc8a0ff, 0xffffff], { speed: 2.5, up: 2, life: 0.5, size: 0.07 });
