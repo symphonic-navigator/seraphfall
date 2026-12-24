@@ -21,6 +21,7 @@ import { loadArchonParts } from './archon.js';
 import { loadHero } from './heroes.js';
 import { updateFire } from './fire.js';
 import { initResScale, updateResScale, gpuBegin, gpuEnd, cycleResMode, resModeLabel, resInfo } from './resscale.js';
+import { initUpscaler, cycleUpscaler, upscalerLabel } from './fsr.js';
 import { initLighting, updateLighting, lightingInfo, LIGHT, sightAt } from './lighting.js';
 import { portalColors, setPortalSight, makeBiomePortal } from './portal.js';
 setPortalSight(sightAt);
@@ -79,8 +80,9 @@ let viewH = 15;
 const HERO_LIGHT_OFF = new THREE.Vector3(CAM_OFF.x, 0, CAM_OFF.z).normalize().multiplyScalar(1.1);
 
 function init() {
-  renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' });
-  initResScale(renderer); // pixel ratio, adaptive below full resolution when the GPU can't keep up (resscale.js, ADR 0083)
+  renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, powerPreference: 'high-performance' });
+  initResScale(renderer); // the level's resolution, adaptive when the GPU can't keep up (resscale.js, ADR 0083)
+  initUpscaler(); // FSR 1 brings it back to full resolution; antialiasing happens in its small picture (fsr.js, ADR 0113)
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   scene = new THREE.Scene();
@@ -106,7 +108,7 @@ function init() {
 
   // crash and freeze recorder (blackbox.js, ADR 0100)
   initBlackbox({ canvas: renderer.domElement, toast,
-    info: () => { const g = renderer.getContext(); return { gpu: { ...renderer.info.memory, programs: renderer.info.programs?.length, buffer: `${g.drawingBufferWidth}x${g.drawingBufferHeight}`, resizes: resInfo.changes, up: Math.round(performance.now() / 1000) } }; },
+    info: () => { const g = renderer.getContext(); return { gpu: { ...renderer.info.memory, programs: renderer.info.programs?.length, buffer: `${g.drawingBufferWidth}x${g.drawingBufferHeight}`, scene: resInfo.scene, resizes: resInfo.changes, up: Math.round(performance.now() / 1000) } }; },
     more: () => ({ textureMB: textureMB(scene), freed: { ...gpuFreed } }) });
   // a lost graphics context: stand still, recover into the pause menu, or reload into the autosave (gfxguard.js, ADR 0112)
   initGfxGuard(renderer.domElement, { save: saveNow, report: noteGraphics, resume: () => { if (G.mode === 'play' && !G.lab) openPause(); } });
@@ -1191,6 +1193,7 @@ const DBG_ROWS = [
   { label: () => `Life graph: ${hpGraphOn() ? 'ON' : 'off'}  (F8)`, run: () => setHpGraph(!hpGraphOn()) },
   { label: () => `Shadows: ${G.renderer.shadowMap.enabled ? 'ON' : 'off'}  (F4)`, run: () => toggleShadows() },
   { label: () => `Render resolution: ${resModeLabel()}  (Enter: Auto, 100 %, 85 %, 70 %)`, run: () => cycleResMode() },
+  { label: () => `Upscaling: ${upscalerLabel()}  (below 100 % only)`, run: () => cycleUpscaler() },
   { label: () => `Town time  ◀ ${timeLabel()} ▶  (3 h steps)`, run: () => setTimeOfDay(skyInfo().tod + 0.125), lr: 'tod' },
   { label: () => `Town weather  ◀ ${currentWeather()} ▶  (Enter: lightning)`, run: () => forceStrike(), lr: 'weather' },
   { label: () => 'Reveal whole map', run: () => { G.revealed.fill(1); updateMinimap(0, true); } },

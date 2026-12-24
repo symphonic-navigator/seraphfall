@@ -1,0 +1,54 @@
+# 0113: FSR 1 brings the level back to full resolution
+
+Date: 2026-12-24. Status: accepted (Chris asked for FSR: the game gets sluggish with more than a handful of foes).
+Extends ADR 0083 (adaptive resolution) and changes the frame layout of ADR 0080.
+
+## Context
+
+Since ADR 0083 the whole canvas shrank to as little as 60 % when the GPU missed the refresh, and the browser
+stretched it back with plain bilinear filtering. That blurs the picture exactly when a fight gets busy. It also
+shrank the sky around the stage, and every step reallocated the canvas with its antialiasing buffers.
+
+FSR 1 is spatial: it needs only the finished picture. FSR 2 and later are temporal: they also need motion vectors
+and depth for every pixel and a jittered camera, so skinned foes, particles, weather and lava would all have to
+write motion. That is a different renderer, not a pass.
+
+## Decision
+
+- `js/fsr.js` ports the two FSR 1 passes to GLSL ES 3 fragment shaders: EASU (edge-adaptive upsampling, 12 taps) and
+  RCAS (contrast-adaptive sharpening, 5 taps). MIT licence, text in `js/vendor/FSR1-LICENSE.txt`.
+- The level is drawn into a render target of its own, 4x antialiased, sized stage x render scale. The canvas stays at
+  full resolution and has no antialiasing of its own any more, because nothing but full-screen passes is drawn on it.
+- Only the 16:9 stage goes through this. The backdrop around it is drawn at full resolution.
+- The target is flagged `isXRRenderTarget` with sRGB colour and `RGBA8` storage. That makes three.js write
+  display-encoded colour and blend it as on the canvas, so additive effects look the same, the shader programs are
+  shared, and FSR gets the perceptual input it wants.
+- At 100 % both passes are skipped and the picture is copied. The full-size EASU buffer is freed then.
+- Sharpness follows the scale (`FSR.sharp60`, `FSR.sharp85`), so that the contrast between neighbouring pixels stays
+  close to the full picture. AMD's default of 0.2 stops overshot it by about a third on our painted textures.
+- The scale still comes from `js/resscale.js` with the same rules and the same floor of 60 %.
+- `?up=fsr|smooth` and a debug-menu row switch between FSR and plain smoothing.
+- The fight recorder's one-second snapshots carry `perf`: fps, worst frame, script ms, GPU ms, render scale, triangles
+  and draw calls of the level (`perfTick` in `js/perf.js`).
+
+## Measurements
+
+`tools/regress/fsr.mjs`: one frozen frame, 1600x900 stage, compared with the same frame at 100 %. PSNR in dB (higher
+is closer); sharpness is the contrast between neighbouring pixels relative to the full picture (1 = the same).
+
+| scale | depth 7 smooth | depth 7 FSR | depth 5 smooth | depth 5 FSR |
+|---|---|---|---|---|
+| 85 % | 36.3 / 0.83 | 37.1 / 1.01 | 41.3 / 0.79 | 42.3 / 0.94 |
+| 70 % | 34.7 / 0.77 | 35.6 / 0.98 | 39.2 / 0.73 | 40.1 / 0.89 |
+| 60 % | 33.6 / 0.75 | 34.4 / 0.99 | 37.9 / 0.69 | 38.7 / 0.88 |
+
+## Consequences
+
+- FSR does not raise the frame rate by itself. The lower render scale does, and it was there before; FSR makes it look
+  better and costs two passes. The GPU cost on real hardware is **not measured** (the test machine has no GPU).
+- It only helps with work per pixel. Each foe on screen adds about 24k triangles to the main pass and 6k to the shadow
+  passes (`tools/perf/bench.mjs` setup, depth 5), and that cost does not shrink with the resolution. Whether pixels or
+  geometry limit a crowded fight has to be read from `perf` in real fight logs: if the scale sits at 60 % and `gpu` is
+  still over budget, geometry is the limit, and the next lever is the 20 % stand-in (`js/lod.js`) in the main pass.
+- Graphics memory should fall on wide windows, since only the stage is antialiased instead of the whole canvas.
+- Fine texture detail below the small picture's resolution is lost; FSR sharpens what is there, it invents nothing.

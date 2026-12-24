@@ -36,6 +36,7 @@ node tools/regress/key-omen.mjs [shot.png]  # the keybearer's key adds one omen,
 node tools/regress/stage.mjs [shot_dir]  # 16:9 stage on five window shapes, interface size 80-130 % (ADR 0080)
 node tools/regress/waypoints.mjs [shot_dir]  # waypoint pillars: exit gate, keybearer, up to 3 elites spread out; waking, travel list, depth record (ADR 0084)
 node tools/regress/gem-sheet.mjs [shot_dir]  # every gem description fits its box, all paths, 100-130 % (ADR 0089)
+node tools/regress/fsr.mjs [shot_dir] [depth] [seed]  # FSR 1 vs plain smoothing vs the full picture, canvas size, leaks (ADR 0113)
 node tools/regress/shrines.mjs  # omen fountains + healing springs: counts, spread, biome looks, omen chip and blink, springs, depth record (ADR 0085)
 node tools/regress/blackbox.mjs [root]  # exceptions keep the picture going, a hang is named at the next start, NaN can't hang the path search (ADR 0100)
 node tools/regress/graphics.mjs [root] [loss|memory]  # a lost graphics context pauses, recovers or reloads once; foes and depths free their GPU memory (ADR 0112)

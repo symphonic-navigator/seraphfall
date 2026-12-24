@@ -177,7 +177,8 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `js/lava.js` | Hell's lava: carves pools, rivers and wall falls into the grid (`T.LAVA`), builds the molten surfaces, lights and embers |
 | `js/waterfall.js` | Heaven's springs and waterfalls off the island rims; they turn holy once every hall is cleared |
 | `js/perf.js` | Performance overlay: FPS, frame times, draw calls, triangles, shadow lights, render scale and GPU time; shadows on/off |
-| `js/resscale.js` | Adaptive render resolution: drops below full resolution when the GPU misses the refresh (timer queries), `?res=auto\|full\|0.8` (`docs/adr/0083`) |
+| `js/resscale.js` | Adaptive render resolution: draws the level below full resolution when the GPU misses the refresh (timer queries), `?res=auto\|full\|0.8` (`docs/adr/0083`) |
+| `js/fsr.js` | FSR 1 upscaling: brings the smaller picture back to full resolution (EASU + RCAS), `?up=fsr\|smooth` (`docs/adr/0113`) |
 | `js/lod.js` | Low-poly stand-ins (20 %) for rigged models: shadow passes, outline hulls, glide afterimages (`js/vendor/meshopt_simplifier.js`, MIT; `docs/adr/0083`) |
 | `js/lighting.js` | Torch light pool with shadows, the hero's light, line-of-sight darkness (visibility map + global shader patch) |
 | `js/portal.js` | Animated biome-themed portals: vortex shader, themed frames (leaves, roots, masonry, inferno, wings), particles and light (`makeBiomePortal`) |
@@ -333,7 +334,7 @@ aren't spoiled. Open the game once with `?dev=1` (for example `index.html?dev=1`
 site) and this browser remembers it; `?dev=0` switches it off again. Typing `dev` on the title screen toggles it
 too (handy where the URL can't carry a query, like the Claude artifact). It is not a secret, just out of the way.
 Dev mode also opens the Blade and the Mystic on the hero screen and lets their saved runs be resumed (ADR 0057).
-URL test switches (`?lab`, `?fps`, `?mods`, `?nosave`, `?fow`, `?torches`, `?tex`, `?res`, `?lod=off`, `?shadows=every`) and the console hooks
+URL test switches (`?lab`, `?fps`, `?mods`, `?nosave`, `?fow`, `?torches`, `?tex`, `?res`, `?up`, `?lod=off`, `?shadows=every`) and the console hooks
 (`window.__dbg`, `__lab`, `__save`, `__G`) work with or without it.
 
 **Playtest tools** ([ADR 0087](docs/adr/0087-playtest-tools.md)): `F7` in a normal dev run, or Pause → *Playtest
@@ -401,4 +402,4 @@ reports; in dev mode they are saved for Claude too (`db_query(slug, "fightlogs",
 
 ## License
 
-Code: [Apache License 2.0](LICENSE). The audio files in `music/` and `sfx/` were generated with ElevenLabs and are covered by ElevenLabs' terms of service.
+Code: [Apache License 2.0](LICENSE). `js/fsr.js` is ported from AMD FidelityFX Super Resolution 1.0 ([MIT](js/vendor/FSR1-LICENSE.txt)). The audio files in `music/` and `sfx/` were generated with ElevenLabs and are covered by ElevenLabs' terms of service.

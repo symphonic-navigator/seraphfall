@@ -11,6 +11,8 @@
 //   heaven (7-8):          a sea of clouds far below the floating paths, torn by rifts of the void (corruption-aware);
 //                          the golden rings of the celestial machinery are real geometry (heaven.js)
 // Transition depths mix in the next biome: embers rise into depth 4, heavenly light falls into depth 6.
+import { sceneTarget, present } from './fsr.js';
+import { renderScale, resInfo } from './resscale.js';
 import * as THREE from 'three';
 import { G } from './state.js';
 import { W, H } from './dungeon.js';
@@ -334,8 +336,9 @@ export function resizeBackdrop(renderer) {
 }
 
 // ---------------------------------------------------------------- frame: backdrop over the window, playfield in the stage
-// Pass 1 paints the backdrop over the whole canvas (the window). Pass 2 renders the level with the 16:9 camera
-// into the stage only (viewport + scissor, no background, so the backdrop shows through the void). Pass 3 lays
+// Pass 1 renders the level with the 16:9 camera into a picture of its own, at the render scale, with the stage's part
+// of the backdrop behind it. Pass 2 paints the backdrop over the whole canvas (the window) and FSR puts the level's
+// picture onto the stage at full resolution (fsr.js, ADR 0113). Pass 3 lays
 // the backdrop back over a thin band inside each cut edge, fading out inward, so the playfield melts into it.
 // The backdrop is computed for the window's extent in world units, so inside the stage it lines up exactly.
 const FILL_FRAG = /* glsl */`
@@ -383,23 +386,25 @@ export function renderFrame(renderer, scene, camera) {
   const f = BACKDROP.edgeFade, cut = 0.5; // a side is cut when there is at least half a pixel of window beyond it
   u.uFade.value.set(stg.x > cut ? f / W0 : 0, stg.y > cut ? f / H0 : 0, W0 - stg.x - stg.w > cut ? f / W0 : 0, H0 - stg.y - stg.h > cut ? f / H0 : 0);
   u.uDim.value = BACKDROP.outerDim;
+  // the stage in whole canvas pixels, y up
+  const pr = renderer.getPixelRatio(), cw = renderer.domElement.width, ch = renderer.domElement.height;
+  const px = Math.max(0, Math.round(stg.x * pr)), py = Math.max(0, Math.round((H0 - stg.y - stg.h) * pr));
+  const pw = Math.max(1, Math.min(cw - px, Math.round(stg.w * pr))), ph = Math.max(1, Math.min(ch - py, Math.round(stg.h * pr)));
   const ac = renderer.autoClear;
-  // 1) the backdrop over the whole window
-  renderer.setScissorTest(false);
+  renderer.autoClear = true;
+  // 1) the level, 16:9, small; behind it the part of the backdrop that lies under the stage
+  rt.texture.offset.set(x0, y0); rt.texture.repeat.set(x1 - x0, y1 - y0);
+  renderer.setRenderTarget(sceneTarget(renderer, pw, ph, renderScale()));
+  renderer.render(scene, camera);
+  resInfo.calls = renderer.info.render.calls; resInfo.tris = renderer.info.render.triangles; // the passes below reset them
+  // 2) the backdrop over the whole window, then the level's picture into the stage
+  renderer.setRenderTarget(null);
   renderer.setViewport(0, 0, W0, H0);
   u.uFull.value = 1;
-  renderer.autoClear = true;
   renderer.render(fillScene, bgCam);
-  // 2) the level, 16:9, into the stage; the backdrop already lies under it
-  const vx = stg.x, vy = H0 - stg.y - stg.h;
-  renderer.setViewport(vx, vy, stg.w, stg.h);
-  renderer.setScissor(vx, vy, stg.w, stg.h); renderer.setScissorTest(true);
-  renderer.autoClear = false; renderer.clearDepth();
-  const bg = scene.background; scene.background = null;
-  renderer.render(scene, camera);
-  scene.background = bg;
+  renderer.autoClear = false;
+  present(renderer, px, py, pw, ph);
   // 3) soft edges where the stage is cut
-  renderer.setScissorTest(false);
   renderer.setViewport(0, 0, W0, H0);
   if (f > 0 && (u.uFade.value.x || u.uFade.value.y || u.uFade.value.z || u.uFade.value.w)) { u.uFull.value = 0; renderer.render(fillScene, bgCam); }
   renderer.autoClear = ac;
