@@ -171,6 +171,9 @@ planned 1.1 s; no death on either, lowest life 37 % and 17 %.
 - `sh`: life of normal and named shades. They resist 60 % of physical damage by nature and were the slowest foes to kill.
 - `ud` offsets `ed`, so Uber Elites' blows stay where they were. Depth 7's `uh` offsets `eh`; depth 8's Uber Elites lose 10 % life.
 - Depth 8 gets less extra damage than first proposed (+17 % instead of +28 %): omens are coming to depth 8 (ADR 0114).
+- `be` 0.65 (added after Chris replayed both depths the same evening): named brutes lose a further 35 % life. Trash was
+  fine by then (1.19 and 1.26 s per kill), other named elites fell in 5-8 s, but named brutes with Stoneskin (5069-5135
+  life, 35 % resistance) still held for 19-31 s. Expected now: about 14 s when focused.
 
 **The Archon on Normal** has 80 % more life and deals 25 % more damage (`ARCHON_NORMAL` in `js/data.js`). Both forms fell in
 29 s without bringing Chris below 70 % life, and its hardest hit cost less than a normal Oracle's bolt. The bot with his

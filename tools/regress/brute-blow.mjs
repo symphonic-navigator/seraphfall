@@ -1,7 +1,7 @@
 // The hardest blows of brutes on Normal (DEPTH_TUNE br / bm / bu / bc, ADR 0093): about half the life of a hero in the
 // depth's normal gear at most, about 60 % with the fading Glass Cannon omen. Numbers only, no browser.
 // Usage: node tools/regress/brute-blow.mjs
-import { TM, runShip, trialDmgMul } from '../../js/trialmul.js';
+import { TM, runShip, trialDmgMul, trialHpMul } from '../../js/trialmul.js';
 
 const CHARGE = 1.3, FOLLOW = 0.8, AVG = 13; // ELITES.opener.chargeDmg, ELITES.uber.combo.dmg, GLASS.avg
 // life of a Hunter arriving at the depth, armor counted (1-5: Chris' run of 2026-12-24; 6-8: tier III gems, mostly IV on 8)
@@ -36,4 +36,10 @@ const b = foe('brute', 5, true, true, true);
 TM.ship = runShip(0, 5); const was = trialDmgMul(b); TM.ship = runShip(0, 5, { '0:5': { ed: 1.68 * 1.2 } });
 ok('raising ed by hand still counts in full', Math.abs(trialDmgMul(b) / was - 1.2) < 1e-9);
 TM.ship = runShip(1, 5); ok('Nightmare is untouched', trialDmgMul(b, 'Opening charge') === 1);
+for (const L of [6, 7, 8]) {
+  const s = TM.ship = runShip(0, L), life = (type, named, uber) => trialHpMul(foe(type, L, named, false, uber)), k = L > 6 ? [0.85, 0.85 * 0.65, 0.75] : [1, 1, 1];
+  const is = (a, b) => Math.abs(a - b) < 1e-9;
+  ok(`depth ${L}: life of brutes x${k[0]}, named ones x${+k[1].toFixed(2)}, shades x${k[2]}, Uber Elites in full`, is(life('brute'), s.nh * k[0]) && is(life('brute', true), s.eh * k[1])
+    && is(life('shade'), s.nh * k[2]) && is(life('shade', true), s.eh * k[2]) && is(life('brute', true, true), s.eh * s.uh) && is(life('warrior', true), s.eh));
+}
 console.log(bad ? `${bad} checks FAILED` : 'all checks passed'); process.exit(bad ? 1 : 0);
