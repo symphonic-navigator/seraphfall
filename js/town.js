@@ -16,6 +16,7 @@ import { biomeFor, GEMS, GEM_TIERS, TOWN, PLAYER, RUN, LEGENDARY, dustValue, rol
 import { syncGemLocks } from './pouch.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
+import { greet, farewell, loadTownTalk } from './towntalk.js';
 import { toast, glyph } from './ui.js';
 import { icon, bagUpgrades, onInventoryChanged, socketCompareLines, socketSwapLines, socketOf, toggleLock } from './inventory.js';
 import { computeStats, dropItem } from './entities.js';
@@ -173,6 +174,7 @@ function makeNpc(n) {
 const NPC_GLOW = { priest: 0xff5a3a, wisewoman: 0xb070ff, gambler: 0xffc050 };
 
 export function buildTown(map) {
+  loadTownTalk();
   const built = buildLevel(map);
   const { group, decor } = built;
   const at = (k, obj) => { const [x, z] = SPOTS[k]; obj.position.set(x, 0, z); group.add(obj); decor.push(obj); return obj; };
@@ -221,7 +223,7 @@ export function buildTown(map) {
 }
 
 // talk to a townsperson: their window of the altar (ADR 0021/0025)
-export function openNpc(n) { openAltar(n.kind, 0, { tabs: n.tabs, who: n.name, title: n.title, sub: n.sub, at: n.at }); }
+export function openNpc(n) { openAltar(n.kind, 0, { id: n.id, tabs: n.tabs, who: n.name, title: n.title, sub: n.sub, at: n.at }); greet(n.id); }
 
 // spawn spot in town (next to the return portal)
 export const townArrival = () => ({ x: SPOTS.portal[0], z: SPOTS.portal[1] + 2.4 }); // between portal and campfire
@@ -302,6 +304,7 @@ function premark() {
 }
 export function closeAltar() {
   G.mode = 'play'; $('altar').classList.remove('show'); sfx('menu');
+  if (A.host?.id) farewell(A.host.id);
 }
 function switchTab(d) {
   const n = A.tabs.length; if (n < 2) return;

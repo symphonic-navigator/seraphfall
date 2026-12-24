@@ -272,6 +272,45 @@ export function playVoice(hero, key) {
   voiceEnd = ctx.currentTime + b.duration;
   return b.duration;
 }
+// ---- the townsfolk (towntalk.js, ADR 0111): sfx/town/<clip>.mp3, fetched on arriving in the town
+const talks = {}, talksRequested = new Set();
+let talk = null; // what is being said: { gain, sources, end }
+export function loadTalk(names) {
+  if (!ctx) return;
+  for (const n of names) {
+    if (talksRequested.has(n)) continue;
+    talksRequested.add(n);
+    fetch(`sfx/town/${n}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
+      .then((ab) => ctx.decodeAudioData(ab)).then((b) => { talks[n] = b; })
+      .catch(() => { /* this line stays unsaid */ });
+  }
+}
+// speaks the clips one after the other; returns their length in seconds, or 0 while it can't
+export function playTalk(names) {
+  const bufs = names.map((n) => talks[n]);
+  if (!ctx || ctx.state !== 'running' || bufs.some((b) => !b)) return 0;
+  stopTalk();
+  const gain = ctx.createGain(), t0 = ctx.currentTime; gain.gain.value = BARK_GAIN; gain.connect(sfxBus);
+  let t = t0;
+  const sources = bufs.map((b, i) => {
+    const src = ctx.createBufferSource(); src.buffer = b; src.connect(gain);
+    if (i) t += 0.06;
+    src.start(t); t += b.duration; return src;
+  });
+  talk = { gain, sources, end: t }; voiceEnd = t;
+  return t - t0;
+}
+// cuts the townsperson short with a quick fade
+export function stopTalk() {
+  if (!talk || !ctx) return;
+  const t = ctx.currentTime;
+  if (t < talk.end) {
+    talk.gain.gain.setTargetAtTime(0, t, 0.04);
+    for (const s of talk.sources) s.stop(t + 0.2);
+    voiceEnd = t + 0.2;
+  }
+  talk = null;
+}
 
 const last = {};
 export function sfx(name) {
