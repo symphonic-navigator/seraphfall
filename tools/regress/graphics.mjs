@@ -16,9 +16,11 @@ const server = createServer(async (q, r) => {
 let fail = 0;
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fail++; };
 const br = await chromium.launch({ args: ['--use-gl=swiftshader', '--mute-audio'] });
-const page = await (await br.newContext({ viewport: { width: 320, height: 180 } })).newPage();
-page.on('pageerror', (e) => check(false, `page error: ${e.message}`));
-const start = async () => {
+let page;
+const start = async () => { // a fresh context each time: the same tab would resume its run instead of the title (save.js)
+  await page?.context().close();
+  page = await (await br.newContext({ viewport: { width: 320, height: 180 } })).newPage();
+  page.on('pageerror', (e) => check(false, `page error: ${e.message}`));
   await page.goto(`http://localhost:${server.address().port}/?dev=1&wisp=off`);
   await page.waitForFunction(() => window.__G?.mode === 'title', null, { timeout: 90000 });
   await page.evaluate(async () => { __dbg.run('bow', 'ranger'); await new Promise((r) => setTimeout(r, 1500)); __dbg.goto(5); });

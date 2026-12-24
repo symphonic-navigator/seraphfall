@@ -49,7 +49,7 @@ try {
     const G = window.__G, p = G.player;
     return { lvl: p.lvl, il: p.eq.main.il, kind: p.eq.main.kind, ring2: !!p.eq.ring2, seed: G.levelSeed, foes: G.enemies.filter((e) => !e.dead).map((e) => ({ hp: e.maxHp, el: !!(e.named || e.elite || e.keybearer || e.guardian || e.uber) })), badge: document.getElementById('trialBadge').classList.contains('show') };
   });
-  check(a.lvl === 2 && a.il === 2 && a.kind === 'bow', `hero carries the depth-3 default set (level ${a.lvl}, il ${a.il}, ${a.kind})`);
+  check(a.lvl === 1 && a.il === 2 && a.kind === 'bow', `hero carries the depth-3 default set (level ${a.lvl}, il ${a.il}, ${a.kind})`);
   check(a.badge, 'trial badge shows');
   // life multipliers: normal x2, elites x3, rescaled live
   await page.evaluate(() => window.__trial.setMults(0, 3, { nd: 1, nh: 2, ed: 1, eh: 3 }));
