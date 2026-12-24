@@ -48,6 +48,7 @@ node tools/regress/stage.mjs [shot_dir]  # 16:9 stage on five window shapes, int
 node tools/regress/town-portal.mjs [shot_dir]  # town portal off the path: walking up from the arrival spot never re-enters it, all ways clear (ADR 0095)
 node tools/regress/waypoints.mjs [shot_dir]  # waypoint pillars: exit gate, keybearer, up to 3 elites spread out; waking, travel list, depth record (ADR 0084)
 node tools/regress/gem-use.mjs  # which gems count for a path: sapphire for all, ruby not in the wand (ADR 0094)
+node tools/regress/waypoints.mjs [shot_dir]  # waypoint pillars: exit gate, keybearer, up to 3 elites spread out; waking, travel list, depth record (ADR 0084), a model per biome and state (ADR 0103)
 node tools/regress/gem-sheet.mjs [shot_dir]  # every gem description fits its box, all paths, 100-130 % (ADR 0089)
 node tools/regress/secret-walls.mjs  # secret walls cave in within 1 m of the hero, hits still work from afar (ADR 0097)
 node tools/regress/stride.mjs [shot_dir] [root]  # swift stride: x1.75 out of danger, the speed limit, brakes for foes, attacks and new rooms, no flicker, pet and run log (ADR 0102)

@@ -124,7 +124,7 @@ function halo() {
   haloTex = new THREE.CanvasTexture(c);
   return haloTex;
 }
-function glowSprite(color, size, opacity = 0.75) {
+export function glowSprite(color, size, opacity = 0.75) {
   const m = new THREE.SpriteMaterial({ map: halo(), color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
   const s = new THREE.Sprite(m); s.scale.setScalar(size); s.renderOrder = 5;
   return s;

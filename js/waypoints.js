@@ -1,4 +1,4 @@
-// Waypoint pillars: fast travel inside one depth (ADR 0084). Chris walked back across half a depth after finding
+// Waypoint pillars: fast travel inside one depth (ADR 0084, looks ADR 0103). Chris walked back across half a depth after finding
 // the exit gate; Path of Exile 2 lets you hop between a level's waypoints. Each depth gets
 //   - one pillar in front of the exit gate (it wakes when the hero comes near),
 //   - one in the keybearer's hall (wakes when the hero comes near),
@@ -11,11 +11,13 @@
 import * as THREE from 'three';
 import { G } from './state.js';
 import { T } from './dungeon.js';
-import { GEO, part, toonC, basicC, spawnParticles } from './gfx.js';
+import { GEO, part, toonC, spawnParticles } from './gfx.js';
+import { getModel } from './assets.js';
+import { glowSprite } from './shrines.js';
 import { countsAsElite } from './elites.js';
 import { glyph, toast } from './ui.js';
 import { sfx } from './audio.js';
-import { In } from './input.js';
+import { In, CAM_YAW } from './input.js';
 
 export const WAYPOINT = {
   elites: 3,        // at most this many elite pillars per depth
@@ -122,37 +124,94 @@ export function placeWaypoints(map, enemies) {
   return (map.pillars = out);
 }
 
-// ---------------------------------------------------------------- meshes
+// ---------------------------------------------------------------- looks (ADR 0103)
+// Each biome has its own monument (assets/models/waypoint_<biome>, generated like the fountains): a standing stone in
+// the grip of living roots, a sandstone obelisk with a bronze ring, an obsidian block with demon horns, a marble column
+// with wings. They all end in an open ring, and the same crystal floats in it everywhere: shape says where you are,
+// crystal and runes say "waypoint" and what state it is in (cyan awake, violet waiting for its elite, grey asleep).
+// h: height in m; ring: centre of the opening (x, y, z as fractions of the height); gem: the crystal's size;
+// turn: what the generated mesh needs to face forward (rad)
+const LOOK = {
+  forest: { h: 2.95, ring: [0, 0.86, 0], gem: 0.14, turn: 4.59 },
+  cellar: { h: 2.95, ring: [0, 0.86, 0], gem: 0.14, turn: 1.45 },
+  hell: { h: 2.95, ring: [0, 0.86, 0], gem: 0.14, turn: 4.59 },
+  heaven: { h: 2.95, ring: [0, 0.86, 0], gem: 0.14, turn: 1.45 },
+};
+const lookOf = (biome) => LOOK[biome.id] ? biome.id : LOOK[biome.tex?.set] ? biome.tex.set : 'cellar';
+
+// The runes are painted cyan in the model's texture and nothing else on it is. The shader finds them by that colour and
+// lets them glow in the state's colour. One material per texture and state, shared by all pillars and kept for good.
+const RUNE = { awake: [WAYPOINT.awake, 1.5], elite: [WAYPOINT.elite, 0.55], dormant: [WAYPOINT.dormant, 0.12] };
+const runeTime = { value: 0 };
+const runeMats = new Map();
+function runeMat(src, state) {
+  const key = `${src.uuid}|${state}`;
+  if (runeMats.has(key)) return runeMats.get(key);
+  const m = src.clone(), [hex, glow] = RUNE[state];
+  const u = { uRune: { value: new THREE.Color(hex) }, uRuneGlow: { value: glow }, uRunePulse: { value: state === 'awake' ? 0.25 : 0 }, uRuneT: runeTime };
+  m.onBeforeCompile = (sh) => {
+    THREE.Material.prototype.onBeforeCompile(sh); // visibility uniforms (lighting.js)
+    Object.assign(sh.uniforms, u);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uRune; uniform float uRuneGlow, uRunePulse, uRuneT;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        float runeV = max(diffuseColor.g, diffuseColor.b);
+        float runeK = smoothstep(0.4, 0.62, (min(diffuseColor.g, diffuseColor.b) - diffuseColor.r) / max(runeV, 0.02)) * smoothstep(0.02, 0.09, runeV);
+        diffuseColor.rgb = mix(diffuseColor.rgb, uRune * 0.35, runeK);`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        totalEmissiveRadiance += uRune * runeK * uRuneGlow * (1.0 + uRunePulse * sin(uRuneT * 2.2 - vMapUv.y * 9.0));`);
+  };
+  m.customProgramCacheKey = () => 'waypointRune';
+  runeMats.set(key, m);
+  return m;
+}
+
+// stand-in while (or if) the model has not loaded: the plain stone pillar
 const stoneCol = (b) => (b.id === 'heaven' ? 0xd8d0c0 : b.id === 'hell' ? 0x4a2a24 : b.id === 'forest' ? 0x5a5a48 : 0x6a6058);
-function makePillar(biome) {
+function plainPillar(biome) {
   const g = new THREE.Group(), stone = toonC(stoneCol(biome)), trim = toonC(0xc8a868, 0x403010, 0.2);
   g.add(part(GEO.box, stone, 0.95, 0.16, 0.95, 0, 0.08, 0));
   g.add(part(GEO.box, stone, 0.72, 0.14, 0.72, 0, 0.23, 0));
-  const col = part(new THREE.CylinderGeometry(0.22, 0.3, 1, 6), stone, 1, 1.75, 1, 0, 1.17, 0); g.add(col);
+  g.add(part(new THREE.CylinderGeometry(0.22, 0.3, 1, 6), stone, 1, 1.75, 1, 0, 1.17, 0));
   g.add(part(GEO.box, trim, 0.62, 0.1, 0.62, 0, 2.08, 0));
-  // the rune band and the crystal on top glow in the pillar's state colour (own materials: they change)
+  return g;
+}
+function makePillar(biome) {
+  const g = new THREE.Group(), id = lookOf(biome), L = LOOK[id];
+  const model = getModel(`waypoint_${id}`, L.h), runes = [];
+  let at = [0, 2.55, 0], gem = 0.2;
+  // the ring and the runes face the camera
+  const body = new THREE.Group(); body.rotation.y = CAM_YAW; g.add(body);
+  if (model) {
+    model.rotation.y = L.turn; body.add(model);
+    model.traverse((o) => { if (o.isMesh && !o.userData.hull && o.material.map) runes.push({ mesh: o, src: o.material }); });
+    at = L.ring.map((v) => v * L.h); gem = L.gem;
+  } else body.add(plainPillar(biome));
   const glowMat = new THREE.MeshBasicMaterial({ color: WAYPOINT.dormant, transparent: true, opacity: 0.9 });
-  const band = new THREE.Mesh(new THREE.TorusGeometry(0.29, 0.035, 6, 6), glowMat); band.rotation.x = Math.PI / 2; band.position.y = 1.45; g.add(band);
-  const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(0.2), glowMat); crystal.scale.y = 1.6; crystal.position.y = 2.55; g.add(crystal);
-  const halo = new THREE.Mesh(GEO.sphereLo, new THREE.MeshBasicMaterial({ color: WAYPOINT.awake, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
-  halo.scale.setScalar(0.55); halo.position.y = 2.55; g.add(halo);
+  const crystal = new THREE.Mesh(new THREE.OctahedronGeometry(gem), glowMat); crystal.scale.y = 1.6; crystal.position.set(...at); body.add(crystal);
+  const halo = glowSprite(WAYPOINT.awake, gem * 7, 0); halo.position.set(...at); body.add(halo);
   const ring = new THREE.Mesh(GEO.ring, new THREE.MeshBasicMaterial({ color: WAYPOINT.awake, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
   ring.scale.setScalar(1.35); ring.position.y = 0.05; g.add(ring);
-  g.userData = { glowMat, crystal, halo, ring, shown: -1 };
+  // once awake it lights the floor in front of it and, softly, the stone (lighting.js pool, kind 'waypoint')
+  const flame = new THREE.Object3D(); flame.position.set(at[0], 1.5, at[2] + 1.3); body.add(flame);
+  g.userData = { glowMat, crystal, halo, ring, runes, shown: -1, y: at[1], biome: id, model: !!model, flame, lightKind: 'waypoint', lightMul: 0 };
   g.userData.anim = (t) => {
     const u = g.userData, on = u.shown === AWAKE;
-    crystal.position.y = 2.55 + Math.sin(t * 1.8 + g.position.x) * (on ? 0.09 : 0.02);
+    runeTime.value = t;
+    crystal.position.y = u.y + Math.sin(t * 1.8 + g.position.x) * (on ? 0.06 : 0.015);
     crystal.rotation.y = t * (on ? 1.2 : 0.2);
-    if (on) { halo.material.opacity = 0.28 + Math.sin(t * 3) * 0.1; ring.material.opacity = 0.45 + Math.sin(t * 2.2) * 0.2; ring.rotation.y = t * 0.6; }
+    if (on) { halo.material.opacity = 0.6 + Math.sin(t * 3) * 0.15; ring.material.opacity = 0.45 + Math.sin(t * 2.2) * 0.2; ring.rotation.y = t * 0.6; }
   };
   return g;
 }
 function showState(p) {
   const u = p.mesh?.userData; if (!u || u.shown === p.state) return;
   u.shown = p.state;
-  const awake = p.state === AWAKE;
-  u.glowMat.color.setHex(awake ? WAYPOINT.awake : p.kind === 'elite' ? WAYPOINT.elite : WAYPOINT.dormant);
+  const awake = p.state === AWAKE, look = awake ? 'awake' : p.kind === 'elite' ? 'elite' : 'dormant';
+  u.glowMat.color.setHex(WAYPOINT[look]);
   u.glowMat.opacity = awake ? 1 : p.kind === 'elite' ? 0.55 : 0.9;
+  for (const r of u.runes) r.mesh.material = runeMat(r.src, look);
+  u.lightMul = awake ? 1 : 0;
   if (!awake) { u.halo.material.opacity = 0; u.ring.material.opacity = 0; }
 }
 // meshes for map.pillars into the level group; their animation runs with the level's decor (main.js)

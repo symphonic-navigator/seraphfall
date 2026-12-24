@@ -62,6 +62,19 @@ try {
   check(ps.every((p) => p.state === 0), 'all pillars start unseen');
   check(await page.evaluate(async () => { const d = await import('./js/dungeon.js'); return window.__G.map.pillars.every((p) => !d.walkable(p.x, p.z) && d.walkable(p.x, p.z + 1.3)); }), 'pillar tiles block, the arrival spot in front is open');
   check(await page.evaluate(() => window.__G.map.pillars.filter((p) => p.kind === 'elite').every((p) => p.e && p.e.named && !p.e.uber && p.e.pillar !== undefined)), 'each elite pillar belongs to a named (non-Uber) elite');
+  // every biome has its own monument with runes and a crystal in the state's colour (ADR 0103)
+  const look = await page.evaluate(async () => {
+    const W = await import('./js/waypoints.js'), D = await import('./js/data.js'), out = {};
+    for (let L = 1; L <= 8; L++) {
+      const g = new window.__G.levelGroup.constructor(), map = { pillars: [{ kind: 'exit', x: 0, z: 0, state: 0 }, { kind: 'elite', x: 3, z: 0, state: 1 }, { kind: 'exit', x: 6, z: 0, state: 2 }] };
+      W.buildWaypoints(map, g, [], D.biomeFor(L));
+      const u = map.pillars.map((p) => p.mesh.userData);
+      out[L] = { biome: u[0].biome, model: u.every((x) => x.model && x.runes.length > 0), mats: new Set(u.map((x) => x.runes[0]?.mesh.material.uuid)).size, light: u.map((x) => x.lightMul).join('') };
+    }
+    return out;
+  });
+  check(Object.values(look).map((l) => l.biome).join(' ') === 'forest forest cellar cellar hell hell heaven heaven' && Object.values(look).every((l) => l.model), 'each biome has its own pillar model, with runes');
+  check(Object.values(look).every((l) => l.mats === 3 && l.light === '001'), 'asleep, waiting and awake pillars look different; only awake ones give light');
   // approach wakes the exit and keybearer pillars
   const near = (k) => page.evaluate((k) => { const p = window.__G.map.pillars.find((q) => q.kind === k); window.__G.player.pos.x = p.x; window.__G.player.pos.z = p.z + 4; }, k);
   await near('exit'); await sleep(600);
@@ -81,7 +94,12 @@ try {
   check(s2.filter((p) => p.kind === 'elite').every((p) => p.state === 2), 'slaying the elites wakes their pillars');
   // travel: stand at the exit pillar, pick the next one, F
   await page.evaluate(() => { window.__G.player.lastHurtT = -99; for (const e of window.__G.enemies) e.active = false; });
-  await sleep(400);
+  // all those kills can bring a level-up, whose choice opens once it is calm (ADR 0075): take it, it pauses the game
+  for (let i = 0; i < 40 && !(await listShown()); i++) {
+    if (await page.evaluate(() => window.__G.mode === 'levelup')) await page.keyboard.press('Enter');
+    await sleep(250);
+  }
+  if (!(await listShown())) console.log('     state:', await page.evaluate(() => JSON.stringify({ mode: window.__G.mode, calm: !window.__G.inCombat, hurt: window.__G.time - window.__G.player.lastHurtT })));
   check(await listShown(), 'standing at an awake pillar out of combat opens the travel list by itself');
   const entries = await page.evaluate(() => [...document.querySelectorAll('#wayp .wpc')].map((c) => c.textContent));
   check(entries.length === s2.length - 1, `the list holds every other awake pillar (${entries.join(', ')})`);
