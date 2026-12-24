@@ -24,6 +24,7 @@ node tools/regress/achievements.mjs  # achievements: earned in real runs only, s
 node tools/regress/checkpoints.mjs   # depth checkpoints: death rises at the depth start, reload can't skip it; Hardcore ends the run (ADR 0086)
 node tools/regress/runtools.mjs [shot_dir] [part]  # playtest tools (F7 in a dev run): live foe values and omens, restart / earlier depths, build saved (ADR 0087)
 node tools/regress/uniques.mjs [shot_dir] [part]  # the twelve Unique bosses: draw, lair, F7, reload, Lab picker, all fights end, held gems in the inventory (ADR 0088)
+node tools/regress/secret-ending.mjs [shot_dir] [part]  # the secret ending needs all elites and all old ones met: rule, reload, the Archon's death on Normal and Judgement (ADR 0105)
 node tools/regress/loot-labels.mjs  # ground labels with icons, faceted SVG gems, three beam grades (ADR 0081)
 node tools/regress/new-loot.mjs  # "+N since you last looked", Gems n/legendary count, legendary sweep (ADR 0068)
 node tools/regress/pouch-lift.mjs  # gem pouch at every interface size: page badges and hints inside the panel (ADR 0068, 0080)

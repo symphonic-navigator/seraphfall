@@ -285,6 +285,7 @@ function showWin() {
     : G.boss?.apotheosis
       ? 'Judgement is passed, and you left no one behind. You rose where the Archon fell.'
       : 'Judgement is passed. You walked through every hell there is, and heaven sings your name.';
+  if (G.boss?.thorough && !G.boss.secret) $('winText').innerHTML += '<span class="unlock">Something old still breathes in the depths. The Archon took its last words with it.</span>';
   winSel.opts = next
     ? [{ label: `Ascend into ${next.name} with this hero`, run: ascend }, { label: 'Begin anew with a new hero', run: goClassSelect }]
     : [{ label: 'Begin anew', run: goClassSelect }];
@@ -1011,7 +1012,7 @@ function updatePlay(dt) {
   // death / victory
   if (p.dead && p.deadT > 1.6 && G.trial) { trialOutcome('died'); return; }
   if (p.dead && p.deadT > 1.6) showDeath(); // a checkpoint to rise from, or the end of a Hardcore run (ADR 0086)
-  if (G.boss && G.boss.dead && G.boss.deathT > (G.boss.apotheosis ? 15.4 : G.boss.thorough ? 7.6 : 4.2)) {
+  if (G.boss && G.boss.dead && G.boss.deathT > (G.boss.apotheosis ? 15.4 : G.boss.secret ? 7.6 : 4.2)) {
     showWin();
   }
   if (G.boss && G.boss.dead && !G._bossCleansed) {
@@ -1168,6 +1169,7 @@ const DBG_ROWS = [
   { label: () => 'Reveal whole map', run: () => { G.revealed.fill(1); updateMinimap(0, true); } },
   { label: () => `Difficulty  ◀ ${DIFFICULTIES[dbg.diff].name} ▶  (reloads depth)`, run: () => { closeDebug(); setDifficulty(dbg.diff); unlockTier(dbg.diff); diffI = dbg.diff; forgetStarts(); markCheckpoint(true); loadLevel(G.level); }, lr: 'diff', cheat: true },
   { label: () => 'Slay all elites (thorough run, opens the top level)', run: () => { window.__dbg.thorough(); toast('Every named elite counts as slain', 'gold'); }, cheat: true },
+  { label: () => 'Slay all old ones (with all elites: the secret ending)', run: () => { window.__dbg.oldOnes(); toast('Every old one met so far counts as slain', 'gold'); }, cheat: true },
   { label: () => 'Wound the Archon (to 1 life in this form)', run: () => { if (G.boss && !G.boss.dead) G.boss.hp = 1; }, cheat: true },
   { label: () => 'Monster showcase: every rigged enemy, standing still', run: () => { closeDebug(); window.__dbg.zoo(); } },
   { label: () => 'Playtest tools: restart depths, foe damage and life, omens, save the build (F7)', run: () => { closeDebug(); if (!openRunTools()) toast('Only in a normal run', 'warn'); } },
@@ -1275,6 +1277,8 @@ window.__dbg = {
   win: () => showWin(),
   // mark every named elite of the run as slain (opens the top level, makes the Archon fight the thorough one)
   thorough: () => { G.run.eliteTotal = Math.max(1, G.run.eliteTotal || 0); G.run.elites = G.run.eliteTotal; gainXp(0); },
+  // mark every Unique boss the run has met on this difficulty as slain (with thorough(): the secret ending, ADR 0105)
+  oldOnes: () => { const u = G.run.uniques; for (const L in u?.seen || {}) if (u.seen[L][RUN.tier]) u.dead[`${RUN.tier}:${L}`] = u.seen[L][RUN.tier]; },
   elite: () => makeElite(G.player.pos.x + 2, G.player.pos.z, null, G.level),
   // an awake enemy at an offset from the player (target lock tests)
   foe: (type = 'brute', dx = 4, dz = 0) => { const p = G.player.pos; const room = G.map.rooms[roomAt(p.x, p.z)] || null; const e = spawnEnemy(type, p.x + dx, p.z + dz, room, G.biome.id, G.level); e.active = true; return e; },

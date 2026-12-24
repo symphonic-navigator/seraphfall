@@ -197,6 +197,14 @@ export function setHeroWeapons() {
 // ---------------------------------------------------------------- experience
 // every named elite of the run so far is slain (the top-level gate and the Archon's reward)
 export const isThorough = () => (G.run?.eliteTotal || 0) > 0 && (G.run.elites || 0) >= G.run.eliteTotal;
+// The Unique bosses ("the old ones", ADR 0088) this run has met on this difficulty, and how many of them fell. Only what
+// a depth was really built with counts: a depth without a released boss, or built before it had one, asks for nothing.
+export function oldOnes() {
+  const u = G.run?.uniques, met = Object.keys(u?.seen || {}).filter((L) => u.seen[L]?.[RUN.tier]);
+  return { met: met.length, slain: met.filter((L) => u.dead?.[`${RUN.tier}:${L}`]).length };
+}
+// The secret ending (the Archon's last words, on Judgement the Apotheosis) asks for every named elite and every old one (ADR 0105)
+export const earnedSecretEnding = () => { const o = oldOnes(); return isThorough() && o.slain >= o.met; };
 export function gainXp(n) {
   const p = G.player;
   if (!p || p.dead || p.lvl >= MAX_CHAR_LEVEL || G.lab) return; // the Balancing Lab fixes the hero's level
@@ -2191,7 +2199,7 @@ function dropRelic(b) {
   }, 3400);
 }
 
-// The Apotheosis: after a thorough win on the last tier, the hero rises in a pillar of light,
+// The Apotheosis: after a win on the last tier that earned the secret ending, the hero rises in a pillar of light,
 // crowned with a halo and wings of their own.
 function updateApotheosis(b, dt) {
   const p = G.player, t = b.deathT - (ARCHON_FADE.apotheosis + 0.6); // after the whisper and the gold dissolve
@@ -2247,16 +2255,16 @@ export function updateBoss(dt) {
     // the mask reforms, it rises, thanks you, and dissolves into gold
     if (!b.mended) {
       b.mended = true; mendArchon(m); m.group.visible = true; m.group.traverse((o) => { if (o.userData.mat) o.material = o.userData.mat; });
-      // the last tier, won thoroughly: a different whisper, and the Apotheosis
-      b.apotheosis = b.thorough && !DIFFICULTIES[RUN.tier + 1];
-      duckMusic(b.apotheosis ? 9 : b.thorough ? 8 : 6);
+      // the secret ending on the last tier: a different whisper, and the Apotheosis
+      b.apotheosis = b.secret && !DIFFICULTIES[RUN.tier + 1];
+      duckMusic(b.apotheosis ? 9 : b.secret ? 8 : 6);
       const tierId = DIFFICULTIES[RUN.tier]?.id;
       const whisper = archonLastWords(tierId), voice = archonLastWordsVoice(tierId);
       if (b.apotheosis) setTimeout(() => { showBanner('…', whisper); sfx(voice); }, 900);
       else {
         setTimeout(() => sfx('thanks'), 900); toast('…', 'boss');
-        // a thorough hero hears one more line once the thanks has faded
-        if (b.thorough) setTimeout(() => { showBanner('…', whisper); sfx(voice); }, 3800);
+        // a hero who earned the secret ending hears one more line once the thanks has faded
+        if (b.secret) setTimeout(() => { showBanner('…', whisper); sfx(voice); }, 3800);
       }
       if (b.thorough) dropRelic(b);
     }
@@ -2278,10 +2286,11 @@ export function updateBoss(dt) {
       b.active = true; G.bossActive = true; G.shake = 0.4; ai.t = 2.6;
       setTrack('boss');
       // a thorough hero (every named elite slain) meets a stronger Archon, and is paid for it
-      b.thorough = isThorough();
+      b.thorough = isThorough(); b.secret = earnedSecretEnding();
       if (b.thorough) { b.hp = b.maxHp = Math.round(b.maxHp * THOROUGH.bossHp); }
-      showBanner('The Fallen Archon', b.thorough
-        ? 'It watched you hunt down every one of them. It has been waiting for someone like you.'
+      showBanner('The Fallen Archon', b.thorough && !b.secret
+        ? 'It watched you hunt them down. But something old still breathes above, and it knows.'
+        : b.thorough ? 'It watched you hunt down every one of them. It has been waiting for someone like you.'
         : 'He was the most beautiful thing in heaven. Hell did not kill him. It moved in.');
     }
     m.body.position.y = 0.3 + Math.sin(b.bob * 1.5) * 0.15;

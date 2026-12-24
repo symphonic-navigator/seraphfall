@@ -16,6 +16,7 @@ import {
 import { MODIFIERS, modName } from './modifiers.js';
 import { AFFIXES, ELITES } from './elites.js';
 import { uniqueDepths } from './uniques.js';
+import { oldOnes } from './entities.js';
 import { BRANCHES } from './branches.js';
 import { BREAK } from './breakables.js';
 import { MASSACRE, streakDust } from './massacre.js';
@@ -126,7 +127,8 @@ const CHAPTERS = [
       <h4>Thoroughness</h4>
       <p>Level ${MAX_CHAR_LEVEL} only opens while <b>every named elite of the run</b> has been slain (the elite counter on the HUD); until then XP stops just short of it.
       A thorough hero faces a stronger Archon (+${pct(THOROUGH.bossHp - 1)} life, +${pct(THOROUGH.bossDmg - 1)} damage), who leaves an extra relic as good as depth ${THOROUGH.relicDepth} of the next difficulty tier.</p>
-      ${p ? `<p class="cx-now">This run: elites slain ${G.run?.elites || 0} of ${G.run?.eliteTotal || 0} so far.</p>` : ''}`;
+      ${uniqueDepths().length ? '<p>Some of what the Archon knows it tells only to a hero who left <b>no named elite and no old one</b> standing on the way down (see The dungeon).</p>' : ''}
+      ${p ? `<p class="cx-now">This run: elites slain ${G.run?.elites || 0} of ${G.run?.eliteTotal || 0}${oldOnes().met ? `, old ones ${oldOnes().slain} of ${oldOnes().met}` : ''} so far.</p>` : ''}`;
   } },
 
   { id: 'resonance', title: 'Resonance', html() {
@@ -217,7 +219,7 @@ const CHAPTERS = [
         row('Exit room', 'The stairs down only work once the crowned guardians of the exit room are dead. Until then an iron grate lies over the stairwell.'),
         row('Stairs up', 'From depth 2 on, the stairs you came down by stand in the start room. Walk up them to return to the depth above: it is as you left it, and you arrive at its stairs down.'),
         row('Forgotten depths', 'Go two depths further down and a depth is forgotten: walk back up and it has been rebuilt, with fresh foes and the usual amount of loot, but none of its best (no items above the depth\'s own level, no top rolls, no top-tier gems).'),
-        ...(uniqueDepths().length ? [row('The old ones', `On depth ${uniqueDepths().join(', ')} something old waits in a large side chamber half way down: one of three bosses per depth, drawn anew on every difficulty and never the same one twice. They are optional and stronger than any Uber Elite. Each has a weakness; the line under its life bar tells you what to do. Leave its chamber and it gives up, but slowly heals; leave the depth and it is back at full strength. It pays with items rolled one depth deeper and a chance of a legendary gem.`)] : []),
+        ...(uniqueDepths().length ? [row('The old ones', `On depth ${uniqueDepths().join(', ')} something old waits in a large side chamber half way down: one of three bosses per depth, drawn anew on every difficulty and never the same one twice. They are optional and stronger than any Uber Elite, but the Archon remembers which of them still breathe. Each has a weakness; the line under its life bar tells you what to do. Leave its chamber and it gives up, but slowly heals; leave the depth and it is back at full strength. It pays with items rolled one depth deeper and a chance of a legendary gem.`)] : []),
         row('Side chambers', 'Optional rooms off the main path, each guarded by a named elite.'),
         row('Secret rooms', `Hidden behind cracked, crumbling walls. A wall breaks after ${B.crackHp} hits: a sword or arrow hit counts 1, a combo finisher or Cleave 2, a Mythic Burst ${B.crackHp}. Each secret room holds ${B.secretDust[0]}-${B.secretDust[1]} magic dust.`),
         row('Chests', 'Every cleared hall (except the exit) leaves a chest.'),
