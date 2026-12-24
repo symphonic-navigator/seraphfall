@@ -10,6 +10,7 @@ import { G } from './state.js';
 import { In, Mouse, CONTROLS, mouseMode } from './input.js';
 import { findPath, lineClear } from './dungeon.js';
 import { stageW, stageH } from './view.js';
+import { PLAYER } from './data.js';
 
 export const MOUSE = {
   aimHold: 0.35,   // s the hero keeps facing the cursor after the last skill press
@@ -20,6 +21,8 @@ export const MOUSE = {
   meleeReach: 2.3, // m: the Blade swings from here (sword reach in entities.js is 3.6 m with the lunge)
   talk: 1.6,       // m: close enough to talk to an NPC (main.js NEAR is 1.75)
   npcPick: 1.4,    // m around an NPC's spot that a click counts as "on" it
+  propPick: 0.35,  // m around a crate, barrel or vase that a click counts as "on" it
+  idle: 5,         // s without moving the mouse: 1 and Space no longer aim at the cursor
   giveUp: 6,       // s: a walk that doesn't arrive by then stops
 };
 
@@ -71,6 +74,9 @@ function npcAt(gp) {
   }
   return best;
 }
+
+// a crate, barrel or vase under the cursor
+const breakableAt = (gp) => (G.built?.breakables || []).some((b) => !b.broken && Math.hypot(b.x - gp.x, b.z - gp.z) < b.r + MOUSE.propPick);
 
 function setGoal(x, z) {
   const p = G.player;
@@ -144,7 +150,7 @@ export function updateMouse(dt) {
       const npc = npcAt(gp);
       clearWalk();
       if (npc) { st.intent = 'npc'; st.npc = npc; setGoal(npc.x, npc.z); }
-      else if (In.shift) st.intent = 'stand';
+      else if (In.shift || (p.path !== 'sword' && breakableAt(gp))) st.intent = 'stand'; // a crate or vase is shot, not walked into
       else if (G.hover) { st.intent = 'attack'; st.target = G.hover; }
       else { st.intent = 'move'; setGoal(gp.x, gp.z); }
     }
@@ -185,12 +191,17 @@ export function updateMouse(dt) {
     const npc = npcAt(gp);
     if (npc && Math.hypot(npc.x - p.pos.x, npc.z - p.pos.z) - (npc.r ? npc.r - MOUSE.talk : 0) < MOUSE.talk + 0.3) In.pressed.interact = true;
   }
+  // hold the right button: Multishot again as soon as it is ready, like a held skill in Diablo (ADR 0109).
+  // Only while it can be cast, so an empty mana pool doesn't complain every frame; the first press still does.
+  if (p.path === 'bow' && Mouse.held.has(2) && (p.multiCd || 0) <= 0 && p.mana >= Math.round(PLAYER.multishot.cost * p.stats.costMul)) In.pressed.bow = true;
   // the mouse's share of the primary attack; keys and the pad keep theirs
   In.held.attack = In.keyAttack.held || atkHeld;
   In.pressed.attack = In.keyAttack.pressed || atkPressed;
 
   // aim: at the hovered foe (or the cursor) while a skill is in use, and for a moment after
-  const using = atkHeld || In.held.bow || In.held.spell || In.pressed.dodge || In.pressed.bow || In.pressed.spell;
+  // a cursor left alone (a trackpad while both hands are on the keys) aims nothing: the aim assist takes over
+  const fresh = Mouse.held.size > 0 || performance.now() - Mouse.t < MOUSE.idle * 1000;
+  const using = atkHeld || (fresh && In.cursorSkill);
   if (using) st.aimT = MOUSE.aimHold; else st.aimT -= dt;
   const arrows = In.aimActive; // arrow keys already aim: they win
   if (In.mouseLock) { if (!arrows) { In.aim.x = 0; In.aim.y = 0; In.aimActive = false; } } // the pinned foe is the aim (lock.js)

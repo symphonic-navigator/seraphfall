@@ -41,22 +41,33 @@ addEventListener('blur', () => { keys.clear(); Mouse.held.clear(); });
 
 // ---- mouse: position always, buttons only when they go down on the game canvas (not on HUD, menus or the map)
 // Mouse.x/y: client pixels; buttons: 0 left, 1 middle, 2 right
-export const Mouse = { x: 0, y: 0, seen: false, held: new Set(), pressed: new Set() };
+// t: when it was last moved or clicked (ms)
+export const Mouse = { x: 0, y: 0, seen: false, t: -1e9, held: new Set(), pressed: new Set() };
 const onCanvas = (e) => e.target?.id === 'c';
 addEventListener('pointermove', (e) => {
   if (e.pointerType !== 'mouse') return;
-  Mouse.x = e.clientX; Mouse.y = e.clientY; Mouse.seen = true;
+  Mouse.x = e.clientX; Mouse.y = e.clientY; Mouse.seen = true; Mouse.t = performance.now();
+  // a release the page never saw (outside the window, a browser menu): the move event knows better
+  for (const [b, bit] of [[0, 1], [1, 4], [2, 2]]) if (!(e.buttons & bit)) Mouse.held.delete(b);
   if (Math.abs(e.movementX) + Math.abs(e.movementY) > 2) In.lastDevice = 'kb';
 });
-addEventListener('pointerdown', (e) => {
-  if (e.pointerType !== 'mouse') return;
-  Mouse.x = e.clientX; Mouse.y = e.clientY; Mouse.seen = true; In.lastDevice = 'kb';
+// Buttons come from mousedown / mouseup: while one button is held, pointer events don't report a second one at all
+// (no pointerdown, and pointerup only for the last release), so Multishot was dead while the left button shot (ADR 0109).
+let ptr = 'mouse';
+addEventListener('pointerdown', (e) => { ptr = e.pointerType; }, true); // a touch sends emulated mouse events: ignored
+addEventListener('mousedown', (e) => {
+  if (ptr !== 'mouse') return;
+  Mouse.x = e.clientX; Mouse.y = e.clientY; Mouse.seen = true; Mouse.t = performance.now(); In.lastDevice = 'kb';
   if (!onCanvas(e)) return;
   if (e.button === 1) e.preventDefault(); // no auto-scroll on the middle button
   if (!Mouse.held.has(e.button)) Mouse.pressed.add(e.button);
   Mouse.held.add(e.button);
 });
-addEventListener('pointerup', (e) => { if (e.pointerType === 'mouse') Mouse.held.delete(e.button); });
+addEventListener('mouseup', (e) => { Mouse.held.delete(e.button); Mouse.t = performance.now(); });
+// a clicked button (the speaker on the title) must not keep the focus: Enter and Space would press it again
+addEventListener('click', (e) => { if (e.detail > 0 && document.activeElement?.tagName === 'BUTTON') document.activeElement.blur(); }, true);
+// trackpads: two fingers on the playfield neither zoom the page (pinch) nor scroll or swipe it away
+addEventListener('wheel', (e) => { if (onCanvas(e)) e.preventDefault(); }, { passive: false });
 // the right button is a skill on the canvas, never the browser menu
 addEventListener('contextmenu', (e) => { if (onCanvas(e)) e.preventDefault(); });
 
@@ -146,9 +157,12 @@ export function poll(dt) {
   // dodge: Space (Diablo IV's evade); Shift only in the keyboard-only preset, the mouse presets need it for "attack in place"
   P.dodge = padPressed.b || kp('Space') || (keysOnly && kp('ShiftLeft'));
   // target lock (hold): left trigger, so the right thumb stays on the face buttons.
-  // Mouse: hovering a foe aims at it anyway; hold the middle button to pin it. F only without a mouse (F = interact otherwise).
-  H.lock = padHeld.lt || mb(1) || (keysOnly && k('KeyF'));
-  In.mouseLock = mb(1);
+  // Mouse: hovering a foe aims at it anyway; hold the middle button or F (trackpads have no middle button) to pin it.
+  // F is interact as well: that only matters in town and at waypoints, where there is nothing to lock.
+  H.lock = padHeld.lt || mb(1) || k('KeyF');
+  In.mouseLock = mb(1) || (mm && k('KeyF'));
+  // skills that aim at the cursor (mouse.js); J / K / L don't: played without the mouse they use the aim assist
+  In.cursorSkill = mb(2) || mp(2) || k('Digit1') || kp('Digit1') || kp('Space');
   // signature skill (pad Y: Shield Charge / trap / Burst): 1 like Diablo's first skill slot, L as before
   H.spell = padHeld.y || k('KeyL') || k('Digit1');
   P.spell = padPressed.y || kp('KeyL') || kp('Digit1');

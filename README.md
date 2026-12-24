@@ -97,11 +97,11 @@ The public site is deployed by `.github/workflows/pages.yml` on every push to `m
 | Move | Left stick | WASD (or click on the floor in the "Click to move" preset) | WASD |
 | Aim | Right stick | Mouse cursor (hover a foe to target it) | Arrow keys |
 | Sword / axe (Hunter: shoot, Mystic: wand bolts; hold) | A | Left mouse button (J too) | J |
-| Cleave (Hunter: Multishot, Mystic: Arcane Nova) | X / RT | Right mouse button | K |
+| Cleave (Hunter: Multishot, Mystic: Arcane Nova) | X / RT | Right mouse button (hold: Multishot repeats) | K |
 | Block (hold) / Shield Charge (tap) (Hunter: snare trap, Mystic: Mythic Burst) | Y | 1 | L |
 | Heal | LB | Q | Q / H |
 | Dodge (toward the cursor with the mouse) | B | Space | Space / Shift |
-| Target lock (hold) | LT | Middle mouse button (pins the foe under the cursor) | F |
+| Target lock (hold) | LT | Middle mouse button or F (pins the foe under the cursor) | F |
 | Switch locked target | Right stick flick left / right | Arrow left / right | Arrow left / right |
 | Attack in place (no walking) | | Shift + click | |
 | Talk / use (NPCs, fountain, altar) | A | F (Enter, or click the NPC) | J / Enter |
@@ -120,7 +120,7 @@ The public site is deployed by `.github/workflows/pages.yml` on every push to `m
 | Music volume | via Pause | `,` `.` | `,` `.` |
 | Mute all sound (remembered in this browser) | speaker button on the title screen | Ctrl + M | Ctrl + M |
 
-**Keyboard and mouse** follow Diablo IV and offer both styles that Path of Exile 2 offers (`docs/adr/0072`). Three presets, picked under *Pause → Controls* or cycled with F9 and remembered in this browser: **WASD + mouse** (default: WASD moves, the cursor aims, left click is the primary attack), **Click to move** (a left click on the floor walks there, on a foe attacks it, on an NPC talks; Shift + click attacks in place; WASD still works and cancels the walk) and **Keyboard only** (the old J / K / L layout). Hover a foe to aim at it (white ring); the middle button pins it like LT. Right click in the inventory equips, like in Diablo. The on-screen key hints follow the preset (`js/input.js`, `js/mouse.js`). A PlayStation pad (DualSense, DualShock) is recognised by its id and the hints switch to its symbols by themselves (`docs/adr/0079`).
+**Keyboard and mouse** follow Diablo IV and offer both styles that Path of Exile 2 offers (`docs/adr/0072`). Three presets, picked under *Pause → Controls* or cycled with F9 and remembered in this browser: **WASD + mouse** (default: WASD moves, the cursor aims, left click is the primary attack), **Click to move** (a left click on the floor walks there, on a foe attacks it, on an NPC talks; Shift + click attacks in place; WASD still works and cancels the walk) and **Keyboard only** (the old J / K / L layout). Hover a foe to aim at it (white ring); the middle button or F pins it like LT. J / K / L work in every preset and aim by themselves, handy on a trackpad. Right click in the inventory equips, like in Diablo. A new hero's first depth shows a *First steps* list with the keys, ticked off as they are used, never on a pad (`js/kbintro.js`, `docs/adr/0109`). The on-screen key hints follow the preset (`js/input.js`, `js/mouse.js`). A PlayStation pad (DualSense, DualShock) is recognised by its id and the hints switch to its symbols by themselves (`docs/adr/0079`).
 
 **Full-screen map:** press D-pad down (keyboard `N`) and the explored depth lies half transparent over the screen, Diablo-style: drawn in the camera's isometric angle and fixed (the whole level always fits, nothing scrolls; the hero's arrow moves on it). Where open ground leads on into the unexplored, the edge is drawn frayed. It marks the way down and up, waypoint pillars, portals, chests, the key, items, Uber Elites, elites, foes and your companion, with a legend of what is on screen. The game keeps running underneath. Its opacity can be set in the pause menu (*Map opacity*, 25–100 %, default 65 %, remembered in `localStorage` `seraphfall.map`). Tuning lives in `BIGMAP` (`js/bigmap.js`, see `docs/adr/0064`).
 
@@ -167,6 +167,7 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `js/pouch.js` | Gem pouch: the fixed gem grid (kind × tier I–VI) on a Gems and a Legendary page, cell and colour locks that also cover gems not owned yet (ADR 0031, 0048) |
 | `js/data.js` | All tuning (difficulty tiers in `DIFFICULTIES`): biomes, enemies, XP and level-up choices, weapons, items, gems, paths |
 | `js/upgrades.js` | Upgrade signals: hopping upgrade arrow and sound, ground labels with gear deltas, pickup toasts, bad-luck protection (`rollDrop`) |
+| `js/kbintro.js` | First steps for keyboard and mouse on a new hero's first depth: names the keys, ticks them off, switches the preset (ADR 0109) |
 | `js/lock.js` | Target lock for gamepad kiting: picks the last-hit enemy, keeps the hero facing it, target switching, the lock marker |
 | `js/glide.js` | Ghost glide: the flicker tell, the translucent dash and its afterimage veil (wraiths, Blinking elites) |
 | `js/juice.js` | Game feel: hit-stop, screen shake and camera kicks, enemy squash, kill bursts and floor splats, drop grades and their beams |

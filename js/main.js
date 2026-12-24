@@ -37,6 +37,7 @@ import {
 import { walkable } from './dungeon.js';
 import { poll, In, CAM_YAW, CONTROLS, CONTROL_NAMES, cycleControlPreset } from './input.js';
 import { updateMouse } from './mouse.js';
+import { updateKbIntro, kbIntroInv, hideKbIntro } from './kbintro.js';
 import { generateTown, buildTown, townArrival, makeTownPortal, themeTownPortal, useFountain, fountainUsed, animateTown, openAltar, openNpc, handleAltarInput } from './town.js';
 import { rollModifiers, populateModifiers, applyModifierEnv, updateModifiers, modSummary, modDescriptions, setModifiers, setOmenRelight } from './modifiers.js';
 import { applyCameraFeel, updateSplats, PREFS, cycleShakePref } from './juice.js';
@@ -894,7 +895,7 @@ function loop(now) {
     updateHud();
   }
   updateBigmap(dt); // full-screen map overlay, D-pad down (ADR 0064)
-  if (G.mode !== 'play') hideWaypoints(); // the travel list only shows in play
+  if (G.mode !== 'play') { hideWaypoints(); hideKbIntro(); } // the travel list and the first steps only show in play
   updateWeather(dt, G.mode === 'play' && !G.lab && !!G.map); // after updateVisuals: it steers the town's sun
   updateNums(G.mode === 'play' || G.mode === 'transition' ? dt : 0);
   tickSave();
@@ -912,7 +913,7 @@ function renderMute() {
   const b = $('muteBtn'), m = AudioState.muted;
   b.classList.toggle('off', m);
   b.textContent = m ? '🔇' : '🔊';
-  b.title = m ? 'Sound is off (M)' : 'Mute all sound (M)';
+  b.title = m ? 'Sound is off (Ctrl + M)' : 'Mute all sound (Ctrl + M)';
   b.setAttribute('aria-pressed', String(m));
 }
 function renderVolumes() {
@@ -960,10 +961,11 @@ function updatePlay(dt) {
   const p = G.player;
   if (In.pressed.debug) { openDebug(); return; }
   if (In.pressed.pause) { G.mode = 'pause'; pauseSel.i = 0; renderPause(); renderVolumes(); show('pause'); sfx('menu'); return; }
-  if (In.pressed.inv && !p.dead) { openInventory(); return; }
+  if (In.pressed.inv && !p.dead) { kbIntroInv(); openInventory(); return; }
   if (In.pressed.quickUpgrade && !p.dead) quickUpgrade(); // D-pad up / U (inventory.js, ADR 0062)
   if (In.pressed.map) { toggleBigmap(); sfx('menu'); }
   updateMouse(dt); // cursor aim, hover target, click-to-move (mouse.js, ADR 0072)
+  updateKbIntro(dt); // first steps for keyboard and mouse (kbintro.js, ADR 0109)
   let gdt = dt;
   if (G.hitstop > 0) { G.hitstop -= dt; gdt = dt * 0.15; }
   G.time += gdt;
@@ -1102,6 +1104,7 @@ function handleLevelUp() {
 }
 addEventListener('click', (e) => {
   const c = e.target.closest('#lvlCards .lvc'); if (!c || G.mode !== 'levelup') return;
+  if (performance.now() - lvlSel.t0 < 700) return; // clicking in a fight can't pick by accident either
   if (lvlSel.i === +c.dataset.i) chooseLevel(); else { lvlSel.i = +c.dataset.i; renderLevelUp(); }
 });
 

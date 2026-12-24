@@ -340,16 +340,19 @@ const GLYPHS = {
   pad: { attack: 'A', bow: 'X', spell: 'Y', heal: 'LB', portal: 'RB', dodge: 'B', lock: 'LT', inv: 'View', pause: 'Menu', confirm: 'A', discard: 'X', back: 'B', tabL: 'LB', tabR: 'RB', nav: '✚', lockItem: 'Y', givePet: 'RT', upgradeAll: '▲', quickUpgrade: '▲', pageL: '◀', pageR: '▶', map: '▼', interact: 'A', rt: 'RT' },
   // PlayStation (DualSense / DualShock, picked by the pad's id in input.js, ADR 0079): same buttons, Sony names
   ps: { attack: '✕', bow: '□', spell: '△', heal: 'L1', portal: 'R1', dodge: '○', lock: 'L2', inv: 'Create', pause: 'Options', confirm: '✕', discard: '□', back: '○', tabL: 'L1', tabR: 'R1', nav: '✚', lockItem: '△', givePet: 'R2', upgradeAll: '▲', quickUpgrade: '▲', pageL: '◀', pageR: '▶', map: '▼', interact: '✕', rt: 'R2' },
-  kb: { attack: 'LMB', bow: 'RMB', spell: '1', heal: 'Q', portal: 'T', dodge: 'Space', lock: 'MMB', inv: 'I', pause: 'Esc', confirm: 'Enter', discard: 'X', back: 'Esc', tabL: 'Q', tabR: 'E', nav: 'Arrows', lockItem: 'R', givePet: 'G', upgradeAll: 'U', quickUpgrade: 'U', pageL: '←', pageR: '→', map: 'Tab', interact: 'F', rt: 'RT' },
+  kb: { attack: 'LMB', bow: 'RMB', spell: '1', heal: 'Q', portal: 'T', dodge: 'Space', lock: 'MMB / F', inv: 'I', pause: 'Esc', confirm: 'Enter', discard: 'X', back: 'Esc', tabL: 'Q', tabR: 'E', nav: 'Arrows', lockItem: 'R', givePet: 'G', upgradeAll: 'U', quickUpgrade: 'U', pageL: '←', pageR: '→', map: 'Tab', interact: 'F', rt: 'RT' },
   keys: { attack: 'J', bow: 'K', spell: 'L', heal: 'Q', portal: 'T', dodge: 'Space', lock: 'F', inv: 'I', pause: 'Esc', confirm: 'Enter', discard: 'X', back: 'Esc', tabL: 'Q', tabR: 'E', nav: 'Arrows', lockItem: 'R', givePet: 'G', upgradeAll: 'U', quickUpgrade: 'U', pageL: '←', pageR: '→', map: 'Tab', interact: 'J', rt: 'RT' },
 };
+// mouse buttons are drawn, not named: a mouse with the button lit (ADR 0109); the name stays in the text for screen readers
+const MOUSE_ICON = { LMB: 'M7 1.2A5.8 5.8 0 0 0 1.2 7v2H7z', RMB: 'M7 1.2A5.8 5.8 0 0 1 12.8 7v2H7z', MMB: 'M5.4 3h3.2v5H5.4z' };
+const face = (txt) => txt.replace(/\b[LRM]MB\b/, (b) => `<svg class="mbtn" viewBox="0 0 14 20" aria-hidden="true"><rect x="1.2" y="1.2" width="11.6" height="17.6" rx="5.8"/><path class="on" d="${MOUSE_ICON[b]}"/><path d="M1.2 9h11.6M7 1.2V9"/></svg><i class="sr">${b}</i>`);
 let lastDev = null;
 const GMAP = { confirm: 'attack', discard: 'bow', back: 'dodge', tabL: 'heal', tabR: 'heal', nav: 'heal', portal: 'heal', lock: 'heal', lockItem: 'spell', givePet: 'heal', upgradeAll: 'heal', quickUpgrade: 'heal', pageL: 'heal', pageR: 'heal', map: 'heal', interact: 'attack', rt: 'heal' };
 const glyphSet = () => In.lastDevice === 'pad' ? (In.padType === 'ps' ? 'ps' : 'pad') : CONTROLS.preset === 'keys' ? 'keys' : 'kb';
 const isPadSet = (set) => set === 'pad' || set === 'ps';
 export function glyph(name) {
   const dev = glyphSet();
-  return `<span data-glyph="${name}" class="glyph g-${isPadSet(dev) ? (GMAP[name] || name) : 'kb'}">${GLYPHS[dev][name]}</span>`;
+  return `<span data-glyph="${name}" class="glyph g-${isPadSet(dev) ? (GMAP[name] || name) : 'kb'}">${face(GLYPHS[dev][name])}</span>`;
 }
 let renderInventoryLazy = () => {};
 export function setInventoryRenderer(fn) { renderInventoryLazy = fn; }
@@ -359,7 +362,7 @@ export function updateGlyphs() {
   lastDev = key;
   if (G.mode === 'inv') renderInventoryLazy();
   const g = GLYPHS[set];
-  document.querySelectorAll('[data-glyph]').forEach((el) => { el.textContent = g[el.dataset.glyph]; el.className = 'glyph g-' + (isPadSet(set) ? (GMAP[el.dataset.glyph] || el.dataset.glyph) : 'kb'); });
+  document.querySelectorAll('[data-glyph]').forEach((el) => { el.innerHTML = face(g[el.dataset.glyph]); el.className = 'glyph g-' + (isPadSet(set) ? (GMAP[el.dataset.glyph] || el.dataset.glyph) : 'kb'); });
   document.body.dataset.device = isPadSet(set) ? 'pad' : 'kb';
   document.body.dataset.pad = In.padType; // PlayStation glyph colours (index.html)
   document.body.dataset.controls = isPadSet(set) ? 'pad' : CONTROLS.preset;

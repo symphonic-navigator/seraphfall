@@ -53,7 +53,7 @@ const CHAPTERS = [
       </table>
       ${table([
         row(g('dodge'), `Dodge roll: invulnerable for ${sec(PLAYER.iframes)}, ${sec(PLAYER.dodgeCd)} cooldown (the Hunter rolls farther, see Paths).`),
-        row(g('lock'), `Target lock (hold): face the enemy you hit last (else the nearest one in front, up to ${LOCK.range} m), move freely, every attack goes to it. Flick the right stick (keyboard only: an arrow key) to switch target. Breaks beyond ${LOCK.keep} m. With a mouse: hold the middle button to pin the foe under the cursor.`),
+        row(g('lock'), `Target lock (hold): face the enemy you hit last (else the nearest one in front, up to ${LOCK.range} m), move freely, every attack goes to it. Flick the right stick (keyboard only: an arrow key) to switch target. Breaks beyond ${LOCK.keep} m. With a mouse: hold the middle button or F to pin the foe under the cursor.`),
         row(g('interact'), 'Talk to the townsfolk, use the altars and the fountain.'),
         row(g('map'), 'Full-screen map of the depth; the game keeps running.'),
         row(g('portal'), `Town portal: stand still for ${TOWN.portalChannel} s. Not while an alerted enemy is within ${TOWN.portalAlertRange} m; a hit cancels it.`),
@@ -64,7 +64,7 @@ const CHAPTERS = [
       <p class="cx-note">Without the lock, attacks go where the right stick points, else a light aim assist picks the nearest enemy in the direction you move. On the pad, RT (PlayStation: R2) fires the same skill as X (□). A PlayStation pad (DualSense, DualShock) is recognised by itself and shows its own symbols: ✕ ○ □ △, L1 / R1, L2.</p>
       <p><b>Keyboard and mouse</b> follow Diablo. Three presets, switched in the pause menu (Controls) or with F9:</p>
       ${table([
-        row('WASD + mouse', 'WASD moves, the hero aims at the cursor. Left click: primary attack, right click: the X skill, 1: the Y skill, Q: heal, Space: dodge (toward the cursor when you stand), T: town portal.'),
+        row('WASD + mouse', 'WASD moves, the hero aims at the cursor. Left click: primary attack, right click: the X skill (the Hunter’s Multishot repeats while you hold it), 1: the Y skill, Q: heal, Space: dodge (toward the cursor when you stand), T: town portal, F (or the middle button): target lock. J / K / L work too and aim by themselves, handy on a trackpad.'),
         row('Click to move', 'Like Diablo: left click on the floor walks there, hold to follow the cursor; left click on a foe attacks it (the Blade walks into reach first); Shift + left click attacks in place; a click on a townsperson walks over and talks. WASD moves too.'),
         row('Keyboard only', 'No mouse: WASD moves, the arrow keys aim, J / K / L are the three skills, F holds the target lock.'),
       ])}
