@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Regression: the Unique bosses' legendary gems (ADR 0090). The draw: one or two of four, even odds, every boss alike,
-// 33 % for the extra one. In a run with the draw on: kept over a reload (the drawn depth is rebuilt the same) and over a
+// the extra one at 20 %, or 60 % for a hero with at most one legendary so far (ADR 0115). In a run with the draw on: kept over a reload (the drawn depth is rebuilt the same) and over a
 // death, carriers pay a legendary, the others the best normal gem, the extra one comes only from the fourth boss.
 //   node tools/regress/boss-legendary.mjs [draw|pay]   (default both; serves the repo itself; needs playwright)
 import { createServer } from 'node:http';
@@ -35,14 +35,14 @@ try {
   const only = process.argv[2]; // draw | pay, to run the halves side by side
   if (only !== 'pay') {
   const d = await page.evaluate(async () => {
-    const U = await import('./js/uniques.js'), N = 40000, n = {}, at = {}; let last = 0;
-    for (let i = 0; i < N; i++) { const x = U.drawLegendaries(); n[x.on.length] = (n[x.on.length] || 0) + 1; for (const L of new Set(x.on)) at[L] = (at[L] || 0) + 1; if (x.last) last++; }
-    return { n, at, last: last / N, N };
+    const U = await import('./js/uniques.js'), N = 40000, n = {}, at = {}; let last = 0, lean = 0;
+    for (let i = 0; i < N; i++) { const x = U.drawLegendaries(); n[x.on.length] = (n[x.on.length] || 0) + 1; for (const L of new Set(x.on)) at[L] = (at[L] || 0) + 1; if (U.lastPays(x, 2)) last++; if (U.lastPays(x, 1)) lean++; }
+    return { n, at, last: last / N, lean: lean / N, N };
   });
   const near = (a, b) => Math.abs(a - b) < 0.015;
   check(Object.keys(d.n).join() === '1,2' && near(d.n[1] / d.N, 0.5), `always one or two carriers, even odds (${JSON.stringify(d.n)})`);
   check([2, 4, 6, 8].every((L) => near(d.at[L] / d.N, 0.375)), `every depth carries one equally often (${JSON.stringify(d.at)})`);
-  check(near(d.last, 0.33), `the extra one in ${(d.last * 100).toFixed(1)} % of draws`);
+  check(near(d.last, 0.2) && near(d.lean, 0.6), `the extra one in ${(d.last * 100).toFixed(1)} % of draws, ${(d.lean * 100).toFixed(1)} % after lean luck`);
 
   }
   await page.evaluate(() => { localStorage.setItem('seraphfall.uniques', '1'); document.getElementById('pause').classList.remove('show'); window.__dbg.run('bow', 'archer'); });
@@ -68,10 +68,10 @@ try {
   }
   if (only === 'draw') throw 0;
   // pay: the boss of each depth, killed through the real death code, for given draws
-  const pay = (tier, draw, order) => page.evaluate(async ([tier, draw, order]) => {
+  const pay = (tier, draw, order, had = 0) => page.evaluate(async ([tier, draw, order, had]) => {
     const G = window.__G, U = await import('./js/uniques.js'), D = await import('./js/data.js');
     const setTier = (i) => { D.RUN.tier = i; D.RUN.diff = D.DIFFICULTIES[i]; }, t0 = D.RUN.tier, L0 = G.level, deep0 = G.deepest; setTier(tier); G.deepest = 8;
-    G.run.uniques = { seen: {}, dead: {}, loot: [] }; G.run.uniques.loot[tier] = draw;
+    G.run.uniques = { seen: {}, dead: {}, loot: [] }; G.run.uniques.loot[tier] = draw; for (let i = 0; i < had; i++) U.countLegendary(tier);
     const out = [];
     for (const [L, f7] of order.map((x) => [].concat(x))) {
       G.level = L; const n = G.pickups.length, e = U.makeUnique(U.uniquesFor(L)[0], G.player.pos.x, G.player.pos.z);
@@ -82,18 +82,33 @@ try {
     }
     G.level = L0; G.deepest = deep0; setTier(t0);
     return out;
-  }, [tier, draw, order]);
+  }, [tier, draw, order, had]);
   const legs = (r) => r.map((x) => x.leg).join();
-  const a = await pay(0, { on: [2, 8], last: false }, [2, 4, 6, 8]);
+  const a = await pay(0, { on: [2, 8], last: 0.99 }, [2, 4, 6, 8]);
   check(legs(a) === '1,0,0,1', `carriers pay, no extra one (${legs(a)})`);
   check([a[1], a[2]].every((x) => x.top === x.want && x.top === 4), `the others drop a Seraphic gem on Normal (${a.map((x) => x.top)})`);
-  const b = await pay(0, { on: [4], last: true }, [8, 6, 4, 2]);
+  const b = await pay(0, { on: [4], last: 0 }, [8, 6, 4, 2]);
   check(legs(b) === '0,0,1,1', `the extra one comes from the fourth, in any order (${legs(b)})`);
-  const c = await pay(0, { on: [2], last: true }, [4, 6, 8, 2]);
+  const c = await pay(0, { on: [2], last: 0 }, [4, 6, 8, 2]);
   check(legs(c) === '0,0,0,2', `on top of what the last one carries (${legs(c)})`);
-  const e = await pay(0, { on: [2], last: true }, [[2, 1], 2, 2, 4, 6]);
+  const e = await pay(0, { on: [2], last: 0 }, [[2, 1], 2, 2, 4, 6]);
   check(legs(e) === '0,1,0,0,0', `a boss put down with F7 or slain again carries none, three are not all (${legs(e)})`);
-  const n = await pay(1, { on: [4], last: false }, [2]), j = await pay(2, { on: [4], last: false }, [2]);
+  const k1 = await pay(0, { on: [2], last: 0.4 }, [2, 4, 6, 8]), k2 = await pay(0, { on: [2], last: 0.4 }, [2, 4, 6, 8], 1), k3 = await pay(0, { on: [2, 4], last: 0.4 }, [2, 4, 6, 8]);
+  check(legs(k1) === '1,0,0,1' && legs(k2) === '1,0,0,0' && legs(k3) === '1,1,0,0', `lean luck brings the extra one, an elite's or a second boss's legendary ends it (${[k1, k2, k3].map(legs).join(' | ')})`);
+  const more = await page.evaluate(async () => {
+    const G = window.__G, U = await import('./js/uniques.js'), D = await import('./js/data.js'), E = await import('./js/elites.js');
+    const old = [true, false].map((last) => { G.run.uniques.loot[0] = { on: [2], last }; return U.uniqueLoot(0).last; });
+    const c = E.ELITES.legendaryWithBosses, was = { ...c }, n0 = U.legendariesFound(); Object.assign(c, { named: 1, uber: 1 });
+    const e = E.makeElite(G.player.pos.x + 2, G.player.pos.z, null, G.level) || G.enemies.at(-1); e.dead = true; E.onEliteDeath(e); Object.assign(c, was);
+    G.enemies = G.enemies.filter((x) => x !== e);
+    const s = D.TOWN.stakes, t = D.RUN.tier, d = D.RUN.diff, at = (i, L) => { D.RUN.tier = i; D.RUN.diff = D.DIFFICULTIES[i]; return s.map((x) => D.stakeCost(x, L)).join('/'); };
+    const cost = [at(0, 6), at(0, 7), at(1, 1), at(2, 1)]; D.RUN.tier = t; D.RUN.diff = d;
+    return { old, found: U.legendariesFound() - n0, cost };
+  });
+  check(more.old[0] < 0.33 && more.old[1] >= 0.33, `saves from before keep their outcome as a roll (${more.old.map((x) => x.toFixed(2))})`);
+  check(more.found === 1, 'a legendary from an elite counts');
+  check(more.cost.join() === '40/110/260,70/110/260,70/110/260,70/110/260', `Corvin's small stake is 70 once Perfect drops (${more.cost.join(', ')})`);
+  const n = await pay(1, { on: [4], last: 0.99 }, [2]), j = await pay(2, { on: [4], last: 0.99 }, [2]);
   check(n[0].top === 5 && j[0].top === 6, `Nightmare pays tier ${n[0].top}, Judgement tier ${j[0].top}`);
 } catch (e) { if (e !== 0) { console.log(e); fail++; } } finally { await browser.close(); server.close(); }
 process.exit(fail ? 1 : 0);

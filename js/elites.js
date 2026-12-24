@@ -13,7 +13,7 @@ import { toast, dmgNum } from './ui.js';
 import { startGlide, GLIDE } from './glide.js';
 import { trialSummon } from './trialmul.js';
 import { In, stickToWorld } from './input.js';
-import { uniqueDrawOn } from './uniques.js';
+import { uniqueDrawOn, countLegendary } from './uniques.js';
 import { spawnEnemy, spawnPickup, spawnProj, damagePlayer, randomRoomSpot, isThorough, gainXp, alertEnemy } from './entities.js';
 
 // ---------------------------------------------------------------- tuning
@@ -376,6 +376,7 @@ export function onEliteDeath(e) {
   const n = randi(...ELITES.loot) + (e.uber ? Math.round(ELITES.uber.bonusItems) : 0);
   for (let i = 0; i < n; i++) spawnPickup('item', e.pos.x + rand(-0.7, 0.7), e.pos.z + rand(-0.7, 0.7), rollLoot(lootLevel(G.level) + 1, p.path));
   if (rollEliteLegendary(e)) {
+    countLegendary(); // good karma of the last boss (ADR 0115)
     const gm = makeLegendaryGem(G.deepest || G.level, legendaryTierFor(G.deepest || G.level));
     spawnPickup('item', e.pos.x + rand(-0.5, 0.5), e.pos.z + rand(-0.5, 0.5), gm);
     setTimeout(() => { toast(`Legendary! ${e.name} dropped ${gm.name}`, 'gold'); sfx('victory'); }, 450);
