@@ -58,6 +58,7 @@ node tools/regress/stride.mjs [shot_dir] [root]  # swift stride: x1.75 out of da
 node tools/regress/lights-out.mjs [shot_dir]  # forest, cellars and hell always dark, heaven only under Lights Out, old saves keep their other omens (ADR 0107)
 node tools/regress/shrines.mjs  # omen fountains + healing springs: counts, spread, biome looks, omen chip and blink, springs, depth record (ADR 0085)
 node tools/regress/trap-exposed.mjs  # how long the snare trap exposes elites, Ubers and Uniques; two traps in a row (ADR 0045)
+node tools/regress/lava-roll.mjs  # dodge rolls cross lava when they end on floor; walls and the closed gate still stop them (ADR 0110)
 ```
 
 Playwright comes from `tools/lab` (`pnpm install` there) or a global install (`NODE_PATH=$(npm root -g)`).

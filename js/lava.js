@@ -6,7 +6,8 @@
 //  - fall:  lava spilling over the top of a tall back wall into a basin at its foot.
 // LAVA tiles are not walkable (like pillars: heroes and foes path around them) but shots and sight
 // pass over them (passable() in dungeon.js, lighting.js only stops at walls). A foe knocked or hurled
-// into lava burns at once (entities.js intoLava); the hero can never enter it. They never touch the
+// into lava burns at once (entities.js intoLava); the hero can never stand in it, but a dodge
+// roll that ends on floor passes over it (dungeon.js rollOverLava, ADR 0110). They never touch the
 // start, stairs, key or boss halls, stay clear of each hall's centre (chests, fallback spawns) and
 // a flood fill rejects any carve that would cut a hall in two.
 //

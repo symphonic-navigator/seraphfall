@@ -303,6 +303,33 @@ export function moveCircle(e, dx, dz) {
   if (freeAt(e.pos.x + dx, e.pos.z, r)) e.pos.x += dx;
   if (freeAt(e.pos.x, e.pos.z + dz, r)) e.pos.z += dz;
 }
+// A dodge roll may cross lava when the spot it ends on is floor (ADR 0110). Follows the whole roll from e along
+// `dir` as if lava were floor (walls, the closed gate and stairs still stop it or let it slide, like moveCircle)
+// and returns the path to roll along, or null when no lava is in the way or the roll would end in it.
+const ROLL_STEP = 0.05;
+export function rollOverLava(e, dir, dist) {
+  if (!G.map?.lava?.length) return null;
+  const r = Math.min(e.r * 0.8, 0.42);
+  const over = (x, z) => walkable(x, z) || tileAt(x, z) === T.LAVA;
+  const open = (x, z) => over(x - r, z - r) && over(x + r, z - r) && over(x - r, z + r) && over(x + r, z + r);
+  const path = [[e.pos.x, e.pos.z]], n = Math.ceil(dist / ROLL_STEP), dx = dir.x * dist / n, dz = dir.z * dist / n;
+  let { x, z } = e.pos, lava = false;
+  for (let i = 0; i < n; i++) {
+    if (open(x + dx, z)) x += dx;
+    if (open(x, z + dz)) z += dz;
+    if (!freeAt(x, z, r)) lava = true;
+    path.push([x, z]);
+  }
+  if (!lava || !walkable(x, z)) return null;
+  if (freeAt(x, z, r)) return path;
+  // the hero stands on floor but the body still hangs over the bank: shift to the nearest spot clear of it
+  const a0 = Math.atan2(dir.x, dir.z);
+  for (let d = 0.05; d <= r + 0.05; d += 0.05) for (const k of [0, 1, -1, 2, -2, 3, -3, 4]) {
+    const a = a0 + k * Math.PI / 4, ex = x + Math.sin(a) * d, ez = z + Math.cos(a) * d;
+    if (freeAt(ex, ez, r)) return path.map(([px, pz], i) => [px + (ex - x) * i / n, pz + (ez - z) * i / n]);
+  }
+  return null;
+}
 export function lineClear(x0, z0, x1, z1) {
   const d = Math.hypot(x1 - x0, z1 - z0); const n = Math.ceil(d / 0.35);
   for (let i = 1; i < n; i++) { const k = i / n; if (!passable(x0 + (x1 - x0) * k, z0 + (z1 - z0) * k)) return false; }

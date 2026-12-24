@@ -122,7 +122,9 @@ function snapshot() {
   const inTown = G.zone === 'town';
   const Z = inTown ? G.dungeonStash : G; // the dungeon depth (parked while the hero is in town)
   if (!Z || !Z.map || Z.map.isTown) return null;
-  const map = Z.map, pos = inTown ? Z.pos : p.pos;
+  const map = Z.map;
+  // saved in the middle of a roll over lava (ADR 0110): the hero wakes on the far bank, not in it
+  const [lx, lz] = p.dodgeT > 0 && p.rollPath?.at(-1) || [p.pos.x, p.pos.z], pos = inTown ? Z.pos : { x: lx, z: lz };
   const { startTime, ...run } = G.run;
   run.elapsed = performance.now() - (startTime || performance.now());
   const depths = {};
