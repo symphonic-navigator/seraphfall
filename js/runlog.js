@@ -193,6 +193,10 @@ function scan() {
   // F7 values, cheats and experiments
   const tj = tune ? JSON.stringify(tune) : '';
   if (tj !== (c.tunes.at(-1)?.values ?? '')) c.tunes.push({ t, values: tj });
+  // the game was updated while this leg was running (a reload resumes the leg): from here on the depth plays with other
+  // shipped values than `values` says
+  const ship = JSON.stringify(TM.ship || {});
+  if (ship !== (c.ship ?? JSON.stringify(c.values))) { c.ship = ship; if (!tune) c.notes.push({ t, what: `shipped values now ${ship}` }); }
   for (const [k, on] of [['god mode', G.god], ['cheat mark', G.run.cheat]]) if (on && !c.notes.some((n) => n.what === k)) c.notes.push({ t, what: k });
   // level
   const last = c.levels.at(-1)?.lvl ?? c.start.lvl;

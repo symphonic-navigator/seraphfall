@@ -97,6 +97,16 @@ try {
   await until(() => window.__G?.mode === 'pause');
   const after = await page.evaluate(() => { const c = window.__runlog.current(); return c && { leg: c.leg, reloads: c.reloads, kills: c.kills.length, drops: c.drops.length, clock: c.clock }; });
   check(after?.leg === 1 && after.reloads === 1 && after.kills >= before.kills && after.kills <= before.kills + 1 && after.drops === before.drops && after.clock >= before.clock - 0.1, `a reload goes on with the same leg (${JSON.stringify(before)} -> ${JSON.stringify(after)})`);
+  // the game was updated in between: the leg notes from when on other shipped values hold
+  await page.keyboard.press('Escape'); await until(() => window.__G?.mode === 'play');
+  const noted = await page.evaluate(async () => {
+    const c = window.__runlog.current(), said = () => c.notes.filter((n) => n.what.startsWith('shipped values')).length, had = said();
+    c.values = { ...c.values, ed: 9 }; delete c.ship;
+    for (let i = 0; i < 100 && said() === had; i++) await new Promise((r) => setTimeout(r, 200));
+    const now = said(); await new Promise((r) => setTimeout(r, 3000));
+    return { had, now, later: said() };
+  });
+  check(noted.had === 0 && noted.now === 1 && noted.later === 1, `new shipped values are noted once (${JSON.stringify(noted)})`);
   await play();
 
   // a death: leg 1 is written, the risen hero opens leg 2. The database is down for the first try
