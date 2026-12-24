@@ -1,7 +1,7 @@
 // Seraphfall — adaptive render resolution (ADR 0083).
 // On a weak GPU (Chris' laptop iGPU) the frame is bound by the pixels shaded, so when frames miss the
-// display's refresh the canvas renders a little below its full resolution and the browser scales it up.
-// The toon look with its outlines hides a 15-25 % drop well; the HUD is HTML and stays sharp.
+// display's refresh the level is drawn below full resolution and FSR 1 brings it back up (fsr.js, ADR 0113).
+// The canvas itself always keeps its full resolution; the HUD is HTML and stays sharp.
 //
 // How it decides: with EXT_disjoint_timer_query_webgl2 it reads how long the GPU really took per frame
 // and aims for RES.aim of the refresh interval. Without the extension it goes by the frame interval
@@ -13,7 +13,7 @@ import { G } from './state.js';
 
 export const RES = {
   min: 0.6,        // never below 60 % of the full resolution (per axis)
-  step: 0.05,      // scales snap to this grid, so the canvas isn't resized every half second
+  step: 0.05,      // scales snap to this grid, so the picture isn't resized every half second
   aim: 0.8,        // GPU time target, as a share of the refresh interval
   high: 0.95,      // above this share the scale goes down
   low: 0.6,        // below this share (and under full) the scale goes up
@@ -33,12 +33,16 @@ let active = null;
 let acc = { t: 0, n: 0, gpu: 0, gpuN: 0 };
 let trial = null;           // without timers: { from, before } after a step down, to check it helped
 let lockUntil = 0, lockAt = 1;
-export const resInfo = { scale: 1, gpuMs: null, refMs: 1000 / 60, timer: false, mode: 'auto' };
+export const resInfo = { scale: 1, gpuMs: null, refMs: 1000 / 60, timer: false, mode: 'auto', changes: 0, scene: '', up: '' }; // scene: size of the picture the level is drawn into, up: how it reaches the screen
 
 export function initResScale(r) {
   renderer = r; gl = r.getContext();
   ext = gl.getExtension?.('EXT_disjoint_timer_query_webgl2') || null;
   resInfo.timer = !!ext;
+  // a lost context takes its timers with it; asking the old ones is an error on every frame (ADR 0112)
+  const drop = () => { queries.length = 0; active = null; ext = null; };
+  r.domElement.addEventListener('webglcontextlost', drop);
+  r.domElement.addEventListener('webglcontextrestored', () => { drop(); ext = gl.getExtension?.('EXT_disjoint_timer_query_webgl2') || null; });
   base = Math.min(devicePixelRatio || 1, RES.maxRatio);
   const q = new URLSearchParams(location.search).get('res');
   let saved = null; try { saved = localStorage.getItem(KEY); } catch (e) { /* storage unavailable */ }
@@ -62,10 +66,12 @@ export function cycleResMode() {
 }
 export const resModeLabel = () => (mode === 'auto' ? `Auto (now ${Math.round(scale * 100)}%)` : resInfo.mode);
 
+/** Share of the full resolution (per axis) the level is drawn at. */
+export const renderScale = () => scale;
+
 function apply() {
   if (!renderer) return;
-  const r = Math.round(base * scale * 100) / 100;
-  if (Math.abs(renderer.getPixelRatio() - r) > 0.001) renderer.setPixelRatio(r);
+  if (Math.abs(renderer.getPixelRatio() - base) > 0.001) renderer.setPixelRatio(base);
   resInfo.scale = scale;
 }
 
@@ -127,5 +133,5 @@ export function updateResScale(rawDt) {
     }
     if (!easy) resInfo.easyT = 0;
   }
-  if (next !== scale) { scale = next; apply(); }
+  if (next !== scale) { scale = next; resInfo.changes++; apply(); }
 }

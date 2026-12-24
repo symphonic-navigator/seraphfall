@@ -48,20 +48,34 @@ export function initPerf() {
   });
 }
 
+// frame cost since the last call, for the fight recorder's snapshots (once a second in a fight, fightrec.js):
+// fps, worst frame, script time (js, all of it; draw, its part that hands the frame to the GPU) and GPU time in ms, render scale, triangles of the level without its shadows
+let tick = { n: 0, t: 0, worst: 0, js: 0, draw: 0 };
+let t0 = 0, t1 = 0;
+export const frameStart = () => { t0 = performance.now(); };
+export const frameDraw = () => { t1 = performance.now(); };
+export function perfTick() {
+  const k = tick, r1 = (v) => Math.round(v * 10) / 10; tick = { n: 0, t: 0, worst: 0, js: 0, draw: 0 };
+  if (!k.n || !k.t) return null;
+  return { fps: Math.round(k.n / k.t), worst: r1(k.worst * 1000), js: r1(k.js / k.n), draw: r1(k.draw / k.n), gpu: resInfo.gpuMs == null ? null : r1(resInfo.gpuMs), res: Math.round(resInfo.scale * 100), kTris: Math.round((resInfo.tris || 0) / 1000), calls: resInfo.calls || 0 };
+}
+
 // call once per frame, after renderer.render(); rawDt is the real (unclamped) frame time in seconds
 export function updatePerf(rawDt) {
+  tick.n++; tick.t += rawDt; tick.worst = Math.max(tick.worst, rawDt);
+  const now = performance.now(); tick.js += now - t0; tick.draw += now - t1;
   if (!on) return;
   frames++; acc += rawDt; worst = Math.max(worst, rawDt);
   if (acc >= 0.5) {
     shown = { fps: frames / acc, avg: (acc / frames) * 1000, worst: worst * 1000 };
     frames = 0; acc = 0; worst = 0;
-    const r = G.renderer, info = r.info.render, li = G.map ? lightingInfo() : null;
+    const r = G.renderer, li = G.map ? lightingInfo() : null;
     const px = r.getPixelRatio(), w = r.domElement.width, h = r.domElement.height;
     el.textContent =
       `${shown.fps.toFixed(0).padStart(3)} FPS   ${shown.avg.toFixed(1)} ms  (worst ${shown.worst.toFixed(1)} ms)\n` +
-      `draw calls ${info.calls}   triangles ${(info.triangles / 1000).toFixed(0)}k\n` +
+      `draw calls ${resInfo.calls || 0}   triangles ${((resInfo.tris || 0) / 1000).toFixed(0)}k\n` +
       `shadows ${r.shadowMap.enabled ? 'on' : 'OFF'}` + (li ? `   torch lights ${li.active}, ${li.shadowed} with shadow + hero` : '') + '\n' +
-      `${w}×${h} px @ ${px}x   resolution ${Math.round(resInfo.scale * 100)}% (${resInfo.mode})\n` +
+      `canvas ${w}×${h} px @ ${px}x   level ${resInfo.scene.replace('x', '×')}   resolution ${Math.round(resInfo.scale * 100)}% (${resInfo.mode}), ${{ fsr: 'FSR 1', smooth: 'smooth', native: 'native' }[resInfo.up] || '…'}\n` +
       `GPU ${resInfo.gpuMs != null ? resInfo.gpuMs.toFixed(1) + ' ms' : resInfo.timer ? '…' : 'n/a'}   budget ${resInfo.refMs.toFixed(1)} ms   F3 hide · F4 shadows`;
   }
 }

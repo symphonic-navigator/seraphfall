@@ -1,6 +1,6 @@
 # 0024 Eight character levels over three runs
 
-Date: 2026-12-19 · Status: accepted
+Date: 2026-12-19 · Status: accepted; the XP table was replaced by ADR 0098
 
 ## Context
 

@@ -16,6 +16,7 @@ export const BIGMAP = {
   redraw: 0.25,     // s between floor-plan rebuilds (fog of war changes slowly)
   dim: 'rgba(4,3,8,.42)', // veil over the game so the lines read on any biome
   fray: { tongues: 3, reach: [0.7, 1.9], steps: 4, alpha: 0.9 }, // frayed edge where open ground leads into the unknown
+  calm: 1.5, fadeOut: 0.15, fadeIn: 0.35, // a fight hides the open map; it returns after this many quiet seconds
   opacity: { def: 0.65, min: 0.25, max: 1, step: 0.05 }, // whole overlay; the player sets it in the pause menu
 };
 
@@ -41,19 +42,33 @@ const C = {
 };
 
 let cv = null, ctx = null, plan = null, pctx = null, planT = 0, planKey = null, wasOpen = false;
+// a fight is on (or ended just now) / the player called the map up in this fight / how much of the map shows (fades)
+let fight = false, peek = false, vis = 1;
 
 function ensure() {
   if (cv) return;
   cv = document.createElement('canvas'); cv.id = 'bigmap';
   document.body.appendChild(cv);
   ctx = cv.getContext('2d');
-  plan = document.createElement('canvas'); pctx = plan.getContext('2d');
+  plan = document.createElement('canvas'); pctx = plan.getContext('2d', { willReadFrequently: true }); // kept by the CPU: survives a graphics loss (ADR 0112)
 }
 
 export function bigmapOpen() { return !!G.bigmap; }
 // for tests: how many frayed edges the last floor plan drew, and the level frame
 export const bigmapStats = () => ({ frays: plan?.dims?.frays ?? null, box: plan?.box ?? null });
-export function toggleBigmap(on = !G.bigmap) { G.bigmap = on; planT = 0; }
+// The map button. While a fight hides the open map, a press shows it for the rest of that fight; else it toggles.
+export function toggleBigmap() {
+  if (!(G.bigmap && fight && !peek)) G.bigmap = !G.bigmap;
+  peek = G.bigmap && fight; vis = 1; planT = 0;
+}
+// Fights hide the map (Chris 2026-12-24): G.inCombat / G.calmT come from updateCombatCalm() in main.js.
+// G.bigmapHeld = open, but hidden until the fight is over (the skill bar shows it).
+function updateFight(dt) {
+  if (G.inCombat) fight = true;
+  else if ((G.calmT ?? 0) >= BIGMAP.calm || G.map?.isTown) fight = peek = false;
+  G.bigmapHeld = !!G.bigmap && fight && !peek;
+  vis = G.bigmapHeld ? Math.max(0, vis - dt / BIGMAP.fadeOut) : Math.min(1, vis + dt / BIGMAP.fadeIn);
+}
 
 // Bounding box of the level's open ground (revealed or not), in tiles: it fixes the frame, so the map never
 // scrolls. The level's size is no secret; only what lies inside is. Exported for the smoke test.
@@ -176,9 +191,11 @@ function hero(x, y, r, ang) {
 // Draw one frame. Called every frame from main.js; cheap when closed.
 export function updateBigmap(dt) {
   ensure();
-  const open = !!G.bigmap && G.mode === 'play' && !!G.map && !!G.player && !!G.revealed && !G.lab;
+  const can = !!G.bigmap && G.mode === 'play' && !!G.map && !!G.player && !!G.revealed && !G.lab;
+  if (G.mode === 'play') updateFight(dt);
+  const open = can && vis > 0;
   cv.classList.toggle('show', open);
-  document.body.classList.toggle('bigmap-open', open);
+  document.body.classList.toggle('bigmap-open', can && !G.bigmapHeld); // the minimap is back as soon as a fight starts
   if (!open) { wasOpen = false; return; }
   const w = stageW(), h = stageH(), dpr = Math.min(2, devicePixelRatio || 1);
   if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
@@ -194,7 +211,7 @@ export function updateBigmap(dt) {
   // world (x, z) -> screen; markers call X(x, z) and Y(x, z)
   const X = (x, z) => f.ox + x * f.ax + z * f.bx, Y = (x, z) => f.oy + x * f.ay + z * f.by;
   const seen = (x, z) => { const i = Math.floor(z + 0.5) * W + Math.floor(x + 0.5); return i >= 0 && i < rev.length && rev[i]; };
-  const op = MAP_PREFS.opacity.toFixed(2); if (cv.style.opacity !== op) cv.style.opacity = op;
+  const op = (MAP_PREFS.opacity * vis).toFixed(2); if (cv.style.opacity !== op) cv.style.opacity = op;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, w, h);
   ctx.fillStyle = BIGMAP.dim; ctx.fillRect(0, 0, w, h);
@@ -230,7 +247,7 @@ export function updateBigmap(dt) {
   // the destination picked in the travel list pulses, so the names in the list find their place on the map
   const pick = map.pillars?.[waypointPick()];
   if (pick) ring(X(pick.x, pick.z), Y(pick.x, pick.z), r * 2.6, C.wayp, t);
-  for (const ch of G.chests) if (!ch.open && seen(ch.x, ch.z)) { sq(X(ch.x, ch.z), Y(ch.x, ch.z), r * 0.7, C.chest); used.add('chest'); }
+  for (const ch of G.chests) if (!ch.open && !ch.foe && seen(ch.x, ch.z)) { sq(X(ch.x, ch.z), Y(ch.x, ch.z), r * 0.7, C.chest); used.add('chest'); }
   // unspent omen fountains (in their omen's colour) and healing springs (ADR 0085)
   if (!map.isTown) for (const s of G.built?.shrines || []) if (!s.used && seen(s.x, s.z)) { diamond(X(s.x, s.z), Y(s.x, s.z), r * 0.85, s.type === 'heal' ? C.spring : '#' + s.color.toString(16).padStart(6, '0')); used.add(s.type === 'heal' ? 'spring' : 'shrine'); }
   for (const pk of G.pickups) {
@@ -244,7 +261,7 @@ export function updateBigmap(dt) {
     if (e.prop) continue;
     if (e.unique) { skull(x, y, r * 1.35, '#ff7a3a'); used.add('unique'); }
     else if (e.uber || e.keybearer) { crown(x, y, r * 1.05, C.uber); if (e.keybearer) keyIcon(x + r * 1.3, y + r * 0.9, r * 0.7, C.key); used.add('uber'); }
-    else if (e.named) { dot(x, y, r * 0.6, C.elite); used.add('elite'); }
+    else if (e.named || e.mimic) { dot(x, y, r * 0.6, C.elite); used.add('elite'); }
     else if (e.guardian) { dot(x, y, r * 0.5, C.guardian); used.add('guardian'); }
     else { dot(x, y, Math.max(2, r * 0.32), C.foe, false); used.add('foe'); }
   }

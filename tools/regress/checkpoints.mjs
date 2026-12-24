@@ -63,6 +63,7 @@ try {
   await page.evaluate(() => { for (const e of [...window.__G.enemies]) { e.active = false; e.pos.x += 200; } });
   await die(page);
   await page.waitForFunction(() => window.__G.mode === 'dead', null, { timeout: 60000 });
+  await page.waitForFunction(() => !window.__pm.revealing(), null, { timeout: 60000 }); // the post mortem is through
   await shot(page, 'cp-dead.png');
   const hint = await page.evaluate(() => document.getElementById('deadHint').textContent);
   check(/rise again at the start of depth 2/.test(hint), `the death screen offers to rise on depth 2 (${hint.slice(0, 90)})`);
@@ -104,6 +105,7 @@ try {
   check(got.includes('depth.1') && got.includes('hc.depth.1'), `Hardcore earns depth 1 twice (${got.join(',')})`);
   await die(hc);
   await hc.waitForFunction(() => window.__G.mode === 'dead', null, { timeout: 40000 });
+  await hc.waitForFunction(() => !window.__pm.revealing(), null, { timeout: 60000 }); // the post mortem is through
   await shot(hc, 'cp-hardcore-dead.png');
   const h2 = await hc.evaluate(() => ({ hint: document.getElementById('deadHint').textContent, title: document.getElementById('deadTitle').textContent, save: window.__save.load(), cp: window.__save.hasCp() }));
   check(/new descent/.test(h2.hint) && /legend ends/.test(h2.title), `Hardcore death ends the run (${h2.title} / ${h2.hint.slice(0, 60)})`);

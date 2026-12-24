@@ -51,5 +51,9 @@ Chris approved the proposal with its recommendations.
 
 - Ruby, amethyst and sapphire are worth keeping again; throwaway locks (ADR 0070) may eat them if unlocked.
 - Clear speed goes up a little for resonant heroes; boss and elite fights barely move (a third of small numbers).
-  The Lab's gear sheet does not model jewellery gems yet; a pack-clear metric would be needed to tune them.
+  A pack-clear metric would be needed to tune them.
+- Numbers on screen (2026-12-22): the hero's stats, the upgrade floaters and the Lab's gear sheet left these gems out,
+  although they worked in fights (Chris: two tier II amethyst rings and an amethyst amulet still showed 5 % x 1.15
+  instead of 13 % x 1.55). Now the stats show the value against normal foes, and beside it what is left against
+  elites and bosses. The gear sheet counts them too, with *Elite or Unique boss* as a target.
 - Check: `node tools/regress/jewel-sockets.mjs` (`ROOT=<dir>` to test another copy, e.g. the artifact files).

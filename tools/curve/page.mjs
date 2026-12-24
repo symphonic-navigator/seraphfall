@@ -18,7 +18,8 @@ export async function openGame() {
         const p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
         const file = path.join(root, p.endsWith('/') ? `${p}index.html` : p);
         if (!file.startsWith(root)) { res.writeHead(403).end(); return; }
-        res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream' }).end(await readFile(file));
+        const body = await readFile(file); // first, so a missing file still gets its 404
+        res.writeHead(200, { 'content-type': MIME[path.extname(file)] || 'application/octet-stream' }).end(body);
       } catch (e) { res.writeHead(404).end(); }
     });
     s.listen(0, '127.0.0.1', () => ok(s));

@@ -13,9 +13,11 @@
 // (G.flow, recomputed by the game every 0.25 s); the owl flies over everything. A pet that falls far
 // behind (stairs, portal, a long dodge chain) blinks back to the hero's side in a puff.
 import * as THREE from 'three';
+import { walkSpeed } from './stride.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { G } from './state.js';
+import { rlGiven } from './runlog.js';
 import { freeAt, flowStep, findPath, roomAt } from './dungeon.js';
 import { parseGlb } from './assets.js';
 import { prepSkinned } from './rigged.js';
@@ -24,6 +26,7 @@ import { spawnParticles } from './gfx.js';
 import { sfx } from './audio.js';
 import { collectPickup } from './entities.js';
 import { toast } from './ui.js';
+import { dustValue } from './data.js';
 
 export const COMPANION = {
   fetchRange: 9,        // units from the hero: gems farther away are left alone
@@ -41,10 +44,10 @@ export const COMPANION = {
     fade: 4,            // fade speed (1/s)
     back: 2.6,          // keeps this far from the hero, on the side away from the foes
   },
-  // errand: items handed over in the inventory are carried to town (Chris, 2026-12-20). Only carried: they wait
-  // at the priest's Altar of Sacrifice (G.player.stash) and the hero still has to go to town to offer them.
-  // That clears the bag without replacing the town trip. One button in the inventory sends everything that is
-  // not an upgrade, not locked and not a gem (gems live in the unlimited pouch). The pet is gone for `time` s.
+  // errand: items handed over in the inventory are carried to town and offered at the Altar of Sacrifice at once
+  // (Chris, 2026-12-23, ADR 0099): the dust counts right away, so the hero sees in the depths when a town trip pays
+  // off. Spending it (fuse, refine, gamble) still needs that trip. One button in the inventory sends everything that
+  // is not an upgrade, not locked, not a gem and holds no gem. The pet is gone for `time` s.
   errand: {
     time: 60,           // s away
   },
@@ -116,7 +119,7 @@ function makePet(path) {
     state: 'follow', still: 0, trickT: 2, rest: cfg.rests[0], target: null, stuckT: 0, best: 1e9,
     lastP: p.pos.clone(), trick: null, side: Math.random() < 0.5 ? 1 : -1, perched: false,
     skip: new WeakSet(), route: null, fetchT: 0,
-    mats, alpha: 1, calmT: 99, parcel: [], awayT: 0, carried: 0,
+    mats, alpha: 1, calmT: 99, parcel: null, awayT: 0,
     sniffT: 0, sniffAt: null, sniffed: new Map(), // crack -> time of its last alert
   };
   placeNear(P, true);
@@ -231,12 +234,11 @@ function showChip(P) {
   const txt = away ? `${P.cfg.icon} ${P.cfg.name} in town ${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}` : '';
   if (txt !== chipTxt) {
     chipTxt = txt; chip.querySelector('.pt').textContent = txt; chip.style.display = txt ? 'block' : 'none';
-    chip.title = txt ? 'Carrying your spare gear to the Altar of Sacrifice in town' : '';
+    chip.title = txt ? 'Your spare gear went to the Altar of Sacrifice; its dust is already yours' : '';
   }
   const w = away ? Math.round(1000 * Math.max(0, P.awayT) / COMPANION.errand.time) / 10 : -1;
   if (w !== chipW) { chipW = w; if (w >= 0) chip.querySelector('.pb').style.width = `${w}%`; }
 }
-let lastZone = null;
 
 // an unbroken crumbling wall of the room the hero stands in (or close by) that the pet hasn't pointed at lately
 function startSniff(P) {
@@ -282,14 +284,11 @@ function threat(o) {
   return n ? { x: x / n, z: z / n } : null;
 }
 function depart(P) {
-  const n = P.parcel.length, o = P.owner;
-  // into the town stash at once, so an autosave during the trip can't lose anything
-  (o.stash ||= []).push(...P.parcel);
-  P.carried = n;
-  P.parcel = []; P.state = 'away'; P.awayT = COMPANION.errand.time; P.target = null; P.trick = null;
+  const { n, dust } = P.parcel;
+  P.parcel = null; P.state = 'away'; P.awayT = COMPANION.errand.time; P.target = null; P.trick = null;
   spawnParticles(P.pos.x, 0.6, P.pos.z, 22, [0xe8e0ff, 0x9fd0ff], { speed: 2.6, up: 2, life: 0.6, tex: 'smoke' });
   sfx(P.cfg.voice[Object.keys(P.cfg.voice)[0]] || 'confirm');
-  toast(`${P.cfg.name} carries ${n} item${n > 1 ? 's' : ''} to town. They will wait at the Altar of Sacrifice (no dust until you offer them)`);
+  toast(`${P.cfg.name} takes ${n} item${n > 1 ? 's' : ''} to the Altar of Sacrifice: +${dust} magic dust (✦ ${G.run.dust} in all)`, 'gold');
   P.group.visible = false;
 }
 function comeBack(P) {
@@ -297,25 +296,30 @@ function comeBack(P) {
   placeNear(P);
   P.group.visible = true;
   voice(P, Object.keys(P.cfg.voice)[0], 1);
-  toast(`${P.cfg.name} is back. ${P.carried} item${P.carried > 1 ? 's wait' : ' waits'} for you at the Altar of Sacrifice in town`);
-  P.carried = 0;
+  toast(`${P.cfg.name} is back. You hold ✦ ${G.run.dust} magic dust`);
 }
 
 // ---- errand API for the inventory (js/inventory.js)
+// what the altar gives for these items (the same price as offering them by hand)
+export const offeringValue = (items) => items.reduce((s, it) => s + dustValue(it), 0);
 // Whether the pet can go now: { ok, why, name }. `why` explains a no for the hint line.
 export function petErrand() {
   const P = pet;
   if (!P) return { ok: false, why: null };
   const name = P.cfg.name;
   if (P.state === 'away') return { ok: false, why: `${name} is in town (${Math.ceil(P.awayT)} s)`, name };
-  if (P.parcel.length) return { ok: false, why: `${name} is about to leave`, name };
+  if (P.parcel) return { ok: false, why: `${name} is about to leave`, name };
   return { ok: true, why: null, name };
 }
-// Hands the items over (the caller takes them out of the bag). The pet sets off as soon as the game runs again.
+// Hands the items over (the caller takes them out of the bag). They become dust right here, so no save, reload or
+// death in between can lose them; the pet sets off as soon as the game runs again. Returns the dust, or false.
 export function giveToPet(items) {
   if (!petErrand().ok || !items.length) return false;
-  pet.parcel.push(...items);
-  return true;
+  const dust = offeringValue(items);
+  G.run.dust = (G.run.dust || 0) + dust;
+  rlGiven(items, dust, 'pet');
+  pet.parcel = { n: items.length, dust };
+  return dust;
 }
 
 export function updateCompanion(dt) {
@@ -325,24 +329,18 @@ export function updateCompanion(dt) {
   if (!pet) { if (!templates.has(o.path)) return; pet = makePet(o.path); }
   const P = pet, cfg = P.cfg;
   showChip(P);
-  // arriving in town with gear the pet brought: say where it waits
-  if (G.zone !== lastZone) {
-    lastZone = G.zone;
-    const n = o.stash?.length || 0;
-    if (G.zone === 'town' && n) toast(`🐾 ${n} item${n > 1 ? 's' : ''} from ${cfg.name} wait${n > 1 ? '' : 's'} at the Altar of Sacrifice`);
-  }
   if (P.state === 'away') {
     P.awayT -= dt;
     if (P.awayT <= 0 && !o.dead) comeBack(P); else return;
   }
-  if (P.parcel.length) { depart(P); return; }
+  if (P.parcel) { depart(P); return; }
   P.group.visible = !o.dead || o.deadT < 1;
   // the hero jumped (stairs, portal, new depth, resume): follow at once
   if (o.pos.distanceTo(P.lastP) > 4) placeNear(P, true);
   const heroMove = o.pos.distanceTo(P.lastP) / Math.max(dt, 1e-4);
   P.lastP.copy(o.pos);
   P.still = heroMove < 0.3 ? P.still + dt : 0;
-  const run = (o.stats?.speed ?? 5.4);
+  const run = o.stats ? walkSpeed(o) : 5.4; // keeps up with the hero's swift stride (ADR 0102)
   const dHero = Math.hypot(o.pos.x - P.pos.x, o.pos.z - P.pos.z);
   if (dHero > COMPANION.leash) placeNear(P);
 
@@ -471,7 +469,7 @@ export function removeCompanion() {
 }
 // debug / tests
 export const companionState = () => pet && { path: pet.path, state: pet.state, clip: pet.cur, trick: pet.trick, x: pet.pos.x, z: pet.pos.z, y: pet.y,
-  alpha: pet.alpha, awayT: pet.awayT, parcel: pet.parcel.length, visible: pet.group.visible };
+  alpha: pet.alpha, awayT: pet.awayT, parcel: pet.parcel?.n || 0, visible: pet.group.visible };
 // debug / tests: forget which secret walls were pointed out
 export const petForget = () => { pet?.sniffed.clear(); if (pet) pet.sniffAt = null; };
 // debug: shorten the current errand

@@ -384,7 +384,7 @@ function renderSit() {
   <label>Difficulty <select data-s="tier">${DIFFICULTIES.map((d, i) => opt(i, d.name, i === +s.tier)).join('')}</select></label></div>
 <div class="row"><label title="All at once: every foe attacks from the first moment. On sight: they notice the hero as in the game.">Foes wake <select data-s="wake">${opt('all', 'all at once', s.wake !== 'sight')}${opt('sight', 'on sight', s.wake === 'sight')}</select></label>
   <label title="Life and mana orbs (and loot) drop from kills, as in the game"><input type="checkbox" data-s="drops" ${s.drops !== false ? 'checked' : ''}> orbs drop</label></div>
-<div class="chips">${Object.entries(MODIFIERS).map(([k, m]) => `<label class="${m.kind}" title="${esc(m.desc)}"><input type="checkbox" data-s="omen" value="${k}" ${s.omens?.includes(k) ? 'checked' : ''}> ${m.icon} ${esc(m.name)}</label>`).join('')}</div>
+<div class="chips">${Object.entries(MODIFIERS).map(([k, m]) => `<label class="${m.kind}" title="${esc(m.desc)}${m.biome ? ` Only in ${m.biome}.` : ''}"><input type="checkbox" data-s="omen" value="${k}" ${s.omens?.includes(k) ? 'checked' : ''}> ${m.icon} ${esc(m.name)}</label>`).join('')}</div>
 <div class="row" style="margin-top:6px"><b>Click:</b>
   ${[['place', 'place foe'], ['pillar', 'pillar'], ['hero', 'hero']].map(([k, l]) => `<label><input type="radio" name="labTool" data-f="tool" value="${k}" ${ui.tool === k ? 'checked' : ''}> ${l}</label>`).join('')}
   <select id="labPlaceType">${Object.keys(ENEMIES).map((t) => opt(t, `${t} (${SKINS[ui.placeSkin || a.biome]?.[t]?.[0] || t})`, t === ui.placeType)).join('')}</select>

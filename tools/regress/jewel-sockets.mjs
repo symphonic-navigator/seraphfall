@@ -54,6 +54,16 @@ try {
     inv.openInventory(); await new Promise((r) => setTimeout(r, 200));
     out.openDom = { jlock: document.querySelectorAll('#inv .sock.jlock').length, open: document.querySelectorAll('#inv [data-key^="sock:amulet"], #inv [data-key^="sock:ring"]').length };
     inv.closeInventory();
+    // the stats on screen, the gear sheet and the upgrade floaters count the jewellery gems
+    { const keep = p.eq.amulet.gems[0], sim = await import('./js/gearsim.js'), gains = await import('./js/gains.js');
+      for (const k of ['ring1', 'ring2', 'amulet']) p.eq[k].gems[0] = null; ent.computeStats(); const bare = sim.liveSheet();
+      for (const k of ['ring1', 'ring2', 'amulet']) p.eq[k].gems[0] = gem('amethyst', 2); ent.computeStats();
+      const j = p.stats.j, base = { c: p.stats.critChance, m: p.stats.critMul };
+      out.sheet = sim.liveSheet(); out.tough = sim.liveSheet({ target: 'tough' }); out.want = [base.c + j.critChance, base.m + j.critMul, base.c + j.critChance / 3, base.m + j.critMul / 3];
+      out.lines = gains.gainLines(bare, out.sheet).map((l) => l.text);
+      inv.openInventory(); await new Promise((r) => setTimeout(r, 200));
+      out.critRows = [...document.querySelectorAll('#stats .crit b')].map((x) => x.textContent); inv.closeInventory();
+      p.eq.amulet.gems[0] = keep; ent.computeStats(); }
     // share per foe
     out.shareNormal = ent.jewelShare({}); out.shareNamed = ent.jewelShare({ named: true }); out.shareBoss = ent.jewelShare({ isBoss: true });
     // sapphire amulet: kill takes time off running cooldowns
@@ -66,12 +76,17 @@ try {
     out.text = data.GEMS.ruby.am(3) + ' | ' + data.GEMS.ruby.rg(3);
     return out;
   });
+  if (process.env.SHOT) { await page.evaluate(async () => { const p = window.__G.player; p.eq.amulet.gems[0] = { id: 1, kind: 'gem', gem: 'amethyst', t: 2, il: 1, name: 'Flawless Amethyst' }; (await import('./js/entities.js')).computeStats(); (await import('./js/inventory.js')).openInventory(); }); await page.waitForTimeout(600); await page.screenshot({ path: process.env.SHOT }); }
   check(res.newRing === '[null]', `new ring has one empty socket (${res.newRing})`);
   check(res.migrated === '[null]', 'old amulet gets its socket on load');
   check(res.lockedRes === false && Object.values(res.lockedJ).every((v) => v === 0), 'Resonance 2/3: jewellery gems are silent');
   check(res.lockedDom.jlock === 3 && res.lockedDom.open === 0, `Resonance 2/3: three greyed locked sockets, none selectable (${JSON.stringify(res.lockedDom)})`);
   check(res.openRes === true && Math.abs(res.openJ.dmg - 0.18) < 1e-9 && Math.abs(res.openJ.critChance - 0.12) < 1e-9, `Resonance 3/3: ruby amulet +18 % damage, two amethyst rings +12 pts crit (${JSON.stringify(res.openJ)})`);
   check(res.openDom.jlock === 0 && res.openDom.open === 3, `Resonance 3/3: three open sockets (${JSON.stringify(res.openDom)})`);
+  const near = (a, b) => Math.abs(a - b) < 0.0051;
+  check(near(res.sheet.critChance, res.want[0]) && near(res.sheet.critMul, res.want[1]) && near(res.tough.critChance, res.want[2]) && near(res.tough.critMul, res.want[3]) && res.sheet.dps > res.tough.dps, `gear sheet counts them, a third against tough foes (${res.sheet.critChance} x${res.sheet.critMul}, ${res.tough.critChance} x${res.tough.critMul})`);
+  check(res.critRows.join() === '13% × 1.55 damage · elites, bosses: 7.7% × 1.28', `the stats show both (${res.critRows.join(' / ')})`);
+  check(res.lines.some((l) => l === '+8.0% Crit chance') && res.lines.some((l) => l === '+40% Crit damage'), `the upgrade floaters name them (${res.lines.join(', ')})`);
   check(res.shareNormal === 1 && Math.abs(res.shareNamed - 1 / 3) < 1e-9 && Math.abs(res.shareBoss - 1 / 3) < 1e-9, 'full vs normal foes, a third vs named elites and bosses');
   check(Math.abs(res.cdKill - 0.2) < 1e-9, `Seraphic sapphire amulet: 0.2 s off cooldowns per kill (${res.cdKill})`);
   check(!res.cdAfter || (Math.abs(res.cdAfter[0] - 2.8) < 1e-6 && Math.abs(res.cdAfter[1] - 2.8) < 1e-6), `a kill takes 0.2 s off Multishot and trap (${res.cdAfter})`);

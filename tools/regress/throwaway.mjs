@@ -106,6 +106,46 @@ try {
   await page.evaluate(async () => { const P = await import('./js/pouch.js'); P.toggleRowLock('topaz'); P.toggleCellLock('emerald', 2); });
   s = await state();
   check(s.every((x) => !x.trash), 'all normal locks off: throwaway off again');
+
+  // "mark everything" (Chris 2026-12-23): it takes gear, and of the gems only the throwaway ones. Without a lock on
+  // the Gems page no gem may go, not even one that is no upgrade.
+  const markAll = (lock) => page.evaluate(async (lock) => {
+    const G = window.__G, town = await import('./js/town.js'), P = await import('./js/pouch.js'), inv = await import('./js/inventory.js');
+    const kept = G.player.bag;
+    // full sockets with stronger gems: none of the bag's gems is an upgrade
+    G.player.bag = kept.filter((it) => it.kind === 'gem');
+    for (const k of ['main', 'off', 'armor']) { const g = G.player.eq[k]?.gems; if (g) for (let i = 0; i < g.length; i++) g[i] = { kind: 'gem', gem: k === 'armor' ? 'topaz' : 'ruby', t: 6, name: 'x' }; }
+    G.player.bag.push({ id: 990010, kind: 'amulet', school: 'magic', power: 1, il: 1, name: 'Junk Amulet', gems: [] });
+    if (lock === 'unlock') P.toggleCellLock('topaz', 1); else if (lock) P.toggleRowLock('topaz');
+    inv.onInventoryChanged();
+    G.mode = 'play'; town.openAltar('sacrifice', 'sacrifice');
+    document.querySelector('#altarList .arow').click();
+    const rows = [...document.querySelectorAll('#altarList .arow')].map((r) => ({ t: r.textContent, m: r.classList.contains('marked') }));
+    const label = rows[0].t;
+    if (lock === 'unlock') { // take the only lock off again right at the altar: its throwaway marks go with it
+      const i = rows.findIndex((r) => /Chipped Topaz/.test(r.t));
+      while (![...document.querySelectorAll('#altarList .arow')][i].classList.contains('sel')) {
+        const { In } = await import('./js/input.js'); In.nav.down = true; town.handleAltarInput(); In.nav.down = false;
+      }
+      [...document.querySelectorAll('#altarHints span')].find((h) => /Unlock/.test(h.textContent)).click();
+    }
+    [...document.querySelectorAll('#altarHints span')].find((h) => /Sacrifice/.test(h.textContent)).click();
+    const left = G.player.bag.map((it) => it.name);
+    town.closeAltar();
+    if (lock && lock !== 'unlock') P.toggleRowLock('topaz');
+    G.player.bag = kept; inv.onInventoryChanged();
+    return { left, label };
+  }, lock);
+  const has = (o, re) => o.left.some((n) => re.test(n));
+  let m = await markAll(false);
+  check(!has(m, /Junk/), 'mark everything, no lock: junk gear goes');
+  check(has(m, /Chipped Ruby/) && has(m, /Chipped Topaz/) && has(m, /Flawed Emerald/) && has(m, /Legendary/), `mark everything, no lock: every gem stays (${m.left.join(', ')})`);
+  check(!/gem/i.test(m.label), `row text without a lock: ${m.label}`);
+  m = await markAll('unlock');
+  check(has(m, /Chipped Ruby/) && has(m, /Flawed Emerald/), `last lock taken off at the altar: no gem goes (${m.left.join(', ')})`);
+  m = await markAll(true);
+  check(!has(m, /Chipped Ruby/) && !has(m, /Flawed Emerald/) && has(m, /Chipped Topaz/) && has(m, /Legendary/), `mark everything, topaz locked: throwaway gems go, topaz and legendary stay (${m.left.join(', ')})`);
+  check(/throwaway/i.test(m.label), `row text with a lock: ${m.label}`);
   check(errors.length === 0, `no page errors (${errors.join(' | ')})`);
 } catch (e) { console.log('FAIL', e.message); fail++; }
 await browser.close(); server.close();

@@ -3,6 +3,7 @@
 // and never changes the start -> key -> exit route.
 import * as THREE from 'three';
 import { G } from './state.js';
+import { rlDust, rlSource, rlCount } from './runlog.js';
 import { rand, randi, pick, rollLoot, lootLevel } from './data.js';
 import { T, LAYOUT } from './dungeon.js';
 import { GEO, part, basicC, spawnParticles, flashRing } from './gfx.js';
@@ -19,6 +20,7 @@ export const BRANCHES = {
   secret: { base: 1, extraChance: 0.55, extraFromDepth: 3, w: [4, 5], h: [4, 5], corridor: [2, 3], corridorW: 2 },
   // a Unique boss's lair (uniques.js, ADR 0088): one big optional chamber about half way down, only when the depth has one
   lair: { w: [16, 18], h: [14, 16], corridor: [2, 6] },
+  crackNear: 1, // metres between the hero's body and the wall at which it caves in by itself (ADR 0097)
   crackHp: 3, // sword hit 1 (finisher 2), arrow 1, Mythic Burst 3
   secretDust: [25, 60], // magic dust per depth found in a secret room
 };
@@ -166,10 +168,11 @@ export function buildCracks(map, group, mats, biome) {
 
 // ---------------------------------------------------------------- runtime
 let trickleT = 0;
-// Dust trickles from cracks the player is near: the tell for a secret room.
+// Walking past a crumbling wall brings it down; from further away, trickling dust is the tell for a secret room.
 export function updateBranches(dt) {
   const map = G.map, p = G.player;
   if (!map?.cracks?.length || !p) return;
+  if (!p.dead) for (const c of map.cracks) if (!c.broken && besideCrack(c, p)) breakCrack(c);
   trickleT -= dt;
   if (trickleT > 0) return;
   trickleT = 0.35;
@@ -180,6 +183,15 @@ export function updateBranches(dt) {
     const t = pick(c.tiles);
     spawnParticles(t[0] - c.dir[0] * 0.55 + rand(-0.3, 0.3), c.low ? 0.45 : 1.5, t[1] - c.dir[1] * 0.55 + rand(-0.3, 0.3), 2, [0xb8a890, 0x8a7a68], { speed: 0.3, up: 0, grav: 6, life: 0.6, size: 0.05 });
   }
+}
+
+// Is the hero in front of the wall (in the hall it seals, not behind it) and within BRANCHES.crackNear of it?
+function besideCrack(c, p) {
+  return c.tiles.some(([x, y]) => {
+    const dx = p.pos.x - x, dz = p.pos.z - y;
+    if (dx * c.dir[0] + dz * c.dir[1] >= 0) return false;
+    return Math.hypot(Math.max(0, Math.abs(dx) - 0.5), Math.max(0, Math.abs(dz) - 0.5)) <= BRANCHES.crackNear + p.r;
+  });
 }
 
 // Sword arc: hits crumbling walls inside the swing.
@@ -241,10 +253,10 @@ function breakCrack(c) {
   toast('The wall crumbles: a secret chamber!', 'gold');
   G.run.secrets = (G.run.secrets || 0) + 1;
   // the treasure: a chest, a better item and some magic dust
-  spawnChest(room);
+  spawnChest(room); rlSource('secret'); rlCount('secret rooms');
   spawnPickup('item', room.cx - 0.5 + rand(-1, 1), room.cy - 0.5 + rand(-1, 1), rollLoot(lootLevel(G.level) + 1, G.player.path));
   const dust = randi(...BRANCHES.secretDust) * map.L;
-  G.run.dust = (G.run.dust || 0) + dust;
+  G.run.dust = (G.run.dust || 0) + dust; rlDust(dust, 'secret rooms');
   setTimeout(() => toast(`+${dust} magic dust`, 'gold'), 900);
   if (G.biome?.id === 'heaven') room.cleanseT = 0; // a hidden sanctuary the corruption never reached
 }

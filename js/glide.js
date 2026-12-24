@@ -114,14 +114,15 @@ function setGhost(e, on) {
 // cost a fresh skeleton (and a bone texture on the GPU that was never freed) every 35 ms, and
 // disposing the last afterimage material made three.js drop and recompile the shader on the next
 // glide. Both hurt the frame rate badly while a ghost was zooming around (ADR 0026).
+const SOFT = 0.2, SOFT_RISE = 0.08; // the hero's stride (stride.js): opacity (wraiths 0.38) and how fast it drifts up
 const AFTER_STEPS = 8;  // opacity steps; each (colour, step) pair is one shared material
 const AFTER_CAP = 24;   // live afterimages per body kind; past that the veil just skips one
 const afterMats = new Map();
-function afterMat(color, step) {
-  const key = color * 16 + step;
+function afterMat(color, step, soft) {
+  const key = color * 32 + step + (soft ? 16 : 0);
   let m = afterMats.get(key);
   if (!m) {
-    m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.38 * step / AFTER_STEPS, depthWrite: false, blending: THREE.AdditiveBlending });
+    m = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: (soft ? SOFT : 0.38) * step / AFTER_STEPS, depthWrite: false, blending: THREE.AdditiveBlending });
     afterMats.set(key, m);
   }
   return m;
@@ -134,7 +135,12 @@ const pools = new Map(), live = new Map(), bodyPools = new WeakMap(), bodyLive =
 const poolsOf = (key) => (typeof key === 'string' ? pools : bodyPools);
 const liveOf = (key) => (typeof key === 'string' ? live : bodyLive);
 function cloneBody(src, rigged) {
+  // three.js copies userData through JSON, and a flashed or ghosted mesh keeps its material there (userData.mat): the copy
+  // would encode every texture of the foe as a PNG, in the middle of the fight. The clone needs none of it.
+  const kept = [];
+  src.traverse((o) => { kept.push([o, o.userData]); o.userData = {}; });
   const c = rigged ? SkeletonUtils.clone(src) : src.clone(true);
+  for (const [o, data] of kept) o.userData = data;
   const meshes = [];
   let bones = null;
   c.traverse((o) => {
@@ -154,9 +160,10 @@ function srcBones(src) {
   src.traverse((o) => { if (!b && o.isSkinnedMesh && o.material?.side !== THREE.BackSide) b = o.skeleton.bones; });
   return b;
 }
-function afterimage(e, color) {
+export const strideImage = (p, color) => afterimage(p, color, true);
+function afterimage(e, color, soft = false) {
   const src = e.model.body, rigged = !!e.model.rig;
-  const key = rigged ? e.model.rig.name : src;
+  const key = rigged ? e.model.rig.name ?? `hero:${e.model.rig.id}` : src;
   const lv = liveOf(key);
   if ((lv.get(key) || 0) >= AFTER_CAP) return;
   let pool = poolsOf(key).get(key); if (!pool) poolsOf(key).set(key, pool = []);
@@ -170,7 +177,7 @@ function afterimage(e, color) {
     let i = 0;
     src.traverse((s) => { const d = a.nodes[i++]; if (d && d !== a.c) { d.position.copy(s.position); d.quaternion.copy(s.quaternion); d.scale.copy(s.scale); } });
   }
-  a.key = key; a.color = color; a.t = 0; a.step = -1;
+  a.key = key; a.color = color; a.soft = soft; a.t = 0; a.step = -1;
   a.c.visible = true;
   a.c.position.set(e.pos.x, src.position.y, e.pos.z);
   a.c.rotation.set(src.rotation.x, e.face, 0);
@@ -183,7 +190,7 @@ function afterimage(e, color) {
 function setAfterStep(a, step) {
   if (a.step === step) return;
   a.step = step;
-  const m = afterMat(a.color, step);
+  const m = afterMat(a.color, step, a.soft);
   for (const o of a.meshes) o.material = m;
 }
 function release(a) {
@@ -199,6 +206,6 @@ export function updateAfterimages(dt) {
     const k = a.t / GLIDE.afterLife;
     if (k >= 1 || !a.c.parent) { release(a); afters.splice(i, 1); continue; }
     setAfterStep(a, Math.max(1, Math.ceil(AFTER_STEPS * (1 - k))));
-    a.c.position.y += dt * 0.4;
+    a.c.position.y += dt * (a.soft ? SOFT_RISE : 0.4);
   }
 }

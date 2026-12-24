@@ -1,7 +1,9 @@
 // Seraphfall — main loop, level flow, camera, lighting and screen state machine.
-import { renderRecap, clearRecap } from './recap.js';
+import { clearRecap } from './recap.js';
+import { renderPostMortem, clearPostMortem, tickPostMortem, revealing, skipReveal } from './postmortem.js';
 import * as THREE from 'three';
 import { G } from './state.js';
+import { initRunLog, beginLeg, endLeg, dropLeg, tickRunLog, rlDust } from './runlog.js';
 import { openCompendium, handleCompendiumInput, initCompendium } from './compendium.js';
 import { animateBleed } from './bleed.js';
 import { initBackdrop, resizeBackdrop, updateBackdrop, renderFrame, forceShadow } from './backdrop.js';
@@ -20,14 +22,18 @@ import { loadRigs, RIGGED_SKINS } from './rigged.js';
 import { loadArchonParts } from './archon.js';
 import { loadHero } from './heroes.js';
 import { updateFire } from './fire.js';
-import { initResScale, updateResScale, gpuBegin, gpuEnd, cycleResMode, resModeLabel } from './resscale.js';
+import { initResScale, updateResScale, gpuBegin, gpuEnd, cycleResMode, resModeLabel, resInfo } from './resscale.js';
+import { initUpscaler, cycleUpscaler, upscalerLabel } from './fsr.js';
 import { initLighting, updateLighting, lightingInfo, LIGHT, sightAt } from './lighting.js';
 import { portalColors, setPortalSight, makeBiomePortal } from './portal.js';
 setPortalSight(sightAt);
 const _fp = new THREE.Vector3();
 import { initWeather, updateWeather, skyInfo, setTimeOfDay, setWeather, forceStrike, weatherKinds, timeLabel, currentWeather } from './weather.js';
 import { initWisp, updateWisp, callWisp, wispInfo } from './wisp.js';
-import { initPerf, updatePerf, setPerfOverlay, perfOverlayOn, toggleShadows } from './perf.js';
+import { initBlackbox, noteGraphics, guarded, mark, endFrame } from './blackbox.js';
+import { retire, sweepGpu, textureMB, gpuFreed } from './gpufree.js';
+import { initGfxGuard, gfxStep } from './gfxguard.js';
+import { frameStart, frameDraw, initPerf, updatePerf, setPerfOverlay, perfOverlayOn, toggleShadows } from './perf.js';
 import { initParticles, updateParticles, clearParticles, updateTelegraphs, clearTelegraphs, updateFlashes, clearFlashes, spawnParticles, FX } from './gfx.js';
 import {
   createPlayer, updatePlayer, spawnEnemiesForLevel, updateEnemies, updateProjs, updatePickups, updateChests,
@@ -37,6 +43,7 @@ import {
 import { walkable } from './dungeon.js';
 import { poll, In, CAM_YAW, CONTROLS, CONTROL_NAMES, cycleControlPreset } from './input.js';
 import { updateMouse } from './mouse.js';
+import { updateKbIntro, kbIntroInv, hideKbIntro } from './kbintro.js';
 import { generateTown, buildTown, townArrival, makeTownPortal, themeTownPortal, useFountain, fountainUsed, animateTown, openAltar, openNpc, handleAltarInput } from './town.js';
 import { rollModifiers, populateModifiers, applyModifierEnv, updateModifiers, modSummary, modDescriptions, setModifiers, setOmenRelight } from './modifiers.js';
 import { applyCameraFeel, updateSplats, PREFS, cycleShakePref } from './juice.js';
@@ -45,25 +52,28 @@ import { newSeed, seedRandom, unseedRandom, tagLevel, saveNow, tickSave, clearSa
 import { initSlots, openTitle, handleTitleInput, handleSlotsInput } from './slots.js';
 import { achTick, achWin, cheated, initAchievements, handleAchInput, seedFromSaves } from './achievements.js';
 import { initLab, openLab, labTick, showRunExperiment } from './labui.js';
-import { initTrial, openSetup as openTrialSetup, trialPanel, trialDepthStart, trialTick, trialOutcome, handleTrialInput, trialPending, trialResume, trialStop, applyKit } from './trial.js';
+import { initTrial, openSetup as openTrialSetup, trialPanel, trialDepthStart, trialTick, trialOutcome, handleTrialInput, trialPending, trialResume, trialStop, applyKit, keepHero } from './trial.js';
 import { initCompanions, loadCompanions, updateCompanion, removeCompanion, companionState, petHurry, giveToPet, petForget } from './companion.js';
 import { setRunExperiment, runExperiment, experimentSummary } from './tuning.js';
-import { listLib, getLib } from './lab.js';
+import { listLib, getLib, heroSheet } from './lab.js';
 import { DEV, initDevToggle } from './dev.js';
 import { initRunTools, openRunTools, handleRunTools, runToolsTick } from './runtools.js';
 import { buildOf } from './trialmul.js';
-import { updateUniques, clearUniques, uniqueToBuild, placeBuiltUnique, fetchUniqueRig } from './uniques.js';
+import { updateUniques, clearUniques, restUniques, uniqueToBuild, placeBuiltUnique, fetchUniqueRig } from './uniques.js';
 import { initUniqueTools, uniqueDebug } from './uniquetools.js';
 import { initHpGraph, hpGraphOn, setHpGraph } from './hpgraph.js';
 import { initFightRec, tickFightRec, recOn, setRec, download as downloadFights } from './fightrec.js';
 import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioState, VOL, setVol, MUSIC_TRACKS, currentTrack, trackPos, nearSeam } from './audio.js';
+import { updateBarks, barkTown, barkDepth } from './barks.js';
 import { updateMassacre, endMassacre, resetMassacre } from './massacre.js';
 import {
   updateHud, updateNums, clearNums, toast, showBanner, setLevelLabel, updateGlyphs, updateMinimap,
   openInventory, handleInventoryInput, show, classSel, renderClassSel, pathOpen, heroOpen, pauseSel, renderPause, renderRunStats,
   renderInventory, setInventoryRenderer, glyph, quickUpgrade,
 } from './ui.js';
+import { upgradeCount, gemUpgradeCount } from './inventory.js';
 import { updateBigmap, toggleBigmap, BIGMAP, MAP_PREFS, setMapOpacity } from './bigmap.js';
+import { isUpgrade } from './inventory.js';
 import { stageW, stageH, VIEW, UI_PREFS, stepUiScale } from './view.js';
 import { placeWaypoints, buildWaypoints, updateWaypoints, hideWaypoints } from './waypoints.js';
 
@@ -76,8 +86,9 @@ let viewH = 15;
 const HERO_LIGHT_OFF = new THREE.Vector3(CAM_OFF.x, 0, CAM_OFF.z).normalize().multiplyScalar(1.1);
 
 function init() {
-  renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, powerPreference: 'high-performance' });
-  initResScale(renderer); // pixel ratio, adaptive below full resolution when the GPU can't keep up (resscale.js, ADR 0083)
+  renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: false, powerPreference: 'high-performance' });
+  initResScale(renderer); // the level's resolution, adaptive when the GPU can't keep up (resscale.js, ADR 0083)
+  initUpscaler(); // FSR 1 brings it back to full resolution; antialiasing happens in its small picture (fsr.js, ADR 0113)
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   scene = new THREE.Scene();
@@ -99,15 +110,22 @@ function init() {
   initWisp(scene); // the guiding wisp that shows the way to the current objective (wisp.js)
   initPerf(); // F3: FPS overlay, F4: shadows on/off (perf.js)
   initHpGraph(); // F8 in dev mode: life graph for balancing (hpgraph.js)
+  initRunLog({ heroSheet, isUpgrade, toast, slot: () => SAVE.slot, keepHero, deathFacts: () => ({ upgrades: upgradeCount(), gemUpgrades: gemUpgradeCount() }) }); // whole-run counts for balancing (runlog.js, ADR 0101)
   initFightRec(); // F6: fight recorder for Claude (fightrec.js, ADR 0048)
 
+  // crash and freeze recorder (blackbox.js, ADR 0100)
+  initBlackbox({ canvas: renderer.domElement, toast,
+    info: () => { const g = renderer.getContext(); return { gpu: { ...renderer.info.memory, programs: renderer.info.programs?.length, buffer: `${g.drawingBufferWidth}x${g.drawingBufferHeight}`, scene: resInfo.scene, resizes: resInfo.changes, up: Math.round(performance.now() / 1000) } }; },
+    more: () => ({ textureMB: textureMB(scene), freed: { ...gpuFreed } }) });
+  // a lost graphics context: stand still, recover into the pause menu, or reload into the autosave (gfxguard.js, ADR 0112)
+  initGfxGuard(renderer.domElement, { save: saveNow, report: noteGraphics, resume: () => { if (G.mode === 'play' && !G.lab) openPause(); } });
   initParticles(scene);
   initAudio();
   addEventListener('resize', resize); resize();
   addEventListener('pointerdown', () => unlockAudio());
   addEventListener('keydown', () => unlockAudio());
   document.querySelectorAll('.hero').forEach((el) => el.addEventListener('click', () => { if (G.mode !== 'class') return; if (!heroOpen(el.dataset.hero)) { sfx('menu'); return; } const h = HERO_ORDER.indexOf(el.dataset.hero); if (classSel.h === h) startRun(classSel.path, classSel.hero); else { classSel.h = h; renderClassSel(); sfx('menu'); } }));
-  $('dead').addEventListener('click', () => { if (G.mode === 'dead') deadConfirm(); });
+  $('dead').addEventListener('click', () => { if (G.mode === 'dead') deadPress(); });
   $('hcSel').addEventListener('click', () => { if (G.mode === 'class') toggleHardcore(); });
   $('winChoices').addEventListener('click', (ev) => { const o = ev.target.closest('.opt'); if (G.mode === 'win' && o) { winSel.i = +o.dataset.i; winConfirm(); } });
   $('diffSel').addEventListener('click', () => { if (G.mode === 'class') cycleDiff(1); });
@@ -183,6 +201,7 @@ function quitToTitle() {
 }
 // drop the run in play (player, depth, town) so another one can be resumed or started
 function teardownRun() {
+  dropLeg();
   disposeZone(G.townStash); disposeZone(G.dungeonStash);
   try { disposeLevel(); } catch (e) { /* nothing built */ }
   G.levelGroup = null; G.built = null; G.map = null; G.boss = null;
@@ -194,6 +213,7 @@ function teardownRun() {
 
 // a new hero for the current slot (SAVE.slot): the run in it is over, abandoned or the slot was empty
 function goClassSelect() {
+  endLeg('abandoned');
   unlockAudio();
   clearSave(); // the run is over or abandoned
   for (const id of ['title', 'slots', 'dead', 'win', 'pause', 'inv']) show(id, false);
@@ -249,12 +269,16 @@ let riseDepth = 0;
 function showDeath() {
   riseDepth = onHeroDeath();
   if (riseDepth) G.run.deaths = (G.run.deaths || 0) + 1; // the run stats below count this one
-  G.mode = 'dead'; renderRecap('deadRecap'); renderRunStats('deadStats'); show('dead'); $('hud').classList.remove('show');
+  G.mode = 'dead'; renderRunStats('deadStats', !!riseDepth); show('dead'); $('hud').classList.remove('show');
   $('deadTitle').textContent = riseDepth ? 'You have fallen' : G.run?.hardcore ? 'Your legend ends here' : 'You have fallen';
-  $('deadHint').innerHTML = riseDepth
+  const hint = riseDepth
     ? `Press ${glyph('confirm')} to rise again at the start of depth ${riseDepth} · ${glyph('back')} title<div class="muted small">Everything won on this depth since you arrived is lost: loot, experience and dust.</div>`
     : `Press ${glyph('confirm')} to begin a new descent · ${glyph('back')} title${G.run?.hardcore ? '<div class="muted small">Hardcore: this run is over.</div>' : ''}`;
+  // the facts come one by one; the first press shows them all, only the next one rises
+  $('deadHint').innerHTML = `Press ${glyph('confirm')} to show everything · ${glyph('back')} title`;
+  renderPostMortem('deadPm', 'deadHits', { upgrades: upgradeCount(), gemUpgrades: gemUpgradeCount() }, () => { $('deadHint').innerHTML = hint; });
 }
+function deadPress() { if (revealing()) skipReveal(); else deadConfirm(); }
 function deadConfirm() {
   if (!riseDepth) { goClassSelect(); return; }
   const n = SAVE.slot;
@@ -266,6 +290,7 @@ function restartDepth(L) {
   if (!DEV || !G.player || G.lab || G.trial) return false;
   if (G.run.hardcore) cheated(); // a second chance a Hardcore run doesn't have
   if (!rewindTo(L)) return false;
+  endLeg('restart');
   const n = SAVE.slot;
   teardownRun();
   if (!resumeRun(n, { rise: true, restart: true })) { openTitle(); return false; }
@@ -275,6 +300,7 @@ const winSel = { i: 0, opts: [] };
 function showWin() {
   if (G.trial && trialOutcome('won')) return;
   const next = DIFFICULTIES[RUN.tier + 1];
+  endLeg('won');
   achWin(); // before clearSave: the hero's gems still count
   const fresh = next && unlockTier(RUN.tier + 1);
   clearSave(); // a won run is not resumed; ascending starts a new save
@@ -285,6 +311,7 @@ function showWin() {
     : G.boss?.apotheosis
       ? 'Judgement is passed, and you left no one behind. You rose where the Archon fell.'
       : 'Judgement is passed. You walked through every hell there is, and heaven sings your name.';
+  if (G.boss?.thorough && !G.boss.secret) $('winText').innerHTML += '<span class="unlock">Something old still breathes in the depths. The Archon took its last words with it.</span>';
   winSel.opts = next
     ? [{ label: `Ascend into ${next.name} with this hero`, run: ascend }, { label: 'Begin anew with a new hero', run: goClassSelect }]
     : [{ label: 'Begin anew', run: goClassSelect }];
@@ -304,10 +331,10 @@ function ascend() {
   disposeZone(G.townStash); disposeZone(G.dungeonStash);
   if (G.zone === 'town') { disposeLevel(); G.levelGroup = null; G.built = null; }
   G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
-  clearRecap(); resetMassacre(); G.run = { uberFree: true, kills: 0, startTime: performance.now(), dust: G.run.dust ?? 0, hardcore: !!G.run.hardcore, ...(G.run.uniques ? { uniques: G.run.uniques } : {}) }; // which Uniques this hero has met: the next tier draws others
+  clearRecap(); clearPostMortem(); resetMassacre(); G.run = { uberFree: true, kills: 0, startTime: performance.now(), dust: G.run.dust ?? 0, hardcore: !!G.run.hardcore, ...(G.run.barks ? { barks: G.run.barks } : {}), ...(G.run.uniques ? { uniques: G.run.uniques } : {}) }; // which Uniques this hero has met: the next tier draws others
   G.deepest = 1; G.fountainUsed = new Set(); G.depths = {};
   $('hud').classList.add('show'); updateRunBadge();
-  loadLevel(1);
+  loadLevel(1); beginLeg('ascend');
   G.mode = 'play'; forgetStarts(); markCheckpoint(true); saveNow();
   setTimeout(() => toast(`${RUN.diff.name}: ${RUN.diff.blurb}`, 'boss'), 2000);
 }
@@ -322,7 +349,7 @@ function beginTrial(t) {
   scene.add(p.model.group);
   applyKit(p, t.ch);
   G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
-  clearRecap(); resetMassacre(); G.run = { uberFree: true, kills: 0, startTime: performance.now(), dust: 0 };
+  clearRecap(); clearPostMortem(); resetMassacre(); G.run = { uberFree: true, kills: 0, startTime: performance.now(), dust: t.ch?.carry?.dust || 0 };
   G.deepest = t.depth; G.fountainUsed = new Set(); G.depths = {};
   heroHud(p);
   loadLevel(t.depth, t.seed);
@@ -341,10 +368,10 @@ function startRun(path, hero = null) {
   disposeZone(G.townStash); disposeZone(G.dungeonStash);
   if (G.zone === 'town') { disposeLevel(); G.levelGroup = null; G.built = null; }
   G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
-  clearRecap(); resetMassacre(); G.run = { uberFree: true, kills: 0, startTime: performance.now(), dust: 0, hardcore: hcPick };
+  clearRecap(); clearPostMortem(); resetMassacre(); G.run = { uberFree: true, kills: 0, startTime: performance.now(), dust: 0, hardcore: hcPick };
   G.deepest = 1; G.fountainUsed = new Set(); G.depths = {};
   heroHud(p); updateRunBadge();
-  loadLevel(1);
+  loadLevel(1); beginLeg('start');
   G.mode = 'play';
   forgetStarts(); markCheckpoint(true); // depth 1 is the run's first checkpoint (ADR 0086)
   saveNow();
@@ -373,7 +400,7 @@ function resumeRun(slot, opts = {}) {
     restorePlayer(p, s.player);
     scene.add(p.model.group);
     G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
-    clearRecap(); resetMassacre(); G.run = { kills: 0, startTime: performance.now(), dust: 0, tune: s.run?.tune };
+    clearRecap(); clearPostMortem(); resetMassacre(); G.run = { kills: 0, startTime: performance.now(), dust: 0, tune: s.run?.tune };
     G.deepest = s.deepest || s.level; G.fountainUsed = new Set(s.fountain || []);
     G.depths = s.depths && typeof s.depths === 'object' ? s.depths : {};
     heroHud(p);
@@ -389,6 +416,7 @@ function resumeRun(slot, opts = {}) {
       G.portalArmed = false;
       if (s.inTown && G.portal) enterTown();
     }
+    beginLeg(opts.restart ? 'restart' : opts.rise ? 'rise' : 'resume');
     updateMinimap(0, true); updateHud(); updateRunBadge();
     if (opts.rise) {
       G.mode = 'play'; G.player.iframes = 2;
@@ -419,7 +447,7 @@ function resumeRun(slot, opts = {}) {
 
 function disposeGroup(group, built) {
   if (!group) return;
-  scene.remove(group);
+  scene.remove(group); retire(group); // its graphics memory goes back once the next level stands (gpufree.js, ADR 0112)
   if (built) for (const m of built.mats) { for (const k of ['floor', 'wall', 'cap']) { forgetSurface(m[k]); m[k].dispose(); } }
   group.traverse((o) => { if (o.isInstancedMesh) o.dispose(); });
 }
@@ -445,6 +473,8 @@ function restoreZone(z) {
   for (const k of ZONE_KEYS) G[k] = z[k];
   scene.add(G.levelGroup);
 }
+// everything that is still part of the game: the scene and the parked zones
+function sweepLevel() { sweepGpu([scene, G.dungeonStash?.levelGroup, G.townStash?.levelGroup]); }
 function disposeZone(z) { if (z) disposeGroup(z.levelGroup, z.built); }
 function applyLighting(b) {
   G.hemi.color.set(b.hemiSky); G.hemi.groundColor.set(b.hemiGround); G.hemi.intensity = b.hemiI;
@@ -462,7 +492,7 @@ function placePlayer(x, z) {
 }
 
 function enterTown() {
-  endMassacre();
+  endMassacre(); restUniques(); // a Unique boss does not stay wounded (ADR 0088)
   G.dungeonStash = stashZone();
   if (G.townStash) restoreZone(G.townStash);
   else {
@@ -497,7 +527,7 @@ function zoneTravel(fn) {
   if (G.mode !== 'play') return;
   G.mode = 'transition'; sfx('stairs'); G.channel = null;
   $('fade').classList.add('on');
-  setTimeout(() => { fn(); $('fade').classList.remove('on'); G.mode = 'play'; saveNow(); }, 650);
+  setTimeout(() => { fn(); if (fn === enterTown) barkTown(); $('fade').classList.remove('on'); G.mode = 'play'; saveNow(); }, 650);
 }
 // fast travel between the waypoint pillars of a depth: a short fade, the hero reappears in front of the pillar
 function waypointTravel(x, z, arrived) {
@@ -603,7 +633,10 @@ function loadLevel(L, seed = newSeed(), opts = {}) {
   G.levelSeed = seed; seedRandom(seed);
   // what the depth is built with: its shipped tuning or the run's own (ADR 0087); a rebuilt depth keeps what it had
   G.levelBuild = opts.build || buildOf(RUN.tier, L, G.run?.tune);
-  const uq = uniqueToBuild(G.levelBuild, L); // its Unique boss, if it has one (ADR 0088)
+  if (!opts.build) G.levelBuild.nasty = 1; // the omen pool of this depth knows Nasty Surprise (modifiers.js)
+  if (!opts.build) G.levelBuild.d8 = 1; // the Archon's depth rolls omens too (modifiers.js, ADR 0114)
+  if (!opts.build) G.levelBuild.dark = 1; // Lights Out is drawn in heaven only (modifiers.js, ADR 0107)
+  const uq = uniqueToBuild(G.levelBuild, L, !!opts.build); // its Unique boss, if it has one (ADR 0088)
   if (uq) fetchUniqueRig(uq);
   if (uq && !opts.build) G.levelBuild.uq = uq;
   const map = generate(L, { lair: G.levelBuild.uq });
@@ -630,12 +663,14 @@ function loadLevel(L, seed = newSeed(), opts = {}) {
   p.dodgeT = 0; p.atkT = 0; p.kbx = p.kbz = 0; p.iframes = 1.0;
   camTarget.copy(p.pos);
   if (b.id === 'heaven') st.cleanseT = 99;
-  seedRandom(seed + 2); spawnEnemiesForLevel();
-  seedRandom(seed + 3); spawnPatrols();
-  seedRandom(seed + 4); populateModifiers();
+  if (!G.trial?.boss) { // the boss test (bosstest.js): nobody but the boss
+    seedRandom(seed + 2); spawnEnemiesForLevel();
+    seedRandom(seed + 3); spawnPatrols();
+    seedRandom(seed + 4); populateModifiers();
+  }
   G.hunt = null;
   seedRandom(seed + 5);
-  if (map.isBoss) spawnBoss(map.rooms[map.stairs]);
+  if (map.isBoss && !G.trial?.boss) spawnBoss(map.rooms[map.stairs]);
   unseedRandom();
   // waypoint pillars (ADR 0084): placed from the seeded level and its named elites, no randomness of their own
   placeWaypoints(map, G.enemies); buildWaypoints(map, G.levelGroup, built.decor, b);
@@ -648,10 +683,12 @@ function loadLevel(L, seed = newSeed(), opts = {}) {
   const omens = modSummary();
   showBanner(name, (L === MAX_LEVEL ? `Depth ${L} — the final trial` : `Depth ${L} of ${MAX_LEVEL}`) + diffTag() + (omens ? `  ·  ${omens}` : ''));
   if (!opts.revisit) {
+    barkDepth(L); // the hero's line for a depth he sees for the first time (barks.js, ADR 0108)
     modDescriptions().forEach((m, i) => setTimeout(() => toast(m.text, m.kind === 'boon' ? 'gold' : 'warn'), 3400 + i * 900));
     if (L === 1) setTimeout(() => toast('Find the Uber Elite who carries the key, take it, open the sealed gate.'), 1800);
     if (b.id === 'heaven' && L === 7) setTimeout(() => toast('Heaven lies corrupted. Clear each hall to cleanse it.', 'gold'), 1800);
   }
+  sweepLevel();
   updateMinimap(0, true);
   updateHud();
   trialDepthStart(L, opts); // Depth Trials: the trial's depth starts, or a dev run's snapshot of it
@@ -696,6 +733,7 @@ function updateStairWalk(dt) {
 // walking back finds it as it was. Going down forgets every depth two or more above the new one: walking back
 // there finds it rebuilt, with fresh foes and no top-end loot (Chris, 2026-12-19: no farming the upper depths).
 function goToDepth(L, dir) {
+  endMassacre(); endLeg(dir > 0 ? 'down' : 'up'); // a streak's dust still belongs to the depth it was earned on
   const here = depthRecord();
   if (here) G.depths[G.level] = here;
   if (dir > 0) for (const k of Object.keys(G.depths)) if (+k <= L - 2) G.depths[k] = { forgotten: true };
@@ -715,6 +753,7 @@ function goToDepth(L, dir) {
     setTimeout(() => toast('This depth has shifted since you left it. Its foes have returned, its finest treasures have not.', 'warn'), 1500);
   } else loadLevel(L);
   if (dir < 0) arriveFromBelow();
+  beginLeg(dir > 0 ? 'down' : 'up');
   G.stairsArmed = false;
   updateMinimap(0, true); updateHud();
 }
@@ -726,7 +765,7 @@ function arriveFromBelow() {
     for (let i = G.enemies.length - 1; i >= 0; i--) {
       const e = G.enemies[i];
       if (e.room !== r.id || e.isBoss) continue;
-      e.dead = true; G.levelGroup.remove(e.model.group); if (e.bar) G.levelGroup.remove(e.bar); dropPlate(e);
+      e.dead = true; G.levelGroup.remove(e.model.group); retire(e.model.group); if (e.bar) G.levelGroup.remove(e.bar); dropPlate(e);
       G.enemies.splice(i, 1);
     }
     r.enemies = []; r.cleared = true; r.visited = true;
@@ -834,6 +873,7 @@ let last = performance.now();
 let flowT = 0;
 function loop(now) {
   requestAnimationFrame(loop);
+  frameStart(); // script time per frame (perf.js)
   const rawDt = (now - last) / 1000;
   let dt = Math.min(0.05, rawDt); last = now;
   poll(dt);
@@ -844,6 +884,17 @@ function loop(now) {
   if (In.pressed.controls) { cycleControlPreset(1); toast(`Controls: ${CONTROL_NAMES[CONTROLS.preset]}`); renderVolumes(); }
   $('soundHint').classList.toggle('show', !AudioState.unlocked && !AudioState.muted && G.mode !== 'loading');
 
+  // graphics lost: the game stands still until the picture is back (gfxguard.js, ADR 0112)
+  const may = gfxStep(rawDt, In.pressed.confirm);
+  if (may !== 'ok') { if (may === 'draw') guarded('draw', drawFrame, 0, 0); endFrame(rawDt); return; }
+
+  // each part on its own: an exception in one is noted (blackbox.js, ADR 0100) and the others still run
+  guarded('mode', stepMode, dt, rawDt);
+  guarded('visuals', stepVisuals, dt);
+  guarded('draw', drawFrame, dt, rawDt);
+  endFrame(rawDt);
+}
+function stepMode(dt, rawDt) {
   switch (G.mode) {
     case 'title': handleTitleInput(); break;
     case 'slots': handleSlotsInput(); break;
@@ -881,7 +932,7 @@ function loop(now) {
     case 'codex': handleCompendiumInput(dt); break;
     case 'altar': handleAltarInput(); break;
     case 'dead':
-      if (In.pressed.confirm) deadConfirm();
+      if (In.pressed.confirm) deadPress();
       else if (In.pressed.back) { teardownRun(); openTitle(); }
       break;
     case 'win':
@@ -889,21 +940,28 @@ function loop(now) {
       if (In.pressed.confirm) winConfirm();
       break;
   }
+}
+function stepVisuals(dt) {
   if (G.player && G.map) {
     updateVisuals(dt);
-    updateHud();
+    mark('hud'); updateHud();
   }
   updateBigmap(dt); // full-screen map overlay, D-pad down (ADR 0064)
-  if (G.mode !== 'play') hideWaypoints(); // the travel list only shows in play
+  if (G.mode !== 'play') { hideWaypoints(); hideKbIntro(); } // the travel list and the first steps only show in play
   updateWeather(dt, G.mode === 'play' && !G.lab && !!G.map); // after updateVisuals: it steers the town's sun
   updateNums(G.mode === 'play' || G.mode === 'transition' ? dt : 0);
-  tickSave();
+  mark('save'); tickSave();
+}
+function drawFrame(dt, rawDt) {
+  frameDraw();
+  mark('gpu timers');
   gpuBegin(); // GPU time of the sky and the scene, for the adaptive resolution (resscale.js)
-  updateBackdrop(renderer, camera, camTarget, dt);
-  renderFrame(renderer, scene, camera); // backdrop over the window, the level in the 16:9 stage (backdrop.js, ADR 0080)
-  gpuEnd();
-  updateResScale(rawDt);
+  mark('sky'); updateBackdrop(renderer, camera, camTarget, dt);
+  mark('draw'); renderFrame(renderer, scene, camera); // backdrop over the window, the level in the 16:9 stage (backdrop.js, ADR 0080)
+  mark('gpu timers'); gpuEnd(); // may wait for the graphics process
+  mark('stats'); updateResScale(rawDt);
   updatePerf(rawDt);
+  tickRunLog(rawDt); // runlog.js
   achTick(rawDt); // achievements: depth reached, legendary gems (once a second, real runs only)
 }
 
@@ -912,7 +970,7 @@ function renderMute() {
   const b = $('muteBtn'), m = AudioState.muted;
   b.classList.toggle('off', m);
   b.textContent = m ? '🔇' : '🔊';
-  b.title = m ? 'Sound is off (M)' : 'Mute all sound (M)';
+  b.title = m ? 'Sound is off (Ctrl + M)' : 'Mute all sound (Ctrl + M)';
   b.setAttribute('aria-pressed', String(m));
 }
 function renderVolumes() {
@@ -956,14 +1014,16 @@ function pauseConfirm() {
   sfx('confirm');
 }
 
+function openPause() { G.mode = 'pause'; pauseSel.i = 0; renderPause(); renderVolumes(); show('pause'); sfx('menu'); }
 function updatePlay(dt) {
   const p = G.player;
   if (In.pressed.debug) { openDebug(); return; }
-  if (In.pressed.pause) { G.mode = 'pause'; pauseSel.i = 0; renderPause(); renderVolumes(); show('pause'); sfx('menu'); return; }
-  if (In.pressed.inv && !p.dead) { openInventory(); return; }
+  if (In.pressed.pause) { openPause(); return; }
+  if (In.pressed.inv && !p.dead) { kbIntroInv(); openInventory(); return; }
   if (In.pressed.quickUpgrade && !p.dead) quickUpgrade(); // D-pad up / U (inventory.js, ADR 0062)
   if (In.pressed.map) { toggleBigmap(); sfx('menu'); }
   updateMouse(dt); // cursor aim, hover target, click-to-move (mouse.js, ADR 0072)
+  updateKbIntro(dt); // first steps for keyboard and mouse (kbintro.js, ADR 0109)
   let gdt = dt;
   if (G.hitstop > 0) { G.hitstop -= dt; gdt = dt * 0.15; }
   G.time += gdt;
@@ -976,31 +1036,33 @@ function updatePlay(dt) {
   if (!inTown && updateWaypoints(dt, { calm: !inCombat(), travel: waypointTravel })) In.pressed.attack = false;
   updatePortal(gdt);
   if (G.mode !== 'play') return;
-  updatePlayer(gdt);
-  updateCompanion(gdt); // the pet follows and fetches gems (companion.js)
+  mark('player'); updatePlayer(gdt);
+  mark('pet'); updateCompanion(gdt); // the pet follows and fetches gems (companion.js)
   flowT -= gdt;
   if (flowT <= 0) { flowT = 0.25; computeFlow(p.pos.x, p.pos.z); }
-  updateEnemies(gdt);
+  mark('foes'); updateEnemies(gdt);
   if (!inTown) updateHunters(gdt);
-  updateBoss(gdt);
-  updateProjs(gdt);
-  updatePickups(gdt);
+  mark('boss'); updateBoss(gdt);
+  mark('shots'); updateProjs(gdt);
+  mark('pickups'); updatePickups(gdt);
   updateChests(gdt);
   updateBreakables(gdt);
   updateShrines(gdt); // omen fountains + healing springs (ADR 0085): omen timers, touch, prompt
-  updateMassacre(gdt);
+  mark('traps'); updateMassacre(gdt);
   updateTraps(gdt);
   updateDoors(gdt);
   updateBranches(gdt);
-  updateElites(gdt);
-  updateUniques(gdt); // shockwaves, pools, sinking edges (ADR 0088)
+  mark('elites'); updateElites(gdt);
+  mark('uniques'); updateUniques(gdt); // shockwaves, pools, sinking edges (ADR 0088)
   updateTelegraphs(gdt);
   updateCorruption(gdt);
-  updateModifiers(gdt);
-  tickFightRec(gdt); // dev mode: record fights for Claude (fightrec.js)
+  mark('omens'); updateModifiers(gdt);
+  tickPostMortem(gdt); // what explains a death later (postmortem.js, ADR 0092)
+  mark('fightlog'); tickFightRec(gdt); // dev mode: record fights for Claude (fightrec.js)
+  mark('barks'); updateBarks(dt); // the hero's rare spoken lines (barks.js, ADR 0108)
   trialTick(); // Depth Trials: foe life multipliers, the trial's counters
   runToolsTick(gdt); // TUNED badge (runtools.js)
-  updateMinimap(dt);
+  mark('map'); updateMinimap(dt);
   updateWisp(gdt);
   // stairs up and down
   const map = G.map;
@@ -1011,7 +1073,7 @@ function updatePlay(dt) {
   // death / victory
   if (p.dead && p.deadT > 1.6 && G.trial) { trialOutcome('died'); return; }
   if (p.dead && p.deadT > 1.6) showDeath(); // a checkpoint to rise from, or the end of a Hardcore run (ADR 0086)
-  if (G.boss && G.boss.dead && G.boss.deathT > (G.boss.apotheosis ? 15.4 : G.boss.thorough ? 7.6 : 4.2)) {
+  if (G.boss && G.boss.dead && G.boss.deathT > (G.boss.apotheosis ? 15.4 : G.boss.secret ? 7.6 : 4.2)) {
     showWin();
   }
   if (G.boss && G.boss.dead && !G._bossCleansed) {
@@ -1102,6 +1164,7 @@ function handleLevelUp() {
 }
 addEventListener('click', (e) => {
   const c = e.target.closest('#lvlCards .lvc'); if (!c || G.mode !== 'levelup') return;
+  if (performance.now() - lvlSel.t0 < 700) return; // clicking in a fight can't pick by accident either
   if (lvlSel.i === +c.dataset.i) chooseLevel(); else { lvlSel.i = +c.dataset.i; renderLevelUp(); }
 });
 
@@ -1154,7 +1217,7 @@ const DBG_ROWS = [
   { label: () => 'Drop showcase: plain, notable and glorious loot', run: () => { closeDebug(); window.__dbg.drops(); } },
   { label: () => 'Call the guiding wisp now', run: () => { closeDebug(); callWisp(); } },
   { label: () => 'Kill all enemies on this depth', run: () => window.__dbg.killRoom(), cheat: true },
-  { label: () => 'Give 500 magic dust', run: () => { G.run.dust += 500; toast('+500 magic dust', 'gold'); }, cheat: true },
+  { label: () => 'Give 500 magic dust', run: () => { G.run.dust += 500; rlDust(500, 'debug'); toast('+500 magic dust', 'gold'); }, cheat: true },
   { label: () => 'Open a town portal here', run: () => { closeDebug(); if (!G.map.isTown) { openPortalHere(); zoneTravel(enterTown); } } },
   { label: () => 'Reroll level omens', run: () => { rollModifiers(G.level, G.map.isBoss); applyLighting(G.biome); toast(modSummary() || 'No omens', 'gold'); } },
   { label: () => `Fight recorder for Claude: ${recOn() ? 'ON' : 'off'}  (Shift+F6)`, run: () => setRec(!recOn()) },
@@ -1163,11 +1226,13 @@ const DBG_ROWS = [
   { label: () => `Life graph: ${hpGraphOn() ? 'ON' : 'off'}  (F8)`, run: () => setHpGraph(!hpGraphOn()) },
   { label: () => `Shadows: ${G.renderer.shadowMap.enabled ? 'ON' : 'off'}  (F4)`, run: () => toggleShadows() },
   { label: () => `Render resolution: ${resModeLabel()}  (Enter: Auto, 100 %, 85 %, 70 %)`, run: () => cycleResMode() },
+  { label: () => `Upscaling: ${upscalerLabel()}  (below 100 % only)`, run: () => cycleUpscaler() },
   { label: () => `Town time  ◀ ${timeLabel()} ▶  (3 h steps)`, run: () => setTimeOfDay(skyInfo().tod + 0.125), lr: 'tod' },
   { label: () => `Town weather  ◀ ${currentWeather()} ▶  (Enter: lightning)`, run: () => forceStrike(), lr: 'weather' },
   { label: () => 'Reveal whole map', run: () => { G.revealed.fill(1); updateMinimap(0, true); } },
   { label: () => `Difficulty  ◀ ${DIFFICULTIES[dbg.diff].name} ▶  (reloads depth)`, run: () => { closeDebug(); setDifficulty(dbg.diff); unlockTier(dbg.diff); diffI = dbg.diff; forgetStarts(); markCheckpoint(true); loadLevel(G.level); }, lr: 'diff', cheat: true },
   { label: () => 'Slay all elites (thorough run, opens the top level)', run: () => { window.__dbg.thorough(); toast('Every named elite counts as slain', 'gold'); }, cheat: true },
+  { label: () => 'Slay all old ones (with all elites: the secret ending)', run: () => { window.__dbg.oldOnes(); toast('Every old one met so far counts as slain', 'gold'); }, cheat: true },
   { label: () => 'Wound the Archon (to 1 life in this form)', run: () => { if (G.boss && !G.boss.dead) G.boss.hp = 1; }, cheat: true },
   { label: () => 'Monster showcase: every rigged enemy, standing still', run: () => { closeDebug(); window.__dbg.zoo(); } },
   { label: () => 'Playtest tools: restart depths, foe damage and life, omens, save the build (F7)', run: () => { closeDebug(); if (!openRunTools()) toast('Only in a normal run', 'warn'); } },
@@ -1275,6 +1340,8 @@ window.__dbg = {
   win: () => showWin(),
   // mark every named elite of the run as slain (opens the top level, makes the Archon fight the thorough one)
   thorough: () => { G.run.eliteTotal = Math.max(1, G.run.eliteTotal || 0); G.run.elites = G.run.eliteTotal; gainXp(0); },
+  // mark every Unique boss the run has met on this difficulty as slain (with thorough(): the secret ending, ADR 0106)
+  oldOnes: () => { const u = G.run.uniques; for (const L in u?.seen || {}) if (u.seen[L][RUN.tier]) u.dead[`${RUN.tier}:${L}`] = u.seen[L][RUN.tier]; },
   elite: () => makeElite(G.player.pos.x + 2, G.player.pos.z, null, G.level),
   // an awake enemy at an offset from the player (target lock tests)
   foe: (type = 'brute', dx = 4, dz = 0) => { const p = G.player.pos; const room = G.map.rooms[roomAt(p.x, p.z)] || null; const e = spawnEnemy(type, p.x + dx, p.z + dz, room, G.biome.id, G.level); e.active = true; return e; },
@@ -1308,10 +1375,12 @@ window.__dbg = {
   clearAll: () => { for (const e of [...G.enemies]) if (!e.dead && !e.isBoss) damageEnemy(e, 99999, 'myth'); for (const r of G.map.rooms) { r.cleared = true; r.visited = true; } },
   secrets: () => (G.map.cracks || []).map((c) => ({ x: c.tiles[0][0], z: c.tiles[0][1], broken: c.broken, room: c.room })),
   branches: () => G.map.rooms.filter((r) => r.branch).map((r) => ({ id: r.id, kind: r.branch, x: r.cx, z: r.cy })),
+  // a mimic in its disguise at an offset from the hero (mimic.js)
+  mimic: (dx = 4, dz = 0) => { const p = G.player.pos; spawnChest({ cx: p.x, cy: p.z, id: -1 }, true); const c = G.chests.at(-1); c.x = p.x + dx; c.z = p.z + dz; c.g.position.set(c.x, 0, c.z); return c; },
   // model showcase: a chest and one of every pickup around the player, none collected until you walk off
   props: () => {
     const p = G.player.pos;
-    spawnChest({ cx: p.x, cy: p.z, id: -1 }); const c = G.chests.at(-1); c.x = p.x + 1.6; c.z = p.z - 1.0; c.g.position.set(c.x, 0, c.z);
+    spawnChest({ cx: p.x, cy: p.z, id: -1 }, false); const c = G.chests.at(-1); c.x = p.x + 1.6; c.z = p.z - 1.0; c.g.position.set(c.x, 0, c.z);
     const L = G.level;
     const items = [makeWeapon('sword', L), makeWeapon('shield', L), makeArmor(L), makeJewel('ring', L, 'magic'), makeJewel('amulet', L, 'sword'), makeGem(L), makeGem(L)];
     const kinds = [['hp'], ['mana'], ['key'], ...items.map((it) => ['item', it])];

@@ -23,6 +23,7 @@ import { RUN, DIFFICULTIES } from './data.js';
 import { modSummary } from './modifiers.js';
 import { runExperiment } from './tuning.js';
 import { TM } from './trialmul.js';
+import { perfTick } from './perf.js';
 
 export const FIGHTREC = {
   format: 'seraphfall-fightlog',
@@ -144,7 +145,7 @@ function describeFoe(e) {
   const p = G.player.pos;
   return {
     id: foeId(e), name: e.name, type: e.type, skin: e.skin || G.biome?.id || null, elite: e.affixes ? e.affixes.slice() : null,
-    boss: !!e.isBoss, keybearer: !!e.elite, hp: Math.round(e.hp), maxHp: Math.round(e.maxHp), dmg: r2(e.dmg), speed: r2(e.speed),
+    boss: !!e.isBoss, keybearer: !!e.elite && !e.mimic, hp: Math.round(e.hp), maxHp: Math.round(e.maxHp), dmg: r2(e.dmg), speed: r2(e.speed),
     dist: r2(Math.hypot(e.pos.x - p.x, e.pos.z - p.z)),
   };
 }
@@ -166,7 +167,7 @@ function startFight(t) {
   for (const ev of pre) fight.events.push({ ...ev, t: r2(ev.t - t), pre: true });
   pre = [];
   for (const e of G.enemies) if (!e.dead && near(e)) fight.foes[foeId(e)] ??= describeFoe(e);
-  wasPressed = {}; tickT = 0;
+  wasPressed = {}; tickT = 0; perfTick(); // the frame cost of the fight only
   logEvent({ k: 'start', hp: Math.round(p.hp), mana: Math.round(p.mana) });
   badge();
 }
@@ -180,7 +181,7 @@ function snapshot() {
     const d = Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z);
     if (nearest === null || d < nearest) nearest = d;
   }
-  fight.events.push({ t: r2(G.time - fight.t0), k: 'tick', hp: Math.round(p.hp), mana: Math.round(p.mana), near: nearest === null ? null : r2(nearest), foes });
+  fight.events.push({ t: r2(G.time - fight.t0), k: 'tick', hp: Math.round(p.hp), mana: Math.round(p.mana), near: nearest === null ? null : r2(nearest), foes, perf: perfTick() });
 }
 
 // who did what to whom (the same shape as the Lab's result, where it makes sense)

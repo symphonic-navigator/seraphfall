@@ -16,6 +16,7 @@
 // (p.boost: omen id -> seconds) and modifiers.js hasMod() reads them, so every omen hook just works.
 import * as THREE from 'three';
 import { G } from './state.js';
+import { rlCount } from './runlog.js';
 import { SHRINES, rand, randi } from './data.js';
 import { MODIFIERS, modName, renderModChips, updateOmenChips } from './modifiers.js';
 import { computeStats } from './entities.js';
@@ -123,7 +124,7 @@ function halo() {
   haloTex = new THREE.CanvasTexture(c);
   return haloTex;
 }
-function glowSprite(color, size, opacity = 0.75) {
+export function glowSprite(color, size, opacity = 0.75) {
   const m = new THREE.SpriteMaterial({ map: halo(), color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
   const s = new THREE.Sprite(m); s.scale.setScalar(size); s.renderOrder = 5;
   return s;
@@ -202,7 +203,7 @@ function useShrine(s, p) {
     const m = MODIFIERS[s.kind], col = s.color;
     p.boost = p.boost || {};
     p.boost[s.kind] = SHRINES.omen.t;
-    douse(s);
+    douse(s); rlCount('omen fountains');
     computeStats(); renderModChips(); // Arcane Tide and Quicksilver change the hero's stats
     sfx('cleanse');
     toast(`${modName(s.kind)} for ${SHRINES.omen.t} seconds: ${m.desc}`, 'gold');
@@ -216,7 +217,7 @@ function useShrine(s, p) {
   if (p.hp >= p.stats.maxHp && p.mana >= p.stats.maxMana) return; // unhurt: it keeps its water
   p.hp = Math.min(p.stats.maxHp, p.hp + p.stats.maxHp * S.life);
   p.mana = Math.min(p.stats.maxMana, p.mana + p.stats.maxMana * S.mana);
-  douse(s);
+  douse(s); rlCount('healing springs');
   sfx('heal');
   toast(`The ${S.name} restores you`, 'gold');
   spawnParticles(s.x, s.h * 0.6, s.z, 34, [s.color, 0xffffff], { speed: 2.2, up: 4, life: 1.0, size: 0.11 });

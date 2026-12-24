@@ -13,6 +13,7 @@ import { toast, dmgNum } from './ui.js';
 import { startGlide, GLIDE } from './glide.js';
 import { trialSummon } from './trialmul.js';
 import { In, stickToWorld } from './input.js';
+import { uniqueDrawOn, countLegendary } from './uniques.js';
 import { spawnEnemy, spawnPickup, spawnProj, damagePlayer, randomRoomSpot, isThorough, gainXp, alertEnemy } from './entities.js';
 
 // ---------------------------------------------------------------- tuning
@@ -26,6 +27,9 @@ export const ELITES = {
   // tier on average, besides Corvin's gamble. Same tier rule as the gamble (legendaryTierFor). None on a depth that
   // was reset (LOOT_CAP) and none in Lab fights (keeps their seeded numbers).
   legendary: 0.02,
+  // The same chances once the Unique bosses are in the run (Chris, 2026-12-22, ADR 0090): they carry most legendaries
+  // then, the elites only now and then. Total stays at ~2.4 per difficulty. See eliteLegendaryChance.
+  legendaryWithBosses: { named: 0.005, uber: 0.02 },
   // a named elite caster's salvo on every cast: shots bolts, spread apart, each with dmg x its hit (1 shot = off)
   salvo: { shots: 1, spread: 0.22, dmg: 0.6 },
   // The opener (Chris, 2026-12-20, ADR 0073): a named elite acts the moment it notices the hero, before the hero can
@@ -63,7 +67,7 @@ export const ELITES = {
 export const AFFIXES = {
   swift: { label: 'Swift', color: 0x6af0ff, desc: 'Moves 45% faster, attacks 25% more often and winds up quicker.', apply: (e) => { e.speed *= 1.45; e.def = { ...e.def, cd: e.def.cd * 0.75, windup: e.def.windup * 0.8 }; } },
   mighty: { label: 'Mighty', color: 0xff5a3a, desc: 'Hits 40% harder.', apply: (e) => { e.dmg *= 1.4; } },
-  stoneskin: { label: 'Stoneskin', color: 0xc8b48a, desc: '+40% physical resistance (up to 75%): blades and arrows bite less.', apply: (e) => { e.def = { ...e.def, resPhys: Math.min(0.75, (e.def.resPhys || 0) + 0.4) }; } },
+  stoneskin: { label: 'Stoneskin', color: 0xc8b48a, desc: '+40% physical resistance (up to 75%), +20% on the big slammers: blades and arrows bite less.', apply: (e) => { e.def = { ...e.def, resPhys: Math.min(0.75, (e.def.resPhys || 0) + (e.type === 'brute' ? 0.2 : 0.4)) }; } }, // brutes start at 15 %: with +40 they took twice as long (ADR 0093)
   warded: { label: 'Spellwarded', color: 0x8a6aff, desc: 'Takes less than half damage from mythic spells and wand bolts.', apply: (e) => { e.def = { ...e.def, myth: (e.def.myth ?? 1) * 0.45 }; } },
   regenerating: { label: 'Regenerating', color: 0x6dff8a, desc: 'Heals 3% of its life per second after 2.5 s without being hit. Keep up the pressure.' },
   searing: { label: 'Searing', color: 0xff9a20, desc: 'A burning aura: standing within 2.4 m hurts every 0.8 s.' },
@@ -350,7 +354,8 @@ export function dropPlate(e) {
 }
 
 // Does this named elite drop a legendary gem (ADR 0065)? Uber Elites use their own, higher chance.
-export const eliteLegendaryChance = (e) => (e.uber ? ELITES.uber.legendary : ELITES.legendary);
+// With the Unique bosses in the run (released, or drawn in dev mode) both fall (ADR 0090).
+export const eliteLegendaryChance = (e) => (uniqueDrawOn() ? ELITES.legendaryWithBosses[e.uber ? 'uber' : 'named'] : e.uber ? ELITES.uber.legendary : ELITES.legendary);
 function rollEliteLegendary(e) {
   if (G.lab || LOOT_CAP.il) return false;
   return Math.random() < eliteLegendaryChance(e);
@@ -371,6 +376,7 @@ export function onEliteDeath(e) {
   const n = randi(...ELITES.loot) + (e.uber ? Math.round(ELITES.uber.bonusItems) : 0);
   for (let i = 0; i < n; i++) spawnPickup('item', e.pos.x + rand(-0.7, 0.7), e.pos.z + rand(-0.7, 0.7), rollLoot(lootLevel(G.level) + 1, p.path));
   if (rollEliteLegendary(e)) {
+    countLegendary(); // good karma of the last boss (ADR 0115)
     const gm = makeLegendaryGem(G.deepest || G.level, legendaryTierFor(G.deepest || G.level));
     spawnPickup('item', e.pos.x + rand(-0.5, 0.5), e.pos.z + rand(-0.5, 0.5), gm);
     setTimeout(() => { toast(`Legendary! ${e.name} dropped ${gm.name}`, 'gold'); sfx('victory'); }, 450);

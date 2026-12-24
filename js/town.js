@@ -7,15 +7,17 @@ import * as THREE from 'three';
 import { makeFire } from './fire.js';
 import { makeBiomePortal, portalTheme } from './portal.js';
 import { G } from './state.js';
+import { rlGiven, rlSpend, rlCount } from './runlog.js';
 import { W, H, T, buildLevel, makeTorch } from './dungeon.js';
 import { toonC, basicC, GEO, part, spawnParticles } from './gfx.js';
 import { texMat } from './textures.js';
 import { getModel } from './assets.js';
 import { makeRiggedModel, hasRig } from './rigged.js';
-import { biomeFor, GEMS, GEM_TIERS, TOWN, PLAYER, RUN, LEGENDARY, dustValue, rollGambleTier, gemTopFor, fuseDepthFor, makeGem, makeLegendaryGem, rand, bagAdd, stackCount, takeOneGem, canFuse, fusedGem, altarGemCap, fuseCap, legendaryTierFor, refineCost, refineTotal, refinedGem, legendaryName, refineCap, refineUnlock, gearCount } from './data.js';
-import { syncGemLocks } from './pouch.js';
+import { biomeFor, GEMS, GEM_TIERS, TOWN, PLAYER, RUN, LEGENDARY, dustValue, rollGambleTier, stakeCost, gemTopFor, fuseDepthFor, makeGem, makeLegendaryGem, rand, bagAdd, stackCount, takeOneGem, canFuse, fusedGem, altarGemCap, fuseCap, legendaryTierFor, refineCost, refineTotal, refinedGem, legendaryName, refineCap, refineUnlock } from './data.js';
+import { syncGemLocks, trashOn } from './pouch.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
+import { greet, farewell, loadTownTalk } from './towntalk.js';
 import { toast, glyph } from './ui.js';
 import { icon, bagUpgrades, onInventoryChanged, socketCompareLines, socketSwapLines, socketOf, toggleLock } from './inventory.js';
 import { computeStats, dropItem } from './entities.js';
@@ -32,14 +34,15 @@ export const TOWN_BIOME = {
   accent: 0x6ab8ff, bars: 0x55555f, music: 'town',
 };
 
-// Layout (Chris, 2026-12-19, ADR 0025): the portal stands in the middle of the plaza, the arrival campfire just
-// south of it; in the north a semicircle faces the portal: the folk priest at the Altar of Sacrifice (west), the
+// Layout (Chris, ADR 0025, 0095): you arrive in the middle of the plaza, the campfire south of you and the portal to
+// the south-west, off every way to the townsfolk, so walking on never takes you straight back; in the north a semicircle faces the arrival spot: the folk priest at the Altar of Sacrifice (west), the
 // healing well at the apex, the wise woman before her hut (east). The pirate gambler keeps his wrecked ship in an
 // alcove off the east edge, a little apart from the honest square.
 const PX = 20, PY = 21, PW = 26, PH = 22;          // plaza bounds (tiles): x 20-45, y 21-42, centre (33, 32)
 const NOOK = { x: 46, y: 29, w: 6, h: 9 };          // the gambler's alcove east of the plaza
 const SPOTS = {
-  portal: [33, 32],
+  arrival: [33, 32],
+  portal: [31, 35],
   fire: [33, 37.5],
   fountain: [33, 25],
   sacrifice: [26.5, 26.5],   // the altar
@@ -173,6 +176,7 @@ function makeNpc(n) {
 const NPC_GLOW = { priest: 0xff5a3a, wisewoman: 0xb070ff, gambler: 0xffc050 };
 
 export function buildTown(map) {
+  loadTownTalk();
   const built = buildLevel(map);
   const { group, decor } = built;
   const at = (k, obj) => { const [x, z] = SPOTS[k]; obj.position.set(x, 0, z); group.add(obj); decor.push(obj); return obj; };
@@ -181,10 +185,10 @@ export function buildTown(map) {
   at('fire', makeCampfire());
   const portal = at('portal', makeTownPortal());
   const hut = at('hut', getModel('town_hut', 3.4) || makeHutFallback());
-  hut.rotation.y = -0.35; // the door looks toward the portal
+  hut.rotation.y = -0.35; // the door looks toward the arrival spot
   const ship = at('ship', getModel('town_ship', 4.3) || makeShipFallback());
   ship.rotation.y = Math.PI / 2 + 0.25; // bow points north-west, its deck toward the plaza
-  // the townsfolk, turned toward the portal
+  // the townsfolk, turned toward the arrival spot
   const npcs = NPCS.map((n) => {
     const { group: g, rig } = makeNpc(n);
     g.position.set(n.at[0], 0, n.at[1]);
@@ -221,17 +225,17 @@ export function buildTown(map) {
 }
 
 // talk to a townsperson: their window of the altar (ADR 0021/0025)
-export function openNpc(n) { openAltar(n.kind, 0, { tabs: n.tabs, who: n.name, title: n.title, sub: n.sub, at: n.at }); }
+export function openNpc(n) { openAltar(n.kind, 0, { id: n.id, tabs: n.tabs, who: n.name, title: n.title, sub: n.sub, at: n.at }); greet(n.id); }
 
-// spawn spot in town (next to the return portal)
-export const townArrival = () => ({ x: SPOTS.portal[0], z: SPOTS.portal[1] + 2.4 }); // between portal and campfire
+// spawn spot in town: north-east of the return portal, out of its reach (ADR 0095)
+export const townArrival = () => ({ x: SPOTS.arrival[0], z: SPOTS.arrival[1] });
 
 // ---------------------------------------------------------------- fountain
 export function fountainUsed() { return G.fountainUsed.has(G.level); }
 export function useFountain() {
   const p = G.player;
   if (fountainUsed()) { toast('The fountain lies still. It will flow again once you descend deeper.'); sfx('menu'); return; }
-  G.fountainUsed.add(G.level);
+  G.fountainUsed.add(G.level); rlCount('town fountain');
   p.hp = p.stats.maxHp; p.mana = p.stats.maxMana;
   sfx('heal'); toast('The Fountain of Renewal restores you', 'gold');
   const [x, z] = SPOTS.fountain;
@@ -302,6 +306,7 @@ function premark() {
 }
 export function closeAltar() {
   G.mode = 'play'; $('altar').classList.remove('show'); sfx('menu');
+  if (A.host?.id) farewell(A.host.id);
 }
 function switchTab(d) {
   const n = A.tabs.length; if (n < 2) return;
@@ -313,14 +318,14 @@ function switchTab(d) {
 function legendaries() {
   const out = G.player.bag.filter((it) => it.kind === 'gem' && it.gem2).map((gem) => ({ gem, sock: null }));
   for (const k of ['main', 'off', 'armor']) for (const gm of G.player.eq[k]?.gems || []) if (gm?.gem2) out.push({ gem: gm, sock: socketOf(gm) });
-  // jewellery sockets (ADR 0077) while they are open; a silent one can't be refined in place
+  // jewellery sockets (ADR 0073) while they are open; a silent one can't be refined in place
   for (const k of ['amulet', 'ring1', 'ring2']) for (const gm of G.player.eq[k]?.gems || []) { const sock = gm?.gem2 && socketOf(gm); if (sock) out.push({ gem: gm, sock }); }
   return out;
 }
 function rows() {
   switch (tabId()) {
     case 'chance': return TOWN.stakes;
-    case 'sacrifice': return [{ all: true }, ...G.player.bag, ...(G.player.stash || [])];
+    case 'sacrifice': return [{ all: true }, ...G.player.bag];
     // every full stack shows; one above the depth cap stays as a greyed row that says why (not "no stack of 3")
     case 'fuse': {
       const full = G.player.bag.filter((it) => it.kind === 'gem' && stackCount(it) >= TOWN.fuseCount);
@@ -347,14 +352,13 @@ function renderSacrifice(list) {
   const total = [...A.marked].reduce((s, it) => s + dustValue(it), 0);
   const ups = bagUpgrades();
   const body = list.map((it, i) => {
-    if (it.all) return `<div class="arow ${sel(i)}" data-i="${i}"><span class="ic"></span><span class="an">Mark everything except upgrades and locked items</span><span class="av"></span></div>`;
-    const up = ups.has(it), carried = (G.player.stash || []).includes(it);
-    if (carried) return `<div class="arow ${sel(i)} ${A.marked.has(it) ? 'marked' : ''}" data-i="${i}">${icon(it)}<span class="an">${esc(it.name)}${stackCount(it) > 1 ? ` ×${stackCount(it)}` : ''}<small class="muted">🐾 Brought by your companion</small></span><span class="av">✦ ${dustValue(it)}</span></div>`;
+    if (it.all) return `<div class="arow ${sel(i)}" data-i="${i}"><span class="ic"></span><span class="an">${trashOn() ? 'Mark everything except upgrades and locked items, with throwaway gems' : 'Mark all gear except upgrades and locked items'}</span><span class="av"></span></div>`;
+    const up = ups.has(it);
     if (it.locked) return `<div class="arow locked ${sel(i)}" data-i="${i}">${icon(it)}<span class="an">${esc(it.name)}${stackCount(it) > 1 ? ` ×${stackCount(it)}` : ''}<small class="muted">Locked: kept out of every offering</small></span><span class="av">🔒</span></div>`;
     return `<div class="arow ${sel(i)} ${A.marked.has(it) ? 'marked' : ''}" data-i="${i}">${icon(it)}<span class="an">${esc(it.name)}${stackCount(it) > 1 ? ` ×${stackCount(it)}` : ''}${up ? ' <em class="aup">▲ upgrade</em>' : ''}${it.trash ? '<small class="muted">🗑 Throwaway: goes with every offering</small>' : ''}${it.gem2 && refineTotal(it) ? '<small class="muted">Legendary: you can refine it instead (Refine tab)</small>' : ''}</span><span class="av">✦ ${dustValue(it)}</span></div>`;
   }).join('') + (list.length === 1 ? '<div class="muted" style="padding:10px">Your bag is empty. Bring back what the dungeon gives you.</div>' : '');
-  const cur = list[A.i], inStash = cur && (G.player.stash || []).includes(cur);
-  const lk = cur && !cur.all ? `<span>${glyph('lockItem')} ${inStash ? 'Take back' : cur.locked ? 'Unlock' : 'Lock'}</span>` : '';
+  const cur = list[A.i];
+  const lk = cur && !cur.all ? `<span>${glyph('lockItem')} ${cur.locked ? 'Unlock' : 'Lock'}</span>` : '';
   const hints = `<span>${glyph('confirm')} Mark</span><span>${glyph('discard')} Sacrifice ${A.marked.size ? `${A.marked.size} for ✦ ${total}` : ''}</span>${lk}`;
   return { body, detail: '', hints };
 }
@@ -428,7 +432,7 @@ function renderChance(list, dust) {
   let body = list.map((s, i) => {
     const odds = stakeOdds(s, deep).map(([t, c]) => `<span class="odd t${t}">${GEM_TIERS[t - 1]} ${pct(c)}</span>`).join(' ')
       + (s.legendary ? ` <span class="odd leg">Legendary ${GEM_TIERS[lt - 1]} ${pct(s.legendary)}</span>` : '');
-    return `<div class="arow ${sel(i)} ${dust < s.cost ? 'poor' : ''}" data-i="${i}"><span class="an">${s.name}<small>${odds}</small></span><span class="av">✦ ${s.cost}</span></div>`;
+    return `<div class="arow ${sel(i)} ${dust < stakeCost(s, deep) ? 'poor' : ''}" data-i="${i}"><span class="an">${s.name}<small>${odds}</small></span><span class="av">✦ ${stakeCost(s, deep)}</span></div>`;
   }).join('');
   const cap = altarGemCap(deep);
   body += `<div class="muted anote">Ha'penny knows how deep you have gone (depth ${deep}). Corvin never deals more than one tier beyond what the dungeon gives you there: ${GEM_TIERS[cap - 1]}. Sometimes he draws two colours fused into one legendary gem (${GEM_TIERS[lt - 1]} at your depth on ${RUN.diff.name}): both bonuses, each a little weaker. Mother Wenna refines it.</div>`;
@@ -460,8 +464,8 @@ function toggleRow() {
   if (it.all) {
     A.marked.clear();
     const ups = bagUpgrades();
-    for (const b of G.player.bag) if (!ups.has(b) && !b.locked) A.marked.add(b);
-    for (const b of G.player.stash || []) A.marked.add(b);
+    // gems only when they are throwaway (ADR 0070): without a lock on the Gems page no gem is ever offered unasked
+    for (const b of G.player.bag) if (!ups.has(b) && !b.locked && (b.kind !== 'gem' || b.trash)) A.marked.add(b);
   } else if (it.locked) { toast(`${it.name} is locked. Unlock it first`); sfx('nomana'); return; }
   else if (A.marked.has(it)) A.marked.delete(it); else A.marked.add(it);
   sfx('menu'); renderAltar();
@@ -476,9 +480,9 @@ function sacrifice() {
   for (const it of A.marked) {
     total += dustValue(it);
     const i = p.bag.indexOf(it); if (i >= 0) p.bag.splice(i, 1);
-    const j = (p.stash || []).indexOf(it); if (j >= 0) p.stash.splice(j, 1);
   }
   const n = A.marked.size;
+  rlGiven([...A.marked], total, 'altar');
   A.marked.clear();
   G.run.dust += total;
   sfx('burst'); toast(`${who()} accepts ${n} offering${n > 1 ? 's' : ''}: +${total} magic dust`, 'gold');
@@ -497,7 +501,7 @@ export function fuseStack(st) {
   G.run.dust -= cost;
   const n = stackCount(st) - TOWN.fuseCount;
   if (n > 0) st.n = n; else p.bag.splice(p.bag.indexOf(st), 1);
-  const gem = fusedGem(st);
+  const gem = fusedGem(st); rlSpend(cost, 'fuse', gem);
   if (!bagAdd(p.bag, gem, PLAYER.bagSize)) { dropItem(gem); toast('Your bag is full: the gem lies at your feet'); }
   A.last = gem;
   onInventoryChanged(); computeStats();
@@ -519,7 +523,7 @@ export function refineLegendary(gm) {
   let one = gm;
   if (inBag && stackCount(gm) > 1) one = takeOneGem(p.bag, gm);
   else if (inBag) p.bag.splice(p.bag.indexOf(gm), 1);
-  one.t += 1; one.name = legendaryName(one);
+  one.t += 1; one.name = legendaryName(one); rlSpend(cost, 'refine', one);
   if (inBag && !bagAdd(p.bag, one, PLAYER.bagSize)) { dropItem(one); toast('Your bag is full: the gem lies at your feet'); }
   onInventoryChanged(); computeStats();
   const top = one.t >= 4;
@@ -534,13 +538,14 @@ export function refineLegendary(gm) {
 }
 function gamble() {
   const s = TOWN.stakes[A.i]; if (!s) return;
-  if (G.run.dust < s.cost) { toast(`You need ✦ ${s.cost} magic dust for that`); sfx('menu'); return; }
-  G.run.dust -= s.cost;
+  const cost = stakeCost(s, G.deepest);
+  if (G.run.dust < cost) { toast(`You need ✦ ${cost} magic dust for that`); sfx('menu'); return; }
+  G.run.dust -= cost;
   const t = rollGambleTier(s, G.deepest);
   // legendary gems come at the tier of the depth (ADR 0021), not the roll's; refining takes them higher
   const leg = Math.random() < (s.legendary || 0);
   const gem = leg ? makeLegendaryGem(G.deepest, legendaryTierFor(G.deepest)) : makeGem(G.deepest, t);
-  A.last = gem;
+  A.last = gem; rlSpend(cost, `gamble: ${s.name}`, gem);
   const p = G.player;
   if (bagAdd(p.bag, gem, PLAYER.bagSize)) onInventoryChanged();
   else { dropItem(gem); toast('Your bag is full: the gem lies at your feet'); }
@@ -576,13 +581,11 @@ export function handleAltarInput() {
 // lock / unlock the selected bag item right at the altar (ADR 0028); a locked item leaves the offering
 function lockRow() {
   const it = rows()[A.i]; if (!it || it.all) return;
-  const p = G.player, j = (p.stash || []).indexOf(it);
-  if (j >= 0) { // a piece the companion brought: back into the bag, if there's room
-    if (it.kind !== 'gem' && gearCount(p.bag) >= PLAYER.bagSize) { toast('Bag is full'); sfx('nomana'); return; }
-    p.stash.splice(j, 1); A.marked.delete(it); bagAdd(p.bag, it);
-    onInventoryChanged(); sfx('menu'); renderAltar(); return;
-  }
-  toggleLock(it); A.marked.delete(it); renderAltar();
+  const p = G.player;
+  const trash = p.bag.filter((b) => b.trash);
+  toggleLock(it); A.marked.delete(it);
+  for (const b of trash) if (!b.trash) A.marked.delete(b); // the last lock went: these are no longer throwaway
+  renderAltar();
 }
 addEventListener('click', (e) => {
   if (G.mode !== 'altar') return;
@@ -591,5 +594,5 @@ addEventListener('click', (e) => {
   const r = e.target.closest('#altarList .arow');
   if (r) { A.i = +r.dataset.i; confirmRow(); return; }
   const h = e.target.closest('#altarHints span');
-  if (h) { const t = h.textContent; if (/Sacrifice/.test(t)) sacrifice(); else if (/Lock|Unlock|Take back/.test(t)) lockRow(); else if (/Leave/.test(t)) closeAltar(); else if (/Fuse|Refine/.test(t)) confirmRow(); else if (/Tabs/.test(t)) switchTab(1); }
+  if (h) { const t = h.textContent; if (/Sacrifice/.test(t)) sacrifice(); else if (/Lock|Unlock/.test(t)) lockRow(); else if (/Leave/.test(t)) closeAltar(); else if (/Fuse|Refine/.test(t)) confirmRow(); else if (/Tabs/.test(t)) switchTab(1); }
 });

@@ -244,3 +244,12 @@ blender -b -P tools/models/archon_parts.py -- mask <mask.glb> /tmp/mask.glb && t
   bell or breastplate stiff. Use it for anything mostly made of cloth or armour; the radii are half the limb's width.
 - **Rigid boxes:** a rigid part may be `"box": [min, max]` instead of a capsule, and `"move": [x, y, z]` shifts it first
   (the Sexton's shovel stood beside his fist and now sits in it).
+
+## A prop without bones: the chained debtor
+
+`unique_debtor` (the Tithe-Taker's prisoners, ADR 0088): picture from ElevenLabs (`rigs/unique_debtor_concept.jpg`), mesh
+from Higgsfield. Tripo H3.1 timed out twice that evening, so `trellis_2_image_to_3d` (9.5 credits) and
+`hyper3d_rodin_v2_5_fast_image_to_3d` with `20K Triangle` (3 credits) were compared: Rodin was the cleaner one, with a real
+back. Rodin's fast tier puts the colour into the **emissive** slot over a black base; move `emissiveTexture` to
+`baseColorTexture` in the GLB before `pack.sh ... unique_debtor 1024`, or the game shows a black figure. It looks along +Z
+and is fetched with `loadModel()` (`js/assets.js`) only when its boss is about to appear.

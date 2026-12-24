@@ -173,7 +173,8 @@ function build() {
   el.innerHTML = `<div class="hg-head"><h4>Life</h4><button data-a="win" title="Time window: click to cycle"></button><button data-a="reset" title="Start the statistics over">Reset</button></div>
 <canvas></canvas><div class="hg-txt"></div><div class="hg-keys">F8 hide · red falls · green rises · dashed = min</div>`;
   document.body.appendChild(el);
-  cv = el.querySelector('canvas'); ctx = cv.getContext('2d'); txt = el.querySelector('.hg-txt'); winBtn = el.querySelector('[data-a=win]');
+  cv = el.querySelector('canvas'); ctx = cv.getContext('2d', { willReadFrequently: true }); // drawn by the CPU: survives a graphics loss (ADR 0112)
+  txt = el.querySelector('.hg-txt'); winBtn = el.querySelector('[data-a=win]');
   const size = () => { const d = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(280 * d); cv.height = Math.round(110 * d); };
   size(); addEventListener('resize', size);
   const label = () => { winBtn.textContent = `${WINDOWS[S.win] >= 60 ? `${WINDOWS[S.win] / 60} min` : `${WINDOWS[S.win]} s`} ▸`; };

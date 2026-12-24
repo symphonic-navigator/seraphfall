@@ -59,6 +59,7 @@ export const BIOMES = {
   // depths 1-2: a night forest above, then the root hollows beneath it (organic layout, see js/forest.js)
   forest: {
     id: 'forest', title: 'The Moonless Wood', organic: true,
+    lightsOut: true, // near-black, the hero's own light carries the scene (modifiers.js DARK, ADR 0107)
     floor: 0x5a6a44, wall: 0x3a3226, corridor: 0x4e5c3c, cap: 0x2e3a22,
     bg: 0x05080a, hemiSky: 0x8aa8ff, hemiGround: 0x1a2414, hemiI: 0.42,
     sun: 0xa8c0ff, sunI: 0.6, plight: 0xffb070, plightI: 20,
@@ -67,6 +68,7 @@ export const BIOMES = {
   },
   cellar: {
     id: 'cellar', title: 'The Cellars',
+    lightsOut: true,
     floor: 0xc2a27a, wall: 0x8a6c4c, corridor: 0xa88c68,
     // darker and scarier (Chris, 2026-12-19): ambient, hero light and wall lights all turned down
     bg: 0x120d09, hemiSky: 0xffe2b8, hemiGround: 0x3a2818, hemiI: 0.13,
@@ -79,6 +81,7 @@ export const BIOMES = {
   },
   hell: {
     id: 'hell', title: 'The Burning Deep',
+    lightsOut: true,
     floor: 0x7a3a2c, wall: 0x3e1a14, corridor: 0x5e2a20,
     bg: 0x1c0503, hemiSky: 0xff9a70, hemiGround: 0x2a0402, hemiI: 0.22,
     sun: 0xffa070, sunI: 0.28, plight: 0xff6a30, plightI: 22,
@@ -207,10 +210,12 @@ export const xpMul = (L) => 1 + 0.25 * (L - 1);
 
 // ---------------------------------------------------------------- character levels
 // Start at level 1. XP_TABLE[n] = total XP needed for level n + 1. Eight levels over three runs with the same
-// hero (Chris, 2026-12-19, ADR 0024): levels 2-5 on Normal (2 in depth 3, 3 in depth 4, 4 in depth 5, 5 in depth 6),
-// level 6 in the first third of Nightmare, level 7 in its second third, level 8 around the middle of Judgement.
-// XP carries over when the hero ascends. Yardstick: the kill XP of ascending chains in the balance simulator.
-export const XP_TABLE = [0, 2600, 5000, 8500, 13000, 25000, 32000, 57000];
+// hero (ADR 0024), spread evenly since 2026-12-23 (Chris, ADR 0098): Normal gives level 2 early in depth 3, 3 in the
+// second half of depth 5 and 4 near the end of depth 7; Nightmare 5 in depth 3 and 6 late in depth 6; Judgement 7 early
+// in depth 2 and 8 around the middle. One level about every 2.3 depths on Normal and every 3.4 after it.
+// XP carries over when the hero ascends. Yardstick: the kill XP per depth in the balance simulator, which matches
+// Chris' recorded fights on depths 1-4 within a few percent.
+export const XP_TABLE = [0, 3300, 11000, 24000, 32500, 45500, 58500, 68500];
 export const MAX_CHAR_LEVEL = 8;
 
 // ---------------------------------------------------------------- thoroughness (the top level as a reward)
@@ -219,6 +224,9 @@ export const MAX_CHAR_LEVEL = 8;
 // A thorough hero (all elites slain) faces a stronger Archon, who drops one extra relic rolled like loot
 // from `relicDepth` of the next tier. On Judgement, a thorough win ends in the Apotheosis.
 export const THOROUGH = { bossHp: 1.25, bossDmg: 1.15, relicDepth: 2 };
+// The Archon on Normal, on top of BOSS (entities.js); the harder tiers keep their own life and damage (ADR 0093)
+export const ARCHON_NORMAL = { hp: 1.8, dmg: 2.25 };
+export const archonNormal = (tier, k) => (tier === 0 ? ARCHON_NORMAL[k] : 1);
 // The Archon's last whisper after a thorough win (Chris, 2026-12-20). Only heroes who left no named elite
 // alive hear it. On Normal and Nightmare it follows the "Thank you"; on Judgement it replaces it and the
 // Apotheosis follows. The Judgement line bridges Seraphfall to Chris' Firsavaai mythos: keep it verbatim.
@@ -237,6 +245,23 @@ export const ARCHON_FADE = { normal: 3, apotheosis: 7.4 };
 export const LEVELUP = {
   calm: 1.5,   // seconds of quiet before the choice opens
   range: 16,   // alerted foes this close count as a fight (same as the portal's alert range)
+};
+// Swift stride (Chris 2026-12-24, stride.js, ADR 0102): out of danger the hero walks faster, with a faint trail.
+export const STRIDE = {
+  boost: 0.75,  // +75 % walking speed at full stride (50 % until Chris asked for more on 2026-12-24)
+  // The fastest a hero ever walks (m/s), whatever adds up: gems, omens, stride. Chris 2026-12-24: what three topazes
+  // could reach at the most that day, i.e. three Empyrean ones awakened on Judgement (power 8: +84 %) with the 50 %
+  // stride: 5.94 x 1.84 x 1.5. A plain number, so later tuning of gems or stride does not move the limit.
+  cap: 16.4,
+  calm: 1.2,    // s without danger before the hero picks up speed again (keeps the pace steady at the edge of a fight)
+  short: 0.35,  // s of normal pace after an attack or a spell, and on the threshold of a new room
+  rise: 0.7,    // s to reach full stride
+  brake: 0.18,  // s back to normal pace when danger shows up
+  stop: 0.35,   // s the stride lasts when the hero stands still
+  see: 13,      // sleeping foes in plain view this close (m) end the stride before they wake
+  ahead: 4,     // m before a room never entered
+  tilt: 0.6,    // a stick pushed less than this means: walk slowly
+  trail: { from: 0.55, every: 0.085, color: 0xa8c4ff }, // afterimages: from this share of the stride on, one every so many s
 };
 // Omen fountains and healing springs (shrines.js, ADR 0085): small, glowing, one use each, placed per depth.
 // Chris 2026-12-21: 1-2 omen fountains per dungeon depth, each lays one of our positive omens (boons,
@@ -458,12 +483,11 @@ export const gemParts = (gm) => (gm.gem2
 export const gemScore = (gm) => (gm ? gemParts(gm).reduce((s, [, t]) => s + t, 0) : 0);
 // effect text of a gem in a slot kind: 'w' weapon, 'a' armor, 'b' spellbook, 's' shield
 export const gemEffect = (gm, k) => gemParts(gm).map(([c, t]) => GEMS[c][k](t)).join(', ');
-// Gem effects a path never uses (Chris, 2026-12-19): Blade and Hunter don't need mana and cast no spells, the
-// Mystic's wand bolts ignore weapon damage. Keyed by socket kind: 'w' weapon (and quiver), 'a' armor, 's' shield,
+// Gem effects a path never uses: the Mystic's wand bolts ignore weapon damage. Sapphire was listed for the Blade and
+// the Hunter until ADR 0094: their skills and their heal cost mana, so mana on hit and max mana count for every path.
+// Keyed by socket kind: 'w' weapon (and quiver), 'a' armor, 's' shield,
 // 'b' spellbook. Such a gem still works in the socket, it just doesn't count as an upgrade.
 export const DEAD_GEMS = {
-  sword: { w: ['sapphire'], a: ['sapphire'], s: ['sapphire'] },
-  bow: { w: ['sapphire'], a: ['sapphire'] },
   magic: { w: ['ruby'] },
 };
 export const gemUseful = (path, colour, k) => !DEAD_GEMS[path]?.[k]?.includes(colour);
@@ -763,7 +787,7 @@ export const TRAP = {
   arm: 0.5,        // seconds before it bites
   radius: 0.85,    // trigger reach around the trap
   hold: 2.5,       // seconds an ordinary foe is held (no damage bonus on them)
-  eliteHold: 1.5,  // named elites, keybearers, crowned guardians (Lab knob: Chris weighs 1.0 vs 1.5)
+  eliteHold: 2.0,  // named elites, Uber Elites, crowned guardians, Uniques (Chris 2026-12-22: was 1.5)
   eliteBonus: 0.32, // extra damage a held elite takes from every hit (+32 %); ordinary foes get none
   life: 40,        // seconds an unsprung trap lies around
   // the snap is a small vortex (ADR 0036): ordinary small foes around it are dragged into the jaws and held,
@@ -774,7 +798,7 @@ export const TRAP = {
   // rush or leap) and it is flung under that foe and bites at once, breaking the attack. A tough foe caught
   // like this is held breakHold instead of eliteHold (and takes eliteBonus all that time).
   snapReach: 3.5,
-  breakHold: 2.2,
+  breakHold: 2.7,
 };
 
 // ---------------------------------------------------------------- town
@@ -799,8 +823,10 @@ export const TOWN = {
   // depth 1 on, whatever the depth; the two extra steps cost fuse[4] / fuse[5].
   fuse: [0, 30, 130, 340, 900, 2400],
   fuseCount: 3,
+  //   costPerfect: the price once Perfect gems are the best drop (ADR 0115). Sold back, a Small offering returns ~39
+  //              dust there, so at 40 a legendary would be nearly free. See stakeCost.
   stakes: [
-    { name: 'Small offering', cost: 40, capChance: 0, topChance: 0.25, legendary: 0.03 },
+    { name: 'Small offering', cost: 40, costPerfect: 70, capChance: 0, topChance: 0.25, legendary: 0.03 },
     { name: 'Generous offering', cost: 110, capChance: 0.015, topChance: 0.55, legendary: 0.08 },
     { name: 'Grand offering', cost: 260, capChance: 0.05, topChance: 0.75, legendary: 0.16 },
   ],
@@ -830,6 +856,8 @@ export function fusedGem(st) {
   const name = st.gem2 ? `Legendary ${GEM_TIERS[t - 1]} ${GEMS[st.gem].name}-${GEMS[st.gem2].name}` : `${GEM_TIERS[t - 1]} ${GEMS[st.gem].name}`;
   return { id: nextId(), kind: 'gem', gem: st.gem, ...(st.gem2 ? { gem2: st.gem2, legendary: true } : {}), t, il: st.il, name, ...(st.locked ? { locked: true } : {}) };
 }
+// dust for a stake, given the deepest depth reached this run (ADR 0115)
+export const stakeCost = (stake, deepest) => (stake.costPerfect && gemTopFor(deepest) >= 3 ? stake.costPerfect : stake.cost);
 // Roll a gem tier for a stake. `deepest` = deepest depth reached this run.
 export function rollGambleTier(stake, deepest) {
   const top = gemTopFor(deepest);

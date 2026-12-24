@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { G } from './state.js';
 import { DEV } from './dev.js';
 import { RELEASED_PATHS, HEROES, HERO_ORDER, heroName, GEMS, PATHS, SCHOOL_NAME, PLAYER, GEM_TIERS, RUN, MAX_LEVEL, MAX_CHAR_LEVEL, TRAP, TOWN, gearCount } from './data.js';
-import { computeStats, spellDamage, weaponDamage, xpProgress } from './entities.js';
+import { computeStats, spellDamage, weaponDamage, xpProgress, oldOnes } from './entities.js';
 import { In, CONTROLS, CONTROL_NAMES } from './input.js';
 import { sfx } from './audio.js';
 import { W, H, T } from './dungeon.js';
@@ -142,10 +142,10 @@ export function cdSlot(id, rem, o = {}) {
 // Four arcs around the hero, drawn in the direction they fill: bag (top, left to right), life (right, bottom up),
 // XP (bottom, left to right), mana (left, bottom up). The ring follows the hero on screen and scales with the zoom.
 // Warnings: the bag arc turns yellow at RING.bagWarn items and red when the bag is full; the life arc pulses red
-// below RING.lowHp of maximum life (the screen-edge vignette uses the same threshold).
+// below RING.lowHp of maximum life; below RING.edgeHp the screen edges pulse red as well (#lowLife, ADR 0104).
 // Heal call: while the heal is ready (off cooldown, mana for it) and life is below RING.healHint, the life bar
 // and the life arc flash green; below RING.healUrgent they flash faster and brighter (see healCall()).
-export const RING = { bagWarn: 14, lowHp: 1 / 3, healHint: 0.75, healUrgent: 0.5, span: 70, r: 50, worldR: 1.45, minPx: 46, maxPx: 150 };
+export const RING = { bagWarn: 14, lowHp: 1 / 3, edgeHp: 0.25, healHint: 0.75, healUrgent: 0.5, span: 70, r: 50, worldR: 1.45, minPx: 46, maxPx: 150 };
 const RING_ARCS = { Bag: [-90 - RING.span / 2, -90 + RING.span / 2], Hp: [RING.span / 2, -RING.span / 2],
   Xp: [90 + RING.span / 2, 90 - RING.span / 2], Mp: [180 - RING.span / 2, 180 + RING.span / 2] };
 function arcPath([a0, a1]) {
@@ -287,7 +287,8 @@ export function updateHud() {
   cdSlot('skPortal', 0, { blocked: !G.channel && !!G.portalWhy, chan: G.channel ? G.channel.t / TOWN.portalChannel : -1 });
   $('skLock').classList.toggle('on', !!p.lock);
   // D-pad down = map (lit while open), D-pad up = quick upgrade (glows while an item upgrade waits; ADR 0064/0062)
-  setCls('skMap', 'on', !!G.bigmap);
+  setCls('skMap', 'on', !!G.bigmap && !G.bigmapHeld);
+  setCls('skMap', 'held', !!G.bigmapHeld); // open, but a fight hides it: it comes back by itself
   const upN = G.upgradesN || 0;
   setCls('skUpg', 'glow', upN > 0 && !p.dead);
   const ub = $('skUpgN'), ut = upN > 0 ? `+${upN}` : '';
@@ -328,7 +329,7 @@ export function updateHud() {
     gz.classList.toggle('seen', !!b.seen);
     $('gazeFill').style.width = `${gv * 100}%`;
   }
-  $('hud').classList.toggle('lowhp', p.hp / s.maxHp < RING.lowHp);
+  $('hud').classList.toggle('lowhp', p.hp > 0 && p.hp / s.maxHp < RING.edgeHp);
   const hc = healCall(p), hb = $('hpFill').parentNode;
   if (hb.dataset.hc !== hc) { hb.dataset.hc = hc; hb.classList.toggle('healcall', !!hc); hb.classList.toggle('urgent', hc.includes('urgent')); }
   updateRing();
@@ -340,16 +341,19 @@ const GLYPHS = {
   pad: { attack: 'A', bow: 'X', spell: 'Y', heal: 'LB', portal: 'RB', dodge: 'B', lock: 'LT', inv: 'View', pause: 'Menu', confirm: 'A', discard: 'X', back: 'B', tabL: 'LB', tabR: 'RB', nav: '✚', lockItem: 'Y', givePet: 'RT', upgradeAll: '▲', quickUpgrade: '▲', pageL: '◀', pageR: '▶', map: '▼', interact: 'A', rt: 'RT' },
   // PlayStation (DualSense / DualShock, picked by the pad's id in input.js, ADR 0079): same buttons, Sony names
   ps: { attack: '✕', bow: '□', spell: '△', heal: 'L1', portal: 'R1', dodge: '○', lock: 'L2', inv: 'Create', pause: 'Options', confirm: '✕', discard: '□', back: '○', tabL: 'L1', tabR: 'R1', nav: '✚', lockItem: '△', givePet: 'R2', upgradeAll: '▲', quickUpgrade: '▲', pageL: '◀', pageR: '▶', map: '▼', interact: '✕', rt: 'R2' },
-  kb: { attack: 'LMB', bow: 'RMB', spell: '1', heal: 'Q', portal: 'T', dodge: 'Space', lock: 'MMB', inv: 'I', pause: 'Esc', confirm: 'Enter', discard: 'X', back: 'Esc', tabL: 'Q', tabR: 'E', nav: 'Arrows', lockItem: 'R', givePet: 'G', upgradeAll: 'U', quickUpgrade: 'U', pageL: '←', pageR: '→', map: 'Tab', interact: 'F', rt: 'RT' },
+  kb: { attack: 'LMB', bow: 'RMB', spell: '1', heal: 'Q', portal: 'T', dodge: 'Space', lock: 'MMB / F', inv: 'I', pause: 'Esc', confirm: 'Enter', discard: 'X', back: 'Esc', tabL: 'Q', tabR: 'E', nav: 'Arrows', lockItem: 'R', givePet: 'G', upgradeAll: 'U', quickUpgrade: 'U', pageL: '←', pageR: '→', map: 'Tab', interact: 'F', rt: 'RT' },
   keys: { attack: 'J', bow: 'K', spell: 'L', heal: 'Q', portal: 'T', dodge: 'Space', lock: 'F', inv: 'I', pause: 'Esc', confirm: 'Enter', discard: 'X', back: 'Esc', tabL: 'Q', tabR: 'E', nav: 'Arrows', lockItem: 'R', givePet: 'G', upgradeAll: 'U', quickUpgrade: 'U', pageL: '←', pageR: '→', map: 'Tab', interact: 'J', rt: 'RT' },
 };
+// mouse buttons are drawn, not named: a mouse with the button lit (ADR 0109); the name stays in the text for screen readers
+const MOUSE_ICON = { LMB: 'M7 1.2A5.8 5.8 0 0 0 1.2 7v2H7z', RMB: 'M7 1.2A5.8 5.8 0 0 1 12.8 7v2H7z', MMB: 'M5.4 3h3.2v5H5.4z' };
+const face = (txt) => txt.replace(/\b[LRM]MB\b/, (b) => `<svg class="mbtn" viewBox="0 0 14 20" aria-hidden="true"><rect x="1.2" y="1.2" width="11.6" height="17.6" rx="5.8"/><path class="on" d="${MOUSE_ICON[b]}"/><path d="M1.2 9h11.6M7 1.2V9"/></svg><i class="sr">${b}</i>`);
 let lastDev = null;
 const GMAP = { confirm: 'attack', discard: 'bow', back: 'dodge', tabL: 'heal', tabR: 'heal', nav: 'heal', portal: 'heal', lock: 'heal', lockItem: 'spell', givePet: 'heal', upgradeAll: 'heal', quickUpgrade: 'heal', pageL: 'heal', pageR: 'heal', map: 'heal', interact: 'attack', rt: 'heal' };
 const glyphSet = () => In.lastDevice === 'pad' ? (In.padType === 'ps' ? 'ps' : 'pad') : CONTROLS.preset === 'keys' ? 'keys' : 'kb';
 const isPadSet = (set) => set === 'pad' || set === 'ps';
 export function glyph(name) {
   const dev = glyphSet();
-  return `<span data-glyph="${name}" class="glyph g-${isPadSet(dev) ? (GMAP[name] || name) : 'kb'}">${GLYPHS[dev][name]}</span>`;
+  return `<span data-glyph="${name}" class="glyph g-${isPadSet(dev) ? (GMAP[name] || name) : 'kb'}">${face(GLYPHS[dev][name])}</span>`;
 }
 let renderInventoryLazy = () => {};
 export function setInventoryRenderer(fn) { renderInventoryLazy = fn; }
@@ -359,7 +363,7 @@ export function updateGlyphs() {
   lastDev = key;
   if (G.mode === 'inv') renderInventoryLazy();
   const g = GLYPHS[set];
-  document.querySelectorAll('[data-glyph]').forEach((el) => { el.textContent = g[el.dataset.glyph]; el.className = 'glyph g-' + (isPadSet(set) ? (GMAP[el.dataset.glyph] || el.dataset.glyph) : 'kb'); });
+  document.querySelectorAll('[data-glyph]').forEach((el) => { el.innerHTML = face(g[el.dataset.glyph]); el.className = 'glyph g-' + (isPadSet(set) ? (GMAP[el.dataset.glyph] || el.dataset.glyph) : 'kb'); });
   document.body.dataset.device = isPadSet(set) ? 'pad' : 'kb';
   document.body.dataset.pad = In.padType; // PlayStation glyph colours (index.html)
   document.body.dataset.controls = isPadSet(set) ? 'pad' : CONTROLS.preset;
@@ -376,7 +380,7 @@ export function updateMinimap(dt, force) {
   for (let y = pz - 7; y <= pz + 7; y++) for (let x = px - 7; x <= px + 7; x++) if (x >= 0 && y >= 0 && x < W && y < H) rev[y * W + x] = 1;
   const pr = map.roomId[pz * W + px];
   if (pr >= 0) { const r = map.rooms[pr]; for (let y = r.y - 1; y <= r.y + r.h; y++) for (let x = r.x - 1; x <= r.x + r.w; x++) rev[y * W + x] = 1; }
-  const cv = $('mini'), c = cv.getContext('2d');
+  const cv = $('mini'), c = cv.getContext('2d', { willReadFrequently: true }); // drawn by the CPU: survives a graphics loss (ADR 0112)
   // the depths are 128 x 128 now: show a window of VIEW tiles around the player
   const VIEW = Math.min(W, 72);
   const S = cv.width / VIEW;
@@ -407,11 +411,11 @@ export function updateMinimap(dt, force) {
   if (su && !map.isTown) { const x = su.x * S, z = (su.z - 1) * S; c.fillStyle = '#f0e6c8'; c.beginPath(); c.moveTo(x, z - 4); c.lineTo(x + 3.5, z + 2.5); c.lineTo(x - 3.5, z + 2.5); c.closePath(); c.fill(); }
   if (map.isTown && G.built?.town) { const tw = G.built.town; c.fillStyle = '#6ab8ff'; c.beginPath(); c.arc(tw.spots.portal[0] * S, tw.spots.portal[1] * S, 3.5, 0, 7); c.fill(); for (const o of tw.interact) { c.fillStyle = { fountain: '#4aa8ff', priest: '#ff5a3a', wisewoman: '#b070ff', gambler: '#ffc050' }[o.id] || '#c35cff'; c.fillRect(o.x * S - 2.5, o.z * S - 2.5, 5, 5); } }
   else if (G.portal && G.portal.level === G.level) { c.fillStyle = '#6ab8ff'; c.beginPath(); c.arc(G.portal.x * S, G.portal.z * S, 3, 0, 7); c.fill(); }
-  for (const ch of G.chests) if (!ch.open) { c.fillStyle = '#ffb040'; c.fillRect(ch.x * S - 2, ch.z * S - 2, 4, 4); }
+  for (const ch of G.chests) if (!ch.open && !ch.foe) { c.fillStyle = '#ffb040'; c.fillRect(ch.x * S - 2, ch.z * S - 2, 4, 4); }
   // unspent omen fountains and healing springs once seen (ADR 0085): small diamonds
   if (!map.isTown) for (const s of G.built?.shrines || []) if (!s.used && rev[s.z * W + s.x]) { c.fillStyle = s.type === 'heal' ? '#4affc8' : '#' + s.color.toString(16).padStart(6, '0'); c.beginPath(); c.moveTo(s.x * S, s.z * S - 3); c.lineTo(s.x * S + 3, s.z * S); c.lineTo(s.x * S, s.z * S + 3); c.lineTo(s.x * S - 3, s.z * S); c.closePath(); c.fill(); }
   for (const pk of G.pickups) if (pk.kind === 'key' || pk.kind === 'item') { c.fillStyle = pk.kind === 'key' ? '#ffd24a' : '#ffffff'; c.fillRect(pk.x * S - 1.5, pk.z * S - 1.5, 3, 3); }
-  for (const e of G.enemies) if (!e.dead && rev[Math.floor(e.pos.z + 0.5) * W + Math.floor(e.pos.x + 0.5)]) { c.fillStyle = e.unique ? '#ff7a3a' : e.uber ? '#ffd24a' : e.named ? '#d080ff' : e.guardian ? '#ff9a2a' : '#ff4a4a'; c.fillRect(e.pos.x * S - 1.5, e.pos.z * S - 1.5, 3, 3); }
+  for (const e of G.enemies) if (!e.dead && rev[Math.floor(e.pos.z + 0.5) * W + Math.floor(e.pos.x + 0.5)]) { c.fillStyle = e.unique ? '#ff7a3a' : e.uber ? '#ffd24a' : e.named || e.mimic ? '#d080ff' : e.guardian ? '#ff9a2a' : '#ff4a4a'; c.fillRect(e.pos.x * S - 1.5, e.pos.z * S - 1.5, 3, 3); }
   c.fillStyle = '#ffffff'; c.strokeStyle = '#000'; c.lineWidth = 1.5;
   c.beginPath(); c.arc(p.pos.x * S, p.pos.z * S, 3.5, 0, 7); c.fill(); c.stroke();
   c.restore();
@@ -467,10 +471,12 @@ export const pauseSel = { i: 0 };
 export function renderPause() { document.querySelectorAll('#pause .opt').forEach((el, i) => el.classList.toggle('sel', i === pauseSel.i)); }
 
 export function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
-export function renderRunStats(id) {
-  const r = G.run, p = G.player;
+// short: a death the hero rises from; the run goes on, so only where it happened and how often (ADR 0092)
+export function renderRunStats(id, short = false) {
+  const r = G.run, p = G.player, old = oldOnes();
+  if (short) { $(id).innerHTML = `<div><span>Depth</span><b>${G.level} / ${MAX_LEVEL}</b></div><div><span>Deaths</span><b>${r.deaths || 0}</b></div>`; return; }
   $(id).innerHTML = `<div><span>Depth reached</span><b>${G.level} / ${MAX_LEVEL}</b></div><div><span>Difficulty</span><b style="color:${RUN.diff.css}">${RUN.diff.name}</b></div><div><span>Path</span><b>${esc(heroName(p))} (${esc(PATHS[p.path].name)}) · level ${p.lvl}</b></div>
     <div><span>Enemies slain</span><b>${r.kills}</b></div><div><span>Time</span><b>${fmtTime((performance.now() - r.startTime) / 1000)}</b></div>
-    <div><span>Magic dust</span><b>✦ ${r.dust ?? 0}</b></div><div><span>Named elites slain</span><b>${r.elites || 0} of ${r.eliteTotal || 0}</b></div><div><span>Secret chambers found</span><b>${r.secrets || 0}</b></div>
+    <div><span>Magic dust</span><b>✦ ${r.dust ?? 0}</b></div><div><span>Named elites slain</span><b>${r.elites || 0} of ${r.eliteTotal || 0}</b></div>${old.met ? `<div><span>Old ones slain</span><b>${old.slain} of ${old.met}</b></div>` : ''}<div><span>Secret chambers found</span><b>${r.secrets || 0}</b></div>
     <div><span>${r.hardcore ? 'Mode' : 'Deaths'}</span><b>${r.hardcore ? '<span style="color:#ff6a6a">☠ Hardcore</span>' : r.deaths || 0}</b></div>`;
 }

@@ -10,6 +10,7 @@
 //
 // Another module can add its own block of rows: addToolSection({ id, title, rows: () => [row, ...] }). A row is
 //   { label: () => html, run?: () => {}, step?: (dir) => {}, on?: () => bool, title?: 'hover text' }
+// A section's optional tick() runs twice a second during play.
 // run = confirm / click, step = left / right (◀ ▶ in the label via `arrows(html)`).
 import { G } from './state.js';
 import { RUN, DIFFICULTIES, HEROES, MAX_LEVEL } from './data.js';
@@ -18,7 +19,7 @@ import { In } from './input.js';
 import { toast } from './ui.js';
 import { sfx } from './audio.js';
 import { TM, runShip, shipFor, tuneKey } from './trialmul.js';
-import { MODIFIERS, modName, setModifiers } from './modifiers.js';
+import { MODIFIERS, omenFits, omensOver, modName, setModifiers } from './modifiers.js';
 import { checkpointList, saveNow } from './save.js';
 import { hpGraphOn, setHpGraph } from './hpgraph.js';
 import { cheated } from './achievements.js';
@@ -69,8 +70,8 @@ export function setKnob(k, v) {
 const stepOf = (v) => (v < 2 ? 0.05 : v < 4 ? 0.1 : 0.25);
 // the omens of the depth from now on; null = back to what the dice gave on arrival
 export function setOmens(ids) {
-  if (G.map?.isBoss) return;
-  const list = ids ? [...new Set(ids.filter((k) => MODIFIERS[k]))] : null;
+  if (omensOver()) return; // the Archon has silenced them (ADR 0114)
+  const list = ids ? [...new Set(ids.filter((k) => omenFits(k)))] : null;
   setModifiers(list || G.modsRolled || []);
   editTune((t) => { if (list) t.om = list; else delete t.om; });
   host.relight();
@@ -124,10 +125,11 @@ function rows() {
       step: (d) => { const x = value(k); setKnob(k, x + d * stepOf(d < 0 ? x - 0.001 : x)); }, run: () => setKnob(k, s),
     });
   }
-  if (!G.map.isBoss) {
+  if (!omensOver()) {
     const fixed = Array.isArray(tuneOf()?.om), mods = G.mods || [];
     out.push({ head: `Omens <small>${fixed ? 'your own set' : 'as rolled'}</small>` });
     for (const [id, m] of Object.entries(MODIFIERS)) {
+      if (!omenFits(id)) continue;
       const on = mods.includes(id);
       out.push({ label: () => `${on ? '☑' : '☐'} <span class="${m.kind}">${m.icon} ${modName(id)}</span> <small>${esc(m.desc)}${ON_RESTART[id] ? ' (on restart)' : ''}</small>`, cls: on ? 'omen lit' : 'omen', run: () => setOmens(on ? mods.filter((x) => x !== id) : [...mods, id]) });
     }
@@ -197,7 +199,7 @@ function badge() {
   b.innerHTML = txt ? `<b>TUNED</b> depth ${G.level} · ${txt}` : '';
 }
 let badgeT = 0, badgeSeed = null;
-export function runToolsTick(dt) { if ((badgeT -= dt) <= 0 || badgeSeed !== G.levelSeed) { badgeT = 0.5; badgeSeed = G.levelSeed; badge(); } }
+export function runToolsTick(dt) { if ((badgeT -= dt) <= 0 || badgeSeed !== G.levelSeed) { badgeT = 0.5; badgeSeed = G.levelSeed; badge(); for (const s of sections) s.tick?.(); } }
 
 export function initRunTools(h) {
   host = h;

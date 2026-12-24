@@ -14,13 +14,16 @@
 // The Archon fight itself is not saved: on the boss depth the Archon starts over.
 import { dropSlainUnique } from './uniques.js';
 import { G } from './state.js';
-import { RUN, MAX_LEVEL, bumpId, isRanged, makeWeapon, mergeGemStacks, ensureJewelSocket } from './data.js';
+import { keepLeg, endLeg } from './runlog.js';
+import { RUN, MAX_LEVEL, bumpId, dustValue, isRanged, makeWeapon, mergeGemStacks, ensureJewelSocket } from './data.js';
 import { syncGemLocks } from './pouch.js';
 import { seenForSave, seenFromSave } from './seen.js';
 import { computeStats, setHeroWeapons, spawnChest, spawnPickup } from './entities.js';
 import { dropPlate, countsAsElite } from './elites.js';
 import { shrineState, restoreShrines } from './shrines.js';
+import { toast } from './ui.js';
 import { DEV } from './dev.js';
+import { retire } from './gpufree.js';
 import { buildOf } from './trialmul.js';
 
 // Save slots (ADR 0018): each slot holds exactly one run, overwritten as it goes, so several heroes can be on
@@ -120,7 +123,9 @@ function snapshot() {
   const inTown = G.zone === 'town';
   const Z = inTown ? G.dungeonStash : G; // the dungeon depth (parked while the hero is in town)
   if (!Z || !Z.map || Z.map.isTown) return null;
-  const map = Z.map, pos = inTown ? Z.pos : p.pos;
+  const map = Z.map;
+  // saved in the middle of a roll over lava (ADR 0110): the hero wakes on the far bank, not in it
+  const [lx, lz] = p.dodgeT > 0 && p.rollPath?.at(-1) || [p.pos.x, p.pos.z], pos = inTown ? Z.pos : { x: lx, z: lz };
   const { startTime, ...run } = G.run;
   run.elapsed = performance.now() - (startTime || performance.now());
   const depths = {};
@@ -134,7 +139,7 @@ function snapshot() {
     run,
     player: {
       path: p.path, hero: p.hero ?? null, hp: p.hp, mana: p.mana, lvl: p.lvl, xp: p.xp, levelUps: p.levelUps,
-      picks: p.picks, eq: p.eq, bag: p.bag, stash: p.stash || [], gemLocks: p.gemLocks || [], seen: seenForSave(p), face: p.face, x: r2(pos.x), z: r2(pos.z),
+      picks: p.picks, eq: p.eq, bag: p.bag, gemLocks: p.gemLocks || [], seen: seenForSave(p), face: p.face, x: r2(pos.x), z: r2(pos.z),
     },
     depth: depthChanges(Z, map),
   };
@@ -149,7 +154,7 @@ function depthChanges(Z, map) {
     doorsOpen: !!map.doorsOpen,
     foes: alive.map((e) => [e.sid, r2(e.pos.x), r2(e.pos.z), Math.round(e.hp), e.active ? 1 : 0]),
     named: alive.filter(countsAsElite).length,
-    chests: Z.chests.map((c) => [c.room, r2(c.x), r2(c.z), c.open ? 1 : 0]),
+    chests: Z.chests.map((c) => [c.room, r2(c.x), r2(c.z), c.open ? 1 : 0, ...(c.mimic ? [1, r2(c.foe ? c.foe.hp / c.foe.maxHp : c.hpK || 1)] : [])]), // a mimic: 1 and its share of life (ADR 0096)
     drops: Z.pickups.map((pk) => [pk.kind, r2(pk.x), r2(pk.z), pk.item ?? null]),
     crates: (Z.built?.breakables || []).map((b) => (b.broken ? 1 : 0)).join(''),
     cracks: (map.cracks || []).map((c) => (c.broken ? 1 : 0)).join(''),
@@ -176,7 +181,7 @@ export function saveNow() {
     const s = snapshot();
     if (!s) return false;
     const json = JSON.stringify(s);
-    localStorage.setItem(slotKey(SAVE.slot), json);
+    localStorage.setItem(slotKey(SAVE.slot), json); keepLeg(); // the run log's counts, same moment (runlog.js)
     if (cpWanted) { localStorage.setItem(cpKey(SAVE.slot), json); cpWanted = false; if (cpFirst) keepStart(s.level, json); }
     setLive(SAVE.slot);
     return true;
@@ -217,11 +222,14 @@ function carryRun(s) {
   s.run = s.run || {};
   if (G.run?.startTime) s.run.elapsed = performance.now() - G.run.startTime;
   s.run.deaths = G.run?.deaths || 0;
+  if (G.run?.barks) s.run.barks = G.run.barks; // what he has said is said (barks.js)
   if (G.run?.tune) s.run.tune = G.run.tune;
   if (G.run?.cheat) s.run.cheat = true;
   const tier = s.tier || 0, want = buildOf(tier, s.level, s.run.tune), had = s.build || buildOf(tier, s.level);
   if (had.uq && !want.uq) want.uq = had.uq; // a drawn Unique stays with its depth
-  if (JSON.stringify(want) !== JSON.stringify(had)) { delete s.mods; delete s.build; }
+  // only the values count, not the marks of which omen pool the depth was drawn from (modifiers.js rolled)
+  const values = (b) => JSON.stringify([b.pk, b.om ?? null, b.uq ?? null]);
+  if (values(want) !== values(had)) { delete s.mods; delete s.build; }
   s.t = Date.now();
 }
 // put the start of depth L into the slot; resumeRun(slot, { rise: true }) then plays from there
@@ -229,6 +237,8 @@ export function rewindTo(L) {
   if (OFF || G.lab || G.trial) return false;
   const s = startOf(L); if (!s) return false;
   carryRun(s);
+  // a start of the Archon's depth kept from before it had omens (ADR 0114): played again from there, it rolls them
+  if (s.level === MAX_LEVEL && s.build && !s.build.d8 && !Array.isArray(s.build.om) && (s.depth?.rooms || []).filter((f) => f & 2).length <= 1) { s.build.d8 = 1; delete s.mods; if (s.sig) s.sig = { ...s.sig, foes: -1 }; } // -1: its foes are built anew, under the omens
   try {
     const json = JSON.stringify(s);
     localStorage.setItem(slotKey(SAVE.slot), json); localStorage.setItem(cpKey(SAVE.slot), json);
@@ -250,7 +260,7 @@ export function onHeroDeath() {
   const p = G.player;
   if (!p || G.lab || G.trial) return 0;
   if (p.deathHandled !== undefined) return p.deathHandled;
-  p.deathHandled = 0;
+  p.deathHandled = 0; endLeg('death');
   if (G.run?.hardcore || OFF) { clearSave(); return 0; }
   try {
     const s = JSON.parse(localStorage.getItem(cpKey(SAVE.slot)) || 'null');
@@ -296,6 +306,7 @@ export function loadSave(slot = SAVE.slot) {
 
 // ---------------------------------------------------------------- restore
 // the hero's own state onto a freshly created player of the same path
+const oldStash = (sp) => (Array.isArray(sp?.stash) ? sp.stash.filter(Boolean) : []);
 export function restorePlayer(p, sp) {
   for (const k of ['lvl', 'xp', 'levelUps', 'face']) if (typeof sp[k] === 'number') p[k] = sp[k];
   if (sp.picks) Object.assign(p.picks, sp.picks);
@@ -315,17 +326,17 @@ export function restorePlayer(p, sp) {
     if (Array.isArray(sp.bag)) sp.bag.push(old);
   }
   // gem pouch (ADR 0031): one stack per kind and tier; locks per pouch cell (older saves: stack locks move there)
-  if (Array.isArray(sp.bag)) p.bag = mergeGemStacks(sp.bag);
-  p.stash = Array.isArray(sp.stash) ? sp.stash : []; // what the companion carried to town (js/companion.js)
+  // gear the companion left at the altar in older saves is dust now (restoreRun, ADR 0099); gems in it go to the pouch
+  if (Array.isArray(sp.bag)) p.bag = mergeGemStacks([...sp.bag, ...oldStash(sp).flatMap((it) => (it.gems || []).filter(Boolean))]);
   p.gemLocks = Array.isArray(sp.gemLocks) ? sp.gemLocks.filter((k) => typeof k === 'string') : [];
   p.seen = seenFromSave(sp.seen); // "+N since you last looked" (ADR 0068)
   syncGemLocks();
   // rings and amulets saved before their socket (ADR 0077) get it now
-  Object.values(p.eq).forEach(ensureJewelSocket); p.bag.forEach(ensureJewelSocket); p.stash.forEach(ensureJewelSocket);
+  Object.values(p.eq).forEach(ensureJewelSocket); p.bag.forEach(ensureJewelSocket);
   // item ids must stay unique: new loot continues after the highest saved id
   let top = 0;
   const seen = (it) => { if (it && typeof it.id === 'number') top = Math.max(top, it.id); };
-  Object.values(p.eq).forEach(seen); p.bag.forEach(seen); p.stash.forEach(seen);
+  Object.values(p.eq).forEach(seen); p.bag.forEach(seen);
   bumpId(top);
   computeStats();
   setHeroWeapons();
@@ -357,7 +368,7 @@ export function restoreDepth(s) {
     const f = alive.get(e.sid);
     if (!f) {
       e.dead = true;
-      G.levelGroup.remove(e.model.group);
+      G.levelGroup.remove(e.model.group); retire(e.model.group);
       if (e.bar) G.levelGroup.remove(e.bar);
       dropPlate(e);
       G.enemies.splice(i, 1);
@@ -390,11 +401,12 @@ export function restoreDepth(s) {
   // chests (they appear when a room is cleared, so all of them come from the save)
   for (const c of G.chests) G.levelGroup.remove(c.g);
   G.chests = [];
-  for (const [room, x, z, open] of d.chests || []) {
+  for (const [room, x, z, open, mimic, hpK] of d.chests || []) {
     const r = map.rooms[room] || { cx: x, cy: z, id: room };
-    spawnChest({ cx: r.cx, cy: r.cy, id: room });
+    spawnChest({ cx: r.cx, cy: r.cy, id: room }, !!mimic); // an awake mimic is back in its disguise, as wounded as it was
     const c = G.chests.at(-1);
     c.x = x; c.z = z; c.g.position.set(x, 0, z); c.t = 1;
+    if (mimic) c.hpK = hpK;
     if (open) { c.open = true; c.ot = 1; c.lid.rotation[c.openAxis] = c.openTo; }
   }
   // loot on the floor
@@ -430,6 +442,10 @@ export function restoreRun(s, exact) {
     run.eliteTotal = Math.max(0, (run.eliteTotal || 0) - before + (G.levelSig?.named ?? 0));
     run.elites = Math.max(0, (run.elites || 0) - slainHere);
   }
+  // saves from before ADR 0099: what waited at the altar is sacrificed now
+  const waiting = oldStash(s.player), dust = waiting.reduce((n, it) => n + dustValue(it), 0);
+  run.dust = (run.dust || 0) + dust;
+  if (waiting.length) setTimeout(() => toast(`The altar took the ${waiting.length} item${waiting.length > 1 ? 's' : ''} your companion had brought: +${dust} magic dust`, 'gold'), 1200);
   G.run = run;
   dropSlainUnique();
 }

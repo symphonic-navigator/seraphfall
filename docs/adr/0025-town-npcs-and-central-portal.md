@@ -1,6 +1,6 @@
 # 0025: Townsfolk instead of gem altars, portal in the middle of the plaza
 
-Date: 2026-12-19 · Status: accepted
+Date: 2026-12-19 · Status: accepted (portal and arrival spot changed by ADR 0095)
 
 ## Context
 

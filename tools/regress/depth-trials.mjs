@@ -49,7 +49,7 @@ try {
     const G = window.__G, p = G.player;
     return { lvl: p.lvl, il: p.eq.main.il, kind: p.eq.main.kind, ring2: !!p.eq.ring2, seed: G.levelSeed, foes: G.enemies.filter((e) => !e.dead).map((e) => ({ hp: e.maxHp, el: !!(e.named || e.elite || e.keybearer || e.guardian || e.uber) })), badge: document.getElementById('trialBadge').classList.contains('show') };
   });
-  check(a.lvl === 2 && a.il === 2 && a.kind === 'bow', `hero carries the depth-3 default set (level ${a.lvl}, il ${a.il}, ${a.kind})`);
+  check(a.lvl === 1 && a.il === 2 && a.kind === 'bow', `hero carries the depth-3 default set (level ${a.lvl}, il ${a.il}, ${a.kind})`);
   check(a.badge, 'trial badge shows');
   // life multipliers: normal x2, elites x3, rescaled live
   await page.evaluate(() => window.__trial.setMults(0, 3, { nd: 1, nh: 2, ed: 1, eh: 3 }));
@@ -124,11 +124,11 @@ try {
   check(packB > packA * 1.4, `pack size x2 on the restart (${packA} -> ${packB} foes)`);
   await page.evaluate(() => window.__trial.setMults(0, 3, { ...window.__trial.mults(0, 3), pk: 1, bag: 16 }));
   // omens: fixed per depth, live mid-run, kept on replay, back to the roll
-  await page.evaluate(() => window.__trial.setMults(0, 3, { ...window.__trial.mults(0, 3), om: ['glass', 'darkness'] }));
-  check(await page.evaluate(() => window.__G.mods.length === 2 && window.__G.mods.includes('glass') && window.__G.mods.includes('darkness')), 'omens set mid-run apply at once');
+  await page.evaluate(() => window.__trial.setMults(0, 3, { ...window.__trial.mults(0, 3), om: ['glass', 'hoard', 'darkness'] }));
+  check(await page.evaluate(() => window.__G.mods.length === 2 && window.__G.mods.includes('glass') && window.__G.mods.includes('hoard')), 'omens set mid-run apply at once, Lights Out is dropped outside heaven (ADR 0107)');
   await page.evaluate(() => window.__trial.replay(false));
   await page.waitForFunction(() => window.__G.mode === 'play' && window.__G.level === 3, null, { timeout: 30000 });
-  check(await page.evaluate(() => window.__G.mods.join() === 'glass,darkness'), 'fixed omens kept on the restart');
+  check(await page.evaluate(() => window.__G.mods.join() === 'glass,hoard'), 'fixed omens kept on the restart');
   await page.keyboard.press('F7'); await page.waitForTimeout(200);
   await page.evaluate(() => document.querySelector('#trial [data-act="omen"][data-v="haste"]').click());
   check(await page.evaluate(() => window.__G.mods.includes('haste') && /Omens/.test(document.getElementById('trial').innerText)), 'omen buttons in the trial settings toggle an omen live');

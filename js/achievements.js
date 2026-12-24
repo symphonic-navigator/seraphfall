@@ -4,11 +4,11 @@
 // their next run from it (never withhold information from the player). Five groups:
 //   - Depths:     one per depth reached, counted across the tiers like Chris counts them: Normal 1-8,
 //                 Nightmare 9-16, Judgement 17-24
-//   - Legendary:  one per legendary gem pair found (5 colours = 10 pairs), wherever it sits (bag, socket, stash)
+//   - Legendary:  one per legendary gem pair found (5 colours = 10 pairs), wherever it sits (bag, socket)
 //   - Refining:   the first legendary gem at Seraphic (IV), Halcyonic (V) and Empyrean (VI), the three tiers past
 //                 the altar's grant
 //   - Victories:  slaying the Archon with each path on each tier (depth 8, 16 and 24)
-//   - Apotheosis: the thorough win on the last tier
+//   - Apotheosis: the secret ending on the last tier (ADR 0106)
 //   - Hardcore (ADR 0086): the depths, victories and Apotheosis again, earned only by a Hardcore run (one life).
 //                 A Hardcore run earns the plain ones as well.
 //
@@ -69,7 +69,7 @@ DIFFICULTIES.forEach((d, ti) => PATH_ORDER.forEach((p) => {
     desc: `Slay the Archon on ${d.name} (depth ${(ti + 1) * MAX_LEVEL}) as a ${PATHS[p].name}.`, css: PATHS[p].css, tcss: d.css });
 }));
 ACHIEVEMENTS.push({ id: 'apotheosis', group: 'apo', name: 'Apotheosis',
-  desc: `Win ${DIFFICULTIES[DIFFICULTIES.length - 1].name} thoroughly: slay every named elite of the run, then the Archon.` });
+  desc: `Win ${DIFFICULTIES[DIFFICULTIES.length - 1].name} thoroughly: slay every named elite and every old one of the run, then the Archon.` });
 // the Hardcore twins (ADR 0086): same targets, earned only in a Hardcore run
 for (const a of ACHIEVEMENTS.filter((x) => ['depth', 'win', 'apo'].includes(x.group))) {
   ACHIEVEMENTS.push({ ...a, id: `hc.${a.id}`, group: `hc${a.group}`, hc: true,
@@ -114,9 +114,9 @@ export function cheated() {
   toast('Debug cheat used: this run earns no achievements', 'gold');
 }
 
-// every gem a hero holds: bag, stash, gear sockets (and the gems' own stacks)
+// every gem a hero holds: bag, gear sockets (and the gems' own stacks)
 function* gemsOf(p) {
-  const items = [...Object.values(p.eq || {}), ...(p.bag || []), ...(p.stash || [])];
+  const items = [...Object.values(p.eq || {}), ...(p.bag || [])];
   for (const it of items) {
     if (!it) continue;
     if (it.kind === 'gem') yield it;

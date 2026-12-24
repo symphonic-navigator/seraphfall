@@ -258,6 +258,37 @@ export function passable(x, z) {
   if (G.map.grid[i] !== T.FLOOR && G.map.grid[i] !== T.LAVA) return false;
   return !(G.map.doorSet.has(i) && !G.map.doorsOpen);
 }
+// Where a shot from (x0, z0) to (x1, z1) meets a wall or the closed gate: the first blocked point, or null.
+// Swept, because in one slow frame an arrow flies further than a gate is thick (ADR 0105).
+export function shotBlocked(x0, z0, x1, z1) {
+  const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.2));
+  for (let i = 1; i <= n; i++) { const k = i / n, x = x0 + (x1 - x0) * k, z = z0 + (z1 - z0) * k; if (!passable(x, z)) return { x, z }; }
+  return null;
+}
+// The tiles sealed off by the gate: everything reachable from the stairs hall without passing a gate tile.
+const sealedTiles = new WeakMap();
+function behindGate(map, x, z) {
+  let set = sealedTiles.get(map);
+  if (!set) {
+    set = new Set(); sealedTiles.set(map, set);
+    const r = map.rooms[map.stairs], s = Math.floor(r.cy) * W + Math.floor(r.cx), q = [s];
+    set.add(s);
+    while (q.length) {
+      const c = q.pop();
+      for (const n of [c + 1, c - 1, c + W, c - W]) {
+        if (set.has(n) || map.doorSet.has(n) || map.grid[n] === undefined || map.grid[n] === T.WALL || map.grid[n] === T.VOID) continue;
+        set.add(n); q.push(n);
+      }
+    }
+  }
+  return set.has(Math.floor(z + 0.5) * W + Math.floor(x + 0.5));
+}
+// Does the closed gate stand between two points? Nothing may reach across it, whatever its range (ADR 0105).
+export function gateBetween(x0, z0, x1, z1) {
+  const map = G.map;
+  if (!map || map.doorsOpen || !map.doorSet?.size) return false;
+  return behindGate(map, x0, z0) !== behindGate(map, x1, z1);
+}
 export function roomAt(x, z) {
   const tx = Math.floor(x + 0.5), tz = Math.floor(z + 0.5);
   if (tx < 0 || tz < 0 || tx >= W || tz >= H) return -1;
@@ -271,6 +302,33 @@ export function moveCircle(e, dx, dz) {
   const r = Math.min(e.r * 0.8, 0.42); // big enemies still fit through 2-wide secret passages
   if (freeAt(e.pos.x + dx, e.pos.z, r)) e.pos.x += dx;
   if (freeAt(e.pos.x, e.pos.z + dz, r)) e.pos.z += dz;
+}
+// A dodge roll may cross lava when the spot it ends on is floor (ADR 0110). Follows the whole roll from e along
+// `dir` as if lava were floor (walls, the closed gate and stairs still stop it or let it slide, like moveCircle)
+// and returns the path to roll along, or null when no lava is in the way or the roll would end in it.
+const ROLL_STEP = 0.05;
+export function rollOverLava(e, dir, dist) {
+  if (!G.map?.lava?.length) return null;
+  const r = Math.min(e.r * 0.8, 0.42);
+  const over = (x, z) => walkable(x, z) || tileAt(x, z) === T.LAVA;
+  const open = (x, z) => over(x - r, z - r) && over(x + r, z - r) && over(x - r, z + r) && over(x + r, z + r);
+  const path = [[e.pos.x, e.pos.z]], n = Math.ceil(dist / ROLL_STEP), dx = dir.x * dist / n, dz = dir.z * dist / n;
+  let { x, z } = e.pos, lava = false;
+  for (let i = 0; i < n; i++) {
+    if (open(x + dx, z)) x += dx;
+    if (open(x, z + dz)) z += dz;
+    if (!freeAt(x, z, r)) lava = true;
+    path.push([x, z]);
+  }
+  if (!lava || !walkable(x, z)) return null;
+  if (freeAt(x, z, r)) return path;
+  // the hero stands on floor but the body still hangs over the bank: shift to the nearest spot clear of it
+  const a0 = Math.atan2(dir.x, dir.z);
+  for (let d = 0.05; d <= r + 0.05; d += 0.05) for (const k of [0, 1, -1, 2, -2, 3, -3, 4]) {
+    const a = a0 + k * Math.PI / 4, ex = x + Math.sin(a) * d, ez = z + Math.cos(a) * d;
+    if (freeAt(ex, ez, r)) return path.map(([px, pz], i) => [px + (ex - x) * i / n, pz + (ez - z) * i / n]);
+  }
+  return null;
 }
 export function lineClear(x0, z0, x1, z1) {
   const d = Math.hypot(x1 - x0, z1 - z0); const n = Math.ceil(d / 0.35);
@@ -307,7 +365,8 @@ export function findPath(x0, z0, x1, z1) {
   const grid = G.map.grid, doors = G.map.doorSet, open = G.map.doorsOpen, block = G.map.blockSet;
   const prev = new Int32Array(W * H).fill(-1);
   const si = sz * W + sx, ti = tz * W + tx;
-  if (si < 0 || ti < 0 || si >= W * H || ti >= W * H) return null;
+  // written so that NaN fails too: with a NaN target the walk back below would never end (ADR 0100)
+  if (!(si >= 0 && ti >= 0 && si < W * H && ti < W * H)) return null;
   const q = new Int32Array(W * H); let h = 0, t = 0; q[t++] = si; prev[si] = si;
   while (h < t) {
     const c = q[h++]; if (c === ti) break;

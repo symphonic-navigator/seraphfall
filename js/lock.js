@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { G } from './state.js';
 import { In, CAM_YAW } from './input.js';
-import { lineClear } from './dungeon.js';
+import { lineClear, gateBetween } from './dungeon.js';
 import { sfx } from './audio.js';
 
 export const LOCK = {
@@ -18,14 +18,14 @@ export const LOCK = {
   flick: 0.6,         // right stick deflection that counts as a switch flick
 };
 
-const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
+const angDiff = (a, b) => { let d = (a - b) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; else if (d < -Math.PI) d += Math.PI * 2; return d; }; // no loop: ends for any number (ADR 0100)
 const dirAngle = (x, z) => Math.atan2(x, z);
 
 let marker = null, flickArmed = true;
 
 const valid = (e, p, maxD) => e && !e.dead && e.active && G.enemies.includes(e)
   && Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) <= maxD;
-const seen = (e, p) => lineClear(p.pos.x, p.pos.z, e.pos.x, e.pos.z) || Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < 1.5;
+const seen = (e, p) => lineClear(p.pos.x, p.pos.z, e.pos.x, e.pos.z) || (Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < 1.5 && !gateBetween(p.pos.x, p.pos.z, e.pos.x, e.pos.z));
 
 // Mark an enemy as the last one the player hit (called from damageEnemy).
 export function noteHit(e) {

@@ -19,12 +19,19 @@ python3 tools/curve/apply_ui.py
 ```
 
 Files: `page.mjs` (opens the game headless in Lab mode), `pool.mjs` (four pages in parallel), `harness.js` (in-page:
-hall pack, named elite and Uber Elite fights per depth, the trial default hero), `gemset.py` (gem economy model).
+hall pack, named elite and Uber Elite fights per depth, the trial default hero), `gemset.py` (gem economy model),
+`gemset9.py` (the same for all nine sockets and five colours: when is tier IV everywhere reachable?).
+`blowtable.mjs <depth>:<life>:<armor> ...` prints what every foe attack costs a hero on several depths side by side (no browser).
 
 ## Unique bosses (ADR 0088)
+
+On Normal the bot wears the depth's reference set (`bossSet` in `js/trial.js`); `--gear good` is the good set (depth 2 only,
+narrow it with `--only sexton,rootwife,moth`), `--gear start` the older, weaker set.
+`--skill novice` tells sets apart; the average bot wins nearly every fight.
 
 ```sh
 node tools/curve/uniques.mjs --seeds 24 --by            # time, wins, life lost and what took it, per boss
 node tools/curve/uniques.mjs --tier 1 --only bell,abbot # Nightmare (2: Judgement); --skill, --path sword|magic
+(cd tools/balance && node --import ./register.mjs ../curve/bossgear.mjs --runs 250) # what a Hunter wears half way down
 node tools/curve/uniques-fit.mjs --only herald          # life and damage multipliers that hit the target
 ```
