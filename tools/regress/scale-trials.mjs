@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Smoke test: the scaling test (ADR 0092). The fixed sets, the formula's values, that a change of the anchor carries over
+// Smoke test: the scaling test (ADR 0116). The fixed sets, the formula's values, that a change of the anchor carries over
 // while values changed by hand stay, that the foes really carry them, and that normal runs keep the shipped values.
 //   node tools/regress/scale-trials.mjs [shot_dir]   (needs playwright)
 import { createServer } from 'node:http';

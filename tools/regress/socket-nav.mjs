@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Regress: moving through the gem sockets with a gem in hand (ADR 0093), Hunter, on a (fake) controller.
+// Regress: moving through the gem sockets with a gem in hand (ADR 0117), Hunter, on a (fake) controller.
 //   the D-pad moves in all four directions, up too (outside socketing it is Upgrade all); every open socket is
 //   reachable, the way back leads back, the way from the bow to the quiver visits every armor socket, with and
 //   without the jewellery sockets (Resonance 3/3).

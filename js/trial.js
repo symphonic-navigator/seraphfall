@@ -46,7 +46,7 @@ export const TRIAL = {
   store: 'seraphfall.trial',     // localStorage: multipliers, setup, seeds, snapshots, results
   live: 'seraphfall.trial.live', // sessionStorage: a trial is being played in this tab (a reload restarts it)
   collection: 'trials',          // artifact database collection for results and the tuning table
-  min: 0.25, max: 20,            // multiplier range (elite life: x6.75 on Normal, about x10 on Nightmare, ADR 0092)
+  min: 0.25, max: 20,            // multiplier range (elite life: x6.75 on Normal, about x10 on Nightmare, ADR 0116)
   keepResults: 300,              // results kept in this browser
   // character level a hero could have by the end of the depth before (index = depth - 1), per difficulty tier;
   // XP_TABLE's plan (ADR 0098): 2 in depth 3, 3 in depth 5, 4 late in depth 7 on Normal, 5-6 on Nightmare, 7-8 on Judgement
@@ -125,7 +125,7 @@ function setMults(tier, depth, m) {
   return clean;
 }
 
-// ---------------------------------------------------------------- the scaling test (scaletrial.js, ADR 0092)
+// ---------------------------------------------------------------- the scaling test (scaletrial.js, ADR 0116)
 const refHero = (tier, depth) => scaleSet(defaultSet('bow', depth, tier), tier, depth);
 // the values a depth of the test starts from: the anchor as it ships, the others by the formula from the anchor's
 // values as they stand now, so a correction of the anchor carries over. No omens, so every try is the same fight.

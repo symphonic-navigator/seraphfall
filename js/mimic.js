@@ -55,7 +55,7 @@ const LOOK = {
   heaven: { flesh: 0x6a2a7a, tongue: 0xc070d8, tooth: 0xfff4e0, limb: 0x8a7a98, eye: 0xc060ff },
 };
 const PI2 = Math.PI * 2;
-const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= PI2; while (d < -Math.PI) d += PI2; return d; };
+const angDiff = (a, b) => { let d = (a - b) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; else if (d < -Math.PI) d += Math.PI * 2; return d; }; // no loop: ends for any number (ADR 0100)
 
 // ---------------------------------------------------------------- model
 // All three generated chests share one frame (metres at size 1.2): front +X, hinge at x -0.38, rim at y 0.585, the

@@ -1,4 +1,4 @@
-# ADR 0092: Four Depth Trials to test automatic scaling
+# ADR 0116: Four Depth Trials to test automatic scaling
 
 - Status: accepted for testing
 - Date: 2026-12-22

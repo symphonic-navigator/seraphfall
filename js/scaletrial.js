@@ -1,4 +1,4 @@
-// The scaling test (ADR 0092): four Depth Trials with a fixed reference set each, to find out whether the harder
+// The scaling test (ADR 0116): four Depth Trials with a fixed reference set each, to find out whether the harder
 // difficulties can scale themselves. Normal depth 8 is the anchor and plays with its own values; Nightmare depths 1, 4
 // and 8 get theirs from a formula. Trials only: runs keep the shipped values (DEPTH_TUNE).
 //

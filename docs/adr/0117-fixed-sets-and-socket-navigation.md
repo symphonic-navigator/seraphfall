@@ -1,4 +1,4 @@
-# ADR 0093: Fixed gear sets lock the slots, socket navigation follows a plan
+# ADR 0117: Fixed gear sets lock the slots, socket navigation follows a plan
 
 - Status: accepted
 - Date: 2026-12-22
