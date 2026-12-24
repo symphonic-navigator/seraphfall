@@ -221,7 +221,9 @@ function carryRun(s) {
   if (G.run?.cheat) s.run.cheat = true;
   const tier = s.tier || 0, want = buildOf(tier, s.level, s.run.tune), had = s.build || buildOf(tier, s.level);
   if (had.uq && !want.uq) want.uq = had.uq; // a drawn Unique stays with its depth
-  if (JSON.stringify(want) !== JSON.stringify(had)) { delete s.mods; delete s.build; }
+  // only the values count, not the marks of which omen pool the depth was drawn from (modifiers.js rolled)
+  const values = (b) => JSON.stringify([b.pk, b.om ?? null, b.uq ?? null]);
+  if (values(want) !== values(had)) { delete s.mods; delete s.build; }
   s.t = Date.now();
 }
 // put the start of depth L into the slot; resumeRun(slot, { rise: true }) then plays from there

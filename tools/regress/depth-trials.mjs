@@ -124,11 +124,11 @@ try {
   check(packB > packA * 1.4, `pack size x2 on the restart (${packA} -> ${packB} foes)`);
   await page.evaluate(() => window.__trial.setMults(0, 3, { ...window.__trial.mults(0, 3), pk: 1, bag: 16 }));
   // omens: fixed per depth, live mid-run, kept on replay, back to the roll
-  await page.evaluate(() => window.__trial.setMults(0, 3, { ...window.__trial.mults(0, 3), om: ['glass', 'darkness'] }));
-  check(await page.evaluate(() => window.__G.mods.length === 2 && window.__G.mods.includes('glass') && window.__G.mods.includes('darkness')), 'omens set mid-run apply at once');
+  await page.evaluate(() => window.__trial.setMults(0, 3, { ...window.__trial.mults(0, 3), om: ['glass', 'hoard', 'darkness'] }));
+  check(await page.evaluate(() => window.__G.mods.length === 2 && window.__G.mods.includes('glass') && window.__G.mods.includes('hoard')), 'omens set mid-run apply at once, Lights Out is dropped outside heaven (ADR 0107)');
   await page.evaluate(() => window.__trial.replay(false));
   await page.waitForFunction(() => window.__G.mode === 'play' && window.__G.level === 3, null, { timeout: 30000 });
-  check(await page.evaluate(() => window.__G.mods.join() === 'glass,darkness'), 'fixed omens kept on the restart');
+  check(await page.evaluate(() => window.__G.mods.join() === 'glass,hoard'), 'fixed omens kept on the restart');
   await page.keyboard.press('F7'); await page.waitForTimeout(200);
   await page.evaluate(() => document.querySelector('#trial [data-act="omen"][data-v="haste"]').click());
   check(await page.evaluate(() => window.__G.mods.includes('haste') && /Omens/.test(document.getElementById('trial').innerText)), 'omen buttons in the trial settings toggle an omen live');

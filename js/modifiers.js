@@ -3,7 +3,7 @@
 // The rest of the game talks to this module through a handful of small hooks:
 //   rollModifiers(L)        main.js loadLevel: pick this depth's omens
 //   populateModifiers()     main.js loadLevel, after enemies spawned: extra spawns
-//   applyModifierEnv()      main.js applyLighting: lighting (darkness) + stat refresh
+//   applyModifierEnv()      main.js applyLighting: lighting (lights out) + stat refresh
 //   updateModifiers(dt)     main.js updatePlay: timed effects (falling debris)
 //   modEnemySpawn(e)        entities.js spawnEnemy: scale hp / damage / speed / attack rate
 //   modEnemyKill(e)         entities.js killEnemy: explosions, splitting, life on kill
@@ -24,11 +24,13 @@ import { trialOmens } from './trialmul.js';
 
 // ---------------------------------------------------------------- catalogue
 // kind: curse | boon | mixed. minL: first depth it can appear on. biomeName: per-biome flavour name.
+// biome: the only biome it exists in (omenFits).
 export const MODIFIERS = {
   volatile: { kind: 'curse', name: 'Volatile Dead', minL: 1, icon: '✹',
     desc: 'Slain enemies burst after a moment. The blast hurts you and their friends alike.' },
-  darkness: { kind: 'curse', name: 'Lights Out', minL: 2, icon: '☾',
-    desc: 'Darkness swallows the halls. Only your own light shows the way.' },
+  // forest, cellars and hell are always this dark (BIOMES.lightsOut, ADR 0107); only heaven has a light to lose
+  darkness: { kind: 'curse', name: 'Lights Out', minL: 7, biome: 'heaven', icon: '☾',
+    desc: 'The light of heaven goes out. Only your own light shows the way.' },
   frenzy: { kind: 'curse', name: 'Frenzy', minL: 1, icon: '⚡',
     desc: 'Enemies move 30% faster and attack 30% more often.' },
   ironhide: { kind: 'curse', name: 'Ironhide', minL: 2, icon: '⛨',
@@ -57,6 +59,8 @@ export const MODIFIERS = {
 // went back to x1.5: with the general difficulty raised it was far too punishing.
 export const GLASS = { dealt: 1.5, taken: 1.5 };
 const pctMore = (m) => `${Math.round((m - 1) * 100)}%`;
+// can this omen hold in this biome at all?
+export const omenFits = (id, biome = G.biome) => !!MODIFIERS[id] && (!MODIFIERS[id].biome || MODIFIERS[id].biome === biome?.id);
 // pairs that never roll together
 const CLASH = [['bloodless', 'bloodthirst']];
 
@@ -68,7 +72,7 @@ export const hasMod = (id) => !!(active() && (G.mods.includes(id) || omenT(G.pla
 export const timedOmens = () => (active() ? Object.keys(SHRINES.omen.pool).filter((k) => omenT(G.player, k) > 0 && !G.mods.includes(k)).map((k) => [k, omenT(G.player, k)]) : []);
 export const modName = (id) => MODIFIERS[id].biomeName?.[G.biome?.id] ?? MODIFIERS[id].name;
 
-// ?mods=volatile,darkness forces omens on every depth, ?mods=off disables them
+// ?mods=volatile,frenzy forces omens on every depth, ?mods=off disables them
 const forced = (() => {
   if (typeof location === 'undefined') return null;
   const q = new URLSearchParams(location.search).get('mods');
@@ -83,16 +87,19 @@ export function rollModifiers(L, isBoss) {
   G.mods = rolled(L, isBoss); G.modsRolled = [...G.mods];
   // a Depth Trial's omens, or the set a dev run chose for this depth (runtools.js, ADR 0087)
   const fixed = trialOmens() || (!G.trial && !G.lab ? G.levelBuild?.om : null);
-  if (fixed) G.mods = fixed.filter((k) => MODIFIERS[k]);
+  if (fixed) G.mods = fixed.filter((k) => omenFits(k));
   return G.mods;
 }
 function rolled(L, isBoss) {
-  if (forced) return [...forced];
+  if (forced) return forced.filter((k) => omenFits(k));
   if (isBoss) return [];
   // depth 1: one omen, depths 2-4: one or two, from 5: two curses; often a blessing on top
   const curses = L <= 1 ? 1 : L <= 4 ? (Math.random() < 0.45 ? 2 : 1) : 2;
   const boon = L <= 1 ? Math.random() < 0.35 : Math.random() < (curses >= 2 ? 0.65 : 0.4);
-  const pool = (kinds) => Object.keys(MODIFIERS).filter((k) => kinds.includes(MODIFIERS[k].kind) && MODIFIERS[k].minL <= L);
+  // Lights Out used to be drawn from depth 2 on in every biome: a depth built before ADR 0107 (a save, a depth walked
+  // back to) must still draw as it did then, or its other omens and its foes would change
+  const inPool = (k) => (k === 'darkness' && !G.levelBuild?.dark ? L >= 2 : MODIFIERS[k].minL <= L && omenFits(k));
+  const pool = (kinds) => Object.keys(MODIFIERS).filter((k) => kinds.includes(MODIFIERS[k].kind) && inPool(k));
   const out = [];
   const clashes = (k) => CLASH.some((pair) => pair.includes(k) && pair.some((o) => o !== k && out.includes(o)));
   const take = (list) => {
@@ -101,18 +108,20 @@ function rolled(L, isBoss) {
   };
   for (let i = 0; i < curses; i++) take(pool(['curse', 'mixed']));
   if (boon) take(pool(['boon']));
-  return out;
+  return out.filter((k) => omenFits(k)); // an old depth may have drawn Lights Out where it is dark anyway
 }
-export function setModifiers(ids, fresh = null) { G.mods = ids.filter((k) => MODIFIERS[k]); G.modT = 0; G.modNew = fresh && G.mods.includes(fresh) ? fresh : null; }
+export function setModifiers(ids, fresh = null) { G.mods = ids.filter((k) => omenFits(k)); G.modT = 0; G.modNew = fresh && G.mods.includes(fresh) ? fresh : null; }
 
 // ---------------------------------------------------------------- environment & stats
+// Lights out: forest, cellars and hell always (Chris, 2026-12-24, ADR 0107), heaven under its omen, never the town
+const lightsOut = () => G.zone !== 'town' && (!!G.biome?.lightsOut || hasMod('darkness'));
 const DARK = { hemi: 0.07, sun: 0.04, plight: 2.1, dist: 15, fogNear: 18, fogFar: 28 };
 let base = null;
 export function applyModifierEnv() {
   // remember the default light radius / fog the first time we see them
   if (!base) base = { dist: G.plight.distance, fogNear: G.scene.fog.near, fogFar: G.scene.fog.far };
   G.plight.distance = base.dist; G.scene.fog.near = base.fogNear; G.scene.fog.far = base.fogFar;
-  if (hasMod('darkness')) {
+  if (lightsOut()) {
     G.hemi.intensity *= DARK.hemi; G.sun.intensity *= DARK.sun; G.plight.intensity *= DARK.plight;
     G.plight.distance = DARK.dist; G.scene.fog.near = DARK.fogNear; G.scene.fog.far = DARK.fogFar;
     darkSky();
@@ -233,7 +242,7 @@ export function keyOmen() {
   if (!active() || forced || trialOmens() || G.map?.isBoss) return null;
   const now = G.mods;
   const clashes = (k) => CLASH.some((pair) => pair.includes(k) && pair.some((o) => o !== k && now.includes(o)));
-  const pool = Object.keys(MODIFIERS).filter((k) => MODIFIERS[k].minL <= G.level && !now.includes(k) && !clashes(k));
+  const pool = Object.keys(MODIFIERS).filter((k) => MODIFIERS[k].minL <= G.level && omenFits(k) && !now.includes(k) && !clashes(k));
   if (!pool.length) return null;
   const id = pick(pool), m = MODIFIERS[id];
   G.mods = [...now, id]; G.modNew = id;

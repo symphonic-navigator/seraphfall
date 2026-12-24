@@ -25,7 +25,7 @@ import { G } from './state.js';
 import { TM, trialFitHp, shipFor, runShip, proposedFor, curveFor } from './trialmul.js';
 import {
   PATHS, PLAYER, HEROES, HERO_ORDER, DIFFICULTIES, RUN, MAX_LEVEL, MAX_GEM_TIER, SLOT_KINDS, GEMS, GEM_TIERS, LEVEL_CHOICES, XP_TABLE, dropTierFor,
-  LEGENDARY, pairOrder, legendaryName, nextId, bagAdd,
+  LEGENDARY, pairOrder, legendaryName, nextId, bagAdd, biomeFor,
 } from './data.js';
 import { heroSheet, characterFromHero, characterKit, defaultCharacter, listLib, getLib, putLib } from './lab.js';
 import { gearSheet, SIM_COLOURS } from './gearsim.js';
@@ -34,7 +34,7 @@ import { DEV } from './dev.js';
 import { In } from './input.js';
 import { show, toast } from './ui.js';
 import { sfx } from './audio.js';
-import { MODIFIERS, syncOmenFoes } from './modifiers.js';
+import { MODIFIERS, omenFits, syncOmenFoes } from './modifiers.js';
 import { recOn, setRec } from './fightrec.js';
 
 // ---------------------------------------------------------------- constants
@@ -262,7 +262,7 @@ function engage() {
 // the omens of the depth in play follow the trial's choice at once (rolled = what the dice gave on entry)
 function syncOmens() {
   if (!T || T.t0 == null || G.zone === 'town' || G.level !== T.depth || !G.map || !host.omens) return; // t0: the depth is built
-  const want = Array.isArray(TM.m.om) ? TM.m.om : (G.modsRolled || G.mods || []);
+  const want = Array.isArray(TM.m.om) ? TM.m.om.filter((k) => omenFits(k)) : (G.modsRolled || G.mods || []);
   const cur = G.mods || [];
   if (want.length === cur.length && want.every((k) => cur.includes(k))) return;
   host.omens([...want]);
@@ -453,18 +453,18 @@ function knobRows(tier, depth, live) {
     <td class="tv"><input data-k="bag" class="tmul" value="${m.bag}" size="4"><small>${m.bag === BAG0 ? 'as shipped' : `${m.bag > BAG0 ? '+' : ''}${m.bag - BAG0}`}</small></td>
     <td><button data-act="bag" data-d="1">+1</button><button data-act="bag" data-d="4">+4</button></td></tr></table>
     <p class="muted">Uber Elites always enrage at half life (phase 2), follow each attack with a red circle (combo), stream their bolts (casters, shades) and call for aid when left alone.</p>
-    ${omenRows(m, live)}
+    ${omenRows(m, live, depth)}
     <div class="tbar"><button data-act="reset" title="the values the game ships for this depth">As shipped</button>${curveFor(tier, depth) ? `<button data-act="curve" title="the difficulty curve's proposal for this depth (ADR 0067)">Curve proposal</button>` : ''}${depth > 1 ? `<button data-act="copyprev">Copy depth ${depth - 1}</button>` : ''}
     <small class="muted">${live ? 'Applies now: damage at once, every living foe\'s life is rescaled.' : 'Kept for this depth and difficulty.'}</small></div>`;
 }
 // omens (level modifiers) of this depth: rolled as in a run, or a fixed choice (none is a choice too)
-function omenRows(m, live) {
+function omenRows(m, live, depth) {
   const fixed = Array.isArray(m.om), on = fixed ? m.om : (live ? G.mods || [] : []);
   const btn = (k) => {
     const o = MODIFIERS[k];
     return `<button data-act="omen" data-v="${k}" class="tomen ${o.kind} ${on.includes(k) ? 'on' : ''}" title="${esc(o.desc)}${OMEN_ON_BUILD[k] ? ' (on the next (re)start)' : ''}">${o.icon} ${o.name}${OMEN_ON_BUILD[k] ? '*' : ''}</button>`;
   };
-  const ids = Object.keys(MODIFIERS);
+  const ids = Object.keys(MODIFIERS).filter((k) => omenFits(k, biomeFor(depth)));
   return `<h4>Omens</h4>
     <div class="tbar"><button data-act="omenroll" class="${fixed ? '' : 'on'}">Rolled, as in a run</button><button data-act="omennone" class="${fixed && !m.om.length ? 'on' : ''}">None</button>
       <small class="muted">${fixed ? 'Fixed for this depth.' : live ? `Rolled on entry: ${on.length ? on.map((k) => MODIFIERS[k].name).join(', ') : 'none'}. Click one to fix your own set.` : 'Each try rolls its own. Click one to fix your own set.'}</small></div>

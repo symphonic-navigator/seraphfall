@@ -18,7 +18,7 @@ import { In } from './input.js';
 import { toast } from './ui.js';
 import { sfx } from './audio.js';
 import { TM, runShip, shipFor, tuneKey } from './trialmul.js';
-import { MODIFIERS, modName, setModifiers } from './modifiers.js';
+import { MODIFIERS, omenFits, modName, setModifiers } from './modifiers.js';
 import { checkpointList, saveNow } from './save.js';
 import { hpGraphOn, setHpGraph } from './hpgraph.js';
 import { cheated } from './achievements.js';
@@ -70,7 +70,7 @@ const stepOf = (v) => (v < 2 ? 0.05 : v < 4 ? 0.1 : 0.25);
 // the omens of the depth from now on; null = back to what the dice gave on arrival
 export function setOmens(ids) {
   if (G.map?.isBoss) return;
-  const list = ids ? [...new Set(ids.filter((k) => MODIFIERS[k]))] : null;
+  const list = ids ? [...new Set(ids.filter((k) => omenFits(k)))] : null;
   setModifiers(list || G.modsRolled || []);
   editTune((t) => { if (list) t.om = list; else delete t.om; });
   host.relight();
@@ -128,6 +128,7 @@ function rows() {
     const fixed = Array.isArray(tuneOf()?.om), mods = G.mods || [];
     out.push({ head: `Omens <small>${fixed ? 'your own set' : 'as rolled'}</small>` });
     for (const [id, m] of Object.entries(MODIFIERS)) {
+      if (!omenFits(id)) continue;
       const on = mods.includes(id);
       out.push({ label: () => `${on ? '☑' : '☐'} <span class="${m.kind}">${m.icon} ${modName(id)}</span> <small>${esc(m.desc)}${ON_RESTART[id] ? ' (on restart)' : ''}</small>`, cls: on ? 'omen lit' : 'omen', run: () => setOmens(on ? mods.filter((x) => x !== id) : [...mods, id]) });
     }
