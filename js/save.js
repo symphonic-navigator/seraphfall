@@ -219,6 +219,7 @@ function carryRun(s) {
   s.run = s.run || {};
   if (G.run?.startTime) s.run.elapsed = performance.now() - G.run.startTime;
   s.run.deaths = G.run?.deaths || 0;
+  if (G.run?.barks) s.run.barks = G.run.barks; // what he has said is said (barks.js)
   if (G.run?.tune) s.run.tune = G.run.tune;
   if (G.run?.cheat) s.run.cheat = true;
   const tier = s.tier || 0, want = buildOf(tier, s.level, s.run.tune), had = s.build || buildOf(tier, s.level);
