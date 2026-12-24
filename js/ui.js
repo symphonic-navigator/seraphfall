@@ -142,10 +142,10 @@ export function cdSlot(id, rem, o = {}) {
 // Four arcs around the hero, drawn in the direction they fill: bag (top, left to right), life (right, bottom up),
 // XP (bottom, left to right), mana (left, bottom up). The ring follows the hero on screen and scales with the zoom.
 // Warnings: the bag arc turns yellow at RING.bagWarn items and red when the bag is full; the life arc pulses red
-// below RING.lowHp of maximum life (the screen-edge vignette uses the same threshold).
+// below RING.lowHp of maximum life; below RING.edgeHp the screen edges pulse red as well (#lowLife, ADR 0104).
 // Heal call: while the heal is ready (off cooldown, mana for it) and life is below RING.healHint, the life bar
 // and the life arc flash green; below RING.healUrgent they flash faster and brighter (see healCall()).
-export const RING = { bagWarn: 14, lowHp: 1 / 3, healHint: 0.75, healUrgent: 0.5, span: 70, r: 50, worldR: 1.45, minPx: 46, maxPx: 150 };
+export const RING = { bagWarn: 14, lowHp: 1 / 3, edgeHp: 0.25, healHint: 0.75, healUrgent: 0.5, span: 70, r: 50, worldR: 1.45, minPx: 46, maxPx: 150 };
 const RING_ARCS = { Bag: [-90 - RING.span / 2, -90 + RING.span / 2], Hp: [RING.span / 2, -RING.span / 2],
   Xp: [90 + RING.span / 2, 90 - RING.span / 2], Mp: [180 - RING.span / 2, 180 + RING.span / 2] };
 function arcPath([a0, a1]) {
@@ -328,7 +328,7 @@ export function updateHud() {
     gz.classList.toggle('seen', !!b.seen);
     $('gazeFill').style.width = `${gv * 100}%`;
   }
-  $('hud').classList.toggle('lowhp', p.hp / s.maxHp < RING.lowHp);
+  $('hud').classList.toggle('lowhp', p.hp > 0 && p.hp / s.maxHp < RING.edgeHp);
   const hc = healCall(p), hb = $('hpFill').parentNode;
   if (hb.dataset.hc !== hc) { hb.dataset.hc = hc; hb.classList.toggle('healcall', !!hc); hb.classList.toggle('urgent', hc.includes('urgent')); }
   updateRing();
