@@ -45,6 +45,7 @@ node --import ./tools/balance/register.mjs tools/regress/smart-loot.mjs  # smart
 node tools/regress/ps-glyphs.mjs  # PlayStation glyphs from the pad id, back to Xbox on an Xbox pad (ADR 0079)
 node tools/regress/jewel-sockets.mjs  # jewellery sockets open at Resonance 3/3, amulet = how much, rings = how often (ADR 0077)
 node tools/regress/barks.mjs  # the Hunters' spoken lines: moments, cooldowns, no overlap, kept over reload and death (ADR 0108)
+node tools/regress/town-talk.mjs  # the townsfolk's greetings and farewells: every clip, the parrot's answers, no repeats, never two voices at once (ADR 0111)
 node tools/regress/key-omen.mjs [shot.png]  # the keybearer's key adds one omen, NEW chip + banner, foes catch up (ADR 0082)
 node tools/regress/mimic.mjs  # mimics: share, tell, wake-up, every move, loot, save/restore, Nasty Surprise omen (ADR 0096)
 node tools/regress/stage.mjs [shot_dir]  # 16:9 stage on five window shapes, interface size 80-130 % (ADR 0080)
