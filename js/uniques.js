@@ -13,7 +13,7 @@
 // pools and the shrinking edge of an arena are hazards (HZ) that live and die with the fight.
 import * as THREE from 'three';
 import { G } from './state.js';
-import { RUN, enemyHpMul, enemyDmgMul, ENEMIES, SKINS, pick, rand, clamp, rollLoot, lootLevel, makeGem, makeLegendaryGem, legendaryTierFor, altarGemCap, LOOT_CAP } from './data.js';
+import { RUN, enemyHpMul, enemyDmgMul, ENEMIES, SKINS, pick, rand, clamp, rollLoot, lootLevel, makeGem, makeLegendaryGem, legendaryTierFor, altarGemCap, gemTopTier } from './data.js';
 import { freeAt, moveCircle, lineClear, flowStep } from './dungeon.js';
 import { addTelegraph, telegraphCovers, spawnParticles, flashRing, slashArc, FX } from './gfx.js';
 import { spawnEnemy, spawnProj, spawnPickup, damagePlayer, damageEnemy, interruptAttack, flashStep, barStep, computeStats } from './entities.js';
@@ -31,8 +31,12 @@ import { PROPS, ringMesh, discMesh, edgeMesh, lineMesh, echoMesh, standIn, ember
 export const UNIQUE = {
   released: [2, 4],    // depths where every run meets one of its three; Chris decides when one is balanced
   ready: [],           // tuned, waiting for his word: F7 can play them as if they were released
-  legendary: 0.10,     // chance of a legendary gem (Chris, 2026-12-21); none on a reset depth, none in the Lab
-  topGem: 0.33,        // chance of a normal gem of the best tier the altar gives at the deepest depth reached
+  // Legendary gems (Chris, 2026-12-22, ADR 0090): one or two of a difficulty's four bosses carry one, drawn hidden when
+  // the difficulty starts. The others drop a sure normal gem of the best tier. Whoever fells all four has a chance of
+  // one more from the last, so counting what has dropped never tells that the last boss is not worth it.
+  // Good karma (Chris, 2026-12-24, ADR 0115): that extra one is likelier for a hero who has found at most `lean`
+  // legendaries on this difficulty (elites and bosses, not Corvin's). Never certain, never impossible.
+  legendary: { two: 0.5, last: 0.2, lastLean: 0.6, lean: 1 }, // two: chance that two carry one, else one; last / lastLean: chance of the extra one
   items: 3,            // items, rolled one depth deeper
   wake: 9,             // metres at which it notices the hero
   leaveFor: 4,         // seconds outside its lair before it gives up and walks home
@@ -89,6 +93,15 @@ export function drawUnique(seen, depth, rng = Math.random) {
   const from = left.length ? left : pool;
   return from[Math.floor(rng() * from.length) % from.length];
 }
+// Which of a difficulty's bosses carry a legendary gem: { on: [depths], last: 0-1, the roll for one more from the fourth one slain (lastPays) }.
+// Pure like drawUnique.
+export function drawLegendaries(rng = Math.random, C = UNIQUE.legendary) {
+  const left = [...UNIQUE_DEPTHS], on = [];
+  for (let n = rng() < C.two ? 2 : 1; n > 0; n--) on.push(left.splice(Math.floor(rng() * left.length) % left.length, 1)[0]);
+  return { on: on.sort((a, b) => a - b), last: rng() };
+}
+// Does the fourth boss slain drop one more? `found`: legendaries found on this difficulty, that boss's own included.
+export const lastPays = (draw, found, C = UNIQUE.legendary) => draw.last < (found <= C.lean ? C.lastLean : C.last);
 // The run's draws happen while a depth is built, when Math.random is the depth's own seeded stream (save.js): they bring
 // their own dice, or the depth would come out differently when a reload builds it again without drawing.
 const dice = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
@@ -106,18 +119,36 @@ export function uniqueDepths() {
 export const uniqueDrawOn = (L) => (L === undefined ? uniqueDepths().length === UNIQUE_DEPTHS.length : uniqueDepths().includes(L));
 // on: true = all four depths, 'ready' = those ready for release, false = as shipped
 export function setUniqueDraw(on) { try { if (on) localStorage.setItem(DRAW_KEY, on === 'ready' ? 'ready' : '1'); else localStorage.removeItem(DRAW_KEY); } catch (e) { /* no storage */ } }
-// The run keeps what it drew: G.run.uniques = { seen: { depth: [id, one per difficulty] }, dead: { 'tier:depth': 1 } }
+// The run keeps what it drew: G.run.uniques = { seen: { depth: [id, one per difficulty] }, dead: { 'tier:depth': id },
+// loot: [drawLegendaries(), one per difficulty] }
 export function uniqueOfDepth(L, tier = RUN.tier) {
   if (!UNIQUE_DEPTHS.includes(L) || !G.run) return null;
   const u = (G.run.uniques ??= { seen: {}, dead: {} }), list = (u.seen[L] ??= []);
   if (!list[tier]) list[tier] = drawUnique({ [L]: list.filter(Boolean) }, L, dice);
   return list[tier];
 }
+// Drawn once per difficulty and kept in the save, the extra one included: dying or reloading never rolls again.
+export function uniqueLoot(tier = RUN.tier) {
+  const u = (G.run.uniques ??= { seen: {}, dead: {} });
+  const d = ((u.loot ??= [])[tier] ??= drawLegendaries(dice));
+  if (typeof d.last === 'boolean') d.last = d.last ? dice() * 0.33 : 0.33 + dice() * 0.67; // saves from before ADR 0115 held the outcome of a flat 33 %
+  return d;
+}
+// Legendaries dropped by elites and bosses, one count per difficulty; in the save, so a death takes back what it lost.
+export function countLegendary(tier = RUN.tier) {
+  const u = (G.run.uniques ??= { seen: {}, dead: {} }); (u.legs ??= [])[tier] = (u.legs[tier] || 0) + 1;
+}
+export const legendariesFound = (tier = RUN.tier) => G.run?.uniques?.legs?.[tier] || 0;
 // What a depth is built with: the playtest panel's choice, else the draw, else nothing. main.js loadLevel asks this
 // before the level is generated, because the boss's chamber is carved with it (branches.js) and nobody else lives there.
 // `kept`: the depth comes back as it was built (a save, a visit), so nothing is drawn for it: a boss drawn there would
 // count as met without ever standing anywhere.
-export const uniqueToBuild = (build, L, kept = false) => (G.trial?.boss ? (UNIQUES[G.trial.boss]?.depth === L ? G.trial.boss : null) : build.uq ? (UNIQUES[build.uq] ? build.uq : null) : !kept && uniqueDrawOn(L) && !G.trial && !G.lab ? uniqueOfDepth(L) : null);
+export function uniqueToBuild(build, L, kept = false) {
+  if (G.trial?.boss) return UNIQUES[G.trial.boss]?.depth === L ? G.trial.boss : null; // the boss test of the Depth Trials (bosstest.js)
+  const run = G.run && !G.trial && !G.lab;
+  if (run && (uniqueDepths().length || UNIQUES[build.uq])) uniqueLoot(); // from depth 1 on, so every checkpoint already holds it
+  return build.uq ? (UNIQUES[build.uq] ? build.uq : null) : run && !kept && uniqueDrawOn(L) ? uniqueOfDepth(L) : null;
+}
 const deadKey = (L = G.level) => `${RUN.tier}:${L}`;
 // after the depth's own foes: puts the boss into its chamber, unless this run has slain it here already
 export function placeBuiltUnique() {
@@ -142,7 +173,7 @@ function nearFree(x, z) {
 // ---------------------------------------------------------------- making one
 const PI2 = Math.PI * 2;
 const ang = (x, z) => Math.atan2(x, z);
-const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= PI2; while (d < -Math.PI) d += PI2; return d; };
+const angDiff = (a, b) => { let d = (a - b) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; else if (d < -Math.PI) d += Math.PI * 2; return d; }; // no loop: ends for any number (ADR 0100)
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const EMBER = 0xff6a2a;
 
@@ -1046,12 +1077,32 @@ export function onUniqueDeath(e) {
   dmgNum(e.pos, 'Slain!', '#ffb07a', true);
   showBanner(`${U.name} is no more`, e.unique === 'pilgrim' ? '“It was empty, wasn’t it.”' : U.epithet);
   G.run.uniquesSlain = (G.run.uniquesSlain || 0) + 1;
-  if (e.home4run) (G.run.uniques ??= { seen: {}, dead: {} }).dead[deadKey(L)] = e.unique;
   if (G.lab) return;
+  const legs = payLegendaries(e, L);
   const at = () => [e.pos.x + rand(-1, 1), e.pos.z + rand(-1, 1)];
   for (let i = 0; i < UNIQUE.items; i++) spawnPickup('item', ...at(), rollLoot(lootLevel(L) + 1, p.path));
   spawnPickup('hp', ...at()); spawnPickup('mana', ...at());
   const deep = G.deepest || L;
-  if (!LOOT_CAP.il && Math.random() < UNIQUE.legendary) { const g = makeLegendaryGem(deep, legendaryTierFor(deep)); spawnPickup('item', ...at(), g); setTimeout(() => toast(`Legendary! ${U.name} dropped ${g.name}`, 'gold'), 450); }
-  if (Math.random() < UNIQUE.topGem) spawnPickup('item', ...at(), makeGem(lootLevel(L), altarGemCap(deep)));
+  const drop = (say, wait) => {
+    const g = makeLegendaryGem(deep, legendaryTierFor(deep)); spawnPickup('item', ...at(), g);
+    setTimeout(() => toast(`${say} ${g.name}`, 'gold'), wait);
+    if (CL.on) logEvent({ k: 'event', id: foeId(e), what: `Dropped legendary ${g.name}` });
+  };
+  if (legs.own) drop(`Legendary! ${U.name} dropped`, 450);
+  else spawnPickup('item', ...at(), makeGem(lootLevel(L), Math.max(altarGemCap(deep), gemTopTier(lootLevel(L)))));
+  if (legs.all) setTimeout(() => toast(`All ${UNIQUE_DEPTHS.length} old ones of ${RUN.diff.name} have fallen`, 'boss'), 1200);
+  if (legs.last) drop('One more legendary for felling them all:', 1900);
+}
+// What this death pays in legendaries, and the record of it. Only a boss that lives on its depth counts (not one put
+// down with F7), and each depth once per difficulty. A reset depth pays too: its boss can't be farmed.
+function payLegendaries(e, L) {
+  const none = { own: false, all: false, last: false };
+  if (!e.home4run) return none;
+  const u = (G.run.uniques ??= { seen: {}, dead: {} }), again = !!u.dead[deadKey(L)];
+  u.dead[deadKey(L)] = e.unique;
+  if (again || !UNIQUE_DEPTHS.includes(L)) return none;
+  const draw = uniqueLoot(), all = UNIQUE_DEPTHS.every((d) => u.dead[deadKey(d)]);
+  const own = draw.on.includes(L); if (own) countLegendary();
+  const last = all && lastPays(draw, legendariesFound()); if (last) countLegendary();
+  return { own, all, last };
 }

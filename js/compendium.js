@@ -8,14 +8,16 @@ import { glyph, show, RING } from './ui.js';
 import { sfx } from './audio.js';
 import { DEV } from './dev.js';
 import { LAVA } from './lava.js';
-import {
-  SHRINES, PATHS, HEROES, PLAYER, TRAP, LEVEL_CHOICES, LEVELUP, XP_TABLE, MAX_CHAR_LEVEL, THOROUGH, GEMS, GEM_TIERS, GEM_NUMERALS,
+import { STRIDE, SCALING,
+  SHRINES, PATHS, HEROES, PLAYER, TRAP, LEVEL_CHOICES, LEVELUP, XP_TABLE, MAX_CHAR_LEVEL, THOROUGH, archonNormal, GEMS, GEM_TIERS, GEM_NUMERALS,
   LEGENDARY, WEAPONS, SLOT_KINDS, TOWN, DIFFICULTIES, LUCK, BIOMES, SKINS, SKIN_TUNE, ENEMIES, THREAT_SHIFT, MAX_LEVEL, dropTierFor,
   dustValue, unlockedTier, RUN, GEM_SPEC, JEWEL,
 } from './data.js';
 import { MODIFIERS, modName } from './modifiers.js';
-import { AFFIXES, ELITES } from './elites.js';
-import { uniqueDepths } from './uniques.js';
+import { MIMIC } from './mimic.js';
+import { AFFIXES, ELITES, eliteLegendaryChance } from './elites.js';
+import { UNIQUE, UNIQUE_DEPTHS, uniqueDrawOn, uniqueDepths } from './uniques.js';
+import { oldOnes } from './entities.js';
 import { BRANCHES } from './branches.js';
 import { BREAK } from './breakables.js';
 import { MASSACRE, streakDust } from './massacre.js';
@@ -26,8 +28,9 @@ import { RES_PROCS, RES_NAMES, RES_STRENGTH, resLine } from './resonance.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const pct = (v) => `${Math.round(v * 100)}%`;
+const pct = (v) => `${v < 0.01 ? Math.round(v * 1000) / 10 : Math.round(v * 100)}%`;
 const sec = (v) => `${Math.round(v * 100) / 100} s`;
+const r1 = (v) => Math.round(v * 10) / 10;
 const g = glyph;
 const KIND_NAME = { sword: 'sword', axe: 'axe', wand: 'wand', bow: 'bow', crossbow: 'crossbow', tome: 'spellbook', quiver: 'quiver', shield: 'shield' };
 const kinds = (list) => list.map((k) => KIND_NAME[k] || k).join(' or ');
@@ -54,18 +57,20 @@ const CHAPTERS = [
       </table>
       ${table([
         row(g('dodge'), `Dodge roll: invulnerable for ${sec(PLAYER.iframes)}, ${sec(PLAYER.dodgeCd)} cooldown (the Hunter rolls farther, see Paths).`),
-        row(g('lock'), `Target lock (hold): face the enemy you hit last (else the nearest one in front, up to ${LOCK.range} m), move freely, every attack goes to it. Flick the right stick (keyboard only: an arrow key) to switch target. Breaks beyond ${LOCK.keep} m. With a mouse: hold the middle button to pin the foe under the cursor.`),
+        row(g('lock'), `Target lock (hold): face the enemy you hit last (else the nearest one in front, up to ${LOCK.range} m), move freely, every attack goes to it. Flick the right stick (keyboard only: an arrow key) to switch target. Breaks beyond ${LOCK.keep} m. With a mouse: hold the middle button or F to pin the foe under the cursor.`),
         row(g('interact'), 'Talk to the townsfolk, use the altars and the fountain.'),
-        row(g('map'), 'Full-screen map of the depth; the game keeps running.'),
+        row(g('map'), 'Full-screen map of the depth; the game keeps running. A fight hides it and it comes back once the fight is over; press again to see it during the fight.'),
         row(g('portal'), `Town portal: stand still for ${TOWN.portalChannel} s. Not while an alerted enemy is within ${TOWN.portalAlertRange} m; a hit cancels it.`),
+        row('Swift stride', `As long as the town portal would open and no foe is in sight, you walk ${pct(STRIDE.boost)} faster, with a faint trail behind you, in town too. Danger, an attack or the threshold of a new room brings your normal pace back at once. Push the stick only a little to walk slowly.`),
+        row('Speed limit', `Nobody walks faster than ${STRIDE.cap} m/s, whatever adds up. A hero without bonuses walks ${r1(PLAYER.speed * SCALING.move)} m/s, ${r1(PLAYER.speed * SCALING.move * (1 + STRIDE.boost))} in swift stride. The limit is reached in swift stride with ${pct(STRIDE.cap / (PLAYER.speed * SCALING.move * (1 + STRIDE.boost)) - 1)} move speed from topazes, or ${pct(STRIDE.cap / (PLAYER.speed * SCALING.move * (1 + STRIDE.boost) * 1.2) - 1)} under the omen Quicksilver.${p?.stats ? ` <b>You:</b> ${r1(Math.min(STRIDE.cap, p.stats.speed))} m/s, ${r1(Math.min(STRIDE.cap, p.stats.speed * (1 + STRIDE.boost)))} in swift stride${p.stats.speed * (1 + STRIDE.boost) > STRIDE.cap ? ' (at the limit)' : ''}.` : ''}`),
         row(g('inv'), 'Inventory: gear, gems, jewelry, sockets.'),
         row(g('pause'), 'Pause menu, settings and this Compendium.'),
       ])}
-      <p><b>The hero ring</b> around your hero: <b style="color:var(--hp)">life</b> on the right and <b style="color:var(--mp)">mana</b> on the left (both fill from the bottom up), <b style="color:#ffd860">experience</b> below and the <b>bag</b> above (${PLAYER.bagSize} places for gear; gems go to the pouch, which has no limit). Loot close to you glides to you on its own, unless the bag is full. The bag arc turns <b style="color:#ffd24a">yellow</b> at ${RING.bagWarn} items and <b style="color:#ff3b30">red</b> when the bag is full; below ${pct(RING.lowHp)} life the life arc pulses red. Short buffs (Riposte, Momentum, Fury) show as bars under the ring that shrink as they run out. Exact numbers stay in the top-left corner.</p>
+      <p><b>The hero ring</b> around your hero: <b style="color:var(--hp)">life</b> on the right and <b style="color:var(--mp)">mana</b> on the left (both fill from the bottom up), <b style="color:#ffd860">experience</b> below and the <b>bag</b> above (${PLAYER.bagSize} places for gear; gems go to the pouch, which has no limit). Loot close to you glides to you on its own, unless the bag is full. The bag arc turns <b style="color:#ffd24a">yellow</b> at ${RING.bagWarn} items and <b style="color:#ff3b30">red</b> when the bag is full; below ${pct(RING.lowHp)} life the life arc pulses red, below ${pct(RING.edgeHp)} the edges of the screen pulse red too. Short buffs (Riposte, Momentum, Fury) show as bars under the ring that shrink as they run out. Exact numbers stay in the top-left corner.</p>
       <p class="cx-note">Without the lock, attacks go where the right stick points, else a light aim assist picks the nearest enemy in the direction you move. On the pad, RT (PlayStation: R2) fires the same skill as X (□). A PlayStation pad (DualSense, DualShock) is recognised by itself and shows its own symbols: ✕ ○ □ △, L1 / R1, L2.</p>
       <p><b>Keyboard and mouse</b> follow Diablo. Three presets, switched in the pause menu (Controls) or with F9:</p>
       ${table([
-        row('WASD + mouse', 'WASD moves, the hero aims at the cursor. Left click: primary attack, right click: the X skill, 1: the Y skill, Q: heal, Space: dodge (toward the cursor when you stand), T: town portal.'),
+        row('WASD + mouse', 'WASD moves, the hero aims at the cursor. Left click: primary attack, right click: the X skill (the Hunter’s Multishot repeats while you hold it), 1: the Y skill, Q: heal, Space: dodge (toward the cursor when you stand), T: town portal, F (or the middle button): target lock. J / K / L work too and aim by themselves, handy on a trackpad.'),
         row('Click to move', 'Like Diablo: left click on the floor walks there, hold to follow the cursor; left click on a foe attacks it (the Blade walks into reach first); Shift + left click attacks in place; a click on a townsperson walks over and talks. WASD moves too.'),
         row('Keyboard only', 'No mouse: WASD moves, the arrow keys aim, J / K / L are the three skills, F holds the target lock.'),
       ])}
@@ -111,10 +116,10 @@ const CHAPTERS = [
       <ul><li>Your companion fetches <b>gems</b>: a gem on the floor within ${COMPANION.fetchRange} m of you is picked up and goes straight into your pouch, as if you had walked over it. Gear stays where it fell, so the bag never fills behind your back.</li>
       <li>Gems you drop yourself are left alone. A gem it can't reach (behind a wall, across lava) is left too; the owl flies, so it reaches more.</li>
       <li>It never fights, and nothing attacks it. When foes are within ${COMPANION.shy.range} m of you it keeps behind you, away from them, and turns see-through, so you never take it for a foe. It fetches again once the fight is over.</li>
-      <li>It has a nose for secrets: in a room with a crumbling wall it runs to the wall and gives tongue (the wolf barks, the puma chirps, the owl hoots). Break the wall to find the hidden chamber.</li>
+      <li>It has a nose for secrets: in a room with a crumbling wall it runs to the wall and gives tongue (the wolf barks, the puma chirps, the owl hoots). Walk up to the wall and it caves in, opening the hidden chamber.</li>
       <li>If it falls far behind, it finds its way back to your side.</li>
       <li>Stand still for a moment and it settles beside you.</li>
-      <li><b>Errand:</b> in the inventory, ${g('givePet')} sends your companion to town with everything in your bag that is not an upgrade, not locked and not a gem. The inventory closes (unless upgrades are still waiting) and it is gone for ${COMPANION.errand.time} s. It only carries: the items wait for you at the Altar of Sacrifice in town (marked 🐾), where you can offer them or take them back. You still have to go to town for that.</li></ul>`;
+      <li><b>Errand:</b> in the inventory, ${g('givePet')} sends your companion to town with everything in your bag that is not an upgrade, not locked and not a gem (gear that still holds a gem stays too). It is <b>sacrificed</b> there for the same dust you would get by hand, and the dust is yours at once: the ✦ on the screen tells you when a trip to town pays off. The inventory closes (unless upgrades are still waiting) and it is gone for ${COMPANION.errand.time} s. What it takes is gone for good, so lock what you want to keep. Spending the dust (fusing, refining, gambling) still takes you to town.</li></ul>`;
   } },
 
   { id: 'levels', title: 'Levels & thoroughness', html() {
@@ -126,7 +131,8 @@ const CHAPTERS = [
       <h4>Thoroughness</h4>
       <p>Level ${MAX_CHAR_LEVEL} only opens while <b>every named elite of the run</b> has been slain (the elite counter on the HUD); until then XP stops just short of it.
       A thorough hero faces a stronger Archon (+${pct(THOROUGH.bossHp - 1)} life, +${pct(THOROUGH.bossDmg - 1)} damage), who leaves an extra relic as good as depth ${THOROUGH.relicDepth} of the next difficulty tier.</p>
-      ${p ? `<p class="cx-now">This run: elites slain ${G.run?.elites || 0} of ${G.run?.eliteTotal || 0} so far.</p>` : ''}`;
+      ${uniqueDepths().length ? '<p>Some of what the Archon knows it tells only to a hero who left <b>no named elite and no old one</b> standing on the way down (see The dungeon).</p>' : ''}
+      ${p ? `<p class="cx-now">This run: elites slain ${G.run?.elites || 0} of ${G.run?.eliteTotal || 0}${oldOnes().met ? `, old ones ${oldOnes().slain} of ${oldOnes().met}` : ''} so far.</p>` : ''}`;
   } },
 
   { id: 'resonance', title: 'Resonance', html() {
@@ -154,9 +160,9 @@ const CHAPTERS = [
         row('Off-path loot', 'Items of other paths still drop; sacrifice them at the altar for dust.'),
       ])}
       <p>The inventory filter greys out what you cannot use. Only the best gear upgrade per slot type is marked; every gem counts as an upgrade until all your sockets hold stronger gems. Gem effects your path never uses don't count (see Gems).</p>
-      <p><b>Gem pouch:</b> gems don't take bag places. The Gems tab is a fixed grid with no limit and two pages, flipped with ${g('pageL')}${g('pageR')}: <b>Gems</b> (a row per colour) and <b>Legendary</b> (a pyramid of all ten pairings, owned or not; the strip below it shows the tiers of the pair you pick). Gems show tiers I–VI, legendaries III–VI; tiers this difficulty can't give you yet are greyed. A golden frame marks three or more that Mother Wenna can fuse right now.</p>
+      <p><b>Gem pouch:</b> gems don't take bag places. The Gems tab is a fixed grid with no limit and two pages, flipped with ${g('pageL')}${g('pageR')}: <b>Gems</b> (a row per colour) and <b>Legendary</b> (a pyramid of all ten pairings, owned or not; the strip beside it shows the tiers of the pair you pick; ${g('confirm')} on a pair sockets its gem at once, or enters the strip when you own several tiers). Gems show tiers I–VI, legendaries III–VI; tiers this difficulty can't give you yet are greyed. A golden frame marks three or more that Mother Wenna can fuse right now.</p>
       <p><b>Locking:</b> ${g('lockItem')} locks or unlocks a bag item (🔒). Locked items are never sacrificed, not even by "mark everything", and can't be dropped; locked gems can still be socketed, fused and refined. In the gem pouch a lock belongs to the cell: lock an empty cell and every such gem you find arrives locked; lock a colour's name to lock that colour at every tier.</p>
-      <p><b>Throwaway (🗑):</b> as soon as you lock anything on the Gems page, every unlocked normal gem becomes throwaway. Throwaway gems never count as upgrades, and the Altar of Sacrifice marks them for you: whatever you offer, they go along (unmark one there to keep it this time). No lock on the Gems page, no throwaway. Legendary gems are never throwaway, whatever you lock.</p>`;
+      <p><b>Throwaway (🗑):</b> as soon as you lock anything on the Gems page, every unlocked normal gem becomes throwaway. Throwaway gems never count as upgrades, and the Altar of Sacrifice marks them for you: whatever you offer, they go along (unmark one there to keep it this time). No lock on the Gems page, no throwaway: then "mark everything" takes gear only, and a gem goes only if you mark it yourself. Legendary gems are never throwaway, whatever you lock.</p>`;
   } },
 
   { id: 'gems', title: 'Gems', html() {
@@ -173,11 +179,11 @@ const CHAPTERS = [
       <p><b style="color:${GEMS.emerald.css}">Emerald</b> life steal works like leech: a hit steals its share of the damage, but most of it does not heal at once. It flows into your life at up to ${pct(PLAYER.leech.rate)} of your max life per second; the health bar and the life arc show in light red where your life is heading. Small foes give ${pct(PLAYER.leech.instant)} of it right away. Elites, named foes, guardians and Uber Elites give only ${pct(PLAYER.leech.elite)} of the usual amount, the Archon ${pct(PLAYER.leech.boss)}. At most ${pct(PLAYER.leech.pool)} of your max life can be waiting, and once your life is full, whatever was still waiting is gone: life steal keeps you going through a fight, but a big hit still hurts.</p>
       <h4>Seraphic and legendary gems</h4>
       <p><b>Seraphic</b> (IV) gems come from Corvin Saltgrave's gamble once you reach heaven. On Nightmare and Judgement they also drop deep in the dungeon and <b>awaken</b>: they count as ${DIFFICULTIES.slice(1).map((d) => `tier ${4 + d.awaken} on ${d.name}`).join(', ')}.</p>
-      <p><b>Legendary</b> gems (from Corvin's gamble, and now and then from a slain named elite: ${pct(ELITES.legendary)}, Uber Elites ${pct(ELITES.uber.legendary)}) hold two colours, each at ${pct(LEGENDARY.split)} of a normal gem of that tier: stronger than one gem, weaker than two. They come at a tier set by your depth and grow by <b>refining</b> them for dust with Mother Wenna, up to Seraphic (see Town). They give ${LEGENDARY.dust}x dust when sacrificed.</p>
+      <p><b>Legendary</b> gems (from Corvin's gamble, and now and then from a slain named elite: ${pct(eliteLegendaryChance({}))}, Uber Elites ${pct(eliteLegendaryChance({ uber: true }))}) hold two colours, each at ${pct(LEGENDARY.split)} of a normal gem of that tier: stronger than one gem, weaker than two.${uniqueDrawOn() ? ` Most of them lie with the old ones, the optional bosses of depths ${UNIQUE_DEPTHS.join(', ')}: on every difficulty one or two of the four carry one, and the others drop a normal gem of the best tier. Fell all four, and the last has a ${pct(UNIQUE.legendary.last)} chance of one more, or ${pct(UNIQUE.legendary.lastLean)} if luck has been lean and you have found no more than ${UNIQUE.legendary.lean} on that difficulty (Corvin's don't count).` : ''} They come at a tier set by your depth and grow by <b>refining</b> them for dust with Mother Wenna, up to Seraphic (see Town). They give ${LEGENDARY.dust}x dust when sacrificed.</p>
       <h4>Stacks and fusion</h4>
       <p>Identical gems (same colour or colours, same tier) <b>stack</b> in one bag place; the count shows on the gem. Socketing takes one, sacrificing gives dust for the whole stack. <b>Mother Wenna</b> (Fuse tab) lets ${TOWN.fuseCount} identical gems <b>fuse</b> into one of the next tier for a fixed price: ${TOWN.fuse.slice(1).map((c, i) => `${GEM_NUMERALS[i]}→${GEM_NUMERALS[i + 1]} ${c} dust`).join(', ')}. Fusion is certain, so the step into the top tier costs more than the Grand offering's gamble; on Normal it reaches no higher than Corvin's gifts (one tier above the best gem of your deepest depth); on ${DIFFICULTIES.filter((d) => d.fuseTo).map((d) => `${d.name} up to ${GEM_TIERS[d.fuseTo - 1]}`).join(', on ')} at any depth. Legendary gems fuse too and keep both colours.</p>
       <h4>What your path can use</h4>
-      <p>Some effects do nothing for a path: the Blade and the Hunter have no use for <b style="color:${GEMS.sapphire.css}">Sapphire</b> (mana), and the Mystic's wand bolts ignore weapon damage (<b style="color:${GEMS.ruby.css}">Ruby</b> in the wand). Such gems still work, but they never count as upgrades, a socket holding one counts as empty, and the comparison greys those stats out.</p>
+      <p>One effect does nothing for a path: the Mystic's wand bolts ignore weapon damage (<b style="color:${GEMS.ruby.css}">Ruby</b> in the wand). Every other gem works for every path: <b style="color:${GEMS.sapphire.css}">Sapphire</b> pays for the skills and the heal of the Blade and the Hunter too. A gem without use never counts as an upgrade, a socket holding it counts as empty, and the comparison greys the stat out.</p>
       <h4>Comparing gems</h4>
       <p>Select a gem in the bag to see, for every socket you have, exactly what would change if it went there: gains in green, losses in red (a legendary gem lists both colours; a gem it would replace counts as lost). Sockets with the same outcome share a row, and the socket with the biggest gain in usable gem power is starred. While choosing a socket, the panel lists the changes for that socket line by line, plus the gem power before and after.</p>`;
   } },
@@ -198,8 +204,9 @@ const CHAPTERS = [
   { id: 'omens', title: 'Omens', html() {
     const now = G.mods || [];
     const kindName = { curse: 'Curse', mixed: 'Mixed', boon: 'Blessing' };
-    const rows = Object.entries(MODIFIERS).map(([k, m]) => `<tr class="${now.includes(k) && run() ? 'cx-on' : ''}"><th>${m.icon} ${esc(m.name)}${now.includes(k) && run() ? youTag(true, 'now') : ''}</th><td><i>${kindName[m.kind]}</i>${m.minL > 1 ? ` · from depth ${m.minL}` : ''}<br>${esc(m.desc)}</td></tr>`);
-    return `<p>Every depth rolls its omens: one curse on depth 1, one or two on depths 2-4, two from depth 5 on, often with a blessing on top. They are shown when you arrive. No omens in town or on the Archon's depth.</p>
+    const rows = Object.entries(MODIFIERS).map(([k, m]) => `<tr class="${now.includes(k) && run() ? 'cx-on' : ''}"><th>${m.icon} ${esc(m.name)}${now.includes(k) && run() ? youTag(true, 'now') : ''}</th><td><i>${kindName[m.kind]}</i>${m.biome ? ` · only in ${m.biome}` : m.minL > 1 ? ` · from depth ${m.minL}` : ''}<br>${esc(m.desc)}</td></tr>`);
+    return `<p>Every depth rolls its omens: one curse on depth 1, one or two on depths 2-4, two from depth 5 on, often with a blessing on top. They are shown when you arrive. No omens in town. On the Archon's depth they all end the moment his fight begins.</p>
+      <p>The forest, the cellars and hell are always dark: your own light shows the way. Heaven shines, until Lights Out takes that light too.</p>
       ${table(rows)}`;
   } },
 
@@ -213,17 +220,18 @@ const CHAPTERS = [
     const B = BRANCHES;
     return `<p>${MAX_LEVEL} depths: ${BIOMES.forest.title} (1-2), ${BIOMES.cellar.title} (3-4), ${BIOMES.hell.title} (5-6), ${BIOMES.heaven.title} (7-8, the Archon waits at the bottom). The second depth of every biome is a transition into the next: the Root Hollows beneath the forest break into the old masonry of the cellars, depth 4 already smoulders with hellfire, depth 6 glows with heaven's light. There, some foes already come from the biome ahead.</p>
       ${table([
-        row('Uber Elites', `Every depth has two Uber Elites in gold, almost mini-bosses: named elites with ${ELITES.uber.extraAffixes} affix more than the other elites of the depth, ${ELITES.uber.hpMul}x their life, ${ELITES.uber.dmgMul}x their damage and ${ELITES.uber.bonusItems} extra item on top of the elite loot, and a ${pct(ELITES.uber.legendary)} chance of a legendary gem (named elites ${pct(ELITES.legendary)}). One carries the key to the sealed gate: slay it, take the key, open the gate. The other wears a crown and guards the stairs hall with the crowned guardians: the way on opens only once it falls. Both have to fall anyway, so they stay out of the elite counter and the thoroughness gate.`),
+        row('Uber Elites', `Every depth has two Uber Elites in gold, almost mini-bosses: named elites with ${ELITES.uber.extraAffixes} affix more than the other elites of the depth, ${ELITES.uber.hpMul}x their life, ${ELITES.uber.dmgMul}x their damage and ${ELITES.uber.bonusItems} extra item on top of the elite loot, and a ${pct(eliteLegendaryChance({ uber: true }))} chance of a legendary gem (named elites ${pct(eliteLegendaryChance({}))}). One carries the key to the sealed gate: slay it, take the key, open the gate. Until then nothing passes the bars, neither your shots, spells and traps nor a foe's blows. The other wears a crown and guards the stairs hall with the crowned guardians: the way on opens only once it falls. Both have to fall anyway, so they stay out of the elite counter and the thoroughness gate.`),
         row('Exit room', 'The stairs down only work once the crowned guardians of the exit room are dead. Until then an iron grate lies over the stairwell.'),
         row('Stairs up', 'From depth 2 on, the stairs you came down by stand in the start room. Walk up them to return to the depth above: it is as you left it, and you arrive at its stairs down.'),
         row('Forgotten depths', 'Go two depths further down and a depth is forgotten: walk back up and it has been rebuilt, with fresh foes and the usual amount of loot, but none of its best (no items above the depth\'s own level, no top rolls, no top-tier gems).'),
-        ...(uniqueDepths().length ? [row('The old ones', `On depth ${uniqueDepths().join(', ')} something old waits in a large side chamber half way down: one of three bosses per depth, drawn anew on every difficulty and never the same one twice. They are optional and stronger than any Uber Elite. Each has a weakness; the line under its life bar tells you what to do. Leave its chamber and it gives up, but slowly heals; leave the depth and it is back at full strength. It pays with items rolled one depth deeper and a chance of a legendary gem.`)] : []),
+        ...(uniqueDepths().length ? [row('The old ones', `On depth ${uniqueDepths().join(', ')} something old waits in a large side chamber half way down: one of three bosses per depth, drawn anew on every difficulty and never the same one twice. They are optional and stronger than any Uber Elite, but the Archon remembers which of them still breathe. Each has a weakness; the line under its life bar tells you what to do. Leave its chamber and it gives up, but slowly heals; leave the depth and it is back at full strength. It pays with items rolled one depth deeper and a chance of a legendary gem.`)] : []),
         row('Side chambers', 'Optional rooms off the main path, each guarded by a named elite.'),
-        row('Secret rooms', `Hidden behind cracked, crumbling walls. A wall breaks after ${B.crackHp} hits: a sword or arrow hit counts 1, a combo finisher or Cleave 2, a Mythic Burst ${B.crackHp}. Each secret room holds ${B.secretDust[0]}-${B.secretDust[1]} magic dust.`),
+        row('Secret rooms', `Hidden behind cracked, crumbling walls. Pass within ${B.crackNear} m of one and it caves in by itself. From further away it breaks after ${B.crackHp} hits: a sword or arrow hit counts 1, a combo finisher or Cleave 2, a Mythic Burst ${B.crackHp}. Each secret room holds ${B.secretDust[0]}-${B.secretDust[1]} magic dust.`),
         row('Chests', 'Every cleared hall (except the exit) leaves a chest.'),
+        row('Mimics', `From depth ${MIMIC.minLevel} on, about one chest in ${Math.round(1 / MIMIC.chance)} is a monster. Watch it for a moment: now and then the lid of a mimic lifts a crack and something glows inside. Walk up to it and it wakes with a bite. Shoot or strike it first and it is the one caught out, stunned for ${MIMIC.caught} s. It is about as strong as a named elite, bites, leaps, spits cursed coins and drags you in with its tongue (roll to tear free; a tongue that misses leaves it open). It drops what the chest would have held and stays out of the elite counter.`),
         row('Omen fountains', `${SHRINES.boosts[0]}-${SHRINES.boosts[1]} per depth, a slim pillar with an orb glowing in the colour of its omen. Walk into one and its positive omen holds for you for ${SHRINES.omen.t} s: ${Object.keys(SHRINES.omen.pool).map((k) => MODIFIERS[k].name).join(', ')} (see Omens). Each fountain of a depth gives a different one, never one the depth already has, and works once: save it for a hard fight. Its omen shows at the top with a bar that shrinks and blinks in its last ${SHRINES.omen.blink} s. It rests while you are in town.`),
         row('Healing springs', `${SHRINES.springs[0]}-${SHRINES.springs[1]} per depth, a small basin of glowing water. Walk into one while hurt and it restores your life and mana, once. At full strength it keeps its water for later. Fountains and springs stand far apart and show on both maps (diamonds) until they are spent.`),
-        row('Lava', `Many halls of hell hold lava: pools, rivers, and lava pouring over a wall. Nobody can walk through it, but shots fly over it. Knock a foe into it (at ${LAVA.hurlSpeed} m/s or more: Shield Charge and its slam, Cleave, Nova, a Mythic Burst) and it burns at once. Its loot stays on the bank. The Archon never burns.`),
+        row('Lava', `Many halls of hell hold lava: pools, rivers, and lava pouring over a wall. Nobody can walk through it, but shots fly over it, and you can dodge roll across it when the roll ends on solid ground. Knock a foe into it (at ${LAVA.hurlSpeed} m/s or more: Shield Charge and its slam, Cleave, Nova, a Mythic Burst) and it burns at once. Its loot stays on the bank. The Archon never burns.`),
         row('Threat', `Foes fight as if the depth were ${THREAT_SHIFT} deeper than it looks (depth 1 a little less, to ease a fresh hero in): more life and damage, tougher mixes, packs that hunt you. Loot, gems and XP follow the real depth.`),
       ])}
       <h4>Foes per biome</h4>
@@ -242,7 +250,7 @@ const CHAPTERS = [
   } },
 
   { id: 'town', title: 'Town', html() {
-    const st = TOWN.stakes.map((s) => row(s.name, `${s.cost} dust · best tier ${pct(s.topChance)}${s.capChance ? ` · one tier higher ${pct(s.capChance)}` : ''} · legendary ${pct(s.legendary)}`));
+    const st = TOWN.stakes.map((s) => row(s.name, `${s.cost} dust${s.costPerfect ? ` (${s.costPerfect} once ${GEM_TIERS[2]} gems drop)` : ''} · best tier ${pct(s.topChance)}${s.capChance ? ` · one tier higher ${pct(s.capChance)}` : ''} · legendary ${pct(s.legendary)}`));
     return `<p>Open a town portal with ${g('portal')} (stand still ${TOWN.portalChannel} s, not while hunted). You return to the same spot; the depth stays as you left it.</p>
       ${table([
         row('Fountain of Renewal', 'Refills life and mana, once per depth.'),
@@ -260,7 +268,7 @@ const CHAPTERS = [
     const un = unlockedTier();
     return `<p>Slaying the Archon unlocks the next tier; you can ascend with the same hero from the victory screen. Pick the tier on the hero screen.</p>
       ${table(DIFFICULTIES.map((d, i) => row(`<span style="color:${d.css}">${d.name}</span>${i > un ? ' <small>(locked)</small>' : ''}${run() && RUN.tier === i ? youTag(true, 'now') : ''}`,
-        `${esc(d.blurb)}<br><small>Foes ${d.hp}x life, ${d.dmg}x damage, ${d.speed}x speed, ${d.count}x numbers · Archon ${d.bossHp}x life${d.il ? ` · items +${Math.round(d.il * MAX_LEVEL)} levels` : ''}${d.seraphic ? ` · Seraphic drops ${pct(d.seraphic)}` : ''}</small>`)))}
+        `${esc(d.blurb)}<br><small>Foes ${d.hp}x life, ${d.dmg}x damage, ${d.speed}x speed, ${d.count}x numbers · Archon ${+(d.bossHp * archonNormal(i, 'hp') / archonNormal(0, 'hp')).toFixed(1)}x life${d.il ? ` · items +${Math.round(d.il * MAX_LEVEL)} levels` : ''}${d.seraphic ? ` · Seraphic drops ${pct(d.seraphic)}` : ''}</small>`)))}
       <p>A thorough win on ${DIFFICULTIES[DIFFICULTIES.length - 1].name} ends in the Apotheosis.</p>`;
   } },
 ];

@@ -13,6 +13,7 @@ import { toast, dmgNum } from './ui.js';
 import { startGlide, GLIDE } from './glide.js';
 import { trialSummon } from './trialmul.js';
 import { In, stickToWorld } from './input.js';
+import { uniqueDrawOn } from './uniques.js';
 import { spawnEnemy, spawnPickup, spawnProj, damagePlayer, randomRoomSpot, isThorough, gainXp, alertEnemy } from './entities.js';
 
 // ---------------------------------------------------------------- tuning
@@ -26,6 +27,9 @@ export const ELITES = {
   // tier on average, besides Corvin's gamble. Same tier rule as the gamble (legendaryTierFor). None on a depth that
   // was reset (LOOT_CAP) and none in Lab fights (keeps their seeded numbers).
   legendary: 0.02,
+  // The same chances once the Unique bosses are in the run (Chris, 2026-12-22, ADR 0090): they carry most legendaries
+  // then, the elites only now and then. Total stays at ~2.4 per difficulty. See eliteLegendaryChance.
+  legendaryWithBosses: { named: 0.005, uber: 0.02 },
   // a named elite caster's salvo on every cast: shots bolts, spread apart, each with dmg x its hit (1 shot = off)
   salvo: { shots: 1, spread: 0.22, dmg: 0.6 },
   // The opener (Chris, 2026-12-20, ADR 0073): a named elite acts the moment it notices the hero, before the hero can
@@ -350,7 +354,8 @@ export function dropPlate(e) {
 }
 
 // Does this named elite drop a legendary gem (ADR 0065)? Uber Elites use their own, higher chance.
-export const eliteLegendaryChance = (e) => (e.uber ? ELITES.uber.legendary : ELITES.legendary);
+// With the Unique bosses in the run (released, or drawn in dev mode) both fall (ADR 0090).
+export const eliteLegendaryChance = (e) => (uniqueDrawOn() ? ELITES.legendaryWithBosses[e.uber ? 'uber' : 'named'] : e.uber ? ELITES.uber.legendary : ELITES.legendary);
 function rollEliteLegendary(e) {
   if (G.lab || LOOT_CAP.il) return false;
   return Math.random() < eliteLegendaryChance(e);

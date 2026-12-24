@@ -11,8 +11,9 @@ import { toast } from './ui.js';
 import { cheated } from './achievements.js';
 import { addToolSection, arrows, editTune, tuneOf } from './runtools.js';
 import { refRows, refTick } from './refset.js';
-import { UNIQUE, UNIQUES, UNIQUE_IDS, UNIQUE_DEPTHS, uniquesFor, uniqueLabel, uniqueDrawOn, uniqueDrawMode, uniqueDepths, setUniqueDraw, makeUnique, removeUnique, livingUnique, lairOf } from './uniques.js';
+import { UNIQUE, UNIQUES, UNIQUE_IDS, UNIQUE_DEPTHS, uniquesFor, uniqueLabel, uniqueDrawOn, uniqueDrawMode, uniqueDepths, setUniqueDraw, makeUnique, removeUnique, livingUnique, lairOf, lastPays, legendariesFound } from './uniques.js';
 
+let shown = false; // the hidden legendary draw is on show
 let here = null; // the boss the "put here" row shows
 // this depth's three first, then the others by how far their depth is
 export const uniqueOrder = (L) => [...UNIQUE_IDS].sort((a, b) => Math.abs(UNIQUES[a].depth - L) - Math.abs(UNIQUES[b].depth - L) || UNIQUE_IDS.indexOf(a) - UNIQUE_IDS.indexOf(b));
@@ -57,6 +58,8 @@ function rows() {
   out.push({ label: () => `One drawn boss: ${arrows(`<b>${say[mode]}</b>`)} <small>from the next depth on; never the same one twice over the three difficulties</small>`, run: () => flip(1), step: flip });
   const seen = G.run.uniques?.seen;
   if (uniqueDepths().length && seen && Object.keys(seen).length) out.push({ label: () => `<small>Drawn so far: ${UNIQUE_DEPTHS.filter((d) => seen[d]?.[RUN.tier]).map((d) => `D${d} ${uniqueLabel(seen[d][RUN.tier])}`).join(', ') || 'none yet'}; still to come here: ${uniquesFor(L).filter((id) => !(seen[L] || []).includes(id)).map(uniqueLabel).join(', ') || 'none'}</small>` });
+  const loot = G.run.uniques?.loot?.[RUN.tier];
+  if (loot) out.push({ label: () => `Legendary gems of ${RUN.diff.name}: <b>${shown ? `with the boss of depth ${loot.on.join(' and ')}${lastPays(loot, legendariesFound()) ? ', one more from the last of the four' : ', no extra one'} as things stand (${legendariesFound()} found)` : 'hidden'}</b>`, title: 'Which bosses carry one; confirm shows or hides it', run: () => { shown = !shown; } });
   return out;
 }
 export function initUniqueTools() { addToolSection({ id: 'uniques', title: 'Unique boss', rows, tick: refTick }); }

@@ -1,6 +1,7 @@
 # 0065: Named elites and Uber Elites can drop legendary gems
 
-- Status: accepted (2026-12-20, Chris decided the numbers)
+- Status: accepted (2026-12-20, Chris decided the numbers); lower chances once the Unique bosses are in the run, see
+  [ADR 0090](0090-legendaries-from-unique-bosses.md)
 
 ## Context
 

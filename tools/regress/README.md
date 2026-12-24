@@ -25,6 +25,8 @@ node tools/regress/checkpoints.mjs   # depth checkpoints: death rises at the dep
 node tools/regress/runtools.mjs [shot_dir] [part]  # playtest tools (F7 in a dev run): live foe values and omens, restart / earlier depths, build saved (ADR 0087)
 node tools/regress/uniques.mjs [shot_dir] [part]  # the twelve Unique bosses: draw, lair, F7, reload, Lab picker, all fights end, held gems in the inventory (ADR 0088)
 node tools/regress/boss-test.mjs [shot_dir]  # Depth Trials' boss test: kept heroes, all six fights of depths 6 and 8, reload, saved run untouched (~7 min, ADR 0088)
+node tools/regress/uniques.mjs [shot_dir] [part]  # the twelve Unique bosses: draw, lair, F7, reload, Lab picker, all fights end (ADR 0088)
+node tools/regress/boss-legendary.mjs [draw|pay]  # Unique bosses' legendaries: 1-2 of 4, kept over reload and death, extra one from the fourth (ADR 0090)
 node tools/regress/loot-labels.mjs  # ground labels with icons, faceted SVG gems, three beam grades (ADR 0081)
 node tools/regress/new-loot.mjs  # "+N since you last looked", Gems n/legendary count, legendary sweep (ADR 0068)
 node tools/regress/pouch-lift.mjs  # gem pouch at every interface size: page badges and hints inside the panel (ADR 0068, 0080)
