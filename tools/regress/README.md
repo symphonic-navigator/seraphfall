@@ -61,6 +61,9 @@ node tools/regress/archon-omens.mjs [shot_dir]  # depth 8 rolls omens, all of th
 node tools/regress/shrines.mjs  # omen fountains + healing springs: counts, spread, biome looks, omen chip and blink, springs, depth record (ADR 0085)
 node tools/regress/trap-exposed.mjs  # how long the snare trap exposes elites, Ubers and Uniques; two traps in a row (ADR 0045)
 node tools/regress/lava-roll.mjs  # dodge rolls cross lava when they end on floor; walls and the closed gate still stop them (ADR 0110)
+node tools/regress/blackbox.mjs [root]  # exceptions keep the picture going, a hang is named at the next start, NaN can't hang the path search (ADR 0100)
+node tools/regress/stall.mjs [root]  # a stall that ends by itself is noted with what stood still; a hidden tab is not (ADR 0100)
+node tools/regress/graphics.mjs [root] [loss|memory]  # a lost graphics context pauses, recovers or reloads once; foes and depths free their GPU memory (ADR 0112)
 ```
 
 Playwright comes from `tools/lab` (`pnpm install` there) or a global install (`NODE_PATH=$(npm root -g)`).
