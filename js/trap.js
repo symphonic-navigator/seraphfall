@@ -72,7 +72,7 @@ export function placeTrap() {
   }
   return true;
 }
-function removeTrap(t) { t.gone = true; t.group?.remove(t.mesh.g); if (t.sprung) t.sprung.exposedT = 0; }
+function removeTrap(t) { t.gone = true; t.group?.remove(t.mesh.g); if (t.sprung?.exposedBy === t) { t.sprung.exposedT = 0; t.sprung.exposedBy = null; } }
 
 export function updateTraps(dt) {
   const p = G.player;
@@ -87,7 +87,7 @@ export function updateTraps(dt) {
     if (t.sprung) {
       // jaws closed; the trap lingers while it holds its prey, then crumbles
       const e = t.sprung;
-      if (e.exposedT > 0) {
+      if (e.exposedT > 0 && e.exposedBy === t) { // only the trap that bit last runs the window down
         e.exposedT -= dt;
         // the exposed elite: a pulsing green-gold halo in the jaws, so the bonus window is visible
         glow.material.color.setHex(0x9dffb0);
@@ -118,7 +118,7 @@ function spring(t, e) {
   const broke = threatening(e);
   const hold = tough(e) ? (broke ? TRAP.breakHold : TRAP.eliteHold) : TRAP.hold;
   t.sprung = e; e.snareT = hold; e.snareMax = hold; e.active = true;
-  if (tough(e)) e.exposedT = hold;
+  if (tough(e)) { e.exposedT = hold; e.exposedBy = t; }
   e.kbx = 0; e.kbz = 0;
   for (const [i, jaw] of t.mesh.jaws.entries()) jaw.rotation.x = (i ? -1 : 1) * 1.25;
   t.mesh.glow.material.opacity = 0;
