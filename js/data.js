@@ -458,12 +458,11 @@ export const gemParts = (gm) => (gm.gem2
 export const gemScore = (gm) => (gm ? gemParts(gm).reduce((s, [, t]) => s + t, 0) : 0);
 // effect text of a gem in a slot kind: 'w' weapon, 'a' armor, 'b' spellbook, 's' shield
 export const gemEffect = (gm, k) => gemParts(gm).map(([c, t]) => GEMS[c][k](t)).join(', ');
-// Gem effects a path never uses (Chris, 2026-12-19): Blade and Hunter don't need mana and cast no spells, the
-// Mystic's wand bolts ignore weapon damage. Keyed by socket kind: 'w' weapon (and quiver), 'a' armor, 's' shield,
+// Gem effects a path never uses: the Mystic's wand bolts ignore weapon damage. Sapphire was listed for the Blade and
+// the Hunter until ADR 0094: their skills and their heal cost mana, so mana on hit and max mana count for every path.
+// Keyed by socket kind: 'w' weapon (and quiver), 'a' armor, 's' shield,
 // 'b' spellbook. Such a gem still works in the socket, it just doesn't count as an upgrade.
 export const DEAD_GEMS = {
-  sword: { w: ['sapphire'], a: ['sapphire'], s: ['sapphire'] },
-  bow: { w: ['sapphire'], a: ['sapphire'] },
   magic: { w: ['ruby'] },
 };
 export const gemUseful = (path, colour, k) => !DEAD_GEMS[path]?.[k]?.includes(colour);
