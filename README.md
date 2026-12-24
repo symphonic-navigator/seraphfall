@@ -124,7 +124,7 @@ The public site is deployed by `.github/workflows/pages.yml` on every push to `m
 
 **Full-screen map:** press D-pad down (keyboard `N`) and the explored depth lies half transparent over the screen, Diablo-style: drawn in the camera's isometric angle and fixed (the whole level always fits, nothing scrolls; the hero's arrow moves on it). Where open ground leads on into the unexplored, the edge is drawn frayed. It marks the way down and up, waypoint pillars, portals, chests, the key, items, Uber Elites, elites, foes and your companion, with a legend of what is on screen. The game keeps running underneath. Its opacity can be set in the pause menu (*Map opacity*, 25–100 %, default 65 %, remembered in `localStorage` `seraphfall.map`). Tuning lives in `BIGMAP` (`js/bigmap.js`, see `docs/adr/0064`).
 
-**Skill bar hints:** the bar at the bottom also shows **Map** (D-pad down, lit while the map is open) and **Upgrade** (D-pad up, glows gold with a `+N` while item upgrades wait). D-pad up means the same everywhere: in play it puts the upgrades on at once, in the inventory it is *Upgrade all* (there it no longer moves the focus up; the stick and arrow keys still do, and on an empty bag it doesn't close the inventory like LT does). For the Hunter, the **Trap** slot blinks amber while a named elite or Uber Elite is awake within `TRAP.hintRange` (16 m) and the trap is ready, a reminder to snare it (`trapHint` in `js/ui.js`). Regression: `node tools/regress/hud-hints.mjs`.
+**Skill bar hints:** the bar at the bottom also shows **Map** (D-pad down, lit while the map is open) and **Upgrade** (D-pad up, glows gold with a `+N` while item upgrades wait). D-pad up means the same everywhere: in play it puts the upgrades on at once, in the inventory it is *Upgrade all* (there it no longer moves the focus up, except while you choose a socket for a gem; the stick and arrow keys still do, and on an empty bag it doesn't close the inventory like LT does). For the Hunter, the **Trap** slot blinks amber while a named elite or Uber Elite is awake within `TRAP.hintRange` (16 m) and the trap is ready, a reminder to snare it (`trapHint` in `js/ui.js`). Regression: `node tools/regress/hud-hints.mjs`.
 
 The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means along the corridor.
 
@@ -357,6 +357,7 @@ they are balanced. Dev mode reaches them all:
 - **Reference set:** `F7`, section *Unique boss*, *Wear the reference set of depth N* (Normal, Hunter) puts on the gear
   the bosses are tuned against; it stays on over deaths and restarts, and your own gear comes back with the same row. Depth 2
   has a second row, the *good set*: the same pieces with other gems, to compare. One switches straight between the two.
+  While a set is on, nothing can be equipped over it or socketed into it (ADR 0093).
 - **In a run:** `F7`, section *Unique boss*. *Put here now* stands one in front of the hero. *Boss of depth N* builds one
   into the depth on its next restart, in a chamber of its own half way down. *One drawn boss* switches between
   the game as shipped, as after the next release and all four depths: one of three per depth, never one

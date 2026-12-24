@@ -10,7 +10,7 @@ import { In } from './input.js';
 import { gemSvg } from './gemart.js';
 import { sfx } from './audio.js';
 import { toast, glyph } from './ui.js';
-import { petErrand, giveToPet } from './companion.js';
+import { petErrand, giveToPet, offeringValue } from './companion.js';
 import { uiScale } from './view.js';
 import { newUpgrades, markUpgrades, newGems, markGems, gemTotals, noteEverSeen, everTiers } from './seen.js';
 import { resLine, nextRes } from './resonance.js';
@@ -152,8 +152,8 @@ export function compareItem(it) {
       return { gain: Math.max(0, rel(it.power, worth(ref))), ref: ref && ref.school === p.path ? ref : null };
     }
     case 'gem': {
-      // the best socket for it, counting only what the path can use there (gemValue): a mana gem never
-      // upgrades a Hunter, a weapon-damage gem never the Mystic's wand, and a dead gem in a socket counts as empty
+      // the best socket for it, counting only what the path can use there (gemValue): a weapon-damage
+      // gem never upgrades the Mystic's wand, and a dead gem in a socket counts as empty
       let best = none;
       for (const s of sockets()) {
         const k = sockKind(s.k), g = e[s.k].gems[s.i];
@@ -170,10 +170,14 @@ export const upgradeGain = (it) => compareItem(it).gain;
 // In the bag only the single best gear upgrade per slot type counts (two armour upgrades 16 and 17: only 17 is
 // marked). Ties go to the item that came first. Gems are the exception: every gem stays marked as long as some
 // socket is empty or holds a weaker gem, only sockets full of stronger (or equal) gems end it. Only what the
-// path can use counts (gemValue): a Hunter's sapphire is never an upgrade, a sapphire in a Hunter's socket is
-// as good as an empty socket.
+// path can use counts (gemValue): a ruby is never an upgrade for the Mystic's wand, and a wand holding one is as
+// good as an empty socket.
 // Ground labels and pickups still use isUpgrade.
 const upgradeGroup = (it) => (WEAPONS[it.kind] ? WEAPONS[it.kind].slot : it.kind);
+// Several pieces for an empty slot all gain Infinity: then the stronger one is the better one (else Upgrade all put
+// on the first, and a second press the next, regress refset-upgrade)
+const pieceValue = (it) => (isWeapon(it) && !isPassive(it.kind) ? dps(it) : it.power ?? it.armor ?? 0);
+const beats = (it, g, cur) => !cur || g > cur.g || (g === cur.g && pieceValue(it) > pieceValue(cur.it));
 export function bagUpgrades() {
   const best = new Map(), gems = [];
   for (const it of G.player?.bag ?? []) {
@@ -181,11 +185,21 @@ export function bagUpgrades() {
     const g = upgradeGain(it); if (!(g > 0)) continue;
     if (it.kind === 'gem') { gems.push(it); continue; }
     const k = upgradeGroup(it), cur = best.get(k);
-    if (!cur || g > cur.g) best.set(k, { it, g });
+    if (beats(it, g, cur)) best.set(k, { it, g });
   }
   return new Set([...best.values()].map((b) => b.it).concat(gems));
 }
 export const isBagUpgrade = (it) => bagUpgrades().has(it);
+
+// A fixed gear set of the playtest tools (js/refset.js, dev mode) stays whole while it is on: nothing is put on over it,
+// nothing socketed into it. It used to take a find for a moment and then put its own piece back, with the gems left
+// in the find: "Upgrade all" had something to do for ever (Chris, 2026-12-22). Finds keep their ▲, the "+N" is 0.
+const setOn = () => Object.values(G.player?.eq ?? {}).some((it) => it?.ref);
+function setHolds() {
+  if (!setOn()) return false;
+  toast('Your gear set stays as it is. Take it off in F7 to equip or socket', 'warn'); sfx('nomana');
+  return true;
+}
 
 // One short line comparing an item with what you wear, for ground labels and pickup toasts.
 // cls: 'up' (better), 'down' (worse), 'muted' (no comparison)
@@ -411,7 +425,7 @@ export function renderInventory() {
     const fk = /^gem(?:row|pair)?:([^:]+)/.exec(S.focus)?.[1];
     if (fk) {
       S.page = pageOf(fk);
-      // walking across an empty pair leaves the strip on the pair whose gems it shows, so they can be reached on foot (ADR 0091)
+      // walking across an empty pair leaves the strip on the pair whose gems it shows, so they can be reached on foot (ADR 0090)
       if (isLegendaryKind(fk) && (!S.focus.startsWith('gempair:') || pairTiers(fk).length || !pairTiers(pairNow()).length)) S.pair = fk;
     }
     if (S.page === 'legendary') renderPyramid(ups); else renderPouch(ups);
@@ -509,7 +523,7 @@ function renderPouch(ups) {
 // The Legendary page (ADR 0050, Chris' pick "pyramid"): a triangle of colour x colour, one field per pairing
 // (4 + 3 + 2 + 1 = 10) with its count and top tier; beside it (ADR 0089) a strip with the tiers III-VI of the selected pair.
 // Moving onto a field with gems selects that pair (an empty one only by A or a click), A sockets its gem at once when
-// there is only one tier, else enters the strip (ADR 0091); Y on a field locks the whole pair, on a tier cell just that cell.
+// there is only one tier, else enters the strip (ADR 0090); Y on a field locks the whole pair, on a tier cell just that cell.
 function renderPyramid(ups) {
   const cols = pouchRows('normal'), tiers = pouchTiers('legendary'), top = pageTopTier('legendary'), sel = pairNow();
   const lockI = '<i class="lockb" title="Locked: never sacrificed or dropped">🔒</i>';
@@ -750,7 +764,7 @@ function renderHints() {
     const gn = gemUpgradeCount();
     if (gn) H.push(['note', `◆ ${gn} gem upgrade${gn > 1 ? 's' : ''}: socket by hand`]);
     const pe = petErrand();
-    if (pe.ok) { const n = errandItems().length; if (n) H.push(['givePet', `${pe.name}: ${n} to town`]); }
+    if (pe.ok) { const junk = errandItems(); if (junk.length) H.push(['givePet', `${pe.name}: sacrifice ${junk.length} for ✦ ${offeringValue(junk)}`]); }
     else if (pe.why) H.push(['note', pe.why]);
     if (inPouch()) H.push(['pages', S.page === 'normal' ? 'Legendary' : 'Gems']);
     if (inPouch() && S.page === 'normal' && trashOn()) H.push(['note', '🗑 Unlocked gems: throwaway']);
@@ -764,8 +778,36 @@ function navigable() {
   if (S.mode === 'socket') return [...document.querySelectorAll('#inv [data-key^="sock:"]')];
   return [...document.querySelectorAll('#inv [data-key^="slot:"], #inv [data-key^="bag:"], #inv [data-key^="empty:"], #inv [data-key^="gem:"], #inv [data-key^="gemrow:"], #inv [data-key^="gempair:"]')];
 }
+// Choosing a socket walks a fixed plan instead of the nearest-neighbour search below: the diamonds sit too close and
+// too crooked for it (it skipped sockets and didn't lead back). Rows: amulet / armor / off hand + weapon / rings.
+// Left-right is one line, off hand - armor - weapon, and the two rings; every open socket can be reached.
+function socketStep(key, dx, dy) {
+  const keys = (k) => sockets().filter((s) => s.k === k).map((s) => `sock:${s.k}:${s.i}`);
+  const am = keys('amulet'), ar = keys('armor'), off = keys('off'), main = keys('main'), r1 = keys('ring1'), r2 = keys('ring2');
+  const row = [am, ar, [...off, ...main], [...r1, ...r2]].findIndex((r) => r.includes(key));
+  if (row < 0) return null;
+  if (dx) {
+    const line = row === 3 ? [...r1, ...r2] : [...off, ...ar, ...main];
+    if (row === 0) return (dx < 0 ? off.at(-1) : main[0]) ?? null;
+    return line[line.indexOf(key) + dx] ?? null;
+  }
+  const mid = (ar.length - 1) / 2, i = ar.indexOf(key), right = row === 1 ? i > mid : [...main, ...r2].includes(key);
+  const down = [ar[Math.floor(mid)], right ? main[0] ?? off.at(-1) : off.at(-1) ?? main[0], right ? r2[0] ?? r1[0] : r1[0] ?? r2[0]];
+  const up = [am[0], right ? ar.at(-1) : ar[0], right ? main[0] : off.at(-1)];
+  // the next row that has a socket
+  if (dy > 0) return down.slice(row).find(Boolean) ?? null;
+  return up.slice(0, row).reverse().find(Boolean) ?? null;
+}
+function moveSocket(dx, dy) {
+  // straight back leads to where the cursor came from
+  const b = S.sockBack, to = b && b.at === S.focus && b.dx === -dx && b.dy === -dy ? b.from : socketStep(S.focus, dx, dy);
+  if (!to) return;
+  S.sockBack = { at: to, from: S.focus, dx, dy };
+  S.focus = to; sfx('menu'); renderInventory();
+}
 const center = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
 function moveFocus(dx, dy) {
+  if (S.mode === 'socket') { moveSocket(dx, dy); return; }
   const els = navigable();
   const cur = els.find((el) => el.dataset.key === S.focus) || els[0];
   if (!cur) return;
@@ -783,7 +825,7 @@ function moveFocus(dx, dy) {
   if (best) {
     const from = S.focus, to = best.dataset.key, leg = (k) => k.startsWith('gem:') && isLegendaryKind(k.split(':')[1]);
     S.focus = to;
-    // between pyramid and strip (ADR 0091): in onto the pair's strongest gem, out onto the pair the gems belong to
+    // between pyramid and strip (ADR 0090): in onto the pair's strongest gem, out onto the pair the gems belong to
     if (from.startsWith('gempair:') && leg(to)) S.focus = stripKey(to.split(':')[1]);
     else if (leg(from) && to.startsWith('gempair:')) S.focus = `gempair:${from.split(':')[1]}`;
     const bagCells = [...document.querySelectorAll('#bagGrid .cell')];
@@ -860,11 +902,12 @@ function equipItem(it, slot) {
 function useBagItem(it, back) {
   const p = G.player, e = p.eq;
   if (!canEquip(it, p.path)) { toast(`${PATHS[p.path].name}s can't use a ${KIND_NAME[it.kind].toLowerCase()}`); sfx('nomana'); return; }
+  if (setHolds()) return;
   if (it.kind !== 'gem') {
     const { slot, old } = equipItem(it);
     equipped(it, slot, old, it.kind === 'ring' && old ? `, replacing the weaker ${old.name} (+${old.power}%)` : '');
   } else {
-    S.mode = 'socket'; S.pending = it; S.back = back ?? null;
+    S.mode = 'socket'; S.pending = it; S.sockBack = null; S.back = back ?? null;
     // suggest the socket where it adds the most of what the path can use (an empty socket beats a dead gem);
     // if it helps nowhere, the weakest socket
     let best = null, bs = -1e9;
@@ -892,7 +935,7 @@ function confirmAction() {
   }
   if (f.kind === 'bag' && f.item) useBagItem(f.item);
   else if (f.kind === 'gemrow' && f.pair) {
-    // A on a pyramid field: one tier owned = socket it right away, else into the tier strip (ADR 0091)
+    // A on a pyramid field: one tier owned = socket it right away, else into the tier strip (ADR 0090)
     const ts = pairTiers(f.gk);
     if (ts.length === 1) useBagItem(stackAt(f.gk, ts[0]), S.focus);
     else { S.focus = stripKey(f.gk); sfx('menu'); renderInventory(); }
@@ -910,12 +953,13 @@ function confirmAction() {
 }
 
 // The companion's errand (js/companion.js, Chris 2026-12-20): one button sends everything in the bag that is not
-// an upgrade, not locked and not a gem to town. It waits at the Altar of Sacrifice; nothing is sold or offered.
+// an upgrade, not locked and not a gem to town, where it is sacrificed at once (ADR 0099). Gear that still holds a
+// gem stays in the bag: that gem would be gone without a word.
 // Nor anything "Upgrade all" would put on (a second ring, or the best unlocked armor when a locked one is better).
 export function errandItems() {
   const ups = bagUpgrades();
   for (const { it } of planUpgrades().gear) ups.add(it);
-  return G.player.bag.filter((it) => it.kind !== 'gem' && !it.locked && !ups.has(it));
+  return G.player.bag.filter((it) => it.kind !== 'gem' && !it.locked && !ups.has(it) && !it.gems?.some(Boolean));
 }
 // can the companion take something to town right now?
 // is there still junk in the bag (gear that is no upgrade, not locked)? Then the inventory stays open after LT,
@@ -930,14 +974,15 @@ function givePetAction() {
   if (!items.length) {
     // nothing left to do here at all: RT just closes (ADR 0061)
     if (!upgradeCount()) { closeInventory(); return; }
-    toast('Nothing to send: only upgrades, locked items and gems in the bag'); sfx('nomana'); return;
+    toast('Nothing to send: only upgrades, locked items, gems and gear holding gems in the bag'); sfx('nomana'); return;
   }
-  if (!giveToPet(items)) return;
+  const dust = giveToPet(items);
+  if (dust === false) return;
   for (const it of items) p.bag.splice(p.bag.indexOf(it), 1);
   computeStats(); onInventoryChanged();
   // Close rule (Chris, 2026-12-20, ADR 0061): RT and LT close the inventory once there is nothing left to do.
   // Upgrades still waiting: stay open for LT; otherwise close, the pet sets off at once.
-  if (upgradeCount()) { toast(`${pe.name} will carry ${items.length} item${items.length > 1 ? 's' : ''} to town`); sfx('confirm'); refocusBag(); renderInventory(); }
+  if (upgradeCount()) { toast(`${items.length} item${items.length > 1 ? 's' : ''} for the altar: +${dust} magic dust`, 'gold'); sfx('confirm'); refocusBag(); renderInventory(); }
   else closeInventory();
 }
 
@@ -963,7 +1008,7 @@ export function planUpgrades(withGear = true) {
     if (it.kind === 'gem' || it.kind === 'ring' || it.locked) continue;
     const g = upgradeGain(it); if (!(g > 0)) continue;
     const k = upgradeGroup(it), cur = best.get(k);
-    if (!cur || g > cur.g) best.set(k, { it, g });
+    if (beats(it, g, cur)) best.set(k, { it, g });
   }
   for (const { it } of best.values()) {
     const slot = isWeapon(it) ? slotOf(it.kind, path) : it.kind;
@@ -998,13 +1043,13 @@ export function planUpgrades(withGear = true) {
 }
 // Upgrade all puts on gear only (Chris, 2026-12-20: gems are socketed by hand, at least in this iteration).
 // The gem part of the plan only counts: the HUD's gem "+N" and the glowing Gems tab.
-export const upgradeCount = () => planUpgrades().gear.length;
+export const upgradeCount = () => (setOn() ? 0 : planUpgrades().gear.length);
 // (on the sockets as they are now, not after Upgrade all)
-export const gemUpgradeCount = () => planUpgrades(false).gems.length;
+export const gemUpgradeCount = () => (setOn() ? 0 : planUpgrades(false).gems.length);
 
 function upgradeAllAction(soft = false) {
   const p = G.player, e = p.eq;
-  if (S.mode !== 'browse') return;
+  if (S.mode !== 'browse' || setHolds()) return;
   const plan = planUpgrades();
   if (!plan.gear.length) {
     // nothing to upgrade and nothing for the pet either: LT / U just close. D-pad up doesn't (it used to move the
@@ -1029,7 +1074,7 @@ function upgradeAllAction(soft = false) {
 // opening the inventory, and the gains pop at once (ADR 0062). Gems stay hand-socketed, as in Upgrade all.
 export function quickUpgrade() {
   const p = G.player;
-  if (!p || p.dead) return false;
+  if (!p || p.dead || setHolds()) return false;
   const plan = planUpgrades();
   if (!plan.gear.length) { toast(gemUpgradeCount() ? 'No item upgrades. Gem upgrades: socket them in the inventory' : 'No upgrades in your bag'); sfx('nomana'); return false; }
   const from = gainSnapshot();
@@ -1050,6 +1095,7 @@ function discardAction() {
     dropItem(f.item);
     finish(`Dropped ${f.item.name} on the floor`);
   } else if (f.kind === 'slot' && f.item && (f.slot.startsWith('ring') || f.slot === 'amulet')) {
+    if (setHolds()) return;
     if (gearCount(p.bag) >= PLAYER.bagSize) { toast('Bag is full'); return; }
     p.bag.push(f.item); p.eq[f.slot] = null;
     finish(`Took off ${f.item.name}`);
@@ -1058,7 +1104,8 @@ function discardAction() {
 
 export function handleInventoryInput() {
   // D-pad up = Upgrade all here, as in play (quick upgrade); the stick and arrow keys still move up
-  if (In.nav.up && !In.navPadUp) moveFocus(0, -1);
+  // (while choosing a socket there is nothing to upgrade, so there it moves up like the other directions)
+  if (In.nav.up && (!In.navPadUp || S.mode === 'socket')) moveFocus(0, -1);
   if (In.nav.down) moveFocus(0, 1);
   // in the gem pouch, the D-pad / arrow keys left-right flip the page instead; the stick and A/D still move
   const flips = inPouch() && S.mode === 'browse' && S.focus.startsWith('gem');
