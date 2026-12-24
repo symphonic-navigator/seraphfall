@@ -1,4 +1,4 @@
-# 0113: FSR 1 brings the level back to full resolution
+# 0113: FSR 1 brings the level back to full resolution, monsters get lighter
 
 Date: 2026-12-24. Status: accepted (Chris asked for FSR: the game gets sluggish with more than a handful of foes).
 Extends ADR 0083 (adaptive resolution) and changes the frame layout of ADR 0080.
@@ -48,7 +48,30 @@ is closer); sharpness is the contrast between neighbouring pixels relative to th
   better and costs two passes. The GPU cost on real hardware is **not measured** (the test machine has no GPU).
 - It only helps with work per pixel. Each foe on screen adds about 24k triangles to the main pass and 6k to the shadow
   passes (`tools/perf/bench.mjs` setup, depth 5), and that cost does not shrink with the resolution. Whether pixels or
-  geometry limit a crowded fight has to be read from `perf` in real fight logs: if the scale sits at 60 % and `gpu` is
-  still over budget, geometry is the limit, and the next lever is the 20 % stand-in (`js/lod.js`) in the main pass.
+  geometry limit a crowded fight has to be read from `perf` in real fight logs (see below).
 - Graphics memory should fall on wide windows, since only the stage is antialiased instead of the whole canvas.
 - Fine texture detail below the small picture's resolution is lost; FSR sharpens what is there, it invents nothing.
+
+## Addendum, same day: real numbers, and monsters at 30 %
+
+Eleven real fights on depth 8 (Radeon 780M, 75 Hz, so 13.3 ms per frame; 434 one-second samples):
+
+| foes within 16 m | samples | fps (mean / lowest second) | GPU ms | render scale |
+|---|---|---|---|---|
+| 0-3 | 191 | 67 / 34 | 9.4 | 70 % |
+| 8-15 | 96 | 57 / 40 | 10.6 | 66 % |
+| 20 and more | 31 | 49 / 29 | 11.8 | 64 % |
+
+- GPU time and frame time move together (correlation 0.79). A linear fit gives about 4.6 ms per million triangles of
+  the main pass and no measurable gain from the lower render scale. The fit explains only half of the variation, and
+  the scale itself reacts to the load, so take this as a direction, not as a price list.
+- The GPU time covers our own passes. The browser's compositing of canvas and HUD comes on top and is not measured,
+  which fits frames being missed from about 11 ms on.
+- The script time in these first logs (`js`) was measured from the wrong starting point and says nothing. It is now
+  taken inside the game loop, with `draw` as the part that hands the frame to the GPU.
+
+So monsters now draw a second, finer stand-in in the main pass: 30 % of the triangles, simplified with texture
+coordinates and normals taken into account (`LOD.foe` in `js/lod.js`). The 20 % shadow list was not good enough for
+this: it ignores texture seams, and patterns on robes and skin broke up. With eight foes on depth 5 the main pass falls
+from 296k to 147k triangles. It costs about 20 ms per model at load. Heroes and pets keep their full meshes.
+`?lod=shadow` shows the previous state.

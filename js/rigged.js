@@ -117,7 +117,7 @@ function poseBounds(o, geo) {
 }
 
 // Toon materials, outline hulls and the scale to `height` for a loaded skinned GLB (also used by js/heroes.js).
-export function prepSkinned(gltf, height) {
+export function prepSkinned(gltf, height, foe = false) {
   const scene = gltf.scene;
   const skinned = [];
   scene.traverse((o) => { if (o.isSkinnedMesh) skinned.push(o); });
@@ -131,14 +131,14 @@ export function prepSkinned(gltf, height) {
     o.material = toon(0xffffff, { map: src.map || null });
     o.castShadow = true; poseBounds(o, o.geometry);
     o.parent.add(skinnedHull(o, 0.012 / k));
-    addShadowLod(o.geometry); // shadows from a 20 % stand-in (lod.js)
+    addShadowLod(o.geometry, foe); // shadows from a 20 % stand-in, monsters themselves from a 30 % one (lod.js)
   }
   const clips = {};
   for (const c of gltf.animations) clips[c.name] = c;
   return { scene, k, clips };
 }
 function prep(name, gltf) {
-  const t = prepSkinned(gltf, RIGS[name].height), k = RIGS[name].glow;
+  const t = prepSkinned(gltf, RIGS[name].height, true), k = RIGS[name].glow;
   // glow: the texture shines a little by itself, so a dark figure stands out from a dark hall
   if (k) t.scene.traverse((o) => { if (o.isSkinnedMesh && !o.userData.hull && o.material.map) { o.material.emissive = new THREE.Color(0xffffff); o.material.emissiveMap = o.material.map; o.material.emissiveIntensity = k; o.material.needsUpdate = true; } });
   templates.set(name, t);

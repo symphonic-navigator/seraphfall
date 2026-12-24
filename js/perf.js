@@ -49,19 +49,21 @@ export function initPerf() {
 }
 
 // frame cost since the last call, for the fight recorder's snapshots (once a second in a fight, fightrec.js):
-// fps, worst frame, script time and GPU time in ms, render scale, triangles of the level without its shadows
-let tick = { n: 0, t: 0, worst: 0, js: 0 };
+// fps, worst frame, script time (js, all of it; draw, its part that hands the frame to the GPU) and GPU time in ms, render scale, triangles of the level without its shadows
+let tick = { n: 0, t: 0, worst: 0, js: 0, draw: 0 };
+let t0 = 0, t1 = 0;
+export const frameStart = () => { t0 = performance.now(); };
+export const frameDraw = () => { t1 = performance.now(); };
 export function perfTick() {
-  const k = tick, r1 = (v) => Math.round(v * 10) / 10; tick = { n: 0, t: 0, worst: 0, js: 0 };
+  const k = tick, r1 = (v) => Math.round(v * 10) / 10; tick = { n: 0, t: 0, worst: 0, js: 0, draw: 0 };
   if (!k.n || !k.t) return null;
-  return { fps: Math.round(k.n / k.t), worst: r1(k.worst * 1000), js: r1(k.js / k.n), gpu: resInfo.gpuMs == null ? null : r1(resInfo.gpuMs), res: Math.round(resInfo.scale * 100), kTris: Math.round((resInfo.tris || 0) / 1000), calls: resInfo.calls || 0 };
+  return { fps: Math.round(k.n / k.t), worst: r1(k.worst * 1000), js: r1(k.js / k.n), draw: r1(k.draw / k.n), gpu: resInfo.gpuMs == null ? null : r1(resInfo.gpuMs), res: Math.round(resInfo.scale * 100), kTris: Math.round((resInfo.tris || 0) / 1000), calls: resInfo.calls || 0 };
 }
 
 // call once per frame, after renderer.render(); rawDt is the real (unclamped) frame time in seconds
 export function updatePerf(rawDt) {
   tick.n++; tick.t += rawDt; tick.worst = Math.max(tick.worst, rawDt);
-  const js = performance.now() - (document.timeline?.currentTime ?? performance.now()); // since the frame began
-  tick.js += Math.max(0, js);
+  const now = performance.now(); tick.js += now - t0; tick.draw += now - t1;
   if (!on) return;
   frames++; acc += rawDt; worst = Math.max(worst, rawDt);
   if (acc >= 0.5) {

@@ -31,7 +31,7 @@ import { initWisp, updateWisp, callWisp, wispInfo } from './wisp.js';
 import { initBlackbox, noteGraphics, guarded, mark, endFrame } from './blackbox.js';
 import { retire, sweepGpu, textureMB, gpuFreed } from './gpufree.js';
 import { initGfxGuard, gfxStep } from './gfxguard.js';
-import { initPerf, updatePerf, setPerfOverlay, perfOverlayOn, toggleShadows } from './perf.js';
+import { frameStart, frameDraw, initPerf, updatePerf, setPerfOverlay, perfOverlayOn, toggleShadows } from './perf.js';
 import { initParticles, updateParticles, clearParticles, updateTelegraphs, clearTelegraphs, updateFlashes, clearFlashes, spawnParticles, FX } from './gfx.js';
 import {
   createPlayer, updatePlayer, spawnEnemiesForLevel, updateEnemies, updateProjs, updatePickups, updateChests,
@@ -848,6 +848,7 @@ let last = performance.now();
 let flowT = 0;
 function loop(now) {
   requestAnimationFrame(loop);
+  frameStart(); // script time per frame (perf.js)
   const rawDt = (now - last) / 1000;
   let dt = Math.min(0.05, rawDt); last = now;
   poll(dt);
@@ -927,6 +928,7 @@ function stepVisuals(dt) {
   mark('save'); tickSave();
 }
 function drawFrame(dt, rawDt) {
+  frameDraw();
   gpuBegin(); // GPU time of the sky and the scene, for the adaptive resolution (resscale.js)
   updateBackdrop(renderer, camera, camTarget, dt);
   renderFrame(renderer, scene, camera); // backdrop over the window, the level in the 16:9 stage (backdrop.js, ADR 0080)
