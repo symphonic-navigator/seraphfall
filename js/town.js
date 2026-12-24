@@ -13,7 +13,7 @@ import { texMat } from './textures.js';
 import { getModel } from './assets.js';
 import { makeRiggedModel, hasRig } from './rigged.js';
 import { biomeFor, GEMS, GEM_TIERS, TOWN, PLAYER, RUN, LEGENDARY, dustValue, rollGambleTier, gemTopFor, fuseDepthFor, makeGem, makeLegendaryGem, rand, bagAdd, stackCount, takeOneGem, canFuse, fusedGem, altarGemCap, fuseCap, legendaryTierFor, refineCost, refineTotal, refinedGem, legendaryName, refineCap, refineUnlock, gearCount } from './data.js';
-import { syncGemLocks } from './pouch.js';
+import { syncGemLocks, trashOn } from './pouch.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
 import { toast, glyph } from './ui.js';
@@ -348,7 +348,7 @@ function renderSacrifice(list) {
   const total = [...A.marked].reduce((s, it) => s + dustValue(it), 0);
   const ups = bagUpgrades();
   const body = list.map((it, i) => {
-    if (it.all) return `<div class="arow ${sel(i)}" data-i="${i}"><span class="ic"></span><span class="an">Mark everything except upgrades and locked items</span><span class="av"></span></div>`;
+    if (it.all) return `<div class="arow ${sel(i)}" data-i="${i}"><span class="ic"></span><span class="an">${trashOn() ? 'Mark everything except upgrades and locked items, with throwaway gems' : 'Mark all gear except upgrades and locked items'}</span><span class="av"></span></div>`;
     const up = ups.has(it), carried = (G.player.stash || []).includes(it);
     if (carried) return `<div class="arow ${sel(i)} ${A.marked.has(it) ? 'marked' : ''}" data-i="${i}">${icon(it)}<span class="an">${esc(it.name)}${stackCount(it) > 1 ? ` ×${stackCount(it)}` : ''}<small class="muted">🐾 Brought by your companion</small></span><span class="av">✦ ${dustValue(it)}</span></div>`;
     if (it.locked) return `<div class="arow locked ${sel(i)}" data-i="${i}">${icon(it)}<span class="an">${esc(it.name)}${stackCount(it) > 1 ? ` ×${stackCount(it)}` : ''}<small class="muted">Locked: kept out of every offering</small></span><span class="av">🔒</span></div>`;
@@ -461,7 +461,8 @@ function toggleRow() {
   if (it.all) {
     A.marked.clear();
     const ups = bagUpgrades();
-    for (const b of G.player.bag) if (!ups.has(b) && !b.locked) A.marked.add(b);
+    // gems only when they are throwaway (ADR 0070): without a lock on the Gems page no gem is ever offered unasked
+    for (const b of G.player.bag) if (!ups.has(b) && !b.locked && (b.kind !== 'gem' || b.trash)) A.marked.add(b);
     for (const b of G.player.stash || []) A.marked.add(b);
   } else if (it.locked) { toast(`${it.name} is locked. Unlock it first`); sfx('nomana'); return; }
   else if (A.marked.has(it)) A.marked.delete(it); else A.marked.add(it);
@@ -583,7 +584,10 @@ function lockRow() {
     p.stash.splice(j, 1); A.marked.delete(it); bagAdd(p.bag, it);
     onInventoryChanged(); sfx('menu'); renderAltar(); return;
   }
-  toggleLock(it); A.marked.delete(it); renderAltar();
+  const trash = p.bag.filter((b) => b.trash);
+  toggleLock(it); A.marked.delete(it);
+  for (const b of trash) if (!b.trash) A.marked.delete(b); // the last lock went: these are no longer throwaway
+  renderAltar();
 }
 addEventListener('click', (e) => {
   if (G.mode !== 'altar') return;

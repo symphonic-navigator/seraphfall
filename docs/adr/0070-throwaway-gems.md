@@ -20,6 +20,10 @@ they kept the upgrade arrow and had to be marked by hand at the altar. Chris fir
   arrow, no ◆+N, no glowing Gems tab for them.
 - **Altar:** opening Father Aldric's Sacrifice tab pre-marks every throwaway gem (`premark()` in `js/town.js`), so
   whatever is offered, they go along. Unmarking one keeps it this time; "mark everything" includes them.
+- **No unasked gem (Chris, 2026-12-23):** "mark everything" takes gear, and of the gems *only* the throwaway ones. It
+  used to take every unlocked gem that was no upgrade, which cost Chris all his gems twice without a single lock set.
+  Now, with no lock on the Gems page, a gem is offered only if it is marked by hand; unlocked legendaries too. Taking
+  the last lock off at the altar also takes back the marks of the gems that were throwaway through it.
 - **UI:** throwaway cells are dimmed with a 🗑 (also empty cells, in advance), the colour name gets a 🗑 when the whole
   row is throwaway, the hint bar says "Unlocked gems: throwaway", the detail panel explains it. Socketing strips the
   flag like the lock.

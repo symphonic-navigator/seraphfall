@@ -37,6 +37,6 @@ lock inside that grid, lock entries they don't own yet, and lock a whole colour 
 ## Consequences
 
 - The hero ring's bag arc and the bag counter show gear only; a full bag no longer blocks gem pickups.
-- "Mark everything" at Father Aldric's still offers every unlocked gem that is no upgrade, now without a cap on
-  how many there can be. Locking a colour in advance is the intended answer.
+- "Mark everything" at Father Aldric's offered every unlocked gem that is no upgrade. Superseded by ADR 0070
+  (2026-12-23): it only takes throwaway gems.
 - New code that adds gems to the bag should go through `bagAdd` and `onInventoryChanged` (which syncs locks).
