@@ -32,7 +32,7 @@ export const MODIFIERS = {
   frenzy: { kind: 'curse', name: 'Frenzy', minL: 1, icon: '⚡',
     desc: 'Enemies move 30% faster and attack 30% more often.' },
   ironhide: { kind: 'curse', name: 'Ironhide', minL: 2, icon: '⛨',
-    desc: 'Enemies have 50% more life, but drop loot 60% more often.' },
+    desc: 'Enemies have 30% more life, but drop loot 60% more often.' },
   horde: { kind: 'curse', name: 'The Horde', minL: 2, icon: '☠',
     desc: 'Every hall holds a pack of extra swarmers.' },
   brood: { kind: 'curse', name: 'Brood', minL: 3, icon: '❂',
@@ -58,6 +58,8 @@ export const MODIFIERS = {
 // taken holds in full up to an average blow of the depth; above it the bonus stays what an average blow adds, so its share
 // fades (x2 the average: +25 %) while a harder blow always stays the harder one (Chris, 2026-12-24, ADR 0093).
 // avg: that average before the depth's scaling, about a warrior's strike (13.9 to 11.8 on depths 1-5 of his run)
+// Ironhide: foe life x (1.5 until 2026-12-24: twice, on depths 4 and 7, Chris found foes too tough while it was on, ADR 0093)
+export const IRONHIDE = 1.3;
 export const GLASS = { dealt: 1.5, taken: 1.5, avg: 13 };
 const pctMore = (m) => `${Math.round((m - 1) * 100)}%`;
 // pairs that never roll together
@@ -134,11 +136,11 @@ export function modStats(s) {
 export function modEnemySpawn(e) {
   if (!active() || e.isBoss) return;
   if (hasMod('frenzy')) frenzied(e, true);
-  if (hasMod('ironhide')) { e.hp = Math.round(e.hp * 1.5); e._ironhide = true; } // before spawnEnemy copies it to maxHp
+  if (hasMod('ironhide')) { e.hp = Math.round(e.hp * IRONHIDE); e._ironhide = true; } // before spawnEnemy copies it to maxHp
 }
 // Frenzy and Ironhide sit on the foe itself; the marks let them be put on and taken off again
 function frenzied(e, on) { const k = on ? 1 : -1; e.speed *= 1.3 ** k; e.cdMul = (e.cdMul ?? 1) * 0.7 ** k; e._frenzy = on; }
-function ironhided(e, on) { const k = on ? 1.5 : 1 / 1.5; e.hp = Math.max(1, Math.round(e.hp * k)); e.maxHp = Math.max(1, Math.round(e.maxHp * k)); e._ironhide = on; }
+function ironhided(e, on) { const k = on ? IRONHIDE : 1 / IRONHIDE; e.hp = Math.max(1, Math.round(e.hp * k)); e.maxHp = Math.max(1, Math.round(e.maxHp * k)); e._ironhide = on; }
 // a normal run's foes follow the depth's omens as they stand now: chosen in the playtest tools, or restored from a save
 export function syncOmenFoes() {
   if (!active() || G.trial || G.lab) return;

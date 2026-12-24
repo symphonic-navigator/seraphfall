@@ -148,7 +148,9 @@ of a heavy blow is a fixed amount.
 
 ## Consequences
 
-- Ironhide keeps its +50 %.
+- Ironhide gives foes +30 % life instead of +50 % on every depth (Chris, 2026-12-24); its loot bonus stays. Depths 4 and 7
+  both felt too tough to him while it was on. Simulated with his real hero on depth 7: trash 0.80 s per kill without it,
+  1.12 s at +50 %, 0.97 s at +30 %; depth 6 was 0.77-0.87 s. The life values of depth 7 stay.
 - Normal depth 8 is the anchor of the scaling test (ADR 0092), so its Nightmare values follow. The test still wears the
   stronger set, so Normal 8 plays a little easier there than in a run.
 - Depths 6-8 are derived, not played yet. No recent real run reaches them, so the corrected hero is a guess there.
