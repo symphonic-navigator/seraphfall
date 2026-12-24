@@ -294,7 +294,8 @@ to tune how hard it is (`docs/adr/0059`):
 
 1. Pick hero (the Hunter is the reference class), difficulty, depth and a **gear set**: the depth's default (the
    best gear realistically reachable by the end of the depth before: level, rolls, rings, amulet, gems in the
-   colours the gear simulator rates best; on Normal the gem tiers of the 80 % gem model, `TRIAL.gems`), a named set (the Lab's character library), or a snapshot your last dev
+   colours the gear simulator rates best; on Normal the gem tiers of the 80 % gem model, `TRIAL.gems`), on Normal depths 7 and 8 the *Planned hero* (average rolls, no legendary gems,
+   ADR 0093), a named set (the Lab's character library), or a snapshot your last dev
    run took when it entered that depth.
 2. Set the depth's **four multipliers**: damage and life of normal foes, damage and life of elites + Uber Elites
    (the Archon is left out). They are kept per difficulty and depth, with the **pack size** (foes per hall, on

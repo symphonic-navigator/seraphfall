@@ -193,15 +193,16 @@ IV on depth 8. Bot, this row's values, no omens; 16 / 20 / 24 fights per cell, t
 
 | Hero | damage/s | effective life | trash, s per kill | elite, s | Uber, s (won) | Archon, s (won) |
 |---|---|---|---|---|---|---|
-| Depth 7, planned | 235 | 319 | 0.99 | 9.7 | 26 (24 of 24) | |
+| Depth 7, planned | 235 | 319 | 0.90 | 9.2 | 26 (22 of 24) | |
 | Depth 7, Chris on arrival | 360 | 332 | 0.67 | 6.8 | 17 (23 of 24) | |
 | Depth 7, Chris' replay | 454 | 389 | 0.56 | 5.9 | 14 (24 of 24) | |
-| Depth 8, planned | 288 | 380 | 0.92 | 10.2 | 23 (23 of 24) | 68 (17 of 24) |
+| Depth 8, planned | 288 | 380 | 0.88 | 9.8 | 23 (23 of 24) | 66 (18 of 24) |
 | Depth 8, Chris | 460 | 389 | 0.53 | 6.7 | 14 (23 of 24) | 44 (15 of 16) |
 | Depth 8, Chris without his 3 legendary gems | 414 | 420 | 0.60 | 7.4 | 16 (24 of 24) | 51 (16 of 16) |
 
 The legendaries are worth about 10 % damage; most of Chris' lead is item level and rolls. A planned hero survives both
-depths but kills trash about 1.75x slower than Chris did, which would feel as tough as depth 7 first did to him.
+depths but kills trash about 1.6x slower than Chris did, which would feel as tough as depth 7 first did to him. The planned hero is a gear
+set in the Depth Trials of depths 7 and 8 (`plannedSet` in `js/trial.js`), so a person can check that.
 
 ## Consequences
 

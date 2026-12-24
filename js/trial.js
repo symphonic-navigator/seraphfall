@@ -210,9 +210,26 @@ export function defaultSet(path, depth, tier = 0) {
   ch.from = `Default for depth ${depth}: end of depth ${depth - 1}${tiers ? ', 80 % gem set' : ''}`;
   return ch;
 }
+// The planned hero of Normal depths 7 and 8 (ADR 0093): what a careful player without lucky finds arrives with, to check
+// the values against someone in plainer gear than Chris'. Average rolls, items of the depth before, no legendary gems.
+export const PLANNED_SET = 'planned';
+const PLANNED = {
+  7: { lvl: 3, il: 6, gems: { main: [3], off: [3, 3], armor: [3, 3, 3], ring1: [3], ring2: [3], amulet: [3] } },
+  8: { lvl: 4, il: 7, gems: { main: [4], off: [4, 4], armor: [4, 3, 4], ring1: [4], ring2: [3], amulet: [4] } },
+};
+const PLANNED_COL = { main: ['sapphire'], off: ['emerald', 'emerald'], armor: ['ruby', 'topaz', 'ruby'], ring1: ['amethyst'], ring2: ['amethyst'], amulet: ['amethyst'] };
+export const hasPlanned = (path, tier, depth) => path === 'bow' && tier === 0 && !!PLANNED[depth];
+export function plannedSet(depth) {
+  const P = PLANNED[depth], ch = defaultSet('bow', depth, 0);
+  ch.lvl = P.lvl; ch.picks = { might: P.lvl - 1 };
+  for (const [k, tiers] of Object.entries(P.gems)) Object.assign(ch.gear[k], { il: P.il, roll: 1, gems: tiers.map((t, i) => ({ c: PLANNED_COL[k][i], t })) });
+  ch.from = `Planned hero: average gear on arrival at depth ${depth}`;
+  return ch;
+}
 // the sets to choose from for a path / tier / depth: [{ id, label, ch }]
 export function setChoices(path, tier, depth) {
   const out = [...(path === 'bow' && scaleTrial(tier, depth) ? [{ id: SCALE_SET, label: 'Scaling test: fixed reference set' }] : []), { id: 'default', label: depth === 1 && tier === 0 ? 'Default: fresh hero' : `Default: best gear by the end of depth ${depth - 1}` }];
+  if (hasPlanned(path, tier, depth)) out.push({ id: PLANNED_SET, label: `Planned hero: average gear on arrival at depth ${depth}, no legendaries` });
   const snap = load().snaps[`${path}:${tier}:${depth}`];
   if (snap) out.push({ id: 'snap', label: `Your last dev run: start of depth ${depth} (${new Date(snap.at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })})` });
   for (const name of listLib('characters')) {
@@ -223,6 +240,7 @@ export function setChoices(path, tier, depth) {
 }
 function resolveSet(id, path, tier, depth) {
   if (id === SCALE_SET && path === 'bow' && scaleTrial(tier, depth)) return refHero(tier, depth);
+  if (id === PLANNED_SET && hasPlanned(path, tier, depth)) return plannedSet(depth);
   if (id === 'snap') { const s = load().snaps[`${path}:${tier}:${depth}`]; if (s) return clone(s.ch); }
   if (id?.startsWith('lib:')) { const ch = getLib('characters', id.slice(4)); if (ch?.path === path) return ch; }
   return defaultSet(path, depth, tier);
@@ -274,7 +292,7 @@ export function initTrial(h) {
     state: () => (T ? { ...T, ch: undefined, mults: multsFor(T.tier, T.depth), time: r2(G.time - T.t0) } : null),
     setup: () => clone(load().setup), mults: multsFor, setMults, table: tuningTable, results: () => clone(load().results),
     start: (o = {}) => { const s = { ...load().setup, ...o }; load().setup = s; persist(); return begin(s); },
-    defaultSet, scale: startScale, scalePrepared, refHero, open: () => openSetup(), panel: () => openPanel(), end: (o = 'given up') => finish(o), replay: (fresh) => replay(fresh),
+    defaultSet, scale: startScale, scalePrepared, refHero, plannedSet, setChoices, open: () => openSetup(), panel: () => openPanel(), end: (o = 'given up') => finish(o), replay: (fresh) => replay(fresh),
   };
 }
 
