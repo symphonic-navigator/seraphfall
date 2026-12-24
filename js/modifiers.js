@@ -3,7 +3,7 @@
 // The rest of the game talks to this module through a handful of small hooks:
 //   rollModifiers(L)        main.js loadLevel: pick this depth's omens
 //   populateModifiers()     main.js loadLevel, after enemies spawned: extra spawns
-//   applyModifierEnv()      main.js applyLighting: lighting (darkness) + stat refresh
+//   applyModifierEnv()      main.js applyLighting: lighting (lights out) + stat refresh
 //   updateModifiers(dt)     main.js updatePlay: timed effects (falling debris)
 //   modEnemySpawn(e)        entities.js spawnEnemy: scale hp / damage / speed / attack rate
 //   modEnemyKill(e)         entities.js killEnemy: explosions, splitting, life on kill
@@ -11,28 +11,31 @@
 //   modDealt() / modTaken() entities.js damageEnemy / damagePlayer: damage multipliers
 //   modStats(s)             entities.js computeStats: player stat changes
 //   keyOmen()               entities.js key pickup: one more omen stirs on the depth (ADR 0082)
+//   endOmens()              entities.js updateBoss: the Archon's fight begins, every omen of depth 8 ends (ADR 0114)
 //   setOmenRelight(fn)      main.js boot: how to rebuild the depth's lighting when an omen joins mid-depth
 // All effects are off in town. Multipliers stack on top of the base tuning in data.js.
 import { G } from './state.js';
 import { foeSrc } from './recap.js';
-import { rand, randi, pick, enemyDmgMul, omenT, SHRINES } from './data.js';
+import { rand, randi, pick, enemyDmgMul, omenT, SHRINES, RUN } from './data.js';
 import { addTelegraph, spawnParticles, flashRing } from './gfx.js';
 import { toast, showBanner } from './ui.js';
 import { spawnEnemy, randomRoomSpot, damagePlayer, damageEnemy, alertEnemy, computeStats } from './entities.js';
 import { sfx } from './audio.js';
-import { trialOmens } from './trialmul.js';
+import { trialOmens, trialDmgMul } from './trialmul.js';
 
 // ---------------------------------------------------------------- catalogue
 // kind: curse | boon | mixed. minL: first depth it can appear on. biomeName: per-biome flavour name.
+// biome: the only biome it exists in (omenFits).
 export const MODIFIERS = {
   volatile: { kind: 'curse', name: 'Volatile Dead', minL: 1, icon: '✹',
     desc: 'Slain enemies burst after a moment. The blast hurts you and their friends alike.' },
-  darkness: { kind: 'curse', name: 'Lights Out', minL: 2, icon: '☾',
-    desc: 'Darkness swallows the halls. Only your own light shows the way.' },
+  // forest, cellars and hell are always this dark (BIOMES.lightsOut, ADR 0107); only heaven has a light to lose
+  darkness: { kind: 'curse', name: 'Lights Out', minL: 7, biome: 'heaven', icon: '☾',
+    desc: 'The light of heaven goes out. Only your own light shows the way.' },
   frenzy: { kind: 'curse', name: 'Frenzy', minL: 1, icon: '⚡',
     desc: 'Enemies move 30% faster and attack 30% more often.' },
   ironhide: { kind: 'curse', name: 'Ironhide', minL: 2, icon: '⛨',
-    desc: 'Enemies have 50% more life, but drop loot 60% more often.' },
+    desc: 'Enemies have 30% more life, but drop loot 60% more often.' },
   horde: { kind: 'curse', name: 'The Horde', minL: 2, icon: '☠',
     desc: 'Every hall holds a pack of extra swarmers.' },
   brood: { kind: 'curse', name: 'Brood', minL: 3, icon: '❂',
@@ -46,7 +49,7 @@ export const MODIFIERS = {
   nasty: { kind: 'curse', name: 'Nasty Surprise', minL: 2, icon: '☹',
     desc: 'Fortune smiles down here, with far too many teeth. Mind what you reach for.' },
   glass: { kind: 'mixed', name: 'Glass Cannon', minL: 1, icon: '◈',
-    get desc() { return `You deal ${pctMore(GLASS.dealt)} more damage and take ${pctMore(GLASS.taken)} more.`; } },
+    get desc() { return `You deal ${pctMore(GLASS.dealt)} more damage and take ${pctMore(GLASS.taken)} more. Blows above the depth's average add less, the harder they are.`; } },
   bloodthirst: { kind: 'boon', name: 'Bloodthirst', minL: 1, icon: '♥',
     desc: 'Every kill restores 4% of your life.' },
   arcane: { kind: 'boon', name: 'Arcane Tide', minL: 1, icon: '✧',
@@ -58,8 +61,15 @@ export const MODIFIERS = {
 };
 // Glass Cannon's two multipliers (tunable in experiments, ADR 0037). Chris tried taken x2.25 on 2026-12-20 and
 // went back to x1.5: with the general difficulty raised it was far too punishing.
-export const GLASS = { dealt: 1.5, taken: 1.5 };
+// taken holds in full up to an average blow of the depth; above it the bonus stays what an average blow adds, so its share
+// fades (x2 the average: +25 %) while a harder blow always stays the harder one (Chris, 2026-12-24, ADR 0093).
+// avg: that average before the depth's scaling, about a warrior's strike (13.9 to 11.8 on depths 1-5 of his run)
+// Ironhide: foe life x (1.5 until 2026-12-24: twice, on depths 4 and 7, Chris found foes too tough while it was on, ADR 0093)
+export const IRONHIDE = 1.3;
+export const GLASS = { dealt: 1.5, taken: 1.5, avg: 13 };
 const pctMore = (m) => `${Math.round((m - 1) * 100)}%`;
+// can this omen hold in this biome at all?
+export const omenFits = (id, biome = G.biome) => !!MODIFIERS[id] && (!MODIFIERS[id].biome || MODIFIERS[id].biome === biome?.id);
 // pairs that never roll together
 const CLASH = [['bloodless', 'bloodthirst']];
 
@@ -71,7 +81,7 @@ export const hasMod = (id) => !!(active() && (G.mods.includes(id) || omenT(G.pla
 export const timedOmens = () => (active() ? Object.keys(SHRINES.omen.pool).filter((k) => omenT(G.player, k) > 0 && !G.mods.includes(k)).map((k) => [k, omenT(G.player, k)]) : []);
 export const modName = (id) => MODIFIERS[id].biomeName?.[G.biome?.id] ?? MODIFIERS[id].name;
 
-// ?mods=volatile,darkness forces omens on every depth, ?mods=off disables them
+// ?mods=volatile,frenzy forces omens on every depth, ?mods=off disables them
 const forced = (() => {
   if (typeof location === 'undefined') return null;
   const q = new URLSearchParams(location.search).get('mods');
@@ -82,20 +92,24 @@ const forced = (() => {
 
 // G.modsRolled keeps what the dice gave, so a Depth Trial that picks its own omens can go back to the roll
 export function rollModifiers(L, isBoss) {
-  G.modT = 0; G.modNew = null;
+  G.modT = 0; G.modNew = null; G.modsEnded = null;
   G.mods = rolled(L, isBoss); G.modsRolled = [...G.mods];
   // a Depth Trial's omens, or the set a dev run chose for this depth (runtools.js, ADR 0087)
   const fixed = trialOmens() || (!G.trial && !G.lab ? G.levelBuild?.om : null);
-  if (fixed) G.mods = fixed.filter((k) => MODIFIERS[k]);
+  if (fixed) G.mods = fixed.filter((k) => omenFits(k));
+  if (omensOver()) G.mods = [];
   return G.mods;
 }
 function rolled(L, isBoss) {
-  if (forced) return [...forced];
-  if (isBoss) return [];
+  if (forced) return forced.filter((k) => omenFits(k));
+  if (isBoss && !G.levelBuild?.d8) return []; // the Archon's depth had no omens before ADR 0114: one built then keeps none
   // depth 1: one omen, depths 2-4: one or two, from 5: two curses; often a blessing on top
   const curses = L <= 1 ? 1 : L <= 4 ? (Math.random() < 0.45 ? 2 : 1) : 2;
   const boon = L <= 1 ? Math.random() < 0.35 : Math.random() < (curses >= 2 ? 0.65 : 0.4);
-  const pool = (kinds) => Object.keys(MODIFIERS).filter((k) => kinds.includes(MODIFIERS[k].kind) && MODIFIERS[k].minL <= L
+  // Lights Out used to be drawn from depth 2 on in every biome: a depth built before ADR 0107 (a save, a depth walked
+  // back to) must still draw as it did then, or its other omens and its foes would change
+  const inPool = (k) => (k === 'darkness' && !G.levelBuild?.dark ? L >= 2 : MODIFIERS[k].minL <= L && omenFits(k));
+  const pool = (kinds) => Object.keys(MODIFIERS).filter((k) => kinds.includes(MODIFIERS[k].kind) && inPool(k)
     // a depth built before this omen existed (a save, a depth walked back to) must roll as it did then
     && (k !== 'nasty' || !!G.levelBuild?.nasty));
   const out = [];
@@ -106,18 +120,20 @@ function rolled(L, isBoss) {
   };
   for (let i = 0; i < curses; i++) take(pool(['curse', 'mixed']));
   if (boon) take(pool(['boon']));
-  return out;
+  return out.filter((k) => omenFits(k)); // an old depth may have drawn Lights Out where it is dark anyway
 }
-export function setModifiers(ids, fresh = null) { G.mods = ids.filter((k) => MODIFIERS[k]); G.modT = 0; G.modNew = fresh && G.mods.includes(fresh) ? fresh : null; }
+export function setModifiers(ids, fresh = null) { G.mods = omensOver() ? [] : ids.filter((k) => omenFits(k)); G.modT = 0; G.modNew = fresh && G.mods.includes(fresh) ? fresh : null; }
 
 // ---------------------------------------------------------------- environment & stats
+// Lights out: forest, cellars and hell always (Chris, 2026-12-24, ADR 0107), heaven under its omen, never the town
+const lightsOut = () => G.zone !== 'town' && (!!G.biome?.lightsOut || hasMod('darkness'));
 const DARK = { hemi: 0.07, sun: 0.04, plight: 2.1, dist: 15, fogNear: 18, fogFar: 28 };
 let base = null;
 export function applyModifierEnv() {
   // remember the default light radius / fog the first time we see them
   if (!base) base = { dist: G.plight.distance, fogNear: G.scene.fog.near, fogFar: G.scene.fog.far };
   G.plight.distance = base.dist; G.scene.fog.near = base.fogNear; G.scene.fog.far = base.fogFar;
-  if (hasMod('darkness')) {
+  if (lightsOut()) {
     G.hemi.intensity *= DARK.hemi; G.sun.intensity *= DARK.sun; G.plight.intensity *= DARK.plight;
     G.plight.distance = DARK.dist; G.scene.fog.near = DARK.fogNear; G.scene.fog.far = DARK.fogFar;
     darkSky();
@@ -136,11 +152,11 @@ export function modStats(s) {
 export function modEnemySpawn(e) {
   if (!active() || e.isBoss) return;
   if (hasMod('frenzy')) frenzied(e, true);
-  if (hasMod('ironhide')) { e.hp = Math.round(e.hp * 1.5); e._ironhide = true; } // before spawnEnemy copies it to maxHp
+  if (hasMod('ironhide')) { e.hp = Math.round(e.hp * IRONHIDE); e._ironhide = true; } // before spawnEnemy copies it to maxHp
 }
 // Frenzy and Ironhide sit on the foe itself; the marks let them be put on and taken off again
 function frenzied(e, on) { const k = on ? 1 : -1; e.speed *= 1.3 ** k; e.cdMul = (e.cdMul ?? 1) * 0.7 ** k; e._frenzy = on; }
-function ironhided(e, on) { const k = on ? 1.5 : 1 / 1.5; e.hp = Math.max(1, Math.round(e.hp * k)); e.maxHp = Math.max(1, Math.round(e.maxHp * k)); e._ironhide = on; }
+function ironhided(e, on) { const k = on ? IRONHIDE : 1 / IRONHIDE; e.hp = Math.max(1, Math.round(e.hp * k)); e.maxHp = Math.max(1, Math.round(e.maxHp * k)); e._ironhide = on; }
 // a normal run's foes follow the depth's omens as they stand now: chosen in the playtest tools, or restored from a save
 export function syncOmenFoes() {
   if (!active() || G.trial || G.lab) return;
@@ -160,7 +176,10 @@ export function modDrops() {
   return d;
 }
 export const modDealt = () => (hasMod('glass') ? GLASS.dealt : 1);
-export const modTaken = () => (hasMod('glass') ? GLASS.taken : 1);
+// raw: the blow before armor, depth tuning included
+export const glassAvg = () => GLASS.avg * enemyDmgMul(G.level) * RUN.diff.dmg * trialDmgMul(null);
+export const glassTaken = (raw, avg) => 1 + (GLASS.taken - 1) * (raw > avg ? avg / raw : 1);
+export const modTaken = (raw = 0) => (hasMod('glass') ? glassTaken(raw, glassAvg()) : 1);
 
 export function modEnemyKill(e) {
   if (!active() || e.isBoss) return;
@@ -193,7 +212,7 @@ function volatileBurst(e) {
   const V = VOLATILE, x = e.pos.x, z = e.pos.z, r = e.type === 'brute' ? V.rBrute : V.r;
   const dmg = V.dmg * enemyDmgMul(G.level) * (e.type === 'brute' ? V.brute : 1);
   addTelegraph({
-    shape: 'circle', x, z, r, dur: 0.75, color: 0xff7a1a,
+    omen: true, shape: 'circle', x, z, r, dur: 0.75, color: 0xff7a1a,
     onFire: () => blast(x, z, r, dmg, [0xff9a30, 0xffe070, 0xff3a10], 0xffa040, foeSrc(e, 'Death burst (Volatile omen)'), V.foes),
   });
 }
@@ -235,10 +254,10 @@ let relight = null;
 export function setOmenRelight(fn) { relight = fn; }
 export const OMEN_COLOR = { curse: 0xff6a4a, boon: 0xf2c048, mixed: 0xc35cff };
 export function keyOmen() {
-  if (!active() || forced || trialOmens() || G.map?.isBoss) return null;
+  if (!active() || forced || trialOmens() || omensOver() || (G.map?.isBoss && !G.levelBuild?.d8)) return null;
   const now = G.mods;
   const clashes = (k) => CLASH.some((pair) => pair.includes(k) && pair.some((o) => o !== k && now.includes(o)));
-  const pool = Object.keys(MODIFIERS).filter((k) => MODIFIERS[k].minL <= G.level && !now.includes(k) && !clashes(k));
+  const pool = Object.keys(MODIFIERS).filter((k) => MODIFIERS[k].minL <= G.level && omenFits(k) && !now.includes(k) && !clashes(k));
   if (!pool.length) return null;
   const id = pick(pool), m = MODIFIERS[id];
   G.mods = [...now, id]; G.modNew = id;
@@ -261,6 +280,40 @@ function catchUp(id) {
     const rooms = new Set(alive.map((e) => e.room).filter((r) => r != null));
     for (const ri of rooms) { const r = G.map.rooms[ri]; if (r && !r.start && !r.boss) hordePack(r, 8); }
   }
+}
+
+// ---------------------------------------------------------------- the Archon ends them (ADR 0114)
+// Chris (2026-12-24): depth 8 has omens like every other depth, and all of them are gone when the Archon's fight
+// begins, so that fight is the same for everybody. Nothing of an omen may reach into it: foes lose Frenzy and
+// Ironhide again (keeping their share of life), marks an omen has already put on the floor go out, a fountain's
+// minute carried in from depth 7 ends, and light and hero stats are built anew. Foes an omen brought (The Horde,
+// Brood) and mimics already standing there stay what they are. They do not come back on this depth: saved as no omens.
+export const omensOver = () => !!(G.map?.isBoss && G.bossActive && !G.lab);
+export function endOmens() {
+  if (!active() || G.lab) return [];
+  const p = G.player, timed = timedOmens().map(([k]) => k), ended = [...G.mods, ...timed];
+  if (!ended.length) return ended;
+  const names = ended.map(modName), el = typeof document !== 'undefined' && document.getElementById('mods'), chips = el ? el.innerHTML : '';
+  G.modsEnded = [...G.mods]; // a Depth Trial's record names the omens its depth had
+  G.mods = []; G.modNew = null; G.modT = 0;
+  if (p.boost) for (const k in p.boost) p.boost[k] = 0;
+  for (const e of G.enemies) {
+    if (e.dead || e.isBoss) continue;
+    if (e._frenzy) frenzied(e, false);
+    if (e._ironhide) ironhided(e, false);
+  }
+  for (const t of G.telegraphs) if (t.omen) t.dead = true;
+  if (relight) relight(); else applyModifierEnv();
+  // the hero sees them go: the chips burn away, a ring and a line say so (the banner belongs to the Archon)
+  if (chips) {
+    el.innerHTML = chips; el.classList.add('over');
+    setTimeout(() => { el.classList.remove('over'); renderModChips(); }, 3500);
+  }
+  flashRing(p.pos.x, p.pos.z, 4, 0xfff2c0, 0.9);
+  spawnParticles(p.pos.x, 1, p.pos.z, 30, [0xffffff, 0xfff2a0, 0xd040ff], { speed: 4, up: 4, life: 1 });
+  sfx('choirInhale');
+  toast(`The Archon silences every omen: ${names.join(', ')}`, 'boss');
+  return ended;
 }
 
 // ---------------------------------------------------------------- per-frame effects
@@ -287,7 +340,7 @@ export function updateModifiers(dt) {
       const lead = i === 0 ? 0.6 : 0;
       const x = p.pos.x + Math.sin(p.face) * lead + (i ? rand(-3, 3) : rand(-0.6, 0.6));
       const z = p.pos.z + Math.cos(p.face) * lead + (i ? rand(-3, 3) : rand(-0.6, 0.6));
-      addTelegraph({ shape: 'circle', x, z, r: 1.6, dur: 1.15, color: look.color, onFire: () => blast(x, z, 1.6, dmg, look.parts, look.ring, { who: 'Falling debris', what: 'Debris omen' }) });
+      addTelegraph({ omen: true, shape: 'circle', x, z, r: 1.6, dur: 1.15, color: look.color, onFire: () => blast(x, z, 1.6, dmg, look.parts, look.ring, { who: 'Falling debris', what: 'Debris omen' }) });
     }
   }
 }

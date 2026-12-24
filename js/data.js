@@ -59,6 +59,7 @@ export const BIOMES = {
   // depths 1-2: a night forest above, then the root hollows beneath it (organic layout, see js/forest.js)
   forest: {
     id: 'forest', title: 'The Moonless Wood', organic: true,
+    lightsOut: true, // near-black, the hero's own light carries the scene (modifiers.js DARK, ADR 0107)
     floor: 0x5a6a44, wall: 0x3a3226, corridor: 0x4e5c3c, cap: 0x2e3a22,
     bg: 0x05080a, hemiSky: 0x8aa8ff, hemiGround: 0x1a2414, hemiI: 0.42,
     sun: 0xa8c0ff, sunI: 0.6, plight: 0xffb070, plightI: 20,
@@ -67,6 +68,7 @@ export const BIOMES = {
   },
   cellar: {
     id: 'cellar', title: 'The Cellars',
+    lightsOut: true,
     floor: 0xc2a27a, wall: 0x8a6c4c, corridor: 0xa88c68,
     // darker and scarier (Chris, 2026-12-19): ambient, hero light and wall lights all turned down
     bg: 0x120d09, hemiSky: 0xffe2b8, hemiGround: 0x3a2818, hemiI: 0.13,
@@ -79,6 +81,7 @@ export const BIOMES = {
   },
   hell: {
     id: 'hell', title: 'The Burning Deep',
+    lightsOut: true,
     floor: 0x7a3a2c, wall: 0x3e1a14, corridor: 0x5e2a20,
     bg: 0x1c0503, hemiSky: 0xff9a70, hemiGround: 0x2a0402, hemiI: 0.22,
     sun: 0xffa070, sunI: 0.28, plight: 0xff6a30, plightI: 22,

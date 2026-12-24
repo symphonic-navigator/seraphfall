@@ -25,16 +25,17 @@ import { G } from './state.js';
 import { TM, trialFitHp, shipFor, runShip, proposedFor, curveFor } from './trialmul.js';
 import {
   PATHS, PLAYER, HEROES, HERO_ORDER, DIFFICULTIES, RUN, MAX_LEVEL, MAX_GEM_TIER, SLOT_KINDS, GEMS, GEM_TIERS, LEVEL_CHOICES, XP_TABLE, dropTierFor,
-  LEGENDARY, pairOrder, legendaryName, nextId, bumpId, bagAdd,
+  LEGENDARY, pairOrder, legendaryName, nextId, bumpId, bagAdd, biomeFor,
 } from './data.js';
 import { heroSheet, characterFromHero, characterKit, defaultCharacter, listLib, getLib, putLib, deleteLib } from './lab.js';
 import { gearSheet, SIM_COLOURS } from './gearsim.js';
+import { SCALE, SCALE_SET, scaleTrial, scaleSet, scaledMults, isAnchor } from './scaletrial.js';
 import { computeStats, setHeroWeapons } from './entities.js';
 import { DEV } from './dev.js';
 import { In } from './input.js';
 import { show, toast } from './ui.js';
 import { sfx } from './audio.js';
-import { MODIFIERS, syncOmenFoes } from './modifiers.js';
+import { MODIFIERS, omenFits, syncOmenFoes } from './modifiers.js';
 import { recOn, setRec } from './fightrec.js';
 import { UNIQUES, uniqueLabel } from './uniques.js';
 import { BOSS_REF, isBossTest, bossSets, bossPick, bossTestHtml, bossNextHtml, placeBossTest, bossTestWon } from './bosstest.js';
@@ -45,7 +46,7 @@ export const TRIAL = {
   store: 'seraphfall.trial',     // localStorage: multipliers, setup, seeds, snapshots, results
   live: 'seraphfall.trial.live', // sessionStorage: a trial is being played in this tab (a reload restarts it)
   collection: 'trials',          // artifact database collection for results and the tuning table
-  min: 0.25, max: 10,            // multiplier range (ADR 0067: the curve's elite life reaches x6.75)
+  min: 0.25, max: 20,            // multiplier range (elite life: x6.75 on Normal, about x10 on Nightmare, ADR 0092)
   keepResults: 300,              // results kept in this browser
   // character level a hero could have by the end of the depth before (index = depth - 1), per difficulty tier;
   // XP_TABLE's plan (ADR 0098): 2 in depth 3, 3 in depth 5, 4 late in depth 7 on Normal, 5-6 on Nightmare, 7-8 on Judgement
@@ -122,6 +123,42 @@ function setMults(tier, depth, m) {
   load().mults[key(tier, depth)] = clean; persist();
   if (T && T.tier === tier && T.depth === depth) engage();
   return clean;
+}
+
+// ---------------------------------------------------------------- the scaling test (scaletrial.js, ADR 0092)
+const refHero = (tier, depth) => scaleSet(defaultSet('bow', depth, tier), tier, depth);
+// the values a depth of the test starts from: the anchor as it ships, the others by the formula from the anchor's
+// values as they stand now, so a correction of the anchor carries over. No omens, so every try is the same fight.
+export function scalePrepared(tier, depth) {
+  const A = SCALE.anchor;
+  if (isAnchor(tier, depth)) return { ...ONE(), ...shipFor(tier, depth), om: [] };
+  const am = load().scaled?.[key(A.tier, A.depth)] ? multsFor(A.tier, A.depth) : scalePrepared(A.tier, A.depth);
+  return { ...ONE(), ...scaledMults(am, tier, depth, refHero), om: [] };
+}
+const sameMults = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// changed by hand since it was prepared?
+const scaleTouched = (tier, depth) => { const k = key(tier, depth), was = load().scaled?.[k]; return !!was && !sameMults(was, data.mults[k]); };
+// put the prepared values in force, unless Chris has turned a knob since (`fresh`: also then)
+function scalePrepare(tier, depth, fresh = false) {
+  if (!fresh && scaleTouched(tier, depth)) return multsFor(tier, depth);
+  const m = setMults(tier, depth, scalePrepared(tier, depth));
+  (data.scaled ||= {})[key(tier, depth)] = clone(m); persist();
+  return m;
+}
+function startScale(tier, depth, fresh = false) {
+  if (!scaleTrial(tier, depth)) return null;
+  scalePrepare(tier, depth, fresh);
+  const s = load().setup;
+  Object.assign(s, { path: 'bow', hero: HEROES[s.hero]?.path === 'bow' ? s.hero : 'archer', tier, depth, set: SCALE_SET }); persist();
+  return begin(s);
+}
+function scaleHtml() {
+  const rows = SCALE.trials.map(({ tier, depth }) => {
+    const D = DIFFICULTIES[tier], hand = scaleTouched(tier, depth), n = load().results.filter((r) => r.tierI === tier && r.depth === depth && r.setId === SCALE_SET).length;
+    return `<button class="go" data-act="scale" data-tier="${tier}" data-d="${depth}"><span style="color:${D.css}">${D.name}</span> ${depth}${n ? ` <small>(${n} played)</small>` : ''}</button>${hand ? `<button data-act="scalereset" data-tier="${tier}" data-d="${depth}" title="your own values are in force; go back to the prepared ones">your values ↺</button>` : ''}`;
+  });
+  return `<div class="tcol" style="margin-bottom:12px"><h4 style="margin-top:0">Scaling test</h4><div class="tbar">${rows.join('')}</div>
+    <small class="muted">Hunter in a fixed reference set, no omens. Start with Normal 8: Nightmare 1, 4 and 8 are calculated from it, and follow if you change its values. They should feel about as hard. The Archon is not scaled.</small></div>`;
 }
 
 // ---------------------------------------------------------------- the artifact database (as fightrec.js)
@@ -207,9 +244,26 @@ export function bossSet(path, depth, kind = 'ref') {
   ch.from = `${kind === 'good' ? 'Good set' : 'Reference'} for the bosses of depth ${depth}`;
   return ch;
 }
+// The planned hero of Normal depths 7 and 8 (ADR 0093): what a careful player without lucky finds arrives with, to check
+// the values against someone in plainer gear than Chris'. Average rolls, items of the depth before, no legendary gems.
+export const PLANNED_SET = 'planned';
+const PLANNED = {
+  7: { lvl: 3, il: 6, gems: { main: [3], off: [3, 3], armor: [3, 3, 3], ring1: [3], ring2: [3], amulet: [3] } },
+  8: { lvl: 4, il: 7, gems: { main: [4], off: [4, 4], armor: [4, 3, 4], ring1: [4], ring2: [3], amulet: [4] } },
+};
+const PLANNED_COL = { main: ['sapphire'], off: ['emerald', 'emerald'], armor: ['ruby', 'topaz', 'ruby'], ring1: ['amethyst'], ring2: ['amethyst'], amulet: ['amethyst'] };
+export const hasPlanned = (path, tier, depth) => path === 'bow' && tier === 0 && !!PLANNED[depth];
+export function plannedSet(depth) {
+  const P = PLANNED[depth], ch = defaultSet('bow', depth, 0);
+  ch.lvl = P.lvl; ch.picks = { might: P.lvl - 1 };
+  for (const [k, tiers] of Object.entries(P.gems)) Object.assign(ch.gear[k], { il: P.il, roll: 1, gems: tiers.map((t, i) => ({ c: PLANNED_COL[k][i], t })) });
+  ch.from = `Planned hero: average gear on arrival at depth ${depth}`;
+  return ch;
+}
 // the sets to choose from for a path / tier / depth: [{ id, label, ch }]
 export function setChoices(path, tier, depth) {
-  const out = [{ id: 'default', label: depth === 1 && tier === 0 ? 'Default: fresh hero' : `Default: best gear by the end of depth ${depth - 1}` }];
+  const out = [...(path === 'bow' && scaleTrial(tier, depth) ? [{ id: SCALE_SET, label: 'Scaling test: fixed reference set' }] : []), { id: 'default', label: depth === 1 && tier === 0 ? 'Default: fresh hero' : `Default: best gear by the end of depth ${depth - 1}` }];
+  if (hasPlanned(path, tier, depth)) out.push({ id: PLANNED_SET, label: `Planned hero: average gear on arrival at depth ${depth}, no legendaries` });
   const snap = load().snaps[`${path}:${tier}:${depth}`];
   if (path === 'bow' && tier === 0 && TRIAL.bossGems[depth]) out.push({ id: BOSS_REF, label: `Reference set for the bosses of depth ${depth}` });
   if (snap) out.push({ id: 'snap', label: `Your last dev run: start of depth ${depth} (${new Date(snap.at).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })})` });
@@ -223,7 +277,9 @@ export function setChoices(path, tier, depth) {
   return out;
 }
 function resolveSet(id, path, tier, depth) {
+  if (id === SCALE_SET && path === 'bow' && scaleTrial(tier, depth)) return refHero(tier, depth);
   if (id === BOSS_REF && path === 'bow' && tier === 0) { const ch = bossSet(path, depth); if (ch) return ch; }
+  if (id === PLANNED_SET && hasPlanned(path, tier, depth)) return plannedSet(depth);
   if (id === 'snap') { const s = load().snaps[`${path}:${tier}:${depth}`]; if (s) return clone(s.ch); }
   if (id?.startsWith('lib:')) { const ch = getLib('characters', id.slice(4)); if (ch?.path === path) return ch; }
   return defaultSet(path, depth, tier);
@@ -274,7 +330,7 @@ export function applyKit(p, ch) {
     let top = 0; for (const it of [...p.bag, ...Object.values(p.eq)]) if (typeof it?.id === 'number') top = Math.max(top, it.id);
     bumpId(top);
   }
-  for (const g of load().setup.gems || []) giveGems(p, g); // the setup's "gems to bring" land in the pouch
+  if (T?.setId !== SCALE_SET) for (const g of load().setup.gems || []) giveGems(p, g); // the setup's "gems to bring" land in the pouch
   computeStats(); setHeroWeapons();
   p.hp = p.stats.maxHp; p.mana = p.stats.maxMana;
 }
@@ -296,7 +352,7 @@ export function initTrial(h) {
     state: () => (T ? { ...T, ch: undefined, mults: multsFor(T.tier, T.depth), time: r2(G.time - T.t0) } : null),
     setup: () => clone(load().setup), mults: multsFor, setMults, table: tuningTable, results: () => clone(load().results),
     start: (o = {}) => { const s = { ...load().setup, ...o }; load().setup = s; persist(); return begin(s); },
-    boss: startBoss, defaultSet, bossSet, open: () => openSetup(), panel: () => openPanel(), end: (o = 'given up') => finish(o), replay: (fresh) => replay(fresh),
+    boss: startBoss, defaultSet, bossSet, scale: startScale, scalePrepared, refHero, plannedSet, setChoices, open: () => openSetup(), panel: () => openPanel(), end: (o = 'given up') => finish(o), replay: (fresh) => replay(fresh),
   };
 }
 
@@ -322,7 +378,7 @@ function engage() {
 // the omens of the depth in play follow the trial's choice at once (rolled = what the dice gave on entry)
 function syncOmens() {
   if (!T || T.t0 == null || G.zone === 'town' || G.level !== T.depth || !G.map || !host.omens) return; // t0: the depth is built
-  const want = Array.isArray(TM.m.om) ? TM.m.om : (G.modsRolled || G.mods || []);
+  const want = Array.isArray(TM.m.om) ? TM.m.om.filter((k) => omenFits(k)) : (G.modsRolled || G.mods || []);
   const cur = G.mods || [];
   if (want.length === cur.length && want.every((k) => cur.includes(k))) return;
   host.omens([...want]);
@@ -411,8 +467,8 @@ function finish(outcome) {
   T.ended = outcome;
   const res = {
     id: `trial-${Date.now().toString(36)}`, at: new Date().toISOString(), outcome,
-    tier: DIFFICULTIES[T.tier].name, tierI: T.tier, depth: T.depth, path: T.path, hero: T.hero, set: T.setLabel, seed: T.seed,
-    level: p?.lvl ?? null, mults: multsFor(T.tier, T.depth), omens: [...(G.mods || [])],
+    tier: DIFFICULTIES[T.tier].name, tierI: T.tier, depth: T.depth, path: T.path, hero: T.hero, set: T.setLabel, setId: T.setId, seed: T.seed,
+    level: p?.lvl ?? null, mults: multsFor(T.tier, T.depth), omens: [...(G.modsEnded || G.mods || [])],
     ...(T.boss ? { boss: T.boss } : {}),
     time: r2((T.wonAt ?? G.time) - T.t0), taken: Math.round(T.taken + (TM.taken || 0)), low: r2(T.low), heals: T.heals,
     kills: (G.run?.kills || 0) - T.kills0, elites: (G.run?.elites || 0) - T.elites0,
@@ -527,18 +583,18 @@ function knobRows(tier, depth, live) {
     <td class="tv"><input data-k="bag" class="tmul" value="${m.bag}" size="4"><small>${m.bag === BAG0 ? 'as shipped' : `${m.bag > BAG0 ? '+' : ''}${m.bag - BAG0}`}</small></td>
     <td><button data-act="bag" data-d="1">+1</button><button data-act="bag" data-d="4">+4</button></td></tr></table>
     <p class="muted">Uber Elites always enrage at half life (phase 2), follow each attack with a red circle (combo), stream their bolts (casters, shades) and call for aid when left alone.</p>
-    ${omenRows(m, live)}
+    ${omenRows(m, live, depth)}
     <div class="tbar"><button data-act="reset" title="the values the game ships for this depth">As shipped</button>${curveFor(tier, depth) ? `<button data-act="curve" title="the difficulty curve's proposal for this depth (ADR 0067)">Curve proposal</button>` : ''}${depth > 1 ? `<button data-act="copyprev">Copy depth ${depth - 1}</button>` : ''}
     <small class="muted">${live ? 'Applies now: damage at once, every living foe\'s life is rescaled.' : 'Kept for this depth and difficulty.'}</small></div>`;
 }
 // omens (level modifiers) of this depth: rolled as in a run, or a fixed choice (none is a choice too)
-function omenRows(m, live) {
+function omenRows(m, live, depth) {
   const fixed = Array.isArray(m.om), on = fixed ? m.om : (live ? G.mods || [] : []);
   const btn = (k) => {
     const o = MODIFIERS[k];
     return `<button data-act="omen" data-v="${k}" class="tomen ${o.kind} ${on.includes(k) ? 'on' : ''}" title="${esc(o.desc)}${OMEN_ON_BUILD[k] ? ' (on the next (re)start)' : ''}">${o.icon} ${o.name}${OMEN_ON_BUILD[k] ? '*' : ''}</button>`;
   };
-  const ids = Object.keys(MODIFIERS);
+  const ids = Object.keys(MODIFIERS).filter((k) => omenFits(k, biomeFor(depth)));
   return `<h4>Omens</h4>
     <div class="tbar"><button data-act="omenroll" class="${fixed ? '' : 'on'}">Rolled, as in a run</button><button data-act="omennone" class="${fixed && !m.om.length ? 'on' : ''}">None</button>
       <small class="muted">${fixed ? 'Fixed for this depth.' : live ? `Rolled on entry: ${on.length ? on.map((k) => MODIFIERS[k].name).join(', ') : 'none'}. Click one to fix your own set.` : 'Each try rolls its own. Click one to fix your own set.'}</small></div>
@@ -646,6 +702,7 @@ function render() {
     const seedKept = load().seeds[key(s.tier, s.depth)] !== undefined;
     el.innerHTML = `<h3>Depth Trials <small class="muted">dev mode · play one depth for real, tune it, play it again</small></h3>
       ${bossTestHtml(bossChoices, s.bossSet, load().results)}
+      ${scaleHtml()}
       <div class="tcols"><div class="tcol">
         <h4>Hero</h4><div class="tbar">${Object.keys(PATHS).map((p) => `<button data-act="path" data-v="${p}" class="${p === s.path ? 'on' : ''}">${PATHS[p].name}${p === 'bow' ? ' ★' : ''}</button>`).join('')}</div>
         <div class="tbar">${heroes.map((h) => `<button data-act="hero" data-v="${h}" class="${h === s.hero ? 'on' : ''}">${HEROES[h].name.replace('The ', '')}</button>`).join('')}</div>
@@ -743,6 +800,8 @@ function act(a, el) {
       putLib('characters', name, ch); s.set = `lib:${name}`; ui.saveName = ''; toast(`Set "${name}" saved`, 'gold'); break;
     }
     case 'start': persist(); begin(s); sfx('confirm'); return;
+    case 'scale': startScale(+d.tier, +d.d); sfx('confirm'); return;
+    case 'scalereset': scalePrepare(+d.tier, +d.d, true); break;
     case 'boss': startBoss(d.v); sfx('confirm'); return;
     case 'bossnext': startBoss(d.v, true); sfx('confirm'); return;
     case 'title': stop(); closeUi(); host.teardown(); host.openTitle(); return;
