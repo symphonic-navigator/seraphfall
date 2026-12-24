@@ -156,27 +156,31 @@ function prep(name, scene) {
   for (const o of meshes) {
     const src = o.material;
     if (src.name === 'chest_wood' || src.name === 'chest_metal') o.material = chestMaterial(name, src.name, o);
-    else o.material = src.map ? toon(0xffffff, { map: src.map }) : toon(src.name === 'chest_inner' ? 0x2a170c : (src.color?.getHex() ?? 0xffffff));
+    else o.material = src.map ? toon(0xffffff, name === 'unique_debtor' ? { map: src.map, emissive: 0xffffff, emissiveMap: src.map, emissiveIntensity: 0.3 } : { map: src.map }) : toon(src.name === 'chest_inner' ? 0x2a170c : (src.color?.getHex() ?? 0xffffff));
     o.castShadow = true;
     if (name.startsWith('chest_')) o.receiveShadow = true; // the lid shades the cavity
-    // ~1.2% of the model's size, expressed in this mesh's local units
+    // ~1.2% of the model's size (less where rags and chains would drown in it), expressed in this mesh's local units
     const s = new THREE.Vector3(); o.matrixWorld.decompose(new THREE.Vector3(), new THREE.Quaternion(), s);
-    const hull = new THREE.Mesh(hullGeometry(o.geometry, (name.startsWith('gear_') ? 0.007 : 0.012) / s.x), outlineMat);
+    const hull = new THREE.Mesh(hullGeometry(o.geometry, (name.startsWith('gear_') ? 0.007 : name === 'unique_debtor' ? 0.005 : 0.012) / s.x), outlineMat);
     hull.castShadow = false; hull.userData.hull = true;
     o.add(hull);
   }
   templates.set(name, { root, top, size: hb.getSize(new THREE.Vector3()) });
 }
 
-export function loadAssets(base = 'assets/models/') {
-  if (ASSETS.promise) return ASSETS.promise;
-  const loader = new GLTFLoader();
-  ASSETS.promise = Promise.all(MODEL_NAMES.map((n) => fetch(`${base}${n}.json`)
+// One model, fetched once. The game loads MODEL_NAMES ahead; what only one boss needs (unique_debtor) is asked for
+// when that boss is about to appear.
+const fetched = new Map();
+export function loadModel(n, base = 'assets/models/') {
+  if (!fetched.has(n)) fetched.set(n, fetch(`${base}${n}.json`)
     .then((r) => r.json())
-    .then((j) => parseGlb(loader, Uint8Array.from(atob(j.data), (c) => c.charCodeAt(0)).buffer))
+    .then((j) => parseGlb(new GLTFLoader(), Uint8Array.from(atob(j.data), (c) => c.charCodeAt(0)).buffer))
     .then((g) => prep(n, g.scene))
-    .catch((e) => console.warn(`model ${n} not loaded:`, e))))
-    .then(() => { ASSETS.ready = true; });
+    .catch((e) => console.warn(`model ${n} not loaded:`, e)));
+  return fetched.get(n);
+}
+export function loadAssets(base = 'assets/models/') {
+  ASSETS.promise ??= Promise.all(MODEL_NAMES.map((n) => loadModel(n, base))).then(() => { ASSETS.ready = true; });
   return ASSETS.promise;
 }
 

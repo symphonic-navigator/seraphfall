@@ -1,6 +1,6 @@
 # ADR 0088: Twelve Unique bosses for depths 2, 4, 6 and 8
 
-- Status: accepted, not released (`UNIQUE.released` in `js/uniques.js` is off)
+- Status: accepted, depth 2 released on 2026-12-22, depth 4 on 2026-12-23, depths 6 and 8 to follow (`UNIQUE.released` in `js/uniques.js`)
 - Date: 2026-12-22
 
 ## Context
@@ -45,11 +45,13 @@ single hit above 40 % of it, nearly always winnable for an average player. `tool
 the Lab bot, `tools/curve/uniques.mjs` measures. Results for Normal are in `tools/curve/uniques.json`. The bot is a
 yardstick: it knows the gimmicks but has no surprise to get over, so the real numbers come from playing them.
 
+Depths 2 and 4 are measured in their reference sets (see the play tests), 6 and 8 still in the older default set.
+
 | Depth | Boss | Gimmick | Won | Time | Lowest life (median) |
 |---|---|---|---|---|---|
-| 2 | Old Mattock, the Sexton | digs after you by lantern light; shoot the lantern and he is blind | 24/24 | 53 s | 38 % |
-| 2 | The Rootwife | hangs out of reach until three sap-hearts burst, then crawls | 23/24 | 56 s | 27 % |
-| 2 | The Moth Bride | can only be hurt in candlelight, and snuffs the candles | 24/24 | 56 s | 36 % |
+| 2 | Old Mattock, the Sexton | digs after you by lantern light; shoot the lantern and he is blind | 24/24 | 28 s | 61 % |
+| 2 | The Rootwife | hangs out of reach until three sap-hearts burst, then crawls | 24/24 | 37 s | 57 % |
+| 2 | The Moth Bride | can only be hurt in candlelight, and snuffs the candles | 23/24 | 29 s | 55 % |
 | 4 | The Bellfounder | rings shockwaves with one gap, faster the hotter he gets; quench him in the basin | 24/24 | 62 s | 34 % |
 | 4 | The Tallow Abbot | his wax slows and burns; shoot out the wick to stop the fire | 24/24 | 56 s | 28 % |
 | 4 | The Tithe-Taker | takes a socketed gem per hit; free the chained debtors to win it back | 24/24 | 56 s | 40 % |
@@ -67,10 +69,261 @@ better gear than the difficulty accounts for (without it the Sexton lasted 7 s i
 - Judgement, 8 fights per boss at depths 2 and 4, 6 at depths 6 and 8: 81 of 84 won, 49 to 71 s, median lowest life
   17 to 39 %.
 
+### Play tests
+
+2026-12-22, Chris, Normal depth 2, well-geared Ranger, before the change below (from the fight recorder):
+
+- Old Mattock: beaten once in 33 s after several deaths. Good and hard, life -5 % (1470 to 1400).
+- The Rootwife and the Moth Bride: beaten in 21 s each, too short. Life +10 % (1130 to 1240, 800 to 880).
+- With the extra life the bot lost too often to the Rootwife in Nightmare, so the damage factor there fell from 2.2 to
+  1.95. The bot, 24 fights per boss at depth 2: Nightmare 62 of 72 won, 53 to 63 s; Judgement 62 of 72 won, 52 to 61 s.
+- Same day, second step: his recorded kills were far shorter than the bot's, so both went to +50 % of their first life
+  (1700 and 1200), about as long as Old Mattock for him. The bot now needs about 80 s and wins 23 of 24 (Normal). The
+  Rootwife is the hardest of the three later on: 8 of 12 in Nightmare, 7 of 12 in Judgement (Moth Bride 11 and 10).
+- Principle (Chris): the bosses are optional, so they should be hefty. If one is still too tame, raise its danger next,
+  not its life.
+- Third step, the Moth Bride's danger (Chris agreed): in his three fights no Dive ever hit and the first candle went out
+  after 16 to 18 s, so her darkness never mattered. Now she dives twice in a row (three times in phase 2), the later
+  dives aim at where the hero is running, she goes for a candle every round, her swarm puts out the candles it flies over,
+  and she sends more moths; hit 23 to 25, life unchanged. The bot takes 144 % of its life instead of 114 % on Normal and
+  wins 24 of 24, 17 of 24 in Nightmare, 8 of 12 in Judgement.
+- Fourth step, slightly better than average gear (iron bow of item level 2 to 3): the Moth Bride was too hard, Old Mattock
+  only fell with a fountain running, the Rootwife is right as she is.
+  - Old Mattock: 60 to 80 % of his damage came from the blind sweeps, in the very phase that is meant as the reward for
+    shooting the lantern. They come slower (0.6 s warning, longer pause), reach a little less and hit about 18 % softer.
+  - Moth Bride, halfway back: one dive in phase 1 and two in phase 2, a candle every second round, the swarm puts out one
+    light, fewer moths; hit 25 to 22, life 1200 to 1050.
+  - In the lost fight a pack of three dealt 92 of 156 damage. Hunting packs (`updateHunters`) now wait while a Unique
+    fights, as they do for the Archon.
+  - Bot damage taken on Normal: Mattock 105 to 77 % of life, Moth Bride 144 to 89 %. Nightmare 16 of 16 each; Judgement
+    16 of 16 and 13 of 16.
+  - Old Mattock's hint line now explains the burning trench of phase 2; the ring's meaning was not clear in play.
+- Fifth step, a fixed reference set (Chris, 2026-12-22: "what do we tune against?"). The Rootwife suddenly felt much
+  harder although nothing of hers had changed: his gear changes from fight to fight. From now on the bosses of a depth
+  are tuned against **one set per depth** and judged by Chris' fights in it, without fountain. Goal: with this set a win
+  every second or third try, clearly easier with top gear, and weak gear may lose.
+  - The set (`bossSet` in `js/trial.js`): the finds of the depth itself in every slot, as the balance simulator's Hunter
+    wears them half way down (`tools/curve/bossgear.mjs`, 221 runs), with the gems of the 80 % model (ADR 0067) after
+    half of the depth's drops. Depth 2: item level 2, bow 15, quiver 16, armor 18, rings 12 + 12, amulet 20; Flawless
+    sapphire in the bow, Flawless and Chipped topaz in the quiver, Flawless and Chipped ruby in the armor.
+  - The bot in it, 24 fights each, all won: Old Mattock 17 s, 19 % of life taken; Rootwife 33 s, 67 %; Moth Bride 28 s,
+    39 %. The bot numbers above are from the older, weaker set (item level 1, no amulet) and not comparable.
+  - His eight recorded Rootwife fights (3 won, 5 lost) had 93 to 125 damage per second on the gear sheet against 121 of
+    the set, but only 120 life against 165: he wears topaz in the armor, not ruby.
+  - `F7`, section *Unique boss*: *Wear the reference set* (`js/refset.js`). It stays on over a death, a restart and a
+    reload; the hero's own gear is kept with the run and comes back with the same row.
+- Sixth step, all three scaled up together. Chris beat each on the first try in the reference set, without omens: easy,
+  and about equally hard. His fights (165 life):
+
+  | Boss | Time | Damage taken | Lowest life | Life | Hit |
+  |---|---|---|---|---|---|
+  | Old Mattock | 32 s | 198 | 79 | 1400 to 2100 | 13 to 17 |
+  | The Rootwife | 34 s | 113 | 54 | 1700 to 2050 | 31 to 38 |
+  | The Moth Bride | 34 s | 153 | 31 | 1050 to 1250 | 22 to 29 |
+
+  - Against the last two he wore a found bow (41.8 instead of 32.7 damage a shot) in place of the set's. So they get less
+    extra life: with the set's own bow all three should now last him about 50 s, and the damage he takes should come
+    close to his life plus what he heals. The set now holds: a find put on goes to the bag (`hold` in `js/refset.js`).
+  - The factors of Nightmare and Judgement at depth 2 fall by as much ([5.5, 1.95] to [4.2, 1.52], [6.8, 2.1] to
+    [5.2, 1.64]), so those tiers stay about where they were: the bot wins 44 of 48 and 44 of 48.
+- Seventh step (Chris agreed: "step by step"). His fights after the sixth, full set, no omens:
+
+  | Boss | Won | Time | Lowest life of 165 | Change |
+  |---|---|---|---|---|
+  | Old Mattock | 1 of 1 | 46 s | 122 | hit 17 to 20, blind 11 to 8 s |
+  | The Rootwife | 1 of 3, by the bug below | 67 s, 59 s (lost), 114 s | 62 | life 2050 to 1850, hit 38 to 33 |
+  | The Moth Bride | 1 of 1 | 86 s | 59 | life 1250 to 1100 |
+
+  - None of Old Mattock's 13 blind sweeps hit; he is dangerous when he digs, so he is blind for less time.
+  - Bug: after 4 s outside the lair a boss gives up, and the fight started over while her life stayed low. The Rootwife
+    hung up three new hearts, each worth 12 % of her life, and died without a second phase. Now hearts, halves (Sister
+    Concord) and phase stay as the hero left them; only when the boss has healed to full life at home does it start over.
+- Eighth step: no boss changed. Chris is content after nine fights in the reference set (no omens, full set):
+
+  | Boss | Won | Time | Lowest life of 165 |
+  |---|---|---|---|
+  | Old Mattock | 3 of 3 | 56, 57, 58 s | 108, 103, 46 |
+  | The Rootwife | 3 of 3 | 64, 52, 68 s | 26, 59, 33 |
+  | The Moth Bride | 2 of 3 | 58, 42 s (lost at 53 s, she had 97 life left) | 19, 3 |
+
+  - That is easier than the aim of a win every second or third try, but close: four of the eight wins took him to a fifth
+    of his life or less. He knows all three by now.
+  - A second row in `F7` puts on the **good set** (depth 2 only; `TRIAL.goodGems`, `bossSet('bow', 2, 'good')`): the same
+    pieces with Chris' own gem pick, all tier II: ruby in the bow, two emeralds in the quiver, three topazes in the
+    armor, amethysts in both rings and the amulet. It should feel clearly easier, but still a boss fight. The bosses are
+    not tuned against it.
+  - The numbers say it is not stronger against a boss. Gear sheet, target boss: 94 damage a second against 121,
+    120 life against 165; in return life steal (8 %, half of it against a boss), 21 % more move speed and a dodge roll
+    every 0.72 instead of 0.92 s. The amethysts work at a third there (`JEWEL.eliteShare`, ADR 0077). The bot, average skill, Normal:
+
+    | Set | Old Mattock | The Rootwife | The Moth Bride |
+    |---|---|---|---|
+    | Reference (24 fights) | 24 won, 28 s, 48 % of life taken | 24 won, 37 s, 72 % | 23 won, 29 s, 47 % |
+    | Good (24) | 24 won, 32 s, 68 % | 23 won, 38 s, 82 % | 24 won, 32 s, 58 % |
+    | Good, ruby in the armor (16) | 16 won, 32 s, 45 % | 16 won, 39 s, 66 % | 16 won, 31 s, 35 % |
+    | Good, topaz in the quiver (16) | 16 won, 22 s, 33 % | 15 won, 31 s, 83 % | 15 won, 24 s, 53 % |
+
+    The bot makes little of speed; a good player may make more. His fights decide.
+- Ninth step: two gems of the good set swapped (Chris), no boss changed. With the set above he won 2 of 2 against Old
+  Mattock, 1 of 3 against the Rootwife and 0 of 3 against the Moth Bride.
+  - He ran out of mana. The reference set's bow holds a sapphire (mana on hit); the ruby took its place, and the Moth
+    Bride brings no foes that drop orbs. During 62 to 92 % of those fights he could not pay for a heal (28 mana): 1, 1
+    and 3 heals instead of 4 to 6. Life steal gave about 35 to 50 life a fight.
+  - Now a sapphire in the bow and one ruby for one of the topazes in the armor: 103 damage a second against a boss, 150
+    life, 16 mana a second instead of 1.6. Wins of the bot with little skill (`--skill novice`, 40 fights a boss; the
+    average bot wins nearly all):
+
+    | Set | Old Mattock | The Rootwife | The Moth Bride |
+    |---|---|---|---|
+    | Reference | 40 | 9 | 34 |
+    | Good, before | 37 | 22 | 25 |
+    | Good, now | 40 | 34 | 39 |
+
+  - Chris' learning: a boss rewards a balanced build, not min-maxing.
+- Tenth step: Old Mattock's hit 20 to 21.5 (+7 %, Chris: "a few percent"); the good set fits now. His seven fights in it
+  (150 life, no omens; mana for a heal nearly all the time):
+
+  | Boss | Won | Time | Lowest life of 150 |
+  |---|---|---|---|
+  | Old Mattock | 2 of 2 | 45, 60 s | 59, 88 |
+  | The Rootwife | 2 of 3 | 63, 84 s (lost once, straight after Old Mattock) | 62, 49 |
+  | The Moth Bride | 2 of 2 | 40, 49 s | 34, 17 |
+
+  - Bot against Old Mattock with 21.5, 40 fights a set: average skill 40 won in both sets; novice 37 in the reference set
+    (40 with 20) and 40 in the good one.
+- A good player with good gear is two to three times as fast as the bot, so bot times are an upper bound.
+
+### Sap-hearts
+
+Chris, 2026-12-22: ovals built from hexagon plates (`PROPS.heart` in `js/uniquefx.js`) with glowing seams between them.
+While a heart is alive its seams glow slowly up and down (2.4 s) and it swells a little; asleep before the fight, or
+burst, the seams stay in their darkest state. A hit flares the seams instead of the usual white flash. A burst heart
+stays as an open husk, so one sees what is done.
+
 ## Consequences
 
-- Release: play and tune, set `UNIQUE.released = true`, add their achievements (left out for now: they would show in the
-  list and spoil the bosses) and a compendium entry.
-- Whoever edits main.js keeps: `uniqueToBuild` before `generate`, `placeBuiltUnique` after `tagLevel`, `updateUniques`
+- Release goes depth by depth (Chris, 2026-12-22: depth 2 first, the others when they are balanced). `UNIQUE.released`
+  lists the depths where every run draws one of its three bosses, for every player; `UNIQUE.ready` those that are tuned
+  and wait for Chris' word. Depth 2 is out since that evening, depth 4 since 2026-12-23; add 6 and 8 as they are balanced. `F7`, *One drawn boss*, plays it that way beforehand.
+  - No repeat over the three difficulties holds for each depth on its own, so it does not depend on the others.
+  - The elites' lower legendary chances (ADR 0090) wait until all four depths are out: `uniqueDrawOn()` without a depth
+    asks for the full set, `uniqueDrawOn(L)` for one depth.
+  - A depth that was built before the release keeps its old layout and draws nothing, so no boss counts as met unseen.
+  - The compendium explains the bosses as soon as a depth is released. Achievements are still missing.
+- Leaving the depth heals (Chris, 2026-12-23): through a portal or to another depth, the boss is back at full life and
+  the fight starts from the beginning. Not locked: a trip to the merchant is allowed, chipping it down is not. Stairs and
+  a reload build the depth anew, so it stood there fresh already; only the town keeps the depth as it was, so
+  `restUniques()` runs at the start of `enterTown`. Leaving only its lair stays as it was: it heals 5 % a second.
+- Whoever edits main.js keeps: `restUniques` in `enterTown`, `uniqueToBuild` before `generate`, `placeBuiltUnique` after `tagLevel`, `updateUniques`
   after `updateElites`, `clearUniques` in `disposeLevel`, and `G.run.uniques` in `ascend`.
-- Test: `node tools/regress/uniques.mjs` (parts 1-5).
+- Test: `node tools/regress/uniques.mjs` (parts 1-8).
+
+### Depth 4: a reference set from a real run (2026-12-22)
+
+Chris played his own run down to depth 4, so that its set comes from real gear and not only from the model. The
+calculated set was far too strong, mostly too tough:
+
+| Hunter, half way down depth 4, Normal | Damage/s | Life | Effective life |
+|---|---|---|---|
+| Calculated (three rubies, one life pick, two topazes in the quiver) | 246 | 265 | 380 |
+| Chris, recorded fights 846-865 | up to 198 | 165 | 231-242 |
+| The set now (`TRIAL.bossReal`) | 195 | 165 | 237 |
+
+- Item level and rolls of the model were right (4 and about 1.1). The gems and the level-up picks were not: he plays
+  one ruby and two topazes in the armor, emeralds in the quiver, amethysts in the jewels, and took might twice.
+- Five tier II gems had leaked from the depth 2 good set into his run (fixed in PR #162). For them the set has one topaz
+  and the amulet's amethyst a tier lower than he wore.
+- Bot in the new set, 16 fights each, no boss changed:
+
+| Boss | Average | Time | Novice | Lowest life, novice (median) |
+|---|---|---|---|---|
+| The Bellfounder | 16/16 | 58 s | 15/16 | 50 % |
+| The Tallow Abbot | 16/16 | 53 s | 14/16 | 35 % |
+| The Tithe-Taker | 16/16 | 50 s | 13/16 | 18 % |
+
+- All three sit in the 45-75 s band. Chris' play test decides the rest. The sets of depths 6 and 8 rest on the same
+  assumptions and should get a real run too.
+
+### Depth 4, first step down (2026-12-23)
+
+Chris: "still a bit overtuned". Three recorded fights, all in his own gear (not the reference set) and with Crumbling
+Vaults running: #984 Bellfounder won in 81 s, #985 Tallow Abbot lost after 32 s with 62 % left, #990 Bellfounder lost
+after 77 s with 33 % left. The falling debris took 17 to 28 % of his damage, so it is left out below. Yardstick: his depth 2
+fights in the reference set, which he called right.
+
+| | Boss damage per second, share of his life | Time |
+|---|---|---|
+| Depth 2, reference set | 1.6 to 4.3 % | 42 to 64 s |
+| Bellfounder | 5.2 to 6.1 % | 81 s, about 113 s for the lost one |
+| Tallow Abbot | 9.0 % | about 80 s for the lost one |
+
+- Bellfounder: life 5510 to 4150 (-25 %). The toll dealt most of the damage and hit about 3 times in 10 s: its damage
+  1.1 to 0.9, the gap a fifth wider, and in phase 2 the second ring follows after 0.75 s instead of 0.42 s, so a hero
+  can answer both.
+- Tallow Abbot: life 4820 to 3700 (-23 %), hit 41 to 29 (-29 %). One fight only, so the damage is not cut all the way.
+- Tithe-Taker: not played yet. Lowered by 15 % in life and hit, to stay level with the other two.
+- Bot, reference set, 24 fights each: all won. The novice loses 3.1 / 3.6 / 4.6 % of its life per second, against
+  2.3 to 4.8 % on depth 2.
+- Nightmare and Judgement multiply the same base, so they came down too; they need their own look before release.
+
+### Depth 4, second round (2026-12-23)
+
+Chris: Bellfounder and Tallow Abbot "could do a little more damage"; the Tithe-Taker is fine. Again his own gear and
+Crumbling Vaults (left out below): #996 Bellfounder won in 55 s at 2.0 % of his life per second, #997 Tallow Abbot won in
+72 s at about 4 to 4.6 %, then the Tithe-Taker lost after about 60 s with 28 % left, at 5.0 %.
+
+- Bellfounder: hit 18 to 21 (+17 %). Tallow Abbot: hit 29 to 32 (+10 %). Life unchanged.
+- Bot, novice, reference set, 12 fights each: 11/12 in 48 s and 12/12 in 41 s, losing 3.6 and 4.3 % per second (before:
+  3.1 and 3.6). The Tithe-Taker is at 4.6 %, so the three sit closer together.
+- In #997 mana fell from a steady 60 to under 12 for the last 17 s, most likely because the sapphire in the bow was one of
+  the held gems. That is the mechanic, but nothing outside the fight's own meter said so. The inventory now marks a held
+  gem: dark and struck through in gold in its socket, a line on the gem and on its item, and a row above the stats.
+
+### Tithe-Taker, second phase (2026-12-23)
+
+Chris: "the second phase is rather... powerful". Three recorded fights (#997 lost at 28 %, #1004 won in 54 s, #1005 lost at
+16 %), split at the phase change:
+
+| | Life he took per second, phase 1 / 2 | Chris' damage per second, phase 1 / 2 | Mana, phase 1 / 2 |
+|---|---|---|---|
+| #997 lost | 7.6 / 8.5 | 101 / 59 | 32 / 14 |
+| #1004 won | 6.1 / 3.2 | 113 / 121 | 58 / 57 |
+| #1005 lost | 9.3 / 8.1 (debris included) | 102 / 56 | 53 / 43 |
+
+His hits are not the problem: in the lost fights the hero's damage halves, most likely because the gems that matter are gone
+and there is no quiet moment to win them back. Phase 2 only:
+
+- Every held gem falls out when the scales tip, so phase 2 starts with whole gear.
+- Two quill lunges in a row instead of three; 2.2 s of rest after the scales instead of 1.4 s.
+- Bot, novice, reference set, 24 fights: all won before and after; it loses 4.0 instead of 4.6 % of its life per second and
+  its lowest point rises from 27 to 44 %. That puts him between the Bellfounder (3.6) and the Tallow Abbot (4.3).
+- His chained debtors have a model of their own, an old man on his knees in chains, facing the camera. A ring of gold light
+  shows around them only while he holds a gem, so it says when freeing one pays off.
+
+### Depth 4 released (2026-12-23)
+
+Chris, after beating all three: "I think we can take this, the build is fairly optimised". His fights, own gear (all tier II
+gems, close to the reference set; a better crossbow against the Abbot):
+
+| | Time | Life he lost to the boss per second |
+|---|---|---|
+| Tithe-Taker #1008 | 55 s | 3.8 % |
+| Bellfounder #1008 | 48 s | 4.0 % |
+| Tallow Abbot #1010 | 48 s | 2.1 % |
+
+- Reference set, novice bot: 11/12, 12/12 and 24/24 won (Bellfounder, Tallow Abbot, Tithe-Taker).
+- Nightmare and Judgement keep their factors. Novice bot, 12 fights each: Bellfounder 9 and 9, Tallow Abbot 10 and 6,
+  Tithe-Taker 11 and 10 won, 42 to 49 s. Harder than Normal, still winnable; nobody has played them yet.
+- The same bot wins only 1 to 5 of 12 against the depth 2 bosses there. That is worth a look when Nightmare is played.
+
+### Boss test for depths 6 and 8 (2026-12-24)
+
+Chris tests these six in a second pass, with the hero the run log keeps at the end of depth 5 and depth 7 (ADR 0101), not
+in the run that tunes depths 5 to 8. Depth Trials could load that hero but had no bosses, the F7 panel had bosses but only
+inside the run, so the trials' setup got a boss test (`js/bosstest.js`): real chamber, nobody else, no omens.
+
+- The kept hero is as they arrive on the depth, the boss stands half way down: slightly behind the reference set.
+- No numbers changed. Since the level curve (ADR 0098) the reference sets are level 3 and 4 instead of 5. Bot, 12 fights each,
+  average / novice wins: Sister Concord 12/6, Warden Halter 12/9, Ashen Pilgrim 12/8, Recording Angel 12/11,
+  Lullaby Nurse 12/8, Last Herald 12/12, all 45 to 56 s. The Herald looks tame, Concord and the Nurse hard.
+- Chris' rule (2026-12-24): without an omen no blow far above half the life of a hero in the depth's normal gear.

@@ -34,7 +34,7 @@ import { CL, logHit, logHurt, logCast, logEvent, foeId } from './combatlog.js';
 import { noteKill } from './massacre.js';
 import { rollRes, rollTriple, noteProc, tickRes, resStrength, RES_HEX, RES_COLORS, RES_NAMES } from './resonance.js';
 import { legendaryFly } from './legendfx.js';
-import { stepUnique, stepProp, onUniqueDeath } from './uniques.js';
+import { stepUnique, stepProp, onUniqueDeath, activeUnique } from './uniques.js';
 
 const V = new THREE.Vector3();
 const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
@@ -1015,7 +1015,7 @@ export function updateHunters(dt) {
   // the threat is `th`: `T` is the tile enum, and a shadowing `T` made `T.FLOOR` undefined so no pack ever spawned
   const map = G.map, p = G.player, L = map.L, th = threat(L);
   if (!G.hunt) G.hunt = { t: Math.max(22, 48 - th * 2.5) };
-  if (p.dead || G.bossActive) return;
+  if (p.dead || G.bossActive || activeUnique()) return; // no pack from behind during a boss fight
   const busy = G.enemies.some((e) => e.active && !e.dead && !e.isBoss && Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < 12);
   G.hunt.t -= busy ? dt * 0.25 : dt;
   if (G.hunt.t > 0) return;

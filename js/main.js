@@ -52,7 +52,7 @@ import { listLib, getLib } from './lab.js';
 import { DEV, initDevToggle } from './dev.js';
 import { initRunTools, openRunTools, handleRunTools, runToolsTick } from './runtools.js';
 import { buildOf } from './trialmul.js';
-import { updateUniques, clearUniques, uniqueToBuild, placeBuiltUnique, fetchUniqueRig } from './uniques.js';
+import { updateUniques, clearUniques, restUniques, uniqueToBuild, placeBuiltUnique, fetchUniqueRig } from './uniques.js';
 import { initUniqueTools, uniqueDebug } from './uniquetools.js';
 import { initHpGraph, hpGraphOn, setHpGraph } from './hpgraph.js';
 import { initFightRec, tickFightRec, recOn, setRec, download as downloadFights } from './fightrec.js';
@@ -462,7 +462,7 @@ function placePlayer(x, z) {
 }
 
 function enterTown() {
-  endMassacre();
+  endMassacre(); restUniques(); // a Unique boss does not stay wounded (ADR 0088)
   G.dungeonStash = stashZone();
   if (G.townStash) restoreZone(G.townStash);
   else {
@@ -603,7 +603,7 @@ function loadLevel(L, seed = newSeed(), opts = {}) {
   G.levelSeed = seed; seedRandom(seed);
   // what the depth is built with: its shipped tuning or the run's own (ADR 0087); a rebuilt depth keeps what it had
   G.levelBuild = opts.build || buildOf(RUN.tier, L, G.run?.tune);
-  const uq = uniqueToBuild(G.levelBuild, L); // its Unique boss, if it has one (ADR 0088)
+  const uq = uniqueToBuild(G.levelBuild, L, !!opts.build); // its Unique boss, if it has one (ADR 0088)
   if (uq) fetchUniqueRig(uq);
   if (uq && !opts.build) G.levelBuild.uq = uq;
   const map = generate(L, { lair: G.levelBuild.uq });
@@ -630,12 +630,14 @@ function loadLevel(L, seed = newSeed(), opts = {}) {
   p.dodgeT = 0; p.atkT = 0; p.kbx = p.kbz = 0; p.iframes = 1.0;
   camTarget.copy(p.pos);
   if (b.id === 'heaven') st.cleanseT = 99;
-  seedRandom(seed + 2); spawnEnemiesForLevel();
-  seedRandom(seed + 3); spawnPatrols();
-  seedRandom(seed + 4); populateModifiers();
+  if (!G.trial?.boss) { // the boss test (bosstest.js): nobody but the boss
+    seedRandom(seed + 2); spawnEnemiesForLevel();
+    seedRandom(seed + 3); spawnPatrols();
+    seedRandom(seed + 4); populateModifiers();
+  }
   G.hunt = null;
   seedRandom(seed + 5);
-  if (map.isBoss) spawnBoss(map.rooms[map.stairs]);
+  if (map.isBoss && !G.trial?.boss) spawnBoss(map.rooms[map.stairs]);
   unseedRandom();
   // waypoint pillars (ADR 0084): placed from the seeded level and its named elites, no randomness of their own
   placeWaypoints(map, G.enemies); buildWaypoints(map, G.levelGroup, built.decor, b);

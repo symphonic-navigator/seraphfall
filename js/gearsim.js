@@ -15,7 +15,7 @@
 // damage per mana until the mana income (regen + mana on hit) is spent. Situational boosts are left out and
 // named in `notes` (Hunter Fury, the trap's +32 % on held elites, the Blade's riposte, extra targets).
 import { G } from './state.js';
-import { PLAYER, PATHS, GEM_SPEC, HERO_ORDER, HEROES, ENEMIES } from './data.js';
+import { PLAYER, PATHS, GEM_SPEC, HERO_ORDER, HEROES, ENEMIES, JEWEL } from './data.js';
 import { computeStats, weaponDamage, spellDamage, mainSwingTime, weaponSpeed } from './entities.js';
 import { characterKit, resolveExperiment } from './lab.js';
 import { useExperiment, currentExperiment } from './tuning.js';
@@ -143,6 +143,7 @@ function rotation(p, kit) {
 // the whole sheet of a character spec
 // targets to measure against: neutral, or one of the foe types with its resistances (ENEMIES resPhys / myth)
 export const SIM_TARGETS = { neutral: { name: 'Neutral target', phys: 1, myth: 1 },
+  tough: { name: 'Elite or Unique boss: jewellery gems at a third, life steal at half', phys: 1, myth: 1, jewel: JEWEL.eliteShare, leech: PLAYER.leech.elite },
   ...Object.fromEntries(Object.entries(ENEMIES).map(([k, e]) => [k, { name: k[0].toUpperCase() + k.slice(1), phys: 1 - (e.resPhys || 0), myth: e.myth ?? 1 }])) };
 // the whole sheet of a character spec; o.target: a SIM_TARGETS key
 export function gearSheet(ch, o = {}) {
@@ -163,9 +164,13 @@ export function liveSheet(o = {}) {
   } finally { G.player = real; }
 }
 function sheetOf(p, tgt) {
-  const s = p.stats, kit = kitOf(p, tgt), rot = rotation(p, kit);
+  // jewellery gems (ADR 0077): in full against a normal foe, at the target's share against a tough one. They go into the
+  // stand-in hero's own stats here, so every number below has them
+  const s = p.stats, j = s.j, sh = tgt.jewel ?? 1, jd = 1 + j.dmg * sh;
+  s.critChance += j.critChance * sh; s.critMul += j.critMul * sh;
+  const kit = kitOf(p, { ...tgt, phys: tgt.phys * jd, myth: tgt.myth * jd }), rot = rotation(p, kit);
   const dr = s.armor / (s.armor + 60);
-  const steal = rot.mainDps * (s.lifesteal.main || 0) + rot.spellDps * (s.lifesteal.spell || 0);
+  const steal = (rot.mainDps * (s.lifesteal.main || 0) + rot.spellDps * (s.lifesteal.spell || 0)) * (tgt.leech ?? 1);
   const heal = Math.round(s.maxHp * PLAYER.healFrac * (p.path === 'magic' ? PLAYER.mystic.heal : 1));
   return {
     path: p.path, pathName: PATHS[p.path].name, lvl: p.lvl,

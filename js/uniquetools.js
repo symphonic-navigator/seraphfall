@@ -1,4 +1,5 @@
 // Dev mode: the Unique bosses (ADR 0088) in a normal run, as a section of the playtest tools (F7, runtools.js).
+//   wear the reference set the bosses are tuned against (refset.js)
 //   put one here now, a few steps in front of the hero, or take it away again
 //   give this depth one: it gets its own chamber half way down when the depth is restarted (kept in the run)
 //   play with the draw of the finished game: one of three per depth 2, 4, 6, 8, never one met in an earlier difficulty
@@ -9,7 +10,8 @@ import { freeAt, lineClear, roomAt } from './dungeon.js';
 import { toast } from './ui.js';
 import { cheated } from './achievements.js';
 import { addToolSection, arrows, editTune, tuneOf } from './runtools.js';
-import { UNIQUES, UNIQUE_IDS, UNIQUE_DEPTHS, uniquesFor, uniqueLabel, uniqueDrawOn, setUniqueDraw, makeUnique, removeUnique, livingUnique, lairOf } from './uniques.js';
+import { refRows, refTick } from './refset.js';
+import { UNIQUE, UNIQUES, UNIQUE_IDS, UNIQUE_DEPTHS, uniquesFor, uniqueLabel, uniqueDrawOn, uniqueDrawMode, uniqueDepths, setUniqueDraw, makeUnique, removeUnique, livingUnique, lairOf } from './uniques.js';
 
 let here = null; // the boss the "put here" row shows
 // this depth's three first, then the others by how far their depth is
@@ -31,7 +33,7 @@ export function putHere(id) {
 export function uniqueDebug(id) { cheated(); return id ? putHere(id) : removeUnique(); }
 
 function rows() {
-  const L = G.level, order = uniqueOrder(L), fixed = tuneOf()?.uq, out = [];
+  const L = G.level, order = uniqueOrder(L), fixed = tuneOf()?.uq, out = refRows();
   if (!here || !UNIQUES[here]) here = order[0];
   if (!G.map.isTown) {
     out.push({
@@ -42,17 +44,19 @@ function rows() {
     const now = livingUnique();
     if (now) out.push({ label: () => `Take ${now.name} away`, run: () => { removeUnique(); } });
     const opts = [null, 'none', ...order], i = Math.max(0, opts.indexOf(fixed ?? null)), had = G.levelBuild?.uq;
-    const name = (v) => (v === null ? (uniqueDrawOn() ? 'as drawn' : 'none, as shipped') : v === 'none' ? 'none' : uniqueLabel(v));
+    const name = (v) => (v === null ? (uniqueDrawOn(L) ? 'as drawn' : 'none, as shipped') : v === 'none' ? 'none' : uniqueLabel(v));
     out.push({
       label: () => `Boss of depth ${L}: ${arrows(`<b>${name(opts[i])}</b>`)}${UNIQUES[fixed] ? tag(fixed) : ''} <small>${(fixed ?? null) !== null && fixed !== had ? 'on restart' : lairOf(G.map) && UNIQUES[had] ? 'in its chamber half way down' : ''}</small>`,
       title: 'It gets a chamber of its own; restart the depth to build it', cls: fixed ? 'changed' : '',
       step: (d) => { const v = opts[(i + d + opts.length) % opts.length]; editTune((t) => { if (v) t.uq = v; else delete t.uq; }); }, run: () => editTune((t) => { delete t.uq; }),
     });
   }
-  const flip = () => { cheated(); setUniqueDraw(!uniqueDrawOn()); };
-  out.push({ label: () => `One drawn boss on depths ${UNIQUE_DEPTHS.join(', ')}: <b>${uniqueDrawOn() ? 'ON' : 'off'}</b> <small>from the next depth on; all twelve met over the three difficulties</small>`, run: flip, step: flip });
+  const MODES = ['off', 'ready', 'all'], mode = uniqueDrawMode(), flip = (d = 1) => { cheated(); const v = MODES[(MODES.indexOf(mode) + d + 3) % 3]; setUniqueDraw(v === 'all' || (v === 'ready' && 'ready')); };
+  const list = (ds) => (ds.length ? `depth${ds.length > 1 ? 's' : ''} ${ds.join(', ')}` : 'none');
+  const say = { off: `as shipped (${list(UNIQUE.released)})`, ready: `as after the next release (${list(uniqueDepths())})`, all: 'all four depths, the finished game' };
+  out.push({ label: () => `One drawn boss: ${arrows(`<b>${say[mode]}</b>`)} <small>from the next depth on; never the same one twice over the three difficulties</small>`, run: () => flip(1), step: flip });
   const seen = G.run.uniques?.seen;
-  if (uniqueDrawOn() && seen && Object.keys(seen).length) out.push({ label: () => `<small>Drawn so far: ${UNIQUE_DEPTHS.filter((d) => seen[d]?.[RUN.tier]).map((d) => `D${d} ${uniqueLabel(seen[d][RUN.tier])}`).join(', ') || 'none yet'}; still to come here: ${uniquesFor(L).filter((id) => !(seen[L] || []).includes(id)).map(uniqueLabel).join(', ') || 'none'}</small>` });
+  if (uniqueDepths().length && seen && Object.keys(seen).length) out.push({ label: () => `<small>Drawn so far: ${UNIQUE_DEPTHS.filter((d) => seen[d]?.[RUN.tier]).map((d) => `D${d} ${uniqueLabel(seen[d][RUN.tier])}`).join(', ') || 'none yet'}; still to come here: ${uniquesFor(L).filter((id) => !(seen[L] || []).includes(id)).map(uniqueLabel).join(', ') || 'none'}</small>` });
   return out;
 }
-export function initUniqueTools() { addToolSection({ id: 'uniques', title: 'Unique boss', rows }); }
+export function initUniqueTools() { addToolSection({ id: 'uniques', title: 'Unique boss', rows, tick: refTick }); }

@@ -10,6 +10,7 @@
 //
 // Another module can add its own block of rows: addToolSection({ id, title, rows: () => [row, ...] }). A row is
 //   { label: () => html, run?: () => {}, step?: (dir) => {}, on?: () => bool, title?: 'hover text' }
+// A section's optional tick() runs twice a second during play.
 // run = confirm / click, step = left / right (◀ ▶ in the label via `arrows(html)`).
 import { G } from './state.js';
 import { RUN, DIFFICULTIES, HEROES, MAX_LEVEL } from './data.js';
@@ -197,7 +198,7 @@ function badge() {
   b.innerHTML = txt ? `<b>TUNED</b> depth ${G.level} · ${txt}` : '';
 }
 let badgeT = 0, badgeSeed = null;
-export function runToolsTick(dt) { if ((badgeT -= dt) <= 0 || badgeSeed !== G.levelSeed) { badgeT = 0.5; badgeSeed = G.levelSeed; badge(); } }
+export function runToolsTick(dt) { if ((badgeT -= dt) <= 0 || badgeSeed !== G.levelSeed) { badgeT = 0.5; badgeSeed = G.levelSeed; badge(); for (const s of sections) s.tick?.(); } }
 
 export function initRunTools(h) {
   host = h;

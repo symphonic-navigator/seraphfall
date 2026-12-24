@@ -350,15 +350,25 @@ in the HUD, are noted in recorded fights (`context.tuned`), and end the run's ac
 `addToolSection` (`js/runtools.js`). `window.__tools` works in the console; `node tools/regress/runtools.mjs` checks it.
 
 **Unique bosses** ([ADR 0088](docs/adr/0088-unique-bosses.md)): twelve optional bosses, three each for depths 2, 4, 6
-and 8, a tier above the Uber Elites. They are not in the released game yet; dev mode reaches them in two ways:
+and 8, a tier above the Uber Elites. Every run meets one of the three on depth 2 and one on depth 4; depths 6 and 8 follow as
+they are balanced. Dev mode reaches them all:
 
+- **Reference set:** `F7`, section *Unique boss*, *Wear the reference set of depth N* (Normal, Hunter) puts on the gear
+  the bosses are tuned against; it stays on over deaths and restarts, and your own gear comes back with the same row. Depth 2
+  has a second row, the *good set*: the same pieces with other gems, to compare. One switches straight between the two.
 - **In a run:** `F7`, section *Unique boss*. *Put here now* stands one in front of the hero. *Boss of depth N* builds one
-  into the depth on its next restart, in a chamber of its own half way down. *One drawn boss* plays with the draw of the
-  finished game: one of three per depth, never one already met in an earlier difficulty.
+  into the depth on its next restart, in a chamber of its own half way down. *One drawn boss* switches between
+  the game as shipped, as after the next release and all four depths: one of three per depth, never one
+  already met in an earlier difficulty. A depth is released with `UNIQUE.released` in `js/uniques.js`.
 - **In the Balancing Lab:** the *Unique* list beside the foe picker (this depth's three first), or the ready situations
   `Unique D2 ...` to `Unique D8 ...`. Their numbers are knobs under *Experiments*, group *Uniques*.
 
-`node tools/curve/uniques.mjs` simulates all twelve, `node tools/regress/uniques.mjs` tests them.
+Gems the Tithe-Taker holds are marked in the inventory until they are won back. `node tools/curve/uniques.mjs` simulates all twelve, `node tools/regress/uniques.mjs` tests them.
+
+**Boss test** (dev mode, top of the Depth Trials setup, `js/bosstest.js`): fight one Unique with one hero, as often as it
+takes. The hero kept at the end of the depth before is picked if there is one (run log), else the reference set. The boss is
+alone on its depth, no omens, the hero starts in front of its chamber; the fight ends when one of them falls and goes to
+`trials` with `boss` and `slain` / `died`. The run in the slot is not touched. `node tools/regress/boss-test.mjs` tests it.
 
 **Life graph** ([ADR 0063](docs/adr/0063-life-graph.md)): `F8` in dev mode (or the debug menu row) shows a small
 chart in the bottom-right corner with the hero's life over the last 15 s to 5 min (click the window label to
