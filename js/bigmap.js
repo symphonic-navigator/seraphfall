@@ -35,7 +35,7 @@ export function setMapOpacity(v) {
 const C = {
   floor: 'rgba(222,200,170,.26)', floorDone: 'rgba(255,236,200,.36)', edge: 'rgba(255,226,170,.85)', fray: [255, 222, 150],
   lava: 'rgba(255,96,24,.55)', door: '#ffd24a',
-  exit: '#6af0ff', exitBoss: '#d040ff', up: '#f0e6c8', portal: '#6ab8ff', chest: '#ffb040',
+  exit: '#6af0ff', exitBoss: '#d040ff', up: '#f0e6c8', upShut: '#c04038', portal: '#6ab8ff', chest: '#ffb040',
   item: '#ffffff', key: '#ffd24a', foe: '#ff4a4a', elite: '#d080ff', guardian: '#ff9a2a', uber: '#ffd24a',
   pet: '#9fe870', hero: '#ffffff', wayp: '#6af0ff', waypOff: '#8a93a6', shrine: '#ffd23a', spring: '#4affc8',
   npc: { fountain: '#4aa8ff', priest: '#ff5a3a', wisewoman: '#b070ff', gambler: '#ffc050' },
@@ -231,7 +231,7 @@ export function updateBigmap(dt) {
     ring(X(mx, mz), Y(mx, mz), r * 2.1, col, t); tri(X(mx, mz), Y(mx, mz), r * 1.15, col, true); used.add(map.isBoss ? 'boss' : 'exit');
   }
   const su = map.stairsUp;
-  if (su && !map.isTown) { tri(X(su.x, su.z - 1), Y(su.x, su.z - 1), r * 1.05, C.up); used.add('up'); }
+  if (su && !map.isTown) { const shut = !!map.upShut; tri(X(su.x, su.z - 1), Y(su.x, su.z - 1), r * 1.05, shut ? C.upShut : C.up); used.add(shut ? 'upShut' : 'up'); }
   if (map.isTown && G.built?.town) {
     const tw = G.built.town;
     dot(X(tw.spots.portal[0], tw.spots.portal[1]), Y(tw.spots.portal[0], tw.spots.portal[1]), r, C.portal); ring(X(tw.spots.portal[0], tw.spots.portal[1]), Y(tw.spots.portal[0], tw.spots.portal[1]), r * 1.8, C.portal, t); used.add('portal');
@@ -291,6 +291,7 @@ const LEGEND = [
   ['exit', 'Way down', (x, y, r) => tri(x, y, r, C.exit, true)],
   ['boss', 'Boss gate', (x, y, r) => tri(x, y, r, C.exitBoss, true)],
   ['up', 'Way up', (x, y, r) => tri(x, y, r, C.up)],
+  ['upShut', 'Way up (closed)', (x, y, r) => tri(x, y, r, C.upShut)],
   ['portal', 'Portal', (x, y, r) => dot(x, y, r * 0.8, C.portal)],
   ['wayp', 'Waypoint', (x, y, r) => obelisk(x, y, r, C.wayp, false)],
   ['waypOff', 'Dormant waypoint', (x, y, r) => obelisk(x, y, r, C.waypOff, false)],

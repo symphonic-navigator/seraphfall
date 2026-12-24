@@ -8,7 +8,7 @@ import { openCompendium, handleCompendiumInput, initCompendium } from './compend
 import { animateBleed } from './bleed.js';
 import { initBackdrop, resizeBackdrop, updateBackdrop, renderFrame, forceShadow } from './backdrop.js';
 import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN, LEVEL_CHOICES, LEVELUP, makeWeapon, makeArmor, makeJewel, makeGem, makeLegendaryGem, gemTopTier, bagAdd, DIFFICULTIES, RUN, unlockedTier, unlockTier, lootLevel, HERO_ORDER, heroName, LOOT_CAP } from './data.js';
-import { STAIRS } from './stairs.js';
+import { STAIRS, shutStairsUp } from './stairs.js';
 import { generate, buildLevel, computeFlow, roomAt, W, H, makeCrate, makeBarrel } from './dungeon.js';
 import { forgetSurface, tickTextures } from './textures.js';
 import { tickFlow } from './flow.js';
@@ -676,6 +676,7 @@ function loadLevel(L, seed = newSeed(), opts = {}) {
   placeWaypoints(map, G.enemies); buildWaypoints(map, G.levelGroup, built.decor, b);
   tagLevel();
   placeBuiltUnique(); // after tagLevel: its death is kept in the run, not with the depth's foes
+  if (G.trial && map.stairsUp) shutStairsUp(map, G.built.stairsUp, b); // a trial is this one depth: no way back up (ADR 0059)
   computeFlow(p.pos.x, p.pos.z);
   setTrack(b.music);
   const name = map.isBoss ? 'The Archon’s Sanctum' : b.title;
@@ -700,6 +701,7 @@ function loadLevel(L, seed = newSeed(), opts = {}) {
 function takeStairs(dir) {
   if (G.mode !== 'play') return;
   if (dir > 0 && G.trial && trialOutcome('cleared')) return; // a Depth Trial ends at the stairs down
+  if (dir < 0 && (G.trial || G.lab)) return; // and has no way back up (the Lab's arena has no stairs at all)
   G.mode = 'transition'; sfx('stairs'); G.channel = null;
   const p = G.player, s = dir > 0 ? G.map.stairsDown : G.map.stairsUp;
   if (s) G.stairWalk = { dir, t: 0, x0: p.pos.x, z0: p.pos.z, x1: s.x, z1: s.z - 2.1 };
@@ -814,7 +816,11 @@ function updateStairs(dt) {
     }
   }
   // up
-  if (map.stairsUp && G.stairsArmed && onStairs(p, map.stairsUp)) {
+  if (map.upShut) { // barred in a Depth Trial: say so when the hero walks up to the bars
+    const s = map.stairsUp, at = Math.abs(p.pos.x - s.x) < 1.3 && Math.abs(p.pos.z - s.z) < 1.25;
+    if (at && !G._upWarned) { toast('The way up is closed in a Depth Trial', 'warn'); sfx('menu'); }
+    G._upWarned = at;
+  } else if (map.stairsUp && G.stairsArmed && onStairs(p, map.stairsUp)) {
     if (G.bossActive) {
       if (!G._upWarned) { G._upWarned = true; toast('The Archon’s power seals this place', 'warn'); sfx('menu'); }
     } else takeStairs(-1);

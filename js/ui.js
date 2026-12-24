@@ -406,9 +406,9 @@ export function updateMinimap(dt, force) {
     exit = { x: mx, z: mz };
     c.fillStyle = exitCol; c.beginPath(); c.arc(mx * S, mz * S, 3.5, 0, 7); c.fill();
   }
-  // the stairs up: a pale triangle pointing up
+  // the stairs up: a pale triangle pointing up, red while a Depth Trial keeps them closed
   const su = map.stairsUp;
-  if (su && !map.isTown) { const x = su.x * S, z = (su.z - 1) * S; c.fillStyle = '#f0e6c8'; c.beginPath(); c.moveTo(x, z - 4); c.lineTo(x + 3.5, z + 2.5); c.lineTo(x - 3.5, z + 2.5); c.closePath(); c.fill(); }
+  if (su && !map.isTown) { const x = su.x * S, z = (su.z - 1) * S; c.fillStyle = map.upShut ? '#c04038' : '#f0e6c8'; c.beginPath(); c.moveTo(x, z - 4); c.lineTo(x + 3.5, z + 2.5); c.lineTo(x - 3.5, z + 2.5); c.closePath(); c.fill(); }
   if (map.isTown && G.built?.town) { const tw = G.built.town; c.fillStyle = '#6ab8ff'; c.beginPath(); c.arc(tw.spots.portal[0] * S, tw.spots.portal[1] * S, 3.5, 0, 7); c.fill(); for (const o of tw.interact) { c.fillStyle = { fountain: '#4aa8ff', priest: '#ff5a3a', wisewoman: '#b070ff', gambler: '#ffc050' }[o.id] || '#c35cff'; c.fillRect(o.x * S - 2.5, o.z * S - 2.5, 5, 5); } }
   else if (G.portal && G.portal.level === G.level) { c.fillStyle = '#6ab8ff'; c.beginPath(); c.arc(G.portal.x * S, G.portal.z * S, 3, 0, 7); c.fill(); }
   for (const ch of G.chests) if (!ch.open && !ch.foe) { c.fillStyle = '#ffb040'; c.fillRect(ch.x * S - 2, ch.z * S - 2, 4, 4); }

@@ -23,6 +23,7 @@ node tools/regress/scale-trials.mjs  # scaling test: fixed sets, formula values,
 node tools/regress/archon-normal.mjs  # the Archon's life per difficulty, Normal has its own factors (ADR 0093)
 node tools/regress/brute-blow.mjs    # brutes' blows on Normal: about half the life at most, Glass Cannon fades (ADR 0093)
 node tools/regress/planned-set.mjs   # the planned hero as a gear set for Normal depths 7 and 8 (ADR 0093)
+node tools/regress/trial-way-up.mjs [shot_dir]  # Depth Trials: the stairs up are barred and say so, open in a normal run (ADR 0059)
 node tools/regress/depth-trials.mjs  # Depth Trials: default sets, foe multipliers, replay, outcomes, slots untouched (ADR 0059)
 node tools/regress/hpgraph.mjs    # life graph statistics: min, drop, taken/gained, pauses (ADR 0063); plain Node, no browser
 node tools/regress/kb-newcomer.mjs [root] [shot.png]  # first steps, two mouse buttons at once, held Multishot, F lock, pad unchanged (ADR 0109)

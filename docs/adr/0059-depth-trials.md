@@ -56,6 +56,10 @@ this number bigger" but not "does this depth feel crisp". His plan:
    verdict (too easy / crisp / too hard) plus a note, in localStorage and in the artifact database (collection
    `trials`) for Claude. The fight recorder tags fights with the trial (`context.trial`). *Save table for Claude*
    writes the tuning table to `trials/table`.
+6. **No way back up** (Chris, 2026-12-24, who lost an attempt by walking up by accident): in a trial the stairs up are
+   barred (`shutStairsUp` in `js/stairs.js`: bars, blocked entry row, red light, red on both maps, a line of text at
+   the bars). They are closed after the depth is populated, so foes and loot stand exactly where a run has them. The
+   town portal stays: it leads back to the same spot. The Lab's arena has no stairs.
 
 ## Consequences
 

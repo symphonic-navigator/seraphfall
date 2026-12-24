@@ -70,6 +70,16 @@ export function shaftTiles(s) {
   return out;
 }
 
+// Close the way up (Depth Trials, ADR 0059): iron bars across the foot of the flight, the entry row blocked too, and
+// `map.upShut` for the maps. Called once the depth is populated, so a trial's foes stand where a run's would.
+export function shutStairsUp(map, group, biome) {
+  const s = map.stairsUp; if (!s || map.upShut) return;
+  map.upShut = true;
+  for (const x of [s.ax - 1, s.ax]) map.blockSet.add(s.az * map.W + x);
+  group.userData.glow.material.color.set(0xff3020); // the light over the arch turns red
+  group.add(makeUpGate(biome));
+}
+
 // ---------------------------------------------------------------- meshes
 function stepMat(biome) {
   const flat = biome.id === 'hell' ? 0x4a1c14 : biome.id === 'forest' ? 0x3a3a2c : 0x8a7050;
@@ -140,6 +150,15 @@ export function makeStairsDown(biome) {
   g.add(grate);
   g.userData.glow = posts[0]; g.userData.glow2 = posts[1]; g.userData.grate = grate;
   return g;
+}
+
+// the bars that close the way up: a portcullis in front of the lowest step, with a red lock in the middle
+function makeUpGate(biome) {
+  const gate = new THREE.Group(), bar = toonC(biome.bars ?? 0x55555f), z = 0.46, h = 1.35;
+  for (let i = 0; i < 7; i++) gate.add(part(GEO.box, bar, 0.08, h, 0.08, -0.9 + i * 0.3, h / 2, z, true));
+  for (const y of [0.3, 0.8, h]) gate.add(part(GEO.box, bar, 2.1, 0.09, 0.1, 0, y, z, true));
+  const lock = new THREE.Mesh(GEO.sphere, basicC(0xff3020)); lock.scale.setScalar(0.15); lock.position.set(0, 0.8, z + 0.08); gate.add(lock);
+  return gate;
 }
 
 // gradient for the doorway at the top of the stairs up: faint light from above, black where it meets the landing

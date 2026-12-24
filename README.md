@@ -323,7 +323,7 @@ to tune how hard it is (`docs/adr/0059`):
    from them (*As shipped*).
 3. *Start*. The depth plays as usual; a badge shows the multipliers. `F7` or Pause → *Trial settings* opens the panel: turn the knobs live
    (damage at once, every living foe's life is rescaled), replay from the start, end and record.
-4. The stairs down end the trial as *cleared*, a death as *died* (no permadeath). Rate it (too easy / crisp / too
+4. The way back up is closed: iron bars and a red light on the stairs up, a red triangle on the maps. The stairs down end the trial as *cleared*, a death as *died* (no permadeath). Rate it (too easy / crisp / too
    hard), add a note, then replay the same layout, roll a new one, or go on to the next depth.
 
 Results (time, damage taken, lowest life, heals, kills, multipliers, verdict) are kept in the browser and saved to
