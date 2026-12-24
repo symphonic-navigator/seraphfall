@@ -55,7 +55,7 @@ const CHAPTERS = [
         row(g('dodge'), `Dodge roll: invulnerable for ${sec(PLAYER.iframes)}, ${sec(PLAYER.dodgeCd)} cooldown (the Hunter rolls farther, see Paths).`),
         row(g('lock'), `Target lock (hold): face the enemy you hit last (else the nearest one in front, up to ${LOCK.range} m), move freely, every attack goes to it. Flick the right stick (keyboard only: an arrow key) to switch target. Breaks beyond ${LOCK.keep} m. With a mouse: hold the middle button to pin the foe under the cursor.`),
         row(g('interact'), 'Talk to the townsfolk, use the altars and the fountain.'),
-        row(g('map'), 'Full-screen map of the depth; the game keeps running.'),
+        row(g('map'), 'Full-screen map of the depth; the game keeps running. A fight hides it and it comes back once the fight is over; press again to see it during the fight.'),
         row(g('portal'), `Town portal: stand still for ${TOWN.portalChannel} s. Not while an alerted enemy is within ${TOWN.portalAlertRange} m; a hit cancels it.`),
         row(g('inv'), 'Inventory: gear, gems, jewelry, sockets.'),
         row(g('pause'), 'Pause menu, settings and this Compendium.'),

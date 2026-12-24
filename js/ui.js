@@ -287,7 +287,8 @@ export function updateHud() {
   cdSlot('skPortal', 0, { blocked: !G.channel && !!G.portalWhy, chan: G.channel ? G.channel.t / TOWN.portalChannel : -1 });
   $('skLock').classList.toggle('on', !!p.lock);
   // D-pad down = map (lit while open), D-pad up = quick upgrade (glows while an item upgrade waits; ADR 0064/0062)
-  setCls('skMap', 'on', !!G.bigmap);
+  setCls('skMap', 'on', !!G.bigmap && !G.bigmapHeld);
+  setCls('skMap', 'held', !!G.bigmapHeld); // open, but a fight hides it: it comes back by itself
   const upN = G.upgradesN || 0;
   setCls('skUpg', 'glow', upN > 0 && !p.dead);
   const ub = $('skUpgN'), ut = upN > 0 ? `+${upN}` : '';
