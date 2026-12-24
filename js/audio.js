@@ -216,7 +216,9 @@ const SAMPLE_KEYS = ['swing', 'swing3', 'hit', 'hitMyth', 'bow', 'arrowHit', 'sp
   // a critical hit (ADR 0060): anvil ring + glass and spark shatter, on top of the normal hit sound
   'crit',
   // the post mortem on the death screen: one toll per point (ADR 0092)
-  'postMortem'];
+  'postMortem',
+  // mimics (mimic.js): waking up, the bite, the tongue, the lid lifting a crack
+  'mimicWake', 'mimicBite', 'mimicTongue', 'mimicPeek'];
 // per-key gain so frequent sounds don't dominate
 const SAMPLE_GAIN = {
   hit: 0.55, hitMyth: 0.5, pickup: 0.45, arrowHit: 0.5, swing: 0.7, swing3: 0.85, bow: 0.65, enemyShoot: 0.45,
@@ -225,6 +227,7 @@ const SAMPLE_GAIN = {
   equipArmor: 0.8, equipWeapon: 0.75, equipJewel: 0.8, pickItem: 0.5, pickValuable: 0.85, fury: 0.85, riposte: 0.9, crit: 0.75, postMortem: 0.7,
   trapSet: 0.6, nomana: 0.7, wisp: 0.6, confirm: 0.6, clear: 0.8, victory: 0.9, die: 1.0,
   petHowl: 0.45, petYip: 0.45, petPurr: 0.55, petChirp: 0.5, petHoot: 0.45,
+  mimicWake: 0.95, mimicBite: 0.85, mimicTongue: 0.75, mimicPeek: 1.6,
   bossShot: 0.35, thanks: 1.4, lastWords: 1.4, lastWordsJudgement: 1.4, scream: 0.9, crawl: 0.8, dodge: 0.6, enemyDie: 0.6, loot: 0.6, hurt: 0.8, slam: 0.9, burst: 0.8, spell: 0.7,
 };
 const buffers = {};
@@ -245,7 +248,73 @@ function playSample(name) {
   src.playbackRate.value = VOICE_LINES.has(name) ? 1 : 0.93 + Math.random() * 0.14;
   const g = ctx.createGain(); g.gain.value = SAMPLE_GAIN[name] ?? 0.75;
   src.connect(g); g.connect(sfxBus); src.start();
+  if (VOICE_LINES.has(name)) voiceEnd = Math.max(voiceEnd, ctx.currentTime + b.duration);
   return true;
+}
+// ---- the heroes' barks (barks.js, ADR 0108): sfx/barks/<hero>_<key>.mp3, fetched once that hero plays
+const BARK_GAIN = 0.7;
+const voices = {}, voicesRequested = new Set();
+let voiceEnd = 0; // when the voice speaking now (a bark or the Archon) falls silent, on the audio clock
+export function loadVoice(hero, keys) {
+  if (!ctx || voicesRequested.has(hero)) return;
+  voicesRequested.add(hero);
+  for (const k of keys) {
+    fetch(`sfx/barks/${hero}_${k}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
+      .then((ab) => ctx.decodeAudioData(ab)).then((b) => { voices[`${hero}_${k}`] = b; })
+      .catch(() => { /* this line stays unsaid */ });
+  }
+}
+export const voiceBusy = () => !!ctx && ctx.currentTime < voiceEnd;
+// is anybody going to hear it? With the sound off a one-time line is kept for later
+export const voiceAudible = () => !AudioState.muted && VOL.sfx > 0;
+// speaks the line and returns its length in seconds, or 0 while it can't (still loading, audio locked)
+export function playVoice(hero, key) {
+  const b = voices[`${hero}_${key}`];
+  if (!b || ctx.state !== 'running') return 0;
+  const src = ctx.createBufferSource(), g = ctx.createGain();
+  src.buffer = b; g.gain.value = BARK_GAIN;
+  src.connect(g); g.connect(sfxBus); src.start();
+  voiceEnd = ctx.currentTime + b.duration;
+  return b.duration;
+}
+// ---- the townsfolk (towntalk.js, ADR 0111): sfx/town/<clip>.mp3, fetched on arriving in the town
+const talks = {}, talksRequested = new Set();
+let talk = null; // what is being said: { gain, sources, end }
+export function loadTalk(names) {
+  if (!ctx) return;
+  for (const n of names) {
+    if (talksRequested.has(n)) continue;
+    talksRequested.add(n);
+    fetch(`sfx/town/${n}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
+      .then((ab) => ctx.decodeAudioData(ab)).then((b) => { talks[n] = b; })
+      .catch(() => { /* this line stays unsaid */ });
+  }
+}
+// speaks the clips one after the other; returns their length in seconds, or 0 while it can't
+export function playTalk(names) {
+  const bufs = names.map((n) => talks[n]);
+  if (!ctx || ctx.state !== 'running' || bufs.some((b) => !b)) return 0;
+  stopTalk();
+  const gain = ctx.createGain(), t0 = ctx.currentTime; gain.gain.value = BARK_GAIN; gain.connect(sfxBus);
+  let t = t0;
+  const sources = bufs.map((b, i) => {
+    const src = ctx.createBufferSource(); src.buffer = b; src.connect(gain);
+    if (i) t += 0.06;
+    src.start(t); t += b.duration; return src;
+  });
+  talk = { gain, sources, end: t }; voiceEnd = t;
+  return t - t0;
+}
+// cuts the townsperson short with a quick fade
+export function stopTalk() {
+  if (!talk || !ctx) return;
+  const t = ctx.currentTime;
+  if (t < talk.end) {
+    talk.gain.gain.setTargetAtTime(0, t, 0.04);
+    for (const s of talk.sources) s.stop(t + 0.2);
+    voiceEnd = t + 0.2;
+  }
+  talk = null;
 }
 
 const last = {};
@@ -256,7 +325,7 @@ export function sfx(name) {
   last[name] = now;
   if (playSample(name)) return;
   switch (name) {
-    // upgrade gain floater bursting (gains.js): synth fallback until sfx/gainPop.mp3 has loaded
+    // upgrade gain floater bursting (gains.js): a bright little pop with a glassy tail
     case 'gainPop': tone('sine', 1500, 2900, 0.07, 0.09); tone('triangle', 2400, 3600, 0.12, 0.04, 0.02); hiss(7000, 2.5, 0.06, 0.08); break;
     case 'swing': hiss(1800, 0.8, 0.14, 0.35, 'bandpass', 0, 600); break;
     case 'swing3': hiss(1400, 0.7, 0.22, 0.5, 'bandpass', 0, 300); tone('sawtooth', 160, 60, 0.18, 0.12); break;
@@ -278,7 +347,7 @@ export function sfx(name) {
     case 'slam': tone('sine', 90, 30, 0.5, 0.55); hiss(400, 0.5, 0.5, 0.5, 'lowpass', 0, 80); break;
     case 'pickup': tone('sine', 880, 1320, 0.12, 0.15); break;
     case 'fury': hiss(600, 1, 0.4, 0.25); tone('sawtooth', 70, 140, 0.5, 0.25); break;
-    // Resonance procs (ADR 0076): a bright lance, a crackling arc, a ringing blast (synth until Chris picks takes)
+    // Resonance procs (ADR 0075): a bright lance, a crackling arc, a ringing blast (synth until Chris picks takes)
     case 'resPierce': tone('sine', 1760, 2640, 0.18, 0.12); hiss(6000, 3, 0.12, 0.12, 'highpass'); break;
     case 'resChain': hiss(3500, 2.5, 0.22, 0.25, 'bandpass', 0, 6000); tone('square', 1200, 600, 0.12, 0.06); tone('square', 900, 1500, 0.1, 0.05, 0.05); break;
     case 'resDetonate': tone('sine', 160, 40, 0.45, 0.4); hiss(900, 0.6, 0.4, 0.5, 'lowpass', 0, 150); [988, 1319].forEach((f, i) => tone('sine', f, f, 0.5, 0.06, 0.03 + i * 0.04)); break;

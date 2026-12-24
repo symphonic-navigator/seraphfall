@@ -42,6 +42,9 @@ export const MODIFIERS = {
     desc: 'While you fight, things fall from above. Watch the ground. They hurt enemies too.' },
   bloodless: { kind: 'curse', name: 'Bloodless', minL: 2, icon: '♱',
     desc: 'Enemies drop no life orbs, but mana orbs are more common.' },
+  // more of the depth's chests are mimics (mimic.js, MIMIC.nasty). The text only hints at it (Chris, 2026-12-23)
+  nasty: { kind: 'curse', name: 'Nasty Surprise', minL: 2, icon: '☹',
+    desc: 'Fortune smiles down here, with far too many teeth. Mind what you reach for.' },
   glass: { kind: 'mixed', name: 'Glass Cannon', minL: 1, icon: '◈',
     get desc() { return `You deal ${pctMore(GLASS.dealt)} more damage and take ${pctMore(GLASS.taken)} more.`; } },
   bloodthirst: { kind: 'boon', name: 'Bloodthirst', minL: 1, icon: '♥',
@@ -92,7 +95,9 @@ function rolled(L, isBoss) {
   // depth 1: one omen, depths 2-4: one or two, from 5: two curses; often a blessing on top
   const curses = L <= 1 ? 1 : L <= 4 ? (Math.random() < 0.45 ? 2 : 1) : 2;
   const boon = L <= 1 ? Math.random() < 0.35 : Math.random() < (curses >= 2 ? 0.65 : 0.4);
-  const pool = (kinds) => Object.keys(MODIFIERS).filter((k) => kinds.includes(MODIFIERS[k].kind) && MODIFIERS[k].minL <= L);
+  const pool = (kinds) => Object.keys(MODIFIERS).filter((k) => kinds.includes(MODIFIERS[k].kind) && MODIFIERS[k].minL <= L
+    // a depth built before this omen existed (a save, a depth walked back to) must roll as it did then
+    && (k !== 'nasty' || !!G.levelBuild?.nasty));
   const out = [];
   const clashes = (k) => CLASH.some((pair) => pair.includes(k) && pair.some((o) => o !== k && out.includes(o)));
   const take = (list) => {
@@ -164,7 +169,7 @@ export function modEnemyKill(e) {
     const a = Math.max(1, Math.round(p.stats.maxHp * 0.04));
     p.hp = Math.min(p.stats.maxHp, p.hp + a);
   }
-  if (hasMod('brood') && (e.type === 'warrior' || e.type === 'brute') && !e.broodling) {
+  if (hasMod('brood') && (e.type === 'warrior' || e.type === 'brute') && !e.broodling && !e.mimic) {
     const n = e.type === 'brute' ? 3 : 2;
     const room = G.map.rooms[e.room] || null;
     for (let i = 0; i < n; i++) {

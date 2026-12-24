@@ -1,12 +1,13 @@
 // Player, enemies, projectiles, pickups, chests, doors and the boss.
 import * as THREE from 'three';
 import { G } from './state.js';
+import { rlHit, rlKill, rlSource, rlDrop, rlPicked, rlOrb, rlHurt, rlCount } from './runlog.js';
 import {
   rand, randi, pick, clamp, ENEMIES, SKINS, SKIN_TUNE, rollEnemyType, enemyHpMul, enemyDmgMul, PLAYER, PATHS, GEMS,
   GEM_SPEC, gemSpec, JEWEL, JEWEL_SLOTS, jewelSockKind, makeWeapon, makeArmor, makeJewel, rollLoot, scaleFor, ITEM_COLOR, biomeFor, foeBiomeFor, MAX_LEVEL, RUN, lootLevel, gemPower, gemParts,
-  WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, archonLastWords, archonLastWordsVoice, ARCHON_FADE, relicLevel, DIFFICULTIES, TRAP, bowSlot, isPassive, isRanged, threat, bagAdd, gearCount, SCALING,
+  WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, archonNormal, archonLastWords, archonLastWordsVoice, ARCHON_FADE, relicLevel, DIFFICULTIES, TRAP, bowSlot, isPassive, isRanged, threat, bagAdd, gearCount, SCALING,
 } from './data.js';
-import { moveCircle, walkable, passable, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, tileAt, W, H, T } from './dungeon.js';
+import { moveCircle, rollOverLava, walkable, gateBetween, shotBlocked, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, tileAt, W, H, T } from './dungeon.js';
 import { LAVA } from './lava.js';
 import { TM, trialDmgMul, trialPack, runShip } from './trialmul.js';
 import { GEO, part, toonC, basicC, spawnParticles, addTelegraph, flashRing, slashArc, FX, telegraphsAt, telegraphCovers } from './gfx.js';
@@ -16,6 +17,7 @@ import { makeHero, makeEnemyModel, makeKeyMesh, makeCrown, CROWN_AT } from './mo
 import { riggedFor, makeRiggedModel, updateRig, leaveCorpse, updateCorpses, crownRigged } from './rigged.js';
 import { In, stickToWorld } from './input.js';
 import { sfx, setTrack, duckMusic } from './audio.js';
+import { barkNoMana } from './barks.js';
 import { makeArchonModel, animateArchon, fallArchon, mendArchon, archonRigReady } from './archon.js';
 import { getModel, getTinted } from './assets.js';
 import { dmgNum, critNum, toast, onInventoryChanged, showBanner } from './ui.js';
@@ -24,21 +26,24 @@ import { hitBreakablesArc, hitBreakablesAt, hitBreakablesShot } from './breakabl
 import { shotHits } from './screenhit.js';
 import { spawnElites, onEliteDeath, makeElite, ELITES, uberStream } from './elites.js';
 import { hitstop, shake, camKick, onEnemyHit, squashEnemy, killBurst, impactFx, shotLanded, onPlayerHurt, dropGrade, dropFx, updateDropFx, dropLanded, FEEL } from './juice.js';
+import { updateStride, walkSpeed, strideTrail } from './stride.js';
 import { startGlide, updateGlide, updateAfterimages, GLIDE } from './glide.js';
 import { tryPressure, updatePressure, endPressure, volleyFor, ATTACK_NAMES, tryEscape, escapeHit } from './pressure.js';
-import { modEnemySpawn, modEnemyKill, modDrops, modDealt, modTaken, modStats, keyOmen } from './modifiers.js';
+import { modEnemySpawn, modEnemyKill, modDrops, modDealt, modTaken, modStats, keyOmen, endOmens } from './modifiers.js';
 import { rollDrop, updateUpgradeMark, pickupToast, tickLuck } from './upgrades.js';
 import { updateLock, lockAngle, noteHit } from './lock.js';
 import { noteHurt, foeSrc, attackName } from './recap.js';
 import { pmHit, pmHurt, pmDodged, pmCast, pmMana, pmHealDenied } from './postmortem.js';
 import { CL, logHit, logHurt, logCast, logEvent, foeId } from './combatlog.js';
 import { noteKill } from './massacre.js';
+import { retire } from './gpufree.js';
 import { rollRes, rollTriple, noteProc, tickRes, resStrength, RES_HEX, RES_COLORS, RES_NAMES } from './resonance.js';
 import { legendaryFly } from './legendfx.js';
+import { rollMimic, makeMimicModel, stepDisguise } from './mimic.js';
 import { stepUnique, stepProp, onUniqueDeath, activeUnique } from './uniques.js';
 
 const V = new THREE.Vector3();
-const angDiff = (a, b) => { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; };
+const angDiff = (a, b) => { let d = (a - b) % (Math.PI * 2); if (d > Math.PI) d -= Math.PI * 2; else if (d < -Math.PI) d += Math.PI * 2; return d; }; // no loop: ends for any number (ADR 0100)
 const dirAngle = (x, z) => Math.atan2(x, z);
 
 // ================================================================ player
@@ -53,7 +58,7 @@ export function createPlayer(path, hero = null) {
       armor: makeArmor(1, { roll: 1, name: 'Padded Jerkin' }),
       ring1: makeJewel('ring', 1, path), ring2: null, amulet: null,
     },
-    bag: [], stash: [], // stash: items the companion carried to town (js/companion.js), offered at the altar
+    bag: [],
     hp: 100, mana: 60, stats: null,
     lvl: 1, xp: 0, levelUps: 0, picks: { life: 0, might: 0, armor: 0, mana: 0, roll: 0 },
     atkT: 0, atkDur: 0, combo: 0, comboT: 0, hitDone: true,
@@ -198,6 +203,14 @@ export function setHeroWeapons() {
 // ---------------------------------------------------------------- experience
 // every named elite of the run so far is slain (the top-level gate and the Archon's reward)
 export const isThorough = () => (G.run?.eliteTotal || 0) > 0 && (G.run.elites || 0) >= G.run.eliteTotal;
+// The Unique bosses ("the old ones", ADR 0088) this run has met on this difficulty, and how many of them fell. Only what
+// a depth was really built with counts: a depth without a released boss, or built before it had one, asks for nothing.
+export function oldOnes() {
+  const u = G.run?.uniques, met = Object.keys(u?.seen || {}).filter((L) => u.seen[L]?.[RUN.tier]);
+  return { met: met.length, slain: met.filter((L) => u.dead?.[`${RUN.tier}:${L}`]).length };
+}
+// The secret ending (the Archon's last words, on Judgement the Apotheosis) asks for every named elite and every old one (ADR 0106)
+export const earnedSecretEnding = () => { const o = oldOnes(); return isThorough() && o.slain >= o.met; };
 export function gainXp(n) {
   const p = G.player;
   if (!p || p.dead || p.lvl >= MAX_CHAR_LEVEL || G.lab) return; // the Balancing Lab fixes the hero's level
@@ -239,7 +252,7 @@ function autoTarget(x, z, face, maxD, cone) {
     if (d > maxD) continue;
     const a = Math.abs(angDiff(dirAngle(dx, dz), face));
     if (a > cone) continue;
-    if (!lineClear(x, z, e.pos.x, e.pos.z) && d > 1.5) continue;
+    if (!lineClear(x, z, e.pos.x, e.pos.z) && (d > 1.5 || gateBetween(x, z, e.pos.x, e.pos.z))) continue;
     const score = d + a * 3;
     if (score < bs) { bs = score; best = e; }
   }
@@ -291,12 +304,16 @@ export function updatePlayer(dt) {
     return t ? dirAngle(t.pos.x - p.pos.x, t.pos.z - p.pos.z) : p.face;
   };
 
+  // ---- swift stride: faster on foot while nothing threatens (stride.js, ADR 0102)
+  updateStride(p, dt, mv.x, mv.z, mvLen, p.atkT > 0 || p.bowShow > 0 || p.castShow > 0 || p.blocking || p.chargeT > 0 || p.rootT > 0 || (p.slowK ?? 1) * (p.slowM ?? 1) < 1 || !!G.channel);
+
   // ---- dodge
   if (In.pressed.dodge && p.dodgeCd <= 0 && p.dodgeT <= 0 && !(p.chargeT > 0)) {
     const d = mvLen > 0.2 ? { x: mv.x / mvLen, z: mv.z / mvLen } : { x: Math.sin(p.face), z: Math.cos(p.face) };
     p.rootT = 0; // a dodge roll breaks a grasping hand's hold
     p.guardHeld = false; p.blocking = false; // and lowers the shield (no charge)
     p.dodgeDir = d; p.dodgeT = PLAYER.dodgeTime; p.iframes = PLAYER.iframes; p.dodgeCd = s.dodgeCd;
+    p.rollPath = rollOverLava(p, d, rollSpeed(p) * PLAYER.dodgeTime * 0.9); // 0.9: the mean of the roll's speed curve below
     // the Hunter's Fury (ADR 0038): every red warning the hero stood in a moment ago or stands in now counts
     if (p.path === 'bow') { p.rollFrom = new Set([...(p.redSeen?.keys() ?? []), ...telegraphsAt(p.pos.x, p.pos.z, p.r)]); p.rollFromT = PLAYER.dodgeTime + PLAYER.fury.after; }
     p.atkT = 0; p.face = dirAngle(d.x, d.z);
@@ -308,8 +325,16 @@ export function updatePlayer(dt) {
   if (p.path === 'bow') { if (p.rollFrom) checkFury(dt); else noteRed(); }
   if (p.dodgeT > 0) {
     p.dodgeT -= dt;
-    const k = PLAYER.dodgeSpeed * (p.path === 'bow' ? PLAYER.hunter.dodge : 1) * (0.5 + p.dodgeT / PLAYER.dodgeTime * 0.8);
-    moveCircle(p, p.dodgeDir.x * k * dt, p.dodgeDir.z * k * dt);
+    if (p.rollPath) {
+      // across lava (ADR 0110): along the path checked at the start, so it lands on the far bank at any frame rate
+      const u = clamp(p.dodgeT / PLAYER.dodgeTime, 0, 1), f = (0.5 * (1 - u) + 0.4 * (1 - u * u)) / 0.9;
+      const [x, z] = p.rollPath[Math.round(f * (p.rollPath.length - 1))];
+      p.pos.x = x; p.pos.z = z;
+      if (p.dodgeT <= 0) p.rollPath = null;
+    } else {
+      const k = rollSpeed(p) * (0.5 + p.dodgeT / PLAYER.dodgeTime * 0.8);
+      moveCircle(p, p.dodgeDir.x * k * dt, p.dodgeDir.z * k * dt);
+    }
     m.body.rotation.x = (1 - p.dodgeT / PLAYER.dodgeTime) * Math.PI * 2;
     m.body.position.y = Math.sin((1 - p.dodgeT / PLAYER.dodgeTime) * Math.PI) * 0.25;
   } else if (p.chargeT > 0) {
@@ -342,7 +367,7 @@ export function updatePlayer(dt) {
     }
     // ---- Cleave (the Blade's X): one wide, heavy sweep that hits everything in a broad arc
     if (blade && In.pressed.bow && p.atkT <= 0 && p.cleaveCd <= 0) {
-      if (p.mana < s.cleaveCost) { sfx('nomana'); toast('Not enough mana'); }
+      if (p.mana < s.cleaveCost) noMana();
       else {
         const c = PLAYER.cleave;
         p.mana -= s.cleaveCost; p.cleaveCd = c.cd; p.cleaving = true; p.combo = 0; p.comboT = 0; p.guardFresh = false;
@@ -373,7 +398,7 @@ export function updatePlayer(dt) {
     p.blocking = blade && p.guardHeld && p.atkT <= 0 && p.guardBreakT <= 0;
     // ---- Shield Charge (the Blade's Y, tapped): a short dash shield-first; foes in the way are bowled over and stunned
     if (blade && tapped && p.chargeCd <= 0) {
-      if (p.mana < s.chargeCost) { sfx('nomana'); toast('Not enough mana'); }
+      if (p.mana < s.chargeCost) noMana();
       else {
         const a = aimAt(PLAYER.charge.dist + 1.5, 0.9);
         p.mana -= s.chargeCost; p.chargeCd = PLAYER.charge.cd;
@@ -389,7 +414,7 @@ export function updatePlayer(dt) {
     // ---- spellbook: Arcane Nova (Mystic off hand)
     if (tome && In.pressed.bow && p.novaCd <= 0) {
       if (p.mana >= s.novaCost) { p.mana -= s.novaCost; p.novaCd = PLAYER.novaCd; p.castShow = 0.4; heroAct(p, 'nova'); if (CL.on) logCast('nova', p); pmCast('nova', s.novaCost); arcaneNova(); }
-      else { sfx('nomana'); toast('Not enough mana'); }
+      else noMana();
     }
     // ---- bow: the Hunter shoots on A (held); nobody else carries a bow any more
     const bs = 'main';
@@ -404,7 +429,7 @@ export function updatePlayer(dt) {
       sfx('bow');
     }
     // ---- Multishot (the Hunter's X): a fan of weaker arrows (each rolls the Resonance procs like any arrow)
-    if (archer && In.pressed.bow && (p.multiCd || 0) <= 0 && p.atkT <= 0 && p.mana < Math.round(PLAYER.multishot.cost * s.costMul)) { sfx('nomana'); toast('Not enough mana'); }
+    if (archer && In.pressed.bow && (p.multiCd || 0) <= 0 && p.atkT <= 0 && p.mana < Math.round(PLAYER.multishot.cost * s.costMul)) noMana();
     else if (archer && In.pressed.bow && (p.multiCd || 0) <= 0 && p.atkT <= 0) {
       const ms = PLAYER.multishot, a = aimAt(12, 1.0), n = ms.arrows;
       p.mana -= Math.round(ms.cost * s.costMul);
@@ -420,7 +445,7 @@ export function updatePlayer(dt) {
     // ---- the Hunter's snare trap (in place of Burst)
     if (archer && In.pressed.spell) {
       const r = placeTrap();
-      if (r === 'mana') { sfx('nomana'); toast('Not enough mana'); }
+      if (r === 'mana') noMana();
       else if (r === true) { if (CL.on) logCast('trap', p); pmCast('trap', TRAP.cost); }
     }
     // ---- spells (only the Mystic casts the Burst; the Hunter sets traps, the Blade charges)
@@ -434,7 +459,7 @@ export function updatePlayer(dt) {
         p.face = a;
         spawnProj({ kind: 'burst', owner: 'p', x: p.pos.x + Math.sin(a) * 0.6, z: p.pos.z + Math.cos(a) * 0.6, a, speed: PLAYER.spellSpeed, dmg: spellDamage(), type: 'myth', life: 0.85, r: 0.3 });
         sfx('spell');
-      } else { sfx('nomana'); toast('Not enough mana'); }
+      } else noMana();
     }
     if (In.pressed.heal && p.healCd > 0) { sfx('nomana'); toast(`Heal ready in ${Math.ceil(p.healCd)} s`); }
     if (In.pressed.heal && p.healCd <= 0) {
@@ -451,14 +476,14 @@ export function updatePlayer(dt) {
         flashRing(p.pos.x, p.pos.z, 1.8, 0x7dffa0, 0.5);
         sfx('heal');
       } else if (p.hp >= s.maxHp) toast('Already at full life');
-      else { pmHealDenied(); sfx('nomana'); toast('Not enough mana'); }
+      else { pmHealDenied(); noMana(); }
     }
     // ---- move
-    let sp = s.speed * (p.atkT > 0 ? 0.35 : 1) * (p.bowShow > 0 ? 0.6 : 1) * (p.jRushT > 0 ? 1 + p.jRush : 1);
+    let sp = walkSpeed(p) * (p.atkT > 0 ? 0.35 : 1) * (p.bowShow > 0 ? 0.6 : 1); // gems, omens, stride, up to the speed limit
     if (p.blocking) sp *= PLAYER.block.move;
     sp *= (p.slowK ?? 1) * (p.slowM ?? 1); // wax, moth dust (uniques.js)
     if (p.rootT > 0) sp = 0;
-    if (mvLen > 0.05) { moveCircle(p, mv.x * sp * dt, mv.z * sp * dt); p.walkT += dt * mvLen * 11; }
+    if (mvLen > 0.05) { const x0 = p.pos.x, z0 = p.pos.z, want = mvLen * sp * dt; moveCircle(p, mv.x * sp * dt, mv.z * sp * dt); p.strideGo = want > 0 ? Math.hypot(p.pos.x - x0, p.pos.z - z0) / want : 0; p.walkT += dt * mvLen * 11; }
     m.body.position.y = mvLen > 0.05 && !m.rig ? Math.abs(Math.sin(p.walkT)) * 0.08 : 0; // the rig's run clip bobs on its own
   }
   // knockback
@@ -487,7 +512,8 @@ export function updatePlayer(dt) {
   m.bow.visible = p.eq.main.kind === 'bow';
   m.orb.visible = p.castShow > 0;
   m.cape.rotation.x = 0.15 + Math.min(0.5, mvLen * 0.4);
-  if (m.rig) updateHeroRig(p, dt, p.dodgeT > 0 ? s.speed : mvLen > 0.05 && p.rootT <= 0 ? s.speed * mvLen * (p.atkT > 0 ? 0.35 : 1) * (p.bowShow > 0 ? 0.6 : 1) : 0);
+  if (m.rig) updateHeroRig(p, dt, p.dodgeT > 0 ? s.speed : mvLen > 0.05 && p.rootT <= 0 ? walkSpeed(p) * mvLen * (p.atkT > 0 ? 0.35 : 1) * (p.bowShow > 0 ? 0.6 : 1) : 0);
+  strideTrail(p, dt, mvLen > 0.05 && p.dodgeT <= 0);
   m.group.visible = !(p.hurtT <= 0 && p.iframes > 0 && p.dodgeT <= 0 && Math.floor(G.time * 20) % 2 === 0);
 }
 
@@ -502,7 +528,7 @@ function swordHit() {
   makeNoise(p.pos.x, p.pos.z, 6);
   let hits = 0;
   for (const e of G.enemies) {
-    if (e.dead) continue;
+    if (e.dead || sealedOff(e)) continue;
     const dx = e.pos.x - p.pos.x, dz = e.pos.z - p.pos.z, d = Math.hypot(dx, dz);
     if (d > range + e.r) continue;
     if (d > 0.6 && Math.abs(angDiff(dirAngle(dx, dz), p.face)) > PLAYER.swordArc / 2) continue;
@@ -534,7 +560,7 @@ function cleaveHit() {
   makeNoise(p.pos.x, p.pos.z, 7);
   let hits = 0;
   for (const e of G.enemies) {
-    if (e.dead) continue;
+    if (e.dead || sealedOff(e)) continue;
     const dx = e.pos.x - p.pos.x, dz = e.pos.z - p.pos.z, d = Math.hypot(dx, dz);
     if (d > c.range + e.r) continue;
     if (d > 0.6 && Math.abs(angDiff(dirAngle(dx, dz), p.face)) > c.arc / 2) continue;
@@ -565,7 +591,7 @@ function updateCharge(dt) {
   if (Math.random() < 0.6) spawnParticles(p.pos.x, 0.15, p.pos.z, 2, 0xd8ccb8, { speed: 1.5, up: 0.8, life: 0.35 });
   const base = weaponDamage('main') * c.dmg * (p.chargeMul || 1);
   for (const e of G.enemies) {
-    if (e.dead || p.chargeHit.has(e)) continue;
+    if (e.dead || p.chargeHit.has(e) || sealedOff(e)) continue;
     const dx = e.pos.x - p.pos.x, dz = e.pos.z - p.pos.z;
     const along = dx * p.chargeDir.x + dz * p.chargeDir.z, side = Math.abs(dx * p.chargeDir.z - dz * p.chargeDir.x);
     if (along < -0.4 || along > c.width + e.r || side > c.width * 0.75 + e.r) continue;
@@ -611,7 +637,7 @@ function chargeSlam() {
   spawnParticles(p.pos.x, 0.2, p.pos.z, 18, [0xd8ccb8, 0xffe08a, 0x8a7a68], { speed: 6, up: 1.2, life: 0.4, size: 0.08 });
   let hits = 0;
   for (const e of G.enemies) {
-    if (e.dead || e.gap?.phase === 'air' || e.glide) continue;
+    if (e.dead || e.gap?.phase === 'air' || e.glide || sealedOff(e)) continue;
     const d = Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z);
     if (d > S.r + e.r) continue;
     hits++;
@@ -711,6 +737,7 @@ function breakRed(e) {
   chargeRefund('interrupt', e);
 }
 
+const rollSpeed = (p) => PLAYER.dodgeSpeed * (p.path === 'bow' ? PLAYER.hunter.dodge : 1);
 // ---- the Hunter's Fury (ADR 0038): rolling out of a red warning before it fires. It's enough to roll out:
 // a warning counts if the hero stood in it up to PLAYER.fury.grace s before the roll, stands in it as the roll
 // starts, or it appears under the hero during the roll; the roll (plus `after` s) must carry the hero out
@@ -828,7 +855,7 @@ function resChain(e, pr) {
   for (let j = 0; j < C.jumps; j++) {
     let best = null, bd = C.range;
     for (const o of G.enemies) {
-      if (o.dead || pr.hit.has(o)) continue;
+      if (o.dead || pr.hit.has(o) || sealedOff(o)) continue;
       const d = Math.hypot(o.pos.x - from.pos.x, o.pos.z - from.pos.z);
       if (d < bd) { bd = d; best = o; }
     }
@@ -905,6 +932,7 @@ function updateLeech(p, dt) {
 // Weapon hit: physical damage + optional mythic portion + on-hit gem effects
 function hitEnemy(e, base, src, o = {}) {
   const p = G.player, s = p.stats;
+  if (sealedOff(e)) return;
   base *= buffMul();
   let dealt = damageEnemy(e, base, o.type || 'phys', o);
   const myth = base * s.mythic[src];
@@ -917,7 +945,7 @@ function hitEnemy(e, base, src, o = {}) {
 function carryHit(e, base, src, o) {
   let best = null, bd = JEWEL.carryRange;
   for (const x of G.enemies) {
-    if (x === e || x.dead || x.invuln) continue;
+    if (x === e || x.dead || x.invuln || sealedOff(x)) continue;
     const d = Math.hypot(x.pos.x - e.pos.x, x.pos.z - e.pos.z);
     if (d < bd) { bd = d; best = x; }
   }
@@ -927,26 +955,31 @@ function carryHit(e, base, src, o) {
   hitEnemy(best, base / buffMul(), src, { ...o, carried: true, kb: 0, skill: `${o.skill || src}+carry` });
 }
 
+// a cast failed for lack of mana
+function noMana() { sfx('nomana'); toast('Not enough mana'); barkNoMana(); }
+
 // `src` names who hurt the player and with what, for the death recap (recap.js foeSrc)
 // opts.ranged: a shot, beam or wave (the Blade's shield stops part of it from the front, ADR 0020);
 // opts.at: where it came from for the shield, if not (fromX, fromZ)
 export function damagePlayer(amount, fromX, fromZ, src, opts = {}) {
   const p = G.player;
+  if (src?.e && gateBetween(src.e.pos.x, src.e.pos.z, p.pos.x, p.pos.z)) return false; // the closed gate holds both ways (ADR 0105)
   if (p.dead || p.iframes > 0 || G.mode !== 'play' || G.god) {
     if (CL.on && !p.dead) logEvent({ k: 'avoid', from: src?.e ? foeId(src.e) : null, what: src?.what || 'Hit', raw: Math.round(amount), why: p.iframes > 0 ? (p.dodgeT > 0 ? 'roll' : p.chargeT > 0 ? 'charge' : 'iframes') : 'god' });
     if (!p.dead && p.iframes > 0 && p.dodgeT > 0) pmDodged(src);
     return false;
   }
-  if (!G.lab) amount *= trialDmgMul(src?.e); // depth tuning: a trial's multipliers, else the shipped DEPTH_TUNE (trialmul.js)
+  if (!G.lab) amount *= trialDmgMul(src?.e, src?.what); // depth tuning: a trial's multipliers, else the shipped DEPTH_TUNE (trialmul.js)
   const guard = shieldGuard(opts.at ? opts.at.x : fromX, opts.at ? opts.at.z : fromZ, !!opts.ranged);
   if (guard === 0) { p.iframes = 0.25; if (CL.on) logHurt(src, amount, 0, { parry: true }, p); return true; }
   const blocked = guard < 1 && p.blocking;
-  amount *= modTaken() * guard * (p.momentumT > 0 ? 1 - PLAYER.chargeX.after.guard : 1);
+  amount *= modTaken(amount) * guard * (p.momentumT > 0 ? 1 - PLAYER.chargeX.after.guard : 1);
   const dr = p.stats.armor / (p.stats.armor + 60);
   const dmg = Math.max(1, Math.round(amount * (1 - dr)));
   pmHurt(src, amount, dmg);
   p.sleepT = 0; // pain wakes
   p.hp -= dmg; p.hurtT = 0.2; p.iframes = 0.45; p.lastHurtT = G.time;
+  rlHurt(src, dmg);
   if (TM.on) TM.taken += dmg;
   if (CL.on) logHurt(src, amount, dmg, { ...(blocked ? { blocked: true } : guard < 1 ? { shield: true } : {}), ...(opts.ranged ? { ranged: true } : {}) }, p);
   dmgNum(p.pos, `-${dmg}`, '#ff5a5a', dmg > 20);
@@ -1129,16 +1162,17 @@ export function randomRoomSpot(r, margin) {
   }
   return null;
 }
-export function spawnEnemy(type, x, z, room, biome, L, elite = false) {
+// body: a ready-made model instead of the type's own (the mimic wakes in the chest it already is)
+export function spawnEnemy(type, x, z, room, biome, L, elite = false, body = null) {
   const def = ENEMIES[type];
   const [name, color] = SKINS[biome][type];
   const tune = SKIN_TUNE[biome]?.[type] || {};
-  const rigName = riggedFor(biome, type);
-  const model = rigName ? makeRiggedModel(rigName, elite ? 0xffd24a : null) : makeEnemyModel(type, biome, elite ? 0xffd24a : color);
+  const rigName = body ? null : riggedFor(biome, type);
+  const model = body || (rigName ? makeRiggedModel(rigName, elite ? 0xffd24a : null) : makeEnemyModel(type, biome, elite ? 0xffd24a : color));
   const sc = elite ? 1.3 : 1; // elite = the Uber Elite look (gold; 'key' adds the key); elites.js sets its size and numbers
   model.group.scale.setScalar(sc);
   const e = {
-    type, def, name, pos: new THREE.Vector3(x, 0, z), r: def.r * sc,
+    type, def, name, base: name, pos: new THREE.Vector3(x, 0, z), r: def.r * sc,
     hp: Math.round(def.hp * (tune.hp ?? 1) * enemyHpMul(L) * RUN.diff.hp), dmg: def.dmg * (tune.dmg ?? 1) * enemyDmgMul(L) * RUN.diff.dmg,
     speed: def.speed * SCALING.move * RUN.diff.speed * rand(0.92, 1.08), room: room ? room.id : -1, active: false, state: 'chase', t: 0, cd: rand(0.4, 1.4),
     face: rand(0, Math.PI * 2), model, elite, scale: sc, flash: 0, kbx: 0, kbz: 0, dead: false, deathT: 0, bob: rand(0, 6),
@@ -1176,18 +1210,22 @@ export function flashStep(e) {
     else if (o.userData.mat) o.material = o.userData.mat;
   });
 }
+const BAR_GEO = new THREE.PlaneGeometry(1, 0.12); // every life bar draws the same plane
 function ensureBar(e) {
   if (e.bar) return;
   const g = new THREE.Group();
-  const bg = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.12), new THREE.MeshBasicMaterial({ color: 0x1a0a0a, depthTest: false, transparent: true }));
-  const fg = new THREE.Mesh(new THREE.PlaneGeometry(1, 0.12), new THREE.MeshBasicMaterial({ color: e.barColor ?? (e.elite ? 0xffd24a : 0xff3a3a), depthTest: false, transparent: true }));
+  const bg = new THREE.Mesh(BAR_GEO, new THREE.MeshBasicMaterial({ color: 0x1a0a0a, depthTest: false, transparent: true }));
+  const fg = new THREE.Mesh(BAR_GEO, new THREE.MeshBasicMaterial({ color: e.barColor ?? (e.elite ? 0xffd24a : 0xff3a3a), depthTest: false, transparent: true }));
   fg.position.z = 0.001; bg.renderOrder = 10; fg.renderOrder = 11;
   g.add(bg, fg); g.userData.fg = fg;
   G.levelGroup.add(g); e.bar = g;
 }
 
+// a foe on the other side of the closed gate: the hero's blows, shots, spells and procs stop at the bars (ADR 0105)
+const sealedOff = (e) => !!G.player && gateBetween(G.player.pos.x, G.player.pos.z, e.pos.x, e.pos.z);
 export function damageEnemy(e, amount, type, o = {}) {
   if (e.dead) return 0;
+  if (o.skill && !o.noMod && sealedOff(e)) return 0; // omens and lava (noMod) are not the hero's doing
   if (e.invuln) { if (e.unique && !o.silent && !e.ghost && G.time - (e._immT || 0) > 0.6) { e._immT = G.time; dmgNum(e.pos, 'Immune', '#c8c0b0', false); } return 0; }
   let mult = type === 'phys' ? 1 - (e.def?.resPhys ?? 0) : (e.def?.myth ?? 1);
   if (e.isBoss && e.shield) mult *= 0.3;
@@ -1208,6 +1246,7 @@ export function damageEnemy(e, amount, type, o = {}) {
   noteHit(e); escapeHit(e);
   e.overkill = lethal ? (dmg - Math.max(0, e.hp)) / (e.maxHp || 1) : 0;
   e.hp -= dmg; e.flash = 0.12; pmHit(e, dmg);
+  rlHit(e, dmg, o); // run log (runlog.js)
   if (e.onDamage) e.onDamage(dmg);
   e.lastCrit = crit;
   if (CL.on) logHit(e, dmg, type, { ...o, crit }, lethal);
@@ -1251,7 +1290,7 @@ function killEnemy(e) {
   if (e.onDeath) e.onDeath(e);
   if (e.prop) return; // a lantern, a cradle: no kill, no XP, no drops
   if (CL.on) logEvent({ k: 'kill', id: foeId(e), name: e.name });
-  G.run.kills++;
+  G.run.kills++; rlKill(e);
   noteKill(e); // kill streaks (massacre.js)
   if (!e.isBoss) jewelKill(e);
   if (!e.isBoss && e.def) gainXp((e.def.xp ?? 4) * xpMul(G.level) * (e.guardian && !e.named ? 2 : 1) * (e.xpMul ?? 1));
@@ -1262,8 +1301,10 @@ function killEnemy(e) {
   else killBurst(e, col, e.overkill || 0);
   sfx('enemyDie');
   if (e.isBoss) return;
+  rlSource(e); // the loot below is this foe's
   if (e.unique) { onUniqueDeath(e); return; }
-  modEnemyKill(e);
+  modEnemyKill(e); rlSource(e); // again: a volatile burst may have killed others in between
+  if (e.mimic) { chestLoot(e.pos.x, e.pos.z); return; } // exactly what the chest would have held (mimic.js)
   // drops (omens scale the chances)
   const r = Math.random(), dm = modDrops();
   if (r < 0.28 * dm.hp) spawnPickup('hp', e.pos.x, e.pos.z);
@@ -1342,7 +1383,7 @@ export function updateEnemies(dt) {
       const bs = e._bs ?? e.scale ?? 1, k = e.deathT;
       m.group.scale.setScalar(Math.max(0.01, k < 0.05 ? bs * (1 + k * 6) : bs * 1.3 * (1 - (k - 0.05) * 7)));
       if (e.bar) e.bar.visible = false;
-      if (e.deathT > 0.2) { G.levelGroup.remove(m.group); if (e.bar) G.levelGroup.remove(e.bar); G.enemies.splice(i, 1); }
+      if (e.deathT > 0.2) { G.levelGroup.remove(m.group); retire(m.group); if (e.bar) G.levelGroup.remove(e.bar); G.enemies.splice(i, 1); }
       continue;
     }
     if (e.unique) { stepUnique(e, dt); continue; }
@@ -1362,6 +1403,7 @@ export function updateEnemies(dt) {
     m.group.position.set(e.pos.x, e.lift || 0, e.pos.z);
     m.group.rotation.y = e.face;
     if (m.rig) updateRig(e, dt);
+    else e.anim?.(e, dt); // the mimic's jaws (mimic.js)
     // flash
     const fl = e.flash > 0;
     if (fl !== e._fl) {
@@ -1403,7 +1445,7 @@ export function updateEnemies(dt) {
   }
 }
 
-function moveToward(e, tx, tz, speed, dt) {
+export function moveToward(e, tx, tz, speed, dt) {
   // unstick: if we barely moved for a while, sidestep for a moment
   if (e._side > 0) {
     e._side -= dt;
@@ -1628,9 +1670,12 @@ export function updateProjs(dt) {
       pr.a += clamp(angDiff(want, pr.a), -pr.homing * dt, pr.homing * dt);
       pr.vx = Math.sin(pr.a) * pr.speed; pr.vz = Math.cos(pr.a) * pr.speed;
     }
-    const nx = pr.mesh.position.x + pr.vx * dt, nz = pr.mesh.position.z + pr.vz * dt;
+    let nx = pr.mesh.position.x + pr.vx * dt, nz = pr.mesh.position.z + pr.vz * dt;
     let dead = pr.life <= 0;
-    if (!passable(nx, nz) && pr.kind !== 'wave') {
+    // the whole way of this frame counts, or a slow frame carries the shot through the gate (ADR 0105)
+    const wall = pr.kind === 'wave' ? null : shotBlocked(pr.lx ?? pr.mesh.position.x, pr.lz ?? pr.mesh.position.z, nx, nz);
+    if (wall) {
+      nx = wall.x; nz = wall.z;
       dead = true;
       if (pr.kind === 'arrow') sfx('arrowHit');
       if (pr.owner === 'p' && pr.kind !== 'burst') hitCracksAt(nx, nz, 0.1, 1);
@@ -1655,7 +1700,7 @@ export function updateProjs(dt) {
     if (!dead) {
       if (pr.owner === 'p') {
         for (const e of G.enemies) {
-          if (e.dead || pr.hit.has(e)) continue;
+          if (e.dead || pr.hit.has(e) || sealedOff(e)) continue;
           const hit = pr.kind === 'wave' ? Math.hypot(e.pos.x - nx, e.pos.z - nz) <= e.r + pr.r
             : shotHits(ox, oz, nx, nz, py, pr.r, e.pos.x, e.pos.z, e.r, 1.6 * (e.scale || 1));
           if (hit) {
@@ -1736,6 +1781,7 @@ function pickupModel(kind, item) {
   return centred(m);
 }
 export function spawnPickup(kind, x, z, item, quiet = false) {
+  if (!quiet) rlDrop(kind, item);
   const g = new THREE.Group();
   let color = 0xffffff;
   const model = pickupModel(kind, item);
@@ -1826,6 +1872,7 @@ export function updatePickups(dt) {
     }
     if (d > (orb ? PICKUP.orbGrab : full ? 0.95 : PICKUP.grab)) continue;
     let taken = true;
+    if (orb) rlOrb(pk.kind);
     if (pk.kind === 'hp') { const a = Math.round(p.stats.maxHp * 0.15); p.hp = Math.min(p.stats.maxHp, p.hp + a); if (CL.on) logCast('orb-life', p, { amt: a }); dmgNum(p.pos, `+${a}`, '#6dff8a'); sfx('pickup'); }
     else if (pk.kind === 'mana') { const a = Math.round(p.stats.maxMana * 0.25); p.mana = Math.min(p.stats.maxMana, p.mana + a); if (CL.on) logCast('orb-mana', p, { amt: a }); dmgNum(p.pos, `+${a}`, '#6ab0ff'); sfx('pickup'); }
     else if (pk.kind === 'key') { G.keyHeld = true; toast('You found the key! Find the sealed gate.', 'gold'); sfx('key'); keyOmen(); } // the key stirs an omen (ADR 0082)
@@ -1847,7 +1894,7 @@ export function updatePickups(dt) {
 // (js/companion.js), which fetches gems for the hero.
 export function collectPickup(pk) {
   const p = G.player, m = pk.mesh;
-  pickupToast(pk.item); bagAdd(p.bag, pk.item, PLAYER.bagSize);
+  rlPicked(pk.item); pickupToast(pk.item); bagAdd(p.bag, pk.item, PLAYER.bagSize);
   if (pk.item.gem2) legendaryFly(pk.item); // a legendary sweeps across the screen (ADR 0068)
   // valuable = the drop announced itself (notable or glorious grade, ADR 0044)
   sfx((pk.fx?.grade ?? 0) >= 1 && !pk.fx?.quiet ? 'pickValuable' : 'pickItem'); onInventoryChanged();
@@ -1865,18 +1912,21 @@ export function dropItem(item) {
 }
 
 // ================================================================ chests
-export function spawnChest(room) {
+// mimic: this chest is a monster in disguise (mimic.js, ADR 0096); rolled unless the caller knows (a restored save)
+export function spawnChest(room, mimic = rollMimic()) {
   let pos = null;
   for (let t = 0; t < 20 && !pos; t++) {
     const x = Math.floor(room.cx) + randi(-1, 1), z = Math.floor(room.cy) + randi(-1, 1);
     if (freeAt(x, z, 0.6)) pos = { x, z };
   }
   if (!pos) pos = { x: room.cx, z: room.cy };
-  const g = new THREE.Group();
+  let g = new THREE.Group();
   const biome = G.biome?.id === 'hell' || G.biome?.id === 'heaven' ? G.biome.id : 'cellar';
-  const model = getModel(`chest_${biome}`, 1.2);
+  const beast = mimic ? makeMimicModel(biome) : null; // null: no generated chest to hide in, so it stays a chest
+  const model = beast ? null : getModel(`chest_${biome}`, 1.2);
   let lid = model && model.getObjectByName('lid'), openAxis = 'z', openTo = 1.15;
-  if (lid) {
+  if (beast) { g = beast.group; g.rotation.y = Math.PI / 6 + rand(-0.35, 0.35); lid = beast.mimic.lid; } // same angles: its front is +Z
+  else if (lid) {
     // generated chest: front (lock) faces local +X, the lid pivots on its back edge
     g.add(model); g.rotation.y = -Math.PI / 3 + rand(-0.35, 0.35);
   } else {
@@ -1892,13 +1942,21 @@ export function spawnChest(room) {
   g.scale.setScalar(0.01);
   G.levelGroup.add(g);
   spawnParticles(pos.x, 0.5, pos.z, 20, [0xffd860, 0xffffff], { speed: 3, up: 3, life: 0.7 });
-  G.chests.push({ g, lid, openAxis, openTo, x: pos.x, z: pos.z, open: false, t: 0, room: room.id });
+  G.chests.push({ g, lid, openAxis, openTo, x: pos.x, z: pos.z, open: false, t: 0, room: room.id, ...(beast ? { mimic: true, model: beast } : {}) });
+}
+// what a chest holds; a slain mimic drops the same
+function chestLoot(x, z) {
+  const n = Math.random() < 0.35 ? 2 : 1;
+  for (let i = 0; i < n; i++) spawnPickup('item', x + rand(-0.6, 0.6), z + rand(-0.6, 0.6), rollDrop());
+  spawnPickup(Math.random() < 0.5 ? 'hp' : 'mana', x, z);
 }
 export function updateChests(dt) {
   const p = G.player;
   for (const c of G.chests) {
+    if (c.foe) { c.x = c.foe.pos.x; c.z = c.foe.pos.z; continue; } // an awake mimic: updateEnemies runs it
     c.t += dt;
     c.g.scale.setScalar(Math.min(1, c.t * 4));
+    if (c.mimic) { stepDisguise(c, dt); continue; }
     if (c.open) {
       // ease the lid open on its hinge, with a little overshoot-free settle
       c.ot = Math.min(1, (c.ot || 0) + dt * 2.2);
@@ -1907,10 +1965,8 @@ export function updateChests(dt) {
       continue;
     }
     if (!p.dead && Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < 1.25) {
-      c.open = true; sfx('chest');
-      const n = Math.random() < 0.35 ? 2 : 1;
-      for (let i = 0; i < n; i++) spawnPickup('item', c.x + rand(-0.6, 0.6), c.z + rand(-0.6, 0.6), rollDrop());
-      spawnPickup(Math.random() < 0.5 ? 'hp' : 'mana', c.x, c.z);
+      c.open = true; sfx('chest'); rlSource('chest'); rlCount('chests opened');
+      chestLoot(c.x, c.z);
       spawnParticles(c.x, 0.7, c.z, 24, [0xffd860, 0xffffff], { speed: 3, up: 5, life: 0.8 });
     }
   }
@@ -1949,7 +2005,7 @@ export function updateDoors(dt) {
 //   sanctum gone dark but for a few pools of light, lunges, vanishes into the dark, and the halo's fingers
 //   lie on the floor as grasping hands. In death the mask reforms and it says: "Thank you."
 export const BOSS = {
-  hp: 3900,            // form 1 life on Normal (times the tier's bossHp); was 2600 before the threat shift
+  hp: 3900,            // form 1 life (times the tier's bossHp, on Normal also ARCHON_NORMAL); was 2600 before the threat shift
   dmg: 1.18,           // all Archon damage; follows depth 8's foes (enemyDmgMul at threat 10 vs 8)
   unboundHp: 0.6,      // form 2 life as a fraction of form 1
   transform: 4.2,      // seconds of the Seraphfall
@@ -1957,11 +2013,11 @@ export const BOSS = {
   hands: 8, handRoot: 0.9, handCd: 4,          // grasping hands (form 2)
   pools: 4, poolR: 3.0,                        // pools of light in the dark (form 2)
 };
-const bd = (x) => x * BOSS.dmg * RUN.diff.dmg * (G.boss?.thorough ? THOROUGH.bossDmg : 1);
+const bd = (x) => x * BOSS.dmg * archonNormal(RUN.tier, 'dmg') * RUN.diff.dmg * (G.boss?.thorough ? THOROUGH.bossDmg : 1);
 
 export function spawnBoss(room) {
   const model = makeArchonModel();
-  const hp = Math.round(BOSS.hp * RUN.diff.bossHp);
+  const hp = Math.round(BOSS.hp * archonNormal(RUN.tier, 'hp') * RUN.diff.bossHp);
   const b = {
     isBoss: true, name: 'The Fallen Archon', type: 'boss', def: { resPhys: 0, myth: 1 },
     pos: new THREE.Vector3(room.cx - 0.5, 0, room.cy - 0.5), r: 1.0, hp, maxHp: hp, form: 1,
@@ -2200,7 +2256,7 @@ function dropRelic(b) {
   }, 3400);
 }
 
-// The Apotheosis: after a thorough win on the last tier, the hero rises in a pillar of light,
+// The Apotheosis: after a win on the last tier that earned the secret ending, the hero rises in a pillar of light,
 // crowned with a halo and wings of their own.
 function updateApotheosis(b, dt) {
   const p = G.player, t = b.deathT - (ARCHON_FADE.apotheosis + 0.6); // after the whisper and the gold dissolve
@@ -2256,16 +2312,16 @@ export function updateBoss(dt) {
     // the mask reforms, it rises, thanks you, and dissolves into gold
     if (!b.mended) {
       b.mended = true; mendArchon(m); m.group.visible = true; m.group.traverse((o) => { if (o.userData.mat) o.material = o.userData.mat; });
-      // the last tier, won thoroughly: a different whisper, and the Apotheosis
-      b.apotheosis = b.thorough && !DIFFICULTIES[RUN.tier + 1];
-      duckMusic(b.apotheosis ? 9 : b.thorough ? 8 : 6);
+      // the secret ending on the last tier: a different whisper, and the Apotheosis
+      b.apotheosis = b.secret && !DIFFICULTIES[RUN.tier + 1];
+      duckMusic(b.apotheosis ? 9 : b.secret ? 8 : 6);
       const tierId = DIFFICULTIES[RUN.tier]?.id;
       const whisper = archonLastWords(tierId), voice = archonLastWordsVoice(tierId);
       if (b.apotheosis) setTimeout(() => { showBanner('…', whisper); sfx(voice); }, 900);
       else {
         setTimeout(() => sfx('thanks'), 900); toast('…', 'boss');
-        // a thorough hero hears one more line once the thanks has faded
-        if (b.thorough) setTimeout(() => { showBanner('…', whisper); sfx(voice); }, 3800);
+        // a hero who earned the secret ending hears one more line once the thanks has faded
+        if (b.secret) setTimeout(() => { showBanner('…', whisper); sfx(voice); }, 3800);
       }
       if (b.thorough) dropRelic(b);
     }
@@ -2293,12 +2349,14 @@ export function updateBoss(dt) {
     }
     if (roomAt(p.pos.x, p.pos.z) === b.room) {
       b.active = true; G.bossActive = true; G.shake = 0.4; ai.t = 2.6;
+      endOmens(); // his fight is fought without omens (ADR 0114)
       setTrack('boss');
       // a thorough hero (every named elite slain) meets a stronger Archon, and is paid for it
-      b.thorough = isThorough();
+      b.thorough = isThorough(); b.secret = earnedSecretEnding();
       if (b.thorough) { b.hp = b.maxHp = Math.round(b.maxHp * THOROUGH.bossHp); }
-      showBanner('The Fallen Archon', b.thorough
-        ? 'It watched you hunt down every one of them. It has been waiting for someone like you.'
+      showBanner('The Fallen Archon', b.thorough && !b.secret
+        ? 'It watched you hunt them down. But something old still breathes above, and it knows.'
+        : b.thorough ? 'It watched you hunt down every one of them. It has been waiting for someone like you.'
         : 'He was the most beautiful thing in heaven. Hell did not kill him. It moved in.');
     }
     m.body.position.y = 0.3 + Math.sin(b.bob * 1.5) * 0.15;
