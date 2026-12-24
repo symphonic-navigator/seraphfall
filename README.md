@@ -85,6 +85,8 @@ The public site is deployed by `.github/workflows/pages.yml` on every push to `m
 - **Omens (level modifiers):** every depth rolls random omens, shown under the depth name and in the arrival banner (hover a chip for details). Depth 1 gets one, deeper depths one or two curses, often with a blessing on top. The Archon's depth rolls them too, but **all omens end the moment his fight begins**: their chips burn away under his life bar, foes lose Frenzy and Ironhide, the light of heaven returns ([ADR 0114](docs/adr/0114-omens-on-the-archons-depth.md)). Omens never follow you into town.
   - Curses: **Volatile Dead** (corpses explode, chain reactions included), **Lights Out** (heaven only: its light goes out and only your own is left; everywhere else that is the normal look, see Torchlight and darkness), **Frenzy** (faster, more aggressive enemies), **Ironhide** (tougher enemies, more loot), **The Horde** (extra swarmer packs), **Brood** (warriors and brutes split into swarmers), **Crumbling Vaults / Ember Rain / Wrath from Above** (falling debris while you fight, it hurts enemies too), **Bloodless** (no life orbs, more mana orbs).
   - Mixed: **Glass Cannon** (deal 50% more damage, take 50% more; both numbers are the `GLASS` table in `js/modifiers.js`, Lab knobs under Omens).
+  - Curses: **Volatile Dead** (corpses explode, chain reactions included), **Lights Out** (darkness, only your own light), **Frenzy** (faster, more aggressive enemies), **Ironhide** (tougher enemies, more loot), **The Horde** (extra swarmer packs), **Brood** (warriors and brutes split into swarmers), **Crumbling Vaults / Ember Rain / Wrath from Above** (falling debris while you fight, it hurts enemies too), **Bloodless** (no life orbs, more mana orbs).
+  - Mixed: **Glass Cannon** (deal 50% more damage, take 50% more, fading on blows harder than the depth's average; the numbers are the `GLASS` table in `js/modifiers.js`, Lab knobs under Omens).
   - Blessings: **Bloodthirst** (kills heal), **Arcane Tide** (triple mana regen, cheaper spells), **Quicksilver** (faster movement and dodge), **Treasure Hoard** (2.5x item drops).
   - **The key stirs an omen:** picking up the keybearer's key adds one more random omen to the depth (any kind, never one already active). A banner names it and what it does, and its chip pulses and keeps a **NEW** tag until you leave the depth. Foes already on the depth catch up with it (`keyOmen()` in `js/modifiers.js`, `docs/adr/0082`). Depths with fixed omens (a Depth Trial that picked them, `?mods=`) are left alone.
   - Add `?mods=volatile,frenzy` to the URL to force omens on every depth, or `?mods=off` to disable them.
@@ -235,6 +237,7 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `js/stride.js` | Swift stride: when the hero walks faster, when they brake, and the trail; see `docs/adr/0102` |
 | `js/runlog.js`, `tools/runlog/` | Dev-mode run log: one document per death and per depth (kills, drops, dust, omens, times) and the report that turns them into tables; see `docs/adr/0101` |
 | `tools/regress/` | Browser regression checks (`node tools/regress/<name>.mjs`): fuse cap, companions, levels, stair gates, fight recorder, caster escape, gear sim, full-screen map |
+| `js/scaletrial.js` | The scaling test: four Depth Trials with fixed sets, Nightmare values calculated from Normal depth 8; see `docs/adr/0092` |
 | `js/trial.js`, `js/trialmul.js` | Depth Trials: play one depth for real with a gear set, tune four foe multipliers per depth (damage and life of normal foes and of elites), replay from the same start; see `docs/adr/0059` |
 | `js/gearsim.js` | Gear simulator: a Lab character's DPS, alpha strike, effective life, sustain and mana worked out from the game's own numbers, and the gem study (every colour per socket, per path); see `docs/adr/0051` |
 | `tools/perf/` | Frame-cost benchmark (`node tools/perf/bench.mjs [depth] [seed] [--profile] [--q=lod=off]`: draw calls, triangles per pass and light, JS time) and fixed-scene screenshots for before/after looks (`shots.mjs`), see `docs/adr/0083` |
@@ -319,7 +322,8 @@ to tune how hard it is (`docs/adr/0059`):
 
 1. Pick hero (the Hunter is the reference class), difficulty, depth and a **gear set**: the depth's default (the
    best gear realistically reachable by the end of the depth before: level, rolls, rings, amulet, gems in the
-   colours the gear simulator rates best; on Normal the gem tiers of the 80 % gem model, `TRIAL.gems`), a named set (the Lab's character library), or a snapshot your last dev
+   colours the gear simulator rates best; on Normal the gem tiers of the 80 % gem model, `TRIAL.gems`), on Normal depths 7 and 8 the *Planned hero* (average rolls, no legendary gems,
+   ADR 0093), a named set (the Lab's character library), or a snapshot your last dev
    run took when it entered that depth.
 2. Set the depth's **four multipliers**: damage and life of normal foes, damage and life of elites + Uber Elites
    (the Archon is left out). They are kept per difficulty and depth, with the **pack size** (foes per hall, on
@@ -338,6 +342,14 @@ the artifact database (`trials`) for Claude; *Save table for Claude* stores the 
 touch the save slots; a reload restarts the trial from the depth's start.
 `node tools/regress/depth-trials.mjs` checks it headless.
 
+### Scaling test (Nightmare)
+
+The top row of the setup screen starts four prepared trials (`js/scaletrial.js`, `docs/adr/0092`): Normal depth 8 as the
+anchor, then Nightmare depths 1, 4 and 8, each with a fixed Hunter set and without omens. The Nightmare values come
+from a formula: foe life follows the reference hero's damage, foe damage its effective life, so a foe takes and deals
+as many hits as at the anchor. Change the anchor and they follow, unless you changed them by hand (*your values ↺*
+goes back). Runs are not affected. `node tools/regress/scale-trials.mjs` checks it.
+
 ### Difficulty curve (depths 4-8)
 
 Normal depths 4-8 ship values derived from Chris' approved depths 1-3 (`docs/adr/0067`, `tools/curve/`): trash
@@ -346,7 +358,10 @@ Elites take about as long as on depths 1-3, a hit hurts as much as on depth 3, p
 yardstick is a Hunter with a fairly good gem set: a gem-economy model (`tools/curve/gemset.py`) of a player who
 makes 80 % of the keep / fuse calls right gives the gem tiers per depth, which the Depth Trials' default sets now
 use on Normal. Life multipliers were fitted with Balancing Lab bot fights; `DEPTH_TUNE` ships them about 5 % harder,
-`DEPTH_CURVE` keeps the raw fit (trial panel: *Curve proposal*). Chris retunes each depth after playing it.
+`DEPTH_CURVE` keeps the raw fit (trial panel: *Curve proposal*). Chris retunes each depth after playing it: since
+`docs/adr/0093` elites on depths 4-8 live clearly shorter and foes hit harder. From depth 5 on trash dies slightly faster
+per depth while elites and Uber Elites take about as long; depths 7-8 expect tier IV gems in every socket. The Archon has
+its own Normal-only factors (`ARCHON_NORMAL` in `js/data.js`).
 
 ## Debugging
 
