@@ -141,6 +141,11 @@ drops by 6 % (`uh` 1.04 to 0.98). In his run Gor'thul (warrior, Stoneskin) took 
 (brute) 21 s; the bot had predicted 25 s. The approval holds for a run with Bloodless, Glass Cannon and Quicksilver.
 Depths 6-8 keep their values until he has played them.
 
+Gor'thul's Strike, Follow-up, Strike dealt 282 damage in 2.5 s once (197 life, Glass Cannon). The brute factors do not
+reach a warrior. Chris liked the fight and wanted 7 % off the combo as a precaution, no more: `wc` 0.93, on the Strike and
+the Follow-up of warrior Uber Elites on depth 5 only. Under Glass Cannon the drop is about 5 %, because the omen's share
+of a heavy blow is a fixed amount.
+
 ## Consequences
 
 - Ironhide keeps its +50 %.

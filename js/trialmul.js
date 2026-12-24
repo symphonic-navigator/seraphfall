@@ -14,6 +14,7 @@
 //   2026-12-24: one follow-up for more than a full life). Factors on their damage only (ADR 0093):
 //   br  all brutes    bm  mighty ones (x1.4 becomes x1.2)    bu  Uber Elites (their x1.1, on depth 2 also ud, is taken back)
 //   bc  the opening charge (x1.3 becomes x1)
+//   wc  a warrior Uber Elite's combo: its Strike and Follow-up (fight #1200: 282 damage in 2.5 s; Chris: 7 % off, no more)
 //   Aim: without an omen no blow takes much more than half the life of a hero in the depth's normal gear.
 export const DEPTH_TUNE = {
   0: {
@@ -21,7 +22,7 @@ export const DEPTH_TUNE = {
     2: { nd: 1.15, nh: 1.05, ed: 1.00, eh: 1.00, ud: 1.50, uh: 1.50, pk: 1.25, bm: 0.86, bu: 0.61, bc: 0.77 }, // 2026-12-20: "echt gut", Uber phase 2 + combos on
     3: { nd: 1.35, nh: 1.10, ed: 1.15, eh: 1.60, ud: 1.00, uh: 0.75, pk: 1.25, bm: 0.86, bu: 0.91, bc: 0.77 }, // 2026-12-20 #347
     4: { nd: 1.63, nh: 1.76, ed: 1.42, eh: 1.95, ud: 1.00, uh: 1.09, pk: 1.30, bm: 0.86, bu: 0.91, bc: 0.77 }, // 2026-12-23: Chris' live values from his run (less life, more damage), ADR 0093
-    5: { nd: 1.96, nh: 2.44, ed: 1.68, eh: 2.56, ud: 1.00, uh: 0.98, pk: 1.35, br: 0.70, bm: 0.86, bu: 0.91, bc: 0.77 }, // 2026-12-23: Chris' live values from his run (fights #1048-#1057); uh 1.04 -> 0.98 after his run of 2026-12-24, depth 5 approved, ADR 0093
+    5: { nd: 1.96, nh: 2.44, ed: 1.68, eh: 2.56, ud: 1.00, uh: 0.98, pk: 1.35, br: 0.70, bm: 0.86, bu: 0.91, bc: 0.77, wc: 0.93 }, // 2026-12-23: Chris' live values from his run (fights #1048-#1057); uh 1.04 -> 0.98 after his run of 2026-12-24, depth 5 approved, ADR 0093
     6: { nd: 1.84, nh: 2.40, ed: 1.58, eh: 2.94, ud: 1.00, uh: 1.08, pk: 1.40, br: 0.70, bm: 0.86, bu: 0.91, bc: 0.77 }, // 2026-12-23: from depth 5, for tier III gems in every socket, ADR 0093
     7: { nd: 2.00, nh: 3.00, ed: 1.72, eh: 3.25, ud: 1.00, uh: 0.96, pk: 1.45, br: 0.60, bm: 0.86, bu: 0.91, bc: 0.77 }, // 2026-12-23: from depth 5, for tier IV gems in every socket, ADR 0093
     8: { nd: 1.92, nh: 3.45, ed: 1.65, eh: 3.40, ud: 1.00, uh: 0.96, pk: 1.50, br: 0.60, bm: 0.86, bu: 0.91, bc: 0.77 }, // 2026-12-23: from depth 5, for tier IV gems in every socket, ADR 0093
@@ -82,11 +83,12 @@ export const trialSummon = () => cur()?.sm ?? 1;
 export function trialDmgMul(e, what) {
   const m = cur();
   if (!m || e?.isBoss || e?.unique) return 1; // the Unique bosses bring their own numbers per depth (uniques.js)
-  return (trialElite(e) ? (m.ed ?? 1) * (trialUber(e) ? m.ud ?? 1 : 1) : m.nd ?? 1) * bruteMul(e, what);
+  return (trialElite(e) ? (m.ed ?? 1) * (trialUber(e) ? m.ud ?? 1 : 1) : m.nd ?? 1) * typeMul(e, what);
 }
-// what the depth takes off a brute's damage; from the depth's shipped row, also in a Depth Trial
-function bruteMul(e, what) {
+// what the depth takes off a brute's damage and a warrior Uber Elite's combo; from the depth's shipped row, also in a Depth Trial
+function typeMul(e, what) {
   const s = TM.ship;
+  if (s && e?.type === 'warrior' && trialUber(e) && (what === 'Strike' || what === 'Follow-up')) return s.wc ?? 1;
   if (!s || e?.type !== 'brute') return 1;
   return (s.br ?? 1) * (e.affixes?.includes('mighty') ? s.bm ?? 1 : 1) * (e.uber ? s.bu ?? 1 : 1) * (what === 'Opening charge' ? s.bc ?? 1 : 1);
 }

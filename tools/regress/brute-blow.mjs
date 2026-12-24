@@ -27,6 +27,11 @@ for (const L of [1, 2, 3, 4, 5, 6, 7, 8]) {
   ok(`depth ${L}: under Glass Cannon a harder blow stays the harder one`, Array.from({ length: 400 }, (_, i) => glass(i + 1, L)).every((x, i, a) => !i || x > a[i - 1]));
   if (L <= 4) ok(`depth ${L}: hand-tuned, normal and plain elite brutes untouched`, hit(rows[0][1]) === plain(rows[0][1]) && hit(rows[1][1]) === plain(rows[1][1]));
 }
+const w = foe('warrior', 5, true, true, true), combo = (e, L) => { TM.ship = runShip(0, L); const on = ['Strike', 'Follow-up'].map((x) => trialDmgMul(e, x)); TM.ship = { ...TM.ship, wc: 1 }; return on.map((x, i) => x / trialDmgMul(e, ['Strike', 'Follow-up'][i])); };
+const near = (a, k) => a.every((x) => Math.abs(x - k) < 1e-9);
+ok('depth 5: a warrior Uber Elite\'s Strike and Follow-up lose 7 %', near(combo(w, 5), 0.93));
+ok('depth 5: named and normal warriors and brutes keep theirs', [foe('warrior', 5), foe('warrior', 5, true, true), foe('brute', 5, true, true, true)].every((e) => near(combo(e, 5), 1)));
+ok('the other depths keep the combo', [1, 2, 3, 4, 6, 7, 8].every((L) => near(combo(w, L), 1)));
 const b = foe('brute', 5, true, true, true);
 TM.ship = runShip(0, 5); const was = trialDmgMul(b); TM.ship = runShip(0, 5, { '0:5': { ed: 1.68 * 1.2 } });
 ok('raising ed by hand still counts in full', Math.abs(trialDmgMul(b) / was - 1.2) < 1e-9);
