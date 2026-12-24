@@ -211,3 +211,19 @@ set in the Depth Trials of depths 7 and 8 (`plannedSet` in `js/trial.js`), so a 
   1.12 s at +50 %, 0.97 s at +30 %; depth 6 was 0.77-0.87 s. The life values of depth 7 stay.
 - Normal depth 8 is the anchor of the scaling test (ADR 0092), so its Nightmare values follow. The test still wears the
   stronger set, so Normal 8 plays a little easier there than in a run.
+
+## Second replay, evening of 2026-12-24 (no value changed)
+
+Chris, own hero (three legendaries), final values, one full depth 8 and two almost complete depth 7 runs:
+
+| Run | s per kill | Named Colossi | Uber | Result |
+| --- | --- | --- | --- | --- |
+| Depth 8 | 0.94 (was 1.03) | 6.5 to 15 s | 11 s | won, never below 33 % life |
+| Depth 7, first | 0.95 (was 1.24) | 14.5 s | 11 s | left before the second Uber, never below 43 % |
+| Depth 7, second | 1.25 | 12 s | 10 s | killed by the second Uber at 9 % of its life, with Bloodless |
+
+Seconds per kill are the fight time of a run over all its kills, elites included. The Archon with 2.25x damage took 39 s
+for both forms (43 s before), a Feather rain hit 50 instead of 28, and the lowest life was 45 % (77 % before).
+
+He also tried the "Default for depth 7" gear set twice and died after 17 and 34 seconds. That set has no life steal and
+no gems in rings and amulet, so it is not the planned hero, whose first human test is still open.
