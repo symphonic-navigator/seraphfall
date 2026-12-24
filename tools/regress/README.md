@@ -45,6 +45,7 @@ node tools/regress/town-portal.mjs [shot_dir]  # town portal off the path: walki
 node tools/regress/waypoints.mjs [shot_dir]  # waypoint pillars: exit gate, keybearer, up to 3 elites spread out; waking, travel list, depth record (ADR 0084)
 node tools/regress/gem-use.mjs  # which gems count for a path: sapphire for all, ruby not in the wand (ADR 0094)
 node tools/regress/gem-sheet.mjs [shot_dir]  # every gem description fits its box, all paths, 100-130 % (ADR 0089)
+node tools/regress/secret-walls.mjs  # secret walls cave in within 1 m of the hero, hits still work from afar (ADR 0097)
 node tools/regress/shrines.mjs  # omen fountains + healing springs: counts, spread, biome looks, omen chip and blink, springs, depth record (ADR 0085)
 node tools/regress/trap-exposed.mjs  # how long the snare trap exposes elites, Ubers and Uniques; two traps in a row (ADR 0045)
 ```
