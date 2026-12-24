@@ -14,7 +14,7 @@ node tools/regress/levelup-calm.mjs   # level-up choice waits until the fight is
 node tools/regress/gearsim.mjs 5 3   # gear sheet + gem study for all three paths (depth-5 gear, Perfect gems), ADR 0051
 node tools/regress/gem-pouch.mjs  # fixed gem pouch pages, pyramid, colour order (ADR 0050), direct pick of legendaries (ADR 0091)
 node tools/regress/upgrade-all.mjs  # Upgrade all (LT/U), close rules with the pet errand, HUD +N, glowing pill (ADR 0061)
-node tools/regress/bigmap.mjs [shot_dir]  # full-screen map: D-pad down / N toggle, drawing, game keeps running (ADR 0064)
+node tools/regress/bigmap.mjs [shot_dir]  # full-screen map: D-pad down / N toggle, drawing, game keeps running, hidden in fights (ADR 0064)
 node tools/regress/hud-hints.mjs [shot_dir]  # skill bar: trap blink near elites, Map/Upgrade slots, D-pad up = Upgrade all in the inventory
 node tools/regress/low-life.mjs [shot_dir] [root]  # screen edges pulse red below 25 % life, playfield stays clear (ADR 0104)
 node tools/regress/elite-legendary.mjs  # named elites 2 % / Uber Elites 9 % legendary drops, none on reset depths or in the Lab (ADR 0065)

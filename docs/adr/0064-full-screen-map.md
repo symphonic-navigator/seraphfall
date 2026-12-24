@@ -41,6 +41,12 @@ with the points of interest marked. In play, the D-pad was free (it only pages a
    (about a third lighter than before), and the pause menu has a *Map opacity* row (25-100 % in 5 % steps,
    left/right or click a side; confirm steps up and wraps). Kept in `localStorage` `seraphfall.map`
    (`MAP_PREFS`, `setMapOpacity`, `BIGMAP.opacity`).
+9. **Fights hide it (amendment 2026-12-24):** Chris wants the open map out of the way in combat. It uses the fight
+   signal of the level-up choice (`G.inCombat`: an alerted foe within 16 m, a fresh hit, the Archon; ADR 0075).
+   The map fades out in 0.15 s, the minimap takes over, and the map returns after `BIGMAP.calm` (1.5 s) of quiet, so
+   it does not flicker between packs. It stays "open" meanwhile: the Map slot in the skill bar gets a dashed gold
+   border (`G.bigmapHeld`). The map button during a fight shows the map for the rest of that fight, because an
+   alerted foe the hero cannot reach must not lock the player out of the map; one more press closes it for good.
 
 ## Consequences
 

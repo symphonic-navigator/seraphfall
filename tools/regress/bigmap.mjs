@@ -114,6 +114,26 @@ try {
   await page.keyboard.press('Escape'); await page.waitForTimeout(700);
   check(await isOpen() && Math.abs((await cssOp()) - 0.5) < 0.01, `back in play the map shows at 50 % (${await cssOp()})`);
   if (shots) await page.screenshot({ path: path.join(shots, 'bigmap-50.png') });
+  // fights hide the open map; it comes back after a moment of calm (amendment of ADR 0064)
+  const held = () => page.evaluate(() => document.getElementById('skMap').classList.contains('held'));
+  const until = (show) => page.waitForFunction((s) => document.getElementById('bigmap').classList.contains('show') === s, show, { timeout: 60000 }).then(() => true, () => false);
+  const calmDown = () => page.evaluate(() => { const G = window.__G; for (const e of G.enemies) e.active = false; G.enemies = G.enemies.filter((e) => e !== window.__foe); G.player.lastHurtT = null; });
+  const fight = () => page.evaluate(() => { window.__foe = window.__dbg.foe('brute', 9, 0); });
+  await calmDown(); await page.waitForTimeout(500);
+  await fight();
+  check(await until(false), 'a fight hides the open map');
+  check(await held() && await page.evaluate(() => window.__G.bigmap && !document.body.classList.contains('bigmap-open')), 'the map slot shows it is waiting, the minimap is back');
+  if (shots) await page.screenshot({ path: path.join(shots, 'bigmap-fight.png') });
+  await calmDown();
+  check(await until(true) && await page.waitForFunction(() => !document.getElementById('skMap').classList.contains('held'), null, { timeout: 10000 }).then(() => true, () => false), 'after the fight it comes back by itself');
+  check(await page.evaluate(() => window.__G.calmT >= 1.5), 'it waits for 1.5 s of calm');
+  await fight(); await until(false);
+  await padDown();
+  check(await isOpen() && await page.evaluate(() => window.__G.inCombat), 'the map button shows it during the fight');
+  await padDown();
+  check(!(await isOpen()) && !(await held()), 'one more press closes it');
+  await calmDown(); await page.waitForFunction(() => window.__G.calmT > 2, null, { timeout: 60000 });
+  check(!(await isOpen()), 'closed in a fight, it stays closed afterwards');
 } catch (e) { console.log('FAIL', e.message); fail++; }
 check(errors.length === 0, `no page errors${errors.length ? ': ' + errors.join(' | ') : ''}`);
 await browser.close(); server.close();
