@@ -26,7 +26,7 @@ import { spawnElites, onEliteDeath, makeElite, ELITES, uberStream } from './elit
 import { hitstop, shake, camKick, onEnemyHit, squashEnemy, killBurst, impactFx, shotLanded, onPlayerHurt, dropGrade, dropFx, updateDropFx, dropLanded, FEEL } from './juice.js';
 import { startGlide, updateGlide, updateAfterimages, GLIDE } from './glide.js';
 import { tryPressure, updatePressure, endPressure, volleyFor, ATTACK_NAMES, tryEscape, escapeHit } from './pressure.js';
-import { modEnemySpawn, modEnemyKill, modDrops, modDealt, modTaken, modStats, keyOmen } from './modifiers.js';
+import { modEnemySpawn, modEnemyKill, modDrops, modDealt, modTaken, modStats, keyOmen, endOmens } from './modifiers.js';
 import { rollDrop, updateUpgradeMark, pickupToast, tickLuck } from './upgrades.js';
 import { updateLock, lockAngle, noteHit } from './lock.js';
 import { noteHurt, foeSrc, attackName } from './recap.js';
@@ -2276,6 +2276,7 @@ export function updateBoss(dt) {
   if (!b.active) {
     if (roomAt(p.pos.x, p.pos.z) === b.room) {
       b.active = true; G.bossActive = true; G.shake = 0.4; ai.t = 2.6;
+      endOmens(); // his fight is fought without omens (ADR 0114)
       setTrack('boss');
       // a thorough hero (every named elite slain) meets a stronger Archon, and is paid for it
       b.thorough = isThorough();

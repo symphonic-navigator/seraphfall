@@ -603,6 +603,7 @@ function loadLevel(L, seed = newSeed(), opts = {}) {
   G.levelSeed = seed; seedRandom(seed);
   // what the depth is built with: its shipped tuning or the run's own (ADR 0087); a rebuilt depth keeps what it had
   G.levelBuild = opts.build || buildOf(RUN.tier, L, G.run?.tune);
+  if (!opts.build) G.levelBuild.d8 = 1; // the Archon's depth rolls omens too (modifiers.js, ADR 0114)
   if (!opts.build) G.levelBuild.dark = 1; // Lights Out is drawn in heaven only (modifiers.js, ADR 0107)
   const uq = uniqueToBuild(G.levelBuild, L); // its Unique boss, if it has one (ADR 0088)
   if (uq) fetchUniqueRig(uq);

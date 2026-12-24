@@ -37,6 +37,7 @@ node tools/regress/stage.mjs [shot_dir]  # 16:9 stage on five window shapes, int
 node tools/regress/waypoints.mjs [shot_dir]  # waypoint pillars: exit gate, keybearer, up to 3 elites spread out; waking, travel list, depth record (ADR 0084)
 node tools/regress/gem-sheet.mjs [shot_dir]  # every gem description fits its box, all paths, 100-130 % (ADR 0089)
 node tools/regress/lights-out.mjs [shot_dir]  # forest, cellars and hell always dark, heaven only under Lights Out, old saves keep their other omens (ADR 0107)
+node tools/regress/archon-omens.mjs [shot_dir]  # depth 8 rolls omens, all of them end cleanly and visibly when the Archon's fight begins (ADR 0114)
 node tools/regress/shrines.mjs  # omen fountains + healing springs: counts, spread, biome looks, omen chip and blink, springs, depth record (ADR 0085)
 ```
 

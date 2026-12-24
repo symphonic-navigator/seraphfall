@@ -231,6 +231,8 @@ export function rewindTo(L) {
   if (OFF || G.lab || G.trial) return false;
   const s = startOf(L); if (!s) return false;
   carryRun(s);
+  // a start of the Archon's depth kept from before it had omens (ADR 0114): played again from there, it rolls them
+  if (s.level === MAX_LEVEL && s.build && !s.build.d8 && !Array.isArray(s.build.om) && (s.depth?.rooms || []).filter((f) => f & 2).length <= 1) { s.build.d8 = 1; delete s.mods; if (s.sig) s.sig = { ...s.sig, foes: -1 }; } // -1: its foes are built anew, under the omens
   try {
     const json = JSON.stringify(s);
     localStorage.setItem(slotKey(SAVE.slot), json); localStorage.setItem(cpKey(SAVE.slot), json);

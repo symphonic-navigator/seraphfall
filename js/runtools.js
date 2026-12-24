@@ -18,7 +18,7 @@ import { In } from './input.js';
 import { toast } from './ui.js';
 import { sfx } from './audio.js';
 import { TM, runShip, shipFor, tuneKey } from './trialmul.js';
-import { MODIFIERS, omenFits, modName, setModifiers } from './modifiers.js';
+import { MODIFIERS, omenFits, omensOver, modName, setModifiers } from './modifiers.js';
 import { checkpointList, saveNow } from './save.js';
 import { hpGraphOn, setHpGraph } from './hpgraph.js';
 import { cheated } from './achievements.js';
@@ -69,7 +69,7 @@ export function setKnob(k, v) {
 const stepOf = (v) => (v < 2 ? 0.05 : v < 4 ? 0.1 : 0.25);
 // the omens of the depth from now on; null = back to what the dice gave on arrival
 export function setOmens(ids) {
-  if (G.map?.isBoss) return;
+  if (omensOver()) return; // the Archon has silenced them (ADR 0114)
   const list = ids ? [...new Set(ids.filter((k) => omenFits(k)))] : null;
   setModifiers(list || G.modsRolled || []);
   editTune((t) => { if (list) t.om = list; else delete t.om; });
@@ -124,7 +124,7 @@ function rows() {
       step: (d) => { const x = value(k); setKnob(k, x + d * stepOf(d < 0 ? x - 0.001 : x)); }, run: () => setKnob(k, s),
     });
   }
-  if (!G.map.isBoss) {
+  if (!omensOver()) {
     const fixed = Array.isArray(tuneOf()?.om), mods = G.mods || [];
     out.push({ head: `Omens <small>${fixed ? 'your own set' : 'as rolled'}</small>` });
     for (const [id, m] of Object.entries(MODIFIERS)) {

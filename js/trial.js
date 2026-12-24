@@ -348,7 +348,7 @@ function finish(outcome) {
   const res = {
     id: `trial-${Date.now().toString(36)}`, at: new Date().toISOString(), outcome,
     tier: DIFFICULTIES[T.tier].name, tierI: T.tier, depth: T.depth, path: T.path, hero: T.hero, set: T.setLabel, seed: T.seed,
-    level: p?.lvl ?? null, mults: multsFor(T.tier, T.depth), omens: [...(G.mods || [])],
+    level: p?.lvl ?? null, mults: multsFor(T.tier, T.depth), omens: [...(G.modsEnded || G.mods || [])],
     time: r2(G.time - T.t0), taken: Math.round(T.taken + (TM.taken || 0)), low: r2(T.low), heals: T.heals,
     kills: (G.run?.kills || 0) - T.kills0, elites: (G.run?.elites || 0) - T.elites0,
     maxHp: p?.stats?.maxHp ?? null, verdict: null, note: '',

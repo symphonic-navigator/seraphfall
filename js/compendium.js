@@ -198,7 +198,7 @@ const CHAPTERS = [
     const now = G.mods || [];
     const kindName = { curse: 'Curse', mixed: 'Mixed', boon: 'Blessing' };
     const rows = Object.entries(MODIFIERS).map(([k, m]) => `<tr class="${now.includes(k) && run() ? 'cx-on' : ''}"><th>${m.icon} ${esc(m.name)}${now.includes(k) && run() ? youTag(true, 'now') : ''}</th><td><i>${kindName[m.kind]}</i>${m.biome ? ` · only in ${m.biome}` : m.minL > 1 ? ` · from depth ${m.minL}` : ''}<br>${esc(m.desc)}</td></tr>`);
-    return `<p>Every depth rolls its omens: one curse on depth 1, one or two on depths 2-4, two from depth 5 on, often with a blessing on top. They are shown when you arrive. No omens in town or on the Archon's depth.</p>
+    return `<p>Every depth rolls its omens: one curse on depth 1, one or two on depths 2-4, two from depth 5 on, often with a blessing on top. They are shown when you arrive. No omens in town. On the Archon's depth they all end the moment his fight begins.</p>
       <p>The forest, the cellars and hell are always dark: your own light shows the way. Heaven shines, until Lights Out takes that light too.</p>
       ${table(rows)}`;
   } },
