@@ -15,12 +15,12 @@
 // All effects are off in town. Multipliers stack on top of the base tuning in data.js.
 import { G } from './state.js';
 import { foeSrc } from './recap.js';
-import { rand, randi, pick, enemyDmgMul, omenT, SHRINES } from './data.js';
+import { rand, randi, pick, enemyDmgMul, omenT, SHRINES, RUN } from './data.js';
 import { addTelegraph, spawnParticles, flashRing } from './gfx.js';
 import { toast, showBanner } from './ui.js';
 import { spawnEnemy, randomRoomSpot, damagePlayer, damageEnemy, alertEnemy, computeStats } from './entities.js';
 import { sfx } from './audio.js';
-import { trialOmens } from './trialmul.js';
+import { trialOmens, trialDmgMul } from './trialmul.js';
 
 // ---------------------------------------------------------------- catalogue
 // kind: curse | boon | mixed. minL: first depth it can appear on. biomeName: per-biome flavour name.
@@ -43,7 +43,7 @@ export const MODIFIERS = {
   bloodless: { kind: 'curse', name: 'Bloodless', minL: 2, icon: '♱',
     desc: 'Enemies drop no life orbs, but mana orbs are more common.' },
   glass: { kind: 'mixed', name: 'Glass Cannon', minL: 1, icon: '◈',
-    get desc() { return `You deal ${pctMore(GLASS.dealt)} more damage and take ${pctMore(GLASS.taken)} more.`; } },
+    get desc() { return `You deal ${pctMore(GLASS.dealt)} more damage and take ${pctMore(GLASS.taken)} more. Blows above the depth's average add less, the harder they are.`; } },
   bloodthirst: { kind: 'boon', name: 'Bloodthirst', minL: 1, icon: '♥',
     desc: 'Every kill restores 4% of your life.' },
   arcane: { kind: 'boon', name: 'Arcane Tide', minL: 1, icon: '✧',
@@ -55,7 +55,10 @@ export const MODIFIERS = {
 };
 // Glass Cannon's two multipliers (tunable in experiments, ADR 0037). Chris tried taken x2.25 on 2026-12-20 and
 // went back to x1.5: with the general difficulty raised it was far too punishing.
-export const GLASS = { dealt: 1.5, taken: 1.5 };
+// taken holds in full up to an average blow of the depth; above it the bonus stays what an average blow adds, so its share
+// fades (x2 the average: +25 %) while a harder blow always stays the harder one (Chris, 2026-12-24, ADR 0093).
+// avg: that average before the depth's scaling, about a warrior's strike (13.9 to 11.8 on depths 1-5 of his run)
+export const GLASS = { dealt: 1.5, taken: 1.5, avg: 13 };
 const pctMore = (m) => `${Math.round((m - 1) * 100)}%`;
 // pairs that never roll together
 const CLASH = [['bloodless', 'bloodthirst']];
@@ -155,7 +158,10 @@ export function modDrops() {
   return d;
 }
 export const modDealt = () => (hasMod('glass') ? GLASS.dealt : 1);
-export const modTaken = () => (hasMod('glass') ? GLASS.taken : 1);
+// raw: the blow before armor, depth tuning included
+export const glassAvg = () => GLASS.avg * enemyDmgMul(G.level) * RUN.diff.dmg * trialDmgMul(null);
+export const glassTaken = (raw, avg) => 1 + (GLASS.taken - 1) * (raw > avg ? avg / raw : 1);
+export const modTaken = (raw = 0) => (hasMod('glass') ? glassTaken(raw, glassAvg()) : 1);
 
 export function modEnemyKill(e) {
   if (!active() || e.isBoss) return;

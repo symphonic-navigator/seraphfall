@@ -99,26 +99,40 @@ Reachability (`tools/curve/gemset9.py`): tier IV can only be fused once depth 7 
 there with it. A player who makes 80 % of the calls right (a perfect one) has tier IV in 5 (7) of nine sockets halfway
 through depth 7 and in 7 (8) on arrival at depth 8. Gems, not dust, are the limit. Unique bosses skip these values.
 
-### Update 2026-12-24: a limit for the hardest single blow of an elite
+### Update 2026-12-24: brutes hit less hard, Glass Cannon fades
 
-Fight #1166 (depth 5, Glass Cannon): an Uber Elite took a full-life hero (197) down with one follow-up for 204. The
-bonuses multiply: Pit Fiend 84 x elite 1.2 x mighty 1.4 x Uber 1.1 = 155, x follow-up 0.8 x ed 1.68 x Glass Cannon 1.5 =
-313 before armor. The follow-up warns for 0.5 s; walking out of it takes about 0.3 s, so in practice only the roll helps.
+Chris died on depth 5 to single blows, all under Glass Cannon and all from brutes: 204 of 197 life (#1166, follow-up of a
+mighty Uber Elite), 148 (#1171, slam of a mighty named elite), 163 (#1173, #1175, plain Pit Fiends). A brute starts at 2.1 x
+a warrior's hit, and elite x1.2, mighty x1.4, Uber x1.1, charge x1.3, the depth's factor and the omen's x1.5 multiply on
+top. His aim: no single blow far above half the life, without the omen.
 
-`DEPTH_TUNE` gets `blow` on Normal depths 5-8 (90 / 99 / 95 / 105): the highest own hit of an elite, before `ed` and the
-share of the single attack. A strike then costs a hero in the depth's normal gear about half the life at most, and even
-an opening charge (x1.3) under Glass Cannon is survived from full life. The same follow-up now deals 118.
+A hard ceiling per blow was live for about two hours; Chris prefers tuning, so it is gone again. Instead:
 
-- A flat limit in damage, not in per cent of the hero's life: weak gear is still punished.
-- It is applied before `ed`, so raising `ed` in the F7 panel still makes every elite hit harder.
-- Lighter elites (a mighty warrior: 72), trash and all life values are untouched. An Uber brute's slam is now a little
-  below a normal brute's of the same depth; it attacks far more often.
-- Depths 2-4 are tuned by hand and keep their feel. They only get a ceiling (`top`: 138 / 187 / 257 before armor, omens
-  included), about 90 % of the life a hero arrives with. Before, a mighty brute Uber Elite could kill from full life with
-  its slam or charge under Glass Cannon on depths 3-4, and on depth 2 even without it (133 %). Without Glass Cannon nothing
-  changes on depths 3-4. Depth 1 needs no ceiling (86 % at worst). It also holds when `ed` is raised in the F7 panel.
-- Nightmare and Judgement have no limit yet.
-- Test: `tools/regress/elite-blow.mjs`.
+**Brute factors in `DEPTH_TUNE`** (Normal only, damage only, nothing else touched):
+
+| | depth 1 | 2 | 3-4 | 5-6 | 7-8 |
+| --- | --- | --- | --- | --- | --- |
+| `br` all brutes | - | - | - | 0.70 | 0.60 |
+| `bm` mighty brutes (x1.4 -> x1.2) | - | 0.86 | 0.86 | 0.86 | 0.86 |
+| `bu` Uber brutes (their extra taken back) | - | 0.61 | 0.91 | 0.91 | 0.91 |
+| `bc` opening charge of brutes (x1.3 -> x1) | 0.77 | 0.77 | 0.77 | 0.77 | 0.77 |
+
+The hardest blow of a mighty brute Uber Elite falls from 112-128 % of the life of a hero in normal gear to 46-47 % on
+depths 5-8, from 133 / 88 / 89 % to about 54 % on depths 2-4. Normal and plain elite brutes on the hand-tuned depths
+1-4 are unchanged.
+
+**Glass Cannon fades (Chris' idea).** Up to the average blow of the depth it adds its full +50 %. Above that it adds only
+what an average blow gets, so its share falls (+25 % at twice the average) and a harder blow always stays the harder one.
+The average is `GLASS.avg` 13 (about a warrior's strike) x the depth's scaling; landed blows in his run measured 13.9 to
+11.8 on depths 1-5. The curve holds on every difficulty. The hero's own +50 % stays.
+
+| Blow (197 life) | before, without / with omen | now, without / with omen |
+| --- | --- | --- |
+| Uber follow-up, #1166 | 136 / 204 | 75 / 98 |
+| Mighty elite slam, #1171 (as built: 155 / 232) | 99 / 148 | 93 / 116 |
+| Pit Fiend slam, #1173 | 109 / 163 | 75 / 98 |
+
+Test: `tools/regress/brute-blow.mjs`.
 
 ## Consequences
 

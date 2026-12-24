@@ -10,23 +10,21 @@
 //   2026-12-20: Normal depth 1 approved by Chris ("knackig, aber nicht übertrieben", not cleared every try), depth 2 too,
 //   depth 3 after fight #347 ("engaging" with a near-ideal gem setup).
 //   sm: how many foes an Uber Elite calls for aid, x ELITES.uber.summon.count (0 = none)
-//   blow: the hardest own hit of an elite, before ed and the share of the single attack (charge x1.3, follow-up x0.8).
-//   Brute, elite, mighty and Uber bonuses multiply, and fight #1166 (2026-12-24) ended a full-life hero with one blow.
-//   Set so that an elite's strike costs a hero in the depth's normal gear at most about half the life, and even an
-//   opening charge under the Glass Cannon omen is survived from full life (ADR 0093). Lighter elites stay below it.
-//   top: depths 2-4, tuned by hand, keep their feel and only get a ceiling: the most one blow of an elite may do before
-//   armor, all bonuses and omens included. About 90 % of the life of a hero who has just arrived, so no single blow
-//   kills from full life. Without Glass Cannon only a brute Uber Elite on depth 2 ever reaches it. Depth 1 needs none (86 % at worst).
+//   Brutes hit 2.1 x as hard as a warrior to begin with, and every bonus multiplies on top of that (fight #1166,
+//   2026-12-24: one follow-up for more than a full life). Factors on their damage only (ADR 0093):
+//   br  all brutes    bm  mighty ones (x1.4 becomes x1.2)    bu  Uber Elites (their x1.1, on depth 2 also ud, is taken back)
+//   bc  the opening charge (x1.3 becomes x1)
+//   Aim: without an omen no blow takes much more than half the life of a hero in the depth's normal gear.
 export const DEPTH_TUNE = {
   0: {
-    1: { nd: 1.10, nh: 1.05, ed: 1.05, eh: 1.05, pk: 1.10 },
-    2: { nd: 1.15, nh: 1.05, ed: 1.00, eh: 1.00, ud: 1.50, uh: 1.50, pk: 1.25, top: 138 }, // 2026-12-20: "echt gut", Uber phase 2 + combos on
-    3: { nd: 1.35, nh: 1.10, ed: 1.15, eh: 1.60, ud: 1.00, uh: 0.75, pk: 1.25, top: 187 }, // 2026-12-20 #347
-    4: { nd: 1.63, nh: 1.76, ed: 1.42, eh: 1.95, ud: 1.00, uh: 1.09, pk: 1.30, top: 257 }, // 2026-12-23: Chris' live values from his run (less life, more damage), ADR 0093
-    5: { nd: 1.96, nh: 2.44, ed: 1.68, eh: 2.56, ud: 1.00, uh: 1.04, pk: 1.35, blow: 90 }, // 2026-12-23: Chris' live values from his run (fights #1048-#1057), ADR 0093
-    6: { nd: 1.84, nh: 2.40, ed: 1.58, eh: 2.94, ud: 1.00, uh: 1.08, pk: 1.40, blow: 99 }, // 2026-12-23: from depth 5, for tier III gems in every socket, ADR 0093
-    7: { nd: 2.00, nh: 3.00, ed: 1.72, eh: 3.25, ud: 1.00, uh: 0.96, pk: 1.45, blow: 95 }, // 2026-12-23: from depth 5, for tier IV gems in every socket, ADR 0093
-    8: { nd: 1.92, nh: 3.45, ed: 1.65, eh: 3.40, ud: 1.00, uh: 0.96, pk: 1.50, blow: 105 }, // 2026-12-23: from depth 5, for tier IV gems in every socket, ADR 0093
+    1: { nd: 1.10, nh: 1.05, ed: 1.05, eh: 1.05, pk: 1.10, bc: 0.77 },
+    2: { nd: 1.15, nh: 1.05, ed: 1.00, eh: 1.00, ud: 1.50, uh: 1.50, pk: 1.25, bm: 0.86, bu: 0.61, bc: 0.77 }, // 2026-12-20: "echt gut", Uber phase 2 + combos on
+    3: { nd: 1.35, nh: 1.10, ed: 1.15, eh: 1.60, ud: 1.00, uh: 0.75, pk: 1.25, bm: 0.86, bu: 0.91, bc: 0.77 }, // 2026-12-20 #347
+    4: { nd: 1.63, nh: 1.76, ed: 1.42, eh: 1.95, ud: 1.00, uh: 1.09, pk: 1.30, bm: 0.86, bu: 0.91, bc: 0.77 }, // 2026-12-23: Chris' live values from his run (less life, more damage), ADR 0093
+    5: { nd: 1.96, nh: 2.44, ed: 1.68, eh: 2.56, ud: 1.00, uh: 1.04, pk: 1.35, br: 0.70, bm: 0.86, bu: 0.91, bc: 0.77 }, // 2026-12-23: Chris' live values from his run (fights #1048-#1057), ADR 0093
+    6: { nd: 1.84, nh: 2.40, ed: 1.58, eh: 2.94, ud: 1.00, uh: 1.08, pk: 1.40, br: 0.70, bm: 0.86, bu: 0.91, bc: 0.77 }, // 2026-12-23: from depth 5, for tier III gems in every socket, ADR 0093
+    7: { nd: 2.00, nh: 3.00, ed: 1.72, eh: 3.25, ud: 1.00, uh: 0.96, pk: 1.45, br: 0.60, bm: 0.86, bu: 0.91, bc: 0.77 }, // 2026-12-23: from depth 5, for tier IV gems in every socket, ADR 0093
+    8: { nd: 1.92, nh: 3.45, ed: 1.65, eh: 3.40, ud: 1.00, uh: 0.96, pk: 1.50, br: 0.60, bm: 0.86, bu: 0.91, bc: 0.77 }, // 2026-12-23: from depth 5, for tier IV gems in every socket, ADR 0093
   },
 };
 export const shipFor = (tier, depth) => ({ nd: 1, nh: 1, ed: 1, eh: 1, ud: 1, uh: 1, pk: 1, ...(DEPTH_TUNE[tier]?.[depth] || {}) });
@@ -81,16 +79,17 @@ export const trialPack = () => cur()?.pk ?? 1;
 export const trialSummon = () => cur()?.sm ?? 1;
 
 // damage a foe deals to the hero: multiplier from its source (damagePlayer's src.e); no foe = a normal foe's
-export function trialDmgMul(e) {
+export function trialDmgMul(e, what) {
   const m = cur();
   if (!m || e?.isBoss || e?.unique) return 1; // the Unique bosses bring their own numbers per depth (uniques.js)
-  return trialElite(e) ? (m.ed ?? 1) * (trialUber(e) ? m.ud ?? 1 : 1) * blowCap(e) : m.nd ?? 1;
+  return (trialElite(e) ? (m.ed ?? 1) * (trialUber(e) ? m.ud ?? 1 : 1) : m.nd ?? 1) * bruteMul(e, what);
 }
-// the depth's `blow` limit as a factor (1 = below it). Taken from the depth, also in a Depth Trial, and applied before
-// ed / ud, so raising those by hand still makes every elite hit harder.
-const blowCap = (e) => { const b = TM.ship?.blow; return b && e.dmg > b ? b / e.dmg : 1; };
-// the depth's `top` ceiling for one blow of an elite; damagePlayer asks with the damage after omens, before armor
-export const blowTop = (e, raw) => { const b = TM.ship?.top; return b && raw > b && trialElite(e) ? b : raw; };
+// what the depth takes off a brute's damage; from the depth's shipped row, also in a Depth Trial
+function bruteMul(e, what) {
+  const s = TM.ship;
+  if (!s || e?.type !== 'brute') return 1;
+  return (s.br ?? 1) * (e.affixes?.includes('mighty') ? s.bm ?? 1 : 1) * (e.uber ? s.bu ?? 1 : 1) * (what === 'Opening charge' ? s.bc ?? 1 : 1);
+}
 // life multiplier a foe should carry right now
 export function trialHpMul(e) {
   const m = cur();

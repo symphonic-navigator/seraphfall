@@ -16,7 +16,7 @@ node tools/regress/bigmap.mjs [shot_dir]  # full-screen map: D-pad down / N togg
 node tools/regress/hud-hints.mjs [shot_dir]  # skill bar: trap blink near elites, Map/Upgrade slots, D-pad up = Upgrade all in the inventory
 node tools/regress/elite-legendary.mjs  # named elites 2 % / Uber Elites 9 % legendary drops, none on reset depths or in the Lab (ADR 0065)
 node tools/regress/scale-trials.mjs  # scaling test: fixed sets, formula values, the anchor carries over, runs untouched (ADR 0092)
-node tools/regress/elite-blow.mjs    # no elite kills a full-life hero with one blow on Normal; numbers only (ADR 0093)
+node tools/regress/brute-blow.mjs    # brutes' blows on Normal: about half the life at most, Glass Cannon fades (ADR 0093)
 node tools/regress/depth-trials.mjs  # Depth Trials: default sets, foe multipliers, replay, outcomes, slots untouched (ADR 0059)
 node tools/regress/hpgraph.mjs    # life graph statistics: min, drop, taken/gained, pauses (ADR 0063); plain Node, no browser
 node tools/regress/controls.mjs  # keyboard + mouse presets, click-to-move, right-click equip, Blade hold combo (ADR 0072)
