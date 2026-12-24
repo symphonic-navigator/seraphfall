@@ -1,4 +1,4 @@
-# ADR 0108: The Hunters speak
+# ADR 0108: The heroes speak
 
 - Status: accepted
 - Date: 2026-12-24
@@ -27,10 +27,16 @@ deep, bone-dry Highlander, the Ranger a cheeky Glaswegian) and approved the line
    (`carryRun`) and ascending keep it. Older saves have none and start fresh: such a hero greets the town once more.
 8. The Balancing Lab and Depth Trials stay silent.
 
+## Addendum, 2026-12-24: all six heroes
+
+Chris picked voices for the other four, from seven candidates each: the Mage and the Witch are Russian, arrogant and
+smug; the Warrior and the Valkyrie are Norwegians speaking English, cynical and deadpan. Each has the same seven lines
+as a Hunter (town, depth 1, mana, four for life). The rules did not change. Blade and Mystic stay dev-only (ADR 0057).
+
 ## Consequences
 
 - Lines follow the Effects volume and the mute switch. The clips load when that hero first plays.
 - There is one mana line per hero, so that one can come twice in a row, at least 5 minutes apart.
 - Hooks to keep: `barkTown` in `zoneTravel`, `barkDepth` in `loadLevel`, `updateBarks` in `updatePlay` (main.js),
   `noMana` in entities.js, `carryRun` in save.js.
-- Check: `node tools/regress/barks.mjs`.
+- Check: `node tools/regress/barks.mjs` (all six heroes; `. mage,witch` as arguments plays only those).
