@@ -16,7 +16,7 @@ import { makeHero, makeEnemyModel, makeKeyMesh, makeCrown, CROWN_AT } from './mo
 import { riggedFor, makeRiggedModel, updateRig, leaveCorpse, updateCorpses, crownRigged } from './rigged.js';
 import { In, stickToWorld } from './input.js';
 import { sfx, setTrack, duckMusic } from './audio.js';
-import { makeArchonModel, animateArchon, fallArchon, mendArchon } from './archon.js';
+import { makeArchonModel, animateArchon, fallArchon, mendArchon, archonRigReady } from './archon.js';
 import { getModel, getTinted } from './assets.js';
 import { dmgNum, critNum, toast, onInventoryChanged, showBanner } from './ui.js';
 import { hitCracksArc, hitCracksAt } from './branches.js';
@@ -2274,6 +2274,14 @@ export function updateBoss(dt) {
   }
   // activation
   if (!b.active) {
+    // the depth was built before the Archon's models had loaded (a quick descent, a resumed save):
+    // swap the stand-in for the rigged model while the fight hasn't begun
+    if (!m.rigged && archonRigReady()) {
+      const nm = makeArchonModel();
+      nm.group.position.copy(m.group.position); nm.group.scale.copy(m.group.scale); nm.group.rotation.copy(m.group.rotation);
+      G.levelGroup.remove(m.group); G.levelGroup.add(nm.group); b.model = nm;
+      return;
+    }
     if (roomAt(p.pos.x, p.pos.z) === b.room) {
       b.active = true; G.bossActive = true; G.shake = 0.4; ai.t = 2.6;
       setTrack('boss');
