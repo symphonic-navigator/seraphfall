@@ -799,8 +799,10 @@ export const TOWN = {
   // depth 1 on, whatever the depth; the two extra steps cost fuse[4] / fuse[5].
   fuse: [0, 30, 130, 340, 900, 2400],
   fuseCount: 3,
+  //   costPerfect: the price once Perfect gems are the best drop (ADR 0115). Sold back, a Small offering returns ~39
+  //              dust there, so at 40 a legendary would be nearly free. See stakeCost.
   stakes: [
-    { name: 'Small offering', cost: 40, capChance: 0, topChance: 0.25, legendary: 0.03 },
+    { name: 'Small offering', cost: 40, costPerfect: 70, capChance: 0, topChance: 0.25, legendary: 0.03 },
     { name: 'Generous offering', cost: 110, capChance: 0.015, topChance: 0.55, legendary: 0.08 },
     { name: 'Grand offering', cost: 260, capChance: 0.05, topChance: 0.75, legendary: 0.16 },
   ],
@@ -830,6 +832,8 @@ export function fusedGem(st) {
   const name = st.gem2 ? `Legendary ${GEM_TIERS[t - 1]} ${GEMS[st.gem].name}-${GEMS[st.gem2].name}` : `${GEM_TIERS[t - 1]} ${GEMS[st.gem].name}`;
   return { id: nextId(), kind: 'gem', gem: st.gem, ...(st.gem2 ? { gem2: st.gem2, legendary: true } : {}), t, il: st.il, name, ...(st.locked ? { locked: true } : {}) };
 }
+// dust for a stake, given the deepest depth reached this run (ADR 0115)
+export const stakeCost = (stake, deepest) => (stake.costPerfect && gemTopFor(deepest) >= 3 ? stake.costPerfect : stake.cost);
 // Roll a gem tier for a stake. `deepest` = deepest depth reached this run.
 export function rollGambleTier(stake, deepest) {
   const top = gemTopFor(deepest);

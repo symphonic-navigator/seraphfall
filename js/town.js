@@ -12,7 +12,7 @@ import { toonC, basicC, GEO, part, spawnParticles } from './gfx.js';
 import { texMat } from './textures.js';
 import { getModel } from './assets.js';
 import { makeRiggedModel, hasRig } from './rigged.js';
-import { biomeFor, GEMS, GEM_TIERS, TOWN, PLAYER, RUN, LEGENDARY, dustValue, rollGambleTier, gemTopFor, fuseDepthFor, makeGem, makeLegendaryGem, rand, bagAdd, stackCount, takeOneGem, canFuse, fusedGem, altarGemCap, fuseCap, legendaryTierFor, refineCost, refineTotal, refinedGem, legendaryName, refineCap, refineUnlock, gearCount } from './data.js';
+import { biomeFor, GEMS, GEM_TIERS, TOWN, PLAYER, RUN, LEGENDARY, dustValue, rollGambleTier, stakeCost, gemTopFor, fuseDepthFor, makeGem, makeLegendaryGem, rand, bagAdd, stackCount, takeOneGem, canFuse, fusedGem, altarGemCap, fuseCap, legendaryTierFor, refineCost, refineTotal, refinedGem, legendaryName, refineCap, refineUnlock, gearCount } from './data.js';
 import { syncGemLocks } from './pouch.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
@@ -428,7 +428,7 @@ function renderChance(list, dust) {
   let body = list.map((s, i) => {
     const odds = stakeOdds(s, deep).map(([t, c]) => `<span class="odd t${t}">${GEM_TIERS[t - 1]} ${pct(c)}</span>`).join(' ')
       + (s.legendary ? ` <span class="odd leg">Legendary ${GEM_TIERS[lt - 1]} ${pct(s.legendary)}</span>` : '');
-    return `<div class="arow ${sel(i)} ${dust < s.cost ? 'poor' : ''}" data-i="${i}"><span class="an">${s.name}<small>${odds}</small></span><span class="av">✦ ${s.cost}</span></div>`;
+    return `<div class="arow ${sel(i)} ${dust < stakeCost(s, deep) ? 'poor' : ''}" data-i="${i}"><span class="an">${s.name}<small>${odds}</small></span><span class="av">✦ ${stakeCost(s, deep)}</span></div>`;
   }).join('');
   const cap = altarGemCap(deep);
   body += `<div class="muted anote">Ha'penny knows how deep you have gone (depth ${deep}). Corvin never deals more than one tier beyond what the dungeon gives you there: ${GEM_TIERS[cap - 1]}. Sometimes he draws two colours fused into one legendary gem (${GEM_TIERS[lt - 1]} at your depth on ${RUN.diff.name}): both bonuses, each a little weaker. Mother Wenna refines it.</div>`;
@@ -534,8 +534,9 @@ export function refineLegendary(gm) {
 }
 function gamble() {
   const s = TOWN.stakes[A.i]; if (!s) return;
-  if (G.run.dust < s.cost) { toast(`You need ✦ ${s.cost} magic dust for that`); sfx('menu'); return; }
-  G.run.dust -= s.cost;
+  const cost = stakeCost(s, G.deepest);
+  if (G.run.dust < cost) { toast(`You need ✦ ${cost} magic dust for that`); sfx('menu'); return; }
+  G.run.dust -= cost;
   const t = rollGambleTier(s, G.deepest);
   // legendary gems come at the tier of the depth (ADR 0021), not the roll's; refining takes them higher
   const leg = Math.random() < (s.legendary || 0);
