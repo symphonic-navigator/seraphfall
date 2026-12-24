@@ -107,4 +107,12 @@ Where the script time went (CPU profile of a crowded fight, draw calls stubbed o
 
 In the profile a frame of that fight went from 26 to 21 ms of script (slow test machine, so read the share, not the
 milliseconds). `tools/regress/parkfoes.mjs` checks that the picture is identical pixel for pixel with and without parking.
-What it brings on real hardware has to come from the next fight logs.
+
+On real hardware (Radeon 780M, 44 fights after the change; "before" is the state with the lighter monsters):
+
+| 8+ foes within 16 m | depth 7 before | depth 7 after | depth 8 before | depth 8 after |
+|---|---|---|---|---|
+| fps (mean / lowest second) | 50 / 30 | 65 / 51 | 55 / 37 | 62 / 46 |
+| script ms | 18.9 | 12.0 | 16.4 | 12.1 |
+| GPU ms | 10.5 | 9.5 | 10.7 | 10.4 |
+| render scale | 80 % | 100 % | 83 % | 94 % |
