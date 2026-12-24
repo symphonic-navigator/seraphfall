@@ -207,10 +207,12 @@ export const xpMul = (L) => 1 + 0.25 * (L - 1);
 
 // ---------------------------------------------------------------- character levels
 // Start at level 1. XP_TABLE[n] = total XP needed for level n + 1. Eight levels over three runs with the same
-// hero (Chris, 2026-12-19, ADR 0024): levels 2-5 on Normal (2 in depth 3, 3 in depth 4, 4 in depth 5, 5 in depth 6),
-// level 6 in the first third of Nightmare, level 7 in its second third, level 8 around the middle of Judgement.
-// XP carries over when the hero ascends. Yardstick: the kill XP of ascending chains in the balance simulator.
-export const XP_TABLE = [0, 2600, 5000, 8500, 13000, 25000, 32000, 57000];
+// hero (ADR 0024), spread evenly since 2026-12-23 (Chris, ADR 0098): Normal gives level 2 early in depth 3, 3 in the
+// second half of depth 5 and 4 near the end of depth 7; Nightmare 5 in depth 3 and 6 late in depth 6; Judgement 7 early
+// in depth 2 and 8 around the middle. One level about every 2.3 depths on Normal and every 3.4 after it.
+// XP carries over when the hero ascends. Yardstick: the kill XP per depth in the balance simulator, which matches
+// Chris' recorded fights on depths 1-4 within a few percent.
+export const XP_TABLE = [0, 3300, 11000, 24000, 32500, 45500, 58500, 68500];
 export const MAX_CHAR_LEVEL = 8;
 
 // ---------------------------------------------------------------- thoroughness (the top level as a reward)

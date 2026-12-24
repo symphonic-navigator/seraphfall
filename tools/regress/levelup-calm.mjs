@@ -44,7 +44,7 @@ try {
     e.active = true; window.__foe = e;
   });
   await gameTime(0.3); // the fight has been noticed (G.inCombat) before the XP comes in
-  await page.evaluate(() => window.__dbg.xp(3000));
+  await page.evaluate(() => window.__dbg.xp(4000));
   const toastOk = await page.evaluate(() => document.getElementById('toasts').textContent.includes('choose once the fight is over'));
   await gameTime(3);
   let s = await page.evaluate(() => ({ mode: window.__G.mode, ups: window.__G.player.levelUps, inCombat: window.__G.inCombat }));
