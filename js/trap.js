@@ -11,7 +11,7 @@ import { G } from './state.js';
 import { TRAP } from './data.js';
 import { GEO, part, toonC, basicC, spawnParticles, flashRing } from './gfx.js';
 import { sfx } from './audio.js';
-import { moveCircle } from './dungeon.js';
+import { moveCircle, gateBetween } from './dungeon.js';
 import { dmgNum } from './ui.js';
 import { shake } from './juice.js';
 
@@ -52,7 +52,7 @@ export function placeTrap() {
   // emergency switch: the nearest foe in reach that is about to strike gets the trap thrown under it
   let target = null, best = TRAP.snapReach;
   for (const e of G.enemies) {
-    if (e.dead || e.isBoss || e.prop || (e.unique && e.ghost) || airborne(e) || (e.snareT || 0) > 0 || !threatening(e)) continue;
+    if (e.dead || e.isBoss || e.prop || (e.unique && e.ghost) || airborne(e) || (e.snareT || 0) > 0 || !threatening(e) || gateBetween(p.pos.x, p.pos.z, e.pos.x, e.pos.z)) continue;
     const d = Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) - (e.r || 0.5);
     if (d <= best) { best = d; target = e; }
   }
@@ -106,7 +106,7 @@ export function updateTraps(dt) {
     if (!armed) continue;
     for (const e of G.enemies) {
       if (e.dead || e.isBoss || e.prop || (e.unique && e.ghost) || airborne(e) || (e.snareT || 0) > 0) continue;
-      if (Math.hypot(e.pos.x - t.x, e.pos.z - t.z) > TRAP.radius + e.r * 0.5) continue;
+      if (Math.hypot(e.pos.x - t.x, e.pos.z - t.z) > TRAP.radius + e.r * 0.5 || gateBetween(t.x, t.z, e.pos.x, e.pos.z)) continue;
       spring(t, e);
       break;
     }
@@ -145,7 +145,7 @@ function startPull(t, src) {
   for (const e of G.enemies) {
     if (e === src || !pullable(e)) continue;
     const d = Math.hypot(e.pos.x - cx, e.pos.z - cz);
-    if (d > P.radius) continue;
+    if (d > P.radius || gateBetween(cx, cz, e.pos.x, e.pos.z)) continue;
     const hold = P.time + P.hold;
     e.snareT = Math.max(e.snareT || 0, hold); e.snareMax = e.snareT; e.active = true;
     e.kbx = 0; e.kbz = 0;

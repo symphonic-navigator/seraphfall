@@ -258,6 +258,37 @@ export function passable(x, z) {
   if (G.map.grid[i] !== T.FLOOR && G.map.grid[i] !== T.LAVA) return false;
   return !(G.map.doorSet.has(i) && !G.map.doorsOpen);
 }
+// Where a shot from (x0, z0) to (x1, z1) meets a wall or the closed gate: the first blocked point, or null.
+// Swept, because in one slow frame an arrow flies further than a gate is thick (ADR 0105).
+export function shotBlocked(x0, z0, x1, z1) {
+  const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.2));
+  for (let i = 1; i <= n; i++) { const k = i / n, x = x0 + (x1 - x0) * k, z = z0 + (z1 - z0) * k; if (!passable(x, z)) return { x, z }; }
+  return null;
+}
+// The tiles sealed off by the gate: everything reachable from the stairs hall without passing a gate tile.
+const sealedTiles = new WeakMap();
+function behindGate(map, x, z) {
+  let set = sealedTiles.get(map);
+  if (!set) {
+    set = new Set(); sealedTiles.set(map, set);
+    const r = map.rooms[map.stairs], s = Math.floor(r.cy) * W + Math.floor(r.cx), q = [s];
+    set.add(s);
+    while (q.length) {
+      const c = q.pop();
+      for (const n of [c + 1, c - 1, c + W, c - W]) {
+        if (set.has(n) || map.doorSet.has(n) || map.grid[n] === undefined || map.grid[n] === T.WALL || map.grid[n] === T.VOID) continue;
+        set.add(n); q.push(n);
+      }
+    }
+  }
+  return set.has(Math.floor(z + 0.5) * W + Math.floor(x + 0.5));
+}
+// Does the closed gate stand between two points? Nothing may reach across it, whatever its range (ADR 0105).
+export function gateBetween(x0, z0, x1, z1) {
+  const map = G.map;
+  if (!map || map.doorsOpen || !map.doorSet?.size) return false;
+  return behindGate(map, x0, z0) !== behindGate(map, x1, z1);
+}
 export function roomAt(x, z) {
   const tx = Math.floor(x + 0.5), tz = Math.floor(z + 0.5);
   if (tx < 0 || tz < 0 || tx >= W || tz >= H) return -1;

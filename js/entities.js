@@ -6,7 +6,7 @@ import {
   GEM_SPEC, gemSpec, JEWEL, JEWEL_SLOTS, jewelSockKind, makeWeapon, makeArmor, makeJewel, rollLoot, scaleFor, ITEM_COLOR, biomeFor, foeBiomeFor, MAX_LEVEL, RUN, lootLevel, gemPower, gemParts,
   WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, archonLastWords, archonLastWordsVoice, ARCHON_FADE, relicLevel, DIFFICULTIES, TRAP, bowSlot, isPassive, isRanged, threat, bagAdd, gearCount, SCALING,
 } from './data.js';
-import { moveCircle, walkable, passable, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, tileAt, W, H, T } from './dungeon.js';
+import { moveCircle, walkable, gateBetween, shotBlocked, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, tileAt, W, H, T } from './dungeon.js';
 import { LAVA } from './lava.js';
 import { TM, trialDmgMul, trialPack, runShip } from './trialmul.js';
 import { GEO, part, toonC, basicC, spawnParticles, addTelegraph, flashRing, slashArc, FX, telegraphsAt, telegraphCovers } from './gfx.js';
@@ -238,7 +238,7 @@ function autoTarget(x, z, face, maxD, cone) {
     if (d > maxD) continue;
     const a = Math.abs(angDiff(dirAngle(dx, dz), face));
     if (a > cone) continue;
-    if (!lineClear(x, z, e.pos.x, e.pos.z) && d > 1.5) continue;
+    if (!lineClear(x, z, e.pos.x, e.pos.z) && (d > 1.5 || gateBetween(x, z, e.pos.x, e.pos.z))) continue;
     const score = d + a * 3;
     if (score < bs) { bs = score; best = e; }
   }
@@ -495,7 +495,7 @@ function swordHit() {
   makeNoise(p.pos.x, p.pos.z, 6);
   let hits = 0;
   for (const e of G.enemies) {
-    if (e.dead) continue;
+    if (e.dead || sealedOff(e)) continue;
     const dx = e.pos.x - p.pos.x, dz = e.pos.z - p.pos.z, d = Math.hypot(dx, dz);
     if (d > range + e.r) continue;
     if (d > 0.6 && Math.abs(angDiff(dirAngle(dx, dz), p.face)) > PLAYER.swordArc / 2) continue;
@@ -527,7 +527,7 @@ function cleaveHit() {
   makeNoise(p.pos.x, p.pos.z, 7);
   let hits = 0;
   for (const e of G.enemies) {
-    if (e.dead) continue;
+    if (e.dead || sealedOff(e)) continue;
     const dx = e.pos.x - p.pos.x, dz = e.pos.z - p.pos.z, d = Math.hypot(dx, dz);
     if (d > c.range + e.r) continue;
     if (d > 0.6 && Math.abs(angDiff(dirAngle(dx, dz), p.face)) > c.arc / 2) continue;
@@ -558,7 +558,7 @@ function updateCharge(dt) {
   if (Math.random() < 0.6) spawnParticles(p.pos.x, 0.15, p.pos.z, 2, 0xd8ccb8, { speed: 1.5, up: 0.8, life: 0.35 });
   const base = weaponDamage('main') * c.dmg * (p.chargeMul || 1);
   for (const e of G.enemies) {
-    if (e.dead || p.chargeHit.has(e)) continue;
+    if (e.dead || p.chargeHit.has(e) || sealedOff(e)) continue;
     const dx = e.pos.x - p.pos.x, dz = e.pos.z - p.pos.z;
     const along = dx * p.chargeDir.x + dz * p.chargeDir.z, side = Math.abs(dx * p.chargeDir.z - dz * p.chargeDir.x);
     if (along < -0.4 || along > c.width + e.r || side > c.width * 0.75 + e.r) continue;
@@ -604,7 +604,7 @@ function chargeSlam() {
   spawnParticles(p.pos.x, 0.2, p.pos.z, 18, [0xd8ccb8, 0xffe08a, 0x8a7a68], { speed: 6, up: 1.2, life: 0.4, size: 0.08 });
   let hits = 0;
   for (const e of G.enemies) {
-    if (e.dead || e.gap?.phase === 'air' || e.glide) continue;
+    if (e.dead || e.gap?.phase === 'air' || e.glide || sealedOff(e)) continue;
     const d = Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z);
     if (d > S.r + e.r) continue;
     hits++;
@@ -821,7 +821,7 @@ function resChain(e, pr) {
   for (let j = 0; j < C.jumps; j++) {
     let best = null, bd = C.range;
     for (const o of G.enemies) {
-      if (o.dead || pr.hit.has(o)) continue;
+      if (o.dead || pr.hit.has(o) || sealedOff(o)) continue;
       const d = Math.hypot(o.pos.x - from.pos.x, o.pos.z - from.pos.z);
       if (d < bd) { bd = d; best = o; }
     }
@@ -898,6 +898,7 @@ function updateLeech(p, dt) {
 // Weapon hit: physical damage + optional mythic portion + on-hit gem effects
 function hitEnemy(e, base, src, o = {}) {
   const p = G.player, s = p.stats;
+  if (sealedOff(e)) return;
   base *= buffMul();
   let dealt = damageEnemy(e, base, o.type || 'phys', o);
   const myth = base * s.mythic[src];
@@ -910,7 +911,7 @@ function hitEnemy(e, base, src, o = {}) {
 function carryHit(e, base, src, o) {
   let best = null, bd = JEWEL.carryRange;
   for (const x of G.enemies) {
-    if (x === e || x.dead || x.invuln) continue;
+    if (x === e || x.dead || x.invuln || sealedOff(x)) continue;
     const d = Math.hypot(x.pos.x - e.pos.x, x.pos.z - e.pos.z);
     if (d < bd) { bd = d; best = x; }
   }
@@ -925,6 +926,7 @@ function carryHit(e, base, src, o) {
 // opts.at: where it came from for the shield, if not (fromX, fromZ)
 export function damagePlayer(amount, fromX, fromZ, src, opts = {}) {
   const p = G.player;
+  if (src?.e && gateBetween(src.e.pos.x, src.e.pos.z, p.pos.x, p.pos.z)) return false; // the closed gate holds both ways (ADR 0105)
   if (p.dead || p.iframes > 0 || G.mode !== 'play' || G.god) {
     if (CL.on && !p.dead) logEvent({ k: 'avoid', from: src?.e ? foeId(src.e) : null, what: src?.what || 'Hit', raw: Math.round(amount), why: p.iframes > 0 ? (p.dodgeT > 0 ? 'roll' : p.chargeT > 0 ? 'charge' : 'iframes') : 'god' });
     return false;
@@ -1177,8 +1179,11 @@ function ensureBar(e) {
   G.levelGroup.add(g); e.bar = g;
 }
 
+// a foe on the other side of the closed gate: the hero's blows, shots, spells and procs stop at the bars (ADR 0105)
+const sealedOff = (e) => !!G.player && gateBetween(G.player.pos.x, G.player.pos.z, e.pos.x, e.pos.z);
 export function damageEnemy(e, amount, type, o = {}) {
   if (e.dead) return 0;
+  if (o.skill && !o.noMod && sealedOff(e)) return 0; // omens and lava (noMod) are not the hero's doing
   if (e.invuln) { if (e.unique && !o.silent && !e.ghost && G.time - (e._immT || 0) > 0.6) { e._immT = G.time; dmgNum(e.pos, 'Immune', '#c8c0b0', false); } return 0; }
   let mult = type === 'phys' ? 1 - (e.def?.resPhys ?? 0) : (e.def?.myth ?? 1);
   if (e.isBoss && e.shield) mult *= 0.3;
@@ -1619,9 +1624,12 @@ export function updateProjs(dt) {
       pr.a += clamp(angDiff(want, pr.a), -pr.homing * dt, pr.homing * dt);
       pr.vx = Math.sin(pr.a) * pr.speed; pr.vz = Math.cos(pr.a) * pr.speed;
     }
-    const nx = pr.mesh.position.x + pr.vx * dt, nz = pr.mesh.position.z + pr.vz * dt;
+    let nx = pr.mesh.position.x + pr.vx * dt, nz = pr.mesh.position.z + pr.vz * dt;
     let dead = pr.life <= 0;
-    if (!passable(nx, nz) && pr.kind !== 'wave') {
+    // the whole way of this frame counts, or a slow frame carries the shot through the gate (ADR 0105)
+    const wall = pr.kind === 'wave' ? null : shotBlocked(pr.lx ?? pr.mesh.position.x, pr.lz ?? pr.mesh.position.z, nx, nz);
+    if (wall) {
+      nx = wall.x; nz = wall.z;
       dead = true;
       if (pr.kind === 'arrow') sfx('arrowHit');
       if (pr.owner === 'p' && pr.kind !== 'burst') hitCracksAt(nx, nz, 0.1, 1);
@@ -1646,7 +1654,7 @@ export function updateProjs(dt) {
     if (!dead) {
       if (pr.owner === 'p') {
         for (const e of G.enemies) {
-          if (e.dead || pr.hit.has(e)) continue;
+          if (e.dead || pr.hit.has(e) || sealedOff(e)) continue;
           const hit = pr.kind === 'wave' ? Math.hypot(e.pos.x - nx, e.pos.z - nz) <= e.r + pr.r
             : shotHits(ox, oz, nx, nz, py, pr.r, e.pos.x, e.pos.z, e.r, 1.6 * (e.scale || 1));
           if (hit) {
