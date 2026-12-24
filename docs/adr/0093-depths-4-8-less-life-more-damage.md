@@ -183,9 +183,25 @@ bot wins 16 of 16 fights and falls to 35 % life on average; at 2.5x it wins 12 o
 Archon is now 1.3x and 2.5x Normal's life instead of 2.4x and 4.5x; the compendium shows that. Their damage factors (1.6x and 2.3x) now lie below and level with Normal's 2.25x: raise them when
 those tiers are tuned.
 
-**Approval (2026-12-24):** Chris approved depths 7 and 8 after a second run with the hero he had at the end of depth 6. Depth 7:
+**Approval (2026-12-24):** Chris approved depths 7 and 8 after a second run. On depth 7 he already wore his gear
+from the end of depth 7 (454 damage/s on the gear sheet, 360 on his real arrival). Depth 7:
 1.19 s per kill with Ironhide, Lights Out and Arcane Tide, one death. Depth 8: 1.11 s with Lights Out, Wrath from Above and,
 from the key, Bloodthirst, one death; he wore 222 life, 48 armor and tier IV gems in nearly every socket.
+
+**Check with the planned hero (2026-12-24, nothing changed):** average rolls, no legendary gems, tier III on depth 7, 7 of 9 tier
+IV on depth 8. Bot, this row's values, no omens; 16 / 20 / 24 fights per cell, the Archon with the weak bot:
+
+| Hero | damage/s | effective life | trash, s per kill | elite, s | Uber, s (won) | Archon, s (won) |
+|---|---|---|---|---|---|---|
+| Depth 7, planned | 235 | 319 | 0.99 | 9.7 | 26 (24 of 24) | |
+| Depth 7, Chris on arrival | 360 | 332 | 0.67 | 6.8 | 17 (23 of 24) | |
+| Depth 7, Chris' replay | 454 | 389 | 0.56 | 5.9 | 14 (24 of 24) | |
+| Depth 8, planned | 288 | 380 | 0.92 | 10.2 | 23 (23 of 24) | 68 (17 of 24) |
+| Depth 8, Chris | 460 | 389 | 0.53 | 6.7 | 14 (23 of 24) | 44 (15 of 16) |
+| Depth 8, Chris without his 3 legendary gems | 414 | 420 | 0.60 | 7.4 | 16 (24 of 24) | 51 (16 of 16) |
+
+The legendaries are worth about 10 % damage; most of Chris' lead is item level and rolls. A planned hero survives both
+depths but kills trash about 1.75x slower than Chris did, which would feel as tough as depth 7 first did to him.
 
 ## Consequences
 
