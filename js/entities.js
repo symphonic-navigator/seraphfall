@@ -6,7 +6,7 @@ import {
   GEM_SPEC, gemSpec, JEWEL, JEWEL_SLOTS, jewelSockKind, makeWeapon, makeArmor, makeJewel, rollLoot, scaleFor, ITEM_COLOR, biomeFor, foeBiomeFor, MAX_LEVEL, RUN, lootLevel, gemPower, gemParts,
   WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, archonLastWords, archonLastWordsVoice, ARCHON_FADE, relicLevel, DIFFICULTIES, TRAP, bowSlot, isPassive, isRanged, threat, bagAdd, gearCount, SCALING,
 } from './data.js';
-import { moveCircle, walkable, passable, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, tileAt, W, H, T } from './dungeon.js';
+import { moveCircle, rollOverLava, walkable, passable, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, tileAt, W, H, T } from './dungeon.js';
 import { LAVA } from './lava.js';
 import { TM, trialDmgMul, trialPack, runShip } from './trialmul.js';
 import { GEO, part, toonC, basicC, spawnParticles, addTelegraph, flashRing, slashArc, FX, telegraphsAt, telegraphCovers } from './gfx.js';
@@ -296,6 +296,7 @@ export function updatePlayer(dt) {
     p.rootT = 0; // a dodge roll breaks a grasping hand's hold
     p.guardHeld = false; p.blocking = false; // and lowers the shield (no charge)
     p.dodgeDir = d; p.dodgeT = PLAYER.dodgeTime; p.iframes = PLAYER.iframes; p.dodgeCd = s.dodgeCd;
+    p.rollPath = rollOverLava(p, d, rollSpeed(p) * PLAYER.dodgeTime * 0.9); // 0.9: the mean of the roll's speed curve below
     // the Hunter's Fury (ADR 0038): every red warning the hero stood in a moment ago or stands in now counts
     if (p.path === 'bow') { p.rollFrom = new Set([...(p.redSeen?.keys() ?? []), ...telegraphsAt(p.pos.x, p.pos.z, p.r)]); p.rollFromT = PLAYER.dodgeTime + PLAYER.fury.after; }
     p.atkT = 0; p.face = dirAngle(d.x, d.z);
@@ -306,8 +307,16 @@ export function updatePlayer(dt) {
   if (p.path === 'bow') { if (p.rollFrom) checkFury(dt); else noteRed(); }
   if (p.dodgeT > 0) {
     p.dodgeT -= dt;
-    const k = PLAYER.dodgeSpeed * (p.path === 'bow' ? PLAYER.hunter.dodge : 1) * (0.5 + p.dodgeT / PLAYER.dodgeTime * 0.8);
-    moveCircle(p, p.dodgeDir.x * k * dt, p.dodgeDir.z * k * dt);
+    if (p.rollPath) {
+      // across lava (ADR 0110): along the path checked at the start, so it lands on the far bank at any frame rate
+      const u = clamp(p.dodgeT / PLAYER.dodgeTime, 0, 1), f = (0.5 * (1 - u) + 0.4 * (1 - u * u)) / 0.9;
+      const [x, z] = p.rollPath[Math.round(f * (p.rollPath.length - 1))];
+      p.pos.x = x; p.pos.z = z;
+      if (p.dodgeT <= 0) p.rollPath = null;
+    } else {
+      const k = rollSpeed(p) * (0.5 + p.dodgeT / PLAYER.dodgeTime * 0.8);
+      moveCircle(p, p.dodgeDir.x * k * dt, p.dodgeDir.z * k * dt);
+    }
     m.body.rotation.x = (1 - p.dodgeT / PLAYER.dodgeTime) * Math.PI * 2;
     m.body.position.y = Math.sin((1 - p.dodgeT / PLAYER.dodgeTime) * Math.PI) * 0.25;
   } else if (p.chargeT > 0) {
@@ -704,6 +713,7 @@ function breakRed(e) {
   chargeRefund('interrupt', e);
 }
 
+const rollSpeed = (p) => PLAYER.dodgeSpeed * (p.path === 'bow' ? PLAYER.hunter.dodge : 1);
 // ---- the Hunter's Fury (ADR 0038): rolling out of a red warning before it fires. It's enough to roll out:
 // a warning counts if the hero stood in it up to PLAYER.fury.grace s before the roll, stands in it as the roll
 // starts, or it appears under the hero during the roll; the roll (plus `after` s) must carry the hero out
