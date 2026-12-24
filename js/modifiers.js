@@ -57,7 +57,7 @@ export const MODIFIERS = {
   haste: { kind: 'boon', name: 'Quicksilver', minL: 1, icon: '➶',
     desc: 'You move 20% faster and dodge far more often.' },
   hoard: { kind: 'boon', name: 'Treasure Hoard', minL: 1, icon: '◆',
-    desc: 'Enemies drop items two and a half times as often.' },
+    desc: 'Enemies drop items two and a half times as often. Other omens add no more loot on top.' },
 };
 // Glass Cannon's two multipliers (tunable in experiments, ADR 0037). Chris tried taken x2.25 on 2026-12-20 and
 // went back to x1.5: with the general difficulty raised it was far too punishing.
@@ -167,12 +167,15 @@ export function syncOmenFoes() {
     if (!!e._ironhide !== i) ironhided(e, i);
   }
 }
+// loot omens don't pile up: together they never drop more than Treasure Hoard alone (ADR 0118)
+export const OMEN_LOOT_CAP = 2.5;
 export function modDrops() {
   const d = { hp: 1, mana: 1, item: 1 };
   if (!active()) return d;
   if (hasMod('bloodless')) { d.hp = 0; d.mana = 1.5; }
   if (hasMod('ironhide')) d.item *= 1.6;
   if (hasMod('hoard')) d.item *= 2.5;
+  d.item = Math.min(d.item, OMEN_LOOT_CAP);
   return d;
 }
 export const modDealt = () => (hasMod('glass') ? GLASS.dealt : 1);
