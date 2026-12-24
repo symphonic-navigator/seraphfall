@@ -8,7 +8,7 @@ import { glyph, show, RING } from './ui.js';
 import { sfx } from './audio.js';
 import { DEV } from './dev.js';
 import { LAVA } from './lava.js';
-import {
+import { STRIDE,
   SHRINES, PATHS, HEROES, PLAYER, TRAP, LEVEL_CHOICES, LEVELUP, XP_TABLE, MAX_CHAR_LEVEL, THOROUGH, GEMS, GEM_TIERS, GEM_NUMERALS,
   LEGENDARY, WEAPONS, SLOT_KINDS, TOWN, DIFFICULTIES, LUCK, BIOMES, SKINS, SKIN_TUNE, ENEMIES, THREAT_SHIFT, MAX_LEVEL, dropTierFor,
   dustValue, unlockedTier, RUN, GEM_SPEC, JEWEL,
@@ -57,6 +57,7 @@ const CHAPTERS = [
         row(g('interact'), 'Talk to the townsfolk, use the altars and the fountain.'),
         row(g('map'), 'Full-screen map of the depth; the game keeps running.'),
         row(g('portal'), `Town portal: stand still for ${TOWN.portalChannel} s. Not while an alerted enemy is within ${TOWN.portalAlertRange} m; a hit cancels it.`),
+        row('Swift stride', `As long as the town portal would open and no foe is in sight, you walk ${pct(STRIDE.boost)} faster, with a faint trail behind you, in town too. Danger, an attack or the threshold of a new room brings your normal pace back at once. Push the stick only a little to walk slowly.`),
         row(g('inv'), 'Inventory: gear, gems, jewelry, sockets.'),
         row(g('pause'), 'Pause menu, settings and this Compendium.'),
       ])}

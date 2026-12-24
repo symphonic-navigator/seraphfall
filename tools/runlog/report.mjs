@@ -26,8 +26,8 @@ console.log(`# Run ${run}: ${legs[0].path} ${legs[0].hero || ''}, ${legs[0].diff
 const odd = legs.filter((d) => d.cheat || d.god || d.tunes?.length || d.notes?.length || d.dustUnexplained);
 if (odd.length) console.log(`Not as shipped or not clean: ${odd.map((d) => `leg ${d.leg} (depth ${d.depth}: ${[...(d.notes || []).map((n) => n.what), ...(d.tunes || []).map((t) => `F7 ${t.values || 'back to as shipped'}`), d.dustUnexplained ? `dust off by ${d.dustUnexplained}` : ''].filter(Boolean).join(', ')})`).join('; ')}\n`);
 console.log('## Legs\n');
-table(['leg', 'depth', 'came by', 'ended', 'min', 'combat min', 'town min', 'level', 'kills', 'left', 'combat s/kill', 'taken', 'close calls', 'killed by', 'fights'],
-  legs.map((d) => [d.leg, d.depth, d.how, d.outcome, min(d), d.time.combat / 60, d.time.town / 60, `${d.start.lvl}-${d.end?.lvl ?? '?'}`, d.kills.length, sum(d.end?.foesLeft), d.summary?.combatSecondsPerKill, d.taken.total, d.low.dips, d.killedBy ? `${d.killedBy.named || ''} ${d.killedBy.by}`.trim() : '', d.end?.fight >= d.start.fight ? `#${d.start.fight}-${d.end.fight}` : '']));
+table(['leg', 'depth', 'came by', 'ended', 'min', 'combat min', 'town min', 'stride saved s', 'level', 'kills', 'left', 'combat s/kill', 'taken', 'close calls', 'killed by', 'fights'],
+  legs.map((d) => [d.leg, d.depth, d.how, d.outcome, min(d), d.time.combat / 60, d.time.town / 60, d.stride?.saved ?? '', `${d.start.lvl}-${d.end?.lvl ?? '?'}`, d.kills.length, sum(d.end?.foesLeft), d.summary?.combatSecondsPerKill, d.taken.total, d.low.dips, d.killedBy ? `${d.killedBy.named || ''} ${d.killedBy.by}`.trim() : '', d.end?.fight >= d.start.fight ? `#${d.start.fight}-${d.end.fight}` : '']));
 console.log('## Omens\n');
 table(['leg', 'depth', 'omen', 'by', 'from s', 'to s'], legs.flatMap((d) => d.omens.map((o) => [d.leg, d.depth, o.id, o.by, o.from, o.to])));
 const by = opt('--by') || 'tier';

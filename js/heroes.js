@@ -177,7 +177,7 @@ export function updateHeroRig(p, dt, moving) {
     else tgt.idle = 1;
   }
   const run = A.run, legs = A.runLegs;
-  const sp = Math.max(0.5, Math.min(1.8, (moving || 0) / r.cfg.runSpeed));
+  const sp = Math.max(0.5, Math.min(2, (moving || 0) / r.cfg.runSpeed));
   run.timeScale = legs.timeScale = sp;
   if (!(r.w.run > 0)) legs.time = run.time; else if (!(r.w.runLegs > 0)) run.time = legs.time;
   for (const n of new Set([...Object.keys(r.w), ...Object.keys(tgt)])) {

@@ -238,6 +238,19 @@ export const LEVELUP = {
   calm: 1.5,   // seconds of quiet before the choice opens
   range: 16,   // alerted foes this close count as a fight (same as the portal's alert range)
 };
+// Swift stride (Chris 2026-12-24, stride.js, ADR 0102): out of danger the hero walks faster, with a faint trail.
+export const STRIDE = {
+  boost: 0.5,   // +50 % walking speed at full stride
+  calm: 1.2,    // s without danger before the hero picks up speed again (keeps the pace steady at the edge of a fight)
+  short: 0.35,  // s of normal pace after an attack or a spell, and on the threshold of a new room
+  rise: 0.7,    // s to reach full stride
+  brake: 0.18,  // s back to normal pace when danger shows up
+  stop: 0.35,   // s the stride lasts when the hero stands still
+  see: 13,      // sleeping foes in plain view this close (m) end the stride before they wake
+  ahead: 4,     // m before a room never entered
+  tilt: 0.6,    // a stick pushed less than this means: walk slowly
+  trail: { from: 0.55, every: 0.085, color: 0xa8c4ff }, // afterimages: from this share of the stride on, one every so many s
+};
 // Omen fountains and healing springs (shrines.js, ADR 0085): small, glowing, one use each, placed per depth.
 // Chris 2026-12-21: 1-2 omen fountains per dungeon depth, each lays one of our positive omens (boons,
 // modifiers.js) on the hero for a minute, with a countdown at the top that blinks in its last seconds;
