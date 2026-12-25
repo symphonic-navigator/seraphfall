@@ -342,11 +342,17 @@ body.opening #hud,body.opening #nums,body.opening #lootLabels,body.opening #toas
 #opening{position:fixed;inset:0;z-index:14;pointer-events:none;overflow:visible}
 #opening>*{position:absolute;opacity:0}
 #opening .od,#opening .of{inset:0}
-#opening .od{background:radial-gradient(ellipse 62cqw 62cqw at 50% 50%,rgba(3,1,8,.93),rgba(3,1,8,.88) 55%,rgba(2,1,6,.97));box-shadow:0 0 0 100vmax rgba(2,1,6,.97)}
+#opening .od{background:#000;box-shadow:0 0 0 100vmax #000}
+#opening .ow{inset:0;width:100%;height:100%;opacity:1}
 #opening .of{background:#fffaf0;box-shadow:0 0 0 100vmax #fffaf0}
 #opening .oq{left:0;right:0;top:50%;transform:translateY(-50%);opacity:1;text-align:center;white-space:nowrap;word-spacing:.06em;font:400 3.02cqw/1.35 'IM Fell English',Georgia,serif;filter:drop-shadow(0 .2cqw .55cqw #000)}
 #opening .oq span{display:inline-block;opacity:0;color:transparent;-webkit-background-clip:text;background-clip:text;background-image:linear-gradient(180deg,#c9ccd6 12%,#8d90a0 45%,#4d4f60 54%,#a4a7b5 62%,#6a6c7c 96%)}
 #opening .oq.shine span{background-image:linear-gradient(100deg,#fffcf400 0,#fffcf440 30%,#fffcf4 47%,#fffcf4 53%,#fffcf440 70%,#fffcf400 100%),linear-gradient(180deg,#c9ccd6 12%,#8d90a0 45%,#4d4f60 54%,#a4a7b5 62%,#6a6c7c 96%);background-size:18cqw 100%,100% 100%;background-repeat:no-repeat}
+/* his last words stand low, in gold, on a foot of darkness */
+#opening.low .oq{top:86%;font-size:3.4cqw}
+#opening.low .od{background:linear-gradient(0deg,rgba(6,3,10,.92) 0,rgba(6,3,10,.78) 16%,rgba(6,3,10,0) 36%);box-shadow:none}
+#opening.low .oq span{background-image:linear-gradient(180deg,#fff6d8 12%,#f0cf84 45%,#b98a3a 54%,#f6dc9c 62%,#c79a4a 96%)}
+#opening.low .oq.shine span{background-image:linear-gradient(100deg,#fffcf400 0,#fffcf440 30%,#fffcf4 47%,#fffcf4 53%,#fffcf440 70%,#fffcf400 100%),linear-gradient(180deg,#fff6d8 12%,#f0cf84 45%,#b98a3a 54%,#f6dc9c 62%,#c79a4a 96%)}
 #opening .osk{right:3cqw;bottom:3cqw;font:700 calc(15px * var(--ui,1)) 'Alegreya Sans',sans-serif;color:#e8dcc0;text-shadow:0 1px 4px #000}
 #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:25;transition:opacity .55s}
 #fade.on{opacity:1}
@@ -441,7 +447,7 @@ body.opening #hud,body.opening #nums,body.opening #lootLabels,body.opening #toas
 <div id="nums"></div>
 <div id="lootLabels"></div>
 <div id="banner"><h2></h2><p></p></div>
-<div id="opening"><div class="od"></div><div class="oq"></div><div class="of"></div><div class="osk"></div></div>
+<div id="opening"><div class="od"></div><canvas class="ow"></canvas><div class="oq"></div><div class="of"></div><div class="osk"></div></div>
 
 <style>
 #inv{background:#05040ad8;z-index:22;padding:16px}
