@@ -27,7 +27,8 @@ export function dmgNum(pos, text, color, big = false, tag = '') {
   if (nums.length > 60) { const n = nums.shift(); n.el.remove(); }
 }
 // A critical hit (ADR 0060): an extra-big golden number that pops in, shoots up, slows, swells and bursts into
-// sparks. Timings in CRIT_NUM; the shards are plain DOM stars flying out in screen space.
+// sparks. Timings in CRIT_NUM; the shards are plain DOM stars flying out in screen space. They are shapes, not
+// letters: letters that turn and scale freely leak shared memory in Chromium until the tab freezes (ADR 0119).
 export const CRIT_NUM = { life: 0.95, burst: 0.68, rise: 4.4, shards: 10, shardLife: 0.42, shardDist: 70 };
 export function critNum(pos, dmg, color, lethal = false) {
   const el = document.createElement('div');
@@ -43,8 +44,7 @@ function burstShards(n) {
   const C = CRIT_NUM;
   for (let i = 0; i < C.shards; i++) {
     const el = document.createElement('div');
-    el.className = 'critshard';
-    el.textContent = i % 3 ? '✦' : '✧';
+    el.className = i % 3 ? 'critshard' : 'critshard thin';
     el.style.color = i % 2 ? n.color : '#fff6d0';
     $('nums').appendChild(el);
     const a = (i / C.shards) * Math.PI * 2 + Math.random() * 0.5, d = C.shardDist * (0.7 + Math.random() * 0.6);
