@@ -10,7 +10,7 @@
 import { SAVE, listSlots, latestSlot, firstEmptySlot, clearSave } from './save.js';
 import { DIFFICULTIES, MAX_LEVEL, heroName, PATHS } from './data.js';
 import { In } from './input.js';
-import { sfx } from './audio.js';
+import { sfx, setTrack, unlockAudio, AudioState } from './audio.js';
 import { DEV } from './dev.js';
 import { show, fmtTime, glyph, pathOpen } from './ui.js';
 import { G } from './state.js';
@@ -79,6 +79,7 @@ export function openTitle() {
   if (cb.lab && DEV) title.opts.push({ label: 'Balancing Lab', sub: 'Set up a fight, play it or let the bot, read the combat log', run: () => { show('title', false); cb.lab(); } });
   title.i = 0;
   G.mode = 'title'; show('title'); renderTitle();
+  setTrack('title'); // plays on through the slots and the hero choice, until a depth or the town brings its own (ADR 0126)
 }
 function renderTitle() {
   $('titleMenu').innerHTML = title.opts.map((o, i) => `<div class="opt ${i === title.i ? 'sel' : ''}" data-i="${i}">${i === title.i ? glyph('confirm') + ' ' : ''}${o.label}${o.sub ? `<small>${o.sub}</small>` : ''}</div>`).join('');
@@ -90,6 +91,8 @@ function newHero() {
   else openSlots('Every slot holds a run. Abandon one to make room for a new hero.');
 }
 export function handleTitleInput() {
+  // clicks and keys unlock the sound in main.js; a gamepad sends no such event, so its first press does it here
+  if (!AudioState.unlocked && (In.nav.up || In.nav.down || In.pressed.confirm)) unlockAudio();
   if (In.nav.up) { title.i = (title.i + title.opts.length - 1) % title.opts.length; renderTitle(); sfx('menu'); }
   if (In.nav.down) { title.i = (title.i + 1) % title.opts.length; renderTitle(); sfx('menu'); }
   if (In.pressed.confirm) titleConfirm();

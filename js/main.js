@@ -223,7 +223,7 @@ function teardownRun() {
 // a new hero for the current slot (SAVE.slot): the run in it is over, abandoned or the slot was empty
 function goClassSelect() {
   endLeg('abandoned');
-  unlockAudio();
+  unlockAudio(); setTrack('title'); // also after a death or a victory
   clearSave(); // the run is over or abandoned
   for (const id of ['title', 'slots', 'dead', 'win', 'pause', 'inv']) show(id, false);
   G.mode = 'class'; show('classSel'); renderClassSel(); renderDiffSel(); renderHcSel(); sfx('confirm');
