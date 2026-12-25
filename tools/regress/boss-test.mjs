@@ -9,7 +9,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = process.env.ROOT || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), shots = process.argv[2];
+const root = process.env.ROOT || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), shots = process.argv[2], only = process.env.ONLY; // ONLY=archon: just the end boss
 const { chromium } = createRequire(import.meta.url)('playwright');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp3': 'audio/mpeg' };
 const server = createServer(async (req, res) => {
@@ -54,7 +54,7 @@ try {
   const offer = await page.evaluate(() => [6, 8, 2].map((d) => document.querySelector(`.tbossSet[data-d="${d}"]`).selectedOptions[0].text));
   check(/^(Your hero|Set): end of depth 5/.test(offer[0]) && /^(Your hero|Set): end of depth 7/.test(offer[1]), `the heroes kept at the end of depth 5 and 7 are preselected (${offer.slice(0, 2).join(' | ')}${real ? '' : '; library entries, no run log here'})`);
   check(/^Reference set/.test(offer[2]), `without a kept hero the reference set is (${offer[2]})`);
-  for (const [d, ids] of [[6, ['concord', 'warden', 'pilgrim']], [8, ['recorder', 'nurse', 'herald']]]) for (const [i, id] of ids.entries()) {
+  if (only !== 'archon') for (const [d, ids] of [[6, ['concord', 'warden', 'pilgrim']], [8, ['recorder', 'nurse', 'herald']]]) for (const [i, id] of ids.entries()) {
     await page.click(`#trial [data-act=${i ? 'bossnext' : 'boss'}][data-v=${id}]`); await fighting(id); await page.waitForTimeout(500);
     const f = await facts(); await shot(`boss-test-${id}`);
     check(f.level === d && f.foes === 1 && !f.omens && f.outside && !f.awake && f.far < 25 && f.bow === `Bow from depth ${d - 1}` && (!real || f.dust === 1000 + d - 1), `${id}: alone on depth ${d}, hero of depth ${d - 1} in front of its chamber ${JSON.stringify(f)}`);
@@ -66,6 +66,23 @@ try {
     if (i === 0) await shot(`boss-test-${id}-end`);
     if (i === 2) { await page.click('#trial [data-act=setup] >> nth=0'); await until(() => document.querySelector('#trial [data-act=boss]')); }
   }
+  // the end boss: the hero outside the gate with the key and nobody else about; Seraphfall starts with the fall itself
+  for (const id of ['archon', 'seraphfall']) {
+    await page.click(`#trial [data-act=${id === 'archon' ? 'boss' : 'bossnext'}][data-v=${id}]`); await until((id) => { const G = window.__G; return G.mode === 'play' && G.trial?.boss === id && G.trial.t0 != null && !G.trial.ended && !!G.boss; }, id); await page.waitForTimeout(500);
+    const f = await page.evaluate(() => { const G = window.__G; return { level: G.level, foes: G.enemies.length, omens: (G.mods || []).length, key: G.keyHeld || G.map.doorsOpen, awake: G.boss.active, bow: G.player.eq.main.name, far: Math.hypot(G.player.pos.x - G.boss.pos.x, G.player.pos.z - G.boss.pos.z) }; });
+    await shot(`boss-test-${id}`); check(f.level === 8 && f.foes === 1 && !f.omens && f.key && !f.awake && f.far < 22 && f.bow === 'Bow from depth 7', `${id}: alone, hero outside the gate with the key ${JSON.stringify(f)}`);
+    await page.evaluate(() => { const G = window.__G, p = G.player; G.god = true; p.pos.set(G.boss.pos.x, 0, G.boss.pos.z + 6); });
+    await until((two) => window.__G.boss.active && (!two || window.__G.boss.form === 2), id === 'seraphfall');
+    const hit = () => page.evaluate(async () => { const E = await import('./js/entities.js'), b = window.__G.boss; for (let i = 0; i < 4; i++) { b.shield = 0; E.damageEnemy(b, 5, 'myth'); } });
+    await hit(); await page.waitForTimeout(800); await shot(`boss-test-${id}-fight`);
+    if (id === 'archon') { await page.evaluate(async () => { const E = await import('./js/entities.js'), b = window.__G.boss; b.shield = 0; E.damageEnemy(b, 1e7, 'myth'); }); await until(() => window.__G.boss.form === 2); }
+    await page.evaluate(async () => { const E = await import('./js/entities.js'), b = window.__G.boss; b.shield = 0; b.invuln = false; b.hidden = false; E.damageEnemy(b, 1e7, 'myth'); });
+    await until(() => window.__G.trial?.ended, null, 120000);
+    const r = await page.evaluate(() => { const l = window.__rec.last(); return { r: window.__trial.results().at(-1), txt: document.querySelector('#trial h3').innerText, id: l?.id, out: l?.result.outcome, kills: l?.result.kills }; });
+    check(r.r.outcome === 'slain' && r.r.boss === id && /slain/i.test(r.txt) && r.id.startsWith(id === 'archon' ? 'the-fallen-archon-2' : 'seraphfall-2') && r.out === 'cleared', `${id}: recorded as "${r.txt}", log ${r.id}`);
+    await page.evaluate(() => { window.__G.god = false; });
+  }
+  await page.click('#trial [data-act=setup] >> nth=0'); await until(() => document.querySelector('#trial [data-act=boss]'));
   // the reference set, a death, and the same fight after a reload
   await page.selectOption('.tbossSet[data-d="8"]', 'bossref'); await page.click('#trial [data-act=boss][data-v=nurse]'); await fighting('nurse');
   check((await page.evaluate(() => window.__G.trial.setLabel)).startsWith('Reference set'), 'depth 8 can be fought in the reference set');

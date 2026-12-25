@@ -37,8 +37,7 @@ import { show, toast } from './ui.js';
 import { sfx } from './audio.js';
 import { MODIFIERS, omenFits, syncOmenFoes } from './modifiers.js';
 import { recOn, setRec, flushFightRec } from './fightrec.js';
-import { UNIQUES, uniqueLabel } from './uniques.js';
-import { BOSS_REF, isBossTest, bossSets, bossPick, bossTestHtml, bossNextHtml, placeBossTest, bossTestWon } from './bosstest.js';
+import { BOSS_REF, isArchonTest, isBossTest, testDepth, testLabel, bossSets, bossPick, bossTestHtml, bossNextHtml, placeBossTest, bossTestWon } from './bosstest.js';
 
 // ---------------------------------------------------------------- constants
 export const TRIAL = {
@@ -392,12 +391,12 @@ function begin(s) {
   const path = PATHS[s.path] ? s.path : 'bow';
   const hero = HEROES[s.hero]?.path === path ? s.hero : HERO_ORDER.find((h) => HEROES[h].path === path);
   const ch = s.ch ? clone(s.ch) : resolveSet(s.set, path, tier, depth);
-  const boss = isBossTest(s.boss) && UNIQUES[s.boss].depth === depth ? s.boss : null;
+  const boss = isBossTest(s.boss) && testDepth(s.boss) === depth ? s.boss : null;
   const k = boss ? `boss:${boss}` : key(tier, depth);
   const seed = s.seed ?? load().seeds[k] ?? ((Math.random() * 4294967296) >>> 0);
   load().seeds[k] = seed;
   const setLabel = s.setLabel || ch.from || (s.set?.startsWith('lib:') ? s.set.slice(4) : 'Default');
-  T = { path, hero, tier, depth, seed, setId: s.set || 'default', setLabel, ch, t0: null, taken: 0, low: 1, heals: 0, kills0: 0, elites0: 0, healCd: 0, ended: null, boss, bossName: boss ? uniqueLabel(boss) : null, wonAt: null };
+  T = { path, hero, tier, depth, seed, setId: s.set || 'default', setLabel, ch, t0: null, taken: 0, low: 1, heals: 0, kills0: 0, elites0: 0, healCd: 0, ended: null, boss, bossName: boss ? testLabel(boss) : null, wonAt: null };
   data.current = { path, hero, tier, depth, seed, set: T.setId, setLabel, ch, ...(boss ? { boss } : {}) };
   persist();
   try { sessionStorage.setItem(TRIAL.live, '1'); } catch (e) { /* no session storage */ }
@@ -450,7 +449,7 @@ export function trialTick() {
   for (const e of G.enemies) if (!e.dead) trialFitHp(e);
   badgeTick();
   // a boss test ends a moment after the boss has fallen; the clock stops at its last breath
-  if (T.boss && bossTestWon() && G.mode === 'play') { T.wonAt ??= G.time; if (G.time - T.wonAt > 2.5 && !p.dead) finish('slain'); }
+  if (T.boss && bossTestWon() && G.mode === 'play') { T.wonAt ??= G.time; if (!isArchonTest(T.boss) && G.time - T.wonAt > 2.5 && !p.dead) finish('slain'); } // the Archon speaks its last words first (main.js showWin)
 }
 // damage the hero took (after armor), counted by damagePlayer through trialmul.js
 TM.taken = 0;
@@ -459,7 +458,7 @@ TM.taken = 0;
 export function trialOutcome(outcome) {
   if (!T) return false;
   if (T.ended) return true;
-  finish(outcome);
+  finish(T.boss && outcome === 'won' ? 'slain' : outcome);
   return true;
 }
 function finish(outcome) {
@@ -505,7 +504,7 @@ function replay(newLayout = false) {
 const bossChoices = (depth) => setChoices('bow', 0, depth);
 function startBoss(id, same = false) {
   if (!isBossTest(id)) return null;
-  const depth = UNIQUES[id].depth;
+  const depth = testDepth(id);
   if (same && T) return begin({ path: T.path, hero: T.hero, tier: T.tier, depth, set: T.setId, setLabel: T.setLabel, ch: T.ch, boss: id });
   const pick = bossPick(bossSets(bossChoices(depth)), load().setup.bossSet?.[depth]), ch = resolveSet(pick.id, 'bow', 0, depth);
   return begin({ path: 'bow', hero: ch.hero || load().setup.hero, tier: 0, depth, set: pick.id, setLabel: pick.label, ch, boss: id });
@@ -726,7 +725,7 @@ function render() {
   }
   // in the trial (F7), or a trial that just ended
   const r = ui.result && T?.ended ? ui.result : null;
-  const bossOf = T?.boss ? ` · ${uniqueLabel(T.boss)}` : '';
+  const bossOf = T?.boss ? ` · ${testLabel(T.boss)}` : '';
   if (!T) {
     const p = G.player, snap = p && load().snaps[`${p.path}:${RUN.tier}:${G.level}`];
     el.innerHTML = `<h3>Depth Trials</h3><p>This is a normal run. ${snap ? `Replay depth ${G.level} as a trial, from its start with the hero as it entered (the run stays saved in its slot).` : 'No snapshot of this depth yet (dev mode takes one on every new depth).'}</p>
@@ -734,20 +733,20 @@ function render() {
     return;
   }
   const head = r
-    ? `<h3 class="o-${r.outcome.replace(' ', '')}">${{ cleared: `Depth ${r.depth} cleared`, died: `Fallen on depth ${r.depth}`, won: 'The Archon falls', slain: `${uniqueLabel(r.boss)} slain`, 'given up': `Depth ${r.depth} given up` }[r.outcome] || r.outcome}</h3>
+    ? `<h3 class="o-${r.outcome.replace(' ', '')}">${{ cleared: `Depth ${r.depth} cleared`, died: `Fallen on depth ${r.depth}`, won: 'The Archon falls', slain: `${testLabel(r.boss)} slain`, 'given up': `Depth ${r.depth} given up` }[r.outcome] || r.outcome}</h3>
       <div class="tsum">Time <b>${fmtTime(r.time)}</b> · damage taken <b>${r.taken}</b> (life ${r.maxHp}) · lowest life <b>${Math.round(r.low * 100)} %</b> · heals <b>${r.heals}</b> · foes <b>${r.kills}</b> · elites <b>${r.elites}</b></div>
       <h4>How did it feel?</h4><div class="tbar">${[['easy', 'Too easy'], ['crisp', 'Crisp, just right'], ['hard', 'Too hard']].map(([v, l]) => `<button data-act="verdict" data-v="${v}" class="${r.verdict === v ? 'on' : ''}">${l}</button>`).join('')}
       <input id="trialNote" placeholder="a note for Claude (optional)" value="${esc(r.note)}" size="34"><button data-act="note">Save note</button></div>`
     : `<div class="tbar"><h3 style="margin:0 12px 0 0">Trial settings: depth ${T.depth} · ${DIFFICULTIES[T.tier].name}${bossOf}</h3><button class="go" data-act="close">▶ Back to the fight (F7 / Esc)</button></div>
       <small class="muted">The game is paused. Everything here applies to this run straight away, no restart needed.</small>
       <div class="tsum">Time <b>${fmtTime(G.time - T.t0)}</b> · damage taken <b>${Math.round(T.taken)}</b> · lowest life <b>${Math.round(T.low * 100)} %</b> · heals <b>${T.heals}</b> · foes <b>${(G.run?.kills || 0) - T.kills0}</b></div>`;
-  const top = r && T.boss ? `<div class="tbar tgo"><button class="go" data-act="replay">↻ ${uniqueLabel(T.boss)} again</button>${bossNextHtml(T.boss)}<button data-act="setup">All bosses</button></div>` : '';
+  const top = r && T.boss ? `<div class="tbar tgo"><button class="go" data-act="replay">↻ ${testLabel(T.boss)} again</button>${bossNextHtml(T.boss)}<button data-act="setup">All bosses</button></div>` : '';
   el.innerHTML = `${head}${top}
     <div class="tbar"><span>Fight recorder for Claude: <b style="color:${recOn() ? '#7fe08a' : '#ff6a6a'}">${recOn() ? 'ON' : 'OFF, fights are not saved'}</b></span><button data-act="rec">${recOn() ? 'Turn off' : 'Turn on'}</button><small class="muted">Shift+F6</small></div>
     ${T.boss ? `<div class="tcol">${gearPanel(!r)}</div>` : `<div class="tcols"><div class="tcol">
     <h4>Multipliers: depth ${T.depth} ${r ? '(for the next try)' : ''}</h4>${knobRows(T.tier, T.depth, !r)}
     </div><div class="tcol">${gearPanel(!r)}</div></div>`}
-    <div class="tbar tgo"><button class="go" data-act="replay">↻ ${T.boss ? `${uniqueLabel(T.boss)} again` : `Replay depth ${T.depth}`} (same layout)</button><button data-act="replaynew">Replay, new layout</button>
+    <div class="tbar tgo"><button class="go" data-act="replay">↻ ${T.boss ? `${testLabel(T.boss)} again` : `Replay depth ${T.depth}`} (same layout)</button><button data-act="replaynew">Replay, new layout</button>
       ${r && r.outcome === 'cleared' && T.depth < MAX_LEVEL ? `<button data-act="next">Depth ${T.depth + 1} with this hero</button><button data-act="nextdefault">Depth ${T.depth + 1}, default set</button>` : ''}
       ${!r ? '<button data-act="giveup">End and record</button>' : ''}
       <button data-act="setup">Setup</button><button data-act="title">Title</button></div>
@@ -861,7 +860,7 @@ function badge() {
   const b = $('trialBadge'); if (!b) return;
   if (!T) { b.classList.remove('show'); return; }
   const m = TM.m;
-  b.innerHTML = `<b>TRIAL</b> depth ${T.depth} · ${DIFFICULTIES[T.tier].name} · ${T.boss ? `<b>${uniqueLabel(T.boss)}</b> · ${esc(T.setLabel)} · <span id="trialClock"></span> · settings: F7 or Pause` : `foes ${mulTxt(m.nd)} dmg ${mulTxt(m.nh)} life · elites ${mulTxt(m.ed)} dmg ${mulTxt(m.eh)} life · <span id="trialClock"></span> · settings: F7 or Pause`}`;
+  b.innerHTML = `<b>TRIAL</b> depth ${T.depth} · ${DIFFICULTIES[T.tier].name} · ${T.boss ? `<b>${testLabel(T.boss)}</b> · ${esc(T.setLabel)} · <span id="trialClock"></span> · settings: F7 or Pause` : `foes ${mulTxt(m.nd)} dmg ${mulTxt(m.nh)} life · elites ${mulTxt(m.ed)} dmg ${mulTxt(m.eh)} life · <span id="trialClock"></span> · settings: F7 or Pause`}`;
   b.classList.add('show');
 }
 let clockT = 0;

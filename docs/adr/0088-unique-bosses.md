@@ -358,6 +358,9 @@ inside the run, so the trials' setup got a boss test (`js/bosstest.js`): real ch
   - Last Herald: each blast tears its cone out of the island for 6 s (9 s) on top of the shrinking edge. A roll carries the
     hero over; whoever stands there falls and is put back beside it. Damage of a fall 1.3 to 1.
   Average bot, 8 fights: Angel 7 won, Nurse 8, Herald 3 (before the softer fall).
+- The Archon joins the boss test (Chris: tune it at the end with the same tools, against a suboptimal hero too), whole or
+  from Seraphfall on. It is the real boss in the real sanctum, so a staged fight needs no change here. The planned hero of
+  depth 8 is in the same list of heroes. The result comes after its last words, not 2.5 s after the kill.
 - The result screen of a trial stops play before the recorder's six quiet seconds are over, so the last fight was saved late
   or merged with the next one. Every trial now saves it when it ends (`flushFightRec`), and in a boss test each try is one
   log of its own, named boss-date-time (`warden-halter-2026-12-25-18-31-10`), wins, deaths and restarts alike.
