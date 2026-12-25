@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Regression: the dev switch "Scarce mana" (js/scarcemana.js, ADR 0120). Off by default and then nothing changes: every
+// Regression: the dev switch "Scarce mana" (js/scarcemana.js, ADR 0121). Off by default and then nothing changes: every
 // foe an arrow goes through pays, Multishot pays and costs 8. On: a normal shot (Triple Shot arrows included) pays once,
 // Multishot pays nothing and costs 12. The F7 panel, the boss test's setup screen and the HUD show it; the fight log, the
 // trial result and a switch in mid-fight are recorded; without dev mode it does nothing.

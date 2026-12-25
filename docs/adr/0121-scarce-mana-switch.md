@@ -1,4 +1,4 @@
-# ADR 0120: "Scarce mana", a dev switch to try out
+# ADR 0121: "Scarce mana", a dev switch to try out
 
 - Status: trial (Chris plays with it, then we decide)
 - Date: 2026-12-25

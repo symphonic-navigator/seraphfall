@@ -699,7 +699,7 @@ export const PLAYER = {
   bowCd: 0.5, arrowSpeed: 21,
   // the Hunter's Multishot (X): a fan of weaker arrows on its own cooldown
   multishot: { arrows: 3, spread: 0.32, dmg: 0.55, cd: 1.1, cost: 8, repeat: 1 }, // cost: mana (Chris); repeat: damage x for each further arrow of the same fan on one foe (1 = none)
-  scarceMana: { multishot: 12 }, // the dev switch "Scarce mana" (scarcemana.js, ADR 0120): what Multishot costs while it is on
+  scarceMana: { multishot: 12 }, // the dev switch "Scarce mana" (scarcemana.js, ADR 0121): what Multishot costs while it is on
   axeTime: 0.30 / 0.72, boltCd: 0.38, boltSpeed: 17, wandSpell: 2.0,
   novaCost: 18, novaCd: 1.4, novaRadius: 3.2, novaMul: 0.7,
   spellCost: 22, spellBase: 22, spellRadius: 2.3, spellSpeed: 13, spellCd: 0.55, offPathSpell: 0.55,

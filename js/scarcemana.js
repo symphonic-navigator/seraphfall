@@ -1,4 +1,4 @@
-// "Scarce mana" (ADR 0120): a dev-mode switch to try out a Hunter whose mana matters again. Off by default, kept in this
+// "Scarce mana" (ADR 0121): a dev-mode switch to try out a Hunter whose mana matters again. Off by default, kept in this
 // browser. While it is on, for the Hunter only:
 //   mana on hit pays once per normal bow shot, however many foes the arrow (and its Triple Shot side arrows) goes through
 //   Multishot, chained, detonated and carried hits pay no mana
