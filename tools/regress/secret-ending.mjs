@@ -68,7 +68,7 @@ try {
     await page.evaluate(({ tier, uniques }) => {
       const G = window.__G; for (const id of ['win', 'dead']) document.getElementById(id).classList.remove('show');
       window.__dbg.diff(tier); window.__dbg.arena(); G.run.uniques = uniques; window.__dbg.thorough(); G.player.iframes = 1e9; G.player.hp = G.player.stats.maxHp;
-      window.__said = []; new MutationObserver(() => { const t = document.getElementById('banner')?.textContent; if (t && window.__said.at(-1) !== t) window.__said.push(t); }).observe(document.body, { subtree: true, childList: true, characterData: true });
+      window.__said = []; new MutationObserver(() => { for (const t of [document.getElementById('banner')?.textContent, [...document.querySelectorAll('#opening .oq span')].map((x) => x.textContent).join(' ')]) if (t && !window.__said.includes(t)) window.__said.push(t); }).observe(document.body, { subtree: true, childList: true, characterData: true });
     }, { tier, uniques });
     await page.waitForFunction(() => window.__G.boss?.active, null, { timeout: 60000 });
     if (shots) { await page.waitForTimeout(800); await page.screenshot({ path: path.join(shots, `secret-${name}-meet.png`) }); }

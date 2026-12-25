@@ -41,7 +41,7 @@ import { rollRes, rollTriple, noteProc, tickRes, resStrength, RES_HEX, RES_COLOR
 import { legendaryFly } from './legendfx.js';
 import { rollMimic, makeMimicModel, stepDisguise } from './mimic.js';
 import { startChange, changeTick, startDeath, deathTick, heroHeld, heldPress, DEATH } from './archonscenes.js';
-import { PAL, burnRing, pillar, beam, songCone, muzzle, featherHit, wake, rupture, tearFlame, updateArchonFx } from './archonfx.js';
+import { PAL, burnRing, pillar, beam, songCone, muzzle, featherHit, wake, rupture, tearFlame, lightPool, updateArchonFx } from './archonfx.js';
 import { stepUnique, stepProp, onUniqueDeath, activeUnique } from './uniques.js';
 
 const V = new THREE.Vector3();
@@ -2162,8 +2162,7 @@ function goDark(b) {
   for (const [fx, fz] of spots) {
     const x = cx + fx * r.w, z = cz + fz * r.h;
     const light = new THREE.PointLight(0xbcd4ff, 0, 7, 1.4); light.position.set(x, 3.2, z);
-    const disc = new THREE.Mesh(GEO.circle, new THREE.MeshBasicMaterial({ color: 0xbcd4ff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
-    disc.scale.setScalar(BOSS.poolR); disc.position.set(x, 0.05, z);
+    const disc = lightPool(BOSS.poolR); disc.position.set(x, 0.05, z);
     G.levelGroup.add(light, disc);
     b.pools.push({ x, z, light, disc });
   }
@@ -2178,7 +2177,7 @@ function updateDark(b, dt) {
   G._bossDark = k; // main.js darkens the heaven sky by this
   for (const pl of b.pools) {
     pl.light.intensity = 26 * k * (0.9 + Math.sin(b.bob * 7 + pl.x) * 0.1);
-    pl.disc.material.opacity = 0.16 * k;
+    pl.disc.material.opacity = 0.34 * k;
   }
 }
 const inLight = (b, x, z) => b.pools && b.pools.some((pl) => Math.hypot(x - pl.x, z - pl.z) < BOSS.poolR);

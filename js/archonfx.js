@@ -155,7 +155,7 @@ export function songCone(x, z, r, half, angle, p = PAL.choir) {
   lo.position.y = 0.08; hi.position.y = 1.5; lo.scale.set(r, 1, r); hi.scale.set(r * 0.97, 1, r * 0.97);
   lo.userData.ownGeo = true;
   g.add(lo, hi); g.position.set(x, 0, z); g.rotation.y = angle - Math.PI / 2;
-  add(g, 0.95, (t, k) => { const f = (1 - k) ** 1.1; setU(lo, t, 1.3 * f, 0.1 + 1.5 * k, half); setU(hi, t + 3, 0.7 * f, 0.05 + 1.5 * k, half); });
+  add(g, 0.95, (t, k) => { const f = (1 - k) ** 1.1; setU(lo, t, 2.4 * f, 0.1 + 1.5 * k, half); setU(hi, t + 3, 1.3 * f, 0.05 + 1.5 * k, half); });
   for (let i = 0; i < 26; i++) { const a = angle + rand(-half, half), d = rand(0.6, r * 0.8); spawnParticles(x + Math.sin(a) * d, rand(0.4, 1.8), z + Math.cos(a) * d, 1, p.spark, { tex: i % 4 ? 'mote' : 'star', speed: 9, dir: Math.PI / 2 - a, cone: 0.12, up: 0.4, grav: 0, drag: 2.2, life: 0.9, size: 0.09 }); }
 }
 /** What leaves him with a volley: a breath of fire on the floor and sparks. */
@@ -166,7 +166,7 @@ export function muzzle(x, z, y, p, r = 2.4) {
 }
 /** A blade feather strikes. */
 export function featherHit(x, z, p) {
-  burnRing(x, z, 1.7, p, 0.5, 1);
+  burnRing(x, z, 2, p, 0.6, 1.8); pillar(x, z, 0.35, 3.2, p, 0.4);
   spawnParticles(x, 0.3, z, 9, [0xf4eee2, 0xd6d0c6, 0xffffff], { tex: 'mote', speed: 2.6, up: 3, grav: 2, drag: 1.6, life: 1.2, size: 0.1, spread: 0.8 });
   spawnParticles(x, 0.2, z, 7, p.spark, { tex: 'spark', speed: 5, up: 4, grav: 11, life: 0.4, size: 0.08 });
   spawnParticles(x, 0.15, z, 3, [0x6a5e66, 0x8a7e86], { tex: 'smoke', speed: 1.8, up: 0.5, life: 0.9, size: 0.38, spread: 0.6, alpha: 0.4 });
@@ -193,4 +193,19 @@ export function tearFlame(p, r) {
   if (!tears.has(p)) { const m = fireMat('tear', p); m.uniforms.uK.value = 1.15; tears.set(p, m); }
   const m = new THREE.Mesh(TAIL, tears.get(p)); m.scale.set(r * 4.6, 1, r * 9); m.renderOrder = 3; m.frustumCulled = false;
   return m;
+}
+
+// a cold pool of light on the floor: soft inside, with a faint rim, because the rim is where the light counts
+let poolTex = null;
+export function lightPool(r, color = 0xbcd4ff) {
+  if (!poolTex) {
+    const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 256;
+    const q = g.createRadialGradient(128, 128, 0, 128, 128, 127);
+    q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.45, 'rgba(255,255,255,.62)'); q.addColorStop(0.85, 'rgba(255,255,255,.26)');
+    q.addColorStop(0.94, 'rgba(255,255,255,.34)'); q.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = q; g.fillRect(0, 0, 256, 256);
+    poolTex = new THREE.CanvasTexture(c); poolTex.userData = { shared: true };
+  }
+  const m = new THREE.Mesh(FLAT, new THREE.MeshBasicMaterial({ map: poolTex, color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+  m.scale.setScalar(r); return m;
 }
