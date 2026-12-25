@@ -263,7 +263,7 @@ function fight(foes, stats, opts, ambush = false) {
     const reserve = s().healCost; // keep mana for a heal
     const target = engaged.length ? engaged.reduce((a, b) => (b.hp < a.hp ? b : a)) : null;
     const others = (x) => engaged.filter((e) => e !== x && !e.dead);
-    const hit = (e, base, src, type = 'phys') => {
+    const hit = (e, base, src, type = 'phys', pays = true) => { // pays: mana on hit (the Hunter's normal shot once, Multishot never, ADR 0121)
       if (e.dead) return;
       e._t0 ??= stats.t; e._hits = (e._hits || 0) + 1;
       let dealt = damageEnemy(e, base, type, { fromX: p.pos.x, fromZ: p.pos.z });
@@ -272,7 +272,7 @@ function fight(foes, stats, opts, ambush = false) {
       // a hit during a red (slam) wind-up may break it, as in the game (ADR 0034)
       if (!e.dead && e._wind > 0 && e.def?.kind === 'slam' && rollInterrupt(e)) { e._wind = -1; e.cd = e.def.cd * 0.5; stats.interrupts = (stats.interrupts || 0) + 1; }
       if (src && s().lifesteal[src] > 0) { const h = Math.min(dealt * s().lifesteal[src], s().maxHp - p.hp); p.hp += h; stats.leech += h; }
-      if (src && s().manaOnHit[src] > 0) p.mana = Math.min(s().maxMana, p.mana + s().manaOnHit[src]);
+      if (src && pays && s().manaOnHit[src] > 0) p.mana = Math.min(s().maxMana, p.mana + s().manaOnHit[src]);
       if (!src && type === 'myth' && s().lifesteal.spell > 0) { const h = Math.min(dealt * s().lifesteal.spell, s().maxHp - p.hp); p.hp += h; stats.leech += h; }
       stats.dealt += dealt;
       if (e.dead && !e._rec) record(e, stats);
@@ -317,12 +317,12 @@ function fight(foes, stats, opts, ambush = false) {
         // bow or crossbow in the weapon hand (main), the quiver passive
         if (boltT <= 0) {
           boltT = PLAYER.bowCd / weaponSpeed('main');
-          const arrows = s().resonant ? 3 : 1;
+          const arrows = s().resonant ? 3 : 1; let paid = false;
           for (let i = 0; i < arrows; i++) {
             const tg = i === 0 ? target : engaged[randi(0, engaged.length - 1)];
             if (Math.random() < (i === 0 ? sk.aim : AREA.triple)) {
-              hit(tg, weaponDamage('main'), 'main');
-              if (s().pierce) splash(tg, AREA.pierce, (o) => hit(o, weaponDamage('main'), 'main'));
+              hit(tg, weaponDamage('main'), 'main', 'phys', !paid); paid = true;
+              if (s().pierce) splash(tg, AREA.pierce, (o) => hit(o, weaponDamage('main'), 'main', 'phys', false));
             }
           }
         }
@@ -333,7 +333,7 @@ function fight(foes, stats, opts, ambush = false) {
           multiT = ms.cd / s().atkSpd.main;
           for (let i = 0; i < n; i++) {
             const tg = i === 0 ? target : engaged[randi(0, engaged.length - 1)];
-            if (Math.random() < (i === 0 ? sk.aim : AREA.multi)) hit(tg, dmg, 'main');
+            if (Math.random() < (i === 0 ? sk.aim : AREA.multi)) hit(tg, dmg, 'main', 'phys', false);
           }
         }
         // snare trap (Y): holds the nearest melee foe; it can't reach or hit you meanwhile

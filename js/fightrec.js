@@ -25,7 +25,6 @@ import { modSummary } from './modifiers.js';
 import { runExperiment } from './tuning.js';
 import { TM } from './trialmul.js';
 import { perfTick } from './perf.js';
-import { scarceMana } from './scarcemana.js';
 
 export const FIGHTREC = {
   format: 'seraphfall-fightlog',
@@ -162,7 +161,7 @@ function startFight(t) {
     t0: t, lastCombat: t, at: new Date().toISOString(), depth: G.level, bossName: G.trial?.bossName || null, combat: 0, actions: 0, foes: {}, events: [],
     context: {
       depth: G.level, biome: G.biome?.id || null, tier: tier?.name || RUN.tier, omens: modSummary() || null,
-      experiment: runExperiment()?.name || null, trial: TM.tag ? { ...TM.tag, mults: { ...TM.tag.mults } } : null, tuned: (!G.trial && !G.lab && G.run?.tune?.[`${RUN.tier}:${G.level}`]) || null, god: !!G.god, ...(scarceMana() ? { scarceMana: true } : {}), room: G.map?.isTown ? 'town' : G.map?.isBoss ? 'boss' : null,
+      experiment: runExperiment()?.name || null, trial: TM.tag ? { ...TM.tag, mults: { ...TM.tag.mults } } : null, tuned: (!G.trial && !G.lab && G.run?.tune?.[`${RUN.tier}:${G.level}`]) || null, god: !!G.god, ...(p.path === 'bow' ? { scarceMana: true } : {}) /* the mana rules of ADR 0121; older logs lack it */, room: G.map?.isTown ? 'town' : G.map?.isBoss ? 'boss' : null,
     },
     hero0: heroSheet(p),
   };
@@ -238,7 +237,6 @@ export function endFight(outcome) {
   fight = null; badge();
   if (f.combat < FIGHTREC.minEvents) return null;
   const p = G.player;
-  if (scarceMana(p.path) !== !!f.context.scarceMana) f.context.scarceManaSwitched = true; // turned on or off during the fight
   f.no = nextNumber();
   const boss = bossName(f);
   f.id = boss ? `${slug(boss)}-${localStamp(f.at)}` : `${String(f.no).padStart(4, '0')}-${f.at.replace(/[-:]/g, '').replace(/\..*/, '')}`;

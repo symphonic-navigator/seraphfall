@@ -6,7 +6,6 @@ import { RELEASED_PATHS, HEROES, HERO_ORDER, heroName, GEMS, PATHS, SCHOOL_NAME,
 import { computeStats, spellDamage, weaponDamage, xpProgress, oldOnes } from './entities.js';
 import { In, CONTROLS, CONTROL_NAMES } from './input.js';
 import { sfx } from './audio.js';
-import { multishotCost } from './scarcemana.js';
 import { W, H, T } from './dungeon.js';
 import { countsAsElite } from './elites.js';
 import { resBuffs, RES_COLORS } from './resonance.js';
@@ -275,7 +274,7 @@ export function updateHud() {
   // every slot: cooldown sweep + seconds + ready flash, blue when mana is short, grey when unusable
   cdSlot('skSword', ranged ? p.bowCd : p.atkT);
   if (tome) cdSlot('skBow', p.novaCd, { nomana: p.mana < s.novaCost });
-  else if (hunter) cdSlot('skBow', p.multiCd, { nomana: p.mana < multishotCost(s) });
+  else if (hunter) cdSlot('skBow', p.multiCd, { nomana: p.mana < Math.round((PLAYER.multishot.cost ?? 0) * (s.costMul ?? 1)) });
   else if (blade) cdSlot('skBow', p.cleaveCd, { nomana: p.mana < s.cleaveCost });
   else cdSlot('skBow', p.bowCd);
   if (hunter) cdSlot('skSpell', p.trapCd, { nomana: p.mana < TRAP.cost });

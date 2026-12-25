@@ -41,7 +41,6 @@ import { retire } from './gpufree.js';
 import { rollRes, rollTriple, noteProc, tickRes, resStrength, RES_HEX, RES_COLORS, RES_NAMES } from './resonance.js';
 import { legendaryFly } from './legendfx.js';
 import { rollMimic, makeMimicModel, stepDisguise } from './mimic.js';
-import { multishotCost, paysMana } from './scarcemana.js';
 import { startChange, changeTick, startDeath, deathTick, heroHeld, heldPress, DEATH } from './archonscenes.js';
 import { PAL, burnRing, pillar, beam, songCone, muzzle, featherHit, wake, rupture, tearFlame, lightPool, warmArchonFx, updateArchonFx } from './archonfx.js';
 import { stepUnique, stepProp, onUniqueDeath, activeUnique } from './uniques.js';
@@ -426,7 +425,7 @@ export function updatePlayer(dt) {
     if (archer && In.held.attack && p.bowCd <= 0 && p.atkT <= 0) {
       const a = aimAt(14, 0.75);
       p.face = a;
-      const shot = {}; // all arrows of this shot together (scarcemana.js)
+      const shot = {}; // all arrows of this shot together: they pay mana on hit once (ADR 0121)
       fireArrow(a, bs, 1, null, shot);
       // Resonance Triple Shot (ADR 0076): a flat chance with a full set; the side arrows roll their own procs
       if (rollTriple(s, p.path)) { const T = PLAYER.resonance.triple; fireArrow(a - T.spread, bs, 1, null, shot); fireArrow(a + T.spread, bs, 1, null, shot); resProc('triple'); }
@@ -435,12 +434,12 @@ export function updatePlayer(dt) {
       sfx('bow');
     }
     // ---- Multishot (the Hunter's X): a fan of weaker arrows (each rolls the Resonance procs like any arrow)
-    if (archer && In.pressed.bow && (p.multiCd || 0) <= 0 && p.atkT <= 0 && p.mana < multishotCost(s)) noMana();
+    if (archer && In.pressed.bow && (p.multiCd || 0) <= 0 && p.atkT <= 0 && p.mana < Math.round(PLAYER.multishot.cost * s.costMul)) noMana();
     else if (archer && In.pressed.bow && (p.multiCd || 0) <= 0 && p.atkT <= 0) {
       const ms = PLAYER.multishot, a = aimAt(12, 1.0), n = ms.arrows;
-      p.mana -= multishotCost(s);
+      p.mana -= Math.round(ms.cost * s.costMul);
       if (CL.on) logCast('multishot', p);
-      pmCast('multishot', multishotCost(s));
+      pmCast('multishot', Math.round(ms.cost * s.costMul));
       p.face = a;
       const volley = { hits: new Map() }; // arrows of one fan that hit the same foe again deal ms.repeat x less each
       for (let i = 0; i < n; i++) fireArrow(a + (i - (n - 1) / 2) * (ms.spread * 2 / (ms.arrows - 1)) * (n > ms.arrows ? 0.75 : 1), 'main', ms.dmg, volley);
@@ -935,6 +934,13 @@ function updateLeech(p, dt) {
   if (p.hp >= s.maxHp) p.leech = 0;
 }
 
+// Does this weapon hit pay its mana on hit? The Hunter's normal shot pays once, however many foes it goes through; Multishot,
+// chained, detonated and carried hits pay nothing (ADR 0121). The other paths are paid for every foe hit.
+function paysMana(p, shot) {
+  if (p.path !== 'bow') return true;
+  if (!shot || shot.paid) return false;
+  return (shot.paid = true);
+}
 // Weapon hit: physical damage + optional mythic portion + on-hit gem effects
 function hitEnemy(e, base, src, o = {}) {
   const p = G.player, s = p.stats;
@@ -944,7 +950,7 @@ function hitEnemy(e, base, src, o = {}) {
   const myth = base * s.mythic[src];
   if (myth > 0) dealt += damageEnemy(e, myth, 'myth', { silent: true, noKb: true, crit: !!e.lastCrit, skill: `${o.skill || src}+mythic` });
   leech(e, dealt, s.lifesteal[src]);
-  if (s.manaOnHit[src] > 0 && paysMana(p.path, o.shot)) { pmMana(Math.min(s.manaOnHit[src], s.maxMana - p.mana)); p.mana = Math.min(s.maxMana, p.mana + s.manaOnHit[src]); }
+  if (s.manaOnHit[src] > 0 && paysMana(p, o.shot)) { pmMana(Math.min(s.manaOnHit[src], s.maxMana - p.mana)); p.mana = Math.min(s.maxMana, p.mana + s.manaOnHit[src]); }
   // Ruby rings (ADR 0077): the hit may carry on to the nearest other foe close by (never chains further)
   if (!o.carried && s.j.pass > 0 && Math.random() < s.j.pass * jewelShare(e)) carryHit(e, base, src, o);
 }
