@@ -52,10 +52,24 @@ export function nearSeam(sec = 6) {
   return true;
 }
 
-function startLoop(t) {
+function startLoop(t, at = t.part?.from ?? 0, fade = t.part?.fade ?? LOOP.xfade) {
   const next = t.els[1 - t.cur];
-  next.currentTime = 0; next.play().catch(() => {});
-  t.xf = 0;
+  next.currentTime = at; next.play().catch(() => {});
+  t.xf = 0; t.xfAt = at; t.xfLen = fade;
+}
+// A fight can own a section of its song (Seraphfall, seraphfall.js): the track loops between `from` and `to` with a seam of
+// `fade` seconds; `at` jumps there now, crossfading over `cut` seconds. Changing the track ends it.
+export function songPart(name, { from, to, fade = LOOP.xfade, at = null, cut = 0.2 }) {
+  const t = tracks[name]; if (!t) return;
+  t.part = { from, to, fade };
+  if (at === null || current !== name || voice(t).paused) return;
+  endLoop(t); startLoop(t, at, cut);
+}
+// where a playing track is, in seconds; null while it can't be heard running
+export function songAt(name) {
+  const t = tracks[name]; if (!t || current !== name) return null;
+  const el = t.xf !== null ? t.els[1 - t.cur] : voice(t);
+  return el.paused || el.seeking || el.readyState < 3 ? null : el.currentTime;
 }
 // finish a running seam crossfade: the new voice takes over (or, with `abort`, the old one stays)
 function endLoop(t, abort = false) {
@@ -99,11 +113,11 @@ export function unlockAudio() {
 
 // name null fades every track out; fromStart rewinds the new track (music player)
 export function setTrack(name, fromStart = false) {
-  if (fromStart && tracks[name]) { endLoop(tracks[name], true); voice(tracks[name]).currentTime = 0; }
+  if (fromStart && tracks[name]) { endLoop(tracks[name], true); voice(tracks[name]).currentTime = 0; tracks[name].part = null; }
   if (current === name) return;
   current = name;
   for (const [k, t] of Object.entries(tracks)) {
-    t.target = k === name ? 1 : 0;
+    t.target = k === name ? 1 : 0; t.part = null;
     if (k === name) { voice(t).play().catch(() => {}); t.els[1 - t.cur].preload = 'auto'; }
   }
 }
@@ -138,11 +152,11 @@ export function updateAudio(dt) {
     // loop seam: start the other voice before this one runs out, then crossfade
     const dur = a.duration;
     if (t.xf === null && !a.paused && Number.isFinite(dur) && dur > 3 * LOOP.xfade
-      && a.currentTime >= dur - LOOP.tail - LOOP.xfade) startLoop(t);
+      && a.currentTime >= (t.part?.to ?? dur - LOOP.tail - LOOP.xfade)) startLoop(t);
     let ga = 1, gb = 0;
     if (t.xf !== null) {
       // follow the new voice's own clock, so the fade stays in step even when frames are slow
-      t.xf = Math.max(t.xf, b.currentTime / LOOP.xfade);
+      t.xf = Math.max(t.xf, (b.currentTime - t.xfAt) / t.xfLen);
       ga = eqPow(1 - t.xf); gb = eqPow(t.xf);
       if (t.xf >= 1 || a.ended) { endLoop(t); ga = 0; gb = 1; }
     }
@@ -220,7 +234,9 @@ const SAMPLE_KEYS = ['swing', 'swing3', 'hit', 'hitMyth', 'bow', 'arrowHit', 'sp
   // mimics (mimic.js): waking up, the bite, the tongue, the lid lifting a crack
   'mimicWake', 'mimicBite', 'mimicTongue', 'mimicPeek',
   // the Archon's opening (opening.js, ADR 0120): heartbeats + whisper in one piece, heaven falling apart
-  'archonDark', 'archonCollapse'];
+  'archonDark', 'archonCollapse',
+  // the flames that make him Seraphfall, and the mask that mends in his death (archonscenes.js, ADR 0123)
+  'archonFlame1', 'archonFlame2', 'archonFlame3', 'archonMend'];
 // per-key gain so frequent sounds don't dominate
 const SAMPLE_GAIN = {
   hit: 0.55, hitMyth: 0.5, pickup: 0.45, arrowHit: 0.5, swing: 0.7, swing3: 0.85, bow: 0.65, enemyShoot: 0.45,
@@ -230,7 +246,7 @@ const SAMPLE_GAIN = {
   trapSet: 0.6, nomana: 0.7, wisp: 0.6, confirm: 0.6, clear: 0.8, victory: 0.9, die: 1.0,
   petHowl: 0.45, petYip: 0.45, petPurr: 0.55, petChirp: 0.5, petHoot: 0.45,
   mimicWake: 0.95, mimicBite: 0.85, mimicTongue: 0.75, mimicPeek: 1.6,
-  archonDark: 1, archonCollapse: 0.8,
+  archonDark: 1, archonCollapse: 0.8, archonFlame1: 0.85, archonFlame2: 0.95, archonFlame3: 1.1, archonMend: 1.2,
   bossShot: 0.35, thanks: 1.4, lastWords: 1.4, lastWordsJudgement: 1.4, scream: 0.9, crawl: 0.8, dodge: 0.6, enemyDie: 0.6, loot: 0.6, hurt: 0.8, slam: 0.9, burst: 0.8, spell: 0.7,
 };
 const buffers = {};
@@ -244,7 +260,7 @@ function loadSamples() {
       .catch(() => { /* keep synth fallback for this key */ });
   }
 }
-const VOICE_LINES = new Set(['thanks', 'lastWords', 'lastWordsJudgement', 'archonDark', 'archonCollapse']); // spoken lines keep their pitch
+const VOICE_LINES = new Set(['thanks', 'lastWords', 'lastWordsJudgement', 'archonDark', 'archonCollapse', 'archonFlame1', 'archonFlame2', 'archonFlame3', 'archonMend']); // spoken lines and scenes keep their pitch
 function playSample(name) {
   const b = buffers[name]; if (!b) return false;
   const src = ctx.createBufferSource(); src.buffer = b;

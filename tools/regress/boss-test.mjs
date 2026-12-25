@@ -22,7 +22,7 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 let fail = 0, lastNo = null; const errors = [];
 page.on('pageerror', (e) => { errors.push(e.message); console.log('pageerror', e.stack); });
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fail++; };
-const until = (f, arg, t = 90000) => page.waitForFunction(f, arg, { timeout: t, polling: 150 });
+const until = (f, arg, t = 240000) => page.waitForFunction(f, arg, { timeout: t, polling: 150 });
 const shot = async (n) => { if (shots) await page.screenshot({ path: path.join(shots, `${n}.png`) }); };
 const slots = () => page.evaluate(() => JSON.stringify(Object.keys(localStorage).filter((k) => /^seraphfall\.(slot|save|achievements)/.test(k)).sort().map((k) => [k, localStorage[k]])));
 const fighting = (id) => until((id) => { const G = window.__G; return G.mode === 'play' && G.trial?.boss === id && G.trial.t0 != null && !G.trial.ended && G.enemies.some((e) => e.unique === id); }, id);
@@ -75,9 +75,11 @@ try {
     await until((two) => window.__G.boss.active && (!two || window.__G.boss.form === 2), id === 'seraphfall');
     const hit = () => page.evaluate(async () => { const E = await import('./js/entities.js'), b = window.__G.boss; for (let i = 0; i < 4; i++) { b.shield = 0; E.damageEnemy(b, 5, 'myth'); } });
     await hit(); await page.waitForTimeout(800); await shot(`boss-test-${id}-fight`);
-    if (id === 'archon') { await page.evaluate(async () => { const E = await import('./js/entities.js'), b = window.__G.boss; b.shield = 0; E.damageEnemy(b, 1e7, 'myth'); }); await until(() => window.__G.boss.form === 2); }
-    await page.evaluate(async () => { const E = await import('./js/entities.js'), b = window.__G.boss; b.shield = 0; b.invuln = false; b.hidden = false; E.damageEnemy(b, 1e7, 'myth'); });
-    await until(() => window.__G.trial?.ended, null, 120000);
+    if (id === 'archon') { await page.evaluate(async () => { const E = await import('./js/entities.js'), b = window.__G.boss; b.shield = 0; E.damageEnemy(b, 1e7, 'myth'); }); await until(() => window.__G.boss.form === 2, null, 240000); } // the staged change takes its time on a software renderer
+    // the first deadly blow only ends the act: the last act is always played (seraphfall.js)
+    for (let i = 0; i < 2; i++) { await until(() => !window.__G.boss.invuln); await page.evaluate(async () => { const E = await import('./js/entities.js'), b = window.__G.boss; b.shield = 0; E.damageEnemy(b, 1e7, 'myth'); }); }
+    check(await page.evaluate(() => window.__G.boss.dead && window.__G.boss.act === 3), `${id}: falls in its third act`);
+    await until(() => window.__G.trial?.ended, null, 300000);
     const r = await page.evaluate(() => { const l = window.__rec.last(); return { r: window.__trial.results().at(-1), txt: document.querySelector('#trial h3').innerText, id: l?.id, out: l?.result.outcome, kills: l?.result.kills }; });
     check(r.r.outcome === 'slain' && r.r.boss === id && /slain/i.test(r.txt) && r.id.startsWith(id === 'archon' ? 'the-fallen-archon-2' : 'seraphfall-2') && r.out === 'cleared', `${id}: recorded as "${r.txt}", log ${r.id}`);
     await page.evaluate(() => { window.__G.god = false; });

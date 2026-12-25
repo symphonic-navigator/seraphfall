@@ -21,7 +21,7 @@ const TABLES = { PLAYER, TRAP, ENEMIES, WEAPONS, GEM_SPEC, SCALING, SKIN_TUNE, E
 // counts that must stay whole numbers
 const WHOLE = new Set(['arrows', 'max', 'shots', 'every', 'hands', 'pools', 'sockets', 'mana', 'life', 'spellCost', 'healCost', 'cost', 'novaCost', 'baseHp', 'baseMana', 'extraAffixes', 'bonusItems', 'jumps', 'cap', 'candles', 'lanterns', 'pods', 'effigies', 'maxTithe', 'bombs', 'ringShots', 'dead']);
 // numbers that are not balance (left out of the knob list)
-const SKIP = new Set(['PLAYER.bagSize', 'ENEMIES.*.r', 'ENEMIES.*.xp', 'ELITES.scale', 'ELITES.xpMul', 'ELITES.uber.scale', 'ELITES.uber.xpMul', 'PRESSURE.*.minThreat', 'ESCAPE.minThreat', 'BOSS.transform', 'WEAPONS.*.sockets', 'UNIQUES.*.depth', 'UNIQUES.*.height', 'UNIQUES.*.r', 'UNIQUES.*.look']);
+const SKIP = new Set(['PLAYER.bagSize', 'ENEMIES.*.r', 'ENEMIES.*.xp', 'ELITES.scale', 'ELITES.xpMul', 'ELITES.uber.scale', 'ELITES.uber.xpMul', 'PRESSURE.*.minThreat', 'ESCAPE.minThreat', 'WEAPONS.*.sockets', 'UNIQUES.*.depth', 'UNIQUES.*.height', 'UNIQUES.*.r', 'UNIQUES.*.look']);
 const skipped = (id) => SKIP.has(id) || SKIP.has(id.replace(/^(\w+)\.(\w+)\./, '$1.*.'));
 
 // a group per hero path and for the foes, for the editor

@@ -7,7 +7,7 @@ import { initRunLog, beginLeg, endLeg, dropLeg, tickRunLog, rlDust } from './run
 import { openCompendium, handleCompendiumInput, initCompendium } from './compendium.js';
 import { animateBleed } from './bleed.js';
 import { initBackdrop, resizeBackdrop, updateBackdrop, renderFrame, forceShadow } from './backdrop.js';
-import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN, LEVEL_CHOICES, LEVELUP, makeWeapon, makeArmor, makeJewel, makeGem, makeLegendaryGem, gemTopTier, bagAdd, DIFFICULTIES, RUN, unlockedTier, unlockTier, lootLevel, HERO_ORDER, heroName, LOOT_CAP } from './data.js';
+import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN, LEVEL_CHOICES, LEVELUP, makeWeapon, makeArmor, makeJewel, makeGem, makeLegendaryGem, gemTopTier, bagAdd, DIFFICULTIES, RUN, unlockedTier, unlockTier, lootLevel, HERO_ORDER, heroName, LOOT_CAP, archonWinAt } from './data.js';
 import { STAIRS, shutStairsUp } from './stairs.js';
 import { generate, buildLevel, computeFlow, roomAt, W, H, makeCrate, makeBarrel } from './dungeon.js';
 import { forgetSurface, tickTextures } from './textures.js';
@@ -77,6 +77,8 @@ import { updateBigmap, toggleBigmap, BIGMAP, MAP_PREFS, setMapOpacity } from './
 import { isUpgrade } from './inventory.js';
 import { stageW, stageH, VIEW, UI_PREFS, stepUiScale } from './view.js';
 import { startOpening, updateOpening, openingView, dropOpening } from './opening.js';
+import { clearArchonFx } from './archonfx.js';
+import { sceneView, dropScene, DEATH } from './archonscenes.js';
 import { placeWaypoints, buildWaypoints, updateWaypoints, hideWaypoints } from './waypoints.js';
 
 const $ = (id) => document.getElementById(id);
@@ -205,7 +207,7 @@ function quitToTitle() {
 }
 // drop the run in play (player, depth, town) so another one can be resumed or started
 function teardownRun() {
-  dropOpening();
+  dropOpening(); dropScene(); clearArchonFx();
   dropLeg();
   disposeZone(G.townStash); disposeZone(G.dungeonStash);
   try { disposeLevel(); } catch (e) { /* nothing built */ }
@@ -622,7 +624,7 @@ const levelLabel = () => `Depth ${G.level} · ${G.map.isBoss ? 'The Archon’s S
 // opts.revisit: the hero has been on this depth before (no first-visit hints);
 // opts.reset: the depth was forgotten and rebuilt (no top-end loot there, see LOOT_CAP and ADR 0012)
 function loadLevel(L, seed = newSeed(), opts = {}) {
-  dropOpening(); G._radiant = 0; G._openView = 0; G.skyTurn = 0; // the Archon's opening (opening.js)
+  dropOpening(); dropScene(); clearArchonFx(); G._radiant = 0; G._openView = 0; G.skyTurn = 0; // the Archon's opening (opening.js)
   endMassacre(); // a streak that already earned its dust pays out before the depth changes
   if (G.zone === 'town') {
     // leaving the town for a different depth: drop the town (it is rebuilt on the next visit)
@@ -1086,10 +1088,10 @@ function updatePlay(dt) {
   // death / victory
   if (p.dead && p.deadT > 1.6 && G.trial) { trialOutcome('died'); return; }
   if (p.dead && p.deadT > 1.6) showDeath(); // a checkpoint to rise from, or the end of a Hardcore run (ADR 0086)
-  if (G.boss && G.boss.dead && G.boss.deathT > (G.boss.apotheosis ? 15.4 : G.boss.secret ? 7.6 : 4.2)) {
+  if (G.boss && G.boss.dead && G.boss.deathT > archonWinAt(G.boss)) {
     showWin();
   }
-  if (G.boss && G.boss.dead && !G._bossCleansed) {
+  if (G.boss && G.boss.dead && G.boss.deathT > DEATH.light[0] && !G._bossCleansed) {
     G._bossCleansed = true;
     const r = map.rooms[map.stairs]; r.cleared = true;
   }
@@ -1105,7 +1107,7 @@ function updateVisuals(dt) {
   camTarget.x += (p.pos.x - camTarget.x) * Math.min(1, dt * 6);
   camTarget.z += (p.pos.z - camTarget.z) * Math.min(1, dt * 6);
   // the Archon's opening moves the camera itself: around, out and back to exactly this view (opening.js, ADR 0120)
-  const cut = openingView(), zoom = cut ? cut.zoom : 1;
+  const cut = openingView() ?? sceneView(), zoom = cut ? cut.zoom : 1;
   camOff.copy(CAM_OFF);
   if (cut) { camTarget.set(cut.x, 0, cut.z); camOff.applyAxisAngle(camera.up, cut.yaw).multiplyScalar(1 + cut.back / CAM_OFF.length()); }
   if (camera.zoom !== zoom) { camera.zoom = zoom; camera.updateProjectionMatrix(); }

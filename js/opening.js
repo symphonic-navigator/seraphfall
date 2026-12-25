@@ -1,7 +1,8 @@
 // The Archon's opening (docs/adr/0120-archon-opening.md, staged with Chris 2026-12-25).
 // The hero steps into the sanctum and loses control for about twenty seconds:
-//   dark     the music dies, a heart beats, the Archon only watches. A voice whispers one line and the line stands in the
-//            middle of the dark like a quotation. The heart races and stops. Silence.
+//   dark     the music dies, the screen goes black, a heart beats. A voice whispers one line and the line stands in the
+//            middle of the dark like a quotation, under a few cold stars that are none (watchers.js). The heart races and
+//            stops. Silence.
 //   light    the sky turns radiant, heaven falls apart from its far edge inwards until only the sanctum is left, and the
 //            camera goes once around it on its way back to the play view. Then the fight begins (entities.js updateBoss).
 // The first time it plays in full; from then on one press skips it. Skipped or not, the fight starts in the same place:
@@ -21,6 +22,8 @@ import { updateCompanion } from './companion.js';
 import { collectPickup } from './entities.js';
 import { dropPlate } from './elites.js';
 import { retire } from './gpufree.js';
+import { drawWatchers } from './watchers.js';
+import { quoteOf, setNum as set } from './quote.js';
 import { toast, glyph, updateMinimap } from './ui.js';
 
 export const OPENING = {
@@ -197,26 +200,17 @@ function dust(w) { spawnParticles(w.x, 0.3, w.z, 18, [0xfff6da, 0xffe9b8, 0xffff
 // ---------------------------------------------------------------- the quotation, the dark and the light over the picture
 function buildOverlay() {
   const el = $('opening');
-  el.querySelector('.oq').innerHTML = QUOTE.map(([w]) => `<span>${w}</span>`).join(' ');
   el.querySelector('.osk').innerHTML = `${glyph('confirm')} Skip`;
-  S.el = { dark: el.querySelector('.od'), flash: el.querySelector('.of'), quote: el.querySelector('.oq'), skip: el.querySelector('.osk'), words: [...el.querySelectorAll('.oq span')] };
-  document.fonts?.load?.('40px "IM Fell English"').catch(() => {});
+  S.el = { eyes: el.querySelector('.ow'), dark: el.querySelector('.od'), flash: el.querySelector('.of'), skip: el.querySelector('.osk') };
+  S.quote = quoteOf(el.querySelector('.oq'), QUOTE, { voice: OPENING.voice, shine: OPENING.shine, out: OPENING.textOut });
   overlay();
 }
-const set = (el, k, v) => { v = v.toFixed(3); if (el['_' + k] !== v) { el['_' + k] = v; el.style.setProperty(k, v); } };
 function overlay() {
   const t = S.t, l = t - OPENING.light, E = S.el;
   set(E.dark, 'opacity', sm(span(t, OPENING.dim)) * (1 - sm(l / 0.18)));
+  drawWatchers(E.eyes, t);
   set(E.flash, 'opacity', l < 0 ? 0 : 0.95 * sm(l / 0.12) * (1 - sm((l - 0.12) / 0.9)));
-  const out = 1 - sm((t - OPENING.textOut[0]) / OPENING.textOut[1]);
-  E.words.forEach((w, i) => set(w, 'opacity', sm((t - OPENING.voice - QUOTE[i][1]) / 0.55) * out));
-  const k = (t - OPENING.shine[0]) / OPENING.shine[1];
-  if (k > 0 && k < 1) {
-    if (!S.wx) { S.wx = E.words.map((w) => w.offsetLeft); S.qw = E.quote.clientWidth; S.x0 = S.wx[0]; S.x1 = S.wx.at(-1) + E.words.at(-1).offsetWidth; S.band = E.quote.clientWidth * 0.18; }
-    const x = S.x0 - S.band / 2 + (S.x1 - S.x0 + S.band) * sm(k); // the middle of the light
-    E.words.forEach((w, i) => { w.style.backgroundPosition = `${(x - S.band / 2 - S.wx[i]).toFixed(1)}px 0,0 0`; });
-    E.quote.classList.add('shine');
-  } else if (S.wx) { S.wx = null; E.quote.classList.remove('shine'); for (const w of E.words) w.style.backgroundPosition = ''; }
+  S.quote.update(t);
   set(E.skip, 'opacity', S.seen ? 0.75 * sm((t - OPENING.skipAfter) / 0.4) : 0);
 }
 
@@ -329,7 +323,7 @@ export function dropOpening() {
   if (!S) return;
   if (G.scene?.fog) { G.scene.fog.near = S.fog[0]; G.scene.fog.far = S.fog[1]; }
   G._openView = 0; G.hemi.intensity = S.hemi; G.sun.intensity = S.sun;
-  if (S.el) { for (const k of ['dark', 'flash', 'skip']) set(S.el[k], 'opacity', 0); S.el.quote.innerHTML = ''; S.el.quote.classList.remove('shine'); }
+  if (S.el) { drawWatchers(S.el.eyes, 1e3); for (const k of ['dark', 'flash', 'skip']) set(S.el[k], 'opacity', 0); S.quote.end(); }
   document.body.classList.remove('opening');
   if (G.mode === 'opening') G.mode = 'play';
   S = null;

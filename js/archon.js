@@ -155,7 +155,7 @@ const tmpV = new THREE.Vector3();
 // per-frame animation of the horror details. stage: 0 mask, 1 choir, 2 seraphfall
 export function animateArchon(m, dt, t, target, b = null) {
   // eyes follow the player at all times
-  const want = m.stage >= 1 ? 1 : 0.06 + Math.max(0, Math.sin(t * 0.7)) * 0.1; // a few twitch half-open in phase 1
+  const want = m.stage === 3 ? 0 : m.stage >= 1 ? 1 : 0.06 + Math.max(0, Math.sin(t * 0.7)) * 0.1; // a few twitch half-open in phase 1
   m.eyeOpen += (want - m.eyeOpen) * Math.min(1, dt * (m.stage >= 1 ? 8 : 2));
   if (m.wings.visible) {
     for (const e of m.eyes) {
@@ -209,7 +209,7 @@ export function fallArchon(m) {
 export function mendArchon(m) {
   if (m.rigged) {
     m.crack = 0; m.stage = 3;
-    m.form1.visible = true; m.form2.visible = false;
+    m.form1.visible = true; m.form2.visible = false; m.halo.visible = m.wings.visible = true;
     m.body.rotation.set(0, 0, 0); m.body.position.set(0, 0, 0);
     play(m.robe.rig, 'ascend', 0.2);
     return;
