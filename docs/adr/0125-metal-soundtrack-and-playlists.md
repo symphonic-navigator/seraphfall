@@ -12,7 +12,8 @@ alternate between several songs.
 
 ## Decision
 
-- Forest (depths 1-2): "Root and Bone", tribal sludge. Cellar (depths 3-4): "Behind the Next Door", slow doom with organ.
+- Forest (depths 1-2): "Root and Bone" and "Damp Earth", tribal sludge. Cellar (depths 3-4): "Behind the Next Door" and
+  "The Patient Dead", slow doom. Each pair alternates.
 - Town: "Market at Emberhold" by day (`town`), "Hall of Emberhold" by night (`townnight`). `townTrack()` in `js/weather.js`
   picks by the town's clock; the songs change shortly after sunrise and sunset, also while the hero stands there. Each
   resumes where it stopped.

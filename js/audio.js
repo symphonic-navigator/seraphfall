@@ -22,8 +22,8 @@ const masterGain = () => (AudioState.muted ? 0 : 0.7);
 export const MUSIC_TRACKS = [
   { id: 'town', name: 'Town', use: 'the hub town by day' },
   { id: 'townnight', name: 'Town (night)', use: 'the hub town by night' },
-  { id: 'forest', name: 'Forest', use: 'depths 1-2' },
-  { id: 'cellar', name: 'Cellar', use: 'depths 3-4' },
+  { id: 'forest', files: ['forest', 'forest2'], name: 'Forest', use: 'depths 1-2' },
+  { id: 'cellar', files: ['cellar', 'cellar2'], name: 'Cellar', use: 'depths 3-4' },
   { id: 'hell', name: 'Hell', use: 'depths 5-6' },
   { id: 'heaven', name: 'Heaven', use: 'depths 7-8, victory' },
   { id: 'boss', name: 'Boss', use: 'the Fallen Archon' },

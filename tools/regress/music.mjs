@@ -16,8 +16,6 @@ const server = createServer(async (req, res) => {
   const p = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/\/$/, '/index.html'));
   let body;
   try { body = await readFile(p); } catch { if (p.includes('/music/')) missing.push(p); res.writeHead(404); res.end(); return; }
-  // the test's playlist: the forest alternates with the cellar's song
-  if (p.endsWith('js/audio.js')) body = Buffer.from(String(body).replace("{ id: 'forest', name: 'Forest',", "{ id: 'forest', files: ['forest', 'cellar'], name: 'Forest',"));
   const type = types[path.extname(p)] || 'application/octet-stream', m = /bytes=(\d+)-(\d*)/.exec(req.headers.range || '');
   if (!m) { res.writeHead(200, { 'content-type': type, 'accept-ranges': 'bytes', 'content-length': body.length }); res.end(body); return; }
   const a = +m[1], b = m[2] ? +m[2] : body.length - 1;
@@ -49,7 +47,7 @@ try {
   }
   let s = await song();
   check(s.track === 'forest' && s.song === 'forest', `depth 1 starts with the forest's first song (${s.track}/${s.song})`);
-  check(await seamTo('cellar'), 'at the seam the playlist moves on to its second song');
+  check(await seamTo('forest2'), 'at the seam the playlist moves on to its second song');
   check(await seamTo('forest'), 'and comes round to the first again');
 
   await page.evaluate(() => { window.__dbg.weather(0.5); window.__dbg.town(); });
