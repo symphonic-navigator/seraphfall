@@ -40,6 +40,7 @@ import { retire } from './gpufree.js';
 import { rollRes, rollTriple, noteProc, tickRes, resStrength, RES_HEX, RES_COLORS, RES_NAMES } from './resonance.js';
 import { legendaryFly } from './legendfx.js';
 import { rollMimic, makeMimicModel, stepDisguise } from './mimic.js';
+import { multishotCost, paysMana } from './scarcemana.js';
 import { stepUnique, stepProp, onUniqueDeath, activeUnique } from './uniques.js';
 
 const V = new THREE.Vector3();
@@ -421,20 +422,21 @@ export function updatePlayer(dt) {
     if (archer && In.held.attack && p.bowCd <= 0 && p.atkT <= 0) {
       const a = aimAt(14, 0.75);
       p.face = a;
-      fireArrow(a, bs);
+      const shot = {}; // all arrows of this shot together (scarcemana.js)
+      fireArrow(a, bs, 1, null, shot);
       // Resonance Triple Shot (ADR 0076): a flat chance with a full set; the side arrows roll their own procs
-      if (rollTriple(s, p.path)) { const T = PLAYER.resonance.triple; fireArrow(a - T.spread, bs); fireArrow(a + T.spread, bs); resProc('triple'); }
+      if (rollTriple(s, p.path)) { const T = PLAYER.resonance.triple; fireArrow(a - T.spread, bs, 1, null, shot); fireArrow(a + T.spread, bs, 1, null, shot); resProc('triple'); }
       p.bowCd = PLAYER.bowCd / weaponSpeed(bs); p.bowShow = 0.35;
       heroAct(p, p.eq[bs].kind === 'crossbow' ? 'aim' : 'shoot');
       sfx('bow');
     }
     // ---- Multishot (the Hunter's X): a fan of weaker arrows (each rolls the Resonance procs like any arrow)
-    if (archer && In.pressed.bow && (p.multiCd || 0) <= 0 && p.atkT <= 0 && p.mana < Math.round(PLAYER.multishot.cost * s.costMul)) noMana();
+    if (archer && In.pressed.bow && (p.multiCd || 0) <= 0 && p.atkT <= 0 && p.mana < multishotCost(s)) noMana();
     else if (archer && In.pressed.bow && (p.multiCd || 0) <= 0 && p.atkT <= 0) {
       const ms = PLAYER.multishot, a = aimAt(12, 1.0), n = ms.arrows;
-      p.mana -= Math.round(ms.cost * s.costMul);
+      p.mana -= multishotCost(s);
       if (CL.on) logCast('multishot', p);
-      pmCast('multishot', Math.round(ms.cost * s.costMul));
+      pmCast('multishot', multishotCost(s));
       p.face = a;
       const volley = { hits: new Map() }; // arrows of one fan that hit the same foe again deal ms.repeat x less each
       for (let i = 0; i < n; i++) fireArrow(a + (i - (n - 1) / 2) * (ms.spread * 2 / (ms.arrows - 1)) * (n > ms.arrows ? 0.75 : 1), 'main', ms.dmg, volley);
@@ -827,9 +829,9 @@ function shieldGuard(fx, fz, ranged) {
   return k * (1 - B.reduce);
 }
 
-function fireArrow(a, slot = 'off', mul = 1, volley = null) {
+function fireArrow(a, slot = 'off', mul = 1, volley = null, shot = null) {
   const p = G.player, res = rollRes(p.stats, p.path); // Resonance procs (ADR 0076): rolled once per arrow
-  const pr = spawnProj({ kind: 'arrow', owner: 'p', x: p.pos.x + Math.sin(a) * 0.5, z: p.pos.z + Math.cos(a) * 0.5, a, speed: PLAYER.arrowSpeed, dmg: weaponDamage(slot) * mul, type: 'phys', life: 0.9, r: 0.22, pierce: p.stats.pierce, src: slot, ...(volley ? { volley, skill: 'multishot' } : {}) });
+  const pr = spawnProj({ kind: 'arrow', owner: 'p', x: p.pos.x + Math.sin(a) * 0.5, z: p.pos.z + Math.cos(a) * 0.5, a, speed: PLAYER.arrowSpeed, dmg: weaponDamage(slot) * mul, type: 'phys', life: 0.9, r: 0.22, pierce: p.stats.pierce, src: slot, shot, ...(volley ? { volley, skill: 'multishot' } : {}) });
   if (res) { pr.res = res; pr.resHits = 0; if (res.pierce) pr.pierce = 99; }
 }
 
@@ -938,7 +940,7 @@ function hitEnemy(e, base, src, o = {}) {
   const myth = base * s.mythic[src];
   if (myth > 0) dealt += damageEnemy(e, myth, 'myth', { silent: true, noKb: true, crit: !!e.lastCrit, skill: `${o.skill || src}+mythic` });
   leech(e, dealt, s.lifesteal[src]);
-  if (s.manaOnHit[src] > 0) { pmMana(Math.min(s.manaOnHit[src], s.maxMana - p.mana)); p.mana = Math.min(s.maxMana, p.mana + s.manaOnHit[src]); }
+  if (s.manaOnHit[src] > 0 && paysMana(p.path, o.shot)) { pmMana(Math.min(s.manaOnHit[src], s.maxMana - p.mana)); p.mana = Math.min(s.maxMana, p.mana + s.manaOnHit[src]); }
   // Ruby rings (ADR 0077): the hit may carry on to the nearest other foe close by (never chains further)
   if (!o.carried && s.j.pass > 0 && Math.random() < s.j.pass * jewelShare(e)) carryHit(e, base, src, o);
 }
@@ -1708,7 +1710,7 @@ export function updateProjs(dt) {
             pr.hit.add(e);
             let dmg = pr.dmg;
             if (pr.volley) { const n = pr.volley.hits.get(e) || 0; dmg *= PLAYER.multishot.repeat ** n; pr.volley.hits.set(e, n + 1); }
-            if (pr.src) hitEnemy(e, dmg, pr.src, { kb: 2.5, fromX: nx - pr.vx, fromZ: nz - pr.vz, type: pr.type, skill: pr.skill || pr.kind });
+            if (pr.src) hitEnemy(e, dmg, pr.src, { kb: 2.5, fromX: nx - pr.vx, fromZ: nz - pr.vz, type: pr.type, skill: pr.skill || pr.kind, shot: pr.shot });
             else damageEnemy(e, dmg, pr.type, { kb: 2.5, fromX: nx - pr.vx, fromZ: nz - pr.vz, skill: pr.skill || pr.kind });
             shotLanded(pr.vx, pr.vz, e.lastHeavy);
             if (pr.res) {

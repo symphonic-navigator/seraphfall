@@ -24,6 +24,7 @@ import { checkpointList, saveNow } from './save.js';
 import { hpGraphOn, setHpGraph } from './hpgraph.js';
 import { cheated } from './achievements.js';
 import { trialPanel, saveBuild } from './trial.js';
+import { SCARCE_TEXT, scarceMana, scarceSwitch, setScarce } from './scarcemana.js';
 
 export const RUNTOOLS = { min: 0.25, max: 10 };
 const KNOBS = [
@@ -103,6 +104,7 @@ function store() {
   toast(`Build "${esc(name)}" saved`, 'gold');
   inDb.then((ok) => { if (!ok) toast('Kept in this browser only: no database here', 'warn'); });
 }
+const flipScarce = () => { setScarce(!scarceSwitch()); badge(); };
 function rows() {
   const L = G.level, cps = checkpointList(), here = cps.find((c) => c.L === L), other = cps.filter((c) => c.L !== L);
   // start on the depth just above this one
@@ -111,6 +113,7 @@ function rows() {
   const stepBack = (d) => { const i = other.indexOf(b); ui.back = other[(i + d + other.length) % other.length].L; ui.armed = null; };
   const out = [
     { label: () => `Life graph: <b>${hpGraphOn() ? 'ON' : 'off'}</b> <small>F8</small>`, run: () => setHpGraph(!hpGraphOn()), step: () => setHpGraph(!hpGraphOn()) },
+    { label: () => `Scarce mana (Hunter): <b>${scarceSwitch() ? 'ON' : 'off'}</b> <small>${SCARCE_TEXT}</small>`, cls: scarceSwitch() ? 'changed' : '', run: flipScarce, step: flipScarce },
     { head: 'Restart' },
     here ? { label: () => `Restart depth ${L} from its start${again(L)}`, run: () => restart(L) } : { label: () => `<span class="off">No checkpoint of depth ${L} yet</span>` },
     b ? { label: () => `Go to the start of depth ${arrows(`<b>${b.L}</b>`)} <small>level ${b.lvl}, saved ${when(b.t)}</small>${again(b.L)}`, run: () => restart(b.L), step: other.length > 1 ? stepBack : null }
@@ -193,7 +196,9 @@ export function handleRunTools() {
 function badge() {
   const b = $('tuneBadge'); if (!b) return;
   const t = !G.lab && !G.trial && G.run ? tuneOf() : null;
-  const txt = t ? KNOBS.filter(({ k }) => t[k] !== undefined).map(({ k, label }) => `${label.replace(' · ', ' ')} ×${t[k].toFixed(2)}`).concat(Array.isArray(t.om) ? ['own omens'] : []).join(' · ') : '';
+  const parts = t ? KNOBS.filter(({ k }) => t[k] !== undefined).map(({ k, label }) => `${label.replace(' · ', ' ')} ×${t[k].toFixed(2)}`).concat(Array.isArray(t.om) ? ['own omens'] : []) : [];
+  if (G.run && !G.trial && scarceMana()) parts.push('scarce mana');
+  const txt = parts.join(' · ');
   if (b.dataset.txt === txt) return;
   b.dataset.txt = txt; b.classList.toggle('show', !!txt);
   b.innerHTML = txt ? `<b>TUNED</b> depth ${G.level} · ${txt}` : '';

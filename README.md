@@ -379,6 +379,11 @@ Changed values belong to the run: they are saved with it, survive a death, a res
 in the HUD, are noted in recorded fights (`context.tuned`), and end the run's achievements. Other modules add rows with
 `addToolSection` (`js/runtools.js`). `window.__tools` works in the console; `node tools/regress/runtools.mjs` checks it.
 
+**Scarce mana** ([ADR 0120](docs/adr/0120-scarce-mana-switch.md), on trial, off by default): a dev-mode switch for the
+Hunter in the `F7` panel and in the Depth Trials (setup screen with the boss test, and the panel of a running trial). While
+on, mana on hit pays once per normal shot, Multishot hits pay none and Multishot costs 12 instead of 8. Fight logs and trial
+results then carry `scarceMana: true`. Code: `js/scarcemana.js`; test: `node tools/regress/scarce-mana.mjs`.
+
 **Unique bosses** ([ADR 0088](docs/adr/0088-unique-bosses.md)): twelve optional bosses, three each for depths 2, 4, 6
 and 8, a tier above the Uber Elites. Every run meets one of the three on depth 2 and one on depth 4; depths 6 and 8 follow as
 they are balanced. Dev mode reaches them all:

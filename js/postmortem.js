@@ -10,6 +10,7 @@ import { G } from './state.js';
 import { PLAYER, TRAP, RUN, DIFFICULTIES, MAX_ALTAR_TIER, fuseCap, refineCap } from './data.js';
 import { deathRecap, fmtSrc, esc, renderHits } from './recap.js';
 import { sfx } from './audio.js';
+import { multishotCost } from './scarcemana.js';
 
 export const PM = {
   quiet: 6,         // seconds without a blow that end a fight
@@ -28,7 +29,7 @@ export const PM = {
 
 const SKILLS = {
   sword: { cleave: ['Cleave', (s) => s.cleaveCost], charge: ['Shield Charge', (s) => s.chargeCost] },
-  bow: { multishot: ['Multishot', (s) => Math.round(PLAYER.multishot.cost * s.costMul)], trap: ['Snare trap', () => TRAP.cost] },
+  bow: { multishot: ['Multishot', multishotCost], trap: ['Snare trap', () => TRAP.cost] },
   magic: { burst: ['Burst', (s) => s.spellCost], nova: ['Arcane Nova', (s) => s.novaCost] },
 };
 const skillName = (id) => (id === 'heal' ? 'Heal' : id === 'block' ? 'Block' : Object.values(SKILLS).map((o) => o[id]?.[0]).find(Boolean) || id);

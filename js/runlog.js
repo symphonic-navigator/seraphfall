@@ -17,6 +17,7 @@ import { G } from './state.js';
 import { DEV } from './dev.js';
 import { RUN, DIFFICULTIES, dustValue, gemKind, stackCount } from './data.js';
 import { TM, tuneKey } from './trialmul.js';
+import { scarceMana } from './scarcemana.js';
 
 export const RUNLOG = {
   version: 1,
@@ -200,7 +201,7 @@ function scan() {
   // shipped values than `values` says
   const ship = JSON.stringify(TM.ship || {});
   if (ship !== (c.ship ?? JSON.stringify(c.values))) { c.ship = ship; if (!tune) c.notes.push({ t, what: `shipped values now ${ship}` }); }
-  for (const [k, on] of [['god mode', G.god], ['cheat mark', G.run.cheat]]) if (on && !c.notes.some((n) => n.what === k)) c.notes.push({ t, what: k });
+  for (const [k, on] of [['god mode', G.god], ['cheat mark', G.run.cheat], ['scarce mana', scarceMana()]]) if (on && !c.notes.some((n) => n.what === k)) c.notes.push({ t, what: k });
   // level
   const last = c.levels.at(-1)?.lvl ?? c.start.lvl;
   if (p.lvl !== last) c.levels.push({ t, lvl: p.lvl, xp: Math.round(p.xp), picks: { ...p.picks } });

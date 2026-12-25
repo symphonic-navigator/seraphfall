@@ -35,6 +35,7 @@ node tools/regress/achievements.mjs  # achievements: earned in real runs only, s
 node tools/regress/checkpoints.mjs   # depth checkpoints: death rises at the depth start, reload can't skip it; Hardcore ends the run (ADR 0086)
 node tools/regress/post-mortem.mjs [shot_dir]  # death screen: only what mattered, one point after the other, first press shows all (ADR 0092)
 node tools/regress/runtools.mjs [shot_dir] [part]  # playtest tools (F7 in a dev run): live foe values and omens, restart / earlier depths, build saved (ADR 0087)
+node tools/regress/scarce-mana.mjs [shot_dir] [part]  # dev switch Scarce mana: off = as before, on = once per shot, none from Multishot; panels, logs (ADR 0120)
 node tools/regress/uniques.mjs [shot_dir] [part]  # the twelve Unique bosses: draw, lair, F7, reload, Lab picker, all fights end, held gems in the inventory (ADR 0088)
 node tools/regress/boss-test.mjs [shot_dir]  # Depth Trials' boss test: kept heroes, all six fights of depths 6 and 8, reload, saved run untouched (~7 min, ADR 0088)
 node tools/regress/boss-legendary.mjs [draw|pay]  # Unique bosses' legendaries: 1-2 of 4, kept over reload and death, extra one from the fourth (ADR 0090)
