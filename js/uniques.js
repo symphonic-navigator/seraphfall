@@ -76,9 +76,9 @@ export const UNIQUES = {
   recorder: { depth: 8, name: 'The Recording Angel', epithet: 'It is written', quote: 'It is written. All of it.', height: 3.0, r: 0.8, look: [0xf0ece0, 0xf8f4ee, 0xffe08a],
     hp: 4400, dmg: 30, speed: 2.2, delay: 4, echoShot: 0.6, echoEvery: 0.45, trail: 0.3, trailStep: 1, trailR: 0.62, trailFor: [3.5, 4.5], quill: 0.7, ringDmg: 0.9, ringShots: 20 },
   nurse: { depth: 8, name: 'The Lullaby Nurse', epithet: 'Hush now', quote: 'Hush now. Hush.', height: 2.8, r: 0.65, look: [0xf4f0f4, 0xf8f4f4, 0xff9ad8],
-    hp: 4200, dmg: 35, speed: 2.3, fill: 0.2, drain: 0.5, still: 1.3, sleep: 2, lull: 0.75, lullR: 2.2, lullFor: 7, lulls: [2, 3], hatch: 6, cradleHp: 0.045, note: 0.6, slap: 1.4, cap: 5 },
+    hp: 3800, dmg: 35, speed: 2.3, fill: 0.2, drain: 0.5, still: 1.3, sleep: 2, lull: 0.75, lullR: 2.2, lullFor: 7, lulls: [2, 3], hatch: 6, cradleHp: 0.03, note: 0.6, slap: 1.4, cap: 5 },
   herald: { depth: 8, name: 'The Last Herald', epithet: 'Who blows the end', quote: '', height: 3.3, r: 0.95, look: [0x2a2030, 0xd8d0b8, 0xffd060],
-    hp: 5000, dmg: 22, speed: 2.0, blast: 1.2, push: 20, half: 0.42, step: 1.2, min: 5.5, fall: 1, feather: 0.65, bounce: 0.9, regrow: 16, breachFor: [6, 9] },
+    hp: 5000, dmg: 26, speed: 2.0, blast: 1.2, push: 20, half: 0.42, step: 1.2, min: 5.5, fall: 1, feather: 0.65, bounce: 0.9, regrow: 16, breachFor: [6, 9] },
 };
 export const UNIQUE_IDS = Object.keys(UNIQUES);
 export const uniquesFor = (L) => UNIQUE_IDS.filter((id) => UNIQUES[id].depth === L);
@@ -977,7 +977,7 @@ const BOSSES = {
       S.v = (S.v ?? 5) + (v - (S.v ?? 5)) * Math.min(1, dt * 5);
       const lulled = p.dodgeT <= 0 && HZ.some((h) => h.kind === 'lull' && h.t > 0.3 && Math.hypot(p.pos.x - h.x, p.pos.z - h.z) < h.r);
       if (p.sleepT > 0) { S.sleep = 0; } else if (lulled) S.sleep += U.lull * dt; else if (S.v < U.still) S.sleep += U.fill * (S.phase === 2 ? 1.35 : 1) * dt; else S.sleep = Math.max(0, S.sleep - U.drain * dt);
-      if (S.sleep >= 1) { S.sleep = 0; p.sleepT = U.sleep; dmgNum(p.pos, 'Asleep…', '#ffb0e0', true); sfx('ghostFlicker'); spawnParticles(p.pos.x, 1.6, p.pos.z, 12, [0xffb0e0, 0xffffff], { speed: 0.8, up: 1.4, life: 1.2, size: 0.14 }); }
+      if (S.sleep >= 1) { S.sleep = 0; p.sleepT = U.sleep; if (CL.on) logEvent({ k: 'event', id: foeId(e), what: lulled ? 'Asleep (pink circle)' : 'Asleep (stood still)' }); dmgNum(p.pos, 'Asleep…', '#ffb0e0', true); sfx('ghostFlicker'); spawnParticles(p.pos.x, 1.6, p.pos.z, 12, [0xffb0e0, 0xffffff], { speed: 0.8, up: 1.4, life: 1.2, size: 0.14 }); }
       S.meter = { k: p.sleepT > 0 ? 1 : S.sleep, label: p.sleepT > 0 ? 'Asleep' : 'Sleep', color: 'linear-gradient(90deg,#7a4a9a,#ff9ad8)' };
       S.hint = lulled ? 'Out of the pink circle, it puts you to sleep!' : 'Pink circles and standing still put you to sleep: roll through or run around. Break a cradle before it hatches';
     },
