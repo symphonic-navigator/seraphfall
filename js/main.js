@@ -59,6 +59,7 @@ import { listLib, getLib, heroSheet } from './lab.js';
 import { DEV, initDevToggle } from './dev.js';
 import { initRunTools, openRunTools, handleRunTools, runToolsTick } from './runtools.js';
 import { buildOf } from './trialmul.js';
+import { isArchonTest } from './bosstest.js';
 import { updateUniques, clearUniques, restUniques, uniqueToBuild, placeBuiltUnique, fetchUniqueRig } from './uniques.js';
 import { initUniqueTools, uniqueDebug } from './uniquetools.js';
 import { initHpGraph, hpGraphOn, setHpGraph } from './hpgraph.js';
@@ -670,7 +671,7 @@ function loadLevel(L, seed = newSeed(), opts = {}) {
   }
   G.hunt = null;
   seedRandom(seed + 5);
-  if (map.isBoss && !G.trial?.boss) spawnBoss(map.rooms[map.stairs]);
+  if (map.isBoss && (!G.trial?.boss || isArchonTest(G.trial.boss))) spawnBoss(map.rooms[map.stairs]);
   unseedRandom();
   // waypoint pillars (ADR 0084): placed from the seeded level and its named elites, no randomness of their own
   placeWaypoints(map, G.enemies); buildWaypoints(map, G.levelGroup, built.decor, b);

@@ -327,4 +327,41 @@ inside the run, so the trials' setup got a boss test (`js/bosstest.js`): real ch
 - No numbers changed. Since the level curve (ADR 0098) the reference sets are level 3 and 4 instead of 5. Bot, 12 fights each,
   average / novice wins: Sister Concord 12/6, Warden Halter 12/9, Ashen Pilgrim 12/8, Recording Angel 12/11,
   Lullaby Nurse 12/8, Last Herald 12/12, all 45 to 56 s. The Herald looks tame, Concord and the Nurse hard.
+- Play test 2026-12-25, depth 6, kept hero (level 3, 197 life), 11 fights, none with a freeze:
+
+  | Boss | Won | Fight | Damage taken per second | Hardest blow |
+  |---|---|---|---|---|
+  | Sister Concord | 3 of 3 | 80, 60, 50 s | 2.5 to 3.8 % of life | 23 % |
+  | Warden Halter | 3 of 6 | 27 to 68 s | 8 to 15 % | 33 % |
+  | Ashen Pilgrim | 2 of 2 | 40, 32 s | 5.6 to 7 % | 40 % |
+
+  Chris: Concord too easy, the Warden "looks good, now and then I die there". So the Warden is the yardstick of depth 6 and
+  stays. Concord's damage 17 to 26 (hardest blow about 36 %), the Pilgrim's life 3160 to 3950 (too short; his blow is hard
+  enough). Bot, 12 fights, average / novice wins: Concord 9/0, Pilgrim 12/4. The novice bot is far too pessimistic here:
+  before, it gave Concord 6 and the Warden 9 of 12.
+- Depth 8, same evening, planned hero (240 life), one win each at the first try, "all three too easy" (Chris):
+
+  | Boss | Fight | Damage taken per second | Lowest life | Life | Damage |
+  |---|---|---|---|---|---|
+  | Recording Angel | 97 s | 7.4 % of life | 46 % | 5820 to 4400 | 19 to 30 |
+  | Lullaby Nurse | 94 s | 9.1 % | 38 % | 4990 to 4200 | 27 to 35 |
+  | Last Herald | 104 s | 4.0 % | 68 % | 6670 to 5000 | 12 to 22 |
+
+  Aim: about 60 to 75 s and the Warden's 10 % per second, hardest blow (the Nurse's hands) about 48 %. Average bot, 8 fights:
+  Angel 8 won, 39 s; Nurse 8, 44 s; the Herald at damage 28 only 2 (hence 22, not simulated). Their own ideas hardly mattered to a hero who keeps moving: the
+  Angel's echo did 15 % of its damage, one bite came from a cradle.
+- Chris had not noticed their ideas at all: "run around like mad and roll all the time, that is what the hunter is built for".
+  They punished standing still. Now they take away the room to run, and each says so in a big line the first time:
+  - Recording Angel: the echo leaves burning script on the hero's old path (3.5 s, phase 2: 4.5 s; one shared 0.6 s clock).
+  - Lullaby Nurse: two (three) pink circles on the ground, the first one where the hero is heading; inside, the sleep meter
+    fills in 1.3 s even while running. Rolling through is free.
+  - Last Herald: each blast tears its cone out of the island for 6 s (9 s) on top of the shrinking edge. A roll carries the
+    hero over; whoever stands there falls and is put back beside it. Damage of a fall 1.3 to 1.
+  Average bot, 8 fights: Angel 7 won, Nurse 8, Herald 3 (before the softer fall).
+- The Archon joins the boss test (Chris: tune it at the end with the same tools, against a suboptimal hero too), whole or
+  from Seraphfall on. It is the real boss in the real sanctum, so a staged fight needs no change here. The planned hero of
+  depth 8 is in the same list of heroes. The result comes after its last words, not 2.5 s after the kill.
+- The result screen of a trial stops play before the recorder's six quiet seconds are over, so the last fight was saved late
+  or merged with the next one. Every trial now saves it when it ends (`flushFightRec`), and in a boss test each try is one
+  log of its own, named boss-date-time (`warden-halter-2026-12-25-18-31-10`), wins, deaths and restarts alike.
 - Chris' rule (2026-12-24): without an omen no blow far above half the life of a hero in the depth's normal gear.

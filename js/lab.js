@@ -584,6 +584,7 @@ function uniqueWalk(b, p, e) {
   }
   for (const h of HZ) {
     if (h.k === 'edge' && Math.hypot(p.pos.x - h.x, p.pos.z - h.z) > h.R - 1.2) return steer(p, h.x - p.pos.x, h.z - p.pos.z);
+    if (h.k === 'gap' && hazardAt(h, p.pos.x, p.pos.z, 0.6)) { const v = wayOut(h, p); return steer(p, v.x, v.z); }
     if (h.k === 'pool' && !(h.kind === 'wax' && !(h.burn > 0) && S.dark > 0) && hazardAt(h, p.pos.x, p.pos.z, 0.5)) return steer(p, p.pos.x - h.x || 0.01, p.pos.z - h.z);
     if (h.k === 'ring' && !h.hit) { // towards the gap while there is time
       const dx = p.pos.x - h.x, dz = p.pos.z - h.z, d = Math.hypot(dx, dz), eta = (d - h.r) / h.speed; let a = h.gapA - Math.atan2(dx, dz); a = Math.atan2(Math.sin(a), Math.cos(a));

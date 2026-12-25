@@ -2354,6 +2354,7 @@ export function updateBoss(dt) {
       // a thorough hero (every named elite slain) meets a stronger Archon, and is paid for it
       b.thorough = isThorough(); b.secret = earnedSecretEnding();
       if (b.thorough) { b.hp = b.maxHp = Math.round(b.maxHp * THOROUGH.bossHp); }
+      if (b.skipForm) { beginSeraphfall(b); return; } // the boss test (bosstest.js) starts at the fall, as form 1 would have ended
       showBanner('The Fallen Archon', b.thorough && !b.secret
         ? 'It watched you hunt them down. But something old still breathes above, and it knows.'
         : b.thorough ? 'It watched you hunt down every one of them. It has been waiting for someone like you.'
