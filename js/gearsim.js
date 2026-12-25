@@ -20,7 +20,6 @@ import { computeStats, weaponDamage, spellDamage, mainSwingTime, weaponSpeed } f
 import { characterKit, resolveExperiment } from './lab.js';
 import { useExperiment, currentExperiment } from './tuning.js';
 import { resChances, RES_PROCS, RES_NAMES } from './resonance.js';
-import { multishotCost, scarceMana } from './scarcemana.js';
 
 // colour order everywhere (Chris, 2026-12-20): red, green, yellow, violet, blue
 export const SIM_COLOURS = ['ruby', 'emerald', 'topaz', 'amethyst', 'sapphire'].filter((c) => GEM_SPEC[c]);
@@ -90,7 +89,7 @@ function kitOf(p, tgt) {
     out.basic = { name: p.eq.main.kind === 'crossbow' ? 'Crossbow bolts' : 'Arrows', dps: W * myth * det / iv, hitsPerSec: 1 / iv, hit: W * myth,
       detail: `${r1(W * myth)} every ${r2(iv)} s${procs ? ` (Resonance procs: ${procs})` : ''}` };
     const ms = PLAYER.multishot;
-    out.skills.push({ id: 'multishot', name: 'Multishot (1 arrow on one target)', dmg: W * ms.dmg * myth * det, cd: ms.cd / s.atkSpd.main, cost: multishotCost(s), time: 0, hits: 1, src: 'main',
+    out.skills.push({ id: 'multishot', name: 'Multishot (1 arrow on one target)', dmg: W * ms.dmg * myth * det, cd: ms.cd / s.atkSpd.main, cost: Math.round(ms.cost * s.costMul), time: 0, hits: 1, src: 'main',
       pack: W * ms.dmg * myth * det * ms.arrows });
     if (procs) out.notes.push('Pierce and Chain add nothing on one target; Detonation is counted at its average.');
     if (s.resonant) out.notes.push(`Triple Shot (${Math.round(PLAYER.resonance.triple.chance * 100)} % of shots fire two more arrows to the sides) only adds in a pack and is left out.`);
@@ -115,12 +114,11 @@ function rotation(p, kit) {
   // worth of one use: its own hit, plus what its after-buff adds to the basic attack while it lasts
   const worth = (k) => k.dmg + (k.buff ? k.buff.t * k.buff.dmg * kit.basic.dps : 0);
   const skills = kit.skills.map((k) => ({ ...k, rate: 0 })).sort((a, b) => worth(b) / Math.max(1, b.cost) - worth(a) / Math.max(1, a.cost));
-  const scarce = scarceMana(p.path); // then only the normal shots bring mana (scarcemana.js)
   let res = null;
   for (let it = 0; it < 8; it++) {
     const busy = skills.reduce((t, k) => t + k.rate * k.time, 0);
     const basicShare = Math.max(0, 1 - busy);
-    const hits = kit.basic.hitsPerSec * basicShare + skills.reduce((h, k) => h + k.rate * (k.src === 'main' && !(scarce && k.id === 'multishot') ? k.hits : 0), 0);
+    const hits = kit.basic.hitsPerSec * basicShare + skills.reduce((h, k) => h + k.rate * (k.src === 'main' && k.id !== 'multishot' ? k.hits : 0), 0); // Multishot's hits bring no mana (ADR 0121)
     const income = s.manaRegen + (s.manaOnHit.main || 0) * hits;
     let left = income;
     for (const k of skills) {

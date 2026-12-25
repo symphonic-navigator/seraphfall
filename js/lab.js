@@ -34,7 +34,6 @@ import { CL, foeId, logEvent } from './combatlog.js';
 import { UNIQUES, UNIQUE_IDS, makeUnique, updateUniques, clearUniques, activeUnique, HZ, hazardAt } from './uniques.js';
 import { clearRecap } from './recap.js';
 import { useExperiment, restoreRunExperiment, experimentRows, KNOBS, KNOB_GROUPS, knobValue, currentExperiment } from './tuning.js';
-import { multishotCost } from './scarcemana.js';
 
 // ---------------------------------------------------------------- constants
 export const LAB = {
@@ -698,7 +697,7 @@ function botThink(b) {
     const inRange = d <= 13;
     if (inRange) In.held.attack = true;
     const cone = foes.filter((e) => { const ex = e.pos.x - p.pos.x, ez = e.pos.z - p.pos.z; return Math.hypot(ex, ez) < 11 && Math.abs(Math.atan2(Math.sin(Math.atan2(ex, ez) - Math.atan2(dx, dz)), Math.cos(Math.atan2(ex, ez) - Math.atan2(dx, dz)))) < 0.55; }).length;
-    if (inRange && cone >= 2 && (p.multiCd || 0) <= 0 && p.mana >= multishotCost(s) + reserve) In.pressed.bow = true;
+    if (inRange && cone >= 2 && (p.multiCd || 0) <= 0 && p.mana >= PLAYER.multishot.cost * s.costMul + reserve) In.pressed.bow = true;
     // the snare at its feet when something reaches it
     const melee = foes.some((e) => e.def.kind !== 'ranged' && e.def.kind !== 'shade' && Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < 2.6);
     if (melee && (p.trapCd || 0) <= 0 && p.mana >= TRAP.cost + reserve) In.pressed.spell = true;

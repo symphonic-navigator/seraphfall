@@ -37,7 +37,6 @@ import { show, toast } from './ui.js';
 import { sfx } from './audio.js';
 import { MODIFIERS, omenFits, syncOmenFoes } from './modifiers.js';
 import { recOn, setRec, flushFightRec } from './fightrec.js';
-import { SCARCE_TEXT, scarceMana, scarceSwitch, setScarce } from './scarcemana.js';
 import { BOSS_REF, isArchonTest, isBossTest, testDepth, testLabel, bossSets, bossPick, bossTestHtml, bossNextHtml, placeBossTest, bossTestWon } from './bosstest.js';
 
 // ---------------------------------------------------------------- constants
@@ -421,7 +420,7 @@ export function trialDepthStart(L, opts = {}) {
       persist();
     }
     T.seed = G.levelSeed;
-    T.scarce0 = scarceMana(); T.t0 = G.time; T.taken = 0; T.low = 1; T.heals = 0; T.ended = null;
+    T.t0 = G.time; T.taken = 0; T.low = 1; T.heals = 0; T.ended = null;
     T.kills0 = G.run?.kills || 0; T.elites0 = G.run?.elites || 0; T.healCd = 0;
     engage();
     if (T.boss && !placeBossTest()) toast('No boss chamber here: try a new layout', 'warn');
@@ -471,8 +470,7 @@ function finish(outcome) {
     id: `trial-${Date.now().toString(36)}`, at: new Date().toISOString(), outcome,
     tier: DIFFICULTIES[T.tier].name, tierI: T.tier, depth: T.depth, path: T.path, hero: T.hero, set: T.setLabel, setId: T.setId, seed: T.seed,
     level: p?.lvl ?? null, mults: multsFor(T.tier, T.depth), omens: [...(G.modsEnded || G.mods || [])],
-    ...(T.boss ? { boss: T.boss } : {}),
-    ...(scarceMana() ? { scarceMana: true } : {}), ...(scarceMana() !== T.scarce0 ? { scarceManaSwitched: true } : {}),
+    ...(T.boss ? { boss: T.boss } : {}), ...(T.path === 'bow' ? { scarceMana: true } : {}), // the mana rules of ADR 0121; older results lack it
     time: r2((T.wonAt ?? G.time) - T.t0), taken: Math.round(T.taken + (TM.taken || 0)), low: r2(T.low), heals: T.heals,
     kills: (G.run?.kills || 0) - T.kills0, elites: (G.run?.elites || 0) - T.elites0,
     maxHp: p?.stats?.maxHp ?? null, verdict: null, note: '',
@@ -704,7 +702,6 @@ function render() {
     const ch = resolveSet(s.set, s.path, s.tier, s.depth);
     const seedKept = load().seeds[key(s.tier, s.depth)] !== undefined;
     el.innerHTML = `<h3>Depth Trials <small class="muted">dev mode · play one depth for real, tune it, play it again</small></h3>
-      ${scarceHtml()}
       ${bossTestHtml(bossChoices, s.bossSet, load().results)}
       ${scaleHtml()}
       <div class="tcols"><div class="tcol">
@@ -745,7 +742,6 @@ function render() {
       <div class="tsum">Time <b>${fmtTime(G.time - T.t0)}</b> · damage taken <b>${Math.round(T.taken)}</b> · lowest life <b>${Math.round(T.low * 100)} %</b> · heals <b>${T.heals}</b> · foes <b>${(G.run?.kills || 0) - T.kills0}</b></div>`;
   const top = r && T.boss ? `<div class="tbar tgo"><button class="go" data-act="replay">↻ ${testLabel(T.boss)} again</button>${bossNextHtml(T.boss)}<button data-act="setup">All bosses</button></div>` : '';
   el.innerHTML = `${head}${top}
-    ${scarceHtml()}
     <div class="tbar"><span>Fight recorder for Claude: <b style="color:${recOn() ? '#7fe08a' : '#ff6a6a'}">${recOn() ? 'ON' : 'OFF, fights are not saved'}</b></span><button data-act="rec">${recOn() ? 'Turn off' : 'Turn on'}</button><small class="muted">Shift+F6</small></div>
     ${T.boss ? `<div class="tcol">${gearPanel(!r)}</div>` : `<div class="tcols"><div class="tcol">
     <h4>Multipliers: depth ${T.depth} ${r ? '(for the next try)' : ''}</h4>${knobRows(T.tier, T.depth, !r)}
@@ -765,7 +761,6 @@ function act(a, el) {
     case 'hero': s.hero = d.v; break;
     case 'tier': s.tier = +d.v; s.set = 'default'; break;
     case 'depth': if (ui.view !== 'setup') return; s.depth = +d.d; if (s.set === 'snap') s.set = 'default'; break;
-    case 'scarce': setScarce(!scarceSwitch()); badge(); break;
     case 'newseed': delete data.seeds[key(s.tier, s.depth)]; break;
     case 'mul': {
       const tt = ui.view === 'setup' ? s : T; if (!tt) return;
@@ -861,12 +856,11 @@ function saveResult(r) {
 }
 
 // ---------------------------------------------------------------- HUD badge
-const scarceHtml = () => `<div class="tbar"><span>Scarce mana (Hunter): <b style="color:${scarceSwitch() ? '#ffb04a' : '#a89c88'}">${scarceSwitch() ? 'ON' : 'off'}</b></span><button data-act="scarce">${scarceSwitch() ? 'Turn off' : 'Turn on'}</button><small class="muted">${SCARCE_TEXT}</small></div>`;
 function badge() {
   const b = $('trialBadge'); if (!b) return;
   if (!T) { b.classList.remove('show'); return; }
   const m = TM.m;
-  b.innerHTML = `<b>TRIAL</b> depth ${T.depth} · ${DIFFICULTIES[T.tier].name} · ${T.boss ? `<b>${testLabel(T.boss)}</b> · ${esc(T.setLabel)} · <span id="trialClock"></span> ${scarceMana() ? '· <b>scarce mana</b> ' : ''}· settings: F7 or Pause` : `${scarceMana() ? '<b>scarce mana</b> · ' : ''}foes ${mulTxt(m.nd)} dmg ${mulTxt(m.nh)} life · elites ${mulTxt(m.ed)} dmg ${mulTxt(m.eh)} life · <span id="trialClock"></span> · settings: F7 or Pause`}`;
+  b.innerHTML = `<b>TRIAL</b> depth ${T.depth} · ${DIFFICULTIES[T.tier].name} · ${T.boss ? `<b>${testLabel(T.boss)}</b> · ${esc(T.setLabel)} · <span id="trialClock"></span> · settings: F7 or Pause` : `foes ${mulTxt(m.nd)} dmg ${mulTxt(m.nh)} life · elites ${mulTxt(m.ed)} dmg ${mulTxt(m.eh)} life · <span id="trialClock"></span> · settings: F7 or Pause`}`;
   b.classList.add('show');
 }
 let clockT = 0;

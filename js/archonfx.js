@@ -11,6 +11,7 @@ export const PAL = {
   holy: pal(0xff8a1e, 0xffdc8c, 0xfffcf0, [0xffffff, 0xfff2c8, 0xffd27a]),
   choir: pal(0x5a14b0, 0xc25cff, 0xfaeaff, [0xffffff, 0xe2b0ff, 0xb04aff]),
   blood: pal(0x8a0410, 0xff3038, 0xffdccc, [0xffb090, 0xff4a3a, 0xc01020]),
+  fire: pal(0xe02a04, 0xff8c1a, 0xfff0b8, [0xfff0b8, 0xffb040, 0xff5a10]), // the pyro (pyro.js): real flames, no light of heaven
   pale: pal(0xff4a24, 0xffd49a, 0xfffaf0, [0xffffff, 0xffe6b0, 0xff8a5a]), // act 3: red would vanish on the red floor
 };
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -93,6 +94,7 @@ const FRAG = {
     gl_FragColor = vec4(ramp(a * 0.85) * a * uK, 1.0);
   }`,
 };
+export const FIRE_HEAD = HEAD.replace('uniform float uT, uK, uGrow, uWhite, uR;', ''), FIRE_COLUMN = FRAG.column; // pyro.js gives every jet its own values
 export function fireMat(kind, p = PAL.holy) {
   return new THREE.ShaderMaterial({
     uniforms: { uT: { value: 0 }, uK: { value: 0 }, uGrow: { value: 0 }, uWhite: { value: 0 }, uR: { value: 1 }, uDeep: { value: p.deep }, uMid: { value: p.mid }, uCore: { value: p.core } },

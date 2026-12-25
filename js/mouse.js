@@ -10,7 +10,7 @@ import { G } from './state.js';
 import { In, Mouse, CONTROLS, mouseMode } from './input.js';
 import { findPath, lineClear } from './dungeon.js';
 import { stageW, stageH } from './view.js';
-import { multishotCost } from './scarcemana.js';
+import { PLAYER } from './data.js';
 
 export const MOUSE = {
   aimHold: 0.35,   // s the hero keeps facing the cursor after the last skill press
@@ -193,7 +193,7 @@ export function updateMouse(dt) {
   }
   // hold the right button: Multishot again as soon as it is ready, like a held skill in Diablo (ADR 0109).
   // Only while it can be cast, so an empty mana pool doesn't complain every frame; the first press still does.
-  if (p.path === 'bow' && Mouse.held.has(2) && (p.multiCd || 0) <= 0 && p.mana >= multishotCost(p.stats)) In.pressed.bow = true;
+  if (p.path === 'bow' && Mouse.held.has(2) && (p.multiCd || 0) <= 0 && p.mana >= Math.round(PLAYER.multishot.cost * p.stats.costMul)) In.pressed.bow = true;
   // the mouse's share of the primary attack; keys and the pad keep theirs
   In.held.attack = In.keyAttack.held || atkHeld;
   In.pressed.attack = In.keyAttack.pressed || atkPressed;

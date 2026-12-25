@@ -354,6 +354,28 @@ body.opening #hud,body.opening #nums,body.opening #lootLabels,body.opening #toas
 #opening.low .oq span{background-image:linear-gradient(180deg,#fff6d8 12%,#f0cf84 45%,#b98a3a 54%,#f6dc9c 62%,#c79a4a 96%)}
 #opening.low .oq.shine span{background-image:linear-gradient(100deg,#fffcf400 0,#fffcf440 30%,#fffcf4 47%,#fffcf4 53%,#fffcf440 70%,#fffcf400 100%),linear-gradient(180deg,#fff6d8 12%,#f0cf84 45%,#b98a3a 54%,#f6dc9c 62%,#c79a4a 96%)}
 #opening .osk{right:3cqw;bottom:3cqw;font:700 calc(15px * var(--ui,1)) 'Alegreya Sans',sans-serif;color:#e8dcc0;text-shadow:0 1px 4px #000}
+/* the end credits (credits.js, ADR 0124): dark, a glow and embers from below, the title on the drop, one rolling element */
+#credits{position:fixed;inset:0;z-index:14;pointer-events:none;overflow:hidden;display:none;text-align:center;color:#eadfc6;font-family:'IM Fell English',Georgia,serif}
+#credits.show{display:block}
+body.credits #toasts{opacity:1!important}
+#credits>*{position:absolute;opacity:0}
+#credits .cd,#credits .cf{inset:0}
+#credits .cd{background:#000}#credits .cf{background:#fff4e0}
+#credits .cg{left:-10%;right:-10%;bottom:-18%;height:62%;background:radial-gradient(ellipse at 50% 100%,rgba(255,120,20,.62) 0,rgba(200,40,6,.34) 38%,rgba(120,10,4,0) 72%)}
+#credits .ce{inset:0;width:100%;height:100%}
+#credits .ct,#credits .cs{left:0;right:0;top:50%;transform:translateY(-50%)}
+#credits .ct b{display:block;font:800 9.4cqw/1.1 Cinzel,serif;letter-spacing:.08em;color:transparent;-webkit-background-clip:text;background-clip:text;background-image:linear-gradient(180deg,#fffbe8 14%,#f4cf7c 44%,#a8641e 54%,#ffe2a0 64%,#b0702a 94%);filter:drop-shadow(0 0 1.6cqw #ff6a10aa) drop-shadow(0 .3cqw .3cqw #000)}
+#credits .ct i,#credits .cs i{display:block;font-size:2.1cqw;letter-spacing:.12em;color:#d8c49a}
+#credits .croll{left:0;right:0;top:0;will-change:transform;font-size:2.5cqw;line-height:1.35;text-shadow:0 .15cqw .4cqw #000}
+#credits h4{font:700 1.35cqw/1 Cinzel,serif;letter-spacing:.24em;text-transform:uppercase;color:#c9973e;margin:4.4cqw 0 1cqw}
+#credits h4:first-child{margin-top:0}
+#credits p{margin:.2cqw 0}
+#credits .cr{display:grid;grid-template-columns:1fr 1fr;gap:2.4cqw;font-size:2.05cqw;line-height:1.55}
+#credits .cr b{text-align:right;font-weight:400}#credits .cr i{text-align:left;color:#b8a98a}
+#credits .fine{margin-top:4.6cqw;font-size:1.9cqw;font-style:italic;color:#cdbf9f}
+#credits .last{margin-top:7cqw;font-size:3.6cqw;line-height:1;color:#fff2cc}
+#credits .cs b{display:block;font:800 4.6cqw/1.2 Cinzel,serif;letter-spacing:.14em;color:#f6ead0}
+#credits .csk{right:3cqw;bottom:3cqw;font:700 calc(15px * var(--ui,1)) 'Alegreya Sans',sans-serif;color:#e8dcc0;text-shadow:0 1px 4px #000}
 #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:25;transition:opacity .55s}
 #fade.on{opacity:1}
 /* hero ring: four arcs around the hero (bag top, life right, XP bottom, mana left); follows the hero on screen */
@@ -448,6 +470,7 @@ body.opening #hud,body.opening #nums,body.opening #lootLabels,body.opening #toas
 <div id="lootLabels"></div>
 <div id="banner"><h2></h2><p></p></div>
 <div id="opening"><div class="od"></div><canvas class="ow"></canvas><div class="oq"></div><div class="of"></div><div class="osk"></div></div>
+<div id="credits"><div class="cd"></div><div class="cg"></div><canvas class="ce"></canvas><div class="ct"><b>SERAPHFALL</b><i>He was the most beautiful thing in heaven.</i></div><div class="croll"></div><div class="cs"><i>a game by</i><b>Tidesson Communications</b></div><div class="cf"></div><div class="csk"></div></div>
 
 <style>
 #inv{background:#05040ad8;z-index:22;padding:16px}

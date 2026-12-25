@@ -497,9 +497,9 @@ export function buildLevel(map) {
   buildCracks(map, group, mats, biome);
 
   // pillars
-  const decor = [];
+  const decor = [], pillars = [];
   const breakables = []; // crates / barrels the player can smash (breakables.js)
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (g[y * W + x] === T.PILLAR && !map.isTown) group.add(makePillar(biome, x, y));
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (g[y * W + x] === T.PILLAR && !map.isTown) { const p = makePillar(biome, x, y); group.add(p); pillars.push(p); }
 
   // biome decor
   let cloudMat = null;
@@ -600,13 +600,18 @@ export function buildLevel(map) {
     || map.doorTiles.some(([dx, dy]) => Math.abs(dx - x) < 2 && Math.abs(dy - y) < 2);
   buildDressing(map, biome, group, decor, breakables, walls, mats, broken, blocked);
 
-  return { group, mats, nReg, decor, doors, stairsPos, stairsDown, stairsUp, biome, cloudMat, breakables };
+  return { group, mats, nReg, decor, pillars, doors, stairsPos, stairsDown, stairsUp, biome, cloudMat, breakables };
 }
 
+const PILLAR_H = 2.8;
 function makePillar(biome, x, y) {
   if (biome.id === 'forest') return makeForestPillar(biome, x, y);
   const g = new THREE.Group();
   if (biome.id === 'heaven') {
+    // marble columns with a bowl on top (ADR 0124): whole, mended with gold, twisted, and now and then one that weeps
+    const h = (Math.imul(x + 31, 73856093) ^ Math.imul(y + 17, 19349663)) >>> 0, kind = ['fluted', 'mended', 'twisted', 'fluted', 'weeping', 'twisted', 'mended'][h % 7];
+    const m = getModel(`pillar_${kind}`, PILLAR_H);
+    if (m) { m.position.set(x, 0, y); m.rotation.y = ((h >> 5) % 4) * Math.PI / 2; m.userData.bowl = m.userData.top.y - 0.1; m.userData.kind = kind; return m; }
     g.add(part(GEO.cyl, texMat('heaven', 'pillar', { color: 0xfaf6ee, uv: 'mesh', repeat: [2, 2] }), 0.34, 2.2, 0.34, 0, 1.1, 0));
     const gold = texMat('heaven', 'cap', { color: 0xf0c850, emissive: 0x705010, ei: 0.3, scale: 1 });
     g.add(part(GEO.box, gold, 0.9, 0.2, 0.9, 0, 2.25, 0));

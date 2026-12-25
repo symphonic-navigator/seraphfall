@@ -7,7 +7,6 @@ import { In } from './input.js';
 import { glyph, show, RING } from './ui.js';
 import { sfx } from './audio.js';
 import { DEV } from './dev.js';
-import { multishotMana } from './scarcemana.js';
 import { LAVA } from './lava.js';
 import { STRIDE, SCALING,
   SHRINES, PATHS, HEROES, PLAYER, TRAP, LEVEL_CHOICES, LEVELUP, XP_TABLE, MAX_CHAR_LEVEL, THOROUGH, archonNormal, GEMS, GEM_TIERS, GEM_NUMERALS,
@@ -52,7 +51,7 @@ const CHAPTERS = [
     return `<p>The same buttons do different things on each path.</p>
       <table class="cx-t cx-ctl">${head}
       ${line('attack', 'Sword or axe: a 3-hit combo, hold to keep swinging', 'Shoot (hold to keep firing)', 'Wand bolts (hold)')}
-      ${line('bow', `Cleave: ${pct(cl.dmg)} damage in a wide arc, ${cl.cost} mana, ${sec(cl.cd)} cooldown`, `Multishot: ${ms.arrows} arrows at ${pct(ms.dmg)} damage${multishotMana() ? `, ${multishotMana()} mana` : ''}, ${sec(ms.cd)} cooldown`, `Arcane Nova: ${PLAYER.novaCost} mana, ${sec(PLAYER.novaCd)} cooldown`)}
+      ${line('bow', `Cleave: ${pct(cl.dmg)} damage in a wide arc, ${cl.cost} mana, ${sec(cl.cd)} cooldown`, `Multishot: ${ms.arrows} arrows at ${pct(ms.dmg)} damage${ms.cost ? `, ${ms.cost} mana` : ''}, ${sec(ms.cd)} cooldown`, `Arcane Nova: ${PLAYER.novaCost} mana, ${sec(PLAYER.novaCd)} cooldown`)}
       ${line('spell', `Hold: block. Tap (let go within ${sec(bl.tap)}): Shield Charge, ${ch.cost} mana, ${sec(ch.cd)} cooldown`, `Snare trap: ${TRAP.cost} mana, ${sec(TRAP.cd)} cooldown`, `Mythic Burst: ${PLAYER.spellCost} mana, fast recast`)}
       ${line('heal', `Heal, ${PLAYER.healCd.sword} s cooldown`, `Heal, ${PLAYER.healCd.bow} s cooldown`, `Heal, ${PLAYER.healCd.magic} s cooldown`)}
       </table>
@@ -93,7 +92,8 @@ const CHAPTERS = [
         <li>Momentum: for ${sec(cx.after.t)} after the rush you deal ${pct(cx.after.dmg)} more weapon damage and take ${pct(cx.after.guard)} less damage (an amber bar under the hero ring).</li>
         <li>No bow and no Mythic Burst.</li>`,
       bow: `<li>Main hand: ${kinds(SLOT_KINDS.main.bow)}. Off hand: ${kinds(SLOT_KINDS.off.bow)}, passive: +% bow damage and two sockets whose gems work like gems in the bow.</li>
-        <li>Multishot on ${g('bow')}: a fan of ${ms.arrows} arrows at ${pct(ms.dmg)} damage each${multishotMana() ? `, costs ${multishotMana()} mana` : ''}, ${sec(ms.cd)} cooldown. Each arrow rolls the Resonance procs.</li>
+        <li>Multishot on ${g('bow')}: a fan of ${ms.arrows} arrows at ${pct(ms.dmg)} damage each${ms.cost ? `, costs ${ms.cost} mana` : ''}, ${sec(ms.cd)} cooldown. Each arrow rolls the Resonance procs, but its hits bring no mana.</li>
+        <li>Mana on hit pays once per normal shot, however many foes the arrow goes through.</li>
         <li>Snare trap on ${g('spell')}: ${TRAP.cost} mana, ${sec(TRAP.cd)} cooldown. Arms after ${sec(TRAP.arm)}, holds a foe for ${sec(TRAP.hold)}. Named elites, Uber Elites and crowned guardians break free after ${sec(TRAP.eliteHold)}, but while the jaws hold them they are exposed: every hit deals ${Math.round(TRAP.eliteBonus * 100)} % more damage (green numbers, a pulsing halo in the jaws). Ordinary foes get no bonus; the Archon is immune. When it bites, it drags every ordinary small foe within ${TRAP.pull.radius} m into its jaws and holds them ${sec(TRAP.pull.time + TRAP.pull.hold)} in all: a knot for Multishot (elites, big foes and the Archon are not pulled). Emergency switch: set it while a foe within ${TRAP.snapReach} m winds up a red attack (or tells a pounce, rush or leap) and the trap is flung under that foe and bites at once, breaking the attack; a tough foe caught like this is held, and exposed, for ${sec(TRAP.breakHold)}. At most ${TRAP.max} traps at once: setting another removes the oldest. Unsprung traps vanish after ${TRAP.life} s.</li>
         <li>Dodge roll covers ${pct(h.dodge)} of the normal distance, but the base cooldown is ${pct(h.dodgeCd - 1)} longer. No Mythic Burst.</li>
         <li>Fury: roll out of a red warning before it strikes (you can start the roll at its edge, or a moment after stepping out of it), and you are furious for ${sec(fu.t)}: ${pct(fu.dmg)} more weapon damage (a red bar under the hero ring).</li>`,
