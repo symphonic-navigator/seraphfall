@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Regression: the music per area (ADR 0125). Every track's files exist, the town plays one song by day and one by night,
+// Regression: the music per area (ADR 0125, 0126). The title theme plays in the menus. Every track's files exist, the town plays one song by day and one by night,
 // a track with `files` moves on to the next song at its seam and comes round again, a track without them loops its own.
 //   node tools/regress/music.mjs   (serves the repo itself, with ranges, so that seeking works; needs playwright)
 import { createServer } from 'node:http';
@@ -38,14 +38,23 @@ const seamTo = async (name) => {
   await page.evaluate(() => window.__dbg.seam(1));
   return until((n) => { const s = window.__dbg.song(); return s.song === n && s.t > 4 && s.t < 60; }, name);
 };
+let s;
 try {
   await page.goto(url + '?nosave&dev=1');
   await page.waitForFunction(() => window.__G && window.__dbg, null, { timeout: 60000 });
+  await until(() => window.__G.mode === 'title');
+  await page.keyboard.press('ArrowDown'); await page.keyboard.press('ArrowUp');
+  check(await until(() => { const s = window.__dbg.song(); return s.track === 'title' && s.t > 1; }), 'the title screen plays its theme');
+  check(await seamTo('title'), 'the title theme loops');
+  await page.keyboard.press('Enter');
+  await until(() => window.__G.mode === 'class');
+  s = await song();
+  check(s.track === 'title' && s.t > 4, 'it plays on while the hero is chosen');
   for (let i = 0; i < 60 && !(await page.evaluate(() => window.__G.mode === 'play' && !!window.__G.player)); i++) {
     if (await page.evaluate(() => ['title', 'class'].includes(window.__G.mode))) await page.keyboard.press('Enter');
     await page.waitForTimeout(1000);
   }
-  let s = await song();
+  s = await song();
   check(s.track === 'forest' && s.song === 'forest', `depth 1 starts with the forest's first song (${s.track}/${s.song})`);
   check(await seamTo('forest2'), 'at the seam the playlist moves on to its second song');
   check(await seamTo('forest'), 'and comes round to the first again');
@@ -59,6 +68,15 @@ try {
   check(await seamTo('townnight'), 'a track without a playlist loops its own song');
   await page.evaluate(() => window.__dbg.weather(0.3));
   check(await until(() => window.__dbg.song().track === 'town'), 'after sunrise it changes back');
+  for (const [depth, id] of [[5, 'hell'], [7, 'heaven']]) {
+    await page.evaluate((d) => window.__dbg.goto(d), depth);
+    await until((n) => window.__dbg.song().track === n, id);
+    check(await seamTo(id + '2') && await seamTo(id), `depth ${depth} alternates its two songs (${id})`);
+  }
+  await page.keyboard.press('Escape');
+  await until(() => window.__G.mode === 'pause');
+  await page.evaluate(() => [...document.querySelectorAll('#pause .opt')].find((o) => /quit to title/i.test(o.textContent)).click());
+  check(await until(() => window.__G.mode === 'title' && window.__dbg.song().track === 'title'), 'back on the title screen the theme returns');
   check(!missing.length, `every music file exists ${missing.join(' ')}`);
   check(!errors.length, `no page errors ${errors.join(' | ')}`);
 } finally { await browser.close(); server.close(); }
