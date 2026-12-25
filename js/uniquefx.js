@@ -6,6 +6,7 @@ import { G } from './state.js';
 import { GEO, part, toon, toonC, basicC } from './gfx.js';
 import { makeHero } from './models.js';
 import { loadModel, getModel } from './assets.js';
+import { makeFire } from './fire.js';
 
 const flat = (color, opacity, additive = false) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending });
 export function dispose(o) {
@@ -56,7 +57,6 @@ export function lineMesh(len, width, color, opacity = 0.5) {
 }
 
 // ---------------------------------------------------------------- props
-const glow = (r, color, o = 0.5) => { const m = new THREE.Mesh(GEO.sphere, basicC(color, o, true)); m.scale.setScalar(r); return m; };
 const ball = (r, color, em = 0.9) => { const m = new THREE.Mesh(GEO.sphere, toonC(color, color, em)); m.scale.setScalar(r); return m; };
 
 const OVAL = [0.52, 0.7], SAP_BEAT = 2.4; // half width and half height; seconds from dark to dark
@@ -102,11 +102,34 @@ function hexOval(burst) {
   return (hexCache[burst] = g);
 }
 const DEBTOR_SIZE = 1.75; // metres, with the slab he kneels on
+// The generated models each boss brings along (ADR 0127): fetched with its rig, when it is about to appear.
+const BOSS_PROPS = {
+  sexton: ['prop_lantern', 'boss_grave', 'boss_mound'], rootwife: ['boss_pod'], moth: ['boss_candles'], bell: ['boss_quench'], abbot: ['boss_candles'],
+  tithe: ['unique_debtor'], warden: ['boss_angel_lantern'], nurse: ['boss_cradle'],
+};
+export const fetchBossProps = (id) => (BOSS_PROPS[id] || []).forEach((n) => loadModel(n));
+// `plain` (simple shapes) stands in g until the model `name` is here; `fit` turns, squeezes or lifts the model
+function dressed(g, plain, name, size, fit) {
+  g.add(plain);
+  const dress = () => { const m = getModel(name, size); if (!m) return false; fit?.(m); plain.removeFromParent(); g.add(m); return true; };
+  if (!dress()) loadModel(name).then(dress);
+  return g;
+}
+const group = (...parts) => { const g = new THREE.Group(); g.add(...parts); return g; };
+// a soft, round shine around something that glows
+function shine(size, color, opacity) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot(), color, transparent: true, opacity, depthWrite: false, blending: THREE.AdditiveBlending }));
+  s.scale.setScalar(size); return s;
+}
+// wick ends of boss_candles, in parts of its height
+const WICKS = [[0, 1, 0], [-0.008, 0.937, -0.091], [-0.024, 0.934, 0.082], [0.076, 0.896, 0.078], [0.095, 0.896, -0.019]], STAND = 1.75;
 export const PROPS = {
   lantern(color = 0xffb040) {
-    const g = new THREE.Group(), iron = toonC(0x2a2422);
-    g.add(ball(0.17, color), glow(0.42, color, 0.35), part(GEO.cyl, iron, 0.2, 0.05, 0.2, 0, -0.24, 0), part(GEO.cone, iron, 0.22, 0.16, 0.22, 0, 0.28, 0));
-    for (let i = 0; i < 4; i++) g.add(part(GEO.cyl, iron, 0.02, 0.46, 0.02, Math.cos(i * 1.57) * 0.18, 0, Math.sin(i * 1.57) * 0.18, false));
+    const g = new THREE.Group(), angel = color !== 0xffb040, iron = toonC(0x2a2422);
+    const plain = group(ball(0.17, color), part(GEO.cyl, iron, 0.2, 0.05, 0.2, 0, -0.24, 0), part(GEO.cone, iron, 0.22, 0.16, 0.22, 0, 0.28, 0));
+    for (let i = 0; i < 4; i++) plain.add(part(GEO.cyl, iron, 0.02, 0.46, 0.02, Math.cos(i * 1.57) * 0.18, 0, Math.sin(i * 1.57) * 0.18, false));
+    dressed(g, plain, angel ? 'boss_angel_lantern' : 'prop_lantern', angel ? 0.95 : 0.85, (m) => { m.position.y = -0.5; });
+    g.add(shine(angel ? 2.1 : 1.8, color, 0.5));
     g.position.y = 1.15; return g;
   },
   // A Sap-heart (Chris, 2026-12-22): an oval of hexagon plates over a molten core. The seams between them glow: slowly up
@@ -128,7 +151,7 @@ export const PROPS = {
     };
     g.userData.beat(0, 0); return g;
   },
-  wick() { const g = new THREE.Group(); const f = new THREE.Mesh(GEO.cone, basicC(0xffc23a, 0.95, true)); f.scale.set(0.2, 0.75, 0.2); f.position.y = 0.3; g.add(f, glow(0.6, 0xff8a1a, 0.35)); g.userData.pulse = f; return g; },
+  wick() { const g = new THREE.Group(), f = makeFire(0.24, 0.85, 'gold'); f.position.y = 0.35; g.add(f, shine(2.2, 0xff8a1a, 0.4)); g.userData.pulse = f; return g; },
   // the Tithe-Taker's debtor: an old man on his knees in chains; the plain shapes stand in until his model is here.
   // `owe(on)`: golden light around him while a gem can be won back
   debtor() {
@@ -136,43 +159,46 @@ export const PROPS = {
     man.add(part(GEO.cone, rag, 0.42, 0.8, 0.42, 0, 0.4, 0), part(GEO.sphereLo, skin, 0.2, 0.24, 0.2, 0, 0.98, 0.14));
     for (let i = 0; i < 7; i++) man.add(part(GEO.torus, iron, 0.1, 0.1, 0.1, Math.cos(i) * 0.46, 0.25 + i * 0.09, Math.sin(i) * 0.46, false));
     const light = discMesh(0xffd24a, 1.05, 0.28, true, 0xffd24a), halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: softDot(), color: 0xffc040, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending })); halo.scale.setScalar(3.4); halo.position.y = 0.8; light.add(halo);
-    g.add(man, light);
-    const dress = () => { const m = getModel('unique_debtor', DEBTOR_SIZE); if (!m) return false; g.remove(man); g.add(m); return true; };
-    if (!dress()) loadModel('unique_debtor').then(dress);
+    g.add(light); dressed(g, man, 'unique_debtor', DEBTOR_SIZE);
     g.userData.owe = (on) => { light.visible = on; }; g.userData.owe(false); return g;
   },
+  // the Lullaby Nurse's cradle: porcelain and gold, a faceless cherub asleep in it. Its head end points away from the
+  // camera so that the sleeper is seen; uniques.js rocks it about its long axis (`rock`)
   cradle() {
     const g = new THREE.Group(), por = toonC(0xeee8f4), gold = toonC(0xd8a840, 0x6a4a10, 0.4);
-    const b = part(GEO.sphereLo, por, 0.62, 0.36, 0.9, 0, 0.42, 0); g.add(b);
-    g.add(part(GEO.torus, gold, 0.62, 0.9, 0.3, 0, 0.5, 0, false));
-    g.add(part(GEO.sphereLo, toonC(0xffe0f4, 0xff9ad8, 0.6), 0.24, 0.2, 0.36, 0, 0.66, 0, false), glow(0.8, 0xffa8e0, 0.2));
-    g.userData.rock = true; return g;
+    dressed(g, group(part(GEO.sphereLo, por, 0.62, 0.36, 0.9, 0, 0.42, 0), part(GEO.torus, gold, 0.62, 0.9, 0.3, 0, 0.5, 0, false)), 'boss_cradle', 1.75, (m) => { m.rotation.y = Math.PI; });
+    const pool = discMesh(0xffa8e0, 1.05, 0.2, true, 0xffa8e0), s = shine(2.6, 0xff9ad8, 0.42); s.position.y = 0.85;
+    g.add(pool, s); g.userData.rock = true; return g;
   },
+  // a church candle stand with five candles; `flame` is shown while they burn
   candle(lit) {
     const g = new THREE.Group(), iron = toonC(0x3a3230), wax = toonC(0xf0e6cc);
-    g.add(part(GEO.cyl, iron, 0.06, 1.1, 0.06, 0, 0.55, 0), part(GEO.cyl, iron, 0.36, 0.05, 0.36, 0, 1.1, 0), part(GEO.cone, iron, 0.3, 0.2, 0.3, 0, 0.1, 0));
-    for (const [x, z, h] of [[0, 0, 0.42], [0.2, 0.08, 0.3], [-0.18, 0.1, 0.34], [0.05, -0.2, 0.26]]) g.add(part(GEO.cyl, wax, 0.06, h, 0.06, x, 1.12 + h / 2, z, false));
+    const plain = group(part(GEO.cyl, iron, 0.06, 1.4, 0.06, 0, 0.7, 0), part(GEO.cyl, iron, 0.32, 0.05, 0.32, 0, 1.4, 0), part(GEO.cone, iron, 0.3, 0.2, 0.3, 0, 0.1, 0));
     const f = new THREE.Group();
-    for (const [x, z, h] of [[0, 0, 0.42], [0.2, 0.08, 0.3], [-0.18, 0.1, 0.34], [0.05, -0.2, 0.26]]) { const m = new THREE.Mesh(GEO.cone, basicC(0xffd060, 0.95, true)); m.scale.set(0.05, 0.2, 0.05); m.position.set(x, 1.24 + h, z); f.add(m); }
-    const gl = glow(0.5, 0xffb040, 0.35); gl.position.y = 1.5; f.add(gl);
+    for (const [x, y, z] of WICKS) {
+      plain.add(part(GEO.cyl, wax, 0.05, y * STAND - 1.4, 0.05, x * STAND, (y * STAND + 1.4) / 2, z * STAND, false));
+      const m = makeFire(0.05, 0.17, 'gold'); m.position.set(x * STAND, y * STAND + 0.07, z * STAND); f.add(m);
+    }
+    dressed(g, plain, 'boss_candles', STAND);
+    const s = shine(1.7, 0xffb040, 0.45); s.position.y = STAND; f.add(s);
     const pool = discMesh(0xffb040, 4, 0.1, true, 0xffb040); pool.position.y = 0.04; f.add(pool);
     f.visible = lit; g.add(f); g.userData.flame = f; return g;
   },
   quench() {
-    const g = new THREE.Group(), stone = toonC(0x4a4446);
-    g.add(part(GEO.cyl, stone, 1.5, 0.35, 1.5, 0, 0.17, 0)); const w = new THREE.Mesh(GEO.circle, basicC(0x3a8ab0, 0.9)); w.scale.set(1.3, 1, 1.3); w.position.y = 0.37; g.add(w); return g;
+    const water = new THREE.Mesh(GEO.circle, basicC(0x3a8ab0, 0.9)); water.scale.set(1.3, 1, 1.3); water.position.y = 0.37;
+    return dressed(new THREE.Group(), group(part(GEO.cyl, toonC(0x4a4446), 1.5, 0.35, 1.5, 0, 0.17, 0), water), 'boss_quench', 3, (m) => { m.scale.y *= 0.45; }); // he wades in: a low rim
   },
   shaft() {
     const g = new THREE.Group();
     const c = own(new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.5, 9, 24, 1, true), flat(0xfff0b8, 0.22, true))); c.position.y = 4.5; g.add(c, discMesh(0xfff0b8, 1.5, 0.45, true, 0xffffff)); return g;
   },
   grave() {
-    const g = new THREE.Group(), earth = toonC(0x4a3a2a), wood = toonC(0x6a5238);
-    g.add(part(GEO.sphereLo, earth, 0.55, 0.22, 0.95, 0, 0.04, 0), part(GEO.box, wood, 0.09, 0.9, 0.07, 0, 0.5, -0.85), part(GEO.box, wood, 0.5, 0.09, 0.07, 0, 0.7, -0.85)); return g;
+    const earth = toonC(0x4a3a2a), wood = toonC(0x6a5238);
+    return dressed(new THREE.Group(), group(part(GEO.sphereLo, earth, 0.55, 0.22, 0.95, 0, 0.04, 0), part(GEO.box, wood, 0.09, 0.9, 0.07, 0, 0.5, -0.85), part(GEO.box, wood, 0.5, 0.09, 0.07, 0, 0.7, -0.85)),
+      'boss_grave', 2.1, (m) => { m.rotation.y = -Math.PI / 2; });
   },
-  egg(color = 0xa8ff5a) { const g = new THREE.Group(); const b = ball(0.3, color, 0.4); b.position.y = 0.3; g.add(b, glow(0.5, color, 0.25)); g.userData.pulse = b; return g; },
-  mound() { const g = new THREE.Group(); g.add(part(GEO.sphereLo, toonC(0x4a3a2a), 0.8, 0.4, 0.8, 0, 0.05, 0)); return g; },
-  hammer() { const g = new THREE.Group(), iron = toonC(0x3a3436, 0xff4a10, 0.25); g.add(part(GEO.box, iron, 0.8, 0.5, 0.5, 0, 0.3, 0), part(GEO.cyl, toonC(0x5a4030), 0.06, 1.2, 0.06, 0, 0.9, 0)); return g; },
+  egg(color = 0xa8ff5a) { const b = ball(0.3, color, 0.4), g = new THREE.Group(), s = shine(1.7, color, 0.45); b.position.y = 0.3; s.position.y = 0.45; dressed(g, b, 'boss_pod', 0.95); g.add(s); return g; },
+  mound() { return dressed(new THREE.Group(), part(GEO.sphereLo, toonC(0x4a3a2a), 0.8, 0.4, 0.8, 0, 0.05, 0), 'boss_mound', 1.8); },
 };
 
 // the hero as light: the Recording Angel's echo

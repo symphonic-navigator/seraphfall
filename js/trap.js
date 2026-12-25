@@ -11,6 +11,7 @@ import { G } from './state.js';
 import { TRAP } from './data.js';
 import { GEO, part, toonC, basicC, spawnParticles, flashRing } from './gfx.js';
 import { sfx } from './audio.js';
+import { getModel } from './assets.js';
 import { moveCircle, gateBetween } from './dungeon.js';
 import { dmgNum } from './ui.js';
 import { shake } from './juice.js';
@@ -22,12 +23,51 @@ const airborne = (e) => e.glide?.phase === 'dash' || e.gap?.phase === 'air';
 const threatening = (e) => e.state === 'windup' || e.gap?.phase === 'tell' || e.gap?.phase === 'run';
 const pullable = (e) => !e.dead && !e.isBoss && !e.prop && !tough(e) && !airborne(e) && (e.r || 0.5) <= TRAP.pull.maxR;
 
+// The generated bear trap (prop_trap, ADR 0127) is one mesh: cut once into its bed and its two jaws, so that they can
+// snap. In the model's frame (largest side 1) the jaws swing about z; a face belongs to a jaw when it lies on the outer
+// ring or its teeth. Turned here so that the hinge is x, as the jaw groups below expect.
+const TRAP_SIZE = 1.25, HINGE = 0.05;
+let cut = null;
+function trapParts() {
+  if (cut) return cut;
+  const m = getModel('prop_trap', 1); if (!m) return null;
+  m.updateMatrixWorld(true);
+  const parts = [[], [], []], v = [0, 1, 2].map(() => new THREE.Vector3()), turn = new THREE.Matrix4().makeRotationY(Math.PI / 2);
+  m.traverse((o) => {
+    if (!o.isMesh) return;
+    const g = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone()).applyMatrix4(o.matrixWorld), P = g.attributes.position, idx = [[], [], []];
+    for (let i = 0; i < P.count; i += 3) {
+      v.forEach((p, k) => p.fromBufferAttribute(P, i + k));
+      const x = (v[0].x + v[1].x + v[2].x) / 3, z = (v[0].z + v[1].z + v[2].z) / 3;
+      const jaw = Math.hypot(x, z) > 0.215 && Math.abs(x) > 0.055 && Math.abs(z) < 0.31;
+      idx[jaw ? (x > 0 ? 1 : 2) : 0].push(i, i + 1, i + 2);
+    }
+    g.applyMatrix4(turn); // the model's +x is now -z
+    idx.forEach((ix, k) => {
+      const pg = g.clone(); pg.setIndex(ix); if (k) pg.translate(0, -HINGE, 0);
+      const mesh = new THREE.Mesh(pg, o.material); mesh.castShadow = !o.userData.hull; parts[k].push(mesh);
+    });
+  });
+  return (cut = parts);
+}
 function makeTrapMesh() {
-  const g = new THREE.Group();
+  const g = new THREE.Group(), jaws = [], parts = trapParts();
+  if (parts) {
+    const body = new THREE.Group(); body.scale.setScalar(TRAP_SIZE); g.add(body);
+    parts.forEach((list, k) => {
+      const p = new THREE.Group(); for (const m of list) p.add(m.clone());
+      if (k) { p.position.y = HINGE; jaws.push(p); }
+      body.add(p);
+    });
+  } else plainTrap(g, jaws);
+  const glow = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.62, 24), basicC(0x7dff9a, 0.0, true));
+  glow.rotation.x = -Math.PI / 2; glow.position.y = 0.03; g.add(glow);
+  return { g, jaws, glow };
+}
+// plain shapes until the model is here
+function plainTrap(g, jaws) {
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.045, 6, 20), toonC(0x6a6a72, 0x202028, 0.3));
   ring.rotation.x = Math.PI / 2; ring.position.y = 0.05; g.add(ring);
-  // iron teeth on two jaws, open and lying flat
-  const jaws = [];
   for (const side of [-1, 1]) {
     const jaw = new THREE.Group(); jaw.position.set(0, 0.05, side * 0.05); g.add(jaw);
     for (let i = 0; i < 5; i++) {
@@ -36,10 +76,6 @@ function makeTrapMesh() {
     }
     jaws.push(jaw);
   }
-  g.add(part(GEO.cyl, toonC(0x8a6a40), 0.08, 0.04, 0.08, 0, 0.04, 0, false)); // trigger plate
-  const glow = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.62, 24), basicC(0x7dff9a, 0.0, true));
-  glow.rotation.x = -Math.PI / 2; glow.position.y = 0.03; g.add(glow);
-  return { g, jaws, glow };
 }
 
 export function placeTrap() {

@@ -18,6 +18,9 @@ export const MODEL_NAMES = [
   ...['forest', 'cellar', 'hell', 'heaven'].flatMap((b) => [`shrine_${b}_boost`, `shrine_${b}_heal`]),
   // the marble columns of heaven (dungeon.js makePillar, ADR 0124)
   'pillar_fluted', 'pillar_mended', 'pillar_twisted', 'pillar_weeping',
+  // what still was a plain shape (ADR 0127); what a single Unique boss brings is fetched with it (BOSS_PROPS, uniquefx.js)
+  'pillar_cellar', 'pillar_hell', 'prop_gate', 'prop_mushrooms', 'prop_crown', 'prop_trap', 'prop_hand',
+  'town_fountain', 'town_altar', 'town_campfire', 'town_tree', 'town_lamp',
   // waypoint pillars per biome (waypoints.js, ADR 0103)
   ...['forest', 'cellar', 'hell', 'heaven'].map((b) => `waypoint_${b}`),
   'armor', 'ring', 'amulet', 'gem', 'key', 'potion_hp', 'potion_mana',
@@ -128,6 +131,28 @@ function hullGeometry(geo, push) {
   return g;
 }
 
+// Models with something burning or glowing in their painted texture: the pixels `lit` picks (r, g, b 0..255) shine by
+// themselves, so lava cracks, lantern glass and mushroom caps stay bright in the dark. `k` = strength.
+const hot = (r, g, b) => (r > 150 && r > b * 1.7 && r - b > 70 ? Math.min(1, (r - 130) / 90) : 0);
+const GLOWS = {
+  prop_crown: { k: 0.4, lit: () => 1 }, boss_cradle: { k: 0.22, lit: () => 1 },
+  pillar_hell: { k: 1.1, lit: hot }, prop_lantern: { k: 0.9, lit: hot }, town_lamp: { k: 0.9, lit: hot }, town_campfire: { k: 0.9, lit: hot },
+  prop_gate: { k: 0.7, lit: hot },
+  boss_angel_lantern: { k: 0.8, lit: (r, g, b) => (Math.min(r, g, b) > 165 ? Math.min(1, (Math.min(r, g, b) - 150) / 60) : 0) },
+  boss_pod: { k: 1.2, lit: (r, g, b) => (g > 150 && g > b * 1.6 && g > r * 1.1 ? Math.min(1, (g - 130) / 80) : 0) },
+  prop_mushrooms: { k: 0.45, lit: (r, g, b) => (g > 105 && b > r * 1.25 && g > r * 1.35 ? Math.min(1, (g - 80) / 90) : 0) },
+};
+function glowMap(map, lit) {
+  const im = map.image, c = document.createElement('canvas'); c.width = Math.min(512, im.width); c.height = Math.min(512, im.height);
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(im, 0, 0, c.width, c.height);
+  const d = x.getImageData(0, 0, c.width, c.height), p = d.data;
+  for (let i = 0; i < p.length; i += 4) { const w = lit(p[i], p[i + 1], p[i + 2]); p[i] *= w; p[i + 1] *= w; p[i + 2] *= w; }
+  x.putImageData(d, 0, 0);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = map.flipY; t.wrapS = map.wrapS; t.wrapT = map.wrapT;
+  return t;
+}
+const glowing = (name, map) => (GLOWS[name] && map.image ? { emissive: 0xffffff, emissiveMap: glowMap(map, GLOWS[name].lit), emissiveIntensity: GLOWS[name].k } : {});
+
 // Normalise a loaded scene: toon materials, outlines, centred on x/z, standing on y=0,
 // largest dimension 1. Also records the centre of its top slice (where flames go).
 // Gear models (gear_*) keep their authored frame and size: the grip sits on the origin.
@@ -160,18 +185,20 @@ function prep(name, scene) {
   for (const o of meshes) {
     const src = o.material;
     if (src.name === 'chest_wood' || src.name === 'chest_metal') o.material = chestMaterial(name, src.name, o);
-    else o.material = src.map ? toon(0xffffff, name === 'unique_debtor' ? { map: src.map, emissive: 0xffffff, emissiveMap: src.map, emissiveIntensity: 0.3 } : { map: src.map }) : toon(src.name === 'chest_inner' ? 0x2a170c : (src.color?.getHex() ?? 0xffffff));
+    else o.material = src.map ? toon(0xffffff, name === 'unique_debtor' ? { map: src.map, emissive: 0xffffff, emissiveMap: src.map, emissiveIntensity: 0.3 } : { map: src.map, ...glowing(name, src.map) }) : toon(src.name === 'chest_inner' ? 0x2a170c : (src.color?.getHex() ?? 0xffffff));
     o.castShadow = true;
     if (name.startsWith('chest_')) o.receiveShadow = true; // the lid shades the cavity
     // ~1.2% of the model's size (less where rags and chains would drown in it), expressed in this mesh's local units
     const s = new THREE.Vector3(); o.matrixWorld.decompose(new THREE.Vector3(), new THREE.Quaternion(), s);
-    const hull = new THREE.Mesh(hullGeometry(o.geometry, (name.startsWith('gear_') ? 0.007 : name.startsWith('waypoint_') || name.startsWith('pillar_') ? 0.005 : name === 'unique_debtor' ? 0.005 : 0.012) / s.x), outlineMat);
+    const hull = new THREE.Mesh(hullGeometry(o.geometry, (name.startsWith('gear_') ? 0.007 : FINE.has(name) ? 0.006 : name.startsWith('waypoint_') || name.startsWith('pillar_') ? 0.005 : name === 'unique_debtor' ? 0.005 : 0.012) / s.x), outlineMat);
     hull.castShadow = false; hull.userData.hull = true;
     o.add(hull);
   }
   templates.set(name, { root, top, size: hb.getSize(new THREE.Vector3()) });
 }
 
+// thin bars, teeth and twigs would drown in the full outline
+const FINE = new Set(['prop_gate', 'prop_trap', 'prop_lantern', 'town_lamp', 'boss_angel_lantern', 'boss_candles', 'boss_grave', 'prop_hand', 'town_altar', 'town_fountain', 'boss_quench', 'boss_cradle']);
 // One model, fetched once. The game loads MODEL_NAMES ahead; what only one boss needs (unique_debtor) is asked for
 // when that boss is about to appear.
 const fetched = new Map();
