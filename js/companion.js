@@ -128,6 +128,14 @@ function makePet(path) {
   return P;
 }
 
+// one of them outside the game: the parade of the end credits (parade.js)
+export function petFigure(path) {
+  const t = templates.get(path); if (!t) return null;
+  const group = new THREE.Group(), inst = SkeletonUtils.clone(t.scene); inst.scale.setScalar(t.k); group.add(inst);
+  const mixer = new THREE.AnimationMixer(inst), actions = {};
+  for (const [n, clip] of Object.entries(t.clips)) { const a = mixer.clipAction(clip); if (!LOOPS.has(n)) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } actions[n] = a; }
+  return { group, mixer, actions };
+}
 function play(P, name, fade = 0.25, timeScale = 1) {
   const a = P.actions[name];
   if (!a) return null;

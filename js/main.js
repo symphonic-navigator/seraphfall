@@ -80,6 +80,7 @@ import { startOpening, updateOpening, openingView, dropOpening } from './opening
 import { clearArchonFx } from './archonfx.js';
 import { clearPyro } from './pyro.js';
 import { startCredits, updateCredits, dropCredits } from './credits.js';
+import { paradeView } from './parade.js';
 import { sceneView, dropScene, DEATH } from './archonscenes.js';
 import { placeWaypoints, buildWaypoints, updateWaypoints, hideWaypoints } from './waypoints.js';
 
@@ -982,7 +983,8 @@ function drawFrame(dt, rawDt) {
   mark('gpu timers');
   gpuBegin(); // GPU time of the sky and the scene, for the adaptive resolution (resscale.js)
   mark('sky'); updateBackdrop(renderer, camera, camTarget, dt);
-  mark('draw'); renderFrame(renderer, scene, camera); // backdrop over the window, the level in the 16:9 stage (backdrop.js, ADR 0080)
+  const parade = paradeView(); // the credits' cast instead of the level (parade.js, ADR 0128)
+  mark('draw'); renderFrame(renderer, parade?.scene || scene, parade?.camera || camera); // backdrop over the window, the level in the 16:9 stage (backdrop.js, ADR 0080)
   mark('gpu timers'); gpuEnd(); // may wait for the graphics process
   mark('stats'); updateResScale(rawDt);
   updatePerf(rawDt);

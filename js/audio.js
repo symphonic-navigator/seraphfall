@@ -144,7 +144,8 @@ export function setMuted(on) {
 }
 export function toggleMute() { return setMuted(!AudioState.muted); }
 
-// silence the music for a moment (the Archon's tell before its worst attacks)
+// silence the music for a moment. Only for something that happens once in a fight: before every Hymn and Approach it cut the
+// song to pieces (Chris, ADR 0128)
 let duckT = 0, duckK = 1;
 export function duckMusic(sec) { duckT = Math.max(duckT, sec); }
 let lastAudioT = 0;
@@ -277,11 +278,11 @@ function loadSamples() {
   }
 }
 const VOICE_LINES = new Set(['thanks', 'lastWords', 'lastWordsJudgement', 'archonDark', 'archonCollapse', 'archonFlame1', 'archonFlame2', 'archonFlame3', 'archonMend', 'pyroBig']); // spoken lines and scenes keep their pitch
-function playSample(name) {
+function playSample(name, k = 1) {
   const b = buffers[name]; if (!b) return false;
   const src = ctx.createBufferSource(); src.buffer = b;
   src.playbackRate.value = VOICE_LINES.has(name) ? 1 : 0.93 + Math.random() * 0.14;
-  const g = ctx.createGain(); g.gain.value = SAMPLE_GAIN[name] ?? 0.75;
+  const g = ctx.createGain(); g.gain.value = (SAMPLE_GAIN[name] ?? 0.75) * k;
   src.connect(g); g.connect(sfxBus); src.start();
   if (VOICE_LINES.has(name)) voiceEnd = Math.max(voiceEnd, ctx.currentTime + b.duration);
   return true;
@@ -362,12 +363,12 @@ export function stopTalk() {
 }
 
 const last = {};
-export function sfx(name) {
+export function sfx(name, k = 1) { // k: quieter or louder than usual (samples only)
   if (!ctx || ctx.state !== 'running') return;
   const now = performance.now();
   if (last[name] && now - last[name] < 35) return; // de-spam
   last[name] = now;
-  if (playSample(name)) return;
+  if (playSample(name, k)) return;
   switch (name) {
     // upgrade gain floater bursting (gains.js): a bright little pop with a glassy tail
     case 'gainPop': tone('sine', 1500, 2900, 0.07, 0.09); tone('triangle', 2400, 3600, 0.12, 0.04, 0.02); hiss(7000, 2.5, 0.06, 0.08); break;

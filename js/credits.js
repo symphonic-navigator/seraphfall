@@ -1,6 +1,6 @@
 // The end credits (docs/adr/0124-archon-finale.md): the Archon is gold dust, the picture goes dark, and Seraphfall's song plays
 // once more, this time to its very last note. In the silence before the drop nothing is on the screen; on the drop the
-// title stands there; the credits roll while the song burns down; the studio's name waits for its final blow.
+// title stands there out of a white flash, as in the fight; the credits roll beside a parade of the cast (parade.js); the studio's name waits for its final blow.
 // Everything follows the song's own clock (songAt), so a slow frame never pulls picture and music apart. One press ends
 // it. The roll is one element moved as a whole on its own layer; no letter is turned or scaled (fd leak, ADR 0119).
 import { G } from './state.js';
@@ -10,6 +10,7 @@ import { songAt, songPart, setTrack } from './audio.js';
 import { SONG } from './seraphfall.js';
 import { setNum as set } from './quote.js';
 import { glyph } from './ui.js';
+import { openParade, warmParade, runParade, closeParade, paradeState } from './parade.js';
 
 const LEAD = 2.4;                               // the picture goes dark before the song begins
 const at = (songSecond) => LEAD + songSecond - SONG.breath; // a second of the song on the scene's clock
@@ -18,6 +19,7 @@ export const CREDITS = {
   drop: at(SONG.drop), titleOut: at(56.68),     // four bars for the title
   roll: [at(57.5), at(81.5)],                   // from the first name to the last line's place in the middle
   studio: at(83.25), studioOut: at(88.2),       // the song's last blow, and its echo
+  bars: 4 * 60 / SONG.bpm * 2,                  // each group of the parade stands for two bars, from the title's end to the last blow
   end: at(90.1), skipAfter: 1.5,
 };
 const OFF = typeof location !== 'undefined' && new URLSearchParams(location.search || '').get('opening') === 'off'; // tests
@@ -58,7 +60,8 @@ export function startCredits(done) {
   document.body.classList.add('opening', 'credits');
   el.querySelector('.croll').innerHTML = lines(); el.querySelector('.csk').innerHTML = `${glyph('confirm')} Skip`;
   const q = (c) => el.querySelector(c);
-  S = { done, el, t: 0, t0: performance.now(), run: G.run, dark: q('.cd'), glow: q('.cg'), cv: q('.ce'), title: q('.ct'), roll: q('.croll'), studio: q('.cs'), flash: q('.cf'), skip: q('.csk'), embers: [] };
+  S = { done, el, t: 0, t0: performance.now(), run: G.run, dark: q('.cd'), glow: q('.cg'), cv: q('.ce'), title: q('.ct'), roll: q('.croll'), studio: q('.cs'), cast: q('.cp'), names: '', flash: q('.cf'), skip: q('.csk'), embers: [] };
+  openParade();
   el.classList.add('show'); draw();
   return true;
 }
@@ -66,7 +69,8 @@ export function startCredits(done) {
 export function dropCredits() {
   if (!S) return;
   const s = S; S = null;
-  for (const e of [s.dark, s.glow, s.cv, s.title, s.roll, s.studio, s.flash, s.skip]) set(e, 'opacity', 0);
+  for (const e of [s.dark, s.glow, s.cv, s.title, s.roll, s.studio, s.flash, s.skip, s.cast]) set(e, 'opacity', 0);
+  closeParade();
   s.el.classList.remove('show'); s.roll.innerHTML = '';
   document.body.classList.remove('opening', 'credits');
   setTrack(null); // skipped, the song fades out; the win screen brings its own
@@ -87,8 +91,13 @@ export function updateCredits(rawDt) {
 function draw(dt = 0) {
   const C = CREDITS, t = S.t, l = t - C.drop, beat = l * SONG.bpm / 60, on = l >= 0 && t < C.studio;
   const pulse = on ? Math.exp(-3 * (beat % 1)) * (Math.floor(beat) % 4 ? 0.55 : 1) : 0, burn = on ? sm(l / 0.1) * (1 - 0.75 * sm((t - at(76.75)) / 5)) : Math.exp(-Math.max(0, t - C.studio) * 1.1) * (t >= C.studio ? 1 : 0);
-  set(S.dark, 'opacity', sm(t / C.dark));
-  set(S.flash, 'opacity', l < 0 ? 0 : 0.9 * (1 - sm(l / 0.5)));
+  // the parade: built and drawn unseen while it is black, then a new group every two bars
+  const p0 = C.drop + 2 * C.bars; let cast = { show: 0 };
+  if (t >= C.dark && t < p0 - 0.1) warmParade(); else cast = runParade(t < C.dark ? -1 : t - p0, C.bars, dt, pulse);
+  if (cast.label && S.names !== cast.label.join()) { S.names = cast.label.join(); S.cast.innerHTML = cast.label.map((n) => `<span>${esc(n)}</span>`).join(''); }
+  set(S.cast, 'opacity', cast.show);
+  set(S.dark, 'opacity', sm(t / C.dark) * (1 - cast.show)); // the group stands behind it, on the game's own canvas
+  set(S.flash, 'opacity', l < 0 ? 0 : 0.97 * (1 - sm((l - 0.3) / 1.1)));
   set(S.glow, 'opacity', burn * (0.4 + 0.6 * pulse));
   set(S.title, 'opacity', l < 0 ? 0 : 1 - sm((t - C.titleOut) / 0.9));
   if (S.h === undefined || S.w !== S.el.clientWidth) { S.w = S.el.clientWidth; S.view = S.el.clientHeight; S.h = S.roll.offsetHeight; }
@@ -118,4 +127,4 @@ function embers(dt, burn, pulse) {
   }
   S.embers = S.embers.filter((e) => e.a > 0 && e.y > -0.05); g.globalAlpha = 1;
 }
-if (typeof window !== 'undefined') window.__credits = { state: () => S && { t: S.t, song: songAt(SONG.track) }, at: (t) => { if (S) S.t = t; }, hold: (t) => { if (S) S.hold = t; }, CREDITS }; // tests: jump, or stand still at a second
+if (typeof window !== 'undefined') window.__credits = { state: () => S && { t: S.t, song: songAt(SONG.track), parade: paradeState(), names: S.names }, at: (t) => { if (S) S.t = t; }, hold: (t) => { if (S) S.hold = t; }, CREDITS }; // tests: jump, or stand still at a second

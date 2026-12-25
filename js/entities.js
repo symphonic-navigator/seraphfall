@@ -2094,6 +2094,7 @@ function lineStrike(b, x, z, angle, len, width, dur, dmg) {
   });
 }
 
+const HYMN_VOL = 0.45; // the choir in his chest sings under the song, not over it (Chris: too loud)
 // ---------------------------------------------------------------- phase 2: the mask cracks
 const _mask = new THREE.Vector3();
 function choirReveal(b) {
@@ -2461,13 +2462,13 @@ export function updateBoss(dt) {
       }
       if (ai.pt > 1.9) endPattern(b);
     } else if (P === 'charge' || P === 'lunge') {
-      // Approach glides (the choir stops dead); Seraphfall lunges with almost no warning
+      // Approach glides; Seraphfall lunges with almost no warning
       const lunge = P === 'lunge', warn = lunge ? 0.5 : 0.95, speed = lunge ? 24 : 20;
       if (ai.n === 0) {
         ai.n = 1; ai.dir = toP; ai.len = Math.min(lunge ? 11 : 16, d + (lunge ? 2.5 : 4));
         addTelegraph({ shape: 'line', x: b.pos.x, z: b.pos.z, len: ai.len, width: lunge ? 1.8 : 2.2, angle: ai.dir, dur: warn, color: lunge ? 0xff2a3a : 0x2a1030 });
         b.face = ai.dir;
-        if (!lunge) duckMusic(1.2); else sfx('crawl');
+        if (lunge) sfx('crawl'); // no silence before the Approach: the song never breaks off (ADR 0128)
       }
       if (ai.pt > warn && ai.pt < warn + ai.len / speed) {
         moveCircle(b, Math.sin(ai.dir) * speed * dt, Math.cos(ai.dir) * speed * dt);
@@ -2495,14 +2496,14 @@ export function updateBoss(dt) {
       }
       if (ai.pt > 1.0) endPattern(b);
     } else if (P === 'hymn') {
-      // The Hymn: the choir inhales, half a second of silence, then a cone of sound from the chest
+      // The Hymn: the choir inhales, then a cone of sound from the chest
       if (ai.n === 0) {
         ai.n = 1; ai.dir = toP; b.face = toP;
-        sfx('choirInhale'); duckMusic(1.3);
+        sfx('choirInhale', HYMN_VOL);
         addTelegraph({
           shape: 'cone', x: b.pos.x, z: b.pos.z, r: 10, half: 0.5, angle: ai.dir, dur: 1.0, color: 0xe8dcff,
           onFire: (t) => {
-            sfx('scream'); G.shake = 0.5; pulseVignette(0.5, 0.2);
+            sfx('scream', HYMN_VOL); G.shake = 0.5; pulseVignette(0.5, 0.2);
             songCone(t.x, t.z, t.r, t.half, t.angle);
             const pp = G.player.pos, ddx = pp.x - t.x, ddz = pp.z - t.z;
             if (Math.hypot(ddx, ddz) < t.r && Math.abs(angDiff(dirAngle(ddx, ddz), t.angle)) < t.half + 0.05) damagePlayer(bd(36), t.x, t.z, foeSrc(G.boss, 'The Hymn'), { ranged: true });
