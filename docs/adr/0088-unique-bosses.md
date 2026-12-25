@@ -339,6 +339,17 @@ inside the run, so the trials' setup got a boss test (`js/bosstest.js`): real ch
   stays. Concord's damage 17 to 26 (hardest blow about 36 %), the Pilgrim's life 3160 to 3950 (too short; his blow is hard
   enough). Bot, 12 fights, average / novice wins: Concord 9/0, Pilgrim 12/4. The novice bot is far too pessimistic here:
   before, it gave Concord 6 and the Warden 9 of 12.
+- Depth 8, same evening, planned hero (240 life), one win each at the first try, "all three too easy" (Chris):
+
+  | Boss | Fight | Damage taken per second | Lowest life | Life | Damage |
+  |---|---|---|---|---|---|
+  | Recording Angel | 97 s | 7.4 % of life | 46 % | 5820 to 4400 | 19 to 30 |
+  | Lullaby Nurse | 94 s | 9.1 % | 38 % | 4990 to 4200 | 27 to 35 |
+  | Last Herald | 104 s | 4.0 % | 68 % | 6670 to 5000 | 12 to 22 |
+
+  Aim: about 60 to 75 s and the Warden's 10 % per second, hardest blow (the Nurse's hands) about 48 %. Average bot, 8 fights:
+  Angel 8 won, 39 s; Nurse 8, 44 s; the Herald at damage 28 only 2 (hence 22, not simulated). Their own ideas hardly mattered to a hero who keeps moving: the
+  Angel's echo did 15 % of its damage, one bite came from a cradle.
 - The result screen of a trial stops play before the recorder's six quiet seconds are over, so the last fight was saved late
   or merged with the next one. Every trial now saves it when it ends (`flushFightRec`), and in a boss test each try is one
   log of its own, named boss-date-time (`warden-halter-2026-12-25-18-31-10`), wins, deaths and restarts alike.
