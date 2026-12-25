@@ -72,7 +72,7 @@ export const UNIQUES = {
   warden: { depth: 6, name: 'Warden Halter', epithet: 'The Lampkeeper', quote: 'Mind the lights. They bite.', height: 2.9, r: 0.95, look: [0x3a3438, 0x5a5058, 0xff7a1a],
     hp: 10440, dmg: 28, speed: 2.1, lanterns: 4, lanternHp: 0.035, relight: 12, sweep: 1.2, hook: 0.7, slam: 1.5, angelHp: 1.2, bite: 0.012, pool: 0.4 },
   pilgrim: { depth: 6, name: 'The Ashen Pilgrim', epithet: 'A thousand years on its knees', quote: 'Let me through. Just let me through.', height: 2.8, r: 0.9, look: [0x5a5048, 0x8a8a90, 0xffd060],
-    hp: 3950, dmg: 29, speed: 1.75, stagger: 0.7, reach: [0.25, 0.2, 0.15, 0.1], aura: 6, auraTaken: 0.75, sweep: 1.4, bomb: 1.2, bombs: 3, bolt: 0.7 },
+    hp: 3950, dmg: 32, speed: 1.75, stagger: 0.7, reach: [0.25, 0.2, 0.15, 0.1], aura: 6, auraTaken: 0.75, sweep: 1.4, bomb: 1.2, bombs: 3, bolt: 0.7 },
   recorder: { depth: 8, name: 'The Recording Angel', epithet: 'It is written', quote: 'It is written. All of it.', height: 3.0, r: 0.8, look: [0xf0ece0, 0xf8f4ee, 0xffe08a],
     hp: 4400, dmg: 30, speed: 2.2, delay: 4, echoShot: 0.6, echoEvery: 0.45, trail: 0.3, trailStep: 1, trailR: 0.62, trailFor: [3.5, 4.5], quill: 0.7, ringDmg: 0.9, ringShots: 20 },
   nurse: { depth: 8, name: 'The Lullaby Nurse', epithet: 'Hush now', quote: 'Hush now. Hush.', height: 2.8, r: 0.65, look: [0xf4f0f4, 0xf8f4f4, 0xff9ad8],
