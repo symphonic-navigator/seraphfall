@@ -30,7 +30,7 @@ export const BACKDROP = {
   shadowDur: [17, 24],           // hell: seconds a shadow takes to drift through
   shadowParallax: 0.55,
   // fog colour per biome, matched to the backdrop so far geometry fades into the sky
-  fog: { forest: 0x070d10, roots: 0x0a0705, cellar: 0x0b0e20, town: 0x0b0e20, hell: 0x170504, heaven: 0x16245a, heavenCorrupt: 0x12081e },
+  fog: { forest: 0x070d10, roots: 0x0a0705, cellar: 0x0b0e20, town: 0x0b0e20, hell: 0x170504, heaven: 0x16245a, heavenCorrupt: 0x12081e, radiant: 0xd8b06a },
 };
 
 const VERT = /* glsl */`
@@ -40,7 +40,7 @@ void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 const FRAG = /* glsl */`
 precision highp float;
 varying vec2 vUv;
-uniform float uT, uViewH, uAspect, uMode, uBleed, uClean, uDark, uDim, uCalm, uShA;
+uniform float uT, uViewH, uAspect, uMode, uBleed, uClean, uDark, uDim, uCalm, uShA, uRad, uTurn;
 uniform float uDay, uDusk, uCover, uFlash; // the town's day-night cycle and weather (weather.js)
 uniform vec2 uOff;
 uniform vec4 uSh;
@@ -223,6 +223,15 @@ vec3 heavenSky(vec2 st, vec2 halfS) {
   // motes of light rising from below, and now and then a falling star
   col += gold * motes(st + uOff * .75, vec2(1.8, 2.), .35, .3, .06, 5.) * .9;
   col += gold * (shoot(st, 6.3, .33, halfS.x, halfS.y) + shoot(st, 8.9, .71, halfS.x, halfS.y)) * .6;
+  // the Archon's radiance (opening.js): the clouds burn white-gold and light breaks out from behind the sanctum
+  if (uRad > 0.) {
+    float lum = dot(col, vec3(.35, .45, .2));
+    vec3 blaze = mix(vec3(.93, .66, .3), vec3(1., .97, .86), smoothstep(.15, .9, lum));
+    float rr = length(st) / halfS.y, an = atan(st.y, st.x) + uTurn;
+    float beams = pow(.5 + .5 * sin(an * 9. + uT * .13), 3.) * .6 + pow(.5 + .5 * sin(an * 4. - uT * .09 + 2.), 4.) * .5;
+    blaze += vec3(1., .9, .62) * (beams * .28 * smoothstep(.1, 1.1, rr) + .3 * exp(-rr * 1.6));
+    col = mix(col, blaze, uRad * .92);
+  }
   return col * (1. - uDark * .92);
 }
 
@@ -304,6 +313,7 @@ void main() {
 // ---------------------------------------------------------------- runtime
 let rt, bgScene, bgCam, mat;
 const fogA = new THREE.Color(), fogB = new THREE.Color();
+const UP = new THREE.Vector3(0, 1, 0);
 const vR = new THREE.Vector3(), vU = new THREE.Vector3(), vD = new THREE.Vector3();
 const prevOff = new THREE.Vector2();
 const shadow = { next: 6, active: null, force: null };
@@ -318,7 +328,7 @@ export function initBackdrop(renderer, scene) {
       uT: { value: 0 }, uViewH: { value: 16 }, uAspect: { value: 16 / 9 }, uMode: { value: 0 },
       uBleed: { value: 0 }, uClean: { value: 1 }, uDark: { value: 0 }, uDim: { value: 0 }, uCalm: { value: 0 },
       uDay: { value: 0 }, uDusk: { value: 0 }, uCover: { value: 0 }, uFlash: { value: 0 },
-      uOff: { value: new THREE.Vector2() }, uSh: { value: new THREE.Vector4() }, uShA: { value: 0 },
+      uOff: { value: new THREE.Vector2() }, uSh: { value: new THREE.Vector4() }, uShA: { value: 0 }, uRad: { value: 0 }, uTurn: { value: 0 },
     },
   });
   bgScene = new THREE.Scene();
@@ -428,26 +438,31 @@ export function updateBackdrop(renderer, camera, camTarget, dt) {
   u.uClean.value = clean;
   u.uDark.value = mode === 2 ? (G._bossDark || 0) : 0;
   u.uDim.value = G.skyDim || 0;
+  u.uRad.value = mode === 2 ? (G._radiant || 0) : 0;
   const town = skyState.active;
   u.uDay.value = town ? skyState.day : 0; u.uDusk.value = town ? skyState.dusk : 0;
   u.uCover.value = town ? skyState.cover : 0; u.uFlash.value = town ? skyState.flash : 0;
   // the backdrop spans the whole window: scale the camera's world extent by window / stage (ADR 0080)
   measure();
-  const vh = (camera.top - camera.bottom) * (win.h / stg.h);
+  // a zoomed camera (the Archon's opening) sees more of the sky too, but the sky is far away: it grows less than the level
+  const vh = (camera.top - camera.bottom) * (win.h / stg.h) / Math.pow(camera.zoom, 0.45);
   u.uViewH.value = vh; u.uAspect.value = ((camera.right - camera.left) * (win.w / stg.w)) / vh;
   // camera offset from the map centre, in screen-plane world units, for parallax
   camera.updateMatrixWorld();
   const e = camera.matrixWorld.elements;
   vR.set(e[0], e[1], e[2]); vU.set(e[4], e[5], e[6]);
   vD.set(camTarget.x - W / 2, 0, camTarget.z - H / 2);
-  const ox = vD.dot(vR), oy = vD.dot(vU);
+  // the camera going around: the sky slides past sideways, and the place keeps its own offset (axes of the play view)
+  const turn = G.skyTurn || 0; u.uTurn.value = turn;
+  if (turn) { vR.applyAxisAngle(UP, -turn); vU.applyAxisAngle(UP, -turn); }
+  const ox = vD.dot(vR) + turn * 14, oy = vD.dot(vU);
   const dox = ox - prevOff.x, doy = oy - prevOff.y;
   prevOff.set(ox, oy);
   u.uOff.value.set(ox, oy);
   updateShadow(mode === 1, dt, dox, doy, vh * u.uAspect.value / 2, vh / 2);
   // fog follows the sky so far geometry fades into it
   const F = BACKDROP.fog;
-  if (mode === 2) fogA.set(F.heavenCorrupt).lerp(fogB.set(F.heaven), clean).multiplyScalar(1 - u.uDark.value * 0.9);
+  if (mode === 2) fogA.set(F.heavenCorrupt).lerp(fogB.set(F.heaven), clean).lerp(fogB.set(F.radiant), u.uRad.value * 0.75).multiplyScalar(1 - u.uDark.value * 0.9);
   else if (town) fogA.copy(skyState.fog);
   else fogA.set(F[b?.variant] ?? F[b?.id] ?? F.cellar);
   fogA.multiplyScalar(1 - u.uDim.value * 0.85);

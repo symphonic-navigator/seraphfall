@@ -334,6 +334,20 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 #banner h2{font-size:clamp(34px,6cqw,64px);color:var(--gold2);text-shadow:0 0 24px #f2c04866,0 4px 12px #000}
 #banner p{font-family:Cinzel,serif;font-size:18px;margin:6px 0 0;text-shadow:0 2px 6px #000}
 @keyframes banner{0%{opacity:0;transform:scale(1.1)}12%{opacity:1;transform:scale(1)}75%{opacity:1}100%{opacity:0}}
+/* the Archon's opening (opening.js, ADR 0120): the HUD steps back, the dark, the quotation, the light. The words only change
+   their opacity and the light runs over them as a background, so no letter is turned or scaled (fd leak, ADR 0119) */
+@font-face{font-family:'IM Fell English';src:url(assets/fonts/im-fell-english.woff2) format('woff2');font-display:block}
+#hud,#nums,#lootLabels,#toasts,#streak{transition:opacity .8s}
+body.opening #hud,body.opening #nums,body.opening #lootLabels,body.opening #toasts,body.opening #streak,body.opening #banner,body.opening #recBadge{opacity:0!important}
+#opening{position:fixed;inset:0;z-index:14;pointer-events:none;overflow:visible}
+#opening>*{position:absolute;opacity:0}
+#opening .od,#opening .of{inset:0}
+#opening .od{background:radial-gradient(ellipse 62cqw 62cqw at 50% 50%,rgba(3,1,8,.93),rgba(3,1,8,.88) 55%,rgba(2,1,6,.97));box-shadow:0 0 0 100vmax rgba(2,1,6,.97)}
+#opening .of{background:#fffaf0;box-shadow:0 0 0 100vmax #fffaf0}
+#opening .oq{left:0;right:0;top:50%;transform:translateY(-50%);opacity:1;text-align:center;white-space:nowrap;word-spacing:.06em;font:400 3.02cqw/1.35 'IM Fell English',Georgia,serif;filter:drop-shadow(0 .2cqw .55cqw #000)}
+#opening .oq span{display:inline-block;opacity:0;color:transparent;-webkit-background-clip:text;background-clip:text;background-image:linear-gradient(180deg,#c9ccd6 12%,#8d90a0 45%,#4d4f60 54%,#a4a7b5 62%,#6a6c7c 96%)}
+#opening .oq.shine span{background-image:linear-gradient(100deg,#fffcf400 0,#fffcf440 30%,#fffcf4 47%,#fffcf4 53%,#fffcf440 70%,#fffcf400 100%),linear-gradient(180deg,#c9ccd6 12%,#8d90a0 45%,#4d4f60 54%,#a4a7b5 62%,#6a6c7c 96%);background-size:18cqw 100%,100% 100%;background-repeat:no-repeat}
+#opening .osk{right:3cqw;bottom:3cqw;font:700 calc(15px * var(--ui,1)) 'Alegreya Sans',sans-serif;color:#e8dcc0;text-shadow:0 1px 4px #000}
 #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:25;transition:opacity .55s}
 #fade.on{opacity:1}
 /* hero ring: four arcs around the hero (bag top, life right, XP bottom, mana left); follows the hero on screen */
@@ -427,6 +441,7 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 <div id="nums"></div>
 <div id="lootLabels"></div>
 <div id="banner"><h2></h2><p></p></div>
+<div id="opening"><div class="od"></div><div class="oq"></div><div class="of"></div><div class="osk"></div></div>
 
 <style>
 #inv{background:#05040ad8;z-index:22;padding:16px}

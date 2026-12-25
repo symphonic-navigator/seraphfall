@@ -283,7 +283,7 @@ export function hideWaypoints() { cur = null; if (el) el.classList.remove('show'
 // hero there behind a short fade. Returns true when it used this frame's A / F / Enter press (no attack then).
 export function updateWaypoints(dt, ctx) {
   const map = G.map, hero = G.player;
-  if (!map?.pillars?.length || map.isTown || !hero || hero.dead || G.mode !== 'play') { hideWaypoints(); return false; }
+  if (!map?.pillars?.length || map.isTown || !hero || hero.dead || map.left || G.mode !== 'play') { hideWaypoints(); return false; } // map.left: they fell with heaven (opening.js)
   let at = -1, ad = WAYPOINT.use;
   map.pillars.forEach((p, i) => {
     // elite pillars wake when their elite has fallen, wherever the hero is

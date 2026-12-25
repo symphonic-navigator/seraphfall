@@ -38,6 +38,7 @@ const effects = {
   'damage numbers': `${at} for (let i = 0; i < 4; i++) __ui.dmgNum(w, String(n + i), '#fff', n % 3 === 0); __ui.updateNums(0.04);`,
   'life, mana and the hero ring': 'const p = __G.player; p.hp = 1 + Math.random() * p.stats.maxHp; p.mana = Math.random() * p.stats.maxMana; __ui.updateHud(); __ui.updateRing();',
   'upgrade floaters': 'if (++window.__k % 12 === 0) { const s = __gains.gainSnapshot(); for (const k in s) if (typeof s[k] === "number") s[k] *= 0.9; __gains.popGains(s); }',
+  'the quotation of the opening': 'const q = document.querySelector("#opening .oq"), k = ++window.__k; if (k === 1) { q.innerHTML = "“It is older than you can even imagine, mortal.”".split(" ").map((w) => `<span>${w}</span>`).join(" "); q.classList.add("shine"); } [...q.children].forEach((w, i) => { w.style.opacity = Math.min(1, (k % 60) / 30); w.style.backgroundPosition = `${(k * 9) % 900 - i * 60}px 0,0 0`; });',
 };
 await page.waitForTimeout(3000);
 for (const [name, body] of Object.entries(effects)) {

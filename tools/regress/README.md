@@ -62,6 +62,7 @@ node tools/regress/secret-walls.mjs  # secret walls cave in within 1 m of the he
 node tools/regress/stride.mjs [shot_dir] [root]  # swift stride: x1.75 out of danger, the speed limit, brakes for foes, attacks and new rooms, no flicker, pet and run log (ADR 0102)
 node tools/regress/lights-out.mjs [shot_dir]  # forest, cellars and hell always dark, heaven only under Lights Out, old saves keep their other omens (ADR 0107)
 node tools/regress/archon-omens.mjs [shot_dir]  # depth 8 rolls omens, all of them end cleanly and visibly when the Archon's fight begins (ADR 0114)
+node tools/regress/archon-opening.mjs [root] [shot_dir]  # the Archon's staged opening: in full once, then one press; nobody hurt, loot comes along, only the sanctum is left (ADR 0120)
 node tools/regress/fsr.mjs [shot_dir] [depth] [seed]  # FSR 1 vs plain smoothing vs the full picture, canvas size, leaks (ADR 0113)
 node tools/regress/parkfoes.mjs [depth] [seed]  # same picture with and without parked foes, animation catch-up, no texture copies in a glide (ADR 0113)
 node tools/regress/shrines.mjs  # omen fountains + healing springs: counts, spread, biome looks, omen chip and blink, springs, depth record (ADR 0085)

@@ -218,7 +218,9 @@ const SAMPLE_KEYS = ['swing', 'swing3', 'hit', 'hitMyth', 'bow', 'arrowHit', 'sp
   // the post mortem on the death screen: one toll per point (ADR 0092)
   'postMortem',
   // mimics (mimic.js): waking up, the bite, the tongue, the lid lifting a crack
-  'mimicWake', 'mimicBite', 'mimicTongue', 'mimicPeek'];
+  'mimicWake', 'mimicBite', 'mimicTongue', 'mimicPeek',
+  // the Archon's opening (opening.js, ADR 0120): heartbeats + whisper in one piece, heaven falling apart
+  'archonDark', 'archonCollapse'];
 // per-key gain so frequent sounds don't dominate
 const SAMPLE_GAIN = {
   hit: 0.55, hitMyth: 0.5, pickup: 0.45, arrowHit: 0.5, swing: 0.7, swing3: 0.85, bow: 0.65, enemyShoot: 0.45,
@@ -228,6 +230,7 @@ const SAMPLE_GAIN = {
   trapSet: 0.6, nomana: 0.7, wisp: 0.6, confirm: 0.6, clear: 0.8, victory: 0.9, die: 1.0,
   petHowl: 0.45, petYip: 0.45, petPurr: 0.55, petChirp: 0.5, petHoot: 0.45,
   mimicWake: 0.95, mimicBite: 0.85, mimicTongue: 0.75, mimicPeek: 1.6,
+  archonDark: 1, archonCollapse: 0.8,
   bossShot: 0.35, thanks: 1.4, lastWords: 1.4, lastWordsJudgement: 1.4, scream: 0.9, crawl: 0.8, dodge: 0.6, enemyDie: 0.6, loot: 0.6, hurt: 0.8, slam: 0.9, burst: 0.8, spell: 0.7,
 };
 const buffers = {};
@@ -241,7 +244,7 @@ function loadSamples() {
       .catch(() => { /* keep synth fallback for this key */ });
   }
 }
-const VOICE_LINES = new Set(['thanks', 'lastWords', 'lastWordsJudgement']); // spoken lines keep their pitch
+const VOICE_LINES = new Set(['thanks', 'lastWords', 'lastWordsJudgement', 'archonDark', 'archonCollapse']); // spoken lines keep their pitch
 function playSample(name) {
   const b = buffers[name]; if (!b) return false;
   const src = ctx.createBufferSource(); src.buffer = b;
@@ -250,6 +253,15 @@ function playSample(name) {
   src.connect(g); g.connect(sfxBus); src.start();
   if (VOICE_LINES.has(name)) voiceEnd = Math.max(voiceEnd, ctx.currentTime + b.duration);
   return true;
+}
+// a long piece of a staged scene: returns a function that ends it early with a quick fade (nothing to end while it can't sound)
+export function playScene(name) {
+  const b = buffers[name]; if (!b || ctx?.state !== 'running') return null;
+  const src = ctx.createBufferSource(), g = ctx.createGain();
+  src.buffer = b; g.gain.value = SAMPLE_GAIN[name] ?? 0.75;
+  src.connect(g); g.connect(sfxBus); src.start();
+  voiceEnd = Math.max(voiceEnd, ctx.currentTime + b.duration);
+  return () => { const t = ctx.currentTime; g.gain.setTargetAtTime(0, t, 0.05); src.stop(t + 0.3); voiceEnd = t + 0.3; };
 }
 // ---- the heroes' barks (barks.js, ADR 0108): sfx/barks/<hero>_<key>.mp3, fetched once that hero plays
 const BARK_GAIN = 0.7;

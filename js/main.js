@@ -38,7 +38,7 @@ import { initParticles, updateParticles, clearParticles, updateTelegraphs, clear
 import {
   createPlayer, updatePlayer, spawnEnemiesForLevel, updateEnemies, updateProjs, updatePickups, updateChests,
   updateDoors, spawnChest, spawnBoss, updateBoss, damageEnemy, spawnPickup, spawnPatrols, updateHunters,
-  gainXp, applyLevelChoice, spawnEnemy,
+  gainXp, applyLevelChoice, spawnEnemy, bossHooks,
 } from './entities.js';
 import { walkable } from './dungeon.js';
 import { poll, In, CAM_YAW, CONTROLS, CONTROL_NAMES, cycleControlPreset } from './input.js';
@@ -76,6 +76,7 @@ import { upgradeCount, gemUpgradeCount } from './inventory.js';
 import { updateBigmap, toggleBigmap, BIGMAP, MAP_PREFS, setMapOpacity } from './bigmap.js';
 import { isUpgrade } from './inventory.js';
 import { stageW, stageH, VIEW, UI_PREFS, stepUiScale } from './view.js';
+import { startOpening, updateOpening, openingView, dropOpening } from './opening.js';
 import { placeWaypoints, buildWaypoints, updateWaypoints, hideWaypoints } from './waypoints.js';
 
 const $ = (id) => document.getElementById(id);
@@ -83,6 +84,7 @@ let renderer, scene, camera;
 const camTarget = new THREE.Vector3();
 const CAM_DIST_H = 17, CAM_H = 13.5;
 const CAM_OFF = new THREE.Vector3(Math.sin(CAM_YAW) * CAM_DIST_H, CAM_H, Math.cos(CAM_YAW) * CAM_DIST_H);
+const camOff = new THREE.Vector3();
 let viewH = 15;
 const HERO_LIGHT_OFF = new THREE.Vector3(CAM_OFF.x, 0, CAM_OFF.z).normalize().multiplyScalar(1.1);
 
@@ -162,6 +164,7 @@ function init() {
   initTrial({ runTools: openRunTools, begin: beginTrial, teardown: teardownRun, openTitle, leaveRun: () => { saveNow(); leaveSlot(); }, descend: () => zoneTravel(() => goToDepth(G.level + 1, 1)), omens: (ids) => { setModifiers(ids); applyLighting(G.biome); } });
   const live = liveSlot();
   const wantLab = /[?&]lab\b/.test(location.search); // ?lab opens the Balancing Lab straight away
+  bossHooks.opening = startOpening;
   const trialLive = !wantLab && trialPending();
   const resume = () => { $('loading').remove(); if (wantLab) openLab(); else if (trialLive && trialResume()) { /* the trial runs */ } else if (!(live && resumeRun(live))) openTitle(); };
   if ((live || trialLive) && !wantLab) rigsReady().catch(() => {}).then(resume);
@@ -202,6 +205,7 @@ function quitToTitle() {
 }
 // drop the run in play (player, depth, town) so another one can be resumed or started
 function teardownRun() {
+  dropOpening();
   dropLeg();
   disposeZone(G.townStash); disposeZone(G.dungeonStash);
   try { disposeLevel(); } catch (e) { /* nothing built */ }
@@ -618,6 +622,7 @@ const levelLabel = () => `Depth ${G.level} · ${G.map.isBoss ? 'The Archon’s S
 // opts.revisit: the hero has been on this depth before (no first-visit hints);
 // opts.reset: the depth was forgotten and rebuilt (no top-end loot there, see LOOT_CAP and ADR 0012)
 function loadLevel(L, seed = newSeed(), opts = {}) {
+  dropOpening(); G._radiant = 0; G._openView = 0; G.skyTurn = 0; // the Archon's opening (opening.js)
   endMassacre(); // a streak that already earned its dust pays out before the depth changes
   if (G.zone === 'town') {
     // leaving the town for a different depth: drop the town (it is rebuilt on the next visit)
@@ -855,7 +860,7 @@ function updateCorruption(dt) {
     m.wall.color.copy(cA.set(c.wall).lerp(cB.set(b.wall), k));
     m.cap.color.copy(cA.set(0x6a2a6a).lerp(cB.set(0xf0c850), k));
   }
-  const frac = cleared / map.rooms.length;
+  const frac = G._radiant ? 1 : cleared / map.rooms.length; // the Archon's radiance outshines what is left of the corruption (opening.js)
   const cm = mats[mats.length - 1];
   G._corrK = (G._corrK ?? 0) + (frac - (G._corrK ?? 0)) * Math.min(1, dt * 2);
   cm.floor.color.copy(cA.set(c.corridor).lerp(cB.set(b.corridor), G._corrK));
@@ -916,6 +921,7 @@ function stepMode(dt, rawDt) {
       else if (In.pressed.back) { show('classSel', false); if (G.player) teardownRun(); openTitle(); sfx('menu'); }
       break;
     case 'play': if (G.lab) labTick(rawDt); else updatePlay(dt); break;
+    case 'opening': updateOpening(rawDt); if (G.mode === 'opening') { updateCorruption(dt); G.time += dt; } break;
     case 'lab': labTick(rawDt); break;
     case 'trial': handleTrialInput(); break;
     case 'tools': handleRunTools(); break;
@@ -956,7 +962,7 @@ function stepVisuals(dt) {
   updateBigmap(dt); // full-screen map overlay, D-pad down (ADR 0064)
   if (G.mode !== 'play') { hideWaypoints(); hideKbIntro(); } // the travel list and the first steps only show in play
   updateWeather(dt, G.mode === 'play' && !G.lab && !!G.map); // after updateVisuals: it steers the town's sun
-  updateNums(G.mode === 'play' || G.mode === 'transition' ? dt : 0);
+  updateNums(G.mode === 'play' || G.mode === 'transition' || G.mode === 'opening' ? dt : 0);
   mark('save'); tickSave();
 }
 function drawFrame(dt, rawDt) {
@@ -1091,16 +1097,21 @@ function updatePlay(dt) {
 
 function updateVisuals(dt) {
   const p = G.player;
-  updateParticles(G.mode === 'play' || G.mode === 'transition' ? dt : 0);
+  updateParticles(G.mode === 'play' || G.mode === 'transition' || G.mode === 'opening' ? dt : 0);
   updateStairWalk(dt);
   updateFlashes(dt);
   updateSplats(G.mode === 'play' ? dt : 0);
   // camera follow with slight look-ahead
   camTarget.x += (p.pos.x - camTarget.x) * Math.min(1, dt * 6);
   camTarget.z += (p.pos.z - camTarget.z) * Math.min(1, dt * 6);
-  camera.position.copy(camTarget).add(CAM_OFF);
+  // the Archon's opening moves the camera itself: around, out and back to exactly this view (opening.js, ADR 0120)
+  const cut = openingView(), zoom = cut ? cut.zoom : 1;
+  camOff.copy(CAM_OFF);
+  if (cut) { camTarget.set(cut.x, 0, cut.z); camOff.applyAxisAngle(camera.up, cut.yaw).multiplyScalar(1 + cut.back / CAM_OFF.length()); }
+  if (camera.zoom !== zoom) { camera.zoom = zoom; camera.updateProjectionMatrix(); }
+  camera.position.copy(camTarget).add(camOff);
   const roll = applyCameraFeel(camera, dt);
-  camera.lookAt(camera.position.x - CAM_OFF.x, camera.position.y - CAM_OFF.y, camera.position.z - CAM_OFF.z);
+  camera.lookAt(camera.position.x - camOff.x, camera.position.y - camOff.y, camera.position.z - camOff.z);
   if (roll) camera.rotateZ(roll);
   G.sun.position.set(camTarget.x + 7, 16, camTarget.z + 3);
   G.sun.target.position.copy(camTarget);
