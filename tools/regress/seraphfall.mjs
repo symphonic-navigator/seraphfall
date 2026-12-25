@@ -30,7 +30,9 @@ const start = async () => {
   await page.evaluate(() => window.__trial.boss('seraphfall'));
   await until(() => { const G = window.__G; return G.mode === 'play' && G.trial?.boss === 'seraphfall' && G.trial.t0 != null && !G.trial.ended && G.boss; }); await page.waitForTimeout(500);
   await page.evaluate(() => { const G = window.__G; G.god = true; G.player.pos.set(G.boss.pos.x, 0, G.boss.pos.z + 5); });
-  await until(() => window.__G.boss.form === 2);
+  // the song's first position as the fall begins (a slow page plays far into it before act 1)
+  await until(() => window.__G.boss.transT !== undefined); const first = await page.evaluate(async () => { const { trackPos } = await import('./js/audio.js'); return { song: trackPos('bossdark').t, fall: window.__G.boss.transT }; });
+  await until(() => window.__G.boss.form === 2); return first;
 };
 try {
   await page.goto(`http://localhost:${server.address().port}/?dev=1&wisp=off&opening=off`);
@@ -49,7 +51,7 @@ try {
   if (heard) { let lo = 99, hi = 0; for (let i = 0; i < 160; i++) { const t = (await state()).song; if (t !== null) { lo = Math.min(lo, t); hi = Math.max(hi, t); } await page.waitForTimeout(180); } check(lo > 49.9 && hi < 77.2 && hi - lo > 20, `the full part loops (${lo.toFixed(1)} to ${hi.toFixed(1)} s)`); } else console.log('note: no sound here, the song was not checked');
   await life(0); await until(() => window.__G.boss.dead); check(true, 'it falls in act 3'); await page.waitForTimeout(1500); await shot('death');
   // a single blow in act 1: the last act comes all the same, and the song starts from the top
-  await until(() => window.__G.trial?.ended); await start(); s = await state(); check(s.act === 1 && (s.song === null || s.song < 24), `a second try starts the song again (${s.song})`);
+  await until(() => window.__G.trial?.ended); const again = await start(); check(again.song < 8, `a second try starts the song again (${JSON.stringify(again)})`);
   await page.evaluate(async () => { const E = await import('./js/entities.js'), b = window.__G.boss; E.damageEnemy(b, 1e7, 'myth'); });
   s = await state(); check(!s.dead && s.act === 3 && Math.abs(s.frac - 0.4) < 0.01, `a deadly blow in act 1 leads to the last act ${JSON.stringify(s)}`);
   check(!errors.length, `no page errors (${errors.length})`);
