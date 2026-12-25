@@ -59,6 +59,11 @@ try {
   check(await seamTo('townnight'), 'a track without a playlist loops its own song');
   await page.evaluate(() => window.__dbg.weather(0.3));
   check(await until(() => window.__dbg.song().track === 'town'), 'after sunrise it changes back');
+  for (const [depth, id] of [[5, 'hell'], [7, 'heaven']]) {
+    await page.evaluate((d) => window.__dbg.goto(d), depth);
+    await until((n) => window.__dbg.song().track === n, id);
+    check(await seamTo(id + '2') && await seamTo(id), `depth ${depth} alternates its two songs (${id})`);
+  }
   check(!missing.length, `every music file exists ${missing.join(' ')}`);
   check(!errors.length, `no page errors ${errors.join(' | ')}`);
 } finally { await browser.close(); server.close(); }
