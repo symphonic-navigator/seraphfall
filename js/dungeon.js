@@ -577,7 +577,8 @@ export function buildLevel(map) {
   const barMat = toonC(biome.bars, biome.id === 'heaven' ? 0x806010 : 0, biome.id === 'heaven' ? 0.4 : 0);
   for (const [x, y] of map.doorTiles) {
     const gate = new THREE.Group();
-    const vertical = map.grid[y * W + x - 1] === T.WALL || map.grid[y * W + x + 1] === T.WALL; // walls left/right -> bars along x
+    const side = (i) => map.grid[i] === T.WALL || map.doorSet.has(i), at = y * W + x;
+    const vertical = side(at - 1) || side(at + 1); // wall or more gate left/right -> bars along x (the middle tile of a wide gate too)
     const panel = makeGatePanel(biome);
     if (panel) { panel.rotation.y = vertical ? Math.PI / 2 : 0; gate.add(panel); }
     else for (let i = 0; i < 4; i++) {
