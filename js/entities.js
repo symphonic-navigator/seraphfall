@@ -2202,7 +2202,8 @@ const inLight = (b, x, z) => b.pools && b.pools.some((pl) => !pl.out && Math.hyp
 
 // grasping hands: the halo's fingers scattered on the floor; touch one and it holds your ankle
 function handMesh() {
-  const g = new THREE.Group();
+  const g = new THREE.Group(), model = getModel('prop_hand', 0.95);
+  if (model) { g.add(model); g.userData.hand = model; return g; }
   const skin = toonC(0x8f8a86);
   g.add(part(GEO.sphereLo, skin, 0.22, 0.08, 0.26, 0, 0.05, 0));
   for (let i = 0; i < 4; i++) {
@@ -2227,7 +2228,9 @@ function updateHands(b, dt) {
   const p = G.player;
   for (const h of b.hands) {
     h.cd -= dt; h.grip = Math.max(0, h.grip - dt);
-    h.m.children.slice(1).forEach((f, i) => { f.rotation.x = h.grip > 0 ? -1.6 : -0.4 + Math.sin(b.bob * 4 + i + h.x) * 0.25; });
+    const hand = h.m.userData.hand; // it gropes about, and closes over the ankle
+    if (hand) { const k = h.grip > 0 ? 1 : 0; hand.rotation.x = Math.sin(b.bob * 2.3 + h.x) * 0.07 * (1 - k); hand.rotation.z = Math.cos(b.bob * 1.9 + h.z) * 0.07 * (1 - k) - 0.12 * k; hand.scale.y = 0.95 * (1 + 0.2 * k); }
+    else h.m.children.slice(1).forEach((f, i) => { f.rotation.x = h.grip > 0 ? -1.6 : -0.4 + Math.sin(b.bob * 4 + i + h.x) * 0.25; });
     if (b.dead) { h.m.scale.setScalar(Math.max(0.01, 1 - b.deathT)); continue; }
     if (h.cd <= 0 && p.dodgeT <= 0 && !p.dead && Math.hypot(p.pos.x - h.x, p.pos.z - h.z) < 0.75) {
       h.cd = BOSS.handCd; h.grip = BOSS.handRoot; p.rootT = BOSS.handRoot;

@@ -13,7 +13,8 @@ import * as THREE from 'three';
 import { rand, randi } from './data.js';
 import { toon, toonC, basicC, GEO, part } from './gfx.js';
 import { texMat } from './textures.js';
-import { makeTorch } from './dungeon.js';
+import { makeWallTorch } from './dungeon.js';
+import { getModel } from './assets.js';
 import { G } from './state.js';
 
 // ---------------------------------------------------------------- tuning
@@ -125,9 +126,10 @@ const mtx = (x, y, z, sx, sy, sz, ry = 0, rx = 0, rz = 0) => new THREE.Matrix4()
 
 // ---------------------------------------------------------------- light sources (lighting.js reads userData)
 function mushroomCluster(scale = 1) {
-  const g = new THREE.Group();
+  const g = new THREE.Group(), model = getModel('prop_mushrooms', 0.62 * scale);
+  if (model) { model.rotation.y = rand(0, 6.28); g.add(model); }
   const stem = toonC(0xd8d4c0), cap = toonC(0x3ad8c0, 0x1ab0a0, 1.2), cap2 = toonC(0x8affc0, 0x4ae090, 1.0);
-  for (let i = 0, n = randi(3, 6); i < n; i++) {
+  for (let i = 0, n = model ? 0 : randi(3, 6); i < n; i++) {
     const h = rand(0.12, 0.4) * scale, r = rand(0.07, 0.16) * scale;
     const x = rand(-0.3, 0.3) * scale, z = rand(-0.3, 0.3) * scale;
     g.add(part(GEO.cyl, stem, r * 0.3, h, r * 0.3, x, h / 2, z, false));
@@ -295,7 +297,7 @@ export function buildForestDecor(map, biome, group, decor, walls, W, T) {
         const sx = x + side[0] * 0.55, sz = y + side[1] * 0.55;
         const stub = part(GEO.box, brick, side[0] ? 0.35 : rand(1.2, 1.8), rand(0.8, 1.5), side[1] ? 0.35 : rand(1.2, 1.8), sx, 0.5, sz); group.add(stub);
         if (Math.random() < 0.7) {
-          const l = makeTorch(); l.position.set(x + side[0] * 0.25, 0.95, y + side[1] * 0.25); group.add(l); decor.push(l);
+          const l = makeWallTorch(-side[0], -side[1]); l.position.x += sx + side[0] * 0.325; l.position.z += sz + side[1] * 0.325; group.add(l); decor.push(l); // on the stub's face
         }
         break;
       }

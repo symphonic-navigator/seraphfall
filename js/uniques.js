@@ -19,13 +19,12 @@ import { addTelegraph, telegraphCovers, spawnParticles, flashRing, slashArc, FX 
 import { spawnEnemy, spawnProj, spawnPickup, damagePlayer, damageEnemy, interruptAttack, flashStep, barStep, computeStats } from './entities.js';
 import { hasRig, loadRig, makeRiggedModel, updateRig } from './rigged.js';
 import { squashEnemy, shake } from './juice.js';
-import { loadModel } from './assets.js';
 import { foeSrc } from './recap.js';
 import { showBanner, toast, dmgNum } from './ui.js';
 import { sfx, setTrack, currentTrack } from './audio.js';
 import { CL, logEvent, foeId } from './combatlog.js';
 import { DEV } from './dev.js';
-import { PROPS, ringMesh, discMesh, edgeMesh, gapMesh, lineMesh, echoMesh, standIn, emberRing, dispose, drawBar } from './uniquefx.js';
+import { PROPS, ringMesh, discMesh, edgeMesh, gapMesh, lineMesh, echoMesh, standIn, emberRing, dispose, drawBar, fetchBossProps } from './uniquefx.js';
 
 // ---------------------------------------------------------------- the switch, loot and shared numbers
 export const UNIQUE = {
@@ -200,7 +199,7 @@ export function makeUnique(id, x, z, room = null, L = G.level) {
   return e;
 }
 // The models are fetched when a boss is about to appear; a plain figure stands in until its own has arrived.
-export const fetchUniqueRig = (id) => { if (id === 'tithe') loadModel('unique_debtor'); return UNIQUES[id] ? loadRig(rigOf(id)) : null; };
+export const fetchUniqueRig = (id) => { fetchBossProps(id); return UNIQUES[id] ? loadRig(rigOf(id)) : null; };
 function wearRig(e) {
   fetchUniqueRig(e.unique).then(() => {
     if (e.dead || e.gone || !hasRig(rigOf(e.unique)) || !G.enemies.includes(e)) return;
@@ -1095,7 +1094,7 @@ function newShaft(e, S) {
   S.shafts.push({ ...best, mesh: meshes(e, PROPS.shaft(), best.x, best.z) });
 }
 function cradle(e, S, c) {
-  const U = UNIQUES.nurse, q = prop(e, { name: 'Cradle', mesh: PROPS.cradle(), x: c.x, z: c.z, r: 0.7, hp: U.cradleHp, barY: 1.5, colors: [0xffffff, 0xffa8e0] });
+  const U = UNIQUES.nurse, q = prop(e, { name: 'Cradle', mesh: PROPS.cradle(), x: c.x, z: c.z, r: 0.7, hp: U.cradleHp, barY: 1.95, colors: [0xffffff, 0xffa8e0] });
   q.follow = () => { if (q.t < U.hatch) return; q.onDeath = null; q.dead = true; sfx('porcelain'); for (let i = 0; i < 2; i++) summon(e, 'swarmer', c.x + rand(-0.6, 0.6), c.z + rand(-0.6, 0.6), { cap: U.cap, hp: 0.9, skin: 'heaven', name: 'Faceless cherub', colors: [0xffffff, 0xffa8e0] }); };
 }
 const edge = (e, S) => setEdge(e, S, S.R, { mode: 'fall', dmg: UNIQUES.herald.fall, what: 'The fall', color: 0x05040c, opacity: 0.3, rim: 0xa8c0ff, warm: 1.1 });
