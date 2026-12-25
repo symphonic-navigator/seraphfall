@@ -11,6 +11,7 @@ import { archonRigReady, makeArchonModel, animateArchon, fallArchon } from './ar
 import { heroReady, loadHero, makeRiggedHero } from './heroes.js';
 import { petFigure, PETS } from './companion.js';
 import { UNIQUES, rigOf } from './uniques.js';
+import { getModel, loadModel } from './assets.js';
 import { retire } from './gpufree.js';
 
 export const PARADE = { fadeIn: 0.1, fadeOut: 0.22, blow: 14 / 30, turn: 0.5, side: 3.7 }; // side: how far left of the middle, in 16ths of the picture
@@ -27,7 +28,7 @@ const groups = () => [
   foe('cellar', 'warrior', 'brute', 'shade'),
   boss('sexton', 'rootwife', 'moth'),
   boss('bell', 'warden', 'tithe'),
-  boss('nurse', 'herald', 'recorder'),
+  { ...boss('nurse', 'herald', 'recorder'), prop: ['boss_cradle', 1.15, -1.05, 1.15] },
   { archon: true, label: ['The Fallen Archon', 'Seraphfall'] },
 ];
 
@@ -43,6 +44,7 @@ export function openParade() {
   floor.rotation.x = -Math.PI / 2; floor.position.y = -0.01; scene.add(floor);
   P = { scene, camera, rim, floor, groups: groups().map((g) => ({ ...g, built: null, seen: false })), show: 0, now: -1 };
   if (G.player) loadHero(heroOf(G.player));
+  for (const g of P.groups) if (g.prop) loadModel(g.prop[0]);
   for (const g of P.groups) for (const r of g.rigs || []) if (!hasRig(r)) loadRig(r);
 }
 export function closeParade() {
@@ -90,6 +92,8 @@ function build(g) {
     figs = g.rigs.map(rigFigure); const gap = Math.max(...figs.map((f) => f.h)) * 0.5;
     figs.forEach((f, i) => { f.obj.position.set((i - 1) * gap, 0, i === 1 ? 0.5 : -0.4); f.obj.rotation.y = (1 - i) * 0.3; });
   }
+  const prop = g.prop && getModel(g.prop[0], g.prop[1]);
+  if (prop) { prop.position.set(g.prop[2], 0, g.prop[3]); prop.rotation.y = 0.7; root.add(prop); }
   for (const f of figs) { root.add(f.obj); f.ry = f.obj.rotation.y; f.step(0); }
   const h = Math.max(...figs.map((f) => f.h + (f.y || 0))), xs = figs.map((f) => Math.abs(f.obj.position.x) + (f.w || f.h * 0.8) / 2);
   root.visible = false; P.scene.add(root);

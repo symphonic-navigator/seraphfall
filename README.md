@@ -167,6 +167,7 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `js/archonscenes.js`, `js/watchers.js`, `js/quote.js` | The Archon's change into Seraphfall and back with their camera and light; the eyes in the black; spoken lines as text (ADR 0123) |
 | `js/archonfx.js` | The Archon's effects: shader fire in his palettes, beams, song cone, tears, feather strikes |
 | `js/pyro.js`, `js/credits.js` | The fire of his hall: bowls on the marble columns, flame jets around the floor on the beat; the end credits to the end of the song (ADR 0124) |
+| `js/parade.js` | The cast's parade beside the credits: eight groups, two bars each, in a scene of its own (ADR 0128) |
 | `js/seraphfall.js` | Seraphfall's three acts: their life marks, the beat clock, the verses of act 3, its eyes in the dark (ADR 0122). |
 | `js/view.js` | The 16:9 stage size (`stageW`/`stageH`) and the interface size setting (`VIEW.ui`, `--ui`) |
 | `js/compendium.js` | The in-game rule book (pause menu): chapters built from the tuning tables |
