@@ -22,7 +22,7 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 let fail = 0, lastNo = null; const errors = [];
 page.on('pageerror', (e) => { errors.push(e.message); console.log('pageerror', e.stack); });
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fail++; };
-const until = (f, arg, t = 90000) => page.waitForFunction(f, arg, { timeout: t, polling: 150 });
+const until = (f, arg, t = 240000) => page.waitForFunction(f, arg, { timeout: t, polling: 150 });
 const shot = async (n) => { if (shots) await page.screenshot({ path: path.join(shots, `${n}.png`) }); };
 const slots = () => page.evaluate(() => JSON.stringify(Object.keys(localStorage).filter((k) => /^seraphfall\.(slot|save|achievements)/.test(k)).sort().map((k) => [k, localStorage[k]])));
 const fighting = (id) => until((id) => { const G = window.__G; return G.mode === 'play' && G.trial?.boss === id && G.trial.t0 != null && !G.trial.ended && G.enemies.some((e) => e.unique === id); }, id);

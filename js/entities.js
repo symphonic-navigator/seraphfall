@@ -2145,7 +2145,9 @@ function beginSeraphfall(b) {
   // three flames of heaven (archonscenes.js, ADR 0123): the lights go out behind the third
   startChange(b, { dark: () => goDark(b), hands: () => spawnHands(b), done: () => finishSeraphfall(b) });
 }
+const CHANGE_CLOCK = 4.2; // what the change took before it was staged, so times stay comparable
 function finishSeraphfall(b) {
+  if (G.trial?.t0 != null) G.trial.t0 += b.transT - CHANGE_CLOCK; // watched or skipped, a trial counts the change alike
   b.form = 2; b.invuln = false; b.transT = undefined;
   b.name = 'Seraphfall';
   b.maxHp = Math.round(b.maxHp * BOSS.unboundHp); b.hp = b.maxHp;
