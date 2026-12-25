@@ -13,6 +13,7 @@ import { toon, spawnParticles, FX } from './gfx.js';
 import { makeFire } from './fire.js';
 import { makeColumn, drawColumn, burnRing, PAL } from './archonfx.js';
 import { play } from './rigged.js';
+import { kindle } from './pyro.js';
 import { fallArchon, mendArchon } from './archon.js';
 import { sfx, setTrack } from './audio.js';
 import { ARCHON_LAST_WORDS } from './data.js';
@@ -52,6 +53,7 @@ const setSeen = (k) => { try { localStorage.setItem(KEY + k, '1'); } catch { /* 
 const HOLY = [0xffffff, 0xfff2c8, 0xffd27a];
 
 let S = null; // the running scene
+
 export const heroHeld = () => !!S?.held;
 /** updatePlayer hands over what is pressed while the hero is held: a press may skip a scene already seen. */
 export function heldPress(pressed) { if (S && (pressed.confirm || pressed.back)) S.press = true; }
@@ -173,7 +175,7 @@ export function changeTick(b, dt) {
   while (S.n < 3 && t >= C.flames[S.n] - C.lead[S.n]) { S.n++; if (loud) sfx(`archonFlame${S.n}`); }
   const hit = (S.hit ??= 0); let now = 0; for (const f of C.flames) if (t >= f) now++;
   for (let n = hit + 1; n <= now; n++) {
-    S.hit = n; if (loud) flameFx(b, n);
+    S.hit = n; if (loud) { flameFx(b, n); kindle(b, n); }
     if (n === 1 && loud) burn(b, 1);
     if (n === 2) { tearWings(b, loud); if (loud) { sfx('wingTear'); burn(b, 2); } }
     if (n === 3) { if (!b.trans.tore) tearWings(b, false); becomeCrawler(b, loud); if (loud) sfx('slam'); }
@@ -229,7 +231,7 @@ function heroOfOld(b) { // he stands there again: whole, but for the mask
   const m = b.model;
   if (b.wings) { for (const { w, p, q, s } of b.wings) { w.visible = true; m.wings.add(w); w.position.copy(p); w.quaternion.copy(q); w.scale.copy(s); } }
   if (b.charred) for (const [mm, c] of b.charred) mm.color.copy(c);
-  mendArchon(m); m.crack = 1; S.mended = true;
+  mendArchon(m); m.crack = 1; S.mended = b.risen = true;
   const lit = new Set(); m.group.traverse((o) => { if (o.isMesh && o.visible && o.material?.emissive && o.material.map) lit.add(o.material); }); // light from within, taken back in dropScene
   S.lit = [...lit].map((mm) => ({ mm, e: mm.emissive.clone(), i: mm.emissiveIntensity, em: mm.emissiveMap })); for (const { mm } of S.lit) mm.emissive.set(0xffe6b8);
   const mat = toon(0xf4f0e8, { emissive: 0xfff0d0, emissiveIntensity: 0.35, side: THREE.DoubleSide });

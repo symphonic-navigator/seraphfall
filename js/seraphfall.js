@@ -9,6 +9,7 @@ import { rand } from './data.js';
 import { walkable, moveCircle } from './dungeon.js';
 import { GEO, basicC, spawnParticles, addTelegraph } from './gfx.js';
 import { PAL, burnRing, pillar, muzzle, featherHit, wake, rupture } from './archonfx.js';
+import { pyroDrop, pyroBeat, pyroHeat } from './pyro.js';
 import { damagePlayer } from './entities.js';
 import { foeSrc } from './recap.js';
 import { sfx, duckMusic, songPart, songAt } from './audio.js';
@@ -35,10 +36,10 @@ export function beginActs(b) {
 }
 
 // beats since the drop (negative in the breath before it). The song's own clock; without sound (muted by the browser, the
-// Lab, a test) the fight counts for itself.
+// Lab, a test, a server that can't jump into the file) the fight counts for itself.
 function beatNow(b) {
   const t = G.lab ? null : songAt(SONG.track);
-  return (t === null ? b.sing.t : t - SONG.drop) / BEAT;
+  return (t === null || t < SONG.breath - 1 ? b.sing.t : t - SONG.drop) / BEAT;
 }
 
 function beginHunt(b) {
@@ -61,7 +62,8 @@ function beginSong(b) {
 function drop(b) {
   b.sing.dropped = true; b.sing.at = songAt(SONG.track); b.invuln = false; b.hidden = false;
   for (const pl of b.pools || []) { pl.out = false; pl.red = true; pl.light.color.set(0xff2030); pl.light.distance = 16; pl.disc.material.color.set(0xff2030); }
-  G.shake = 0.9; sfx('scream'); sfx('slam');
+  pyroDrop(b); // the flash, and fire all around the hall (pyro.js, ADR 0124)
+  G.shake = 1; sfx('scream'); sfx('slam');
   const x = b.pos.x, z = b.pos.z; // the silence bursts: a red column, a wave through the whole hall
   pillar(x, z, 2.2, 14, PAL.blood, 1.5); burnRing(x, z, 13, PAL.blood, 1.3, 1.5); burnRing(x, z, 6, PAL.pale, 0.6, 1.2);
   spawnParticles(x, 0.6, z, 60, PAL.pale.spark, { tex: 'spark', speed: 13, up: 9, grav: 9, life: 1, size: 0.12, spread: 1.4 });
@@ -178,7 +180,7 @@ export function updateActs(b, dt, kit) {
   }
   const beat = beatNow(b), n = Math.floor(beat);
   S.pulse = Math.exp(-4 * (beat - n));
-  if (n !== S.last) { S.last = n; onBeat(b, beat, kit); }
+  if (n !== S.last) { S.last = n; onBeat(b, beat, kit); pyroBeat(b, n); }
   leapStep(b, dt, kit);
   S.hold = (S.hold || 0) - dt;
   if (!S.leap && S.hold <= 0) kit.crawl(b, dt);
@@ -186,7 +188,7 @@ export function updateActs(b, dt, kit) {
 }
 
 // ------------------------------------------------------------------ light
-export const poolGlow = (b, pl) => (pl.red ? 0.22 + 0.55 * (b.sing?.pulse || 0) : 1);
+export const poolGlow = (b, pl) => (pl.red ? 0.22 + 0.55 * (b.sing?.pulse || 0) + 1.1 * pyroHeat() : 1);
 // its eyes stay visible in the dark: the one fair warning
 export function updateEyes(b, dt) {
   const on = b.hidden && !b.dead && b.act >= 2;

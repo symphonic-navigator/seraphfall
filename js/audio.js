@@ -58,10 +58,11 @@ function startLoop(t, at = t.part?.from ?? 0, fade = t.part?.fade ?? LOOP.xfade)
   t.xf = 0; t.xfAt = at; t.xfLen = fade;
 }
 // A fight can own a section of its song (Seraphfall, seraphfall.js): the track loops between `from` and `to` with a seam of
-// `fade` seconds; `at` jumps there now, crossfading over `cut` seconds. Changing the track ends it.
-export function songPart(name, { from, to, fade = LOOP.xfade, at = null, cut = 0.2 }) {
+// `fade` seconds; `at` jumps there now, crossfading over `cut` seconds; `once` plays to the end of the file and stops (the
+// credits). Changing the track ends it.
+export function songPart(name, { from, to, fade = LOOP.xfade, at = null, cut = 0.2, once = false }) {
   const t = tracks[name]; if (!t) return;
-  t.part = { from, to, fade };
+  t.part = { from, to, fade, once };
   if (at === null || current !== name || voice(t).paused) return;
   endLoop(t); startLoop(t, at, cut);
 }
@@ -88,7 +89,7 @@ export function initAudio() {
     t.els[1].preload = 'none';
     // safety net: frames stop in a background tab, so a voice can run out before the crossfade starts
     t.els.forEach((a, i) => a.addEventListener('ended', () => {
-      if (i !== t.cur || t.target === 0) return;
+      if (i !== t.cur || t.target === 0 || t.part?.once) return;
       if (t.xf === null) startLoop(t);
       endLoop(t);
       if (document.hidden) voice(t).volume = t.els[1 - t.cur].volume;
@@ -236,7 +237,9 @@ const SAMPLE_KEYS = ['swing', 'swing3', 'hit', 'hitMyth', 'bow', 'arrowHit', 'sp
   // the Archon's opening (opening.js, ADR 0120): heartbeats + whisper in one piece, heaven falling apart
   'archonDark', 'archonCollapse',
   // the flames that make him Seraphfall, and the mask that mends in his death (archonscenes.js, ADR 0123)
-  'archonFlame1', 'archonFlame2', 'archonFlame3', 'archonMend'];
+  'archonFlame1', 'archonFlame2', 'archonFlame3', 'archonMend',
+  // the pyro of Seraphfall's song (pyro.js, ADR 0124)
+  'pyroBig', 'pyroJet'];
 // per-key gain so frequent sounds don't dominate
 const SAMPLE_GAIN = {
   hit: 0.55, hitMyth: 0.5, pickup: 0.45, arrowHit: 0.5, swing: 0.7, swing3: 0.85, bow: 0.65, enemyShoot: 0.45,
@@ -246,7 +249,7 @@ const SAMPLE_GAIN = {
   trapSet: 0.6, nomana: 0.7, wisp: 0.6, confirm: 0.6, clear: 0.8, victory: 0.9, die: 1.0,
   petHowl: 0.45, petYip: 0.45, petPurr: 0.55, petChirp: 0.5, petHoot: 0.45,
   mimicWake: 0.95, mimicBite: 0.85, mimicTongue: 0.75, mimicPeek: 1.6,
-  archonDark: 1, archonCollapse: 0.8, archonFlame1: 0.85, archonFlame2: 0.95, archonFlame3: 1.1, archonMend: 1.2,
+  archonDark: 1, archonCollapse: 0.8, archonFlame1: 0.85, archonFlame2: 0.95, archonFlame3: 1.1, archonMend: 1.2, pyroBig: 1.1, pyroJet: 0.4,
   bossShot: 0.35, thanks: 1.4, lastWords: 1.4, lastWordsJudgement: 1.4, scream: 0.9, crawl: 0.8, dodge: 0.6, enemyDie: 0.6, loot: 0.6, hurt: 0.8, slam: 0.9, burst: 0.8, spell: 0.7,
 };
 const buffers = {};
@@ -260,7 +263,7 @@ function loadSamples() {
       .catch(() => { /* keep synth fallback for this key */ });
   }
 }
-const VOICE_LINES = new Set(['thanks', 'lastWords', 'lastWordsJudgement', 'archonDark', 'archonCollapse', 'archonFlame1', 'archonFlame2', 'archonFlame3', 'archonMend']); // spoken lines and scenes keep their pitch
+const VOICE_LINES = new Set(['thanks', 'lastWords', 'lastWordsJudgement', 'archonDark', 'archonCollapse', 'archonFlame1', 'archonFlame2', 'archonFlame3', 'archonMend', 'pyroBig']); // spoken lines and scenes keep their pitch
 function playSample(name) {
   const b = buffers[name]; if (!b) return false;
   const src = ctx.createBufferSource(); src.buffer = b;
