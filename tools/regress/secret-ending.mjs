@@ -72,7 +72,7 @@ try {
     }, { tier, uniques });
     await page.waitForFunction(() => window.__G.boss?.active, null, { timeout: 60000 });
     if (shots) { await page.waitForTimeout(800); await page.screenshot({ path: path.join(shots, `secret-${name}-meet.png`) }); }
-    await page.evaluate(async () => { const E = await import('./js/entities.js'), b = window.__G.boss; b.form = 2; b.invuln = false; b.shield = 0; E.damageEnemy(b, 1e9, 'melee'); });
+    await page.evaluate(async () => { const E = await import('./js/entities.js'), b = window.__G.boss; b.form = 2; b.act = 3; b.invuln = false; b.shield = 0; E.damageEnemy(b, 1e9, 'melee'); });
     await page.waitForFunction(() => window.__G.mode === 'win', null, { timeout: 180000 });
     if (shots) { await page.waitForTimeout(1500); await page.screenshot({ path: path.join(shots, `secret-${name}-win.png`) }); }
     return page.evaluate(() => { const b = window.__G.boss; return { thorough: b.thorough, secret: b.secret, apo: !!b.apotheosis, said: window.__said.join(' | '), win: document.getElementById('winText').textContent, stats: document.getElementById('winStats').textContent }; });

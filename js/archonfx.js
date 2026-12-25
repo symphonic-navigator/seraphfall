@@ -1,6 +1,6 @@
 // Fire, light and sound of the Archon's fight (docs/adr/0121-archon-changes.md): everything that burns, tears or rings in
-// it is drawn by one small family of shaders on a scrolling noise, in three palettes: the heaven he comes from (holy), the
-// choir in his chest (choir), what is left of him (blood). The warnings on the floor stay as they are; these are what
+// it is drawn by one small family of shaders on a scrolling noise, in a few palettes: the heaven he comes from (holy), the
+// choir in his chest (choir), what is left of him (blood; pale once his hall is red). The warnings on the floor stay as they are; these are what
 // follows them. One-shot effects live in `live` and dispose of themselves; updateBoss calls updateArchonFx.
 import * as THREE from 'three';
 import { G } from './state.js';
@@ -11,6 +11,7 @@ export const PAL = {
   holy: pal(0xff8a1e, 0xffdc8c, 0xfffcf0, [0xffffff, 0xfff2c8, 0xffd27a]),
   choir: pal(0x5a14b0, 0xc25cff, 0xfaeaff, [0xffffff, 0xe2b0ff, 0xb04aff]),
   blood: pal(0x8a0410, 0xff3038, 0xffdccc, [0xffb090, 0xff4a3a, 0xc01020]),
+  pale: pal(0xff4a24, 0xffd49a, 0xfffaf0, [0xffffff, 0xffe6b0, 0xff8a5a]), // act 3: red would vanish on the red floor
 };
 const rand = (a, b) => a + Math.random() * (b - a);
 const cl = (v) => Math.max(0, Math.min(1, v)), sm = (v) => { v = cl(v); return v * v * (3 - 2 * v); };
@@ -41,7 +42,8 @@ const FRAG = {
   column: `void main() {
     float y = vP.y, e = (1.0 - min(uK, 1.0)) * 0.42;
     vec3 q = vec3(vP.x * 1.6, y * 3.2 - uT * 3.4, vP.z * 1.6);
-    float n = fbm(q + fbm(q * 0.7 + 11.0) * 1.3);
+    if (y > uGrow + 0.25 || vF < 0.04) discard; // nothing burns there: save the noise
+    float n = fbm(q + n3(q * 0.7 + 11.0) * 1.3);
     float front = smoothstep(uGrow + 0.02, uGrow - 0.28, y + (n - 0.5) * 0.45);
     float lick = smoothstep(0.26 + y * 0.32 + e, 0.72 + y * 0.2 + e, n + (1.0 - y) * 0.22);
     float heat = lick * front * pow(vF, 1.35) * smoothstep(0.0, 0.05, y + n * 0.03);
@@ -49,7 +51,7 @@ const FRAG = {
   }`,
   // fire running outwards over the floor (plane -1..1, uGrow = how far)
   ring: `void main() {
-    float r = length(vP.xz), e = (1.0 - min(uK, 1.0)) * 0.3; vec2 d = vP.xz / max(r, 1e-3);
+    float r = length(vP.xz), e = (1.0 - min(uK, 1.0)) * 0.3; if (r > min(1.0, uGrow + 0.2)) discard; vec2 d = vP.xz / max(r, 1e-3);
     float n = fbm(vec3(d * 3.2, r * 2.6 - uT * 2.8)), w = (r - uGrow + (n - 0.5) * 0.16);
     float rim = exp(-w * w * (w > 0.0 ? 420.0 : 60.0)) * smoothstep(0.2 + e, 0.62 + e, n + 0.12);
     float inside = smoothstep(uGrow, uGrow * 0.3, r) * smoothstep(0.42 + e, 0.85 + e, n) * 0.5;
@@ -74,7 +76,8 @@ const FRAG = {
   }`,
   // sound: rings of a scream that travel through a cone (circle sector, radius 1)
   song: `void main() {
-    float r = length(vP.xz), n = fbm(vec3(vP.xz * 5.0, uT * 2.0)), edge = smoothstep(uR, uR - 0.16, abs(atan(vP.z, vP.x)));
+    float r = length(vP.xz); if (r > uGrow + 0.05 || r < uGrow - 0.7) discard;
+    float n = fbm(vec3(vP.xz * 5.0, uT * 2.0)); float edge = smoothstep(uR, uR - 0.16, abs(atan(vP.z, vP.x)));
     float w = r + (n - 0.5) * 0.05, bands = pow(0.5 + 0.5 * sin((w - uGrow) * 62.0), 5.0);
     float env = smoothstep(uGrow + 0.01, uGrow - 0.03, w) * smoothstep(uGrow - 0.62, uGrow - 0.02, w);
     float a = env * edge * (bands * 0.85 + 0.12 + 0.35 * smoothstep(uGrow - 0.06, uGrow, w)) * smoothstep(1.0, 0.9, r) * smoothstep(0.03, 0.12, r);
@@ -208,4 +211,9 @@ export function lightPool(r, color = 0xbcd4ff) {
   }
   const m = new THREE.Mesh(FLAT, new THREE.MeshBasicMaterial({ map: poolTex, color, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
   m.scale.setScalar(r); return m;
+}
+
+/** Draws every kind of fire once, unseen, as the level loads: the graphics card compiles them there and not mid-fight. */
+export function warmArchonFx(parent) {
+  for (const k in FRAG) { const m = mesh(FLAT, k, PAL.holy, 0); m.scale.setScalar(1e-4); m.onAfterRender = () => { m.onAfterRender = () => {}; m.visible = false; }; parent.add(m); }
 }

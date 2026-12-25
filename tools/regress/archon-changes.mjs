@@ -37,9 +37,9 @@ const arena = async () => {
   for (let i = 0; i < 40 && await page.evaluate(() => window.__G.mode === 'opening'); i++) { await page.keyboard.press('Enter'); await page.waitForTimeout(400); }
   await until(() => window.__G.mode === 'play' && window.__G.boss?.active && window.__G.boss.model.rigged);
 };
-const kill = () => page.evaluate(async () => { const E = await import('./js/entities.js'), b = window.__G.boss; b.invuln = false; b.shield = 0; E.damageEnemy(b, 1e9, 'melee'); });
+const kill = () => page.evaluate(async () => { const E = await import('./js/entities.js'), b = window.__G.boss; window.__G.player.iframes = 1e9; b.shield = 0; if (b.form === 2) b.act = 3; b.invuln = false; E.damageEnemy(b, 1e9, 'melee'); }); // act 3: before it a deadly blow only ends the act (ADR 0122)
 const held = () => page.evaluate(async () => {
-  const E = await import('./js/entities.js'), G = window.__G, p = G.player, h = p.hp; p.iframes = 0; E.damagePlayer(50, G.boss.pos.x, G.boss.pos.z);
+  const E = await import('./js/entities.js'), G = window.__G, p = G.player, h = p.hp; p.iframes = 0; E.damagePlayer(50, G.boss.pos.x, G.boss.pos.z); p.iframes = 1e9; // the fight in between is not what is tested
   return { hurt: h - p.hp, x: p.pos.x, z: p.pos.z, ...window.__scene.state(), hud: document.body.classList.contains('opening') };
 });
 const free = () => page.evaluate(() => { const G = window.__G, b = G.boss; return { zoom: G.camera.zoom, hud: !document.body.classList.contains('opening'), scene: window.__scene.state(), form: b.form, inv: !!b.invuln, crawler: b.model.stage, wings: b.model.wings.children.length }; });

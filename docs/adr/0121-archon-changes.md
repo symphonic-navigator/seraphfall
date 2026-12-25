@@ -26,8 +26,9 @@ camera with the same five numbers as the opening. `dropScene()` is the only way 
 - Each plays in full once per browser, afterwards one press skips it. In the Lab and with `?opening=off` both run in the
   old 4.2 seconds without camera or hold, so no measured fight changes.
 
-**One small library of effects (js/archonfx.js).** Shader fire in three palettes, so that colour says who is speaking:
-gold = heaven (judgement, the changes), violet = the choir (form 1), red = Seraphfall. Column, floor ring, beam, song cone,
+**One small library of effects (js/archonfx.js).** Shader fire in a few palettes, so that colour says who is speaking:
+gold = heaven (judgement, the changes), violet = the choir (form 1), red = Seraphfall, pale fire in its last act, where
+red would vanish on the red floor (ADR 0122). Column, floor ring, beam, song cone,
 torn tear, feather strike, rupture. The marks on the floor, all hit shapes, times and damage are untouched.
 
 ## Consequences
@@ -35,6 +36,7 @@ torn tear, feather strike, rupture. The marks on the floor, all hit shapes, time
 - A dying flame is eaten by its own noise (`e` in the shaders). A plain fade looks like coloured glass.
 - Effects share their geometry. Only the material belongs to one effect and is disposed with it (`userData.own`,
   `userData.ownGeo` for the few that bring their own shape), so a long fight leaves nothing on the card (ADR 0112).
+- `warmArchonFx` draws each kind once, unseen, as depth 8 loads, so no shader compiles in the middle of a fight.
 - `goDark` adds lights and makes three.js compile every material again. It happens behind the third flame's glare.
 - The last words stand as text at the bottom. They follow the rule of ADR 0119: only opacity and background position move.
 - Test: `tools/regress/archon-changes.mjs`.
