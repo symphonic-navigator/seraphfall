@@ -405,7 +405,7 @@ Gems the Tithe-Taker holds are marked in the inventory until they are won back. 
 **Boss test** (dev mode, top of the Depth Trials setup, `js/bosstest.js`): fight one Unique with one hero, as often as it
 takes. The hero kept at the end of the depth before is picked if there is one (run log), else the reference set. The boss is
 alone on its depth, no omens, the hero starts in front of its chamber; the fight ends when one of them falls and goes to
-`trials` with `boss` and `slain` / `died`. The run in the slot is not touched. `node tools/regress/boss-test.mjs` tests it.
+`trials` with `boss` and `slain` / `died`. Every try has its own fight log, named boss-date-time. The run in the slot is not touched. `node tools/regress/boss-test.mjs` tests it.
 `node tools/regress/boss-legendary.mjs` tests the draw and the drops.
 
 **Life graph** ([ADR 0063](docs/adr/0063-life-graph.md)): `F8` in dev mode (or the debug menu row) shows a small
