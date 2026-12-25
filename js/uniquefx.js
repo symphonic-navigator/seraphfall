@@ -31,6 +31,14 @@ export function discMesh(color, r, opacity = 0.4, additive = false, rim = null) 
   g.userData.disc = d; g.position.y = 0.035;
   return g;
 }
+// a wedge of missing ground, opening along +x (turn it by angle - 90 degrees)
+export function gapMesh(r0, r1, half, color, rimColor) {
+  const g = new THREE.Group(), flatRing = (a, b, from, len) => new THREE.RingGeometry(a, b, 28, 1, from, len).rotateX(-Math.PI / 2);
+  const fill = own(new THREE.Mesh(flatRing(r0, r1, -half, half * 2), flat(color, 0.2))); g.add(fill);
+  for (const s of [-1, 1]) { const m = own(new THREE.Mesh(new THREE.PlaneGeometry(r1 - r0, 0.14).rotateX(-Math.PI / 2), flat(rimColor, 0.8, true))); m.position.set(Math.cos(half) * (r0 + r1) / 2, 0.01, -s * Math.sin(half) * (r0 + r1) / 2); m.rotation.y = s * half; g.add(m); }
+  const inner = own(new THREE.Mesh(flatRing(r0 - 0.07, r0 + 0.07, -half, half * 2), flat(rimColor, 0.8, true))); inner.position.y = 0.01; g.add(inner);
+  g.position.y = 0.05; g.userData.fill = fill; return g;
+}
 // everything of a room outside a circle: the ring trench, the broken island
 export function edgeMesh(lair, R, color, opacity, rimColor) {
   const g = new THREE.Group(), s = new THREE.Shape();

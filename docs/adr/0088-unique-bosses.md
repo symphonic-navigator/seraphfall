@@ -350,6 +350,14 @@ inside the run, so the trials' setup got a boss test (`js/bosstest.js`): real ch
   Aim: about 60 to 75 s and the Warden's 10 % per second, hardest blow (the Nurse's hands) about 48 %. Average bot, 8 fights:
   Angel 8 won, 39 s; Nurse 8, 44 s; the Herald at damage 28 only 2 (hence 22, not simulated). Their own ideas hardly mattered to a hero who keeps moving: the
   Angel's echo did 15 % of its damage, one bite came from a cradle.
+- Chris had not noticed their ideas at all: "run around like mad and roll all the time, that is what the hunter is built for".
+  They punished standing still. Now they take away the room to run, and each says so in a big line the first time:
+  - Recording Angel: the echo leaves burning script on the hero's old path (3.5 s, phase 2: 4.5 s; one shared 0.6 s clock).
+  - Lullaby Nurse: two (three) pink circles on the ground, the first one where the hero is heading; inside, the sleep meter
+    fills in 1.3 s even while running. Rolling through is free.
+  - Last Herald: each blast tears its cone out of the island for 6 s (9 s) on top of the shrinking edge. A roll carries the
+    hero over; whoever stands there falls and is put back beside it. Damage of a fall 1.3 to 1.
+  Average bot, 8 fights: Angel 7 won, Nurse 8, Herald 3 (before the softer fall).
 - The result screen of a trial stops play before the recorder's six quiet seconds are over, so the last fight was saved late
   or merged with the next one. Every trial now saves it when it ends (`flushFightRec`), and in a boss test each try is one
   log of its own, named boss-date-time (`warden-halter-2026-12-25-18-31-10`), wins, deaths and restarts alike.

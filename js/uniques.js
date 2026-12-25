@@ -25,7 +25,7 @@ import { showBanner, toast, dmgNum } from './ui.js';
 import { sfx, setTrack, currentTrack } from './audio.js';
 import { CL, logEvent, foeId } from './combatlog.js';
 import { DEV } from './dev.js';
-import { PROPS, ringMesh, discMesh, edgeMesh, lineMesh, echoMesh, standIn, emberRing, dispose, drawBar } from './uniquefx.js';
+import { PROPS, ringMesh, discMesh, edgeMesh, gapMesh, lineMesh, echoMesh, standIn, emberRing, dispose, drawBar } from './uniquefx.js';
 
 // ---------------------------------------------------------------- the switch, loot and shared numbers
 export const UNIQUE = {
@@ -74,11 +74,11 @@ export const UNIQUES = {
   pilgrim: { depth: 6, name: 'The Ashen Pilgrim', epithet: 'A thousand years on its knees', quote: 'Let me through. Just let me through.', height: 2.8, r: 0.9, look: [0x5a5048, 0x8a8a90, 0xffd060],
     hp: 3950, dmg: 29, speed: 1.75, stagger: 0.7, reach: [0.25, 0.2, 0.15, 0.1], aura: 6, auraTaken: 0.75, sweep: 1.4, bomb: 1.2, bombs: 3, bolt: 0.7 },
   recorder: { depth: 8, name: 'The Recording Angel', epithet: 'It is written', quote: 'It is written. All of it.', height: 3.0, r: 0.8, look: [0xf0ece0, 0xf8f4ee, 0xffe08a],
-    hp: 4400, dmg: 30, speed: 2.2, delay: 4, echoShot: 0.6, echoEvery: 0.45, quill: 0.7, ringDmg: 0.9, ringShots: 20 },
+    hp: 4400, dmg: 30, speed: 2.2, delay: 4, echoShot: 0.6, echoEvery: 0.45, trail: 0.3, trailStep: 1, trailR: 0.62, trailFor: [3.5, 4.5], quill: 0.7, ringDmg: 0.9, ringShots: 20 },
   nurse: { depth: 8, name: 'The Lullaby Nurse', epithet: 'Hush now', quote: 'Hush now. Hush.', height: 2.8, r: 0.65, look: [0xf4f0f4, 0xf8f4f4, 0xff9ad8],
-    hp: 4200, dmg: 35, speed: 2.3, fill: 0.2, drain: 0.5, still: 1.3, sleep: 2, hatch: 6, cradleHp: 0.045, note: 0.6, slap: 1.4, cap: 5 },
+    hp: 4200, dmg: 35, speed: 2.3, fill: 0.2, drain: 0.5, still: 1.3, sleep: 2, lull: 0.75, lullR: 2.2, lullFor: 7, lulls: [2, 3], hatch: 6, cradleHp: 0.045, note: 0.6, slap: 1.4, cap: 5 },
   herald: { depth: 8, name: 'The Last Herald', epithet: 'Who blows the end', quote: '', height: 3.3, r: 0.95, look: [0x2a2030, 0xd8d0b8, 0xffd060],
-    hp: 5000, dmg: 22, speed: 2.0, blast: 1.2, push: 20, half: 0.42, step: 1.2, min: 5.5, fall: 1.3, feather: 0.65, bounce: 0.9, regrow: 16 },
+    hp: 5000, dmg: 22, speed: 2.0, blast: 1.2, push: 20, half: 0.42, step: 1.2, min: 5.5, fall: 1, feather: 0.65, bounce: 0.9, regrow: 16, breachFor: [6, 9] },
 };
 export const UNIQUE_IDS = Object.keys(UNIQUES);
 export const uniquesFor = (L) => UNIQUE_IDS.filter((id) => UNIQUES[id].depth === L);
@@ -392,10 +392,26 @@ function wave(e, o) {
 }
 // a pool on the ground. kind: wax (slows, can burn), fire, holy (hurts both sides)
 function pool(e, kind, x, z, r, life, o = {}) {
-  const c = { wax: [0xe8c884, 0.55, false], fire: [0xff5a10, 0.45, true], holy: [0xfff0b0, 0.4, true], ink: [0x140a1a, 0.7, false] }[kind];
-  const h = { k: 'pool', kind, e, x, z, r, life, t: 0, tick: 0, burn: 0, dmg: o.dmg ?? 0.4, mesh: discMesh(c[0], r, c[1], c[2], kind === 'wax' ? 0xfff0c0 : c[0]) };
+  const c = { wax: [0xe8c884, 0.55, false], fire: [0xff5a10, 0.45, true], holy: [0xfff0b0, 0.4, true], ink: [0x140a1a, 0.7, false], script: [0x6a2206, 0.6, false], lull: [0xff7ac8, 0.34, true] }[kind];
+  const h = { k: 'pool', kind, e, x, z, r, life, t: 0, tick: 0, burn: 0, dmg: o.dmg ?? 0.4, mesh: discMesh(c[0], r, c[1], c[2], kind === 'wax' ? 0xfff0c0 : kind === 'script' ? 0xffa020 : c[0]) };
   h.mesh.position.x = x; h.mesh.position.z = z; G.levelGroup.add(h.mesh); HZ.push(h); return h;
 }
+// a wedge of ground breaks away for a while (the Last Herald): it glows, then it is gone; rolling over it is allowed
+function breach(e, x, z, angle, half, r, life) {
+  const h = { k: 'gap', shape: 'cone', e, x, z, angle, half, r, r0: 1.4, warm: 1.1, t: 0, life, dmg: UNIQUES.herald.fall, what: 'The fall', mesh: gapMesh(1.4, r, half, 0x05040c, 0xa8c0ff) };
+  h.mesh.position.x = x; h.mesh.position.z = z; h.mesh.rotation.y = angle - Math.PI / 2; G.levelGroup.add(h.mesh); HZ.push(h); return h;
+}
+// the hero is over the drop: hurt, and put back on firm ground at (x, z)
+function fall(h, x, z) {
+  const p = G.player; damagePlayer(h.e.dmg * h.dmg, undefined, undefined, foeSrc(h.e, h.what));
+  const at = nearFree(x, z);
+  spawnParticles(p.pos.x, 0.4, p.pos.z, 24, [0xffffff, 0xa8b8ff], { tex: 'smoke', speed: 2.5, up: 1, life: 0.7, size: 0.4 });
+  p.pos.set(at.x, 0, at.z); p.kbx = p.kbz = 0; p.iframes = Math.max(p.iframes, 1); dmgNum(p.pos, 'You fell', '#a8c0ff', true); sfx('slam');
+}
+// firm ground: inside the island's edge and not over a breach
+const overDrop = (x, z) => HZ.some((h) => (h.k === 'gap' && h.warm <= 0 && telegraphCovers(h, x, z, 0.4) && Math.hypot(x - h.x, z - h.z) > h.r0) || (h.k === 'edge' && h.mode === 'fall' && Math.hypot(x - h.x, z - h.z) > h.R - 0.6));
+// a boss's idea, said big the first time it shows in a fight
+function idea(e, title, text) { if (e.S.told) return; e.S.told = true; showBanner(title, text); }
 function ignite(h, sec) { if (h.burn > 0) return; h.burn = sec; h.tick = 0.35; h.mesh.userData.disc.material.color.setHex(0xff6a10); h.mesh.userData.disc.material.blending = THREE.AdditiveBlending; FX.blast(h.x, 0.3, h.z, [0xff8a20, 0xff4a10], h.r * 0.5); sfx('burst'); }
 // the arena's edge: outside R it burns (trench) or drops the hero (island)
 function setEdge(e, S, R, o) {
@@ -404,7 +420,7 @@ function setEdge(e, S, R, o) {
   const h = { k: 'edge', e, R, warm: o.warm ?? 1, tick: 0, dmg: o.dmg, mode: o.mode, what: o.what, x: e.lair.cx, z: e.lair.cz, mesh: edgeMesh(e.lair, R, o.color, o.opacity, o.rim) };
   G.levelGroup.add(h.mesh); HZ.push(h); S.edge = h; return h;
 }
-export const hazardAt = (h, x, z, pad = 0) => (h.k === 'pool' ? Math.hypot(x - h.x, z - h.z) < h.r + pad : h.k === 'edge' ? Math.hypot(x - h.x, z - h.z) > h.R - pad : false);
+export const hazardAt = (h, x, z, pad = 0) => (h.k === 'pool' ? Math.hypot(x - h.x, z - h.z) < h.r + pad : h.k === 'edge' ? Math.hypot(x - h.x, z - h.z) > h.R - pad : h.k === 'gap' ? telegraphCovers(h, x, z, pad) && Math.hypot(x - h.x, z - h.z) > h.r0 : false);
 export function updateUniques(dt) {
   const p = G.player;
   if (!p) return;
@@ -428,6 +444,8 @@ export function updateUniques(dt) {
       const hot = h.burn > 0 || h.kind === 'fire' || h.kind === 'holy';
       if (hot && inside && h.tick <= 0) { h.tick = 0.6; damagePlayer(h.e.dmg * h.dmg, undefined, undefined, foeSrc(h.e, h.kind === 'holy' ? 'Holy light' : 'Burning ground')); }
       if (h.kind === 'holy' && h.e && !h.e.dead && dist(h.e.pos, h) < h.r + h.e.r) { h.bossT = (h.bossT || 0) - dt; if (h.bossT <= 0) { h.bossT = 0.6; damageEnemy(h.e, h.e.maxHp * UNIQUES.warden.bite * 0.5, 'myth', { noMod: true, noKb: true, quiet: false, silent: true, skill: 'holy-light' }); } }
+      if (h.kind === 'script' && h.t > 0.35 && Math.random() < dt * 5) spawnParticles(h.x + rand(-h.r, h.r) * 0.6, 0.15, h.z + rand(-h.r, h.r) * 0.6, 1, [0xffa030, 0xff5a10], { tex: 'flame', speed: 0.3, up: 1.8, grav: -1.5, life: 0.45, size: 0.3 });
+      if (h.kind === 'script' && inside && h.t > 0.35 && p.iframes <= 0 && !(h.e.S.inkT > 0)) { h.e.S.inkT = 0.6; damagePlayer(h.e.dmg * h.dmg, undefined, undefined, foeSrc(h.e, 'Burning script')); } // one clock for the whole trail
       const left = h.life - h.t; h.mesh.scale.setScalar(Math.min(1, h.t * 5, Math.max(0.01, left * 2)));
       if (left <= 0) { dispose(h.mesh); HZ.splice(i, 1); }
     } else if (h.k === 'edge') {
@@ -436,11 +454,19 @@ export function updateUniques(dt) {
       if (h.warm > 0 || p.dead || d < h.R + 0.1) continue;
       if (h.mode === 'fall') {
         if (p.dodgeT > 0) continue; // rolling over it is allowed, ending there is not
-        damagePlayer(h.e.dmg * h.dmg, undefined, undefined, foeSrc(h.e, h.what));
-        const a = ang(p.pos.x - h.x, p.pos.z - h.z), at = nearFree(h.x + Math.sin(a) * (h.R - 1.5), h.z + Math.cos(a) * (h.R - 1.5));
-        spawnParticles(p.pos.x, 0.4, p.pos.z, 24, [0xffffff, 0xa8b8ff], { tex: 'smoke', speed: 2.5, up: 1, life: 0.7, size: 0.4 });
-        p.pos.set(at.x, 0, at.z); p.kbx = p.kbz = 0; p.iframes = Math.max(p.iframes, 1); dmgNum(p.pos, 'You fell', '#a8c0ff', true); sfx('slam');
+        const a = ang(p.pos.x - h.x, p.pos.z - h.z); let q = null;
+        for (const o of [0, 0.5, -0.5, 1, -1, 1.6, -1.6]) { const x = h.x + Math.sin(a + o) * (h.R - 1.5), z = h.z + Math.cos(a + o) * (h.R - 1.5); if (!overDrop(x, z)) { q = { x, z }; break; } }
+        fall(h, (q || h).x, (q || h).z);
       } else { p.slowK = Math.min(p.slowK ?? 1, 0.75); if (h.tick <= 0) { h.tick = 0.6; damagePlayer(h.e.dmg * h.dmg, undefined, undefined, foeSrc(h.e, h.what)); } }
+    } else if (h.k === 'gap') {
+      h.warm -= dt; h.t += dt; const f = h.mesh.userData.fill.material, left = h.life - h.t;
+      f.opacity += ((h.warm > 0 ? 0.3 + Math.sin(G.time * 16) * 0.14 : left < 0.6 ? 0.3 : 0.96) - f.opacity) * Math.min(1, dt * 9);
+      if (left <= 0) { dispose(h.mesh); HZ.splice(i, 1); continue; }
+      if (h.warm > 0 || left < 0.6 || p.dead || p.dodgeT > 0 || d < h.r0 || !telegraphCovers(h, p.pos.x, p.pos.z, -0.1)) continue;
+      // back beside the break, on the nearer side first
+      const dd = Math.min(Math.max(d, 2.5), h.r - 1), side = angDiff(ang(p.pos.x - h.x, p.pos.z - h.z), h.angle) >= 0 ? 1 : -1; let q = null;
+      for (const o of [side, -side]) for (const w of [0.7, 1.2, 2]) { const a = h.angle + o * (h.half + w / dd + 0.15), x = h.x + Math.sin(a) * dd, z = h.z + Math.cos(a) * dd; if (!q && !overDrop(x, z)) q = { x, z }; }
+      fall(h, (q || h).x, (q || h).z);
     } else if (h.k === 'wire') {
       h.t += dt; h.arm -= dt;
       h.mesh.material.opacity = h.arm > 0 ? 0.08 : 0.42 + Math.sin(h.t * 5) * 0.12;
@@ -908,7 +934,7 @@ const BOSSES = {
     setup(e, S) { S.tape = []; S.ghosts = []; },
     tick(e, S, dt, p) {
       const U = UNIQUES.recorder;
-      S.recT = (S.recT || 0) - dt;
+      S.recT = (S.recT || 0) - dt; S.inkT = (S.inkT || 0) - dt;
       for (const pr of G.projs) if (pr.owner === 'p' && !pr._rec) { pr._rec = true; if (!(S.shotT > 0)) { S.shotT = U.echoEvery; S.cue = pr.a; } }
       S.shotT = (S.shotT || 0) - dt;
       if (p.atkT > 0 && !S.wasAtk) S.cue = p.face; S.wasAtk = p.atkT > 0;
@@ -919,9 +945,12 @@ const BOSSES = {
         if (at < (S.tape[0]?.t ?? 0)) return;
         if (!g.mesh) { g.mesh = meshes(e, echoMesh(p), p.pos.x, p.pos.z); sfx('ghostGlide'); }
         let c = null; for (const f of S.tape) { if (f.t > at) break; c = f; if (f.t > g.last) { g.last = f.t; if (f.shot !== null) { if (p.path === 'sword') { mark(e, { x: f.x + Math.sin(f.shot), z: f.z + Math.cos(f.shot), r: 1.7, tell: 0.3, dmg: U.echoShot * 1.4, what: 'Your own blade', color: 0xa8c8ff }); } else shot(e, f.x, f.z, f.shot, { dmg: U.echoShot, speed: 12, life: 1.3, r: 0.2, color: 0x8ab0ff, core: 0xffffff, what: 'Your own shot' }); } } }
-        if (c) { const m = g.mesh; m.position.x += (c.x - m.position.x) * Math.min(1, dt * 14); m.position.z += (c.z - m.position.z) * Math.min(1, dt * 14); m.rotation.y = c.a; }
+        if (c) { const m = g.mesh; m.position.x += (c.x - m.position.x) * Math.min(1, dt * 14); m.position.z += (c.z - m.position.z) * Math.min(1, dt * 14); m.rotation.y = c.a;
+          // it writes as it walks: the hero's old way burns
+          if (!g.ink || Math.hypot(c.x - g.ink.x, c.z - g.ink.z) >= U.trailStep) { g.ink = { x: c.x, z: c.z }; pool(e, 'script', c.x, c.z, U.trailR, U.trailFor[S.phase - 1] ?? U.trailFor[0], { dmg: U.trail }); idea(e, 'It writes your path', 'Where you ran, the script burns. Do not cross your own trail.'); }
+        }
       });
-      S.hint = `It writes down what you do. ${S.phase === 2 ? 'Two echoes repeat' : 'Your echo repeats'} it ${U.delay} s later: mind where you shot from`;
+      S.hint = `It writes down what you do. ${S.phase === 2 ? 'Two echoes walk' : 'Your echo walks'} your path ${U.delay} s later: the script burns, and it fires your own shots`;
       S.meter = null;
     },
     *phase2(e) { say(e, 'A second copy'); yield 0.8; },
@@ -944,12 +973,13 @@ const BOSSES = {
     float: true,
     setup(e, S) { S.sleep = 0; S.lx = null; },
     tick(e, S, dt, p) {
-      const U = UNIQUES.nurse, v = S.lx === null ? 9 : Math.hypot(p.pos.x - S.lx, p.pos.z - S.lz) / Math.max(1e-3, dt); S.lx = p.pos.x; S.lz = p.pos.z;
+      const U = UNIQUES.nurse, v = S.lx === null ? 9 : Math.hypot(p.pos.x - S.lx, p.pos.z - S.lz) / Math.max(1e-3, dt), k = Math.min(1, dt * 4) / Math.max(1e-3, dt); if (S.lx !== null) { S.mx = (S.mx || 0) * (1 - Math.min(1, dt * 4)) + (p.pos.x - S.lx) * k; S.mz = (S.mz || 0) * (1 - Math.min(1, dt * 4)) + (p.pos.z - S.lz) * k; } S.lx = p.pos.x; S.lz = p.pos.z;
       S.v = (S.v ?? 5) + (v - (S.v ?? 5)) * Math.min(1, dt * 5);
-      if (p.sleepT > 0) { S.sleep = 0; } else if (S.v < U.still) S.sleep += U.fill * (S.phase === 2 ? 1.35 : 1) * dt; else S.sleep = Math.max(0, S.sleep - U.drain * dt);
+      const lulled = p.dodgeT <= 0 && HZ.some((h) => h.kind === 'lull' && h.t > 0.3 && Math.hypot(p.pos.x - h.x, p.pos.z - h.z) < h.r);
+      if (p.sleepT > 0) { S.sleep = 0; } else if (lulled) S.sleep += U.lull * dt; else if (S.v < U.still) S.sleep += U.fill * (S.phase === 2 ? 1.35 : 1) * dt; else S.sleep = Math.max(0, S.sleep - U.drain * dt);
       if (S.sleep >= 1) { S.sleep = 0; p.sleepT = U.sleep; dmgNum(p.pos, 'Asleep…', '#ffb0e0', true); sfx('ghostFlicker'); spawnParticles(p.pos.x, 1.6, p.pos.z, 12, [0xffb0e0, 0xffffff], { speed: 0.8, up: 1.4, life: 1.2, size: 0.14 }); }
       S.meter = { k: p.sleepT > 0 ? 1 : S.sleep, label: p.sleepT > 0 ? 'Asleep' : 'Sleep', color: 'linear-gradient(90deg,#7a4a9a,#ff9ad8)' };
-      S.hint = 'Keep moving: standing still puts you to sleep. Break a cradle before it hatches';
+      S.hint = lulled ? 'Out of the pink circle, it puts you to sleep!' : 'Pink circles and standing still put you to sleep: roll through or run around. Break a cradle before it hatches';
     },
     *phase2(e) { say(e, 'She sings faster'); yield 0.8; },
     *script(e, S) {
@@ -961,6 +991,9 @@ const BOSSES = {
       }
       yield* hover(e, 6, 0.7);
       yield* cast(e, 0.5, 'Lullaby');
+      // sung onto the ground where the hero is and where they are heading
+      idea(e, 'She sings the floor asleep', 'Pink circles make you drowsy even while you run. Roll through or go around.');
+      for (let i = 0; i < (U.lulls[S.phase - 1] ?? U.lulls[0]); i++) { const p = hero(), c = i ? spot(e, 2.5, 5, p.pos) : inLair(e, p.pos.x + (S.mx || 0) * 0.9, p.pos.z + (S.mz || 0) * 0.9, 1.4); mark(e, { x: c.x, z: c.z, r: U.lullR, tell: 0.9, color: 0xff7ac8, what: 'Lullaby', fx: (t) => { pool(e, 'lull', t.x, t.z, U.lullR, U.lullFor); sfx('dustChime'); } }); }
       for (let k = 0; k < (S.phase === 2 ? 3 : 2); k++) { const n = 9, off = rand(0, 1); for (let i = 0; i < n; i++) shot(e, e.pos.x, e.pos.z, off + i / n * PI2, { dmg: U.note, speed: 4.8 * fast, life: 3.6, homing: 0.35, color: 0xff9ad8, what: 'Lullaby' }); sfx('dustChime'); yield 0.55 / fast; }
       yield* calm(e, 0.5);
       yield* cast(e, 0.6, 'Hush'); const o = { speed: 6 * fast, dmg: e.dmg * 1, what: 'Hush', gapW: 1.3, color: 0xffb0e0, max: Math.hypot(e.lair.w, e.lair.h) * 0.7 }; wave(e, { ...o, gapA: aimAt(e) + rand(-1.3, 1.3) }); sfx('choirInhale'); yield* calm(e, 0.7);
@@ -978,7 +1011,7 @@ const BOSSES = {
       const U = UNIQUES.herald;
       if (S.R <= U.min + 0.05) { S.lowT += dt; if (S.lowT > U.regrow) { S.lowT = 0; S.R = S.R0; edge(e, S); say(e, 'The bridges return', '#a8c0ff'); } }
       S.meter = { k: (S.R - U.min) / Math.max(1, S.R0 - U.min), label: 'Ground left', color: '#a8c0ff' };
-      S.hint = S.phase === 2 ? 'The blast comes back from the edge. Stay clear of the drop' : 'Leave the cone: the blast pushes you to the edge and breaks the ground away';
+      S.hint = S.phase === 2 ? 'The blast comes back from the edge. Broken ground drops you, a roll carries you over' : 'Leave the cone: the ground under it breaks away for a while. A roll carries you over';
     },
     *phase2(e) { say(e, '…', '#ffd060'); yield 0.8; },
     *script(e, S) {
@@ -992,6 +1025,7 @@ const BOSSES = {
           sfx('bossRoar'); shake?.(0.6); for (let r = 1.5; r < 13; r += 1.3) spawnParticles(t.x + Math.sin(t.angle) * r, 0.9, t.z + Math.cos(t.angle) * r, 5, [0xffe0a0, 0xffffff], { speed: 4, up: 1, life: 0.5, size: 0.16, spread: r * 0.35 });
           const p = hero(); if (hit && p.iframes <= 0) S.push = true;
           if (S.R > U.min) { S.R = Math.max(U.min, S.R - U.step); edge(e, S); }
+          breach(e, t.x, t.z, t.angle, t.half, S.R + 1, U.breachFor[S.phase - 1] ?? U.breachFor[0]); idea(e, 'The ground breaks', 'Every blast tears a piece out of the island. Get off it before it falls.');
         }, onHit: () => { const p = hero(); p.kbx = Math.sin(a) * U.push; p.kbz = Math.cos(a) * U.push; } });
       if (S.phase === 2) { // comes back from where the cone met the edge
         const c = e.lair, x = c.cx + Math.sin(a) * S.R, z = c.cz + Math.cos(a) * S.R, p = hero(), b = ang(p.pos.x - x, p.pos.z - z);
