@@ -2008,7 +2008,7 @@ export function updateDoors(dt) {
 export const BOSS = {
   hp: 3900,            // form 1 life (times the tier's bossHp, on Normal also ARCHON_NORMAL); was 2600 before the threat shift
   dmg: 1.18,           // all Archon damage; follows depth 8's foes (enemyDmgMul at threat 10 vs 8)
-  unboundHp: 1.5,      // form 2 life as a fraction of form 1 (0.6 before its three acts, ADR 0122)
+  unboundHp: 1.2,      // form 2 life as a fraction of form 1 (0.6 before its three acts, ADR 0122)
   unboundDmg: 0.9,     // form 2 damage, as the fight takes longer
   transform: 4.2,      // seconds of the Seraphfall
   gazeFill: 0.2, gazeDrain: 0.45, gazeDmg: 46, // the Gaze (phase 2+ of form 1)

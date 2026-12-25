@@ -369,6 +369,18 @@ inside the run, so the trials' setup got a boss test (`js/bosstest.js`): real ch
   The script hit 0 to 4 times a fight (up to 5 % of the damage), yet Chris noticed all three ideas ("they were fully there"): they steer the hero more than they hurt. The falls did 24 to 44 %. Almost half of the
   hero's damage in the Nurse's fight went into cradles and cherubs, hence its length. Falling asleep was not in the log; now
   it is, with the reason (pink circle or stood still).
+- Third round, 2026-12-25, first with scarce mana (ADR 0121). Depth 6 with "Default: best gear by the end of depth 5" (280 life, stronger than the kept
+  hero of round one), depth 8 with the planned hero:
+
+  | Boss | Won | Fight | Damage taken per second | Lowest life when won | Change |
+  |---|---|---|---|---|---|
+  | Sister Concord | 2 of 4 | 62 to 83 s | 2.5 to 4.5 % of life | 62, 26 % | None |
+  | Ashen Pilgrim | 2 of 2 | 84, 44 s | 1.9 to 2.6 % | 17, 41 % | Damage 29 to 32 |
+  | Lullaby Nurse | 2 of 2 | 86, 53 s | 7.9 % | 21, 2 % | None |
+  | Last Herald | 2 of 3 | 74, 75 s | 8 to 10 % | 4, 15 % | None |
+
+  Mana now decides fights: in both lost fights against Concord it was below the price of a heal (28) for 10 and 18 % of the time, with 24 and 29
+  multishots; in both won ones for 0 and 1 %, with 12 and 21.
 - The Archon joins the boss test (Chris: tune it at the end with the same tools, against a suboptimal hero too), whole or
   from Seraphfall on. It is the real boss in the real sanctum, so a staged fight needs no change here. The planned hero of
   depth 8 is in the same list of heroes. The result comes after its last words, not 2.5 s after the kill.
