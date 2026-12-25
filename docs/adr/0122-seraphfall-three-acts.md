@@ -11,7 +11,7 @@ also went on where the last try had left it.
 
 ## Decision
 
-- Life 0.6 to 1.5 of the first form (2.5 times), damage of this form 10 % less (`BOSS.unboundHp`, `unboundDmg`).
+- Life 0.6 to 1.2 of the first form (twice; 1.5 until the first play test), damage of this form 10 % less (`BOSS.unboundHp`, `unboundDmg`).
 - Three acts by its life (`js/seraphfall.js`, `ACTS`), and the song belongs to them, so every hero hears the best part whatever the gear:
   1. **It crawls** (to 70 %): the attacks as before, four cold pools of light.
   2. **It hunts** (to 40 %): the pools die one by one. It strikes out of the dark twice in a row, aims where the hero is
@@ -34,6 +34,10 @@ also went on where the last try had left it.
 | Life lost per second | 8.4 % | 5.9 % | 7.6 % |
 
 By act (average bot): 6.2, 6.4 and 5.0 % of life per second, the last with its silence. For Chris that should mean about a
-minute. Play test pending.
+minute. That was wrong: Chris hits it far less than the bot.
+
+First play test (2026-12-25, planned hero, three fights, life still 1.5): one won in 97 s with 3 % of his life left, two lost
+(one in act 1, one in act 3 after the whole Archon). He took 4 to 5 % of life per second. He dealt 111 damage a second, against
+280 to the first form: it is often far away or in the dark. So the life goes down by a fifth, for about 75 s.
 
 Test: `node tools/regress/seraphfall.mjs` (about 6 minutes).
