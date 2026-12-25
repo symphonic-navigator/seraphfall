@@ -435,6 +435,10 @@ gear, bag, gem pouch and dust: Depth Trials offer them as *Your hero* for the ne
 their buffers and textures back. If the browser takes the graphics context away, the game stops at once, returns to the pause
 menu when the picture is back, or saves and reloads itself once when it does not come back.
 
+**Shared memory of the tab** ([ADR 0119](docs/adr/0119-no-free-turning-letters.md)): a Chromium tab may hold 1024 open
+files, and at the limit picture and sound freeze. HUD effects must not leak shared memory: no letters that turn or scale by
+script in every frame without their own layer. `node tools/regress/fd-leak.mjs` counts it.
+
 **Crash and freeze recorder** ([ADR 0100](docs/adr/0100-crash-and-freeze-recorder.md)): an exception in one part of a
 frame is noted and the rest of the frame still runs. In dev mode the game also keeps track of the step it is in, so the
 next start after a freeze reports where it hung, with a snapshot of the fight. `window.__crashes()` lists the last 20

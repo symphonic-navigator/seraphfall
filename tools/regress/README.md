@@ -70,6 +70,7 @@ node tools/regress/lava-roll.mjs  # dodge rolls cross lava when they end on floo
 node tools/regress/blackbox.mjs [root]  # exceptions keep the picture going, a hang is named at the next start, NaN can't hang the path search (ADR 0100)
 node tools/regress/stall.mjs [root]  # a stall that ends by itself is noted with what stood still; a hidden tab is not (ADR 0100)
 node tools/regress/graphics.mjs [root] [loss|memory]  # a lost graphics context pauses, recovers or reloads once; foes and depths free their GPU memory (ADR 0112)
+node tools/regress/fd-leak.mjs [root]  # HUD effects of a long fight leave no shared memory behind; Linux only (ADR 0119)
 ```
 
 Playwright comes from `tools/lab` (`pnpm install` there) or a global install (`NODE_PATH=$(npm root -g)`).
