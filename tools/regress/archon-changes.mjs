@@ -42,6 +42,7 @@ const held = () => page.evaluate(async () => {
   const E = await import('./js/entities.js'), G = window.__G, p = G.player, h = p.hp; p.iframes = 0; E.damagePlayer(50, G.boss.pos.x, G.boss.pos.z); p.iframes = 1e9; // the fight in between is not what is tested
   return { hurt: h - p.hp, x: p.pos.x, z: p.pos.z, ...window.__scene.state(), hud: document.body.classList.contains('opening') };
 });
+const credits = async () => { await until(() => window.__credits.state()?.t > 1.8); await page.keyboard.press('Enter'); await until(() => window.__G.mode === 'win'); }; // archon-finale.mjs tests them
 const free = () => page.evaluate(() => { const G = window.__G, b = G.boss; return { zoom: G.camera.zoom, hud: !document.body.classList.contains('opening'), scene: window.__scene.state(), form: b.form, inv: !!b.invuln, crawler: b.model.stage, wings: b.model.wings.children.length }; });
 try {
   await start(''); await arena();
@@ -59,12 +60,12 @@ try {
   check(h2.kind === 'death' && h2.held && !h2.hurt && d.wings === w0, `his end holds the hero, and the Archon has his wings again (${d.wings} of ${w0})`);
   const q = await page.evaluate(() => ({ text: document.querySelector('#opening .oq').textContent, low: document.getElementById('opening').classList.contains('low') }));
   check(q.text.length > 3 && q.low, `the last words stand at the bottom ${JSON.stringify(q)}`); await shot('last-words');
-  await until(() => window.__G.mode === 'win'); check(await page.evaluate(() => document.getElementById('win').classList.contains('show')), 'the run is won');
+  await credits(); check(await page.evaluate(() => document.getElementById('win').classList.contains('show')), 'the run is won');
   // the second time: one press
   await arena(); const c = await page.evaluate(() => ({ form: window.__G.boss.form, scene: window.__scene.state(), zoom: window.__G.camera.zoom })); check(!c.scene && c.form !== 2 && c.zoom === 1, `a new fight starts clean ${JSON.stringify(c)}`);
   await kill(); await until(() => window.__scene.state()?.t > 1.4); await page.keyboard.press('Enter'); await until(() => !window.__scene.state(), null, 4000);
   const g = await free(); check(g.form === 2 && g.crawler === 2 && !g.inv && g.hud, `one press skips the change, with the same end ${JSON.stringify(g)}`);
-  await kill(); await until(() => window.__scene.state()?.t > 1.6); await page.keyboard.press('Enter'); await until(() => window.__G.mode === 'win', null, 9000); check(true, 'one press skips his end');
+  await kill(); await until(() => window.__scene.state()?.t > 1.6); await page.keyboard.press('Enter'); await until(() => window.__G.mode === 'credits', null, 9000); await credits(); check(true, 'one press skips his end');
   // quick: never held
   await start('&opening=off'); await arena(); await kill(); await until(() => window.__scene.state()?.t > 1); const o = await page.evaluate(() => [window.__scene.state().held, document.body.classList.contains('opening'), window.__G.camera.zoom]);
   const t0 = await page.evaluate(() => window.__G.time); await until(() => !window.__scene.state()); const len = await page.evaluate(() => window.__G.time) - t0;

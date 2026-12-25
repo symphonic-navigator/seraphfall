@@ -78,6 +78,8 @@ import { isUpgrade } from './inventory.js';
 import { stageW, stageH, VIEW, UI_PREFS, stepUiScale } from './view.js';
 import { startOpening, updateOpening, openingView, dropOpening } from './opening.js';
 import { clearArchonFx } from './archonfx.js';
+import { clearPyro } from './pyro.js';
+import { startCredits, updateCredits, dropCredits } from './credits.js';
 import { sceneView, dropScene, DEATH } from './archonscenes.js';
 import { placeWaypoints, buildWaypoints, updateWaypoints, hideWaypoints } from './waypoints.js';
 
@@ -207,7 +209,7 @@ function quitToTitle() {
 }
 // drop the run in play (player, depth, town) so another one can be resumed or started
 function teardownRun() {
-  dropOpening(); dropScene(); clearArchonFx();
+  dropCredits(); dropOpening(); dropScene(); clearArchonFx(); clearPyro();
   dropLeg();
   disposeZone(G.townStash); disposeZone(G.dungeonStash);
   try { disposeLevel(); } catch (e) { /* nothing built */ }
@@ -305,12 +307,18 @@ function restartDepth(L) {
 }
 const winSel = { i: 0, opts: [] };
 function showWin() {
-  if (G.trial && trialOutcome('won')) return;
   const next = DIFFICULTIES[RUN.tier + 1];
-  endLeg('won');
-  achWin(); // before clearSave: the hero's gems still count
-  const fresh = next && unlockTier(RUN.tier + 1);
-  clearSave(); // a won run is not resumed; ascending starts a new save
+  let fresh = false;
+  if (!G.trial) { // the win counts now, whatever happens during the credits
+    endLeg('won');
+    achWin(); // before clearSave: the hero's gems still count
+    fresh = next && unlockTier(RUN.tier + 1);
+    clearSave(); // a won run is not resumed; ascending starts a new save
+  }
+  const end = () => { if (!G.trial || !trialOutcome('won')) winScreen(next, fresh); };
+  if (!startCredits(end)) end(); // the song plays out over the credits (credits.js, ADR 0124)
+}
+function winScreen(next, fresh) {
   G.mode = 'win'; renderRunStats('winStats'); show('win'); sfx('victory'); $('hud').classList.remove('show');
   setTrack('heaven');
   $('winText').innerHTML = next
@@ -624,7 +632,7 @@ const levelLabel = () => `Depth ${G.level} · ${G.map.isBoss ? 'The Archon’s S
 // opts.revisit: the hero has been on this depth before (no first-visit hints);
 // opts.reset: the depth was forgotten and rebuilt (no top-end loot there, see LOOT_CAP and ADR 0012)
 function loadLevel(L, seed = newSeed(), opts = {}) {
-  dropOpening(); dropScene(); clearArchonFx(); G._radiant = 0; G._openView = 0; G.skyTurn = 0; // the Archon's opening (opening.js)
+  dropCredits(); dropOpening(); dropScene(); clearArchonFx(); clearPyro(); G._radiant = 0; G._openView = 0; G.skyTurn = 0; // the Archon's opening (opening.js)
   endMassacre(); // a streak that already earned its dust pays out before the depth changes
   if (G.zone === 'town') {
     // leaving the town for a different depth: drop the town (it is rebuilt on the next visit)
@@ -924,6 +932,7 @@ function stepMode(dt, rawDt) {
       break;
     case 'play': if (G.lab) labTick(rawDt); else updatePlay(dt); break;
     case 'opening': updateOpening(rawDt); if (G.mode === 'opening') { updateCorruption(dt); G.time += dt; } break;
+    case 'credits': updateCredits(rawDt); break;
     case 'lab': labTick(rawDt); break;
     case 'trial': handleTrialInput(); break;
     case 'tools': handleRunTools(); break;

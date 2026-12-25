@@ -16,6 +16,8 @@ export const MODEL_NAMES = [
   'prop_amphora', 'prop_urn', 'prop_candelabra', 'prop_sacks', 'prop_statue',
   // omen fountains and healing springs per biome (shrines.js, ADR 0085)
   ...['forest', 'cellar', 'hell', 'heaven'].flatMap((b) => [`shrine_${b}_boost`, `shrine_${b}_heal`]),
+  // the marble columns of heaven (dungeon.js makePillar, ADR 0124)
+  'pillar_fluted', 'pillar_mended', 'pillar_twisted', 'pillar_weeping',
   // waypoint pillars per biome (waypoints.js, ADR 0103)
   ...['forest', 'cellar', 'hell', 'heaven'].map((b) => `waypoint_${b}`),
   'armor', 'ring', 'amulet', 'gem', 'key', 'potion_hp', 'potion_mana',
@@ -163,7 +165,7 @@ function prep(name, scene) {
     if (name.startsWith('chest_')) o.receiveShadow = true; // the lid shades the cavity
     // ~1.2% of the model's size (less where rags and chains would drown in it), expressed in this mesh's local units
     const s = new THREE.Vector3(); o.matrixWorld.decompose(new THREE.Vector3(), new THREE.Quaternion(), s);
-    const hull = new THREE.Mesh(hullGeometry(o.geometry, (name.startsWith('gear_') ? 0.007 : name.startsWith('waypoint_') ? 0.005 : name === 'unique_debtor' ? 0.005 : 0.012) / s.x), outlineMat);
+    const hull = new THREE.Mesh(hullGeometry(o.geometry, (name.startsWith('gear_') ? 0.007 : name.startsWith('waypoint_') || name.startsWith('pillar_') ? 0.005 : name === 'unique_debtor' ? 0.005 : 0.012) / s.x), outlineMat);
     hull.castShadow = false; hull.userData.hull = true;
     o.add(hull);
   }

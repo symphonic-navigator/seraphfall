@@ -42,6 +42,7 @@ import { rollRes, rollTriple, noteProc, tickRes, resStrength, RES_HEX, RES_COLOR
 import { legendaryFly } from './legendfx.js';
 import { rollMimic, makeMimicModel, stepDisguise } from './mimic.js';
 import { startChange, changeTick, startDeath, deathTick, heroHeld, heldPress, DEATH } from './archonscenes.js';
+import { warmPyro, updateStage } from './pyro.js';
 import { PAL, burnRing, pillar, beam, songCone, muzzle, featherHit, wake, rupture, tearFlame, lightPool, warmArchonFx, updateArchonFx } from './archonfx.js';
 import { stepUnique, stepProp, onUniqueDeath, activeUnique } from './uniques.js';
 
@@ -2022,7 +2023,7 @@ export const BOSS = {
 const bd = (x) => x * BOSS.dmg * archonNormal(RUN.tier, 'dmg') * RUN.diff.dmg * (G.boss?.thorough ? THOROUGH.bossDmg : 1) * (G.boss?.form === 2 ? BOSS.unboundDmg : 1);
 
 export function spawnBoss(room) {
-  warmArchonFx(G.levelGroup);
+  warmArchonFx(G.levelGroup); warmPyro(G.levelGroup);
   const model = makeArchonModel();
   const hp = Math.round(BOSS.hp * archonNormal(RUN.tier, 'hp') * RUN.diff.bossHp);
   const b = {
@@ -2309,6 +2310,7 @@ export function updateBoss(dt) {
   const p = G.player, m = b.model, ai = b.ai;
   b.bob += dt; b.flash -= dt;
   updateBossFx(b, dt); updateArchonFx(dt);
+  updateStage(b, dt, { mended: !!b.risen, pulse: b.sing?.pulse || 0 }); // fire in the bowls and around the hall (pyro.js, ADR 0124)
   updateDark(b, dt);
   updateHands(b, dt);
   if (b.dead) {
