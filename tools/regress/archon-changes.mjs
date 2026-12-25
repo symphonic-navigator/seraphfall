@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Regression: the Archon's two changes (js/archonscenes.js, ADR 0121). Into Seraphfall and back: the hero is held and
+// Regression: the Archon's two changes (js/archonscenes.js, ADR 0123). Into Seraphfall and back: the hero is held and
 // can't be hurt, afterwards camera, light, HUD and control are as in play; the second time one press skips it; the last
 // words stand on the screen and the run is won; with ?opening=off both are quick and never hold the hero.
 //   node tools/regress/archon-changes.mjs [root] [shot_dir]     (serves the repo itself; needs playwright, see tools/lab)

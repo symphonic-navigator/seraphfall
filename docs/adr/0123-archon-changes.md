@@ -1,4 +1,4 @@
-# ADR 0121: The Archon's two changes are staged, and his fight gets its own effects
+# ADR 0123: The Archon's two changes are staged, and his fight gets its own effects
 
 Date: 2026-12-25 · Status: accepted
 

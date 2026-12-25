@@ -1,4 +1,4 @@
-// The Archon's two changes, staged with Chris on 2026-12-25 (docs/adr/0121-archon-changes.md). The opening is opening.js.
+// The Archon's two changes, staged with Chris on 2026-12-25 (docs/adr/0123-archon-changes.md). The opening is opening.js.
 //   change   at 0 life of his first form: three flames of heaven flare up around him, each stronger than the last. The
 //            first burns the robe, the second takes the wings, the third breaks the mask, and behind its glare the
 //            robed body becomes the thing that crawls. Then it is dark, and its song begins.

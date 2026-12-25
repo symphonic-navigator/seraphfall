@@ -30,7 +30,7 @@ const start = async () => {
   await page.evaluate(() => window.__trial.boss('seraphfall'));
   await until(() => { const G = window.__G; return G.mode === 'play' && G.trial?.boss === 'seraphfall' && G.trial.t0 != null && !G.trial.ended && G.boss; }); await page.waitForTimeout(500);
   await page.evaluate(() => { const G = window.__G; G.god = true; G.player.pos.set(G.boss.pos.x, 0, G.boss.pos.z + 5); });
-  // the song's first position as it sets in, at the third flame (ADR 0121) (a slow page plays far into it before act 1)
+  // the song's first position as it sets in, at the third flame (ADR 0123) (a slow page plays far into it before act 1)
   await until(() => window.__scene.state()?.t >= window.__scene.CHANGE.song + 0.01); const first = await page.evaluate(async () => { const { trackPos } = await import('./js/audio.js'); return { song: trackPos('bossdark').t, fall: window.__G.boss.transT }; });
   await until(() => window.__G.boss.form === 2); return first;
 };

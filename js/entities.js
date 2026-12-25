@@ -2009,7 +2009,7 @@ export function updateDoors(dt) {
 //   Form 2, Seraphfall: at 0 life its wings tear off and it falls. Fresh life, it crawls on four limbs in a
 //   sanctum gone dark but for a few pools of light, lunges, vanishes into the dark, and the halo's fingers
 //   lie on the floor as grasping hands. In death the mask reforms and it says: "Thank you."
-//   Both changes are staged in archonscenes.js (ADR 0121).
+//   Both changes are staged in archonscenes.js (ADR 0123).
 export const BOSS = {
   hp: 3900,            // form 1 life (times the tier's bossHp, on Normal also ARCHON_NORMAL); was 2600 before the threat shift
   dmg: 1.18,           // all Archon damage; follows depth 8's foes (enemyDmgMul at threat 10 vs 8)
@@ -2142,7 +2142,7 @@ function beginSeraphfall(b) {
   G.gaze = 0;
   G.shake = 0.8; sfx('scream'); G.hitstop = 0.25;
   pulseVignette(1, 1.2);
-  // three flames of heaven (archonscenes.js, ADR 0121): the lights go out behind the third
+  // three flames of heaven (archonscenes.js, ADR 0123): the lights go out behind the third
   startChange(b, { dark: () => goDark(b), hands: () => spawnHands(b), done: () => finishSeraphfall(b) });
 }
 function finishSeraphfall(b) {
@@ -2310,7 +2310,7 @@ export function updateBoss(dt) {
   updateDark(b, dt);
   updateHands(b, dt);
   if (b.dead) {
-    // he stands there once more, the mask mends, he thanks you and dissolves into gold (archonscenes.js, ADR 0121)
+    // he stands there once more, the mask mends, he thanks you and dissolves into gold (archonscenes.js, ADR 0123)
     if (!b.mended) {
       b.mended = true;
       // the secret ending on the last tier: a different whisper, and the Apotheosis

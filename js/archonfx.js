@@ -1,4 +1,4 @@
-// Fire, light and sound of the Archon's fight (docs/adr/0121-archon-changes.md): everything that burns, tears or rings in
+// Fire, light and sound of the Archon's fight (docs/adr/0123-archon-changes.md): everything that burns, tears or rings in
 // it is drawn by one small family of shaders on a scrolling noise, in a few palettes: the heaven he comes from (holy), the
 // choir in his chest (choir), what is left of him (blood; pale once his hall is red). The warnings on the floor stay as they are; these are what
 // follows them. One-shot effects live in `live` and dispose of themselves; updateBoss calls updateArchonFx.

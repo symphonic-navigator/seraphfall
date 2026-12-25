@@ -235,7 +235,7 @@ const SAMPLE_KEYS = ['swing', 'swing3', 'hit', 'hitMyth', 'bow', 'arrowHit', 'sp
   'mimicWake', 'mimicBite', 'mimicTongue', 'mimicPeek',
   // the Archon's opening (opening.js, ADR 0120): heartbeats + whisper in one piece, heaven falling apart
   'archonDark', 'archonCollapse',
-  // the flames that make him Seraphfall, and the mask that mends in his death (archonscenes.js, ADR 0121)
+  // the flames that make him Seraphfall, and the mask that mends in his death (archonscenes.js, ADR 0123)
   'archonFlame1', 'archonFlame2', 'archonFlame3', 'archonMend'];
 // per-key gain so frequent sounds don't dominate
 const SAMPLE_GAIN = {

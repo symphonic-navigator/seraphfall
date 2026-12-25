@@ -42,6 +42,6 @@ How it fits into the game:
 - A save made during the fight still rebuilds the whole depth; the opening plays again when he enters.
 - Anything new placed in heaven falls with the hall it stands in, without extra work. Decor that sets its own position in
   every frame has to add `userData.sink`, as rings and rocks do.
-- The change to Seraphfall and the way back are staged in ADR 0121, which also turns the dark fully black, with two
+- The change to Seraphfall and the way back are staged in ADR 0123, which also turns the dark fully black, with two
   watching eyes.
 - Test: `tools/regress/archon-opening.mjs`.
