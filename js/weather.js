@@ -329,4 +329,6 @@ export const timeLabel = () => {
   const h = S.tod * 24, hh = Math.floor(h), mm = Math.floor((h - hh) * 60);
   return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
 };
+// the town has a song for the day and one for the night; they change shortly after sunrise and sunset (ADR 0125)
+export const townTrack = () => (S.tod > 0.26 && S.tod < 0.76 ? 'town' : 'townnight');
 export const currentWeather = () => S.kind;

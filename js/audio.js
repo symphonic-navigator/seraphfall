@@ -17,9 +17,11 @@ export const AudioState = { unlocked: false, muted: false };
 try { AudioState.muted = localStorage.getItem('seraphfall.muted') === '1'; } catch (e) { /* storage unavailable */ }
 const masterGain = () => (AudioState.muted ? 0 : 0.7);
 
-// every music track, in the order the debug menu's music player lists them
+// every music track, in the order the debug menu's music player lists them. `files` makes a track a playlist: at each
+// seam it moves on to the next song (ADR 0125); without it the track loops music/<id>.mp3
 export const MUSIC_TRACKS = [
-  { id: 'town', name: 'Town', use: 'the hub town' },
+  { id: 'town', name: 'Town', use: 'the hub town by day' },
+  { id: 'townnight', name: 'Town (night)', use: 'the hub town by night' },
   { id: 'forest', name: 'Forest', use: 'depths 1-2' },
   { id: 'cellar', name: 'Cellar', use: 'depths 3-4' },
   { id: 'hell', name: 'Hell', use: 'depths 5-6' },
@@ -37,6 +39,15 @@ export const LOOP = {
 };
 const eqPow = (k) => Math.sin(Math.max(0, Math.min(1, k)) * Math.PI / 2);
 const voice = (t) => t.els[t.cur];
+const songUrl = (file) => `music/${file}.mp3`;
+// a playlist's resting voice holds the next song, so the seam crossfades into it
+function cueNext(t) {
+  if (t.files.length < 2) return;
+  const el = t.els[1 - t.cur], i = (t.song + 1) % t.files.length;
+  if (el._song !== i) { el._song = i; el.src = songUrl(t.files[i]); }
+}
+// which file of a track is playing (playlists move through theirs)
+export const currentSong = () => { const t = tracks[current]; return t ? t.files[t.xf !== null ? (t.song + 1) % t.files.length : t.song] : null; };
 // playback position of a track in seconds ({ t, dur }), for the music player
 export function trackPos(name) {
   const t = tracks[name]; if (!t) return { t: 0, dur: 0 };
@@ -53,6 +64,7 @@ export function nearSeam(sec = 6) {
 }
 
 function startLoop(t, at = t.part?.from ?? 0, fade = t.part?.fade ?? LOOP.xfade) {
+  cueNext(t);
   const next = t.els[1 - t.cur];
   next.currentTime = at; next.play().catch(() => {});
   t.xf = 0; t.xfAt = at; t.xfLen = fade;
@@ -77,14 +89,14 @@ function endLoop(t, abort = false) {
   const from = t.els[t.cur], to = t.els[1 - t.cur];
   const stop = abort ? to : from;
   stop.pause(); stop.currentTime = 0;
-  if (!abort) t.cur = 1 - t.cur;
+  if (!abort) { t.cur = 1 - t.cur; t.song = (t.song + 1) % t.files.length; cueNext(t); }
   t.xf = null;
 }
 
 export function initAudio() {
-  for (const { id: name } of MUSIC_TRACKS) {
-    const mk = () => { const a = new Audio(`music/${name}.mp3`); a.loop = false; a.preload = 'auto'; a.volume = 0; return a; };
-    const t = { els: [mk(), mk()], cur: 0, xf: null, vol: 0, target: 0 };
+  for (const { id: name, files = [name] } of MUSIC_TRACKS) {
+    const mk = () => { const a = new Audio(songUrl(files[0])); a._song = 0; a.loop = false; a.preload = 'auto'; a.volume = 0; return a; };
+    const t = { els: [mk(), mk()], files, song: 0, cur: 0, xf: null, vol: 0, target: 0 };
     t.els[1].preload = 'none';
     // safety net: frames stop in a background tab, so a voice can run out before the crossfade starts
     t.els.forEach((a, i) => a.addEventListener('ended', () => {
@@ -118,7 +130,7 @@ export function setTrack(name, fromStart = false) {
   current = name;
   for (const [k, t] of Object.entries(tracks)) {
     t.target = k === name ? 1 : 0; t.part = null;
-    if (k === name) { voice(t).play().catch(() => {}); t.els[1 - t.cur].preload = 'auto'; }
+    if (k === name) { voice(t).play().catch(() => {}); t.els[1 - t.cur].preload = 'auto'; cueNext(t); }
   }
 }
 

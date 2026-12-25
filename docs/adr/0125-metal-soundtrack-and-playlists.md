@@ -1,0 +1,28 @@
+# ADR 0125: Metal outside hell, day and night songs, playlists
+
+- Status: accepted
+- Date: 2026-12-25
+
+## Context
+
+Chris wants metal in every area, the way Bobby Prince scored Doom, but nothing outside hell may be as intense as hell. He
+voted on nine instrumental candidates and kept the slow, heavy ones (88 to 92 BPM) for the dungeon; everything that gallops
+or stomps went out. For the town he picked two songs, one for the day and one for the night. An area should be able to
+alternate between several songs.
+
+## Decision
+
+- Forest (depths 1-2): "Root and Bone", tribal sludge. Cellar (depths 3-4): "Behind the Next Door", slow doom with organ.
+- Town: "Market at Emberhold" by day (`town`), "Hall of Emberhold" by night (`townnight`). `townTrack()` in `js/weather.js`
+  picks by the town's clock; the songs change shortly after sunrise and sunset, also while the hero stands there. Each
+  resumes where it stopped.
+- A track in `MUSIC_TRACKS` can have `files`: at each loop seam the crossfade goes to the next file, then round again.
+  Tracks without `files` loop their one file as before.
+- Levels: forest and cellar at -14 LUFS, town at -16. Hell (-11.7) stays the loudest.
+- Hell, heaven and the two boss songs are unchanged. `music/bossdark.mp3` must never be replaced or re-encoded.
+
+## Consequences
+
+- More songs for an area need only their files and a `files` list.
+- A section of a song owned by a fight (`songPart`, ADR 0122) is for tracks without a playlist.
+- `tools/regress/music.mjs` covers the day and night change, the playlist and the missing-file check.

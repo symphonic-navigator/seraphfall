@@ -28,7 +28,7 @@ import { initLighting, updateLighting, lightingInfo, LIGHT, sightAt } from './li
 import { portalColors, setPortalSight, makeBiomePortal } from './portal.js';
 setPortalSight(sightAt);
 const _fp = new THREE.Vector3();
-import { initWeather, updateWeather, skyInfo, setTimeOfDay, setWeather, forceStrike, weatherKinds, timeLabel, currentWeather } from './weather.js';
+import { initWeather, updateWeather, skyInfo, setTimeOfDay, setWeather, forceStrike, weatherKinds, timeLabel, currentWeather, townTrack } from './weather.js';
 import { initWisp, updateWisp, callWisp, wispInfo } from './wisp.js';
 import { initBlackbox, noteGraphics, guarded, mark, endFrame } from './blackbox.js';
 import { retire, sweepGpu, textureMB, gpuFreed } from './gpufree.js';
@@ -64,7 +64,7 @@ import { updateUniques, clearUniques, restUniques, uniqueToBuild, placeBuiltUniq
 import { initUniqueTools, uniqueDebug } from './uniquetools.js';
 import { initHpGraph, hpGraphOn, setHpGraph } from './hpgraph.js';
 import { initFightRec, tickFightRec, recOn, setRec, download as downloadFights } from './fightrec.js';
-import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioState, VOL, setVol, MUSIC_TRACKS, currentTrack, trackPos, nearSeam } from './audio.js';
+import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioState, VOL, setVol, MUSIC_TRACKS, currentTrack, trackPos, nearSeam, currentSong } from './audio.js';
 import { updateBarks, barkTown, barkDepth } from './barks.js';
 import { updateMassacre, endMassacre, resetMassacre } from './massacre.js';
 import {
@@ -514,7 +514,7 @@ function enterTown() {
   applyLighting(G.biome);
   const a = townArrival(); placePlayer(a.x, a.z);
   G.portalArmed = false;
-  setTrack('town');
+  setTrack(townTrack());
   setLevelLabel(`Emberhold · portal to depth ${G.level}`);
   showBanner('Emberhold', 'A moment of rest');
   if (!G._townHinted) { G._townHinted = true; setTimeout(() => toast('Rest here, then step back through the portal to return to the depth you left.', 'gold'), 1600); }
@@ -964,6 +964,7 @@ function stepVisuals(dt) {
   updateBigmap(dt); // full-screen map overlay, D-pad down (ADR 0064)
   if (G.mode !== 'play') { hideWaypoints(); hideKbIntro(); } // the travel list and the first steps only show in play
   updateWeather(dt, G.mode === 'play' && !G.lab && !!G.map); // after updateVisuals: it steers the town's sun
+  if (G.zone === 'town' && G.mode === 'play' && dbg.scene === undefined) setTrack(townTrack()); // day and night songs
   updateNums(G.mode === 'play' || G.mode === 'transition' || G.mode === 'opening' ? dt : 0);
   mark('save'); tickSave();
 }
@@ -1410,6 +1411,7 @@ window.__dbg = {
   // upgrade signals: bad-luck state ({ dry seconds, forged count, chance }), set the dry timer, legendary gems
   // jump the music to a few seconds before its loop seam, to hear the crossfade
   seam: (sec = 6) => nearSeam(sec),
+  song: () => ({ track: currentTrack(), song: currentSong(), ...trackPos(currentTrack()) }),
   luck: (dry) => { if (dry !== undefined) { G.run.luck ??= { dry: 0, forged: 0 }; G.run.luck.dry = dry; } return luckState(); },
   legendary: (t = 3) => { const it = makeLegendaryGem(G.deepest || 1, t); bagAdd(G.player.bag, it, 999); renderInventory(); return it; },
   renderInventory,

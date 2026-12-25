@@ -56,6 +56,7 @@ node tools/regress/key-omen.mjs [shot.png]  # the keybearer's key adds one omen,
 node tools/regress/mimic.mjs  # mimics: share, tell, wake-up, every move, loot, save/restore, Nasty Surprise omen (ADR 0096)
 node tools/regress/stage.mjs [shot_dir]  # 16:9 stage on five window shapes, interface size 80-130 % (ADR 0080)
 node tools/regress/town-portal.mjs [shot_dir]  # town portal off the path: walking up from the arrival spot never re-enters it, all ways clear (ADR 0095)
+node tools/regress/music.mjs         # music per area: day and night song in town, playlists change song at the seam, files exist (ADR 0125)
 node tools/regress/gem-use.mjs  # which gems count for a path: sapphire for all, ruby not in the wand (ADR 0094)
 node tools/regress/waypoints.mjs [shot_dir]  # waypoint pillars: exit gate, keybearer, up to 3 elites spread out; waking, travel list, depth record (ADR 0084), a model per biome and state (ADR 0103)
 node tools/regress/gem-sheet.mjs [shot_dir]  # every gem description fits its box, all paths, 100-130 % (ADR 0089)

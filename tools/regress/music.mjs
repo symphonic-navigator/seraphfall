@@ -1,0 +1,67 @@
+#!/usr/bin/env node
+// Regression: the music per area (ADR 0125). Every track's files exist, the town plays one song by day and one by night,
+// a track with `files` moves on to the next song at its seam and comes round again, a track without them loops its own.
+//   node tools/regress/music.mjs   (serves the repo itself, with ranges, so that seeking works; needs playwright)
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const { chromium } = createRequire(import.meta.url)('playwright');
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.mp3': 'audio/mpeg' };
+const missing = [];
+const server = createServer(async (req, res) => {
+  const p = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/\/$/, '/index.html'));
+  let body;
+  try { body = await readFile(p); } catch { if (p.includes('/music/')) missing.push(p); res.writeHead(404); res.end(); return; }
+  // the test's playlist: the forest alternates with the cellar's song
+  if (p.endsWith('js/audio.js')) body = Buffer.from(String(body).replace("{ id: 'forest', name: 'Forest',", "{ id: 'forest', files: ['forest', 'cellar'], name: 'Forest',"));
+  const type = types[path.extname(p)] || 'application/octet-stream', m = /bytes=(\d+)-(\d*)/.exec(req.headers.range || '');
+  if (!m) { res.writeHead(200, { 'content-type': type, 'accept-ranges': 'bytes', 'content-length': body.length }); res.end(body); return; }
+  const a = +m[1], b = m[2] ? +m[2] : body.length - 1;
+  res.writeHead(206, { 'content-type': type, 'accept-ranges': 'bytes', 'content-range': `bytes ${a}-${b}/${body.length}`, 'content-length': b - a + 1 });
+  res.end(body.subarray(a, b + 1));
+}).listen(0);
+const url = `http://localhost:${server.address().port}/`;
+
+const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--autoplay-policy=no-user-gesture-required'] });
+const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
+const errors = [];
+page.on('pageerror', (e) => errors.push(e.message));
+let fail = 0;
+const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fail++; };
+const song = () => page.evaluate(() => window.__dbg.song());
+const until = (fn, arg) => page.waitForFunction(fn, arg, { timeout: 40000 }).then(() => true, () => false);
+// jump to the seam and wait until `name` has taken over and really plays
+const seamTo = async (name) => {
+  await until(() => window.__dbg.song().dur > 0);
+  await page.evaluate(() => window.__dbg.seam(1));
+  return until((n) => { const s = window.__dbg.song(); return s.song === n && s.t > 4 && s.t < 60; }, name);
+};
+try {
+  await page.goto(url + '?nosave&dev=1');
+  await page.waitForFunction(() => window.__G && window.__dbg, null, { timeout: 60000 });
+  for (let i = 0; i < 60 && !(await page.evaluate(() => window.__G.mode === 'play' && !!window.__G.player)); i++) {
+    if (await page.evaluate(() => ['title', 'class'].includes(window.__G.mode))) await page.keyboard.press('Enter');
+    await page.waitForTimeout(1000);
+  }
+  let s = await song();
+  check(s.track === 'forest' && s.song === 'forest', `depth 1 starts with the forest's first song (${s.track}/${s.song})`);
+  check(await seamTo('cellar'), 'at the seam the playlist moves on to its second song');
+  check(await seamTo('forest'), 'and comes round to the first again');
+
+  await page.evaluate(() => { window.__dbg.weather(0.5); window.__dbg.town(); });
+  await until(() => window.__G.mode === 'play' && window.__G.map?.isTown);
+  check((await song()).track === 'town', 'the town plays the day song at noon');
+  await page.evaluate(() => window.__dbg.weather(0.9));
+  check(await until(() => window.__dbg.song().track === 'townnight'), 'after sunset it changes to the night song');
+  check(await until(() => window.__dbg.song().t > 1), 'the night song really plays');
+  check(await seamTo('townnight'), 'a track without a playlist loops its own song');
+  await page.evaluate(() => window.__dbg.weather(0.3));
+  check(await until(() => window.__dbg.song().track === 'town'), 'after sunrise it changes back');
+  check(!missing.length, `every music file exists ${missing.join(' ')}`);
+  check(!errors.length, `no page errors ${errors.join(' | ')}`);
+} finally { await browser.close(); server.close(); }
+process.exit(fail ? 1 : 0);
