@@ -74,7 +74,7 @@ export const UNIQUES = {
   pilgrim: { depth: 6, name: 'The Ashen Pilgrim', epithet: 'A thousand years on its knees', quote: 'Let me through. Just let me through.', height: 2.8, r: 0.9, look: [0x5a5048, 0x8a8a90, 0xffd060],
     hp: 3950, dmg: 29, speed: 1.75, stagger: 0.7, reach: [0.25, 0.2, 0.15, 0.1], aura: 6, auraTaken: 0.75, sweep: 1.4, bomb: 1.2, bombs: 3, bolt: 0.7 },
   recorder: { depth: 8, name: 'The Recording Angel', epithet: 'It is written', quote: 'It is written. All of it.', height: 3.0, r: 0.8, look: [0xf0ece0, 0xf8f4ee, 0xffe08a],
-    hp: 4400, dmg: 30, speed: 2.2, delay: 4, echoShot: 0.6, echoEvery: 0.45, trail: 0.5, trailStep: 1, trailR: 0.7, trailFor: [5, 6.5], quill: 0.6, ringDmg: 0.9, ringShots: 20 },
+    hp: 4400, dmg: 30, speed: 2.2, delay: 4, echoShot: 0.6, echoEvery: 0.45, trail: 0.3, trailStep: 1, trailR: 0.62, trailFor: [3.5, 4.5], quill: 0.7, ringDmg: 0.9, ringShots: 20 },
   nurse: { depth: 8, name: 'The Lullaby Nurse', epithet: 'Hush now', quote: 'Hush now. Hush.', height: 2.8, r: 0.65, look: [0xf4f0f4, 0xf8f4f4, 0xff9ad8],
     hp: 3800, dmg: 35, speed: 2.3, fill: 0.2, drain: 0.5, still: 1.3, sleep: 2, lull: 0.75, lullR: 2.2, lullFor: 7, lulls: [2, 3], hatch: 6, cradleHp: 0.03, note: 0.6, slap: 1.4, cap: 5 },
   herald: { depth: 8, name: 'The Last Herald', epithet: 'Who blows the end', quote: '', height: 3.3, r: 0.95, look: [0x2a2030, 0xd8d0b8, 0xffd060],

@@ -362,11 +362,11 @@ inside the run, so the trials' setup got a boss test (`js/bosstest.js`): real ch
 
   | Boss | Won | Won in | Damage taken per second | Lowest life when won | Change |
   |---|---|---|---|---|---|
-  | Recording Angel | 2 of 4 | 76, 78 s | 8 to 13 % of life | 13, 18 % | Script 0.3 to 0.5, lasts 5 s (6.5 s), wider; quills 0.7 to 0.6 |
+  | Recording Angel | 2 of 4 | 76, 78 s | 8 to 13 % of life | 13, 18 % | None: "the best one, a good fight, snappy" (Chris) |
   | Lullaby Nurse | 2 of 4, one left at 3 % | 115, 114 s | 5 to 8 % | 6, 6 % | Life 4200 to 3800, cradles a third less |
   | Last Herald | 3 of 3 | 76, 68, 78 s | 6 to 7 % | 10, 55, 21 % | Damage 22 to 26 |
 
-  The script hit 0 to 4 times a fight (up to 5 % of the damage), so it did not matter yet. The falls did 24 to 44 %. Almost half of the
+  The script hit 0 to 4 times a fight (up to 5 % of the damage), yet Chris noticed all three ideas ("they were fully there"): they steer the hero more than they hurt. The falls did 24 to 44 %. Almost half of the
   hero's damage in the Nurse's fight went into cradles and cherubs, hence its length. Falling asleep was not in the log; now
   it is, with the reason (pink circle or stood still).
 - The Archon joins the boss test (Chris: tune it at the end with the same tools, against a suboptimal hero too), whole or
