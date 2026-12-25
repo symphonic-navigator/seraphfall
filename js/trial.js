@@ -36,7 +36,7 @@ import { In } from './input.js';
 import { show, toast } from './ui.js';
 import { sfx } from './audio.js';
 import { MODIFIERS, omenFits, syncOmenFoes } from './modifiers.js';
-import { recOn, setRec } from './fightrec.js';
+import { recOn, setRec, flushFightRec } from './fightrec.js';
 import { UNIQUES, uniqueLabel } from './uniques.js';
 import { BOSS_REF, isBossTest, bossSets, bossPick, bossTestHtml, bossNextHtml, placeBossTest, bossTestWon } from './bosstest.js';
 
@@ -386,6 +386,7 @@ function syncOmens() {
 
 // start a trial from a setup { path, hero, tier, depth, set, seed?, ch? }
 function begin(s) {
+  if (T) flushFightRec('given up'); // started over in the middle of a fight: that try keeps its own log
   const tier = Math.min(DIFFICULTIES.length - 1, Math.max(0, s.tier | 0));
   const depth = Math.min(MAX_LEVEL, Math.max(1, s.depth | 0));
   const path = PATHS[s.path] ? s.path : 'bow';
@@ -396,7 +397,7 @@ function begin(s) {
   const seed = s.seed ?? load().seeds[k] ?? ((Math.random() * 4294967296) >>> 0);
   load().seeds[k] = seed;
   const setLabel = s.setLabel || ch.from || (s.set?.startsWith('lib:') ? s.set.slice(4) : 'Default');
-  T = { path, hero, tier, depth, seed, setId: s.set || 'default', setLabel, ch, t0: null, taken: 0, low: 1, heals: 0, kills0: 0, elites0: 0, healCd: 0, ended: null, boss, wonAt: null };
+  T = { path, hero, tier, depth, seed, setId: s.set || 'default', setLabel, ch, t0: null, taken: 0, low: 1, heals: 0, kills0: 0, elites0: 0, healCd: 0, ended: null, boss, bossName: boss ? uniqueLabel(boss) : null, wonAt: null };
   data.current = { path, hero, tier, depth, seed, set: T.setId, setLabel, ch, ...(boss ? { boss } : {}) };
   persist();
   try { sessionStorage.setItem(TRIAL.live, '1'); } catch (e) { /* no session storage */ }
@@ -465,6 +466,7 @@ function finish(outcome) {
   if (!T) return null;
   const p = G.player;
   T.ended = outcome;
+  flushFightRec(outcome); // the result screen stops play before the recorder's quiet seconds are over
   const res = {
     id: `trial-${Date.now().toString(36)}`, at: new Date().toISOString(), outcome,
     tier: DIFFICULTIES[T.tier].name, tierI: T.tier, depth: T.depth, path: T.path, hero: T.hero, set: T.setLabel, setId: T.setId, seed: T.seed,

@@ -327,4 +327,19 @@ inside the run, so the trials' setup got a boss test (`js/bosstest.js`): real ch
 - No numbers changed. Since the level curve (ADR 0098) the reference sets are level 3 and 4 instead of 5. Bot, 12 fights each,
   average / novice wins: Sister Concord 12/6, Warden Halter 12/9, Ashen Pilgrim 12/8, Recording Angel 12/11,
   Lullaby Nurse 12/8, Last Herald 12/12, all 45 to 56 s. The Herald looks tame, Concord and the Nurse hard.
+- Play test 2026-12-25, depth 6, kept hero (level 3, 197 life), 11 fights, none with a freeze:
+
+  | Boss | Won | Fight | Damage taken per second | Hardest blow |
+  |---|---|---|---|---|
+  | Sister Concord | 3 of 3 | 80, 60, 50 s | 2.5 to 3.8 % of life | 23 % |
+  | Warden Halter | 3 of 6 | 27 to 68 s | 8 to 15 % | 33 % |
+  | Ashen Pilgrim | 2 of 2 | 40, 32 s | 5.6 to 7 % | 40 % |
+
+  Chris: Concord too easy, the Warden "looks good, now and then I die there". So the Warden is the yardstick of depth 6 and
+  stays. Concord's damage 17 to 26 (hardest blow about 36 %), the Pilgrim's life 3160 to 3950 (too short; his blow is hard
+  enough). Bot, 12 fights, average / novice wins: Concord 9/0, Pilgrim 12/4. The novice bot is far too pessimistic here:
+  before, it gave Concord 6 and the Warden 9 of 12.
+- The result screen of a trial stops play before the recorder's six quiet seconds are over, so the last fight was saved late
+  or merged with the next one. Every trial now saves it when it ends (`flushFightRec`), and in a boss test each try is one
+  log of its own, named boss-date-time (`warden-halter-2026-12-25-18-31-10`), wins, deaths and restarts alike.
 - Chris' rule (2026-12-24): without an omen no blow far above half the life of a hero in the depth's normal gear.

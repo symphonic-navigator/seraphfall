@@ -8,7 +8,8 @@
 // module drains CL.events every frame into the fight in progress.
 //
 // A fight starts with the first hit, hurt, avoided hit or enemy attack, and ends after FIGHTREC.quiet seconds
-// without any of those, when the hero dies, or when the depth changes. A finished fight is saved:
+// without any of those, when the hero dies, or when the depth changes. A boss test is one fight from the first blow to
+// its end, however long the pauses. A finished fight is saved:
 //   1. to the artifact's database (claude.ai artifact capability `db`), collection `fightlogs`, one document per
 //      fight (long fights are split into parts: `<id>`, `<id>-p2` ...). Claude reads them with db_query / db_get;
 //   2. to localStorage (`seraphfall.fightlogs`, the last FIGHTREC.keepLocal fights) as a fallback, and
@@ -123,7 +124,7 @@ export function tickFightRec(dt) {
   for (const k of PRESSED) { const d = !!In.pressed[k]; if (d && !wasPressed[k]) fight.actions++; wasPressed[k] = d; }
   if ((tickT -= dt) <= 0) { tickT = FIGHTREC.tick; snapshot(); }
   if (p.dead) return endFight('death');
-  if (G.time - fight.lastCombat >= FIGHTREC.quiet) endFight(G.enemies.some((e) => !e.dead && near(e)) ? 'quiet' : 'cleared');
+  if (!G.trial?.boss && G.time - fight.lastCombat >= FIGHTREC.quiet) endFight(G.enemies.some((e) => !e.dead && near(e)) ? 'quiet' : 'cleared');
 }
 
 function take(ev) {
@@ -157,7 +158,7 @@ function describeById(id) {
 function startFight(t) {
   const p = G.player, tier = DIFFICULTIES[RUN.tier];
   fight = {
-    t0: t, lastCombat: t, at: new Date().toISOString(), depth: G.level, combat: 0, actions: 0, foes: {}, events: [],
+    t0: t, lastCombat: t, at: new Date().toISOString(), depth: G.level, bossName: G.trial?.bossName || null, combat: 0, actions: 0, foes: {}, events: [],
     context: {
       depth: G.level, biome: G.biome?.id || null, tier: tier?.name || RUN.tier, omens: modSummary() || null,
       experiment: runExperiment()?.name || null, trial: TM.tag ? { ...TM.tag, mults: { ...TM.tag.mults } } : null, tuned: (!G.trial && !G.lab && G.run?.tune?.[`${RUN.tier}:${G.level}`]) || null, god: !!G.god, room: G.map?.isTown ? 'town' : G.map?.isBoss ? 'boss' : null,
@@ -215,6 +216,21 @@ function summarize(f, outcome) {
   };
 }
 
+// play stops now (the result screen of a trial): save the fight in progress with everything logged so far
+export function flushFightRec(outcome) {
+  if (!on || G.lab || !fight) return;
+  const evs = CL.events; CL.events = [];
+  for (const ev of evs) take(ev);
+  endFight(outcome === 'died' ? 'death' : outcome === 'given up' ? outcome : 'cleared');
+}
+
+// a boss fight is named boss-date-time (local), e.g. warden-halter-2026-12-25-18-31-10, so that many tries in a row can
+// be told apart; the running number stays inside the log
+const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const two = (n) => String(n).padStart(2, '0');
+const localStamp = (iso) => { const d = new Date(iso); return [d.getFullYear(), d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()].map(two).join('-'); };
+const bossName = (f) => f.bossName || Object.values(f.foes).find((q) => q.name && (q.type === 'unique' || q.boss))?.name || null;
+
 export function endFight(outcome) {
   const f = fight;
   if (!f) return null;
@@ -222,10 +238,11 @@ export function endFight(outcome) {
   if (f.combat < FIGHTREC.minEvents) return null;
   const p = G.player;
   f.no = nextNumber();
-  f.id = `${String(f.no).padStart(4, '0')}-${f.at.replace(/[-:]/g, '').replace(/\..*/, '')}`;
+  const boss = bossName(f);
+  f.id = boss ? `${slug(boss)}-${localStamp(f.at)}` : `${String(f.no).padStart(4, '0')}-${f.at.replace(/[-:]/g, '').replace(/\..*/, '')}`;
   f.events.push({ t: r2(G.time - f.t0), k: 'end', outcome, hp: Math.round(p.hp), mana: Math.round(p.mana) });
   const log = {
-    format: FIGHTREC.format, version: FIGHTREC.version, no: f.no, id: f.id, at: f.at, ended: new Date().toISOString(), ...f.context,
+    format: FIGHTREC.format, version: FIGHTREC.version, no: f.no, id: f.id, ...(boss ? { boss } : {}), at: f.at, ended: new Date().toISOString(), ...f.context,
     path: p.path, hero: p.hero, lvl: p.lvl,
     result: summarize(f, outcome), heroSheet: f.hero0, foes: Object.values(f.foes), events: f.events,
   };
@@ -233,7 +250,7 @@ export function endFight(outcome) {
   keepLocal(log);
   save(log);
   const r = log.result;
-  toast(`Combat #${log.no} recorded (${clockTime(log.at)}): ${r.time} s, ${r.kills} kills, ${r.taken} damage taken`, 'gold');
+  toast(`${boss ? log.id : `Combat #${log.no}`} recorded (${clockTime(log.at)}): ${r.time} s, ${r.kills} kills, ${r.taken} damage taken`, 'gold');
   return log;
 }
 

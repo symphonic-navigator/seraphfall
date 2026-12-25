@@ -19,7 +19,7 @@ const server = createServer(async (req, res) => {
 }).listen(0);
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-let fail = 0; const errors = [];
+let fail = 0, lastNo = null; const errors = [];
 page.on('pageerror', (e) => { errors.push(e.message); console.log('pageerror', e.stack); });
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fail++; };
 const until = (f, arg, t = 90000) => page.waitForFunction(f, arg, { timeout: t, polling: 150 });
@@ -30,7 +30,7 @@ const facts = () => page.evaluate(async () => {
   const G = window.__G, p = G.player, U = await import('./js/uniques.js'), l = U.lairOf(G.map), e = G.enemies[0];
   return { level: G.level, foes: G.enemies.length, omens: (G.mods || []).length, set: G.trial.setLabel, bow: p.eq.main.name, dust: G.run.dust, awake: e.active, outside: p.pos.x < l.x || p.pos.x >= l.x + l.w || p.pos.z < l.y || p.pos.z >= l.y + l.h, far: Math.hypot(p.pos.x - e.pos.x, p.pos.z - e.pos.z) };
 });
-const kill = () => page.evaluate(async () => { const E = await import('./js/entities.js'), G = window.__G, e = G.enemies.find((x) => x.unique); for (let i = 0; i < 9 && !e.dead; i++) { e.active = true; e.invuln = false; if (e.S.side) e.S.side = e.S.light > 0 ? 'light' : 'dark'; E.damageEnemy(e, 1e7, 'myth'); } return e.dead; }); // Sister Concord has two halves
+const kill = () => page.evaluate(async () => { const E = await import('./js/entities.js'), G = window.__G, e = G.enemies.find((x) => x.unique); for (let i = 0; i < 4; i++) { e.active = true; e.invuln = false; E.damageEnemy(e, 5, 'myth'); } /* the recorder drops fights of fewer than three hits */ for (let i = 0; i < 9 && !e.dead; i++) { e.active = true; e.invuln = false; if (e.S.side) e.S.side = e.S.light > 0 ? 'light' : 'dark'; E.damageEnemy(e, 1e7, 'myth'); } return e.dead; }); // Sister Concord has two halves
 try {
   await page.goto(`http://localhost:${server.address().port}/?dev=1&wisp=off`);
   await until(() => window.__G?.mode === 'title' && window.__trial);
@@ -61,6 +61,8 @@ try {
     check(await kill(), `${id}: falls`); await until(() => window.__G.trial?.ended, null, 60000);
     const r = await page.evaluate(() => ({ r: window.__trial.results().at(-1), txt: document.querySelector('#trial h3').innerText }));
     check(r.r.outcome === 'slain' && r.r.boss === id && /slain/i.test(r.txt), `${id}: recorded as "${r.txt}"`);
+    const log = await page.evaluate(() => { const l = window.__rec.last(); return l && { no: l.no, id: l.id, boss: l.boss, out: l.result.outcome, kills: l.result.kills, foes: l.foes.map((q) => q.name) }; });
+    check(log && log.no !== lastNo && log.out === 'cleared' && log.kills >= 1 && /^[a-z-]+-\d{4}(-\d\d){5}$/.test(log.id) && r.txt.startsWith(log.boss), `${id}: the won fight is in the fight log at once ${JSON.stringify(log)}`); lastNo = log?.no;
     if (i === 0) await shot(`boss-test-${id}-end`);
     if (i === 2) { await page.click('#trial [data-act=setup] >> nth=0'); await until(() => document.querySelector('#trial [data-act=boss]')); }
   }
@@ -69,8 +71,14 @@ try {
   check((await page.evaluate(() => window.__G.trial.setLabel)).startsWith('Reference set'), 'depth 8 can be fought in the reference set');
   const seed = await page.evaluate(() => window.__G.levelSeed); await page.reload(); await fighting('nurse');
   check(await page.evaluate((s) => window.__G.levelSeed === s && window.__G.trial.setLabel.startsWith('Reference set') && window.__G.enemies.length === 1, seed), 'a reload starts the same fight again');
+  const blows = () => page.evaluate(async () => { const E = await import('./js/entities.js'), e = window.__G.enemies.find((x) => x.unique); for (let i = 0; i < 4; i++) { e.active = true; e.invuln = false; E.damageEnemy(e, 5, 'myth'); } });
+  // started over in the middle of the fight: the broken off try has its own log
+  await blows(); await page.waitForTimeout(1500); await page.evaluate(() => window.__trial.replay()); await fighting('nurse');
+  const off = await page.evaluate(() => { const l = window.__rec.last(); return l && { no: l.no, id: l.id, boss: l.boss, out: l.result.outcome }; });
+  check(off && off.out === 'given up' && off.boss === 'The Lullaby Nurse' && off.no > lastNo, `a fight started over keeps its own log ${JSON.stringify(off)}`); lastNo = off?.no ?? lastNo;
+  await blows(); await page.waitForTimeout(1500);
   await page.evaluate(async () => { const E = await import('./js/entities.js'), p = window.__G.player; p.iframes = 0; p.hp = 1; E.damagePlayer(1e6, p.pos.x, p.pos.z + 1); });
-  await until(() => window.__G.trial?.ended); check(await page.evaluate(() => window.__trial.results().at(-1).outcome === 'died' && window.__trial.results().at(-1).boss === 'nurse'), 'a death is recorded');
+  await until(() => window.__G.trial?.ended); check(await page.evaluate((n) => { const l = window.__rec.last(); return l.no > n && l.boss === 'The Lullaby Nurse' && l.result.outcome === 'death'; }, lastNo), 'the lost fight has its own log'); check(await page.evaluate(() => window.__trial.results().at(-1).outcome === 'died' && window.__trial.results().at(-1).boss === 'nurse'), 'a death is recorded');
   await page.click('#trial [data-act=title]'); await until(() => window.__G.mode === 'title');
   check(await slots() === before, 'the saved run and the achievements are untouched');
   // an ordinary trial of the same depth is as before
