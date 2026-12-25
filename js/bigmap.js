@@ -105,7 +105,7 @@ const walk = (t) => t === T.FLOOR || t === T.PILLAR || t === T.LAVA;
 
 // The floor plan (floors, wall outlines, lava, closed doors) into an offscreen canvas, tilePx per tile.
 function buildPlan() {
-  const map = G.map, rev = G.revealed, W = MW, H = MH, P = BIGMAP.tilePx;
+  const map = G.map, rev = map.left || G.revealed, W = MW, H = MH, P = BIGMAP.tilePx;
   if (plan.width !== W * P || plan.height !== H * P) { plan.width = W * P; plan.height = H * P; }
   pctx.clearRect(0, 0, plan.width, plan.height);
   const g = map.grid;
@@ -206,7 +206,7 @@ export function updateBigmap(dt) {
     planT = BIGMAP.redraw; planKey = key; plan.dims = buildPlan();
   }
   wasOpen = true;
-  const { W, H } = plan.dims, map = G.map, rev = G.revealed, p = G.player, t = performance.now() / 1000;
+  const { W, H } = plan.dims, map = G.map, rev = map.left || G.revealed, p = G.player, t = performance.now() / 1000;
   const f = isoFit(plan.box, w, h, isoBasis(G.camera)), s = f.s;
   // world (x, z) -> screen; markers call X(x, z) and Y(x, z)
   const X = (x, z) => f.ox + x * f.ax + z * f.bx, Y = (x, z) => f.oy + x * f.ay + z * f.by;
@@ -231,7 +231,7 @@ export function updateBigmap(dt) {
     ring(X(mx, mz), Y(mx, mz), r * 2.1, col, t); tri(X(mx, mz), Y(mx, mz), r * 1.15, col, true); used.add(map.isBoss ? 'boss' : 'exit');
   }
   const su = map.stairsUp;
-  if (su && !map.isTown) { const shut = !!map.upShut; tri(X(su.x, su.z - 1), Y(su.x, su.z - 1), r * 1.05, shut ? C.upShut : C.up); used.add(shut ? 'upShut' : 'up'); }
+  if (su && !map.isTown && !map.left) { const shut = !!map.upShut; tri(X(su.x, su.z - 1), Y(su.x, su.z - 1), r * 1.05, shut ? C.upShut : C.up); used.add(shut ? 'upShut' : 'up'); }
   if (map.isTown && G.built?.town) {
     const tw = G.built.town;
     dot(X(tw.spots.portal[0], tw.spots.portal[1]), Y(tw.spots.portal[0], tw.spots.portal[1]), r, C.portal); ring(X(tw.spots.portal[0], tw.spots.portal[1]), Y(tw.spots.portal[0], tw.spots.portal[1]), r * 1.8, C.portal, t); used.add('portal');
@@ -239,7 +239,7 @@ export function updateBigmap(dt) {
   } else if (G.portal && G.portal.level === G.level) { dot(X(G.portal.x, G.portal.z), Y(G.portal.x, G.portal.z), r, C.portal); ring(X(G.portal.x, G.portal.z), Y(G.portal.x, G.portal.z), r * 1.8, C.portal, t); used.add('portal'); }
   // waypoint pillars (ADR 0084): awake ones glow, seen or revealed dormant ones are grey
   for (const wp of map.pillars || []) {
-    if (!(wp.state > 0 || seen(wp.x, wp.z))) continue;
+    if (map.left ? !seen(wp.x, wp.z) : !(wp.state > 0 || seen(wp.x, wp.z))) continue;
     const on = wp.state === 2;
     obelisk(X(wp.x, wp.z), Y(wp.x, wp.z), r * 1.15, on ? C.wayp : C.waypOff, on); used.add(on ? 'wayp' : 'waypOff');
     if (on) label(wp.name, X(wp.x, wp.z), Y(wp.x, wp.z) - r * 1.5);

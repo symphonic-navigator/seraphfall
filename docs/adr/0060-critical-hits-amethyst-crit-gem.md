@@ -31,7 +31,7 @@ more (ruby never was; the elite-only amethyst bonus goes).
 4. **`eliteDmg` is removed** (stat, `damageEnemy` branch, gear simulator target "Elite or boss").
 5. **The crit number** (`critNum` in ui.js, timings in `CRIT_NUM`): 40 px gold (mythic: violet) with an orange
    glow and a `!`, slams in at 2.4x scale, shoots up and slows, throbs and swells, then at 0.68 s bursts: it blows up
-   to ~2.7x with blur and fade while nine star shards fly out in screen space. On the foe a golden star burst
+   to ~2.7x with blur and fade while ten star shards (shapes, not letters: ADR 0119) fly out in screen space. On the foe a golden star burst
    and a flare (`critHitFx`), and the hit counts as a big hit for `impactFx` (hit-stop, ring).
 6. **Gear simulator**: crits count as their average, `1 + min(1, chance) x (mul - 1)`, on every hit and spell. The
    sheet shows chance, multiplier, average, and the alpha strike plain and as a crit. The inventory stat panel

@@ -1894,12 +1894,12 @@ export function updatePickups(dt) {
 
 // An item pickup goes into the bag (gems into the pouch) and leaves the floor. Also used by the companion
 // (js/companion.js), which fetches gems for the hero.
-export function collectPickup(pk) {
+export function collectPickup(pk, quiet = false) { // quiet: the Archon's opening says it once for all of them (opening.js)
   const p = G.player, m = pk.mesh;
-  rlPicked(pk.item); pickupToast(pk.item); bagAdd(p.bag, pk.item, PLAYER.bagSize);
-  if (pk.item.gem2) legendaryFly(pk.item); // a legendary sweeps across the screen (ADR 0068)
+  rlPicked(pk.item); if (!quiet) pickupToast(pk.item); bagAdd(p.bag, pk.item, PLAYER.bagSize);
+  if (pk.item.gem2 && !quiet) legendaryFly(pk.item); // a legendary sweeps across the screen (ADR 0068)
   // valuable = the drop announced itself (notable or glorious grade, ADR 0044)
-  sfx((pk.fx?.grade ?? 0) >= 1 && !pk.fx?.quiet ? 'pickValuable' : 'pickItem'); onInventoryChanged();
+  if (!quiet) sfx((pk.fx?.grade ?? 0) >= 1 && !pk.fx?.quiet ? 'pickValuable' : 'pickItem'); onInventoryChanged();
   spawnParticles(m.position.x, m.position.y, m.position.z, 8, 0xffffff, { speed: 2, life: 0.3 });
   G.levelGroup.remove(m);
   const i = G.pickups.indexOf(pk);
@@ -1910,6 +1910,7 @@ export function dropItem(item) {
   const p = G.player;
   const pk = spawnPickup('item', p.pos.x, p.pos.z, item, true);
   pk.armed = false; // only pick up again after walking away
+  pk.discarded = true; // it does not follow the hero into the sanctum either (opening.js)
   return pk;
 }
 
@@ -2302,6 +2303,8 @@ function cleanupBossScene(b) {
   b.hands = null; b.pools = null;
 }
 
+export const bossHooks = { opening: null }; // main.js puts the staged opening in; the Lab and tools go without
+
 export function updateBoss(dt) {
   updateVignette(dt);
   const b = G.boss; if (!b) return;
@@ -2350,6 +2353,8 @@ export function updateBoss(dt) {
       return;
     }
     if (roomAt(p.pos.x, p.pos.z) === b.room) {
+      // the staged opening comes first and hands back here when it is over (opening.js, ADR 0120)
+      if (!b.opened && !b.skipForm) { b.opened = true; if (bossHooks.opening?.(b)) return; }
       b.active = true; G.bossActive = true; G.shake = 0.4; ai.t = 2.6;
       endOmens(); // his fight is fought without omens (ADR 0114)
       setTrack('boss');

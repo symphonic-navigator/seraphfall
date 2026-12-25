@@ -28,7 +28,8 @@ export function dmgNum(pos, text, color, big = false, tag = '') {
   if (nums.length > 60) { const n = nums.shift(); n.el.remove(); }
 }
 // A critical hit (ADR 0060): an extra-big golden number that pops in, shoots up, slows, swells and bursts into
-// sparks. Timings in CRIT_NUM; the shards are plain DOM stars flying out in screen space.
+// sparks. Timings in CRIT_NUM; the shards are plain DOM stars flying out in screen space. They are shapes, not
+// letters: letters that turn and scale freely leak shared memory in Chromium until the tab freezes (ADR 0119).
 export const CRIT_NUM = { life: 0.95, burst: 0.68, rise: 4.4, shards: 10, shardLife: 0.42, shardDist: 70 };
 export function critNum(pos, dmg, color, lethal = false) {
   const el = document.createElement('div');
@@ -44,8 +45,7 @@ function burstShards(n) {
   const C = CRIT_NUM;
   for (let i = 0; i < C.shards; i++) {
     const el = document.createElement('div');
-    el.className = 'critshard';
-    el.textContent = i % 3 ? '✦' : '✧';
+    el.className = i % 3 ? 'critshard' : 'critshard thin';
     el.style.color = i % 2 ? n.color : '#fff6d0';
     $('nums').appendChild(el);
     const a = (i / C.shards) * Math.PI * 2 + Math.random() * 0.5, d = C.shardDist * (0.7 + Math.random() * 0.6);
@@ -376,11 +376,12 @@ let mmT = 0;
 export function updateMinimap(dt, force) {
   mmT -= dt; if (mmT > 0 && !force) return; mmT = 0.15;
   const p = G.player, map = G.map; if (!p || !map) return;
-  const rev = G.revealed;
+  let rev = G.revealed;
   const px = Math.floor(p.pos.x + 0.5), pz = Math.floor(p.pos.z + 0.5);
   for (let y = pz - 7; y <= pz + 7; y++) for (let x = px - 7; x <= px + 7; x++) if (x >= 0 && y >= 0 && x < W && y < H) rev[y * W + x] = 1;
   const pr = map.roomId[pz * W + px];
   if (pr >= 0) { const r = map.rooms[pr]; for (let y = r.y - 1; y <= r.y + r.h; y++) for (let x = r.x - 1; x <= r.x + r.w; x++) rev[y * W + x] = 1; }
+  if (map.left) rev = map.left; // heaven has fallen: only the sanctum is left (opening.js)
   const cv = $('mini'), c = cv.getContext('2d', { willReadFrequently: true }); // drawn by the CPU: survives a graphics loss (ADR 0112)
   // the depths are 128 x 128 now: show a window of VIEW tiles around the player
   const VIEW = Math.min(W, 72);
@@ -409,7 +410,7 @@ export function updateMinimap(dt, force) {
   }
   // the stairs up: a pale triangle pointing up, red while a Depth Trial keeps them closed
   const su = map.stairsUp;
-  if (su && !map.isTown) { const x = su.x * S, z = (su.z - 1) * S; c.fillStyle = map.upShut ? '#c04038' : '#f0e6c8'; c.beginPath(); c.moveTo(x, z - 4); c.lineTo(x + 3.5, z + 2.5); c.lineTo(x - 3.5, z + 2.5); c.closePath(); c.fill(); }
+  if (su && !map.isTown && !map.left) { const x = su.x * S, z = (su.z - 1) * S; c.fillStyle = map.upShut ? '#c04038' : '#f0e6c8'; c.beginPath(); c.moveTo(x, z - 4); c.lineTo(x + 3.5, z + 2.5); c.lineTo(x - 3.5, z + 2.5); c.closePath(); c.fill(); }
   if (map.isTown && G.built?.town) { const tw = G.built.town; c.fillStyle = '#6ab8ff'; c.beginPath(); c.arc(tw.spots.portal[0] * S, tw.spots.portal[1] * S, 3.5, 0, 7); c.fill(); for (const o of tw.interact) { c.fillStyle = { fountain: '#4aa8ff', priest: '#ff5a3a', wisewoman: '#b070ff', gambler: '#ffc050' }[o.id] || '#c35cff'; c.fillRect(o.x * S - 2.5, o.z * S - 2.5, 5, 5); } }
   else if (G.portal && G.portal.level === G.level) { c.fillStyle = '#6ab8ff'; c.beginPath(); c.arc(G.portal.x * S, G.portal.z * S, 3, 0, 7); c.fill(); }
   for (const ch of G.chests) if (!ch.open && !ch.foe) { c.fillStyle = '#ffb040'; c.fillRect(ch.x * S - 2, ch.z * S - 2, 4, 4); }

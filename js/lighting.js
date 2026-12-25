@@ -86,6 +86,7 @@ const U = {
   uVisSize: { value: new THREE.Vector2(W, H) },
   uVisOn: { value: 0 },
   uVisMem: { value: LIGHT.memory },
+  uVisLift: { value: 0 }, // 1 = every tile shows as if in sight (the Archon's opening, opening.js)
   uVisNever: { value: 0 }, // heaven's open sky: tiles never seen show as a hazy memory instead of black
 };
 
@@ -108,6 +109,7 @@ SC.fog_pars_fragment += `
   uniform float uVisOn;
   uniform float uVisMem;
   uniform float uVisNever;
+  uniform float uVisLift;
 #endif`;
 SC.fog_fragment += `
 #ifdef USE_FOG
@@ -117,7 +119,7 @@ SC.fog_fragment += `
     float lum = dot(gl_FragColor.rgb, vec3(0.299, 0.587, 0.114));
     vec3 mem = mix(gl_FragColor.rgb, vec3(lum), 0.65) * vec3(0.6, 0.68, 0.95) * uVisMem;
     // never seen: a dark silhouette tinted like the sky around it (fogColor follows the backdrop)
-    gl_FragColor.rgb = mix(mix(fogColor * 0.45, mem, vis.g), gl_FragColor.rgb, vis.r);
+    gl_FragColor.rgb = mix(mix(fogColor * 0.45, mem, vis.g), gl_FragColor.rgb, max(vis.r, uVisLift));
   }
 #endif`;
 
@@ -243,7 +245,7 @@ export function updateLighting(dt) {
   if (G.built !== builtRef || G.map !== lastMap) resetLevel();
   const p = G.player.pos;
   const fow = fowActive();
-  U.uVisOn.value = fow ? 1 : 0;
+  U.uVisOn.value = fow ? 1 : 0; U.uVisLift.value = G._openView || 0;
   U.uVisNever.value = G.biome?.islands ? 0.8 : 0;
   U.uVisMem.value = G.biome?.islands ? 0.6 : LIGHT.memory; // the open sky keeps far islands readable
 

@@ -235,8 +235,9 @@ export function buildHeavenDecor(map, group, decor, mats, floors, W, T, parts) {
     }
     // a heart of light in the middle of some of them
     if (Math.random() < 0.5) { const core = new THREE.Mesh(GEO.sphere, beadMat); core.scale.setScalar(R * 0.12); root.add(core); }
-    group.add(root);
-    anims.push((t, dt) => { for (const q of gimbals) q.g.rotation[q.ax] += q.sp * dt; });
+    group.add(root); root.userData.sky = 'ring'; // sky: what the collapse of heaven does with it (opening.js)
+    const y0 = root.position.y;
+    anims.push((t, dt) => { const sink = root.userData.sink || 0; root.position.y = y0 - sink; for (const q of gimbals) q.g.rotation[q.ax] += q.sp * dt * (1 + sink); });
   }
 
   // --- cloud banks drifting far below
@@ -247,7 +248,7 @@ export function buildHeavenDecor(map, group, decor, mats, floors, W, T, parts) {
     const s = rand(7, 17); m.scale.set(s * rand(1.2, 1.8), 1, s);
     m.position.set(rand(x0, x1), rand(...HEAVEN.cloudY), rand(y0, y1));
     m.rotation.y = rand(-0.3, 0.3); m.renderOrder = -1;
-    group.add(m); clouds.push({ m, v: rand(0.12, 0.35) });
+    group.add(m); m.userData.sky = 'cloud'; clouds.push({ m, v: rand(0.12, 0.35) });
   }
   anims.push((t, dt) => {
     for (const c of clouds) { c.m.position.x += c.v * dt; if (c.m.position.x > x1 + 8) c.m.position.x = x0 - 8; }
@@ -275,7 +276,7 @@ export function buildHeavenDecor(map, group, decor, mats, floors, W, T, parts) {
       s.position.set(rand(-len / 2, len / 2), rand(0.3, 2.2), rand(-1.5, 1.5)); s.rotation.set(rand(0, 6), rand(0, 6), rand(0, 6));
       holder.add(s); shards.push({ s, y: s.position.y, ph: rand(0, 6.28), sp: rand(0.3, 0.9) });
     }
-    group.add(holder);
+    group.add(holder); holder.userData.sky = 'rift';
     rifts.push({ holder, shards, ph: rand(0, 6.28) });
   }
   anims.push((t) => {
@@ -317,9 +318,9 @@ export function buildHeavenDecor(map, group, decor, mats, floors, W, T, parts) {
       col.rotation.z = rand(-0.25, 0.25); d.add(col);
     }
     d.position.set(spot[0], rand(-4.5, -0.8), spot[1]); d.rotation.y = rand(0, 6.28);
-    group.add(d); debris.push({ d, y: d.position.y, ph: rand(0, 6.28), sp: rand(0.2, 0.45) });
+    group.add(d); d.userData.sky = 'rock'; debris.push({ d, y: d.position.y, ph: rand(0, 6.28), sp: rand(0.2, 0.45) });
   }
-  anims.push((t) => { for (const q of debris) { q.d.position.y = q.y + Math.sin(t * q.sp + q.ph) * 0.35; q.d.rotation.y += 0.0007; } });
+  anims.push((t) => { for (const q of debris) { q.d.position.y = q.y + Math.sin(t * q.sp + q.ph) * 0.35 - (q.d.userData.sink || 0); q.d.rotation.y += 0.0007; } });
 
   // --- one hook: time, cleansing, darkness
   let last = performance.now() / 1000;
@@ -342,7 +343,7 @@ export function buildHeavenDecor(map, group, decor, mats, floors, W, T, parts) {
     colMat.color.copy(cA.set(0x8a6a9a).lerp(cB.set(0xfaf6ee), clean)).multiplyScalar(lite);
     shardMat.emissiveIntensity = 0.6 * (1 - clean * 0.7);
     // the rifts narrow as heaven is cleansed, but never quite close; the Archon's darkness tears them open
-    const open = Math.max(0.25, 1 - clean * 0.75) * (1 + dark * 0.6);
+    const open = Math.max(0.25, 1 - clean * 0.75) * (1 + dark * 0.6) * Math.max(0.02, 1 - (G._radiant || 0) * (1 - dark) * 1.7); // the radiance closes them
     for (const r of rifts) r.holder.userData.open = open;
     const pulse = 0.75 + 0.25 * Math.sin(t * 1.7);
     riftGlow.opacity = 0.7 * pulse * Math.max(0.3, 1 - clean * 0.7);
