@@ -20,6 +20,7 @@ const masterGain = () => (AudioState.muted ? 0 : 0.7);
 // every music track, in the order the debug menu's music player lists them. `files` makes a track a playlist: at each
 // seam it moves on to the next song (ADR 0125); without it the track loops music/<id>.mp3
 export const MUSIC_TRACKS = [
+  { id: 'title', name: 'Title', use: 'the title screen and its menus' },
   { id: 'town', name: 'Town', use: 'the hub town by day' },
   { id: 'townnight', name: 'Town (night)', use: 'the hub town by night' },
   { id: 'forest', files: ['forest', 'forest2'], name: 'Forest', use: 'depths 1-2' },
