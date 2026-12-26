@@ -18,7 +18,8 @@ try { AudioState.muted = localStorage.getItem('seraphfall.muted') === '1'; } cat
 const masterGain = () => (AudioState.muted || AudioState.away ? 0 : 0.7);
 
 // every music track, in the order the debug menu's music player lists them. `files` makes a track a playlist: at each
-// seam it moves on to the next song (ADR 0125); without it the track loops music/<id>.mp3
+// seam it moves on to the next song (ADR 0125); without it the track loops music/<id>.mp3. `top`: a fight's song starts
+// with the fight, so a second try hears it from the top and not from where the last one ended (ADR 0133)
 export const MUSIC_TRACKS = [
   { id: 'title', name: 'Title', use: 'the title screen and its menus' },
   { id: 'town', name: 'Town', use: 'the hub town by day' },
@@ -27,7 +28,7 @@ export const MUSIC_TRACKS = [
   { id: 'cellar', files: ['cellar', 'cellar2'], name: 'Cellar', use: 'depths 3-4' },
   { id: 'hell', files: ['hell', 'hell2'], name: 'Hell', use: 'depths 5-6' },
   { id: 'heaven', files: ['heaven', 'heaven2'], name: 'Heaven', use: 'depths 7-8, victory' },
-  { id: 'boss', name: 'Boss', use: 'the Fallen Archon' },
+  { id: 'boss', top: true, name: 'Boss', use: 'the Fallen Archon' },
   { id: 'bossdark', name: 'Boss (dark)', use: "the Archon's true form" },
 ];
 export const currentTrack = () => current;
@@ -96,9 +97,9 @@ function endLoop(t, abort = false) {
 }
 
 export function initAudio() {
-  for (const { id: name, files = [name] } of MUSIC_TRACKS) {
+  for (const { id: name, files = [name], top = false } of MUSIC_TRACKS) {
     const mk = () => { const a = new Audio(songUrl(files[0])); a._song = 0; a.loop = false; a.preload = 'auto'; a.volume = 0; return a; };
-    const t = { els: [mk(), mk()], files, song: 0, cur: 0, xf: null, vol: 0, target: 0 };
+    const t = { els: [mk(), mk()], files, top, song: 0, cur: 0, xf: null, vol: 0, target: 0 };
     t.els[1].preload = 'none';
     // safety net: frames stop in a background tab, so a voice can run out before the crossfade starts
     t.els.forEach((a, i) => a.addEventListener('ended', () => {
@@ -127,6 +128,7 @@ export function unlockAudio() {
 
 // name null fades every track out; fromStart rewinds the new track (music player)
 export function setTrack(name, fromStart = false) {
+  if (current !== name && tracks[name]?.top) fromStart = true;
   if (fromStart && tracks[name]) { endLoop(tracks[name], true); voice(tracks[name]).currentTime = 0; tracks[name].part = null; }
   if (current === name) return;
   current = name;

@@ -1,6 +1,6 @@
 # ADR 0086: Depth checkpoints instead of permadeath, Hardcore as an option
 
-- Status: accepted
+- Status: accepted; the checkpoint before the Archon's gate was added by [ADR 0133](0133-respawn-before-the-archons-gate.md)
 - Date: 2026-12-21
 
 ## Context

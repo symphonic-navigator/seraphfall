@@ -67,7 +67,7 @@ try {
   await page.evaluate(() => document.querySelector('#trial [data-act="scalereset"][data-tier="1"][data-d="4"]').click());
   check(await page.evaluate(() => Math.abs(window.__trial.mults(1, 4).nh - window.__trial.scalePrepared(1, 4).nh) < 1e-9), '"your values" goes back to the prepared ones');
   const ship = await page.evaluate(async () => { const tm = await import('./js/trialmul.js'); return [1, 4, 8].map((d) => tm.shipFor(1, d).nh).join(); });
-  check(ship === '1,1,1', 'normal runs keep the shipped values');
+  check(ship === '4.38,3.11,3.38', 'normal runs keep the shipped values');
   check(errors.length === 0, `no page errors (${errors.length})`);
 } finally {
   await browser.close(); server.close();

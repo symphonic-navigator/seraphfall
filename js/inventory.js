@@ -3,7 +3,7 @@
 // and context-sensitive button hints.
 import { gainSnapshot, popGains } from './gains.js';
 import { G } from './state.js';
-import { GEMS, PATHS, PLAYER, GEM_NUMERALS, GEM_TIERS, WEAPONS, isWeapon, canEquip, gemPower, gemScore, gemEffect, gemSwapDelta, LEGENDARY, RUN, XP_TABLE, MAX_CHAR_LEVEL, slotOf, isPassive, isRanged, gemValue, gemUseful, gemParts, deadStat, gemStats, statShort, stackCount, takeOneGem, TOWN, refineCost, gearCount, gemKind, gemStackKey, canFuse, DIFFICULTIES, JEWEL, JEWEL_SLOTS, jewelSockKind } from './data.js';
+import { GEMS, PATHS, PLAYER, GEM_NUMERALS, GEM_TIERS, WEAPONS, isWeapon, canEquip, levelNeeded, gemPower, gemScore, gemEffect, gemSwapDelta, LEGENDARY, RUN, XP_TABLE, MAX_CHAR_LEVEL, slotOf, isPassive, isRanged, gemValue, gemUseful, gemParts, deadStat, gemStats, statShort, stackCount, takeOneGem, TOWN, refineCost, gearCount, gemKind, gemStackKey, canFuse, DIFFICULTIES, JEWEL, JEWEL_SLOTS, jewelSockKind } from './data.js';
 import { syncGemLocks, LEGENDARY_KINDS, kindColours, pouchRows, pouchTiers, stackAt, cellKeyOf, cellLocked, rowLocked, toggleCellLock, toggleRowLock, trashOn, cellTrashed, kindName, cellName, ghostGem, isLegendaryKind, POUCH_PAGES, pageOf, pageTopTier, cellUnavailable } from './pouch.js';
 import { computeStats, spellDamage, weaponDamage, weaponSpeed, dropItem } from './entities.js';
 import { In } from './input.js';
@@ -123,16 +123,19 @@ const stripKey = (gk) => `gem:${gk}:${pairTiers(gk).at(-1) ?? pouchTiers('legend
 const pairNow = () => S.pair || LEGENDARY_KINDS.find((k) => pouchTiers('legendary').some((t) => stackAt(k, t))) || LEGENDARY_KINDS[0];
 
 const eq = () => G.player.eq;
+// an item of a harder difficulty the hero is not far enough for yet (ADR 0131)
+const tooHigh = (it) => levelNeeded(it) > (G.player?.lvl ?? 1);
 const offPath = (it) => ((it.kind === 'ring' || it.kind === 'amulet') && it.school !== G.player.path) || !canEquip(it, G.player.path);
 
 export const isUpgrade = (it) => upgradeGain(it) > 0;
 
 // How much better an item is than what it would replace, relative (0.1 = 10% better; Infinity = fills an empty
 // slot or socket; 0 = no upgrade). Also returns what it is compared against, for deltas in labels and toasts.
-export function compareItem(it) {
+// later: as if the hero already had the level the item asks for
+export function compareItem(it, later = false) {
   const p = G.player, e = p?.eq;
   const none = { gain: 0, ref: null };
-  if (!p || !it) return none;
+  if (!p || !it || (!later && tooHigh(it))) return none;
   const rel = (v, ref) => (ref > 0 ? v / ref - 1 : v > 0 ? Infinity : 0);
   switch (it.kind) {
     case 'sword': case 'axe': case 'wand': case 'bow': case 'crossbow': {
@@ -191,6 +194,26 @@ export function bagUpgrades() {
 }
 export const isBagUpgrade = (it) => bagUpgrades().has(it);
 
+// Finds the hero is not far enough for yet, but which would be an upgrade then, are kept for later (Chris, 2026-12-26,
+// ADR 0131): the best one per slot (two rings) carries the ordinary item lock, so no way of losing it takes it by
+// accident. `lvLock` marks a lock the game set: it goes once the hero has the level or something better came. Unlocking
+// by hand sets `lvFree`, and the game leaves that item alone.
+export function syncLevelLocks() {
+  const p = G.player; if (!p?.eq) return;
+  const groups = new Map();
+  for (const it of p.bag) {
+    if (it.kind === 'gem' || it.lvFree || !tooHigh(it) || (it.locked && !it.lvLock)) continue;
+    const g = compareItem(it, true).gain; if (!(g > 0)) continue;
+    const k = upgradeGroup(it); if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push({ it, v: pieceValue(it) });
+  }
+  const keep = new Set();
+  for (const [k, l] of groups) for (const x of l.sort((a, b) => b.v - a.v).slice(0, k === 'ring' ? 2 : 1)) keep.add(x.it);
+  for (const it of p.bag) {
+    if (keep.has(it)) { it.locked = true; it.lvLock = true; } else if (it.lvLock) { delete it.locked; delete it.lvLock; }
+  }
+}
+
 // A fixed gear set of the playtest tools (js/refset.js, dev mode) stays whole while it is on: nothing is put on over it,
 // nothing socketed into it. It used to take a find for a moment and then put its own piece back, with the gems left
 // in the find: "Upgrade all" had something to do for ever (Chris, 2026-12-22). Finds keep their ▲, the "+N" is 0.
@@ -205,10 +228,14 @@ function setHolds() {
 // cls: 'up' (better), 'down' (worse), 'muted' (no comparison)
 const r1 = (v) => Math.round(v * 10) / 10;
 const sgn = (d, unit = '') => `${d > 0 ? '+' : ''}${d}${unit}`;
-export function deltaLine(it) {
+export function deltaLine(it, later = false) {
   const p = G.player; if (!p || !it) return { text: '', cls: 'muted' };
   const e = p.eq;
   if (!canEquip(it, p.path)) return { text: `${PATHS[p.path].name}s can't use this`, cls: 'down' };
+  if (!later && tooHigh(it)) {
+    const x = compareItem(it, true).gain > 0 ? deltaLine(it, true).text : '';
+    return x ? { text: `at level ${levelNeeded(it)}: ${x}`, cls: 'muted', later: true } : { text: `needs level ${levelNeeded(it)}`, cls: 'down' };
+  }
   const pack = (d, unit, what) => ({ text: `${sgn(d, unit)} ${what}`, cls: d > 0 ? 'up' : d < 0 ? 'down' : 'muted' });
   if (it.kind === 'tome') return e.off.kind === 'tome' ? pack(it.power - e.off.power, '%', 'spell damage') : { text: '', cls: 'muted' };
   if (it.kind === 'quiver') return e.off.kind === 'quiver' ? pack(it.power - e.off.power, '%', 'bow damage') : { text: '', cls: 'muted' };
@@ -220,7 +247,7 @@ export function deltaLine(it) {
   if (it.kind === 'armor') return pack(it.armor - e.armor.armor, '', 'armor');
   if (it.kind === 'ring' || it.kind === 'amulet') {
     if (it.school !== p.path) return { text: `${PATHS[it.school].name} path: half effect`, cls: 'down' };
-    const { gain, ref } = compareItem(it);
+    const { gain, ref } = compareItem(it, later);
     if (gain === Infinity) {
       const empty = it.kind === 'ring' ? !e.ring1 || !e.ring2 : !e.amulet;
       return { text: `+${it.power}% · ${empty ? `empty ${it.kind} slot` : `replaces an off-path ${it.kind}`}`, cls: 'up' };
@@ -241,6 +268,7 @@ export function deltaLine(it) {
 // ---------------------------------------------------------------- open / close
 export function onInventoryChanged() { syncGemLocks(); if (G.mode === 'inv') renderInventory(); updateBagBadge(); }
 export function updateBagBadge() {
+  syncLevelLocks();
   const p = G.player, n = p ? upgradeCount() : 0, ng = p ? newGems(p, 'gems') : { n: 0, leg: 0 };
   // the hero ring's "+N" (item upgrades), violet "◆+N" (new gems) and gold "★+N" (new legendaries) (ui.js updateRing).
   // Chris, 2026-12-21: the gem counts are what arrived since the Gems tab was last looked at, and reset there (ADR 0068)
@@ -252,7 +280,7 @@ export function updateBagBadge() {
 export function openInventory() {
   G.mode = 'inv'; S.mode = 'browse'; S.pending = null; S.fresh = new Set();
   S.gainsFrom = gainSnapshot(); // what the hero had on when it opened: the gain floaters on close (js/gains.js)
-  syncGemLocks();
+  syncGemLocks(); syncLevelLocks();
   if (inPouch()) S.focus = firstPouchKey();
   else { const first = matchingBag()[0]; S.focus = first ? `bag:${first.id}` : 'slot:armor'; }
   $('inv').classList.add('show'); pausedTag(true); renderInventory(); sfx('menu');
@@ -585,6 +613,7 @@ function describe(it, equipped) {
   const p = G.player, e = p.eq, L = [];
   const tag = KIND_NAME[it.kind];
   const usable = canEquip(it, p.path);
+  if (!equipped && tooHigh(it)) L.push(`<span class="down">Needs level ${levelNeeded(it)}</span>`);
   if (it.kind === 'tome') {
     const cur = e.off;
     L.push(`<b>+${it.power}%</b> spell damage ${equipped || cur.kind !== 'tome' ? '' : delta(it.power, cur.power, '%') + ' <span class="muted">vs equipped</span>'}`);
@@ -645,7 +674,7 @@ function renderDetail() {
         `<div class="gdelta">${ds.length ? ds.map((x) => `<div class="${deltaCls(x)}">${x.sign > 0 ? '▲' : '▼'} ${esc(x.text)}${x.dead ? ' (no use to you)' : ''}</div>`).join('') : '<div class="muted">No change</div>'}</div>` +
         `<div>${powerLine(f.gem, g)}</div>`;
     }
-  } else if (f.kind === 'bag' && f.item) html = f.item.kind === 'gem' ? gemSheet(f.item) : describe(f.item, false) + (f.item.locked ? '<div class="lockline">🔒 Locked: it can\'t be sacrificed or dropped.</div>' : '');
+  } else if (f.kind === 'bag' && f.item) html = f.item.kind === 'gem' ? gemSheet(f.item) : describe(f.item, false) + (f.item.locked ? '<div class="lockline">🔒 ' + (f.item.lvLock ? `Kept for level ${levelNeeded(f.item)}` : 'Locked') + ': it can\'t be sacrificed or dropped.</div>' : '');
   else if (f.kind === 'gemcell') {
     const { gk, t } = f.cell, lk = cellLocked(gk, t);
     const how = cellUnavailable(gk, t) ? `Not on ${RUN.diff.name}: tier ${GEM_NUMERALS[t - 1]} comes from ${DIFFICULTIES.find((d) => pageTopTier(pageOf(gk), d) >= t)?.name ?? 'a harder difficulty'} on.`
@@ -841,7 +870,7 @@ function moveFocus(dx, dy) {
 export function toggleLock(it) {
   if (!it) return;
   if (it.kind === 'gem') { lockCell(gemKind(it), it.t); return; }
-  if (it.locked) delete it.locked; else it.locked = true;
+  if (it.locked) { delete it.locked; if (it.lvLock) { delete it.lvLock; it.lvFree = true; } } else { it.locked = true; delete it.lvFree; }
   toast(it.locked ? `🔒 ${it.name} locked: safe from sacrifice` : `${it.name} unlocked`);
   sfx('menu');
 }
@@ -902,6 +931,7 @@ function equipItem(it, slot) {
 function useBagItem(it, back) {
   const p = G.player, e = p.eq;
   if (!canEquip(it, p.path)) { toast(`${PATHS[p.path].name}s can't use a ${KIND_NAME[it.kind].toLowerCase()}`); sfx('nomana'); return; }
+  if (tooHigh(it)) { toast(`${it.name} needs level ${levelNeeded(it)}`); sfx('nomana'); return; }
   if (setHolds()) return;
   if (it.kind !== 'gem') {
     const { slot, old } = equipItem(it);
@@ -957,6 +987,7 @@ function confirmAction() {
 // gem stays in the bag: that gem would be gone without a word.
 // Nor anything "Upgrade all" would put on (a second ring, or the best unlocked armor when a locked one is better).
 export function errandItems() {
+  syncLevelLocks();
   const ups = bagUpgrades();
   for (const { it } of planUpgrades().gear) ups.add(it);
   return G.player.bag.filter((it) => it.kind !== 'gem' && !it.locked && !ups.has(it) && !it.gems?.some(Boolean));
@@ -1015,7 +1046,7 @@ export function planUpgrades(withGear = true) {
     if (it.gems && socks[slot]) { const old = socks[slot]; socks[slot] = it.gems.map((g, i) => g || old[i] || null); }
     v[slot] = it; out.gear.push({ it, slot });
   }
-  const rings = (withGear ? p.bag : []).filter((it) => it.kind === 'ring' && !it.locked && it.school === path && canEquip(it, path)).sort((a, b) => b.power - a.power);
+  const rings = (withGear ? p.bag : []).filter((it) => it.kind === 'ring' && !it.locked && it.school === path && canEquip(it, path) && !tooHigh(it)).sort((a, b) => b.power - a.power);
   for (const it of rings) {
     const slot = ringSlot(v, path), cur = v[slot], worth = cur && cur.school === path ? cur.power : 0;
     if (cur && !(it.power > worth)) break;
@@ -1048,6 +1079,7 @@ export const upgradeCount = () => (setOn() ? 0 : planUpgrades().gear.length);
 export const gemUpgradeCount = () => (setOn() ? 0 : planUpgrades(false).gems.length);
 
 function upgradeAllAction(soft = false) {
+  syncLevelLocks();
   const p = G.player, e = p.eq;
   if (S.mode !== 'browse' || setHolds()) return;
   const plan = planUpgrades();
@@ -1073,6 +1105,7 @@ function upgradeAllAction(soft = false) {
 // Quick upgrade (Chris, 2026-12-20): D-pad up / U in play puts on the same item upgrades as Upgrade all, without
 // opening the inventory, and the gains pop at once (ADR 0062). Gems stay hand-socketed, as in Upgrade all.
 export function quickUpgrade() {
+  syncLevelLocks();
   const p = G.player;
   if (!p || p.dead || setHolds()) return false;
   const plan = planUpgrades();

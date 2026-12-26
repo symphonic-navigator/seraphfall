@@ -32,6 +32,8 @@ import { gameAway } from './onegame.js';
 // Depth checkpoints (ADR 0086, Chris 2026-12-21): every time the hero arrives on a depth, the run is also kept as
 // it stood right then (`seraphfall.slot.<n>.cp`). A death sends the run back to that checkpoint: the hero rises at
 // the start of the depth with what they carried then, and everything won on the fatal depth since is lost.
+// On the Archon's depth the checkpoint moves up once the hero stands before his gate, ready to open it (ADR 0133): whoever
+// falls in that fight rises there, not at the depth's start.
 // A Hardcore run (chosen at the start, G.run.hardcore) has no second chance: death empties the slot (permadeath).
 export const SAVE = {
   key: 'seraphfall.run', // the single autosave before slots; moved into a slot on first load
@@ -174,7 +176,7 @@ export function depthRecord() {
   };
 }
 
-let lastSave = 0, suspended = false, cpWanted = false, cpFirst = false;
+let lastSave = 0, suspended = false, cpWanted = false, cpFirst = false, cpGate = false;
 export function saveNow() {
   if (gameAway()) return false; // the save belongs to the other window now (onegame.js, ADR 0129)
   if (G.lab || G.trial) return false; // the Balancing Lab's arena and a Depth Trial are never a run to save
@@ -184,7 +186,7 @@ export function saveNow() {
     if (!s) return false;
     const json = JSON.stringify(s);
     localStorage.setItem(slotKey(SAVE.slot), json); keepLeg(); // the run log's counts, same moment (runlog.js)
-    if (cpWanted) { localStorage.setItem(cpKey(SAVE.slot), json); cpWanted = false; if (cpFirst) keepStart(s.level, json); }
+    if (cpWanted) { localStorage.setItem(cpKey(SAVE.slot), cpGate ? JSON.stringify({ ...s, gate: true }) : json); cpWanted = false; if (cpFirst) keepStart(s.level, json); }
     setLive(SAVE.slot);
     return true;
   } catch (e) { console.warn('[save] autosave failed', e); return false; }
@@ -192,7 +194,8 @@ export function saveNow() {
 // The hero just arrived on a depth (main.js: a new run, the stairs, ascending): the next save is also the depth's
 // checkpoint, the point a death sends the run back to (ADR 0086). Call it right before that saveNow.
 // `first`: the hero sees this depth for the first time; dev mode then also keeps the snapshot as the depth's start.
-export function markCheckpoint(first = false) { if (!G.lab && !G.trial) { cpWanted = true; cpFirst = first; } }
+// `gate`: the hero stands before the Archon's gate (ADR 0133).
+export function markCheckpoint(first = false, gate = false) { if (!G.lab && !G.trial) { cpWanted = true; cpFirst = first; cpGate = gate; } }
 
 // Dev mode keeps the start of every depth of the run, not only the latest (ADR 0087): `seraphfall.slot.<n>.cp.<depth>`.
 // The playtest tools (runtools.js) go back to any of them.
@@ -209,6 +212,7 @@ const parse = (k) => { try { const s = JSON.parse(localStorage.getItem(k) || 'nu
 function startOf(L) {
   const cp = parse(cpKey(SAVE.slot)), st = parse(startKey(SAVE.slot, L));
   const fit = (s) => (s && s.level === L && (s.tier || 0) === RUN.tier ? s : null);
+  if (cp?.gate) return fit(st); // the checkpoint before the Archon's gate is not the start of his depth
   return L === G.level ? fit(cp) || fit(st) : fit(st) || fit(cp);
 }
 // the depths of this run that can be started again: [{ L, lvl, t }]
@@ -254,6 +258,10 @@ export function hasCheckpoint(slot = SAVE.slot) {
 // the depth the slot's checkpoint stands on, 0 when there is none
 export function checkpointDepth(slot = SAVE.slot) {
   try { return JSON.parse(localStorage.getItem(cpKey(slot)) || 'null')?.level | 0; } catch (e) { return 0; }
+}
+// does the slot's checkpoint stand before the Archon's gate (ADR 0133)?
+export function checkpointAtGate(slot = SAVE.slot) {
+  try { return !!JSON.parse(localStorage.getItem(cpKey(slot)) || 'null')?.gate; } catch (e) { return false; }
 }
 // The hero fell. Hardcore: the run is over, the slot empties. Otherwise the slot's run becomes its checkpoint again
 // (one more death on its record), so a reload can't skip the death either. Returns the depth the hero will rise
@@ -494,4 +502,4 @@ export const leaveSlot = () => setLive(null); // back to the title: the run stay
   } catch (e) { /* storage unavailable */ }
 })();
 
-if (typeof window !== 'undefined') window.__save = { now: saveNow, checkpoint: markCheckpoint, hasCp: hasCheckpoint, cpDepth: checkpointDepth, load: loadSave, clear: clearSave, slots: listSlots, latest: latestSlot, use: useSlot, SAVE };
+if (typeof window !== 'undefined') window.__save = { now: saveNow, checkpoint: markCheckpoint, hasCp: hasCheckpoint, cpDepth: checkpointDepth, cpGate: checkpointAtGate, load: loadSave, clear: clearSave, slots: listSlots, latest: latestSlot, use: useSlot, SAVE };

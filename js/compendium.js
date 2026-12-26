@@ -9,7 +9,7 @@ import { sfx } from './audio.js';
 import { DEV } from './dev.js';
 import { LAVA } from './lava.js';
 import { STRIDE, SCALING,
-  SHRINES, PATHS, HEROES, PLAYER, TRAP, LEVEL_CHOICES, LEVELUP, XP_TABLE, MAX_CHAR_LEVEL, THOROUGH, archonNormal, GEMS, GEM_TIERS, GEM_NUMERALS,
+  SHRINES, PATHS, HEROES, PLAYER, TRAP, LEVEL_CHOICES, LEVELUP, XP_TABLE, MAX_CHAR_LEVEL, THOROUGH, archonTune, GEMS, GEM_TIERS, GEM_NUMERALS,
   LEGENDARY, WEAPONS, SLOT_KINDS, TOWN, DIFFICULTIES, LUCK, BIOMES, SKINS, SKIN_TUNE, ENEMIES, THREAT_SHIFT, MAX_LEVEL, dropTierFor,
   dustValue, unlockedTier, RUN, GEM_SPEC, JEWEL,
 } from './data.js';
@@ -152,7 +152,7 @@ const CHAPTERS = [
 
   { id: 'gear', title: 'Gear & sockets', html() {
     const w = WEAPONS;
-    return `<p>Slots: main hand, off hand, armor, two rings and an amulet. Items roll damage (or power, armor) from their item level; deeper depths and harder tiers drop higher levels. Names show the material: Iron, Infernal, Seraphic.</p>
+    return `<p>Slots: main hand, off hand, armor, two rings and an amulet. Items roll damage (or power, armor) from their item level; deeper depths and harder tiers drop higher levels. Items of level 9 and up (Nightmare) need character level 3, those of level 17 and up (Judgement) level 5; the best find per slot stays locked in your bag until you have the level. Names show the material: Iron, Infernal, Seraphic.</p>
       ${table([
         row('Sword / axe', `The axe hits ~30% harder per blow (alpha strike), the sword keeps ~7% more damage per second.`),
         row('Bow / crossbow', 'The same trade for the Hunter: the crossbow is the axe.'),
@@ -222,6 +222,7 @@ const CHAPTERS = [
     return `<p>${MAX_LEVEL} depths: ${BIOMES.forest.title} (1-2), ${BIOMES.cellar.title} (3-4), ${BIOMES.hell.title} (5-6), ${BIOMES.heaven.title} (7-8, the Archon waits at the bottom). The second depth of every biome is a transition into the next: the Root Hollows beneath the forest break into the old masonry of the cellars, depth 4 already smoulders with hellfire, depth 6 glows with heaven's light. There, some foes already come from the biome ahead.</p>
       ${table([
         row('Uber Elites', `Every depth has two Uber Elites in gold, almost mini-bosses: named elites with ${ELITES.uber.extraAffixes} affix more than the other elites of the depth, ${ELITES.uber.hpMul}x their life, ${ELITES.uber.dmgMul}x their damage and ${ELITES.uber.bonusItems} extra item on top of the elite loot, and a ${pct(eliteLegendaryChance({ uber: true }))} chance of a legendary gem (named elites ${pct(eliteLegendaryChance({}))}). One carries the key to the sealed gate: slay it, take the key, open the gate. Until then nothing passes the bars, neither your shots, spells and traps nor a foe's blows. The other wears a crown and guards the stairs hall with the crowned guardians: the way on opens only once it falls. Both have to fall anyway, so they stay out of the elite counter and the thoroughness gate.`),
+        row('The Archon’s gate', 'The point of no return. Standing before it with the key keeps your run there: fall in the Archon’s fight and you rise right before the gate, with full life and mana and everything you had when you last stood there. Not in a Hardcore run.'),
         row('Exit room', 'The stairs down only work once the crowned guardians of the exit room are dead. Until then an iron grate lies over the stairwell.'),
         row('Stairs up', 'From depth 2 on, the stairs you came down by stand in the start room. Walk up them to return to the depth above: it is as you left it, and you arrive at its stairs down.'),
         row('Forgotten depths', 'Go two depths further down and a depth is forgotten: walk back up and it has been rebuilt, with fresh foes and the usual amount of loot, but none of its best (no items above the depth\'s own level, no top rolls, no top-tier gems).'),
@@ -269,7 +270,7 @@ const CHAPTERS = [
     const un = unlockedTier();
     return `<p>Slaying the Archon unlocks the next tier; you can ascend with the same hero from the victory screen. Pick the tier on the hero screen.</p>
       ${table(DIFFICULTIES.map((d, i) => row(`<span style="color:${d.css}">${d.name}</span>${i > un ? ' <small>(locked)</small>' : ''}${run() && RUN.tier === i ? youTag(true, 'now') : ''}`,
-        `${esc(d.blurb)}<br><small>Foes ${d.hp}x life, ${d.dmg}x damage, ${d.speed}x speed, ${d.count}x numbers · Archon ${+(d.bossHp * archonNormal(i, 'hp') / archonNormal(0, 'hp')).toFixed(1)}x life${d.il ? ` · items +${Math.round(d.il * MAX_LEVEL)} levels` : ''}${d.seraphic ? ` · Seraphic drops ${pct(d.seraphic)}` : ''}</small>`)))}
+        `${esc(d.blurb)}<br><small>Foes ${d.hp}x life, ${d.dmg}x damage, ${d.speed}x speed, ${d.count}x numbers · Archon ${+(d.bossHp * archonTune(i, 'hp') / archonTune(0, 'hp')).toFixed(1)}x life${d.il ? ` · items +${Math.round(d.il * MAX_LEVEL)} levels` : ''}${d.seraphic ? ` · Seraphic drops ${pct(d.seraphic)}` : ''}</small>`)))}
       <p>A thorough win on ${DIFFICULTIES[DIFFICULTIES.length - 1].name} ends in the Apotheosis.</p>`;
   } },
 ];

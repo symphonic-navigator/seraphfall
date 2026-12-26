@@ -111,7 +111,7 @@ function updateLabels() {
     let e = labels.get(pk);
     if (!e) { e = document.createElement('div'); e.className = 'llab'; el.appendChild(e); labels.set(pk, e); }
     // the text changes when you equip something else, so rebuild it when the comparison changes
-    const key = `${pk.isUp ? 1 : 0}|${p.eq.main.id}|${p.eq.off.id}|${p.eq.armor.id}|${p.eq.ring1?.id}|${p.eq.ring2?.id}|${p.eq.amulet?.id}|${p.stats?.maxHp}`;
+    const key = `${pk.isUp ? 1 : 0}|${p.eq.main.id}|${p.eq.off.id}|${p.eq.armor.id}|${p.eq.ring1?.id}|${p.eq.ring2?.id}|${p.eq.amulet?.id}|${p.stats?.maxHp}|${p.lvl}`;
     if (e.dataset.k !== key) { e.dataset.k = key; e.innerHTML = labelHtml(pk); e.classList.toggle('isup', !!pk.isUp); e.dataset.g = pk.fx?.grade ?? 0; }
     const m = pk.mesh.position;
     V.set(m.x, m.y + (pk.isUp ? 1.75 : 1.05), m.z).project(G.camera);
@@ -132,7 +132,7 @@ function updateLabels() {
 // ------------------------------------------------------------- pickup toast with the delta
 export function pickupToast(it) {
   const dl = deltaLine(it), up = isUpgrade(it);
-  const tail = dl.text && dl.cls !== 'muted' ? ` (${dl.text})` : '';
+  const tail = dl.later ? ` (${dl.text}, kept for you)` : dl.text && dl.cls !== 'muted' ? ` (${dl.text})` : '';
   toast(`${up ? '▲ ' : ''}Picked up: ${it.name}${tail}`, up ? 'up' : it.kind === 'gem' ? 'gem' : 'item');
 }
 
