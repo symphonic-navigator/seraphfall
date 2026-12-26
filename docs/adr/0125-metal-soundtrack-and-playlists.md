@@ -12,8 +12,9 @@ alternate between several songs.
 
 ## Decision
 
-- Forest (depths 1-2): "Root and Bone" and "Damp Earth", tribal sludge. Cellar (depths 3-4): "Behind the Next Door" and
-  "The Patient Dead", slow doom. Each pair alternates.
+- Forest (depths 1-2): "Root and Bone" and "Damp Earth", tribal sludge, and "Between the Trees", creeping doom (added
+  2026-12-26: two related songs were too few for two depths). Cellar (depths 3-4): "Behind the Next Door" and
+  "The Patient Dead", slow doom. The songs of an area take turns.
 - Hell (depths 5-6): the song it had and "Furnace Liturgy", industrial doom. Heaven (depths 7-8): the song it had and
   "Golden Choir", symphonic power metal with organ. The new ones mirror the intensity of the old ones.
 - Town: "Market at Emberhold" by day (`town`), "Hall of Emberhold" by night (`townnight`). `townTrack()` in `js/weather.js`
