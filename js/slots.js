@@ -3,8 +3,9 @@
 // The title screen offers Continue (the run played last), New hero (into the first empty slot) and Save slots.
 // The slot screen lists every slot: a slot holds exactly one run, overwritten as it goes, never older copies of
 // it. Picking a slot with a run resumes it; picking an empty one starts a new hero there. A run can be abandoned
-// from here (press twice), which empties its slot. Victory empties the slot too, and so does death in a Hardcore
-// run; any other death sends the run back to its depth checkpoint (ADR 0086).
+// from here (press twice), which empties its slot. The last victory (Judgement) empties the slot too; any other leaves
+// the hero there, at the start of the next tier (ADR 0134). Death in a Hardcore run empties it; any other death sends
+// the run back to its depth checkpoint (ADR 0086).
 //
 // main.js owns starting and resuming runs; it hands them in with initSlots().
 import { SAVE, listSlots, latestSlot, firstEmptySlot, clearSave } from './save.js';
@@ -85,7 +86,7 @@ function renderTitle() {
   $('titleMenu').innerHTML = title.opts.map((o, i) => `<div class="opt ${i === title.i ? 'sel' : ''}" data-i="${i}">${i === title.i ? glyph('confirm') + ' ' : ''}${o.label}${o.sub ? `<small>${o.sub}</small>` : ''}</div>`).join('');
 }
 function titleConfirm() { const o = title.opts[title.i]; if (o) { sfx('confirm'); o.run(); } }
-function newHero() {
+export function newHero() {
   const n = firstEmptySlot();
   if (n) { show('title', false); cb.fresh(n); }
   else openSlots('Every slot holds a run. Abandon one to make room for a new hero.');

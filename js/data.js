@@ -44,6 +44,8 @@ const ilShift = (d = RUN.diff) => Math.round(d.il * MAX_LEVEL);
 export const relicLevel = () => THOROUGH.relicDepth + Math.round((DIFFICULTIES[RUN.tier + 1]?.il ?? RUN.diff.il + 1) * MAX_LEVEL);
 // power tier of a socketed gem: Seraphic gems and above (tier 4+) awaken on the harder tiers
 export const gemPower = (gm) => (gm.t >= 4 ? gm.t + RUN.diff.awaken : gm.t);
+// The furthest tier any hero of this browser has opened. It gates nothing (ADR 0134: each hero climbs for themselves),
+// it only tells a first victory from a later one, and achievements read it once.
 const UNLOCK_KEY = 'seraphfall.unlocked';
 export function unlockedTier() {
   try { return Math.min(DIFFICULTIES.length - 1, Math.max(0, +localStorage.getItem(UNLOCK_KEY) || 0)); } catch (e) { return 0; }
