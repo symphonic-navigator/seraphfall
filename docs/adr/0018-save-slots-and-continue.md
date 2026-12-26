@@ -31,4 +31,4 @@ death.
 - A save is about 25 KB on depth 1 and grows with the depth records kept for stairs (ADR 0012); four slots stay
   far below the browser's ~5 MB `localStorage` budget.
 - Two tabs playing the same slot overwrite each other; the last write wins.
-- Unlocked difficulty tiers stay per browser (`seraphfall.unlocked`), not per slot.
+- Unlocked difficulty tiers stay per browser (`seraphfall.unlocked`), not per slot. (Superseded by ADR 0134: each hero climbs for themselves, and a victory below Judgement no longer empties the slot.)

@@ -28,7 +28,8 @@ import { buildOf } from './trialmul.js';
 import { gameAway } from './onegame.js';
 
 // Save slots (ADR 0018): each slot holds exactly one run, overwritten as it goes, so several heroes can be on
-// their way at once. Victory and abandoning end the slot's run and empty it.
+// their way at once. Abandoning ends the slot's run and empties it, and so does the last victory, on Judgement; any other
+// victory leaves the hero there, at the start of the next tier (keepWinner, ADR 0134).
 // Depth checkpoints (ADR 0086, Chris 2026-12-21): every time the hero arrives on a depth, the run is also kept as
 // it stood right then (`seraphfall.slot.<n>.cp`). A death sends the run back to that checkpoint: the hero rises at
 // the start of the depth with what they carried then, and everything won on the fatal depth since is lost.
@@ -146,6 +147,25 @@ function snapshot() {
     },
     depth: depthChanges(Z, map),
   };
+}
+// The Archon fell and there is a harder tier: the slot now holds this hero at the start of it (ADR 0134), so nothing
+// that happens during the credits or on the win screen can lose them. `run`: what the new run starts with (main.js
+// ascendedRun). The save has no seed and no signature, so resumeRun builds a fresh depth 1 and keeps the hero.
+export function keepWinner(run) {
+  if (G.lab || G.trial || OFF || gameAway()) return false;
+  const p = G.player, dead = p.dead;
+  try {
+    p.dead = false; // felled in the same moment as the Archon: still the winner
+    const s = snapshot();
+    if (!s) throw new Error('no hero to keep');
+    delete s.seed; delete s.mods; delete s.build; delete s.player.hp; delete s.player.mana; // rested: full life and mana
+    Object.assign(s, { ascend: true, tier: RUN.tier + 1, level: 1, deepest: 1, sig: null, fountain: [], keyHeld: false, modNew: null, inTown: false, portal: null, reset: false, depths: {}, depth: {}, run });
+    const json = JSON.stringify(s);
+    clearSave(); // the won tier's checkpoint and depth starts go
+    localStorage.setItem(slotKey(SAVE.slot), json);
+    setLive(SAVE.slot);
+    return true;
+  } catch (e) { console.warn('[save] could not keep the winner', e); return false; } finally { p.dead = dead; }
 }
 // what changed on a depth since it was built from its seed (Z = G, or the dungeon parked while in town)
 function depthChanges(Z, map) {
