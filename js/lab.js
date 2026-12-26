@@ -527,6 +527,8 @@ function makeBot(o = {}) {
   const skillName = BOT_SKILL[o?.skill] ? o.skill : 'average';
   return { skillName, sk: { ...BOT_SKILL[skillName], ...(o?.tune || {}) }, seen: new Map(), block: 0, tap: 0, dodgeDir: null, side: 1, sideT: 0 };
 }
+// the boss it fights: a Unique, or the Archon (tools/curve/seraphfall.mjs)
+const bossNow = () => activeUnique() || (G.boss?.active && !G.boss.dead ? G.boss : null);
 const norm = (x, z) => { const l = Math.hypot(x, z) || 1; return { x: x / l, z: z / l }; };
 function threatsFor(p) {
   const out = [];
@@ -536,7 +538,7 @@ function threatsFor(p) {
     if (e.state === 'windup' && !e.gap && e.def.kind === 'melee' && d <= e.def.range + 0.9 && e.t < 0.22)
       out.push({ key: `w${foeId(e)}:${Math.round((F.t + e.t) * 20)}`, kind: 'melee', x: e.pos.x, z: e.pos.z, eta: e.t, front: true });
   }
-  const uq = activeUnique();
+  const uq = bossNow();
   if (uq) uniqueThreats(p, out);
   else for (const t of G.telegraphs) {
     if (t.shape !== 'circle' || t.dead) continue;
@@ -577,13 +579,14 @@ function wayOut(t, p) {
 // What a player does in such a fight besides dodging, in order: walk out of a mark or a pool early, get back from an
 // arena's edge, light a candle, keep moving. Returns a direction or null.
 function uniqueWalk(b, p, e) {
-  const sk = b.sk, S = e.S;
+  const sk = b.sk, S = e.S || {};
   for (const t of G.telegraphs) if (!t.dead && !t.safe && t.onFire && t.t > (1.05 - sk.react) * 0.7 && telegraphCovers(t, p.pos.x, p.pos.z, p.r + 0.25)) {
     if (!b.seen.has(`w${t.group.id}`)) b.seen.set(`w${t.group.id}`, Math.random() < 0.35 + sk.react * 0.65); // did it notice in time?
     if (b.seen.get(`w${t.group.id}`)) { const v = wayOut(t, p); return steer(p, v.x, v.z); }
   }
   for (const h of HZ) {
     if (h.k === 'edge' && Math.hypot(p.pos.x - h.x, p.pos.z - h.z) > h.R - 1.2) return steer(p, h.x - p.pos.x, h.z - p.pos.z);
+    if (h.k === 'gap' && hazardAt(h, p.pos.x, p.pos.z, 0.6)) { const v = wayOut(h, p); return steer(p, v.x, v.z); }
     if (h.k === 'pool' && !(h.kind === 'wax' && !(h.burn > 0) && S.dark > 0) && hazardAt(h, p.pos.x, p.pos.z, 0.5)) return steer(p, p.pos.x - h.x || 0.01, p.pos.z - h.z);
     if (h.k === 'ring' && !h.hit) { // towards the gap while there is time
       const dx = p.pos.x - h.x, dz = p.pos.z - h.z, d = Math.hypot(dx, dz), eta = (d - h.r) / h.speed; let a = h.gapA - Math.atan2(dx, dz); a = Math.atan2(Math.sin(a), Math.cos(a));
@@ -615,7 +618,7 @@ function botThink(b) {
   const releasing = b.tap === 1; b.tap = 0; // a tap of Y last step is let go now (setInput cleared it): Shield Charge
   if (!foes.length) return;
   let tgt = null, td = 1e9;
-  const boss = activeUnique(), lure = boss ? foes.filter((e) => e.prop && (e.lure === true || (e.lure === 'some' && b.sk.react > 0.5 && Math.hypot(boss.pos.x - p.pos.x, boss.pos.z - p.pos.z) > 5))) : [];
+  const boss = bossNow(), lure = boss ? foes.filter((e) => e.prop && (e.lure === true || (e.lure === 'some' && b.sk.react > 0.5 && Math.hypot(boss.pos.x - p.pos.x, boss.pos.z - p.pos.z) > 5))) : [];
   for (const e of foes) { const d = Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) - (e.def.kind === 'ranged' && p.path !== 'sword' ? 1.5 : 0); if (d < td) { td = d; tgt = e; } }
   if (boss) { // small foes at his heels first, then what the bar tells it to shoot, then the boss
     const at = (e) => Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z), close = foes.filter((e) => !e.prop && !e.unique && at(e) < 4.5), pool = close.length ? close : lure.length ? lure : [boss];

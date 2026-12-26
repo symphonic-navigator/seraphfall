@@ -19,6 +19,7 @@ import { In, stickToWorld } from './input.js';
 import { sfx, setTrack, duckMusic } from './audio.js';
 import { barkNoMana } from './barks.js';
 import { makeArchonModel, animateArchon, fallArchon, mendArchon, archonRigReady } from './archon.js';
+import { PALE, ahead, beginActs, updateActs, lethalAct, poolGlow, updateEyes, clearActs } from './seraphfall.js';
 import { getModel, getTinted } from './assets.js';
 import { dmgNum, critNum, toast, onInventoryChanged, showBanner } from './ui.js';
 import { hitCracksArc, hitCracksAt } from './branches.js';
@@ -2007,13 +2008,14 @@ export function updateDoors(dt) {
 export const BOSS = {
   hp: 3900,            // form 1 life (times the tier's bossHp, on Normal also ARCHON_NORMAL); was 2600 before the threat shift
   dmg: 1.18,           // all Archon damage; follows depth 8's foes (enemyDmgMul at threat 10 vs 8)
-  unboundHp: 0.6,      // form 2 life as a fraction of form 1
+  unboundHp: 1.2,      // form 2 life as a fraction of form 1 (0.6 before its three acts, ADR 0122)
+  unboundDmg: 0.9,     // form 2 damage, as the fight takes longer
   transform: 4.2,      // seconds of the Seraphfall
   gazeFill: 0.2, gazeDrain: 0.45, gazeDmg: 46, // the Gaze (phase 2+ of form 1)
   hands: 8, handRoot: 0.9, handCd: 4,          // grasping hands (form 2)
   pools: 4, poolR: 3.0,                        // pools of light in the dark (form 2)
 };
-const bd = (x) => x * BOSS.dmg * archonNormal(RUN.tier, 'dmg') * RUN.diff.dmg * (G.boss?.thorough ? THOROUGH.bossDmg : 1);
+const bd = (x) => x * BOSS.dmg * archonNormal(RUN.tier, 'dmg') * RUN.diff.dmg * (G.boss?.thorough ? THOROUGH.bossDmg : 1) * (G.boss?.form === 2 ? BOSS.unboundDmg : 1);
 
 export function spawnBoss(room) {
   const model = makeArchonModel();
@@ -2025,7 +2027,7 @@ export function spawnBoss(room) {
     ai: { t: 2.2, phase: 1, pat: null, pt: 0, n: 0, spin: 0, last: '' }, contactCd: 0, bob: 0, fx: [],
   };
   b.onLethal = () => {
-    if (b.form !== 1) return false;
+    if (b.form !== 1) return lethalAct(b);
     b.hp = 1; beginSeraphfall(b); return true;
   };
   G.gaze = 0;
@@ -2041,9 +2043,9 @@ export function spawnBoss(room) {
 // form 1 fires black tears, form 2 bleeds red
 function bossShot(b, a, speed = 7, dmg = 18, r = 0.28) {
   const f2 = b.form === 2;
-  spawnProj({ kind: 'orb', owner: 'e', x: b.pos.x + Math.sin(a) * 1.2, z: b.pos.z + Math.cos(a) * 1.2, a, speed, dmg: bd(dmg), life: 4, r, color: f2 ? 0xff2a3a : 0x8a3ab0, core: f2 ? 0x2a0006 : 0x050008, by: foeSrc(b, f2 ? 'Blood tear' : 'Black tear') });
+  spawnProj({ kind: 'orb', owner: 'e', x: b.pos.x + Math.sin(a) * 1.2, z: b.pos.z + Math.cos(a) * 1.2, a, speed, dmg: bd(dmg), life: 4, r, color: b.act === 3 ? PALE : f2 ? 0xff2a3a : 0x8a3ab0, core: f2 ? 0x2a0006 : 0x050008, by: foeSrc(b, f2 ? 'Blood tear' : 'Black tear') });
 }
-const bossColor = (b) => (b.form === 2 ? 0xff2a3a : 0xd040ff);
+const bossColor = (b) => (b.act === 3 ? PALE : b.form === 2 ? 0xff2a3a : 0xd040ff);
 
 // short-lived boss props (stuck feathers, torn wings): removed after `life` seconds
 function bossFx(b, mesh, life, upd) { G.levelGroup.add(mesh); b.fx.push({ mesh, t: 0, life, upd }); }
@@ -2129,7 +2131,7 @@ function beginSeraphfall(b) {
   // adds die silently (no XP pop-ups in the middle of the scene)
   for (const e of G.enemies) if (!e.dead && !e.isBoss) { e.dead = true; e.deathT = 0; if (e.telegraph) e.telegraph.dead = true; }
   G.gaze = 0;
-  duckMusic(BOSS.transform); setTrack('bossdark');
+  duckMusic(BOSS.transform); setTrack('bossdark', true); // from the top at every try
   G.shake = 0.8; sfx('scream'); G.hitstop = 0.25;
   pulseVignette(1, BOSS.transform);
   toast('It screams with every mouth at once…', 'boss');
@@ -2171,6 +2173,7 @@ function finishSeraphfall(b) {
   b.model.group.traverse((o) => { if (o.userData.mat) o.material = o.userData.mat; });
   sfx('crawl');
   toast('Seraphfall. It crawls.', 'boss');
+  beginActs(b);
 }
 
 // the lights go out but for a few cold pools; the player's own light still carries
@@ -2193,15 +2196,17 @@ function updateDark(b, dt) {
   const target = b.dead ? Math.max(0, 1 - b.deathT / 2.5) : 1;
   b.dark += (target - b.dark) * Math.min(1, dt * (b.dead ? 2 : 1.2));
   const k = b.dark, s = b.lightSave;
+  updateEyes(b, dt);
   G.hemi.intensity = s.hemi * (1 - 0.85 * k);
   G.sun.intensity = s.sun * (1 - 0.9 * k);
   G._bossDark = k; // main.js darkens the heaven sky by this
   for (const pl of b.pools) {
-    pl.light.intensity = 26 * k * (0.9 + Math.sin(b.bob * 7 + pl.x) * 0.1);
-    pl.disc.material.opacity = 0.16 * k;
+    pl.k = (pl.k ?? 1) + ((pl.out ? 0 : 1) - (pl.k ?? 1)) * Math.min(1, dt * 5); // a dying pool (seraphfall.js)
+    pl.light.intensity = 26 * k * pl.k * poolGlow(b, pl) * (0.9 + Math.sin(b.bob * 7 + pl.x) * 0.1);
+    pl.disc.material.opacity = 0.16 * k * pl.k * poolGlow(b, pl);
   }
 }
-const inLight = (b, x, z) => b.pools && b.pools.some((pl) => Math.hypot(x - pl.x, z - pl.z) < BOSS.poolR);
+const inLight = (b, x, z) => b.pools && b.pools.some((pl) => !pl.out && Math.hypot(x - pl.x, z - pl.z) < BOSS.poolR);
 
 // grasping hands: the halo's fingers scattered on the floor; touch one and it holds your ankle
 function handMesh() {
@@ -2292,11 +2297,27 @@ function updateApotheosis(b, dt) {
   if (Math.random() < 0.8) spawnParticles(p.pos.x + rand(-1.2, 1.2), rand(0, 1), p.pos.z + rand(-1.2, 1.2), 2, [0xffffff, 0xfff2a0, 0xffd860], { speed: 1, up: 7, life: 1.6, grav: 1 });
 }
 
+// Seraphfall skitters around the hero
+function crawl(b, dt) {
+  const p = G.player, toP = toHero(b), want = 4.5, sa = b.bob * 0.9;
+  const tx = p.pos.x - Math.sin(toP + Math.sin(sa) * 1.2) * want, tz = p.pos.z - Math.cos(toP + Math.sin(sa) * 1.2) * want;
+  const ex = tx - b.pos.x, ez = tz - b.pos.z, el = Math.hypot(ex, ez) || 1;
+  if (el > 0.4) moveCircle(b, ex / el * 4.2 * dt, ez / el * 4.2 * dt);
+  if (Math.random() < dt * 0.8) sfx('crawl');
+  b.face = b.face + angDiff(toP, b.face) * Math.min(1, dt * 6);
+}
+const toHero = (b) => dirAngle(G.player.pos.x - b.pos.x, G.player.pos.z - b.pos.z);
+// what the acts of Seraphfall need from here
+const actKit = {
+  bd, crawl, toHero, angDiff: (a, c) => angDiff(a, c), shot: (...a) => bossShot(...a), line: (...a) => lineStrike(...a),
+  feather(b, x, z) { const f = featherMesh(); f.position.set(x, 0.55, z); f.rotation.set(-1.1, rand(0, 6.28), 0); bossFx(b, f, 1.2, (fx) => { fx.mesh.position.y = 0.55 - Math.max(0, fx.t - 0.9) * 2; }); },
+};
+
 function cleanupBossScene(b) {
   if (b.hands) for (const h of b.hands) G.levelGroup.remove(h.m);
   if (b.pools) for (const pl of b.pools) G.levelGroup.remove(pl.light, pl.disc);
   if (b.lightSave) { G.hemi.intensity = b.lightSave.hemi; G.sun.intensity = b.lightSave.sun; }
-  G._bossDark = 0;
+  G._bossDark = 0; clearActs(b);
   b.hands = null; b.pools = null;
 }
 
@@ -2354,6 +2375,7 @@ export function updateBoss(dt) {
       // a thorough hero (every named elite slain) meets a stronger Archon, and is paid for it
       b.thorough = isThorough(); b.secret = earnedSecretEnding();
       if (b.thorough) { b.hp = b.maxHp = Math.round(b.maxHp * THOROUGH.bossHp); }
+      if (b.skipForm) { beginSeraphfall(b); return; } // the boss test (bosstest.js) starts at the fall, as form 1 would have ended
       showBanner('The Fallen Archon', b.thorough && !b.secret
         ? 'It watched you hunt them down. But something old still breathes above, and it knows.'
         : b.thorough ? 'It watched you hunt down every one of them. It has been waiting for someone like you.'
@@ -2398,23 +2420,19 @@ export function updateBoss(dt) {
   b.contactCd -= dt;
   if (!b.hidden && d < b.r + p.r + 0.2 && b.contactCd <= 0) { if (damagePlayer(bd(22), b.pos.x, b.pos.z, foeSrc(b, 'Touch'))) b.contactCd = 0.8; }
 
-  if (!ai.pat) {
+  if (b.form === 2 && updateActs(b, dt, actKit)) { /* a change of act, or act 3: seraphfall.js leads */ } else if (!ai.pat) {
     // form 1 glides at a distance; Seraphfall skitters around you
     if (b.form === 2) {
-      const want = 4.5, sa = b.bob * 0.9;
-      const tx = p.pos.x - Math.sin(toP + Math.sin(sa) * 1.2) * want, tz = p.pos.z - Math.cos(toP + Math.sin(sa) * 1.2) * want;
-      const ex = tx - b.pos.x, ez = tz - b.pos.z, el = Math.hypot(ex, ez) || 1;
-      if (el > 0.4) moveCircle(b, ex / el * 4.2 * dt, ez / el * 4.2 * dt);
-      if (Math.random() < dt * 0.8) sfx('crawl');
+      crawl(b, dt);
     } else if (d > 7) moveCircle(b, dx / d * 1.6 * dt, dz / d * 1.6 * dt);
     else if (d < 3.5) moveCircle(b, -dx / d * 1.3 * dt, -dz / d * 1.3 * dt);
-    b.face = b.face + angDiff(toP, b.face) * Math.min(1, dt * (b.form === 2 ? 6 : 3));
+    if (b.form === 1) b.face = b.face + angDiff(toP, b.face) * Math.min(1, dt * 3);
     ai.t -= dt * spd;
     if (ai.t <= 0) {
       let opts;
       if (b.form === 2) {
         opts = ['lunge', 'lunge', 'dark', 'eclipse', 'cross', 'rain', 'spiral'];
-        if (frac < 0.15) opts.push('burst'); // the last benediction
+        if (b.act === 2 && ai.last !== 'dark') opts.push('dark', 'dark', 'dark', 'dark'); // it hunts
       } else {
         opts = ['burst', 'rain', 'charge', 'spiral'];
         if (ai.phase >= 2) opts.push('summon', 'hymn', 'hymn', 'lances');
@@ -2564,13 +2582,17 @@ export function updateBoss(dt) {
         if ((ai.pt > 2.4 && d < 3) || ai.pt > 4) {
           ai.n = 2; ai.pt2 = ai.pt; b.hidden = false;
           sfx('scream'); G.shake = 0.5;
-          addTelegraph({ shape: 'circle', x: p.pos.x, z: p.pos.z, r: 1.7, dur: 0.45, color: 0xff2a3a, onFire: (t) => {
+          const [sx, sz] = ahead(b, 0.45); // act 2: where the hero is running to
+          addTelegraph({ shape: 'circle', x: sx, z: sz, r: 1.7, dur: 0.45, color: 0xff2a3a, onFire: (t) => {
             flashRing(t.x, t.z, 2, 0xff2a3a, 0.3); sfx('slam');
             if (Math.hypot(G.player.pos.x - t.x, G.player.pos.z - t.z) < 1.7 + G.player.r * 0.5) damagePlayer(bd(34), t.x, t.z, foeSrc(G.boss, 'Strike from the dark'));
           } });
         }
       }
-      if (ai.n === 2 && ai.pt > ai.pt2 + 0.7) endPattern(b);
+      if (ai.n === 2 && ai.pt > ai.pt2 + 0.7) {
+        if (b.act === 2 && !ai.again) { ai.again = true; ai.n = 0; ai.pt = 0.8; } // act 2: back into the dark, a second strike
+        else { ai.again = false; endPattern(b); }
+      }
     }
   }
   // visuals
