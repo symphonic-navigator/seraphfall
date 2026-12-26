@@ -117,7 +117,7 @@ function init() {
   G.plight = new THREE.PointLight(0xffaa55, 30, 12, 1.5); scene.add(G.plight); // the hero's own warm light
   initLighting(scene); // flickering torches with shadows, line-of-sight darkness (lighting.js)
   initWeather(scene); // the town's day-night cycle and weather (weather.js)
-  initNightmare(scene); // Nightmare's look: fog, drained colours, eyes, statues (nightmare.js, ADR 0134)
+  initNightmare(scene); // Nightmare's look: fog, drained colours, eyes, statues (nightmare.js, ADR 0135)
   initWisp(scene); // the guiding wisp that shows the way to the current objective (wisp.js)
   initPerf(); // F3: FPS overlay, F4: shadows on/off (perf.js)
   initHpGraph(); // F8 in dev mode: life graph for balancing (hpgraph.js)

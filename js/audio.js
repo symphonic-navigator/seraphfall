@@ -166,7 +166,7 @@ export function toggleMute() { return setMuted(!AudioState.muted); }
 // silence the music for a moment. Only for something that happens once in a fight: before every Hymn and Approach it cut the
 // song to pieces (Chris, ADR 0128)
 let duckT = 0, duckK = 1, duckTo = 0;
-// `to`: how much of it stays (Nightmare's whispers only push it back a little, ADR 0134)
+// `to`: how much of it stays (Nightmare's whispers only push it back a little, ADR 0135)
 export function duckMusic(sec, to = 0) { duckTo = duckT > 0 ? Math.min(duckTo, to) : to; duckT = Math.max(duckT, sec); }
 let lastAudioT = 0;
 export function updateAudio(dt) {
@@ -384,7 +384,7 @@ export function stopTalk() {
   talk = null;
 }
 
-// ---- Nightmare's sounds (nightmare.js, ADR 0134): sfx/nightmare/<name>.mp3, fetched on the first Nightmare depth and
+// ---- Nightmare's sounds (nightmare.js, ADR 0135): sfx/nightmare/<name>.mp3, fetched on the first Nightmare depth and
 // placed around the listener's head (x right, z behind), best heard on headphones
 const dread = {}, dreadRequested = new Set();
 export function loadDread(names) {

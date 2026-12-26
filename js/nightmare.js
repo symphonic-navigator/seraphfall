@@ -1,4 +1,4 @@
-// What makes Nightmare a nightmare (ADR 0134). Looks and sounds only, no rule of the game changes:
+// What makes Nightmare a nightmare (ADR 0135). Looks and sounds only, no rule of the game changes:
 //   the dream breathes   out of a fight the world loses its colours, in a fight they come back
 //   the vignette         the edges close in slowly while a fight lasts and open again after it, like a breath let go
 //   the fog              now and then it creeps ankle-deep through the halls, thinner while the hero fights
@@ -23,7 +23,7 @@ export const NIGHTMARE = {
   vig: { max: 0.74, close: 4.5, open: 2.6, hold: 0.5 }, // darkness at the edges; seconds to close and open; how long a lull it bears
   breath: { sec: 7, drain: 0.07, vig: 0.08 },         // both swell gently
   fog: {
-    max: 0.62, fight: 0.4,                            // thickest; share left in a fight
+    max: 0.85, fight: 0.4,                            // thickest; share left in a fight
     first: [6, 18], wait: [35, 80], stay: [25, 45], rise: 9, fall: 12,
     y: [0.1, 0.24, 0.4], size: 46,
     colour: { forest: 0x9fb4b0, cellar: 0xa3aec4, hell: 0x9a8f93, heaven: 0xb9b3d6 },
@@ -138,7 +138,7 @@ function buildFog() {
         if (a < .004) discard;
         // it has no light of its own: the hero's lantern and the flames nearby shine into it
         float dh = length(vW - uHero.xz);
-        vec3 light = vec3(.05) + vec3(.4, .4, .42) * exp(-dh * dh * .022);
+        vec3 light = vec3(.08) + vec3(.55, .55, .58) * exp(-dh * dh * .022);
         for (int i = 0; i < 6; i++) { float q = max(0., 1. - length(vW - uL[i].xy) / max(uL[i].z, .1)); light += uLC[i] * q * q; }
         gl_FragColor = vec4(uCol * light, a);
         #include <colorspace_fragment>
@@ -214,7 +214,7 @@ function updateEyes(dt, fight) {
     // heaven has no dark to look out of, unless its light is gone
     if (!G.biome.islands || G.skyDim > 0.5) for (let n = Math.round(rnd(E.group)), i = 0; i < n; i++) {
       const e = eyes.list.find((q) => !q.live), y = rnd([0.7, 1.7]), at = e && darkSpot(y); if (!at) break;
-      Object.assign(e, { live: true, t: -rnd([0, 1.4]), end: rnd(E.stay), size: rnd([0.42, 0.72]), blink: rnd([0.9, 1.8]) });
+      Object.assign(e, { live: true, t: -rnd([0, 1.4]), end: rnd(E.stay), size: rnd([0.55, 0.9]), blink: rnd([0.9, 1.8]) });
       e.s.position.set(at[0], y, at[1]);
     }
   }
