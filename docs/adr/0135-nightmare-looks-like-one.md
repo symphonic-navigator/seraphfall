@@ -16,7 +16,10 @@ Judgement will get a look of its own later and has none of this.
 
 1. **The world breathes.** Outside a fight the picture loses 88 % of its colour within about 4 s; in a fight the
    colours return in under a second. While a fight lasts the edges close, cold and dark, and open again after it.
-   "Fight" is the existing signal `G.inCombat` (ADR 0075). The vignette is blue-black and slow, so it can't be taken
+   "Fight" is the existing signal `G.inCombat` (ADR 0075). For the vignette alone that was too wide: it also counts
+   foes that are awake behind a wall or still on their way, so the edges closed with nobody in sight (Chris, the same
+   evening: the vignette belongs to combat only). They now need an awake foe in sight within 11 m, or a blow given or
+   taken within 3 s while one is around (`clash`). The vignette is blue-black and slow, so it can't be taken
    for the red pulse of low life (ADR 0104), which lies above it in the HUD.
 2. **Red and fire are spared.** The grade (`js/grade.js`) leaves clearly red pixels and bright, saturated ones alone.
    So ground warnings stay red up to the very edge, and in a grey world only blood, flames, loot and magic glow. It is

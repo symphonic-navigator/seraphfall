@@ -9,7 +9,7 @@
 // warnings stay clear: the colour grade spares them (grade.js), the fog is drawn beneath them.
 import * as THREE from 'three';
 import { G } from './state.js';
-import { RUN } from './data.js';
+import { RUN, LEVELUP } from './data.js';
 import { W, H, T } from './dungeon.js';
 import { CAM_YAW } from './input.js';
 import { getModel } from './assets.js';
@@ -20,7 +20,7 @@ import { loadDread, playAround, duckMusic, voiceBusy } from './audio.js';
 export const NIGHTMARE = {
   tier: 1,
   drain: { max: 0.88, out: 4.5, back: 0.7 },          // share of colour lost; seconds to lose it and to get it back
-  vig: { max: 0.74, close: 4.5, open: 2.6, hold: 0.5 }, // darkness at the edges; seconds to close and open; how long a lull it bears
+  vig: { max: 0.74, close: 4.5, open: 1.6, hold: 0.8, near: 11, blow: 3 }, // darkness at the edges; seconds to close and open; how long a lull it bears; see clash()
   breath: { sec: 7, drain: 0.07, vig: 0.08 },         // both swell gently
   fog: {
     max: 0.85, fight: 0.4,                            // thickest; share left in a fight
@@ -45,11 +45,23 @@ const cl = (v) => Math.max(0, Math.min(1, v)), smooth = (v) => { v = cl(v); retu
 const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
 
 // ---------------------------------------------------------------- state
-const S = { on: false, t: 0, drain: 0, vig: 0, lull: 9, built: null };
+const S = { on: false, t: 0, drain: 0, vig: 0, lull: 9, still: 9, built: null };
 let scene;
 // the modes in which the picture belongs to the depth; in every other one the effects are gone at once
 const LEVEL_MODES = new Set(['play', 'transition', 'inv', 'pause', 'levelup', 'dead', 'codex', 'debug', 'tools', 'altar', 'trial']);
 const archonsTurn = () => !!(G.map?.isBoss && (G.bossActive || G.boss?.dead));
+
+// Fighting in earnest: an awake foe in sight and close, or blows given or taken a moment ago while one is still around.
+// G.inCombat alone also counts foes that are awake behind a wall or on their way, and the edges must not close for those.
+function clash() {
+  const p = G.player, V = N.vig, r = LEVELUP.range;
+  const blow = Math.min(G.time - (p.lastHitT ?? -99), G.time - (p.lastHurtT ?? -99)) < V.blow;
+  return G.enemies.some((e) => {
+    if (!e.active || e.dead) return false;
+    const d = Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z);
+    return d < r && (blow || (d < V.near && sightAt(e.pos.x, e.pos.z) > 0.3));
+  });
+}
 
 export function initNightmare(s) { scene = s; buildFog(); buildEyes(); }
 
@@ -67,10 +79,11 @@ export function updateNightmare(dt) {
   S.t += dt;
   const quiet = archonsTurn(), fight = !!G.inCombat && !quiet;
   S.lull = fight ? 0 : S.lull + dt;
+  const blows = fight && clash(); S.still = blows ? 0 : S.still + dt;
 
   // colours and edges
   S.drain = cl(S.drain + (fight || quiet ? -dt / N.drain.back : dt / N.drain.out));
-  S.vig = cl(S.vig + (fight ? dt / N.vig.close : quiet || S.lull > N.vig.hold ? -dt / N.vig.open : 0));
+  S.vig = cl(S.vig + (blows ? dt / N.vig.close : quiet || S.still > N.vig.hold ? -dt / N.vig.open : 0));
   const b = still ? 0 : Math.sin(S.t * Math.PI * 2 / N.breath.sec);
   gradeU.uDrain.value = smooth(S.drain) * (N.drain.max + b * N.breath.drain);
   gradeU.uVig.value = smooth(S.vig) * (N.vig.max + b * N.breath.vig);
@@ -84,7 +97,7 @@ export function updateNightmare(dt) {
 // a depth (or the way back from town): its statues stand, its clocks start
 function arrive() {
   const fresh = S.built !== G.built;
-  S.built = G.built; S.drain = 0; S.vig = 0; S.lull = 9;
+  S.built = G.built; S.drain = 0; S.vig = 0; S.lull = S.still = 9;
   fog.k = 0; fog.phase = 'wait'; fog.t = rnd(N.fog.first);
   eyes.t = rnd(N.eyes.first); hideEyes(true);
   snd.whisper = rnd(N.whisper.first); snd.steps = rnd(N.steps.first); snd.walk = null; snd.moving = 0; snd.last = null;

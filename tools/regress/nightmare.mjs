@@ -70,6 +70,23 @@ try {
   await clearFoes();
   check(await until(() => window.__dbg.nightmare().vig === 0, null, 8000), 'after it: the edges open again');
 
+  // the edges belong to combat alone: an awake foe behind a wall doesn't close them, though it counts as a fight elsewhere
+  const hid = await page.evaluate(async () => {
+    const { W, T } = await import('./js/dungeon.js'), { sightAt } = await import('./js/lighting.js'), G = window.__G, p = G.player.pos;
+    for (let r = 5; r < 15; r++) for (let a = 0; a < 48; a++) {
+      const dx = Math.sin(a / 48 * 6.283) * r, dz = Math.cos(a / 48 * 6.283) * r, x = p.x + dx, z = p.z + dz;
+      if (G.map.grid[Math.round(z) * W + Math.round(x)] !== T.FLOOR || sightAt(x, z) > 0.01) continue;
+      const e = window.__dbg.foe('warrior', dx, dz); e.passive = true; clearInterval(window.__pin); window.__pin = setInterval(() => { e.pos.x = x; e.pos.z = z; e.active = true; }, 4);
+      return r;
+    }
+    return 0;
+  });
+  await page.waitForTimeout(3000);
+  check(hid > 0 && (await page.evaluate(() => window.__G.inCombat)) && (await info()).vig === 0, `a foe awake behind a wall (${hid} m): the edges stay open`);
+  await page.evaluate(() => { window.__G.player.lastHitT = window.__G.time; });
+  check(await until(() => window.__dbg.nightmare().vig > 0, null, 3000), 'the hero strikes: they close');
+  await page.evaluate(() => clearInterval(window.__pin)); await clearFoes(); await until(() => window.__dbg.nightmare().vig === 0);
+
   // a statue: still while the hero looks at it, turning once he looks away
   await page.evaluate(async () => {
     const { W, T } = await import('./js/dungeon.js'), G = window.__G, s = window.__dbg.nightmare().statues[0], floor = (x, z) => G.map.grid[Math.round(z) * W + Math.round(x)] === T.FLOOR;
@@ -85,7 +102,7 @@ try {
 
   // steps behind the hero: they take one more when he stops
   await page.waitForTimeout(600); await info({ steps: 0, whisper: 99 });
-  await page.evaluate(() => { const p = window.__G.player.pos, x = p.x, t0 = performance.now(); window.__walk = setInterval(() => { p.x = x + Math.abs((performance.now() - t0) / 1000 * 4 % 4 - 2) - 1; }, 4); });
+  await page.evaluate(() => { const p = window.__G.player.pos, x = p.x, z = p.z, t0 = performance.now(); window.__walk = setInterval(() => { const a = (performance.now() - t0) / 300; p.x = x + Math.cos(a) * 1.2 - 1.2; p.z = z + Math.sin(a) * 1.2; }, 4); });
   check(await until(() => window.__dbg.nightmare().walk?.n >= 4, null, 12000), 'steps follow the walking hero');
   await page.evaluate(() => clearInterval(window.__walk));
   await until(() => window.__dbg.nightmare().walk?.end, null, 3000);
