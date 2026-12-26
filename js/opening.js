@@ -14,6 +14,7 @@ import { W, H, T, freeAt, computeFlow } from './dungeon.js';
 import { PLAYER, gearCount } from './data.js';
 import { In } from './input.js';
 import { sfx, setTrack, playScene } from './audio.js';
+import { barkScene } from './barks.js';
 import { spawnParticles, clearTelegraphs } from './gfx.js';
 import { animateArchon } from './archon.js';
 import { updateHeroRig } from './heroes.js';
@@ -38,6 +39,7 @@ export const OPENING = {
   zoom: 0.27, darkZoom: 1.1,      // how far out, and the slow push in during the dark
   fall: [1.1, 4.3], fallT: 2.4,   // the farthest hall breaks off, the nearest; how long one falls
   rings: [3.2, 4.8],              // the golden machinery and the drifting rocks follow
+  hero: 4.6,                      // the hero says his line to him (barks.js); a long one ends in the fight
   end: 8.6,
   radiant: 0.86,                  // what stays of the radiance for the fight (the full light is 1)
   skipAfter: 0.8,                 // a button mashed on the way in doesn't skip it by accident
@@ -264,6 +266,7 @@ export function updateOpening(rawDt) {
     }
     lights(l);
     if (l > OPENING.fall[0] - 0.3) collapse(l);
+    if (l >= OPENING.hero && !S.spoke) { S.spoke = true; barkScene('archon'); }
   }
   overlay();
   if (l0 < OPENING.end && l >= OPENING.end) settle(false);
@@ -309,7 +312,7 @@ function settle(skipped) {
   const left = map.left = new Uint8Array(W * H);
   for (let i = 0; i < map.grid.length; i++) { if (map.roomId[i] === room) left[i] = 1; else if (map.grid[i] !== T.VOID) map.grid[i] = T.WALL; }
   computeFlow(p.pos.x, p.pos.z);
-  if (skipped) { S.stopSound?.(); setSeen(); }
+  if (skipped) { S.stopSound?.(); setSeen(); if (!S.spoke) barkScene('archon', true); }
   const { got, kept, legendary } = S;
   dropOpening();
   p.iframes = Math.max(p.iframes || 0, 0.8);
