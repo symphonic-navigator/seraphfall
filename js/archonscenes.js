@@ -36,7 +36,9 @@ export const DEATH = {
   light: [1.9, 2.8, 4.6],         // the quiet flame: begins, is full, is gone
   swap: 2.75,                     // the crawler is him again
   shards: [3.1, 4.95], whole: [4.9, 5.1],
-  words: 5.8, zoom: 1.7,
+  words: 6.6, zoom: 1.7,          // he looks at us first; after the words he stands there in silence until ARCHON_FADE
+  whisper: 2.6,                   // after the dissolve, the line of the secret ending
+  away: 2.7,                      // the camera stays with the gold, then slowly leaves before the win (archonWinAt in data.js)
 };
 // the last words (data.js), with the second of the voice at which each word begins (sfx/thanks, lastWords*)
 const line = (text, at, len) => { const w = text.split(' '); w[0] = `“${w[0]}`; w[w.length - 1] += '”'; return { q: w.map((x, i) => [x, at[i]]), len }; };
@@ -248,19 +250,19 @@ function heroOfOld(b) { // he stands there again: whole, but for the mask
   }
 }
 const _h = new THREE.Vector3();
-function speak(name, at, low) {
+function speak(name, at, low, until = 0) { // until: the second at which the text has to begin to go
   const W = WORDS[name]; sfx(name);
   if (!S.quoteEl || S.quick) return;
   $('opening').classList.toggle('low', low);
   S.quote?.end(); const last = W.q.at(-1)[1] + at;
-  S.quote = quoteOf(S.quoteEl, W.q, { voice: at, shine: [last + 0.45, 0.95], out: [last + 1.3, 0.7] });
+  S.quote = quoteOf(S.quoteEl, W.q, { voice: at, shine: [last + 0.45, 0.95], out: [Math.max(last + 1.3, until), 0.9] });
 }
 /** Every frame of his death; b.deathT is its clock and also decides when the run is won (main.js). */
 export function deathTick(b, dt) {
   const D = DEATH, m = b.model, t = b.deathT;
   if (S?.kind !== 'death') return;
   S.t = t;
-  if (S.press && S.seen && S.held && !S.whisper && t > 1.2 && t < S.fade) { b.deathT = S.fade; if (!S.mended) heroOfOld(b); }
+  if (S.press && S.seen && S.held && !S.whisper && t > 1.2 && t < S.win) { b.deathT = t < S.fade ? S.fade : S.win; if (!S.mended) heroOfOld(b); } // to the dissolve, then on to the credits
   S.press = false;
   if (t > D.mend && !S.snd) { S.snd = true; if (b.deathT === t) sfx('archonMend'); }
   if (t > D.swap && !S.mended) heroOfOld(b);
@@ -289,17 +291,19 @@ export function deathTick(b, dt) {
     if (t < S.fade && Math.random() < dt * 60 * gold) spawnParticles(b.pos.x + rand(-1, 1), lift + rand(0.6, 4.4), b.pos.z + rand(-0.6, 0.6), 1, [0xffd860, 0xfff2a0, 0xffffff], { tex: 'ember', speed: 0.6, up: 1.6, grav: -1.2, life: 1.8, size: 0.09 });
   }
   S.up = 1.2 + 2.7 * sm((t - D.swap + 0.3) / 1.2);
-  if (t > D.words && !S.said) { S.said = true; if (t < S.fade) speak(S.voice, D.words, true); }
+  if (t > D.words && !S.said) { S.said = true; if (t < S.fade) speak(S.voice, D.words, true, S.fade - 1.1); }
   if (t > S.fade && !S.gone) { S.gone = true; m.group.visible = false; dissolve(b, lift); }
-  if (S.whisper && t > S.fade + 1 && !S.whispered) { S.whispered = true; speak(S.whisper, S.fade + 1, false); }
+  if (S.whisper && t > S.fade + D.whisper && !S.whispered) { S.whispered = true; speak(S.whisper, S.fade + D.whisper, false, S.fade + D.whisper + 4.2); }
   S.quote?.update(t);
   if (S.held && !S.whispered) setNum(S.el.dark, 'opacity', S.said ? sm((t - D.words + 0.3) / 0.6) * (1 - sm((t - S.fade + 0.5) / 0.7)) : 0);
-  // home again: after the dissolve, or once the whisper has faded
-  const home = S.whisper ? S.fade + 1 + WORDS[S.whisper].len : S.fade + 0.25;
-  S.w = sm(t / 1.6) * (1 - sm((t - home) / 0.9));
-  if (S.held) setNum(S.el.skip, 'opacity', S.seen && !S.whisper ? 0.6 * sm((t - 1.2) / 0.4) * (1 - sm((t - S.fade + 0.3) / 0.3)) : 0);
-  if (t > home + 0.9 && S.held) { setSeen('death'); letGo(); }
-  if (t > home + 2.2) dropScene();
+  // the last of the gold drifts up from where he stood, thinning out
+  if (S.gone && !b.apotheosis) { const g = 1 - sm((t - S.fade) / 6); if (Math.random() < dt * 34 * g) spawnParticles(b.pos.x + rand(-1.6, 1.6), rand(0.2, 4), b.pos.z + rand(-1.2, 1.2), 1, [0xffd860, 0xfff2a0, 0xffffff], { tex: 'ember', speed: 0.3, up: 0.9, grav: -0.5, life: 2.6, size: 0.08 }); }
+  // home again: once the gold is thin and the whisper is over; the Apotheosis belongs to the hero at once
+  const home = b.apotheosis ? S.fade + 0.25 : S.win - D.away - 0.05, away = b.apotheosis ? 0.9 : D.away;
+  S.w = sm(t / 1.6) * (1 - sm((t - home) / away));
+  if (S.held) setNum(S.el.skip, 'opacity', S.seen && !S.whisper ? 0.6 * sm((t - 1.2) / 0.4) * (1 - sm((t - home) / 0.5)) : 0);
+  if (t > home + away && S.held) { setSeen('death'); letGo(); }
+  if (t > home + away + 1.3) dropScene();
 }
 function dissolve(b, y) {
   const x = b.pos.x, z = b.pos.z, gold = [0xffffff, 0xfff2a0, 0xffd860];

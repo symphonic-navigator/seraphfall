@@ -62,10 +62,10 @@ try {
   check(e[0] > 0 && !+e[1], `later beats fire on, without a flash ${JSON.stringify(e)}`);
   // his end and the credits, watched to the last second
   await kill(); await until(() => window.__scene.state()?.t > 1.5); await page.waitForTimeout(600); check(await page.evaluate(() => window.__pyro.state().burning === 0), 'the pyro ends with him');
-  await until(() => window.__credits.state()); const saved = await page.evaluate(() => [window.__G.mode, document.body.classList.contains('credits')]); check(saved[0] === 'credits' && saved[1], 'the credits run');
+  await until(() => window.__credits.state(), null, 180000); const saved = await page.evaluate(() => [window.__G.mode, document.body.classList.contains('credits')]); check(saved[0] === 'credits' && saved[1], 'the credits run');
   await page.evaluate(() => { window.__white = 0; const el = document.querySelector('#credits .cf'); (function f() { window.__white = Math.max(window.__white, +el.style.opacity || 0); if (window.__credits.state()) requestAnimationFrame(f); })(); });
   await until(() => window.__credits.state().t > 14); const s1 = await page.evaluate(() => ({ ...window.__credits.state(), text: document.querySelector('#credits .croll').textContent.slice(0, 60), h: document.querySelector('#credits .croll').offsetHeight })); await shot('credits');
-  check(s1.song !== null && Math.abs(s1.t - 2.4 - (s1.song - 46.75)) < 0.5 && s1.h > 300, `they follow the song ${JSON.stringify(s1)}`);
+  check(s1.song !== null && Math.abs(s1.t - 4 - (s1.song - 46.75)) < 0.5 && s1.h > 300, `they follow the song ${JSON.stringify(s1)}`);
   await page.evaluate(() => { window.__shown = new Set(); (function f() { const s = window.__credits.state(); if (s) { if (s.parade.show > 0.5) window.__shown.add(s.names); requestAnimationFrame(f); } })(); });
   await page.evaluate(() => { window.__last = 0; (function f() { const s = window.__credits.state(); if (s) { window.__last = s.song ?? window.__last; requestAnimationFrame(f); } })(); });
   await until(() => window.__G.mode === 'win', null, 90000); const w = await page.evaluate(() => [window.__last, document.getElementById('win').classList.contains('show'), document.body.className]);
@@ -73,7 +73,7 @@ try {
   check(await page.evaluate(() => window.__white) > 0.9, 'the drop of the credits flashes');
   check(w[0] > 88.5, `the song plays to its end (${w[0].toFixed(1)} s)`); check(w[1] && !/opening|credits/.test(w[2]), `then the run is won, and nothing is left over (${w[2]})`);
   // quick: none of it stands in the way
-  await start('&opening=off'); await arena(); await kill(); await until(() => window.__G.boss.form === 2); await kill(); await until(() => ['win', 'credits'].includes(window.__G.mode));
+  await start('&opening=off'); await arena(); await kill(); await until(() => window.__G.boss.form === 2); await kill(); await until(() => ['win', 'credits'].includes(window.__G.mode), null, 180000);
   check(await page.evaluate(() => window.__G.mode === 'win'), 'with ?opening=off there are no credits');
   check(!errors.length, `no page errors ${errors.join(' | ')}`);
 } catch (e) { console.log('FAIL', e.message.split('\n')[0], JSON.stringify(await page.evaluate(() => ({ m: window.__G?.mode, s: window.__scene?.state(), c: window.__credits?.state() })).catch(() => 0))); fail++; }

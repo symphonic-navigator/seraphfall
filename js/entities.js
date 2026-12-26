@@ -5,7 +5,7 @@ import { rlHit, rlKill, rlSource, rlDrop, rlPicked, rlOrb, rlHurt, rlCount } fro
 import {
   rand, randi, pick, clamp, ENEMIES, SKINS, SKIN_TUNE, rollEnemyType, enemyHpMul, enemyDmgMul, PLAYER, PATHS, GEMS,
   GEM_SPEC, gemSpec, JEWEL, JEWEL_SLOTS, jewelSockKind, makeWeapon, makeArmor, makeJewel, rollLoot, scaleFor, ITEM_COLOR, biomeFor, foeBiomeFor, MAX_LEVEL, RUN, lootLevel, gemPower, gemParts,
-  WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, archonNormal, archonLastWordsVoice, ARCHON_FADE, relicLevel, DIFFICULTIES, TRAP, bowSlot, isPassive, isRanged, threat, bagAdd, gearCount, SCALING,
+  WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, archonNormal, archonLastWordsVoice, ARCHON_FADE, archonWinAt, relicLevel, DIFFICULTIES, TRAP, bowSlot, isPassive, isRanged, threat, bagAdd, gearCount, SCALING,
 } from './data.js';
 import { moveCircle, rollOverLava, walkable, gateBetween, shotBlocked, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, tileAt, W, H, T } from './dungeon.js';
 import { LAVA } from './lava.js';
@@ -2334,7 +2334,7 @@ export function updateBoss(dt) {
       const last = archonLastWordsVoice(DIFFICULTIES[RUN.tier]?.id);
       b.fade = b.apotheosis ? ARCHON_FADE.apotheosis : ARCHON_FADE.normal; // Judgement: he holds until the whisper ends
       // a hero who earned the secret ending hears one more line once the thanks has faded
-      startDeath(b, { voice: b.apotheosis ? last : 'thanks', whisper: b.secret && !b.apotheosis ? last : null, fade: b.fade });
+      startDeath(b, { voice: b.apotheosis ? last : 'thanks', whisper: b.secret && !b.apotheosis ? last : null, fade: b.fade, win: archonWinAt(b) });
     }
     b.deathT += dt;
     animateArchon(m, dt, b.bob, p.pos, b);
