@@ -79,7 +79,10 @@ try {
     // the first deadly blow only ends the act: the last act is always played (seraphfall.js)
     for (let i = 0; i < 2; i++) { await until(() => !window.__G.boss.invuln); await page.evaluate(async () => { const E = await import('./js/entities.js'), b = window.__G.boss; b.shield = 0; E.damageEnemy(b, 1e7, 'myth'); }); }
     check(await page.evaluate(() => window.__G.boss.dead && window.__G.boss.act === 3), `${id}: falls in its third act`);
-    await until(() => window.__G.trial?.ended, null, 300000);
+    // his farewell, then the credits (archon-finale.mjs watches them): skipped here as a player would
+    await until(() => window.__G.trial?.ended || window.__G.mode === 'credits', null, 300000);
+    for (let i = 0; i < 60 && !(await page.evaluate(() => !!window.__G.trial?.ended)); i++) { await page.keyboard.press('Enter', { delay: 300 }); await page.waitForTimeout(1000); }
+    await until(() => window.__G.trial?.ended, null, 30000);
     const r = await page.evaluate(() => { const l = window.__rec.last(); return { r: window.__trial.results().at(-1), txt: document.querySelector('#trial h3').innerText, id: l?.id, out: l?.result.outcome, kills: l?.result.kills }; });
     check(r.r.outcome === 'slain' && r.r.boss === id && /slain/i.test(r.txt) && r.id.startsWith(id === 'archon' ? 'the-fallen-archon-2' : 'seraphfall-2') && r.out === 'cleared', `${id}: recorded as "${r.txt}", log ${r.id}`);
     await page.evaluate(() => { window.__G.god = false; });
