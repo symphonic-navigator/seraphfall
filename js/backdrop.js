@@ -12,6 +12,7 @@
 //                          the golden rings of the celestial machinery are real geometry (heaven.js)
 // Transition depths mix in the next biome: embers rise into depth 4, heavenly light falls into depth 6.
 import { sceneTarget, present } from './fsr.js';
+import { GRADE_GLSL, gradeU } from './grade.js';
 import { renderScale, resInfo } from './resscale.js';
 import * as THREE from 'three';
 import { parkFoes, unparkFoes } from './parkfoes.js';
@@ -359,6 +360,7 @@ uniform vec4 uStage;   // stage in window uv: x0, y0, x1, y1 (y up)
 uniform vec4 uFade;    // fade width in uv per side: left, bottom, right, top (0 = no cut there)
 uniform float uFull, uDim;
 varying vec2 vUv;
+${GRADE_GLSL}
 void main() {
   vec4 c = texture2D(tBg, vUv);
   bool inside = vUv.x >= uStage.x && vUv.x <= uStage.z && vUv.y >= uStage.y && vUv.y <= uStage.w;
@@ -374,6 +376,7 @@ void main() {
   if (!inside) c.rgb *= 1. - uDim;
   gl_FragColor = vec4(c.rgb, a);
   #include <colorspace_fragment>
+  gl_FragColor.rgb = nmGrade(gl_FragColor.rgb, (vUv - uStage.xy) / (uStage.zw - uStage.xy));
 }`;
 let fillScene, fillMat;
 const win = { w: 1, h: 1 }, stg = { x: 0, y: 0, w: 1, h: 1 };
@@ -387,7 +390,7 @@ export function renderFrame(renderer, scene, camera) {
   if (!fillScene) {
     fillMat = new THREE.ShaderMaterial({
       vertexShader: VERT, fragmentShader: FILL_FRAG, transparent: true, depthTest: false, depthWrite: false,
-      uniforms: { tBg: { value: rt.texture }, uStage: { value: new THREE.Vector4() }, uFade: { value: new THREE.Vector4() }, uFull: { value: 1 }, uDim: { value: 0 } },
+      uniforms: { tBg: { value: rt.texture }, uStage: { value: new THREE.Vector4() }, uFade: { value: new THREE.Vector4() }, uFull: { value: 1 }, uDim: { value: 0 }, ...gradeU },
     });
     fillScene = new THREE.Scene();
     const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), fillMat); q.frustumCulled = false; fillScene.add(q);

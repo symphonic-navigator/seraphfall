@@ -153,6 +153,10 @@ export function initLighting(scene) {
   }
 }
 
+/** The flames that shine right now (position, colour, intensity, distance), for what lights itself: Nightmare's fog. */
+export const poolLights = () => pool.map((s) => s.light);
+export const visUniforms = U;
+
 // ---------------------------------------------------------------- per-level state
 let builtRef = null;
 let sources = [];          // { x, y, z, tile, kind, phase }

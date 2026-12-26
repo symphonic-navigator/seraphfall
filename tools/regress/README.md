@@ -18,6 +18,7 @@ node tools/regress/upgrade-all.mjs  # Upgrade all (LT/U), close rules with the p
 node tools/regress/bigmap.mjs [shot_dir]  # full-screen map: D-pad down / N toggle, drawing, game keeps running, hidden in fights (ADR 0064)
 node tools/regress/hud-hints.mjs [shot_dir]  # skill bar: trap blink near elites, Map/Upgrade slots, D-pad up = Upgrade all in the inventory
 node tools/regress/low-life.mjs [shot_dir] [root]  # screen edges pulse red below 25 % life, playfield stays clear (ADR 0104)
+node tools/regress/nightmare.mjs [root]  # Nightmare's look and sound: only there, colours and edges follow the fight, red warnings spared, statues, steps (ADR 0135)
 node tools/regress/elite-legendary.mjs  # named elites 2 % / Uber Elites 9 % legendary drops, none on reset depths or in the Lab (ADR 0065)
 node tools/regress/scale-trials.mjs  # scaling test: fixed sets, formula values, the anchor carries over, runs untouched (ADR 0116)
 node tools/regress/archon-normal.mjs  # the Archon's life per difficulty, Normal has its own factors (ADR 0093)

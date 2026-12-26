@@ -165,15 +165,16 @@ export function toggleMute() { return setMuted(!AudioState.muted); }
 
 // silence the music for a moment. Only for something that happens once in a fight: before every Hymn and Approach it cut the
 // song to pieces (Chris, ADR 0128)
-let duckT = 0, duckK = 1;
-export function duckMusic(sec) { duckT = Math.max(duckT, sec); }
+let duckT = 0, duckK = 1, duckTo = 0;
+// `to`: how much of it stays (Nightmare's whispers only push it back a little, ADR 0135)
+export function duckMusic(sec, to = 0) { duckTo = duckT > 0 ? Math.min(duckTo, to) : to; duckT = Math.max(duckT, sec); }
 let lastAudioT = 0;
 export function updateAudio(dt) {
   // music fades run on wall-clock time like the music itself (game dt is clamped on slow frames)
   const now = performance.now(), fadeDt = lastAudioT ? Math.min(0.25, (now - lastAudioT) / 1000) : dt;
   lastAudioT = now;
   duckT -= dt;
-  duckK += ((duckT > 0 ? 0 : 1) - duckK) * Math.min(1, dt * (duckT > 0 ? 14 : 1.5));
+  duckK += ((duckT > 0 ? duckTo : 1) - duckK) * Math.min(1, dt * (duckT > 0 ? (duckTo ? 3 : 14) : 1.5));
   const out = VOL.music * duckK * (AudioState.muted ? 0 : 1);
   for (const t of Object.values(tracks)) {
     t.vol += Math.sign(t.target - t.vol) * Math.min(Math.abs(t.target - t.vol), fadeDt / LOOP.switch);
@@ -381,6 +382,37 @@ export function stopTalk() {
     voiceEnd = t + 0.2;
   }
   talk = null;
+}
+
+// ---- Nightmare's sounds (nightmare.js, ADR 0135): fetched on the first Nightmare depth and placed around the
+// listener's head (x right, z behind), best heard on headphones. sfx/nightmare.mp3 is 19 whole MP3 files one after the
+// other, because a published version holds 512 files at most: name and size in bytes, in their order
+export const DREAD_BYTES = { murmur: 66814, step_soft1: 6941, step_soft2: 6941, step_soft3: 6941, step_soft4: 6941, step_stone1: 6000, step_stone2: 6000, step_stone3: 6000, step_stone4: 6000, stone1: 29511, stone2: 29511, whisper1: 18226, whisper2: 27630, whisper3: 25749, whisper4: 34526, whisper5: 14151, whisper6: 21987, whisper7: 25749, whisper8: 21047 };
+const dread = {}; let dreadRequested = false;
+export function loadDread() {
+  if (!ctx || dreadRequested) return;
+  dreadRequested = true;
+  fetch('sfx/nightmare.mp3').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then((ab) => {
+    let at = 0;
+    for (const [n, size] of Object.entries(DREAD_BYTES)) {
+      ctx.decodeAudioData(ab.slice(at, at + size)).then((b) => { dread[n] = b; }).catch(() => { /* this one stays unheard */ });
+      at += size;
+    }
+  }).catch(() => { dreadRequested = false; });
+}
+// plays it at (x, z), drifting to x1 if given; returns its length in seconds, or 0 while it can't
+export function playAround(name, { x = 0, z = 0.5, x1 = null, gain = 1, rate = 1, lowpass = 0 } = {}) {
+  const b = dread[name];
+  if (!b || ctx?.state !== 'running') return 0;
+  const t = ctx.currentTime, src = ctx.createBufferSource(), g = ctx.createGain(), p = ctx.createPanner();
+  src.buffer = b; src.playbackRate.value = rate; g.gain.value = gain;
+  p.panningModel = 'HRTF'; p.refDistance = 1; p.rolloffFactor = 1;
+  p.positionX.setValueAtTime(x, t); p.positionY.value = 0; p.positionZ.value = z;
+  if (x1 !== null) p.positionX.linearRampToValueAtTime(x1, t + b.duration / rate);
+  let out = src;
+  if (lowpass) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = lowpass; src.connect(f); out = f; }
+  out.connect(g); g.connect(p); p.connect(sfxBus); src.start();
+  return b.duration / rate;
 }
 
 const last = {};
