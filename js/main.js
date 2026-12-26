@@ -64,7 +64,7 @@ import { updateUniques, clearUniques, restUniques, uniqueToBuild, placeBuiltUniq
 import { initUniqueTools, uniqueDebug } from './uniquetools.js';
 import { initHpGraph, hpGraphOn, setHpGraph } from './hpgraph.js';
 import { initFightRec, tickFightRec, recOn, setRec, download as downloadFights } from './fightrec.js';
-import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioState, VOL, setVol, MUSIC_TRACKS, currentTrack, trackPos, nearSeam, currentSong } from './audio.js';
+import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioState, setAway, VOL, setVol, MUSIC_TRACKS, currentTrack, trackPos, nearSeam, currentSong } from './audio.js';
 import { updateBarks, barkTown, barkDepth } from './barks.js';
 import { updateMassacre, endMassacre, resetMassacre } from './massacre.js';
 import {
@@ -81,6 +81,7 @@ import { clearArchonFx } from './archonfx.js';
 import { clearPyro } from './pyro.js';
 import { startCredits, updateCredits, dropCredits } from './credits.js';
 import { paradeView } from './parade.js';
+import { initOneGame, gameAway } from './onegame.js';
 import { sceneView, dropScene, DEATH } from './archonscenes.js';
 import { placeWaypoints, buildWaypoints, updateWaypoints, hideWaypoints } from './waypoints.js';
 
@@ -129,6 +130,7 @@ function init() {
   initGfxGuard(renderer.domElement, { save: saveNow, report: noteGraphics, resume: () => { if (G.mode === 'play' && !G.lab) openPause(); } });
   initParticles(scene);
   initAudio();
+  initOneGame({ leave: saveNow, silence: setAway });
   addEventListener('resize', resize); resize();
   addEventListener('pointerdown', () => unlockAudio());
   addEventListener('keydown', () => unlockAudio());
@@ -898,6 +900,7 @@ function loop(now) {
   requestAnimationFrame(loop);
   frameStart(); // script time per frame (perf.js)
   const rawDt = (now - last) / 1000;
+  if (gameAway()) { last = now; endFrame(rawDt); return; } // another window has the controller (onegame.js, ADR 0129)
   let dt = Math.min(0.05, rawDt); last = now;
   poll(dt);
   updateGlyphs();

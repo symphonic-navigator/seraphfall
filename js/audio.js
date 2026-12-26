@@ -13,9 +13,9 @@ export function setVol(k, v) {
   return VOL[k];
 }
 // one switch that silences music and effects alike, remembered in this browser
-export const AudioState = { unlocked: false, muted: false };
+export const AudioState = { unlocked: false, muted: false, away: false }; // away: another window plays (onegame.js, ADR 0129)
 try { AudioState.muted = localStorage.getItem('seraphfall.muted') === '1'; } catch (e) { /* storage unavailable */ }
-const masterGain = () => (AudioState.muted ? 0 : 0.7);
+const masterGain = () => (AudioState.muted || AudioState.away ? 0 : 0.7);
 
 // every music track, in the order the debug menu's music player lists them. `files` makes a track a playlist: at each
 // seam it moves on to the next song (ADR 0125); without it the track loops music/<id>.mp3
@@ -141,6 +141,10 @@ export function setMuted(on) {
   try { localStorage.setItem('seraphfall.muted', on ? '1' : '0'); } catch (e) { /* ignore */ }
   if (master) master.gain.value = masterGain();
   return AudioState.muted;
+}
+export function setAway(on) {
+  AudioState.away = on; if (master) master.gain.value = masterGain();
+  if (on) for (const t of Object.values(tracks)) for (const el of t.els) { el.volume = 0; el.pause(); }
 }
 export function toggleMute() { return setMuted(!AudioState.muted); }
 

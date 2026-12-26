@@ -25,6 +25,7 @@ import { toast } from './ui.js';
 import { DEV } from './dev.js';
 import { retire } from './gpufree.js';
 import { buildOf } from './trialmul.js';
+import { gameAway } from './onegame.js';
 
 // Save slots (ADR 0018): each slot holds exactly one run, overwritten as it goes, so several heroes can be on
 // their way at once. Victory and abandoning end the slot's run and empty it.
@@ -175,6 +176,7 @@ export function depthRecord() {
 
 let lastSave = 0, suspended = false, cpWanted = false, cpFirst = false;
 export function saveNow() {
+  if (gameAway()) return false; // the save belongs to the other window now (onegame.js, ADR 0129)
   if (G.lab || G.trial) return false; // the Balancing Lab's arena and a Depth Trial are never a run to save
   if (OFF || suspended || !(SAVE_MODES.has(G.mode) || G.mode === 'transition')) return false;
   try {
