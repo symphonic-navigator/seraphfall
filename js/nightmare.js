@@ -88,7 +88,7 @@ function arrive() {
   fog.k = 0; fog.phase = 'wait'; fog.t = rnd(N.fog.first);
   eyes.t = rnd(N.eyes.first); hideEyes(true);
   snd.whisper = rnd(N.whisper.first); snd.steps = rnd(N.steps.first); snd.walk = null; snd.moving = 0; snd.last = null;
-  if (fresh) { placeStatues(); loadDread(SOUNDS); }
+  if (fresh) { placeStatues(); loadDread(); }
 }
 
 // ---------------------------------------------------------------- fog
@@ -321,8 +321,6 @@ function updateStatues(dt, quiet) {
 
 // ---------------------------------------------------------------- whispers and footsteps
 const WHISPERS = Array.from({ length: N.whisper.n }, (_, i) => `whisper${i + 1}`), MURMUR = 'murmur';
-const stepsOf = (k) => [1, 2, 3, 4].map((i) => `step_${k}${i}`);
-const SOUNDS = [...WHISPERS, MURMUR, ...stepsOf('soft'), ...stepsOf('stone'), 'stone1', 'stone2'];
 const snd = { heard: { steps: 0, whispers: 0 }, whisper: 30, steps: 40, moving: 0, walk: null, last: null, said: [], foot: 0 };
 // a direction on the ground as the player hears it: x right, z towards them
 const ear = (x, z) => [x * VIEW.rx + z * VIEW.rz, x * VIEW.ux + z * VIEW.uz];

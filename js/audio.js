@@ -384,18 +384,21 @@ export function stopTalk() {
   talk = null;
 }
 
-// ---- Nightmare's sounds (nightmare.js, ADR 0135): sfx/nightmare/<name>.mp3, fetched on the first Nightmare depth and
-// placed around the listener's head (x right, z behind), best heard on headphones
-const dread = {}, dreadRequested = new Set();
-export function loadDread(names) {
-  if (!ctx) return;
-  for (const n of names) {
-    if (dreadRequested.has(n)) continue;
-    dreadRequested.add(n);
-    fetch(`sfx/nightmare/${n}.mp3`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
-      .then((ab) => ctx.decodeAudioData(ab)).then((b) => { dread[n] = b; })
-      .catch(() => { /* this one stays unheard */ });
-  }
+// ---- Nightmare's sounds (nightmare.js, ADR 0135): fetched on the first Nightmare depth and placed around the
+// listener's head (x right, z behind), best heard on headphones. sfx/nightmare.mp3 is 19 whole MP3 files one after the
+// other, because a published version holds 512 files at most: name and size in bytes, in their order
+export const DREAD_BYTES = { murmur: 66814, step_soft1: 6941, step_soft2: 6941, step_soft3: 6941, step_soft4: 6941, step_stone1: 6000, step_stone2: 6000, step_stone3: 6000, step_stone4: 6000, stone1: 29511, stone2: 29511, whisper1: 18226, whisper2: 27630, whisper3: 25749, whisper4: 34526, whisper5: 14151, whisper6: 21987, whisper7: 25749, whisper8: 21047 };
+const dread = {}; let dreadRequested = false;
+export function loadDread() {
+  if (!ctx || dreadRequested) return;
+  dreadRequested = true;
+  fetch('sfx/nightmare.mp3').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then((ab) => {
+    let at = 0;
+    for (const [n, size] of Object.entries(DREAD_BYTES)) {
+      ctx.decodeAudioData(ab.slice(at, at + size)).then((b) => { dread[n] = b; }).catch(() => { /* this one stays unheard */ });
+      at += size;
+    }
+  }).catch(() => { dreadRequested = false; });
 }
 // plays it at (x, z), drifting to x1 if given; returns its length in seconds, or 0 while it can't
 export function playAround(name, { x = 0, z = 0.5, x1 = null, gain = 1, rate = 1, lowpass = 0 } = {}) {

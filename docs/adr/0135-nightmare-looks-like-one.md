@@ -31,7 +31,7 @@ Judgement will get a look of its own later and has none of this.
    turns after them; look at it and it holds still. The turn is done in the vertex shader. They block nothing, can't
    be smashed and use a dice of their own (from the level seed), so a depth on Nightmare is the one its seed describes
    and old saves keep theirs.
-6. **Sounds** (`sfx/nightmare/`, ElevenLabs) are placed around the head with an HRTF panner: eight whispers at one ear
+6. **Sounds** (ElevenLabs; 19 MP3 files joined into `sfx/nightmare.mp3`, cut apart again by `DREAD_BYTES`) are placed around the head with an HRTF panner: eight whispers at one ear
    or wandering to the other, and footsteps behind a walking hero that take one more when they stop. Never in a
    fight, never over another voice; the music dips to half under a whisper.
 7. **It rests** in town, in the Lab and in the Archon's fight, whose staging (ADR 0120) is its own.
@@ -43,4 +43,5 @@ Judgement will get a look of its own later and has none of this.
 - New things that must stay readable in the grey have to be red, or bright and saturated.
 - main.js publishers keep `initNightmare(scene)` and `updateNightmare(dt)` (first in `stepVisuals`).
 - `duckMusic(sec, to)` can now dip the music part of the way.
+- One artifact version holds at most 512 files and the game is close to it (496): join small new files.
 - Test: `node tools/regress/nightmare.mjs`.

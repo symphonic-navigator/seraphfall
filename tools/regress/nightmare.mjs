@@ -36,6 +36,7 @@ const layout = () => page.evaluate(() => {
 const clearFoes = () => page.evaluate(() => { const G = window.__G; for (const e of G.enemies) { const o = e.group || e.obj || e.mesh; o?.parent?.remove(o); } G.enemies.length = 0; G.player.lastHurtT = null; });
 
 try {
+  { const src = await readFile(path.join(root, 'js/audio.js'), 'utf8'), sizes = [...src.match(/DREAD_BYTES = \{([^}]*)\}/)[1].matchAll(/: (\d+)/g)].map((m) => +m[1]); check(sizes.reduce((a, b) => a + b, 0) === (await readFile(path.join(root, 'sfx/nightmare.mp3'))).length, `the ${sizes.length} joined sounds fit their table`); }
   await page.goto(`http://localhost:${server.address().port}/?dev=1&wisp=off&pet=off&nosave`);
   await page.waitForFunction(() => window.__G?.mode === 'title' && window.__dbg, null, { timeout: 60000 });
   await page.evaluate(() => { window.__dbg.run('bow', 'archer'); for (const el of document.querySelectorAll('.screen.show')) el.classList.remove('show'); });
