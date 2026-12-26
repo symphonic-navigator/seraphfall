@@ -52,4 +52,4 @@ table(['leg', 'depth', 'at start', 'in', 'out', 'at end'], legs.map((d) => [d.le
 table(['source', 'dust'], Object.entries(total('dustIn')).sort((a, b) => b[1] - a[1]));
 table(['spent on', 'dust'], Object.entries(total('dustOut')).sort((a, b) => b[1] - a[1]));
 table(['counted', 'times'], Object.entries(counts));
-console.log('A leg that ends in a death or a restart is lost to the hero: its loot, XP and dust go back to the start of the depth.');
+console.log('A leg that ends in a death or a restart is lost to the hero: its loot, XP and dust go back to the start of the depth (or to the Archon\'s gate: the next leg says gate).');
