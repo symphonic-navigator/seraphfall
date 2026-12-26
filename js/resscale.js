@@ -10,6 +10,7 @@
 // ?res=auto (default) | full | 0.8 (a fixed scale); the debug menu cycles the same choices and
 // remembers them. The F3 overlay shows the scale and the GPU time.
 import { G } from './state.js';
+import { TOUCH } from './view.js';
 
 export const RES = {
   min: 0.6,        // never below 60 % of the full resolution (per axis)
@@ -22,6 +23,8 @@ export const RES = {
   maxRatio: 2,     // device pixel ratio cap (as before)
   fixed: [1, 0.85, 0.7],
 };
+// phones and tablets (ADR 0136): their screens have far more pixels than their GPU can shade, and heat is the limit
+if (TOUCH.on) Object.assign(RES, { min: 0.5, maxRatio: 1.5, maxFps: 60, fixed: [1, 0.75, 0.5] });
 const KEY = 'seraphfall.res';
 
 let renderer = null, gl = null, ext = null;

@@ -14,11 +14,12 @@
 import * as THREE from 'three';
 import { G } from './state.js';
 import { W, H, T } from './dungeon.js';
+import { TOUCH } from './view.js';
 
 export const LIGHT = {
   pool: 6,             // point lights for flames, nearest first
   shadowSlots: 2,      // how many of them cast shadows (cube shadow maps are 6 renders each)
-  shadowMap: 512,
+  shadowMap: TOUCH.on ? 256 : 512,
   reach: 22,           // flames farther than this from the player stay dark
   sight: 24,           // line-of-sight radius in tiles
   rays: 540,

@@ -71,6 +71,10 @@ addEventListener('wheel', (e) => { if (onCanvas(e)) e.preventDefault(); }, { pas
 // the right button is a skill on the canvas, never the browser menu
 addEventListener('contextmenu', (e) => { if (onCanvas(e)) e.preventDefault(); });
 
+// ---- touch (touch.js, ADR 0136): the sticks and buttons on the glass write here, poll() merges them like a pad.
+// aim: a unit vector or 0; held / pressed: by action name, the same names as In.held / In.pressed
+export const Touch = { move: { x: 0, y: 0 }, aim: { x: 0, y: 0 }, held: {}, pressed: new Set() };
+
 export const In = {
   move: { x: 0, y: 0 }, aim: { x: 0, y: 0 }, aimActive: false,
   held: {}, pressed: {},
@@ -134,6 +138,8 @@ export function poll(dt) {
   let aky = (k('ArrowDown') ? 1 : 0) - (k('ArrowUp') ? 1 : 0);
   if (akx || aky) { ax = akx; ay = aky; }
 
+  if (Touch.move.x || Touch.move.y) { mx = Touch.move.x; my = Touch.move.y; }
+  if (Touch.aim.x || Touch.aim.y) { ax = Touch.aim.x; ay = Touch.aim.y; }
   const ml = Math.hypot(mx, my);
   if (ml > 1) { mx /= ml; my /= ml; }
   In.move.x = mx; In.move.y = my;
@@ -200,6 +206,10 @@ export function poll(dt) {
   P.pageL = padPressed.left || kp('ArrowLeft');
   P.pageR = padPressed.right || kp('ArrowRight');
 
+  for (const n in Touch.held) if (Touch.held[n]) H[n] = true;
+  for (const n of Touch.pressed) P[n] = true;
+  if (Touch.pressed.has('attack')) P.interact = true; // like pad A
+
   // menu navigation with auto-repeat (dpad, stick, arrows, WASD)
   const up = padHeld.up || my < -0.6 || k('ArrowUp') || k('KeyW');
   const down = padHeld.down || my > 0.6 || k('ArrowDown') || k('KeyS');
@@ -216,9 +226,10 @@ export function poll(dt) {
     else { navRepeat.t -= dt; if (navRepeat.t <= 0) { navRepeat.t = 0.11; In.nav[dir] = true; } }
   } else navRepeat.dir = null;
 
-  In.anyPressed = Object.values(padPressed).some(Boolean) || keysPressed.size > 0 || Mouse.pressed.size > 0;
+  In.anyPressed = Object.values(padPressed).some(Boolean) || keysPressed.size > 0 || Mouse.pressed.size > 0 || Touch.pressed.size > 0;
   keysPressed.clear();
   Mouse.pressed.clear();
+  Touch.pressed.clear();
 }
 
 // Camera yaw: the camera sits at (sin(YAW), cos(YAW)) around the player, looking back at it.

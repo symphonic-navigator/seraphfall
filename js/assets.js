@@ -3,6 +3,7 @@
 // fetch() of blob:/data: URLs; GLTFLoader therefore has to use <img> textures (see parseGlb).
 // Everything degrades gracefully: until (or unless) a model is loaded, callers fall back to the
 // procedural primitives they always had.
+import { TOUCH } from './view.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { toon } from './gfx.js';
@@ -31,13 +32,32 @@ const templates = new Map();
 const outlineMat = new THREE.MeshBasicMaterial({ color: 0x120a10, side: THREE.BackSide });
 export const ASSETS = { ready: false, promise: null };
 
+// Phones and tablets (ADR 0136): a browser tab gets far less memory there, and the figures are small on the screen, so
+// their pictures go to the graphics card at 512 pixels at most (a quarter of the memory).
+const SMALL = 512;
+function slim(gltf) {
+  const seen = new Map();
+  gltf.scene.traverse((o) => {
+    for (const m of [o.material].flat()) for (const t of Object.values(m || {})) {
+      if (!t?.isTexture || !(t.image?.width > SMALL)) continue;
+      const src = t.image; let c = seen.get(src);
+      if (!c) {
+        c = document.createElement('canvas'); c.width = SMALL; c.height = Math.max(1, Math.round(src.height * SMALL / src.width));
+        c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); seen.set(src, c);
+      }
+      t.image = c; t.needsUpdate = true;
+    }
+  });
+  return gltf;
+}
+
 export function parseGlb(loader, bin) {
   return new Promise((res, rej) => {
     // GLTFParser picks ImageBitmapLoader when createImageBitmap exists; that path fetch()es a
     // blob: URL, which the sandbox refuses. Hide it for the synchronous part of parse().
     const cib = window.createImageBitmap;
     window.createImageBitmap = undefined;
-    try { loader.parse(bin, '', res, rej); } finally { window.createImageBitmap = cib; }
+    try { loader.parse(bin, '', TOUCH.on ? (g) => res(slim(g)) : res, rej); } finally { window.createImageBitmap = cib; }
   });
 }
 

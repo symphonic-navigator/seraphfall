@@ -16,7 +16,7 @@ import { GRADE_GLSL, gradeU } from './grade.js';
 import { renderScale, resInfo } from './resscale.js';
 import * as THREE from 'three';
 import { parkFoes, unparkFoes } from './parkfoes.js';
-import { stageRect } from './view.js';
+import { stageRect, winW, winH } from './view.js';
 import { G } from './state.js';
 import { W, H } from './dungeon.js';
 import { skyState } from './weather.js';
@@ -344,7 +344,7 @@ export function initBackdrop(renderer, scene) {
 export function resizeBackdrop(renderer) {
   if (!rt) return;
   const s = BACKDROP.scale * Math.min(devicePixelRatio, 1.5);
-  rt.setSize(Math.max(4, Math.round(innerWidth * s)), Math.max(4, Math.round(innerHeight * s)));
+  rt.setSize(Math.max(4, Math.round(winW() * s)), Math.max(4, Math.round(winH() * s)));
   renderer.setRenderTarget(null);
 }
 
@@ -381,7 +381,7 @@ void main() {
 let fillScene, fillMat;
 const win = { w: 1, h: 1 }, stg = { x: 0, y: 0, w: 1, h: 1 };
 function measure() {
-  win.w = innerWidth; win.h = innerHeight;
+  win.w = winW(); win.h = winH();
   const r = stageRect();
   stg.x = r.left; stg.y = r.top; stg.w = r.width || win.w; stg.h = r.height || win.h;
 }
