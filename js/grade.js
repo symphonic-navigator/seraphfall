@@ -17,6 +17,6 @@ vec3 nmGrade(vec3 c, vec2 st) {
   float keep = max(red, hot);
   float lum = dot(c, vec3(.299, .587, .114));
   c = mix(c, lum * vec3(.94, .99, 1.07), uDrain * (1. - keep));
-  float v = smoothstep(.6, 1.4, length((st - .5) * vec2(2., 1.9))) * uVig;
+  float v = smoothstep(.55, 1.25, length((st - .5) * vec2(2., 1.9))) * uVig;
   return c * (1. - v * (1. - .85 * keep)) + vec3(.008, .014, .032) * v * (1. - keep);
 }`;

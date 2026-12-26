@@ -323,7 +323,7 @@ function updateStatues(dt, quiet) {
 const WHISPERS = Array.from({ length: N.whisper.n }, (_, i) => `whisper${i + 1}`), MURMUR = 'murmur';
 const stepsOf = (k) => [1, 2, 3, 4].map((i) => `step_${k}${i}`);
 const SOUNDS = [...WHISPERS, MURMUR, ...stepsOf('soft'), ...stepsOf('stone'), 'stone1', 'stone2'];
-const snd = { whisper: 30, steps: 40, moving: 0, walk: null, last: null, said: [], foot: 0 };
+const snd = { heard: { steps: 0, whispers: 0 }, whisper: 30, steps: 40, moving: 0, walk: null, last: null, said: [], foot: 0 };
 // a direction on the ground as the player hears it: x right, z towards them
 const ear = (x, z) => [x * VIEW.rx + z * VIEW.rz, x * VIEW.ux + z * VIEW.uz];
 
@@ -333,12 +333,13 @@ function whisper() {
   // at one ear, or passing behind the head to the other
   const len = playAround(name, { x: side * 0.8, z: 0.35, x1: name === MURMUR || Math.random() < 0.3 ? -side * 0.8 : null, gain: W1.gain });
   if (!len) return 0;
+  snd.heard.whispers++;
   if (name !== MURMUR) { snd.said.push(name); if (snd.said.length > 5) snd.said.shift(); }
   duckMusic(len, W1.duck);
   return len;
 }
 function footstep(last) {
-  let n; do n = 1 + Math.floor(Math.random() * 4); while (n === snd.foot); snd.foot = n;
+  let n; do n = 1 + Math.floor(Math.random() * 4); while (n === snd.foot); snd.foot = n; snd.heard.steps++;
   const w = snd.walk, near = last ? 0.9 : 2.2 - 0.9 * Math.min(1, w.n / 10); // they catch up
   return playAround(`step_${G.biome.id === 'forest' ? 'soft' : 'stone'}${n}`, { x: (n % 2 ? 1 : -1) * 0.25, z: near, gain: N.steps.gain * (last ? 1.25 : 1), rate: 0.86 + Math.random() * 0.08, lowpass: last ? 6000 : 3200 });
 }
@@ -374,6 +375,6 @@ export function nightmareInfo(set = {}) {
   if (set.steps !== undefined) snd.steps = set.steps;
   return {
     on: S.on, drain: gradeU.uDrain.value, vig: gradeU.uVig.value, fog: fogMesh.visible ? fog.k : 0, eyes: eyes.list.filter((e) => e.live).map((e) => ({ x: e.s.position.x, z: e.s.position.z, sight: sightAt(e.s.position.x, e.s.position.z), shows: e.s.visible })),
-    statues: S.on ? statues.map((s) => ({ x: s.g.position.x, z: s.g.position.z, turn: s.a, met: s.met })) : [], walk: snd.walk && { ...snd.walk }, clocks: { whisper: snd.whisper, steps: snd.steps, eyes: eyes.t, fog: fog.t },
+    statues: S.on ? statues.map((s) => ({ x: s.g.position.x, z: s.g.position.z, turn: s.a, met: s.met })) : [], walk: snd.walk && { ...snd.walk }, heard: { ...snd.heard }, clocks: { whisper: snd.whisper, steps: snd.steps, eyes: eyes.t, fog: fog.t },
   };
 }
