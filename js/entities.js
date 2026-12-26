@@ -1990,8 +1990,14 @@ export function updateChests(dt) {
 // ================================================================ doors
 export function updateDoors(dt) {
   const p = G.player, map = G.map;
+  const near = G.doors.some((d) => Math.hypot(p.pos.x - d.x, p.pos.z - d.z) < 1.9);
+  // the Archon's gate, the point of no return (ADR 0133): kept before the key turns, each time the hero comes to stand there
+  if (map.isBoss) {
+    const at = near && !p.dead && (G.keyHeld || map.doorsOpen) && !!G.boss && !G.boss.dead && !G.boss.active && roomAt(p.pos.x, p.pos.z) !== G.boss.room;
+    if (at && !G.atGate) bossHooks.gate?.();
+    G.atGate = at;
+  }
   if (!map.doorsOpen && G.doors.length) {
-    const near = G.doors.some((d) => Math.hypot(p.pos.x - d.x, p.pos.z - d.z) < 1.9);
     if (near) {
       if (G.keyHeld) {
         map.doorsOpen = true; G.keyHeld = false; sfx('door'); toast('The gate opens…', 'gold');
@@ -2315,7 +2321,7 @@ function cleanupBossScene(b) {
   b.hands = null; b.pools = null;
 }
 
-export const bossHooks = { opening: null }; // main.js puts the staged opening in; the Lab and tools go without
+export const bossHooks = { opening: null, gate: null }; // main.js puts the staged opening and the checkpoint before the gate in; the Lab and tools go without
 
 export function updateBoss(dt) {
   updateVignette(dt);

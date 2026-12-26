@@ -48,7 +48,7 @@ import { generateTown, buildTown, townArrival, makeTownPortal, themeTownPortal, 
 import { rollModifiers, populateModifiers, applyModifierEnv, updateModifiers, modSummary, modDescriptions, setModifiers, setOmenRelight } from './modifiers.js';
 import { applyCameraFeel, updateSplats, PREFS, cycleShakePref } from './juice.js';
 import { luckState } from './upgrades.js';
-import { newSeed, seedRandom, unseedRandom, tagLevel, saveNow, tickSave, clearSave, suspendSave, loadSave, restorePlayer, restoreDepth, restoreRun, depthRecord, useSlot, liveSlot, leaveSlot, markCheckpoint, forgetStarts, rewindTo, hasCheckpoint, onHeroDeath, SAVE } from './save.js';
+import { newSeed, seedRandom, unseedRandom, tagLevel, saveNow, tickSave, clearSave, suspendSave, loadSave, restorePlayer, restoreDepth, restoreRun, depthRecord, useSlot, liveSlot, leaveSlot, markCheckpoint, checkpointAtGate, forgetStarts, rewindTo, hasCheckpoint, onHeroDeath, SAVE } from './save.js';
 import { initSlots, openTitle, handleTitleInput, handleSlotsInput } from './slots.js';
 import { achTick, achWin, cheated, initAchievements, handleAchInput, seedFromSaves } from './achievements.js';
 import { initLab, openLab, labTick, showRunExperiment } from './labui.js';
@@ -171,7 +171,7 @@ function init() {
   initTrial({ runTools: openRunTools, begin: beginTrial, teardown: teardownRun, openTitle, leaveRun: () => { saveNow(); leaveSlot(); }, descend: () => zoneTravel(() => goToDepth(G.level + 1, 1)), omens: (ids) => { setModifiers(ids); applyLighting(G.biome); } });
   const live = liveSlot();
   const wantLab = /[?&]lab\b/.test(location.search); // ?lab opens the Balancing Lab straight away
-  bossHooks.opening = startOpening;
+  bossHooks.opening = startOpening; bossHooks.gate = holdGate;
   const trialLive = !wantLab && trialPending();
   const resume = () => { $('loading').remove(); if (wantLab) openLab(); else if (trialLive && trialResume()) { /* the trial runs */ } else if (!(live && resumeRun(live))) openTitle(); };
   if ((live || trialLive) && !wantLab) rigsReady().catch(() => {}).then(resume);
@@ -271,7 +271,7 @@ function renderHcSel() {
   el.classList.toggle('on', hcPick);
   el.innerHTML = `${glyph('lockItem')} Hardcore: <b>${hcPick ? 'On' : 'Off'}</b><div class="blurb">${hcPick
     ? 'One life. If your hero falls, the run is over and the slot is emptied. Hardcore runs earn their own achievements.'
-    : 'If your hero falls, they rise again at the start of that depth, as they were when they arrived there.'}</div>`;
+    : 'If your hero falls, they rise again at the start of that depth, as they were when they arrived there. In the Archon’s fight they rise right before his gate.'}</div>`;
 }
 function toggleHardcore() { hcPick = !hcPick; renderHcSel(); sfx('menu'); }
 
@@ -283,12 +283,21 @@ function showDeath() {
   if (riseDepth) G.run.deaths = (G.run.deaths || 0) + 1; // the run stats below count this one
   G.mode = 'dead'; renderRunStats('deadStats', !!riseDepth); show('dead'); $('hud').classList.remove('show');
   $('deadTitle').textContent = riseDepth ? 'You have fallen' : G.run?.hardcore ? 'Your legend ends here' : 'You have fallen';
+  const atGate = !!riseDepth && checkpointAtGate(); // the point of no return (ADR 0133)
   const hint = riseDepth
-    ? `Press ${glyph('confirm')} to rise again at the start of depth ${riseDepth} · ${glyph('back')} title<div class="muted small">Everything won on this depth since you arrived is lost: loot, experience and dust.</div>`
+    ? `Press ${glyph('confirm')} to rise again ${atGate ? 'right before the Archon’s gate' : `at the start of depth ${riseDepth}`} · ${glyph('back')} title<div class="muted small">Everything won ${atGate ? 'since you last stood there' : 'on this depth since you arrived'} is lost: loot, experience and dust.</div>`
     : `Press ${glyph('confirm')} to begin a new descent · ${glyph('back')} title${G.run?.hardcore ? '<div class="muted small">Hardcore: this run is over.</div>' : ''}`;
   // the facts come one by one; the first press shows them all, only the next one rises
   $('deadHint').innerHTML = `Press ${glyph('confirm')} to show everything · ${glyph('back')} title`;
   renderPostMortem('deadPm', 'deadHits', { upgrades: upgradeCount(), gemUpgrades: gemUpgradeCount() }, () => { $('deadHint').innerHTML = hint; });
+}
+// The hero stands before the Archon's gate, ready to open it (entities.js updateDoors): the run's checkpoint moves here
+function holdGate() {
+  if (G.lab || G.trial) return;
+  markCheckpoint(false, true);
+  if (!saveNow() || G.run.hardcore || G.map.gateTold) return;
+  G.map.gateTold = true;
+  toast('The point of no return. If the Archon fells you, you rise again right here.', 'gold');
 }
 function deadPress() { if (revealing()) skipReveal(); else deadConfirm(); }
 function deadConfirm() {
@@ -434,11 +443,14 @@ function resumeRun(slot, opts = {}) {
       G.portalArmed = false;
       if (s.inTown && G.portal) enterTown();
     }
-    beginLeg(opts.restart ? 'restart' : opts.rise ? 'rise' : 'resume');
+    // fallen to the Archon and back before his gate (ADR 0133): at full strength, or a hero who came there spent would be stuck
+    const atGate = exact && !!s.gate;
+    if (atGate) { p.hp = p.stats.maxHp; p.mana = p.stats.maxMana; G.map.gateTold = true; }
+    beginLeg(opts.restart ? 'restart' : opts.rise ? (atGate ? 'gate' : 'rise') : 'resume');
     updateMinimap(0, true); updateHud(); updateRunBadge();
     if (opts.rise) {
       G.mode = 'play'; G.player.iframes = 2;
-      setTimeout(() => toast(opts.restart ? `Back at the start of depth ${s.level}.` : `You rise again at the start of depth ${s.level}.`, 'gold'), 900);
+      setTimeout(() => toast(opts.restart ? `Back at the start of depth ${s.level}.` : atGate ? 'You rise again before the Archon’s gate.' : `You rise again at the start of depth ${s.level}.`, 'gold'), 900);
     } else {
       // resume paused: nothing gets a free hit while the page was reloading
       G.mode = 'pause'; pauseSel.i = 0; renderPause(); show('pause');
@@ -661,7 +673,7 @@ function loadLevel(L, seed = newSeed(), opts = {}) {
   const map = generate(L, { lair: G.levelBuild.uq });
   map.doorsOpen = false;
   G.map = map; G.level = L; G.biome = biomeFor(L);
-  G._bossDark = 0; G.gaze = 0; G.keyHeld = false; G.boss = null; G.bossActive = false; G._corrK = 0; G._bossCleansed = false;
+  G._bossDark = 0; G.gaze = 0; G.keyHeld = false; G.atGate = false; G.boss = null; G.bossActive = false; G._corrK = 0; G._bossCleansed = false;
   G.revealed = new Uint8Array(W * H);
   rollModifiers(L, map.isBoss);
   // each step gets its own stream: a step that draws a different amount (first-time caches) can't shift the next

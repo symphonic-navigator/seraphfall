@@ -70,7 +70,7 @@ const itemKey = (it) => (it.kind === 'gem' ? `${it.gem2 ? 'legendary ' : ''}${ge
 const foeCount = () => { const o = {}; for (const e of G.enemies) if (!e.dead && !e.prop) add(o, tierOf(e)); return o; };
 
 // The hero stands on a depth (main.js: a new run, the stairs, rising, a reload). how: 'start' | 'down' | 'up' |
-// 'rise' | 'restart' | 'resume' | 'ascend'
+// 'rise' | 'gate' (risen before the Archon's gate, ADR 0133) | 'restart' | 'resume' | 'ascend'
 export function beginLeg(how) {
   cur = null; src = null; lastG = G.time; lastHurt = null; wasLow = false; scanT = 0;
   if (!DEV || G.lab || G.trial || !G.player || !G.run) return;
