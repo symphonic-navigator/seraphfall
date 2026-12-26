@@ -142,8 +142,17 @@ export const legendariesFound = (tier = RUN.tier) => G.run?.uniques?.legs?.[tier
 // before the level is generated, because the boss's chamber is carved with it (branches.js) and nobody else lives there.
 // `kept`: the depth comes back as it was built (a save, a visit), so nothing is drawn for it: a boss drawn there would
 // count as met without ever standing anywhere.
+// A Depth Trial has no run to draw for: its boss comes from the layout's seed, so the same layout always holds the same
+// one. `want`: a boss picked in the setup (it counts on its own depth only), 'none', or nothing for the drawn one.
+export function trialUnique(want, L) {
+  if (want === 'none') return null;
+  if (UNIQUES[want]?.depth === L) return want;
+  const pool = uniqueDrawOn(L) ? uniquesFor(L) : [];
+  return pool.length ? pool[(G.levelSeed >>> 5) % pool.length] : null;
+}
 export function uniqueToBuild(build, L, kept = false) {
   if (G.trial?.boss) return UNIQUES[G.trial.boss]?.depth === L ? G.trial.boss : null; // the boss test of the Depth Trials (bosstest.js)
+  if (G.trial && !G.lab && !kept && !build.uq) return trialUnique(G.trial.uq, L);
   const run = G.run && !G.trial && !G.lab;
   if (run && (uniqueDepths().length || UNIQUES[build.uq])) uniqueLoot(); // from depth 1 on, so every checkpoint already holds it
   return build.uq ? (UNIQUES[build.uq] ? build.uq : null) : run && !kept && uniqueDrawOn(L) ? uniqueOfDepth(L) : null;

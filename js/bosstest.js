@@ -22,25 +22,26 @@ const testsOf = (d) => [...uniquesFor(d), ...Object.keys(ARCHON).filter((id) => 
 export const isBossTest = (id) => !!UNIQUES[id] || isArchonTest(id);
 // the depth's gear sets in the order of a boss test: kept heroes of the depth before, the reference set, the rest
 export function bossSets(choices) {
-  const rank = (x) => (x.label.startsWith('Your hero:') ? 0 : x.id === BOSS_REF ? 1 : 2);
+  const rank = (x) => (x.label.startsWith('Your hero:') ? 0 : x.id === BOSS_REF ? 1 : x.id === 'planned' ? 2 : 3); // the reference set exists on Normal only
   return choices.map((x, i) => [rank(x), i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map((x) => x[2]);
 }
 // what is picked for a depth: Chris' own choice while it still exists, else the first of the list
 export const bossPick = (sets, picked) => sets.find((x) => x.id === picked) || sets[0];
 
-// the block of the setup screen. choicesOf(depth) = setChoices of trial.js, picked = { depth: set id }, results = all trials
-export function bossTestHtml(choicesOf, picked, results) {
+// the block of the setup screen. choicesOf(depth) = setChoices of trial.js, picked = { depth: set id }, results = all trials,
+// tier = the difficulty picked in the setup, with its name and colour
+export function bossTestHtml(choicesOf, picked, results, tier, D) {
   const rows = FIRST.filter((d) => UNIQUE_DEPTHS.includes(d)).map((d) => {
     const sets = bossSets(choicesOf(d)), cur = bossPick(sets, picked?.[d]);
     const buttons = testsOf(d).map((id) => {
-      const rs = results.filter((r) => r.boss === id), won = rs.filter((r) => r.outcome === 'slain').length;
+      const rs = results.filter((r) => r.boss === id && (r.tierI || 0) === tier), won = rs.filter((r) => r.outcome === 'slain').length;
       return `<button class="go" data-act="boss" data-v="${id}">${esc(testLabel(id))}${rs.length ? ` <small>(won ${won} of ${rs.length})</small>` : ''}</button>`;
     }).join('');
     const none = cur?.label.startsWith('Your hero:') ? '' : `<small class="muted">No hero kept from the end of depth ${d - 1} yet: finish that depth in a dev run.</small>`;
     return `<div class="tbar"><b>Depth ${d}</b> <select class="tbossSet" data-d="${d}">${sets.map((x) => `<option value="${esc(x.id)}"${x === cur ? ' selected' : ''}>${esc(x.label)}</option>`).join('')}</select>${buttons}${none}</div>`;
   });
-  return `<div class="tcol" style="margin-bottom:12px"><h4 style="margin-top:0">Boss test</h4>${rows.join('')}
-    <small class="muted">Normal, Hunter. The boss alone in its chamber, no other foes, no omens (the Archon still calls its own helpers); your run stays saved in its slot. Ends when one of you falls.</small></div>`;
+  return `<div class="tcol" style="margin-bottom:12px"><h4 style="margin-top:0">Boss test · <span style="color:${D.css}">${esc(D.name)}</span></h4>${rows.join('')}
+    <small class="muted">Hunter, on the difficulty picked below. The boss alone in its chamber, no other foes, no omens (the Archon still calls its own helpers); your run stays saved in its slot. Ends when one of you falls.</small></div>`;
 }
 // after a fight: the other bosses of the depth with the same hero
 export const bossNextHtml = (id) => testsOf(testDepth(id)).filter((x) => x !== id).map((x) => `<button class="go" data-act="bossnext" data-v="${x}">${esc(testLabel(x))}, same hero</button>`).join('');
