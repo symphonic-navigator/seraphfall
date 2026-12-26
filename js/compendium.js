@@ -11,7 +11,7 @@ import { LAVA } from './lava.js';
 import { STRIDE, SCALING,
   SHRINES, PATHS, HEROES, PLAYER, TRAP, LEVEL_CHOICES, LEVELUP, XP_TABLE, MAX_CHAR_LEVEL, THOROUGH, archonTune, GEMS, GEM_TIERS, GEM_NUMERALS,
   LEGENDARY, WEAPONS, SLOT_KINDS, TOWN, DIFFICULTIES, LUCK, BIOMES, SKINS, SKIN_TUNE, ENEMIES, THREAT_SHIFT, MAX_LEVEL, dropTierFor,
-  dustValue, unlockedTier, RUN, GEM_SPEC, JEWEL,
+  dustValue, RUN, GEM_SPEC, JEWEL,
 } from './data.js';
 import { MODIFIERS, modName } from './modifiers.js';
 import { MIMIC } from './mimic.js';
@@ -267,9 +267,8 @@ const CHAPTERS = [
   } },
 
   { id: 'tiers', title: 'Difficulty tiers', html() {
-    const un = unlockedTier();
-    return `<p>Slaying the Archon unlocks the next tier; you can ascend with the same hero from the victory screen. Pick the tier on the hero screen.</p>
-      ${table(DIFFICULTIES.map((d, i) => row(`<span style="color:${d.css}">${d.name}</span>${i > un ? ' <small>(locked)</small>' : ''}${run() && RUN.tier === i ? youTag(true, 'now') : ''}`,
+    return `<p>Every hero starts on ${DIFFICULTIES[0].name}. The harder tiers can't be picked: slay the Archon and ascend with the same hero, gear, levels and dust included, and start again at depth 1. A hero who has won waits in the save slot until you do.</p>
+      ${table(DIFFICULTIES.map((d, i) => row(`<span style="color:${d.css}">${d.name}</span>${run() && i > RUN.tier ? ` <small>(slay the Archon on ${DIFFICULTIES[i - 1].name})</small>` : ''}${run() && RUN.tier === i ? youTag(true, 'now') : ''}`,
         `${esc(d.blurb)}<br><small>Foes ${d.hp}x life, ${d.dmg}x damage, ${d.speed}x speed, ${d.count}x numbers · Archon ${+(d.bossHp * archonTune(i, 'hp') / archonTune(0, 'hp')).toFixed(1)}x life${d.il ? ` · items +${Math.round(d.il * MAX_LEVEL)} levels` : ''}${d.seraphic ? ` · Seraphic drops ${pct(d.seraphic)}` : ''}</small>`)))}
       <p>A thorough win on ${DIFFICULTIES[DIFFICULTIES.length - 1].name} ends in the Apotheosis.</p>`;
   } },

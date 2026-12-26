@@ -7,7 +7,7 @@ import { initRunLog, beginLeg, endLeg, dropLeg, tickRunLog, rlDust } from './run
 import { openCompendium, handleCompendiumInput, initCompendium } from './compendium.js';
 import { animateBleed } from './bleed.js';
 import { initBackdrop, resizeBackdrop, updateBackdrop, renderFrame, forceShadow } from './backdrop.js';
-import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN, LEVEL_CHOICES, LEVELUP, makeWeapon, makeArmor, makeJewel, makeGem, makeLegendaryGem, gemTopTier, bagAdd, DIFFICULTIES, RUN, unlockedTier, unlockTier, lootLevel, HERO_ORDER, heroName, LOOT_CAP, archonWinAt } from './data.js';
+import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN, LEVEL_CHOICES, LEVELUP, makeWeapon, makeArmor, makeJewel, makeGem, makeLegendaryGem, gemTopTier, bagAdd, DIFFICULTIES, RUN, unlockTier, lootLevel, HERO_ORDER, heroName, LOOT_CAP, archonWinAt } from './data.js';
 import { STAIRS, shutStairsUp } from './stairs.js';
 import { generate, buildLevel, computeFlow, roomAt, W, H, makeCrate, makeBarrel } from './dungeon.js';
 import { forgetSurface, tickTextures } from './textures.js';
@@ -48,8 +48,8 @@ import { generateTown, buildTown, townArrival, makeTownPortal, themeTownPortal, 
 import { rollModifiers, populateModifiers, applyModifierEnv, updateModifiers, modSummary, modDescriptions, setModifiers, setOmenRelight } from './modifiers.js';
 import { applyCameraFeel, updateSplats, PREFS, cycleShakePref } from './juice.js';
 import { luckState } from './upgrades.js';
-import { newSeed, seedRandom, unseedRandom, tagLevel, saveNow, tickSave, clearSave, suspendSave, loadSave, restorePlayer, restoreDepth, restoreRun, depthRecord, useSlot, liveSlot, leaveSlot, markCheckpoint, checkpointAtGate, forgetStarts, rewindTo, hasCheckpoint, onHeroDeath, SAVE } from './save.js';
-import { initSlots, openTitle, handleTitleInput, handleSlotsInput } from './slots.js';
+import { newSeed, seedRandom, unseedRandom, tagLevel, saveNow, tickSave, clearSave, suspendSave, loadSave, restorePlayer, restoreDepth, restoreRun, depthRecord, keepWinner, useSlot, liveSlot, leaveSlot, markCheckpoint, checkpointAtGate, forgetStarts, rewindTo, hasCheckpoint, onHeroDeath, SAVE } from './save.js';
+import { initSlots, newHero, openTitle, handleTitleInput, handleSlotsInput } from './slots.js';
 import { achTick, achWin, cheated, initAchievements, handleAchInput, seedFromSaves } from './achievements.js';
 import { initLab, openLab, labTick, showRunExperiment } from './labui.js';
 import { initTrial, openSetup as openTrialSetup, trialPanel, trialDepthStart, trialTick, trialOutcome, handleTrialInput, trialPending, trialResume, trialStop, applyKit, keepHero } from './trial.js';
@@ -229,24 +229,27 @@ function goClassSelect() {
   unlockAudio(); setTrack('title'); // also after a death or a victory
   clearSave(); // the run is over or abandoned
   for (const id of ['title', 'slots', 'dead', 'win', 'pause', 'inv']) show(id, false);
+  diffI = 0; // every hero starts on Normal; dev mode picks another tier on purpose, never by leftover
   G.mode = 'class'; show('classSel'); renderClassSel(); renderDiffSel(); renderHcSel(); sfx('confirm');
   $('hud').classList.remove('show');
 }
 
 // ---------------------------------------------------------------- difficulty tiers
-// Normal -> Nightmare -> Judgement. Beating the Archon unlocks the next tier (kept in this browser);
-// the winning hero can ascend into it with all their gear.
+// Normal -> Nightmare -> Judgement, front to back (ADR 0134): every hero starts on Normal, and only the hero who beats
+// the Archon ascends into the next tier, with all their gear. Dev mode may start a new hero on any tier.
 let diffI = 0;
 function renderDiffSel() {
-  const u = unlockedTier();
-  diffI = Math.min(diffI, u);
-  const el = $('diffSel'), d = DIFFICULTIES[diffI];
-  el.classList.toggle('show', u > 0);
+  if (!DEV) diffI = 0;
+  const el = $('diffSel'), d = DIFFICULTIES[diffI], name = (t) => `<span style="color:${t.css}">${t.name}</span>`;
+  el.classList.add('show'); el.classList.toggle('fixed', !DEV);
   el.style.setProperty('--dc', d.css);
-  el.innerHTML = `${glyph('nav')} Difficulty: ◀ <b>${d.name}</b> ▶<div class="blurb">${d.blurb}${diffI ? ' For heroes who beat the Archon: a new one starts with level 1 gear against all of it.' : ''}</div>`;
+  el.innerHTML = DEV
+    ? `${glyph('nav')} Difficulty: ◀ <b>${d.name}</b> ▶<div class="blurb">${d.blurb} Dev mode: players always start on ${DIFFICULTIES[0].name}.</div>`
+    : `Difficulty: <b>${d.name}</b><div class="blurb">Every hero starts here. Slay the Archon and ascend with the same hero into ${DIFFICULTIES.slice(1).map(name).join(', then ')}.</div>`;
 }
 function cycleDiff(dir) {
-  const n = unlockedTier() + 1; if (n < 2) return;
+  if (!DEV) return;
+  const n = DIFFICULTIES.length;
   diffI = (diffI + dir + n) % n; renderDiffSel(); sfx('menu');
 }
 function setDifficulty(i) {
@@ -325,7 +328,8 @@ function showWin() {
     endLeg('won');
     achWin(); // before clearSave: the hero's gems still count
     fresh = next && unlockTier(RUN.tier + 1);
-    clearSave(); // a won run is not resumed; ascending starts a new save
+    // the won run is over; its hero waits in the slot at the start of the next tier, whatever happens now (ADR 0134)
+    if (next) keepWinner(ascendedRun()); else clearSave();
   }
   const end = () => { if (!G.trial || !trialOutcome('won')) winScreen(next, fresh); };
   if (!startCredits(end)) end(); // the song plays out over the credits (credits.js, ADR 0124)
@@ -334,13 +338,13 @@ function winScreen(next, fresh) {
   G.mode = 'win'; renderRunStats('winStats'); show('win'); sfx('victory'); $('hud').classList.remove('show');
   setTrack('heaven');
   $('winText').innerHTML = next
-    ? `The Archon Unbound is no more. Light returns to the halls above.<span class="unlock">${fresh ? 'Unlocked' : 'Waiting for you'}: <b style="color:${next.css}">${next.name}</b>. ${next.blurb}</span>`
+    ? `The Archon Unbound is no more. Light returns to the halls above.<span class="unlock">${fresh ? 'Unlocked' : 'Waiting for you'}: <b style="color:${next.css}">${next.name}</b>. ${next.blurb}</span>${G.trial ? '' : '<span class="unlock">Only this hero can enter it. Saved: they wait in their slot until you ascend.</span>'}`
     : G.boss?.apotheosis
       ? 'Judgement is passed, and you left no one behind. You rose where the Archon fell.'
       : 'Judgement is passed. You walked through every hell there is, and heaven sings your name.';
   if (G.boss?.thorough && !G.boss.secret) $('winText').innerHTML += '<span class="unlock">Something old still breathes in the depths. The Archon took its last words with it.</span>';
   winSel.opts = next
-    ? [{ label: `Ascend into ${next.name} with this hero`, run: ascend }, { label: 'Begin anew with a new hero', run: goClassSelect }]
+    ? [{ label: `Ascend into ${next.name} with this hero`, run: ascend }, { label: 'Begin anew with a new hero', run: anotherHero }]
     : [{ label: 'Begin anew', run: goClassSelect }];
   winSel.i = 0; renderWin();
 }
@@ -348,6 +352,10 @@ function renderWin() {
   $('winChoices').innerHTML = winSel.opts.map((o, i) => `<div class="opt ${i === winSel.i ? 'sel' : ''}" data-i="${i}">${i === winSel.i ? glyph('confirm') + ' ' : ''}${o.label}</div>`).join('');
 }
 function winConfirm() { const o = winSel.opts[winSel.i]; if (o) { show('win', false); o.run(); } }
+// a new hero while the winner waits in their slot: the next free one, or the slot screen when all are taken
+function anotherHero() { leaveSlot(); teardownRun(); newHero(); }
+// what the run of an ascended hero starts with: dust, Hardcore, and what this hero has said and met (the next tier draws other Uniques)
+const ascendedRun = () => ({ uberFree: true, kills: 0, dust: G.run.dust ?? 0, hardcore: !!G.run.hardcore, ...(G.run.barks ? { barks: G.run.barks } : {}), ...(G.run.uniques ? { uniques: G.run.uniques } : {}) });
 // carry the winning hero, gear, bag and dust into the next tier, from depth 1
 function ascend() {
   unlockAudio(); sfx('confirm');
@@ -358,7 +366,7 @@ function ascend() {
   disposeZone(G.townStash); disposeZone(G.dungeonStash);
   if (G.zone === 'town') { disposeLevel(); G.levelGroup = null; G.built = null; }
   G.townStash = null; G.dungeonStash = null; G.portal = null; G.zone = 'dungeon'; G.channel = null;
-  clearRecap(); clearPostMortem(); resetMassacre(); G.run = { uberFree: true, kills: 0, startTime: performance.now(), dust: G.run.dust ?? 0, hardcore: !!G.run.hardcore, ...(G.run.barks ? { barks: G.run.barks } : {}), ...(G.run.uniques ? { uniques: G.run.uniques } : {}) }; // which Uniques this hero has met: the next tier draws others
+  clearRecap(); clearPostMortem(); resetMassacre(); G.run = { ...ascendedRun(), startTime: performance.now() };
   G.deepest = 1; G.fountainUsed = new Set(); G.depths = {};
   $('hud').classList.add('show'); updateRunBadge();
   loadLevel(1); beginLeg('ascend');
@@ -387,7 +395,7 @@ function startRun(path, hero = null) {
   if (!pathOpen(path)) return; // still in the works (ADR 0057): only dev mode starts it
   trialStop();
   unlockAudio(); sfx('confirm');
-  setDifficulty(Math.min(diffI, unlockedTier()));
+  setDifficulty(DEV ? diffI : 0); // the harder tiers are only reached by ascending (ADR 0134)
   show('classSel', false);
   if (G.player) scene.remove(G.player.model.group);
   const p = createPlayer(path, hero); // the hero: look and feel only, same rules as the path
@@ -431,7 +439,7 @@ function resumeRun(slot, opts = {}) {
     G.deepest = s.deepest || s.level; G.fountainUsed = new Set(s.fountain || []);
     G.depths = s.depths && typeof s.depths === 'object' ? s.depths : {};
     heroHud(p);
-    loadLevel(s.level, s.seed, { reset: !!s.reset, revisit: true, build: s.build });
+    loadLevel(s.level, s.seed, { reset: !!s.reset, revisit: !s.ascend, build: s.build });
     const exact = restoreDepth(s);
     restoreRun(s, exact);
     G.deepest = Math.max(G.deepest, s.deepest || 1);
@@ -446,7 +454,7 @@ function resumeRun(slot, opts = {}) {
     // fallen to the Archon and back before his gate (ADR 0133): at full strength, or a hero who came there spent would be stuck
     const atGate = exact && !!s.gate;
     if (atGate) { p.hp = p.stats.maxHp; p.mana = p.stats.maxMana; G.map.gateTold = true; }
-    beginLeg(opts.restart ? 'restart' : opts.rise ? (atGate ? 'gate' : 'rise') : 'resume');
+    beginLeg(s.ascend ? 'ascend' : opts.restart ? 'restart' : opts.rise ? (atGate ? 'gate' : 'rise') : 'resume');
     updateMinimap(0, true); updateHud(); updateRunBadge();
     if (opts.rise) {
       G.mode = 'play'; G.player.iframes = 2;
@@ -454,10 +462,10 @@ function resumeRun(slot, opts = {}) {
     } else {
       // resume paused: nothing gets a free hit while the page was reloading
       G.mode = 'pause'; pauseSel.i = 0; renderPause(); show('pause');
-      setTimeout(() => toast(exact ? 'Run restored. Resume when you are ready.' : 'Run restored. This depth was reshaped by a new build: you start at its entrance.', 'gold'), 700);
+      setTimeout(() => toast(s.ascend ? `${RUN.diff.name}: ${RUN.diff.blurb}` : exact ? 'Run restored. Resume when you are ready.' : 'Run restored. This depth was reshaped by a new build: you start at its entrance.', 'gold'), 700);
     }
     suspendSave(false);
-    if (!hasCheckpoint()) markCheckpoint(); // runs saved before checkpoints: this spot is their first one
+    if (!hasCheckpoint()) markCheckpoint(!!s.ascend); // runs saved before checkpoints: this spot is their first one
     saveNow();
     return true;
   } catch (e) {
