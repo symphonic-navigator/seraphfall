@@ -12,8 +12,9 @@ alternate between several songs.
 
 ## Decision
 
-- Forest (depths 1-2): "Root and Bone" and "Damp Earth", tribal sludge. Cellar (depths 3-4): "Behind the Next Door" and
-  "The Patient Dead", slow doom. Each pair alternates.
+- Forest (depths 1-2): "Root and Bone" and "Damp Earth", tribal sludge, and "Between the Trees", creeping doom (added
+  2026-12-26: two related songs were too few for two depths). Cellar (depths 3-4): "Behind the Next Door" and
+  "The Patient Dead", slow doom. The songs of an area take turns.
 - Hell (depths 5-6): the song it had and "Furnace Liturgy", industrial doom. Heaven (depths 7-8): the song it had and
   "Golden Choir", symphonic power metal with organ. The new ones mirror the intensity of the old ones.
 - Town: "Market at Emberhold" by day (`town`), "Hall of Emberhold" by night (`townnight`). `townTrack()` in `js/weather.js`
@@ -21,6 +22,8 @@ alternate between several songs.
   resumes where it stopped.
 - A track in `MUSIC_TRACKS` can have `files`: at each loop seam the crossfade goes to the next file, then round again.
   Tracks without `files` loop their one file as before.
+- The last song heard of each playlist is remembered in the browser (`seraphfall.songs`). A page opened anew goes on with
+  the song after it; before, every reload began with the first song again (added 2026-12-26, Chris noticed it).
 - Levels: forest and cellar at -14 LUFS, town at -16. Hell (-11.7) and heaven (-10.8) stay the loudest, both songs of each at
   the same level.
 - The two boss songs are unchanged. `music/bossdark.mp3` must never be replaced or re-encoded.

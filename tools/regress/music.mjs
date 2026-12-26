@@ -38,6 +38,13 @@ const seamTo = async (name) => {
   await page.evaluate(() => window.__dbg.seam(1));
   return until((n) => { const s = window.__dbg.song(); return s.song === n && s.t > 4 && s.t < 60; }, name);
 };
+// from the title into depth 1
+const enterGame = async () => {
+  for (let i = 0; i < 60 && !(await page.evaluate(() => window.__G.mode === 'play' && !!window.__G.player)); i++) {
+    if (await page.evaluate(() => ['title', 'class'].includes(window.__G.mode))) await page.keyboard.press('Enter');
+    await page.waitForTimeout(1000);
+  }
+};
 let s;
 try {
   await page.goto(url + '?nosave&dev=1');
@@ -50,13 +57,11 @@ try {
   await until(() => window.__G.mode === 'class');
   s = await song();
   check(s.track === 'title' && s.t > 4, 'it plays on while the hero is chosen');
-  for (let i = 0; i < 60 && !(await page.evaluate(() => window.__G.mode === 'play' && !!window.__G.player)); i++) {
-    if (await page.evaluate(() => ['title', 'class'].includes(window.__G.mode))) await page.keyboard.press('Enter');
-    await page.waitForTimeout(1000);
-  }
+  await enterGame();
   s = await song();
   check(s.track === 'forest' && s.song === 'forest', `depth 1 starts with the forest's first song (${s.track}/${s.song})`);
   check(await seamTo('forest2'), 'at the seam the playlist moves on to its second song');
+  check(await seamTo('forest3'), 'then to its third');
   check(await seamTo('forest'), 'and comes round to the first again');
 
   await page.evaluate(() => { window.__dbg.weather(0.5); window.__dbg.town(); });
@@ -77,6 +82,13 @@ try {
   await until(() => window.__G.mode === 'pause');
   await page.evaluate(() => [...document.querySelectorAll('#pause .opt')].find((o) => /quit to title/i.test(o.textContent)).click());
   check(await until(() => window.__G.mode === 'title' && window.__dbg.song().track === 'title'), 'back on the title screen the theme returns');
+  // the forest's last song was its first one: a page opened anew goes on with the second, the next one with the third
+  for (const want of ['forest2', 'forest3']) {
+    await page.goto(url + '?nosave&dev=1');
+    await page.waitForFunction(() => window.__G && window.__dbg, null, { timeout: 60000 });
+    await enterGame();
+    check(await until((n) => { const s = window.__dbg.song(); return s.song === n && s.t > 1; }, want), `after a reload the forest goes on with ${want}`);
+  }
   check(!missing.length, `every music file exists ${missing.join(' ')}`);
   check(!errors.length, `no page errors ${errors.join(' | ')}`);
 } finally { await browser.close(); server.close(); }
