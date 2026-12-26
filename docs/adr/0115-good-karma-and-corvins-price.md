@@ -31,6 +31,6 @@ about 40 dust net, against 800 to 950 before.
 
 ## Consequences
 
-- The karma works once all four bosses are released; until then nobody can fell the fourth.
+- The karma works since all four bosses are released (2026-12-26); before that nobody could fell the fourth.
 - With the new price a legendary from the Small offering costs about 1,040 dust net in heaven.
 - Test: `node tools/regress/boss-legendary.mjs`.

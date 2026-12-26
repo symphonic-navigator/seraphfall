@@ -1,6 +1,6 @@
 # ADR 0090: Legendary gems come from the Unique bosses
 
-- Status: accepted (Chris, 2026-12-22); live for players once `UNIQUE.released` is on
+- Status: accepted (Chris, 2026-12-22); live for players since 2026-12-26, when all four depths were released
 - Amended by ADR 0115: the extra one from the last boss is 20 % or 60 %, not a flat 33 %; only its roll is kept in the save
 - Replaces the loot rule of ADR 0088 (10 % legendary, 33 % top gem) and, with the bosses in the run, the rates of ADR 0065
 
