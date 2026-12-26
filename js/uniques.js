@@ -28,7 +28,7 @@ import { PROPS, ringMesh, discMesh, edgeMesh, gapMesh, lineMesh, echoMesh, stand
 
 // ---------------------------------------------------------------- the switch, loot and shared numbers
 export const UNIQUE = {
-  released: [2, 4],    // depths where every run meets one of its three; Chris decides when one is balanced
+  released: [2, 4, 6, 8], // depths where every run meets one of its three; all out since 2026-12-26 (Chris)
   ready: [],           // tuned, waiting for his word: F7 can play them as if they were released
   // Legendary gems (Chris, 2026-12-22, ADR 0090): one or two of a difficulty's four bosses carry one, drawn hidden when
   // the difficulty starts. The others drop a sure normal gem of the best tier. Whoever fells all four has a chance of
@@ -45,7 +45,7 @@ export const UNIQUE = {
   // so the early bosses need more than the difficulty adds. Fitted like the table below (tools/curve/uniques.mjs --tier)
   tiers: [
     {},
-    { 2: [4.2, 1.52], 4: [1.8, 1.3], 6: [1.28, 1.0], 8: [1, 1] },
+    { 2: [2.6, 1.52], 4: [1.8, 1.3], 6: [1.0, 1.0], 8: [1, 1] }, // Nightmare's 2 and 6 lowered in ADR 0130
     { 2: [5.2, 1.64], 4: [2.05, 1.25], 6: [1.6, 1.0], 8: [1.15, 0.95] },
   ],
 };
