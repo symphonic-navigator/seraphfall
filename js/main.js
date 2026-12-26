@@ -83,6 +83,7 @@ import { startCredits, updateCredits, dropCredits } from './credits.js';
 import { paradeView } from './parade.js';
 import { initOneGame, gameAway } from './onegame.js';
 import { sceneView, dropScene, DEATH } from './archonscenes.js';
+import { initNightmare, updateNightmare, nightmareInfo, stepNightmare, nightmareLabel } from './nightmare.js';
 import { placeWaypoints, buildWaypoints, updateWaypoints, hideWaypoints } from './waypoints.js';
 
 const $ = (id) => document.getElementById(id);
@@ -116,6 +117,7 @@ function init() {
   G.plight = new THREE.PointLight(0xffaa55, 30, 12, 1.5); scene.add(G.plight); // the hero's own warm light
   initLighting(scene); // flickering torches with shadows, line-of-sight darkness (lighting.js)
   initWeather(scene); // the town's day-night cycle and weather (weather.js)
+  initNightmare(scene); // Nightmare's look: fog, drained colours, eyes, statues (nightmare.js, ADR 0134)
   initWisp(scene); // the guiding wisp that shows the way to the current objective (wisp.js)
   initPerf(); // F3: FPS overlay, F4: shadows on/off (perf.js)
   initHpGraph(); // F8 in dev mode: life graph for balancing (hpgraph.js)
@@ -982,6 +984,7 @@ function stepMode(dt, rawDt) {
   }
 }
 function stepVisuals(dt) {
+  updateNightmare(dt);
   if (G.player && G.map) {
     updateVisuals(dt);
     mark('hud'); updateHud();
@@ -1276,6 +1279,7 @@ const DBG_ROWS = [
   { label: () => `Upscaling: ${upscalerLabel()}  (below 100 % only)`, run: () => cycleUpscaler() },
   { label: () => `Town time  ◀ ${timeLabel()} ▶  (3 h steps)`, run: () => setTimeOfDay(skyInfo().tod + 0.125), lr: 'tod' },
   { label: () => `Town weather  ◀ ${currentWeather()} ▶  (Enter: lightning)`, run: () => forceStrike(), lr: 'weather' },
+  { label: () => `Nightmare effects: ${nightmareLabel()}  (Enter: by difficulty, always, off)`, run: () => stepNightmare() },
   { label: () => 'Reveal whole map', run: () => { G.revealed.fill(1); updateMinimap(0, true); } },
   { label: () => `Difficulty  ◀ ${DIFFICULTIES[dbg.diff].name} ▶  (reloads depth)`, run: () => { closeDebug(); setDifficulty(dbg.diff); unlockTier(dbg.diff); diffI = dbg.diff; forgetStarts(); markCheckpoint(true); loadLevel(G.level); }, lr: 'diff', cheat: true },
   { label: () => 'Slay all elites (thorough run, opens the top level)', run: () => { window.__dbg.thorough(); toast('Every named elite counts as slain', 'gold'); }, cheat: true },
@@ -1399,6 +1403,7 @@ window.__dbg = {
   bolt: () => forceStrike(),
   light: () => lightingInfo(), // torches, shadow casters and tiles in sight (lighting.js)
   LIGHT,
+  nightmare: nightmareInfo, // Nightmare's effects right now (nightmare.js)
   sky: (kind = 'wing') => forceShadow(kind), // hell: summon a giant shadow ('chain' | 'wing')
   // a rigged skeleton (rigged.js) next to the player; passive = it stands still for a look
   // any rigged monster next to the player: __dbg.monster('hell', 'warrior'); passive = it stands still

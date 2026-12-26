@@ -14,6 +14,7 @@
 // The full licence text is in js/vendor/FSR1-LICENSE.txt.
 import * as THREE from 'three';
 import { resInfo } from './resscale.js';
+import { GRADE_GLSL, gradeU } from './grade.js';
 
 export const FSR = {
   samples: 4,        // antialiasing of the small picture; FSR 1 needs an antialiased source
@@ -92,6 +93,7 @@ const RCAS = /* glsl */`
 uniform sampler2D tIn;
 uniform vec2 uIn, uOrg;     // size of the picture, corner of the stage on the canvas
 uniform float uSharp;       // exp2(-stops)
+${GRADE_GLSL}
 vec3 tap(ivec2 p) { return texelFetch(tIn, clamp(p, ivec2(0), ivec2(uIn) - 1), 0).rgb; }
 void main() {
   ivec2 p = ivec2(gl_FragCoord.xy - uOrg);
@@ -101,20 +103,21 @@ void main() {
   vec3 toMin = min(mn, e) / max(4. * mx, 1e-4), toMax = (1. - max(mx, e)) / min(4. * mn - 4., -1e-4);
   vec3 lobe3 = max(-toMin, toMax);
   float lobe = max(-.1875, min(max(lobe3.r, max(lobe3.g, lobe3.b)), 0.)) * uSharp;
-  gl_FragColor = vec4((lobe * (b + d + f + h) + e) / (4. * lobe + 1.), 1.);
+  gl_FragColor = vec4(nmGrade((lobe * (b + d + f + h) + e) / (4. * lobe + 1.), (gl_FragCoord.xy - uOrg) / uIn), 1.);
 }`;
 
 const COPY = /* glsl */`
 uniform sampler2D tIn;
 uniform vec2 uOut, uOrg;
-void main() { gl_FragColor = vec4(texture2D(tIn, (gl_FragCoord.xy - uOrg) / uOut).rgb, 1.); }`;
+${GRADE_GLSL}
+void main() { vec2 st = (gl_FragCoord.xy - uOrg) / uOut; gl_FragColor = vec4(nmGrade(texture2D(tIn, st).rgb, st), 1.); }`;
 
 let small = null, big = null, scene, cam, quad, mats;
 
 function build() {
   const v2 = () => ({ value: new THREE.Vector2() });
   const mk = (fragmentShader, uniforms) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader, uniforms: { tIn: { value: null }, ...uniforms }, depthTest: false, depthWrite: false, blending: THREE.NoBlending });
-  mats = { easu: mk(EASU, { uIn: v2(), uOut: v2() }), rcas: mk(RCAS, { uIn: v2(), uOrg: v2(), uSharp: { value: 1 } }), copy: mk(COPY, { uOut: v2(), uOrg: v2() }) };
+  mats = { easu: mk(EASU, { uIn: v2(), uOut: v2() }), rcas: mk(RCAS, { uIn: v2(), uOrg: v2(), uSharp: { value: 1 }, ...gradeU }), copy: mk(COPY, { uOut: v2(), uOrg: v2(), ...gradeU }) };
   // The small picture must look exactly like the canvas did: display-encoded 8-bit colour, blended as such, from the
   // same shader programs. three.js does that for the canvas and for XR targets only, hence the flag; naming the
   // storage RGBA8 keeps it from encoding a second time.
