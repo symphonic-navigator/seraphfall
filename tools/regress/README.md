@@ -67,6 +67,7 @@ node tools/regress/lights-out.mjs [shot_dir]  # forest, cellars and hell always 
 node tools/regress/archon-omens.mjs [shot_dir]  # depth 8 rolls omens, all of them end cleanly and visibly when the Archon's fight begins (ADR 0114)
 node tools/regress/archon-opening.mjs [root] [shot_dir]  # the Archon's staged opening: in full once, then one press; nobody hurt, loot comes along, only the sanctum is left (ADR 0120)
 node tools/regress/archon-finale.mjs [root] [shot_dir]  # marble columns and their fire, the pyro on the drop and on the beat, the credits with their parade to the end of the song (about 3 min)
+node tools/regress/one-game.mjs [root]             # the game open twice: one plays, the other stands still, silent, without saving (about 1 min)
 node tools/regress/boss-music.mjs [root]           # no attack of the Archon's first form silences its song (about 1 min)
 node tools/regress/archon-changes.mjs [root] [shot_dir]  # the change into Seraphfall and the way back: hero held and unhurt, light, camera and HUD restored, one press the second time, quick with ?opening=off (ADR 0123)
 node tools/regress/fsr.mjs [shot_dir] [depth] [seed]  # FSR 1 vs plain smoothing vs the full picture, canvas size, leaks (ADR 0113)
