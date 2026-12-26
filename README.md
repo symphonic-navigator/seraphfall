@@ -324,7 +324,8 @@ to tune how hard it is (`docs/adr/0059`):
    best gear realistically reachable by the end of the depth before: level, rolls, rings, amulet, gems in the
    colours the gear simulator rates best; on Normal the gem tiers of the 80 % gem model, `TRIAL.gems`), on Normal depths 7 and 8 the *Planned hero* (average rolls, no legendary gems,
    ADR 0093), a named set (the Lab's character library), or a snapshot your last dev
-   run took when it entered that depth.
+   run took when it entered that depth. On depths 2, 4, 6 and 8 also the **boss half way down**: drawn with the layout as
+   in a run (the default; the same layout holds the same boss), one of the three, or none.
 2. Set the depth's **four multipliers**: damage and life of normal foes, damage and life of elites + Uber Elites
    (the Archon is left out). They are kept per difficulty and depth, with the **pack size** (foes per hall, on
    the next (re)start), the **bag size** (places for gear, at once) and the depth's **omens**: rolled as in a run,
@@ -415,7 +416,7 @@ the draw.
 Gems the Tithe-Taker holds are marked in the inventory until they are won back. `node tools/curve/uniques.mjs` simulates all twelve, `node tools/regress/uniques.mjs` tests them.
 
 **Boss test** (dev mode, top of the Depth Trials setup, `js/bosstest.js`): fight one Unique with one hero, as often as it
-takes. The hero kept at the end of the depth before is picked if there is one (run log), else the reference set. The boss is
+takes, on the difficulty picked in the setup. The hero kept at the end of the depth before is picked if there is one (run log), else the reference set. The boss is
 alone on its depth, no omens, the hero starts in front of its chamber; the fight ends when one of them falls and goes to
 `trials` with `boss` and `slain` / `died`. Every try has its own fight log, named boss-date-time. The end boss is in it too: The Fallen Archon as in a run, or straight at Seraphfall, from outside the gate with the key. The run in the slot is not touched. `node tools/regress/boss-test.mjs` tests it.
 `node tools/regress/boss-legendary.mjs` tests the draw and the drops.

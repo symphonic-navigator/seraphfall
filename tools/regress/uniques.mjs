@@ -3,6 +3,7 @@
 // repeats, players never meet one, every depth finds room for the lair. Part 2: F7 in a dev run puts one here and takes
 // it away, builds one into a depth, a reload keeps it, its death pays and stays. Parts 7 and 8: leaving the depth heals it. Part 3: the Lab's picker; 4 and 5: all
 // twelve fights end in the Lab (six each), nothing of them stays behind, the Tithe-Taker gives every gem back.
+// Part 10: the Depth Trials hold the boss too, on every difficulty; so does a normal run on Nightmare and Judgement.
 //   node tools/regress/uniques.mjs [shot_dir] [part]   (default all; run the parts side by side to save time.
 // Serves the repo itself; needs playwright.)
 import { createServer } from 'node:http';
@@ -284,7 +285,48 @@ async function release() {
   check([4, 6, 8].every((d) => ship.list.includes(d) ? ship[d]?.[1] === d : !ship[d]) && (!ship[4] || ship.again === ship[4][0]), `as shipped, a boss on every released depth and on no other (${JSON.stringify(ship)})`);
   await page.context().close();
 }
+// the Depth Trials (dev mode): Chris played Nightmare there and met no boss (2026-12-26)
+async function trials() {
+  const page = await open('?wisp=off&dev=1&nosave', () => window.__G?.mode === 'title' && window.__trial);
+  const go = (o) => page.evaluate(async (o) => {
+    window.__trial.start({ path: 'bow', hero: 'archer', set: 'default', ...o }); const G = window.__G, U = await import('./js/uniques.js');
+    const e = G.enemies.find((x) => x.unique && !x.dead); return { id: e?.unique || null, depth: e && U.UNIQUES[e.unique].depth, lair: !!U.lairOf(G.map), others: G.enemies.length > 10, hp: e && Math.round(e.maxHp) };
+  }, o);
+  for (const tier of [0, 1, 2]) {
+    const met = []; for (let depth = 1; depth <= 8; depth++) met.push([depth, await go({ tier, depth, seed: 77 + depth, uq: 'drawn' })]);
+    check(met.every(([d, r]) => (d % 2 ? !r.id && !r.lair : r.id && r.depth === d && r.lair && r.others)), `a trial on difficulty ${tier} meets one boss on depths 2, 4, 6 and 8 (${met.map(([d, r]) => `${d}:${r.id || '-'}`).join(' ')})`);
+  }
+  const a = await go({ tier: 1, depth: 2, seed: 4242, uq: 'drawn' }), again = await page.evaluate(() => { window.__trial.replay(false); return window.__G.enemies.find((x) => x.unique)?.unique; });
+  check(a.id && a.id === again, `the same layout holds the same boss again (${a.id})`);
+  const seen = new Set(); for (let i = 0; i < 12; i++) seen.add((await go({ tier: 1, depth: 2, seed: 1e6 + i * 777, uq: 'drawn' })).id);
+  check(seen.size === 3, `new layouts show all three (${[...seen]})`);
+  const pick = await go({ tier: 1, depth: 6, seed: 5, uq: 'pilgrim' }), none = await go({ tier: 1, depth: 6, seed: 5, uq: 'none' });
+  check(pick.id === 'pilgrim' && !none.id && !none.lair, 'a picked boss comes, "none" leaves it out');
+  await go({ tier: 1, depth: 2, seed: 5, uq: 'moth' });
+  const res = await page.evaluate(async () => {
+    const E = await import('./js/entities.js'), G = window.__G, e = G.enemies.find((x) => x.unique); for (let i = 0; i < 40 && !e.dead; i++) { e.active = true; e.invuln = false; e.hp = Math.min(e.hp, 1); E.damageEnemy(e, 1e6, 'myth'); }
+    return { dead: e.dead, r: window.__trial.end('given up') };
+  });
+  check(res.dead && res.r.unique === 'moth' && res.r.uniqueSlain === true, `the result names the boss and that it fell (${res.r.unique}, ${res.r.uniqueSlain})`);
+  // the boss test on the difficulty of the setup
+  const bt = await page.evaluate(async () => { window.__trial.start({ tier: 1, depth: 2, set: 'default', uq: 'none' }); window.__trial.boss('warden'); const G = window.__G, D = await import('./js/data.js'); return { tier: D.RUN.tier, foes: G.enemies.length, id: G.enemies[0]?.unique, set: G.trial.setLabel }; });
+  check(bt.tier === 1 && bt.foes === 1 && bt.id === 'warden', `the boss test follows the setup's difficulty (${JSON.stringify(bt)})`);
+  await page.context().close();
+}
+// a normal run on the harder tiers, as shipped
+async function harder() {
+  const page = await open('?wisp=off&dev=1&nosave', () => window.__G?.mode === 'title' && window.__dbg);
+  await page.evaluate(() => window.__dbg.run('bow', 'archer')); await inPlay(page, 1);
+  const r = await page.evaluate(async () => {
+    const D = await import('./js/data.js'), G = window.__G, out = [];
+    for (const t of [0, 1, 2]) { D.setTier ? D.setTier(t) : (D.RUN.tier = t, D.RUN.diff = D.DIFFICULTIES[t]); for (const d of [2, 4, 6, 8]) { window.__dbg.goto(d); out.push(G.enemies.find((e) => e.unique && !e.dead)?.unique || null); } }
+    return out;
+  });
+  check(r.every(Boolean) && new Set(r).size === 12, `one run over all three difficulties meets all twelve, none twice (${r})`);
+  await page.context().close();
+}
 try {
+  if (!part || part === 10) { await trials(); await harder(); }
   if (!part || part === 1) await rules();
   if (!part || part === 2) await run();
   if (!part || part === 3) await lab(0);
