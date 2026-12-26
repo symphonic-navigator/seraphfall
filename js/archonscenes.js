@@ -16,6 +16,7 @@ import { play } from './rigged.js';
 import { kindle } from './pyro.js';
 import { fallArchon, mendArchon } from './archon.js';
 import { sfx, setTrack } from './audio.js';
+import { barkScene } from './barks.js';
 import { ARCHON_LAST_WORDS } from './data.js';
 import { CAM_YAW } from './input.js';
 import { glyph } from './ui.js';
@@ -25,6 +26,7 @@ export const CHANGE = {
   flames: [1.7, 3.7, 6.0],        // the three flare up
   lead: [0, 0, 0.8],              // how long before its flame a sound begins (the third draws breath)
   song: 6.9,                      // Seraphfall's song, from its first note
+  hero: 7.7,                      // the hero's line into the dark (barks.js), while the song is still quiet
   back: [7.7, 9.3],               // the camera goes home
   end: 9.4,                       // the fight goes on
   zoom: 1.75, skipAfter: 1.2,
@@ -181,6 +183,7 @@ export function changeTick(b, dt) {
     if (n === 3) { if (!b.trans.tore) tearWings(b, false); becomeCrawler(b, loud); if (loud) sfx('slam'); }
   }
   if (t >= C.song && !S.song) { S.song = true; setTrack('bossdark', true); }
+  if (t >= C.hero && !S.spoke) { S.spoke = true; barkScene('seraphfall', !loud); }
   // the flame, the light and the glare over the picture
   const last = C.flames[Math.max(0, Math.min(2, now - 1))], f = now ? flare(t - last) : 0, big = now === 3;
   drawColumn(S.col, t, now ? f * [0.9, 1.05, 1.5][now - 1] : 0, 0.25 + 0.95 * sm((t - last) / 0.22), [1.75, 2.15, 2.9][Math.max(0, now - 1)], [11, 14, 18][Math.max(0, now - 1)], sm((t - last) / 0.9) * [0.5, 0.62, 0.95][Math.max(0, now - 1)], big ? 1 : 0);

@@ -25,7 +25,7 @@ deep, bone-dry Highlander, the Ranger a cheeky Glaswegian) and approved the line
    that has to wait is dropped, an arrival waits. No line twice in a row; each life line is heard once before any returns.
 7. **Memory** is `G.run.barks` (a clock of play time and what was said when), so it is in the save. A reload, a death
    (`carryRun`) and ascending keep it. Older saves have none and start fresh: such a hero greets the town once more.
-8. The Balancing Lab and Depth Trials stay silent.
+8. The Balancing Lab and Depth Trials stay silent (but see the Archon's lines below).
 
 ## Addendum, 2026-12-24: all six heroes
 
@@ -33,10 +33,24 @@ Chris picked voices for the other four, from seven candidates each: the Mage and
 smug; the Warrior and the Valkyrie are Norwegians speaking English, cynical and deadpan. Each has the same seven lines
 as a Hunter (town, depth 1, mana, four for life). The rules did not change. Blade and Mystic stay dev-only (ADR 0057).
 
+## Addendum, 2026-12-26: two lines for the Archon
+
+Chris wants each hero to answer the Archon, and to say a second line when Seraphfall appears.
+
+- `barkScene(moment)` speaks at once, when a staged scene asks for it: `archon` in the opening as the camera comes home
+  (`OPENING.hero`), `seraphfall` in the change after the third flame, in the dark while its song is still quiet
+  (`CHANGE.hero`). It doesn't wait its turn, and it drops a line that was about to come.
+- Whoever watches the scene hears the line every time. Whoever skips it hears it once per run and difficulty.
+- The boss test speaks too: Depth Trials allow these two lines, since they change nothing in the fight. The Lab stays silent.
+- The music is not lowered for them; they are a little louder than other lines (`BARKS.scene.gain`).
+- The first lines are the ones the voices were cast with. Chris chose the second ones from two proposals each. He wants
+  them balanced: no line repeats the joke of another one.
+
 ## Consequences
 
 - Lines follow the Effects volume and the mute switch. The clips load when that hero first plays.
 - There is one mana line per hero, so that one can come twice in a row, at least 5 minutes apart.
 - Hooks to keep: `barkTown` in `zoneTravel`, `barkDepth` in `loadLevel`, `updateBarks` in `updatePlay` (main.js),
   `noMana` in entities.js, `carryRun` in save.js.
-- Check: `node tools/regress/barks.mjs` (all six heroes; `. mage,witch` as arguments plays only those).
+- Hooks to keep: `barkScene` in opening.js (`updateOpening`, `settle`) and archonscenes.js (`changeTick`).
+- Check: `node tools/regress/archon-lines.mjs` for the Archon's lines, and `node tools/regress/barks.mjs` (all six heroes; `. mage,witch` as arguments plays only those).
