@@ -34,31 +34,31 @@ try {
   const res = await page.evaluate(async () => {
     const G = window.__G, el = await import('./js/elites.js'), data = await import('./js/data.js');
     const { ELITES, onEliteDeath, eliteLegendaryChance } = el;
-    const base = { n: ELITES.legendary, u: ELITES.uber.legendary };
+    const U = await import('./js/uniques.js'), R = ELITES.legendaryWithBosses, base = { n: R.named, u: R.uber }, shipped = U.UNIQUE.released;
     const legs = () => G.pickups.filter((pk) => pk.item && pk.item.gem2);
     const kill = (uber) => { const e = window.__dbg.elite(); if (uber) e.uber = true; const before = legs().length; onEliteDeath(e); e.hp = 0; return legs().length - before; };
     const { KNOBS } = await import('./js/tuning.js');
-    const out = { knobs: ['ELITES.legendary', 'ELITES.uber.legendary'].map((k) => KNOBS[k]?.group), base, chanceNamed: eliteLegendaryChance({}), chanceUber: eliteLegendaryChance({ uber: true }) };
-    localStorage.setItem('seraphfall.uniques', '1'); // the Unique bosses in the run (ADR 0090)
-    out.bossNamed = eliteLegendaryChance({}); out.bossUber = eliteLegendaryChance({ uber: true });
-    localStorage.removeItem('seraphfall.uniques');
-    ELITES.legendary = 1; ELITES.uber.legendary = 0;
+    const out = { knobs: ['ELITES.legendaryWithBosses.named', 'ELITES.legendaryWithBosses.uber'].map((k) => KNOBS[k]?.group), base, chanceNamed: eliteLegendaryChance({}), chanceUber: eliteLegendaryChance({ uber: true }) };
+    U.UNIQUE.released = [2, 4]; // not all four depths out: the old rates (ADR 0065)
+    out.oldNamed = eliteLegendaryChance({}); out.oldUber = eliteLegendaryChance({ uber: true });
+    U.UNIQUE.released = shipped;
+    R.named = 1; R.uber = 0;
     out.namedAlways = kill(false); out.uberNever = kill(true);
-    ELITES.legendary = 0; ELITES.uber.legendary = 1;
+    R.named = 0; R.uber = 1;
     out.namedNever = kill(false); out.uberAlways = kill(true);
     const gm = legs().at(-1).item;
     out.tier = gm.t; out.tierWant = data.legendaryTierFor(G.deepest);
     data.LOOT_CAP.il = 3; out.resetDepth = kill(true); data.LOOT_CAP.il = 0;
     G.lab = true; out.lab = kill(true); G.lab = null;
-    ELITES.legendary = base.n; ELITES.uber.legendary = base.u;
+    R.named = base.n; R.uber = base.u;
     return out;
   });
   check(res.knobs.every((g) => g === 'Elites'), `both chances are Lab knobs (${res.knobs})`);
-  check(res.base.n === 0.02 && res.base.u === 0.09, 'shipped chances: named 2 %, Uber 9 %');
-  check(res.chanceNamed === 0.02 && res.chanceUber === 0.09, 'eliteLegendaryChance picks the right knob');
-  check(res.bossNamed === 0.005 && res.bossUber === 0.02, 'with the Unique bosses in the run: named 0.5 %, Uber 2 %');
-  check(res.namedAlways === 1 && res.uberNever === 0, 'named elite uses ELITES.legendary');
-  check(res.uberAlways === 1 && res.namedNever === 0, 'Uber Elite uses ELITES.uber.legendary');
+  check(res.base.n === 0.005 && res.base.u === 0.02, 'shipped chances, all twelve bosses in the game: named 0.5 %, Uber 2 % (ADR 0090)');
+  check(res.chanceNamed === 0.005 && res.chanceUber === 0.02, 'eliteLegendaryChance picks the right knob');
+  check(res.oldNamed === 0.02 && res.oldUber === 0.09, 'without the full set of bosses: named 2 %, Uber 9 %');
+  check(res.namedAlways === 1 && res.uberNever === 0, 'named elite uses its own chance');
+  check(res.uberAlways === 1 && res.namedNever === 0, 'Uber Elite uses its own chance');
   check(res.tier === res.tierWant && res.tier >= 3, `legendary tier follows legendaryTierFor (${res.tier})`);
   check(res.resetDepth === 0, 'no legendary on a reset depth');
   check(res.lab === 0, 'no legendary roll in Lab fights');

@@ -32,9 +32,9 @@ try {
   await page.goto(url + '?wisp=off');
   await page.waitForFunction(() => window.__G && window.__ach && window.__G.mode === 'title', null, { timeout: 90000 });
   const total = await page.evaluate(() => window.__ach.list().length);
-  check(total === 81, `81 achievements listed (${total})`);
+  check(total === 99, `99 achievements listed (${total})`);
   const titleTxt = await page.evaluate(() => document.getElementById('titleMenu').textContent);
-  check(/Achievements\s*0 of 81 earned/.test(titleTxt), `title menu offers Achievements, 0 of 81 (${titleTxt.replace(/\s+/g, ' ')})`);
+  check(/Achievements\s*0 of 99 earned/.test(titleTxt), `title menu offers Achievements, 0 of 99 (${titleTxt.replace(/\s+/g, ' ')})`);
 
   // a real run: New hero -> class select -> start
   for (let i = 0; i < 40 && !(await page.evaluate(() => window.__G.mode === 'play' && !!window.__G.player)); i++) {
@@ -58,6 +58,20 @@ try {
   check(['refine.4', 'refine.5', 'refine.6'].every((x) => got.includes(x)), 'refine IV, V, VI earned');
   const toastTxt = await page.evaluate(() => document.getElementById('toasts').textContent);
   check(/Achievement:/.test(toastTxt), `a toast announces it (${toastTxt.slice(0, 80)})`);
+
+  // the old ones: each slain boss counts, all four of a difficulty count once more, the Hardcore twin only in Hardcore
+  const old = (dead, hc) => page.evaluate(async ([d, h]) => {
+    const G = window.__G; G.run.uniques = { seen: {}, dead: d }; const was = G.run.hardcore; G.run.hardcore = h;
+    await new Promise((r) => setTimeout(r, 1500)); G.run.hardcore = was;
+    return window.__ach.got().filter((x) => /^(boss|four|hc\.four)/.test(x)).sort().join();
+  }, [dead, hc]);
+  let o = await old({ '0:2': 'moth', '0:4': 'bell', '1:6': 'pilgrim', '1:8': 'nurse' }, false);
+  check(o === 'boss.bell,boss.moth,boss.nurse,boss.pilgrim', `four old ones over two difficulties are four bosses, not a full set (${o})`);
+  o = await old({ '0:2': 'moth', '0:4': 'bell', '0:6': 'warden', '0:8': 'herald' }, false);
+  check(/four\.normal/.test(o) && !/hc\.four/.test(o), `all four of Normal earn the set, without the Hardcore twin (${o})`);
+  o = await old({ '0:2': 'moth', '0:4': 'bell', '0:6': 'warden', '0:8': 'herald' }, true);
+  check(/hc\.four\.normal/.test(o), 'a Hardcore run earns the twin');
+  got = await page.evaluate(() => window.__ach.got());
 
   // a cheat ends the earning
   let n0 = got.length;
@@ -91,11 +105,11 @@ try {
   await page.goto(url + '?wisp=off');
   await page.waitForFunction(() => window.__G && window.__ach && window.__G.mode === 'title', null, { timeout: 90000 });
   const t2 = await page.evaluate(() => document.getElementById('titleMenu').textContent);
-  check(t2.includes(`${n0} of 81`), `title shows ${n0} of 81 after a reload`);
+  check(t2.includes(`${n0} of 99`), `title shows ${n0} of 99 after a reload`);
   await page.evaluate(() => { const o = [...document.querySelectorAll('#titleMenu .opt')].find((x) => x.textContent.startsWith('Achievements')); o.click(); });
   await page.waitForTimeout(300);
   const scr = await page.evaluate(() => ({ mode: window.__G.mode, tiles: document.querySelectorAll('#achList .ach').length, got: document.querySelectorAll('#achList .ach.got').length, next: document.getElementById('achNext').textContent }));
-  check(scr.mode === 'ach' && scr.tiles === 81 && scr.got === n0, `achievement screen: ${scr.tiles} tiles, ${scr.got} earned; ${scr.next}`);
+  check(scr.mode === 'ach' && scr.tiles === 99 && scr.got === n0, `achievement screen: ${scr.tiles} tiles, ${scr.got} earned; ${scr.next}`);
   if (shots) await page.screenshot({ path: `${shots}/achievements.png` });
   await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowDown');
   await page.waitForTimeout(200);

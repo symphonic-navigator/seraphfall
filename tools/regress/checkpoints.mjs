@@ -45,7 +45,7 @@ try {
   await page.goto(url + '?wisp=off');
   await page.waitForFunction(() => window.__G && window.__save && window.__G.mode === 'title', null, { timeout: 90000 });
   const total = await page.evaluate(() => window.__ach.list().length);
-  check(total === 81, `81 achievements incl. 34 Hardcore ones (${total})`);
+  check(total === 99, `99 achievements incl. 37 Hardcore ones (${total})`);
 
   // a normal run: depth 1 is a checkpoint, so is depth 2 after the stairs
   await startRun(page);
