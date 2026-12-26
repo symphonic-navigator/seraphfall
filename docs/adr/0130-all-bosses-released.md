@@ -29,3 +29,15 @@ those of depths 6 and 8 on 2026-12-25. The achievements had waited for all four 
   four of a difficulty may therefore be out of reach in such a run.
 - Bosses placed with `F7`, the boss test and the Balancing Lab earn nothing.
 - Test: `node tools/regress/achievements.mjs`, `uniques.mjs`, `boss-legendary.mjs`, `elite-legendary.mjs`.
+
+## Addition: bosses in the Depth Trials (2026-12-26)
+
+Chris played Nightmare depths 2 and 3 as Depth Trials and missed the bosses. Normal runs had them on every difficulty, but
+`uniqueToBuild` left every trial out. Now a trial holds the boss of its depth too: a trial should be the depth as it is played.
+
+- The boss follows from the layout's seed, so replaying a layout stays the same fight. The setup can also pick one or none.
+- `trials` results carry `unique` and `uniqueSlain`. Times and damage taken of depths 2, 4, 6 and 8 from before this change
+  are without a boss, so they do not compare directly.
+- The scaling test (ADR 0116) stays without bosses.
+- The boss test runs on the difficulty picked in the setup, no longer on Normal only. Without a kept hero or the
+  reference set (Normal only) it picks the *Planned hero*.

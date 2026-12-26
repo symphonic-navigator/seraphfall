@@ -36,6 +36,7 @@ import { In } from './input.js';
 import { show, toast } from './ui.js';
 import { sfx } from './audio.js';
 import { MODIFIERS, omenFits, syncOmenFoes } from './modifiers.js';
+import { UNIQUES, UNIQUE_DEPTHS, uniquesFor, uniqueLabel } from './uniques.js';
 import { recOn, setRec, flushFightRec } from './fightrec.js';
 import { BOSS_REF, isArchonTest, isBossTest, testDepth, testLabel, bossSets, bossPick, bossTestHtml, bossNextHtml, placeBossTest, bossTestWon } from './bosstest.js';
 
@@ -149,7 +150,7 @@ function startScale(tier, depth, fresh = false) {
   scalePrepare(tier, depth, fresh);
   const s = load().setup;
   Object.assign(s, { path: 'bow', hero: HEROES[s.hero]?.path === 'bow' ? s.hero : 'archer', tier, depth, set: SCALE_SET }); persist();
-  return begin(s);
+  return begin({ ...s, uq: 'none' }); // the same foes on every scaling test: no boss
 }
 function scaleHtml() {
   const rows = SCALE.trials.map(({ tier, depth }) => {
@@ -406,8 +407,9 @@ function begin(s) {
   const seed = s.seed ?? load().seeds[k] ?? ((Math.random() * 4294967296) >>> 0);
   load().seeds[k] = seed;
   const setLabel = s.setLabel || ch.from || (s.set?.startsWith('lib:') ? s.set.slice(4) : 'Default');
-  T = { path, hero, tier, depth, seed, setId: s.set || 'default', setLabel, ch, t0: null, taken: 0, low: 1, heals: 0, kills0: 0, elites0: 0, healCd: 0, ended: null, boss, bossName: boss ? testLabel(boss) : null, wonAt: null };
-  data.current = { path, hero, tier, depth, seed, set: T.setId, setLabel, ch, ...(boss ? { boss } : {}) };
+  const uq = boss ? 'none' : s.uq || 'drawn'; // the depth's Unique boss (uniques.js trialUnique)
+  T = { path, hero, tier, depth, seed, uq, setId: s.set || 'default', setLabel, ch, t0: null, taken: 0, low: 1, heals: 0, kills0: 0, elites0: 0, healCd: 0, ended: null, boss, bossName: boss ? testLabel(boss) : null, wonAt: null };
+  data.current = { path, hero, tier, depth, seed, uq, set: T.setId, setLabel, ch, ...(boss ? { boss } : {}) };
   persist();
   try { sessionStorage.setItem(TRIAL.live, '1'); } catch (e) { /* no session storage */ }
   closeUi();
@@ -426,7 +428,7 @@ export function trialDepthStart(L, opts = {}) {
     if (T.depth !== L) {
       const from = T.depth; T.depth = L; T.ch = characterFromHero(p); T.ch.from = T.setLabel = `Carried on from depth ${from}`; T.setId = 'carried';
       load().seeds[key(T.tier, L)] = G.levelSeed;
-      data.current = { path: T.path, hero: T.hero, tier: T.tier, depth: L, seed: G.levelSeed, set: 'carried', setLabel: T.setLabel, ch: T.ch };
+      data.current = { path: T.path, hero: T.hero, tier: T.tier, depth: L, seed: G.levelSeed, uq: T.uq, set: 'carried', setLabel: T.setLabel, ch: T.ch };
       persist();
     }
     T.seed = G.levelSeed;
@@ -440,7 +442,7 @@ export function trialDepthStart(L, opts = {}) {
   // a dev run: keep the hero as it enters this depth, to replay it as a trial
   const ch = characterFromHero(p);
   ch.from = `Dev run snapshot: start of depth ${L}`;
-  load().snaps[`${p.path}:${RUN.tier}:${L}`] = { at: new Date().toISOString(), seed: G.levelSeed, ch };
+  load().snaps[`${p.path}:${RUN.tier}:${L}`] = { at: new Date().toISOString(), seed: G.levelSeed, uq: G.levelBuild?.uq || 'none', ch };
   persist();
 }
 // per frame while playing (main.js updatePlay)
@@ -480,7 +482,7 @@ function finish(outcome) {
     id: `trial-${Date.now().toString(36)}`, at: new Date().toISOString(), outcome,
     tier: DIFFICULTIES[T.tier].name, tierI: T.tier, depth: T.depth, path: T.path, hero: T.hero, set: T.setLabel, setId: T.setId, seed: T.seed,
     level: p?.lvl ?? null, mults: multsFor(T.tier, T.depth), omens: [...(G.modsEnded || G.mods || [])],
-    ...(T.boss ? { boss: T.boss } : {}), ...(T.path === 'bow' ? { scarceMana: true } : {}), // the mana rules of ADR 0121; older results lack it
+    ...(T.boss ? { boss: T.boss } : {}), ...(!T.boss && G.levelBuild?.uq ? { unique: G.levelBuild.uq, uniqueSlain: G.run?.uniques?.dead?.[key(T.tier, T.depth)] === G.levelBuild.uq } : {}), ...(T.path === 'bow' ? { scarceMana: true } : {}), // the mana rules of ADR 0121; older results lack it
     time: r2((T.wonAt ?? G.time) - T.t0), taken: Math.round(T.taken + (TM.taken || 0)), low: r2(T.low), heals: T.heals,
     kills: (G.run?.kills || 0) - T.kills0, elites: (G.run?.elites || 0) - T.elites0,
     maxHp: p?.stats?.maxHp ?? null, verdict: null, note: '',
@@ -506,18 +508,19 @@ function stop() {
 // the same depth again: same hero and gear, same layout (or a new one)
 function replay(newLayout = false) {
   if (!T) return null;
-  const s = { path: T.path, hero: T.hero, tier: T.tier, depth: T.depth, set: T.setId, setLabel: T.setLabel, ch: T.ch, ...(T.boss ? { boss: T.boss } : {}) };
+  const s = { path: T.path, hero: T.hero, tier: T.tier, depth: T.depth, uq: T.uq, set: T.setId, setLabel: T.setLabel, ch: T.ch, ...(T.boss ? { boss: T.boss } : {}) };
   if (newLayout) { delete load().seeds[T.boss ? `boss:${T.boss}` : key(T.tier, T.depth)]; } else s.seed = T.seed;
   return begin(s);
 }
 // a boss test with the hero picked for its depth, or with the hero of the trial that just ended
-const bossChoices = (depth) => setChoices('bow', 0, depth);
+// (on the difficulty of the setup)
+const bossChoices = (depth) => setChoices('bow', load().setup.tier | 0, depth);
 function startBoss(id, same = false) {
   if (!isBossTest(id)) return null;
   const depth = testDepth(id);
   if (same && T) return begin({ path: T.path, hero: T.hero, tier: T.tier, depth, set: T.setId, setLabel: T.setLabel, ch: T.ch, boss: id });
-  const pick = bossPick(bossSets(bossChoices(depth)), load().setup.bossSet?.[depth]), ch = resolveSet(pick.id, 'bow', 0, depth);
-  return begin({ path: 'bow', hero: ch.hero || load().setup.hero, tier: 0, depth, set: pick.id, setLabel: pick.label, ch, boss: id });
+  const pick = bossPick(bossSets(bossChoices(depth)), load().setup.bossSet?.[depth]), tier = load().setup.tier | 0, ch = resolveSet(pick.id, 'bow', tier, depth);
+  return begin({ path: 'bow', hero: ch.hero || load().setup.hero, tier, depth, set: pick.id, setLabel: pick.label, ch, boss: id });
 }
 // a reload during a trial: the trial to start again (main.js: trialPending, then trialResume once the rigs are in)
 export function trialPending() {
@@ -690,6 +693,13 @@ function readGemPick() {
   return g;
 }
 
+// the Unique boss half way down (ADR 0088): drawn by the layout as in a run, a certain one, or none
+function uniqueRow(s) {
+  if (!UNIQUE_DEPTHS.includes(s.depth)) return '';
+  const cur = s.uq === 'none' || UNIQUES[s.uq]?.depth === s.depth ? s.uq : 'drawn';
+  return `<h4>Boss half way down</h4><select id="trialUq">${[['drawn', 'One of the three, drawn with the layout'], ...uniquesFor(s.depth).map((id) => [id, uniqueLabel(id)]), ['none', 'No boss']]
+    .map(([v, l]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+}
 function gearPanel(live) {
   const cur = ui.runSet ?? T.setId;
   const sets = setChoices(T.path, T.tier, T.depth);
@@ -712,13 +722,14 @@ function render() {
     const ch = resolveSet(s.set, s.path, s.tier, s.depth);
     const seedKept = load().seeds[key(s.tier, s.depth)] !== undefined;
     el.innerHTML = `<h3>Depth Trials <small class="muted">dev mode · play one depth for real, tune it, play it again</small></h3>
-      ${bossTestHtml(bossChoices, s.bossSet, load().results)}
+      ${bossTestHtml(bossChoices, s.bossSet, load().results, s.tier, DIFFICULTIES[s.tier])}
       ${scaleHtml()}
       <div class="tcols"><div class="tcol">
         <h4>Hero</h4><div class="tbar">${Object.keys(PATHS).map((p) => `<button data-act="path" data-v="${p}" class="${p === s.path ? 'on' : ''}">${PATHS[p].name}${p === 'bow' ? ' ★' : ''}</button>`).join('')}</div>
         <div class="tbar">${heroes.map((h) => `<button data-act="hero" data-v="${h}" class="${h === s.hero ? 'on' : ''}">${HEROES[h].name.replace('The ', '')}</button>`).join('')}</div>
         <h4>Difficulty</h4><div class="tbar">${DIFFICULTIES.map((d, i) => `<button data-act="tier" data-v="${i}" class="${i === s.tier ? 'on' : ''}" style="color:${d.css}">${d.name}</button>`).join('')}</div>
         <h4>Depth</h4><div class="tbar">${Array.from({ length: MAX_LEVEL }, (_, i) => `<button data-act="depth" data-d="${i + 1}" class="${i + 1 === s.depth ? 'on' : ''}">${i + 1}</button>`).join('')}</div>
+        ${uniqueRow(s)}
         <h4>Gear set</h4><select id="trialSet">${sets.map((x) => `<option value="${esc(x.id)}"${x.id === s.set ? ' selected' : ''}>${esc(x.label)}</option>`).join('')}</select>
         ${sheetHtml(ch)}
         <div class="tbar"><input id="trialSetName" placeholder="name for this set" value="${esc(ui.saveName)}"><button data-act="saveset">Save as named set</button></div>
@@ -822,10 +833,10 @@ function act(a, el) {
     case 'replaynew': replay(true); sfx('confirm'); return;
     case 'giveup': finish('given up'); return;
     case 'next': if (T) { T.ended = null; closeUi(); G.mode = 'play'; TM.m = multsFor(T.tier, T.depth + 1); host.descend(); } return;
-    case 'nextdefault': if (T) { const n = { path: T.path, hero: T.hero, tier: T.tier, depth: T.depth + 1, set: 'default' }; Object.assign(s, { ...n }); persist(); begin(n); } return;
+    case 'nextdefault': if (T) { const n = { path: T.path, hero: T.hero, tier: T.tier, depth: T.depth + 1, uq: T.uq, set: 'default' }; Object.assign(s, { ...n }); persist(); begin(n); } return;
     case 'fromsnap': {
       const p = G.player, snap = p && load().snaps[`${p.path}:${RUN.tier}:${G.level}`]; if (!snap) return;
-      const t = { path: p.path, hero: p.hero, tier: RUN.tier, depth: G.level, set: 'snap', setLabel: snap.ch.from, ch: snap.ch, seed: snap.seed };
+      const t = { path: p.path, hero: p.hero, tier: RUN.tier, depth: G.level, set: 'snap', setLabel: snap.ch.from, ch: snap.ch, seed: snap.seed, uq: snap.uq };
       host.leaveRun(); begin(t); return;
     }
     case 'applyset': {
@@ -927,6 +938,7 @@ function injectDom() {
     const t = ev.target;
     if (t.classList.contains('tbossSet')) { (load().setup.bossSet ||= {})[t.dataset.d] = t.value; persist(); render(); }
     else if (t.id === 'trialSet') { load().setup.set = t.value; persist(); render(); }
+    else if (t.id === 'trialUq') { load().setup.uq = t.value; persist(); }
     else if (t.id === 'trialRunSet') { ui.runSet = t.value === T?.setId ? null : t.value; render(); }
     else if (t.classList.contains('tmul')) {
       const tt = ui.view === 'setup' ? load().setup : T; if (!tt) return;
