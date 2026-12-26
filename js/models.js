@@ -203,7 +203,8 @@ export function makeKeyMesh() {
 const crownBandMat = toon(0xffd24a, { emissive: 0xa07000, emissiveIntensity: 0.5, side: THREE.DoubleSide });
 // A small golden crown marking the guardians of a depth's exit room.
 export function makeCrown() {
-  const g = new THREE.Group();
+  const g = new THREE.Group(), m = getModel('prop_crown', 0.42);
+  if (m) { m.rotation.y = -Math.PI / 2; g.add(m); return g; } // the ruby looks ahead
   const gold = toonC(0xffd24a, 0xa07000, 0.5);
   g.add(part(new THREE.CylinderGeometry(1, 1, 1, 12, 1, true), crownBandMat, 0.17, 0.09, 0.17, 0, 0.045, 0, false));
   for (let i = 0; i < 5; i++) {

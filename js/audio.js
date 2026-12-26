@@ -13,17 +13,20 @@ export function setVol(k, v) {
   return VOL[k];
 }
 // one switch that silences music and effects alike, remembered in this browser
-export const AudioState = { unlocked: false, muted: false };
+export const AudioState = { unlocked: false, muted: false, away: false }; // away: another window plays (onegame.js, ADR 0129)
 try { AudioState.muted = localStorage.getItem('seraphfall.muted') === '1'; } catch (e) { /* storage unavailable */ }
-const masterGain = () => (AudioState.muted ? 0 : 0.7);
+const masterGain = () => (AudioState.muted || AudioState.away ? 0 : 0.7);
 
-// every music track, in the order the debug menu's music player lists them
+// every music track, in the order the debug menu's music player lists them. `files` makes a track a playlist: at each
+// seam it moves on to the next song (ADR 0125); without it the track loops music/<id>.mp3
 export const MUSIC_TRACKS = [
-  { id: 'town', name: 'Town', use: 'the hub town' },
-  { id: 'forest', name: 'Forest', use: 'depths 1-2' },
-  { id: 'cellar', name: 'Cellar', use: 'depths 3-4' },
-  { id: 'hell', name: 'Hell', use: 'depths 5-6' },
-  { id: 'heaven', name: 'Heaven', use: 'depths 7-8, victory' },
+  { id: 'title', name: 'Title', use: 'the title screen and its menus' },
+  { id: 'town', name: 'Town', use: 'the hub town by day' },
+  { id: 'townnight', name: 'Town (night)', use: 'the hub town by night' },
+  { id: 'forest', files: ['forest', 'forest2'], name: 'Forest', use: 'depths 1-2' },
+  { id: 'cellar', files: ['cellar', 'cellar2'], name: 'Cellar', use: 'depths 3-4' },
+  { id: 'hell', files: ['hell', 'hell2'], name: 'Hell', use: 'depths 5-6' },
+  { id: 'heaven', files: ['heaven', 'heaven2'], name: 'Heaven', use: 'depths 7-8, victory' },
   { id: 'boss', name: 'Boss', use: 'the Fallen Archon' },
   { id: 'bossdark', name: 'Boss (dark)', use: "the Archon's true form" },
 ];
@@ -37,6 +40,15 @@ export const LOOP = {
 };
 const eqPow = (k) => Math.sin(Math.max(0, Math.min(1, k)) * Math.PI / 2);
 const voice = (t) => t.els[t.cur];
+const songUrl = (file) => `music/${file}.mp3`;
+// a playlist's resting voice holds the next song, so the seam crossfades into it
+function cueNext(t) {
+  if (t.files.length < 2) return;
+  const el = t.els[1 - t.cur], i = (t.song + 1) % t.files.length;
+  if (el._song !== i) { el._song = i; el.src = songUrl(t.files[i]); }
+}
+// which file of a track is playing (playlists move through theirs)
+export const currentSong = () => { const t = tracks[current]; return t ? t.files[t.xf !== null ? (t.song + 1) % t.files.length : t.song] : null; };
 // playback position of a track in seconds ({ t, dur }), for the music player
 export function trackPos(name) {
   const t = tracks[name]; if (!t) return { t: 0, dur: 0 };
@@ -53,15 +65,17 @@ export function nearSeam(sec = 6) {
 }
 
 function startLoop(t, at = t.part?.from ?? 0, fade = t.part?.fade ?? LOOP.xfade) {
+  cueNext(t);
   const next = t.els[1 - t.cur];
   next.currentTime = at; next.play().catch(() => {});
   t.xf = 0; t.xfAt = at; t.xfLen = fade;
 }
 // A fight can own a section of its song (Seraphfall, seraphfall.js): the track loops between `from` and `to` with a seam of
-// `fade` seconds; `at` jumps there now, crossfading over `cut` seconds. Changing the track ends it.
-export function songPart(name, { from, to, fade = LOOP.xfade, at = null, cut = 0.2 }) {
+// `fade` seconds; `at` jumps there now, crossfading over `cut` seconds; `once` plays to the end of the file and stops (the
+// credits). Changing the track ends it.
+export function songPart(name, { from, to, fade = LOOP.xfade, at = null, cut = 0.2, once = false }) {
   const t = tracks[name]; if (!t) return;
-  t.part = { from, to, fade };
+  t.part = { from, to, fade, once };
   if (at === null || current !== name || voice(t).paused) return;
   endLoop(t); startLoop(t, at, cut);
 }
@@ -77,18 +91,18 @@ function endLoop(t, abort = false) {
   const from = t.els[t.cur], to = t.els[1 - t.cur];
   const stop = abort ? to : from;
   stop.pause(); stop.currentTime = 0;
-  if (!abort) t.cur = 1 - t.cur;
+  if (!abort) { t.cur = 1 - t.cur; t.song = (t.song + 1) % t.files.length; cueNext(t); }
   t.xf = null;
 }
 
 export function initAudio() {
-  for (const { id: name } of MUSIC_TRACKS) {
-    const mk = () => { const a = new Audio(`music/${name}.mp3`); a.loop = false; a.preload = 'auto'; a.volume = 0; return a; };
-    const t = { els: [mk(), mk()], cur: 0, xf: null, vol: 0, target: 0 };
+  for (const { id: name, files = [name] } of MUSIC_TRACKS) {
+    const mk = () => { const a = new Audio(songUrl(files[0])); a._song = 0; a.loop = false; a.preload = 'auto'; a.volume = 0; return a; };
+    const t = { els: [mk(), mk()], files, song: 0, cur: 0, xf: null, vol: 0, target: 0 };
     t.els[1].preload = 'none';
     // safety net: frames stop in a background tab, so a voice can run out before the crossfade starts
     t.els.forEach((a, i) => a.addEventListener('ended', () => {
-      if (i !== t.cur || t.target === 0) return;
+      if (i !== t.cur || t.target === 0 || t.part?.once) return;
       if (t.xf === null) startLoop(t);
       endLoop(t);
       if (document.hidden) voice(t).volume = t.els[1 - t.cur].volume;
@@ -118,7 +132,7 @@ export function setTrack(name, fromStart = false) {
   current = name;
   for (const [k, t] of Object.entries(tracks)) {
     t.target = k === name ? 1 : 0; t.part = null;
-    if (k === name) { voice(t).play().catch(() => {}); t.els[1 - t.cur].preload = 'auto'; }
+    if (k === name) { voice(t).play().catch(() => {}); t.els[1 - t.cur].preload = 'auto'; cueNext(t); }
   }
 }
 
@@ -128,9 +142,14 @@ export function setMuted(on) {
   if (master) master.gain.value = masterGain();
   return AudioState.muted;
 }
+export function setAway(on) {
+  AudioState.away = on; if (master) master.gain.value = masterGain();
+  if (on) for (const t of Object.values(tracks)) for (const el of t.els) { el.volume = 0; el.pause(); }
+}
 export function toggleMute() { return setMuted(!AudioState.muted); }
 
-// silence the music for a moment (the Archon's tell before its worst attacks)
+// silence the music for a moment. Only for something that happens once in a fight: before every Hymn and Approach it cut the
+// song to pieces (Chris, ADR 0128)
 let duckT = 0, duckK = 1;
 export function duckMusic(sec) { duckT = Math.max(duckT, sec); }
 let lastAudioT = 0;
@@ -232,7 +251,13 @@ const SAMPLE_KEYS = ['swing', 'swing3', 'hit', 'hitMyth', 'bow', 'arrowHit', 'sp
   // the post mortem on the death screen: one toll per point (ADR 0092)
   'postMortem',
   // mimics (mimic.js): waking up, the bite, the tongue, the lid lifting a crack
-  'mimicWake', 'mimicBite', 'mimicTongue', 'mimicPeek'];
+  'mimicWake', 'mimicBite', 'mimicTongue', 'mimicPeek',
+  // the Archon's opening (opening.js, ADR 0120): heartbeats + whisper in one piece, heaven falling apart
+  'archonDark', 'archonCollapse',
+  // the flames that make him Seraphfall, and the mask that mends in his death (archonscenes.js, ADR 0123)
+  'archonFlame1', 'archonFlame2', 'archonFlame3', 'archonMend',
+  // the pyro of Seraphfall's song (pyro.js, ADR 0124)
+  'pyroBig', 'pyroJet'];
 // per-key gain so frequent sounds don't dominate
 const SAMPLE_GAIN = {
   hit: 0.55, hitMyth: 0.5, pickup: 0.45, arrowHit: 0.5, swing: 0.7, swing3: 0.85, bow: 0.65, enemyShoot: 0.45,
@@ -242,6 +267,7 @@ const SAMPLE_GAIN = {
   trapSet: 0.6, nomana: 0.7, wisp: 0.6, confirm: 0.6, clear: 0.8, victory: 0.9, die: 1.0,
   petHowl: 0.45, petYip: 0.45, petPurr: 0.55, petChirp: 0.5, petHoot: 0.45,
   mimicWake: 0.95, mimicBite: 0.85, mimicTongue: 0.75, mimicPeek: 1.6,
+  archonDark: 1, archonCollapse: 0.8, archonFlame1: 0.85, archonFlame2: 0.95, archonFlame3: 1.1, archonMend: 1.2, pyroBig: 1.1, pyroJet: 0.4,
   bossShot: 0.35, thanks: 1.4, lastWords: 1.4, lastWordsJudgement: 1.4, scream: 0.9, crawl: 0.8, dodge: 0.6, enemyDie: 0.6, loot: 0.6, hurt: 0.8, slam: 0.9, burst: 0.8, spell: 0.7,
 };
 const buffers = {};
@@ -255,15 +281,24 @@ function loadSamples() {
       .catch(() => { /* keep synth fallback for this key */ });
   }
 }
-const VOICE_LINES = new Set(['thanks', 'lastWords', 'lastWordsJudgement']); // spoken lines keep their pitch
-function playSample(name) {
+const VOICE_LINES = new Set(['thanks', 'lastWords', 'lastWordsJudgement', 'archonDark', 'archonCollapse', 'archonFlame1', 'archonFlame2', 'archonFlame3', 'archonMend', 'pyroBig']); // spoken lines and scenes keep their pitch
+function playSample(name, k = 1) {
   const b = buffers[name]; if (!b) return false;
   const src = ctx.createBufferSource(); src.buffer = b;
   src.playbackRate.value = VOICE_LINES.has(name) ? 1 : 0.93 + Math.random() * 0.14;
-  const g = ctx.createGain(); g.gain.value = SAMPLE_GAIN[name] ?? 0.75;
+  const g = ctx.createGain(); g.gain.value = (SAMPLE_GAIN[name] ?? 0.75) * k;
   src.connect(g); g.connect(sfxBus); src.start();
   if (VOICE_LINES.has(name)) voiceEnd = Math.max(voiceEnd, ctx.currentTime + b.duration);
   return true;
+}
+// a long piece of a staged scene: returns a function that ends it early with a quick fade (nothing to end while it can't sound)
+export function playScene(name) {
+  const b = buffers[name]; if (!b || ctx?.state !== 'running') return null;
+  const src = ctx.createBufferSource(), g = ctx.createGain();
+  src.buffer = b; g.gain.value = SAMPLE_GAIN[name] ?? 0.75;
+  src.connect(g); g.connect(sfxBus); src.start();
+  voiceEnd = Math.max(voiceEnd, ctx.currentTime + b.duration);
+  return () => { const t = ctx.currentTime; g.gain.setTargetAtTime(0, t, 0.05); src.stop(t + 0.3); voiceEnd = t + 0.3; };
 }
 // ---- the heroes' barks (barks.js, ADR 0108): sfx/barks/<hero>_<key>.mp3, fetched once that hero plays
 const BARK_GAIN = 0.7;
@@ -332,12 +367,12 @@ export function stopTalk() {
 }
 
 const last = {};
-export function sfx(name) {
+export function sfx(name, k = 1) { // k: quieter or louder than usual (samples only)
   if (!ctx || ctx.state !== 'running') return;
   const now = performance.now();
   if (last[name] && now - last[name] < 35) return; // de-spam
   last[name] = now;
-  if (playSample(name)) return;
+  if (playSample(name, k)) return;
   switch (name) {
     // upgrade gain floater bursting (gains.js): a bright little pop with a glassy tail
     case 'gainPop': tone('sine', 1500, 2900, 0.07, 0.09); tone('triangle', 2400, 3600, 0.12, 0.04, 0.02); hiss(7000, 2.5, 0.06, 0.08); break;

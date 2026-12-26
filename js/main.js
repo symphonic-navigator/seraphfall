@@ -7,7 +7,7 @@ import { initRunLog, beginLeg, endLeg, dropLeg, tickRunLog, rlDust } from './run
 import { openCompendium, handleCompendiumInput, initCompendium } from './compendium.js';
 import { animateBleed } from './bleed.js';
 import { initBackdrop, resizeBackdrop, updateBackdrop, renderFrame, forceShadow } from './backdrop.js';
-import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN, LEVEL_CHOICES, LEVELUP, makeWeapon, makeArmor, makeJewel, makeGem, makeLegendaryGem, gemTopTier, bagAdd, DIFFICULTIES, RUN, unlockedTier, unlockTier, lootLevel, HERO_ORDER, heroName, LOOT_CAP } from './data.js';
+import { biomeFor, MAX_LEVEL, PATHS, rollLoot, TOWN, LEVEL_CHOICES, LEVELUP, makeWeapon, makeArmor, makeJewel, makeGem, makeLegendaryGem, gemTopTier, bagAdd, DIFFICULTIES, RUN, unlockedTier, unlockTier, lootLevel, HERO_ORDER, heroName, LOOT_CAP, archonWinAt } from './data.js';
 import { STAIRS, shutStairsUp } from './stairs.js';
 import { generate, buildLevel, computeFlow, roomAt, W, H, makeCrate, makeBarrel } from './dungeon.js';
 import { forgetSurface, tickTextures } from './textures.js';
@@ -28,7 +28,7 @@ import { initLighting, updateLighting, lightingInfo, LIGHT, sightAt } from './li
 import { portalColors, setPortalSight, makeBiomePortal } from './portal.js';
 setPortalSight(sightAt);
 const _fp = new THREE.Vector3();
-import { initWeather, updateWeather, skyInfo, setTimeOfDay, setWeather, forceStrike, weatherKinds, timeLabel, currentWeather } from './weather.js';
+import { initWeather, updateWeather, skyInfo, setTimeOfDay, setWeather, forceStrike, weatherKinds, timeLabel, currentWeather, townTrack } from './weather.js';
 import { initWisp, updateWisp, callWisp, wispInfo } from './wisp.js';
 import { initBlackbox, noteGraphics, guarded, mark, endFrame } from './blackbox.js';
 import { retire, sweepGpu, textureMB, gpuFreed } from './gpufree.js';
@@ -38,7 +38,7 @@ import { initParticles, updateParticles, clearParticles, updateTelegraphs, clear
 import {
   createPlayer, updatePlayer, spawnEnemiesForLevel, updateEnemies, updateProjs, updatePickups, updateChests,
   updateDoors, spawnChest, spawnBoss, updateBoss, damageEnemy, spawnPickup, spawnPatrols, updateHunters,
-  gainXp, applyLevelChoice, spawnEnemy,
+  gainXp, applyLevelChoice, spawnEnemy, bossHooks,
 } from './entities.js';
 import { walkable } from './dungeon.js';
 import { poll, In, CAM_YAW, CONTROLS, CONTROL_NAMES, cycleControlPreset } from './input.js';
@@ -64,7 +64,7 @@ import { updateUniques, clearUniques, restUniques, uniqueToBuild, placeBuiltUniq
 import { initUniqueTools, uniqueDebug } from './uniquetools.js';
 import { initHpGraph, hpGraphOn, setHpGraph } from './hpgraph.js';
 import { initFightRec, tickFightRec, recOn, setRec, download as downloadFights } from './fightrec.js';
-import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioState, VOL, setVol, MUSIC_TRACKS, currentTrack, trackPos, nearSeam } from './audio.js';
+import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioState, setAway, VOL, setVol, MUSIC_TRACKS, currentTrack, trackPos, nearSeam, currentSong } from './audio.js';
 import { updateBarks, barkTown, barkDepth } from './barks.js';
 import { updateMassacre, endMassacre, resetMassacre } from './massacre.js';
 import {
@@ -76,6 +76,13 @@ import { upgradeCount, gemUpgradeCount } from './inventory.js';
 import { updateBigmap, toggleBigmap, BIGMAP, MAP_PREFS, setMapOpacity } from './bigmap.js';
 import { isUpgrade } from './inventory.js';
 import { stageW, stageH, VIEW, UI_PREFS, stepUiScale } from './view.js';
+import { startOpening, updateOpening, openingView, dropOpening } from './opening.js';
+import { clearArchonFx } from './archonfx.js';
+import { clearPyro } from './pyro.js';
+import { startCredits, updateCredits, dropCredits } from './credits.js';
+import { paradeView } from './parade.js';
+import { initOneGame, gameAway } from './onegame.js';
+import { sceneView, dropScene, DEATH } from './archonscenes.js';
 import { placeWaypoints, buildWaypoints, updateWaypoints, hideWaypoints } from './waypoints.js';
 
 const $ = (id) => document.getElementById(id);
@@ -83,6 +90,7 @@ let renderer, scene, camera;
 const camTarget = new THREE.Vector3();
 const CAM_DIST_H = 17, CAM_H = 13.5;
 const CAM_OFF = new THREE.Vector3(Math.sin(CAM_YAW) * CAM_DIST_H, CAM_H, Math.cos(CAM_YAW) * CAM_DIST_H);
+const camOff = new THREE.Vector3();
 let viewH = 15;
 const HERO_LIGHT_OFF = new THREE.Vector3(CAM_OFF.x, 0, CAM_OFF.z).normalize().multiplyScalar(1.1);
 
@@ -122,6 +130,7 @@ function init() {
   initGfxGuard(renderer.domElement, { save: saveNow, report: noteGraphics, resume: () => { if (G.mode === 'play' && !G.lab) openPause(); } });
   initParticles(scene);
   initAudio();
+  initOneGame({ leave: saveNow, silence: setAway });
   addEventListener('resize', resize); resize();
   addEventListener('pointerdown', () => unlockAudio());
   addEventListener('keydown', () => unlockAudio());
@@ -162,6 +171,7 @@ function init() {
   initTrial({ runTools: openRunTools, begin: beginTrial, teardown: teardownRun, openTitle, leaveRun: () => { saveNow(); leaveSlot(); }, descend: () => zoneTravel(() => goToDepth(G.level + 1, 1)), omens: (ids) => { setModifiers(ids); applyLighting(G.biome); } });
   const live = liveSlot();
   const wantLab = /[?&]lab\b/.test(location.search); // ?lab opens the Balancing Lab straight away
+  bossHooks.opening = startOpening;
   const trialLive = !wantLab && trialPending();
   const resume = () => { $('loading').remove(); if (wantLab) openLab(); else if (trialLive && trialResume()) { /* the trial runs */ } else if (!(live && resumeRun(live))) openTitle(); };
   if ((live || trialLive) && !wantLab) rigsReady().catch(() => {}).then(resume);
@@ -202,6 +212,7 @@ function quitToTitle() {
 }
 // drop the run in play (player, depth, town) so another one can be resumed or started
 function teardownRun() {
+  dropCredits(); dropOpening(); dropScene(); clearArchonFx(); clearPyro();
   dropLeg();
   disposeZone(G.townStash); disposeZone(G.dungeonStash);
   try { disposeLevel(); } catch (e) { /* nothing built */ }
@@ -215,7 +226,7 @@ function teardownRun() {
 // a new hero for the current slot (SAVE.slot): the run in it is over, abandoned or the slot was empty
 function goClassSelect() {
   endLeg('abandoned');
-  unlockAudio();
+  unlockAudio(); setTrack('title'); // also after a death or a victory
   clearSave(); // the run is over or abandoned
   for (const id of ['title', 'slots', 'dead', 'win', 'pause', 'inv']) show(id, false);
   G.mode = 'class'; show('classSel'); renderClassSel(); renderDiffSel(); renderHcSel(); sfx('confirm');
@@ -299,12 +310,18 @@ function restartDepth(L) {
 }
 const winSel = { i: 0, opts: [] };
 function showWin() {
-  if (G.trial && trialOutcome('won')) return;
   const next = DIFFICULTIES[RUN.tier + 1];
-  endLeg('won');
-  achWin(); // before clearSave: the hero's gems still count
-  const fresh = next && unlockTier(RUN.tier + 1);
-  clearSave(); // a won run is not resumed; ascending starts a new save
+  let fresh = false;
+  if (!G.trial) { // the win counts now, whatever happens during the credits
+    endLeg('won');
+    achWin(); // before clearSave: the hero's gems still count
+    fresh = next && unlockTier(RUN.tier + 1);
+    clearSave(); // a won run is not resumed; ascending starts a new save
+  }
+  const end = () => { if (!G.trial || !trialOutcome('won')) winScreen(next, fresh); };
+  if (!startCredits(end)) end(); // the song plays out over the credits (credits.js, ADR 0124)
+}
+function winScreen(next, fresh) {
   G.mode = 'win'; renderRunStats('winStats'); show('win'); sfx('victory'); $('hud').classList.remove('show');
   setTrack('heaven');
   $('winText').innerHTML = next
@@ -508,7 +525,7 @@ function enterTown() {
   applyLighting(G.biome);
   const a = townArrival(); placePlayer(a.x, a.z);
   G.portalArmed = false;
-  setTrack('town');
+  setTrack(townTrack());
   setLevelLabel(`Emberhold · portal to depth ${G.level}`);
   showBanner('Emberhold', 'A moment of rest');
   if (!G._townHinted) { G._townHinted = true; setTimeout(() => toast('Rest here, then step back through the portal to return to the depth you left.', 'gold'), 1600); }
@@ -618,6 +635,7 @@ const levelLabel = () => `Depth ${G.level} · ${G.map.isBoss ? 'The Archon’s S
 // opts.revisit: the hero has been on this depth before (no first-visit hints);
 // opts.reset: the depth was forgotten and rebuilt (no top-end loot there, see LOOT_CAP and ADR 0012)
 function loadLevel(L, seed = newSeed(), opts = {}) {
+  dropCredits(); dropOpening(); dropScene(); clearArchonFx(); clearPyro(); G._radiant = 0; G._openView = 0; G.skyTurn = 0; // the Archon's opening (opening.js)
   endMassacre(); // a streak that already earned its dust pays out before the depth changes
   if (G.zone === 'town') {
     // leaving the town for a different depth: drop the town (it is rebuilt on the next visit)
@@ -855,7 +873,7 @@ function updateCorruption(dt) {
     m.wall.color.copy(cA.set(c.wall).lerp(cB.set(b.wall), k));
     m.cap.color.copy(cA.set(0x6a2a6a).lerp(cB.set(0xf0c850), k));
   }
-  const frac = cleared / map.rooms.length;
+  const frac = G._radiant ? 1 : cleared / map.rooms.length; // the Archon's radiance outshines what is left of the corruption (opening.js)
   const cm = mats[mats.length - 1];
   G._corrK = (G._corrK ?? 0) + (frac - (G._corrK ?? 0)) * Math.min(1, dt * 2);
   cm.floor.color.copy(cA.set(c.corridor).lerp(cB.set(b.corridor), G._corrK));
@@ -882,6 +900,7 @@ function loop(now) {
   requestAnimationFrame(loop);
   frameStart(); // script time per frame (perf.js)
   const rawDt = (now - last) / 1000;
+  if (gameAway()) { last = now; endFrame(rawDt); return; } // another window has the controller (onegame.js, ADR 0129)
   let dt = Math.min(0.05, rawDt); last = now;
   poll(dt);
   updateGlyphs();
@@ -916,6 +935,8 @@ function stepMode(dt, rawDt) {
       else if (In.pressed.back) { show('classSel', false); if (G.player) teardownRun(); openTitle(); sfx('menu'); }
       break;
     case 'play': if (G.lab) labTick(rawDt); else updatePlay(dt); break;
+    case 'opening': updateOpening(rawDt); if (G.mode === 'opening') { updateCorruption(dt); G.time += dt; } break;
+    case 'credits': updateCredits(rawDt); break;
     case 'lab': labTick(rawDt); break;
     case 'trial': handleTrialInput(); break;
     case 'tools': handleRunTools(); break;
@@ -956,7 +977,8 @@ function stepVisuals(dt) {
   updateBigmap(dt); // full-screen map overlay, D-pad down (ADR 0064)
   if (G.mode !== 'play') { hideWaypoints(); hideKbIntro(); } // the travel list and the first steps only show in play
   updateWeather(dt, G.mode === 'play' && !G.lab && !!G.map); // after updateVisuals: it steers the town's sun
-  updateNums(G.mode === 'play' || G.mode === 'transition' ? dt : 0);
+  if (G.zone === 'town' && G.mode === 'play' && dbg.scene === undefined) setTrack(townTrack()); // day and night songs
+  updateNums(G.mode === 'play' || G.mode === 'transition' || G.mode === 'opening' ? dt : 0);
   mark('save'); tickSave();
 }
 function drawFrame(dt, rawDt) {
@@ -964,7 +986,8 @@ function drawFrame(dt, rawDt) {
   mark('gpu timers');
   gpuBegin(); // GPU time of the sky and the scene, for the adaptive resolution (resscale.js)
   mark('sky'); updateBackdrop(renderer, camera, camTarget, dt);
-  mark('draw'); renderFrame(renderer, scene, camera); // backdrop over the window, the level in the 16:9 stage (backdrop.js, ADR 0080)
+  const parade = paradeView(); // the credits' cast instead of the level (parade.js, ADR 0128)
+  mark('draw'); renderFrame(renderer, parade?.scene || scene, parade?.camera || camera); // backdrop over the window, the level in the 16:9 stage (backdrop.js, ADR 0080)
   mark('gpu timers'); gpuEnd(); // may wait for the graphics process
   mark('stats'); updateResScale(rawDt);
   updatePerf(rawDt);
@@ -1080,10 +1103,10 @@ function updatePlay(dt) {
   // death / victory
   if (p.dead && p.deadT > 1.6 && G.trial) { trialOutcome('died'); return; }
   if (p.dead && p.deadT > 1.6) showDeath(); // a checkpoint to rise from, or the end of a Hardcore run (ADR 0086)
-  if (G.boss && G.boss.dead && G.boss.deathT > (G.boss.apotheosis ? 15.4 : G.boss.secret ? 7.6 : 4.2)) {
+  if (G.boss && G.boss.dead && G.boss.deathT > archonWinAt(G.boss)) {
     showWin();
   }
-  if (G.boss && G.boss.dead && !G._bossCleansed) {
+  if (G.boss && G.boss.dead && G.boss.deathT > DEATH.light[0] && !G._bossCleansed) {
     G._bossCleansed = true;
     const r = map.rooms[map.stairs]; r.cleared = true;
   }
@@ -1091,16 +1114,21 @@ function updatePlay(dt) {
 
 function updateVisuals(dt) {
   const p = G.player;
-  updateParticles(G.mode === 'play' || G.mode === 'transition' ? dt : 0);
+  updateParticles(G.mode === 'play' || G.mode === 'transition' || G.mode === 'opening' ? dt : 0);
   updateStairWalk(dt);
   updateFlashes(dt);
   updateSplats(G.mode === 'play' ? dt : 0);
   // camera follow with slight look-ahead
   camTarget.x += (p.pos.x - camTarget.x) * Math.min(1, dt * 6);
   camTarget.z += (p.pos.z - camTarget.z) * Math.min(1, dt * 6);
-  camera.position.copy(camTarget).add(CAM_OFF);
+  // the Archon's opening moves the camera itself: around, out and back to exactly this view (opening.js, ADR 0120)
+  const cut = openingView() ?? sceneView(), zoom = cut ? cut.zoom : 1;
+  camOff.copy(CAM_OFF);
+  if (cut) { camTarget.set(cut.x, 0, cut.z); camOff.applyAxisAngle(camera.up, cut.yaw).multiplyScalar(1 + cut.back / CAM_OFF.length()); }
+  if (camera.zoom !== zoom) { camera.zoom = zoom; camera.updateProjectionMatrix(); }
+  camera.position.copy(camTarget).add(camOff);
   const roll = applyCameraFeel(camera, dt);
-  camera.lookAt(camera.position.x - CAM_OFF.x, camera.position.y - CAM_OFF.y, camera.position.z - CAM_OFF.z);
+  camera.lookAt(camera.position.x - camOff.x, camera.position.y - camOff.y, camera.position.z - camOff.z);
   if (roll) camera.rotateZ(roll);
   G.sun.position.set(camTarget.x + 7, 16, camTarget.z + 3);
   G.sun.target.position.copy(camTarget);
@@ -1397,6 +1425,7 @@ window.__dbg = {
   // upgrade signals: bad-luck state ({ dry seconds, forged count, chance }), set the dry timer, legendary gems
   // jump the music to a few seconds before its loop seam, to hear the crossfade
   seam: (sec = 6) => nearSeam(sec),
+  song: () => ({ track: currentTrack(), song: currentSong(), ...trackPos(currentTrack()) }),
   luck: (dry) => { if (dry !== undefined) { G.run.luck ??= { dry: 0, forged: 0 }; G.run.luck.dry = dry; } return luckState(); },
   legendary: (t = 3) => { const it = makeLegendaryGem(G.deepest || 1, t); bagAdd(G.player.bag, it, 999); renderInventory(); return it; },
   renderInventory,

@@ -470,7 +470,7 @@ function finish(outcome) {
     id: `trial-${Date.now().toString(36)}`, at: new Date().toISOString(), outcome,
     tier: DIFFICULTIES[T.tier].name, tierI: T.tier, depth: T.depth, path: T.path, hero: T.hero, set: T.setLabel, setId: T.setId, seed: T.seed,
     level: p?.lvl ?? null, mults: multsFor(T.tier, T.depth), omens: [...(G.modsEnded || G.mods || [])],
-    ...(T.boss ? { boss: T.boss } : {}),
+    ...(T.boss ? { boss: T.boss } : {}), ...(T.path === 'bow' ? { scarceMana: true } : {}), // the mana rules of ADR 0121; older results lack it
     time: r2((T.wonAt ?? G.time) - T.t0), taken: Math.round(T.taken + (TM.taken || 0)), low: r2(T.low), heals: T.heals,
     kills: (G.run?.kills || 0) - T.kills0, elites: (G.run?.elites || 0) - T.elites0,
     maxHp: p?.stats?.maxHp ?? null, verdict: null, note: '',

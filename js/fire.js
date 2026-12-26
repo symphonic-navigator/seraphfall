@@ -28,6 +28,7 @@ export const FIRE_PALETTES = {
   torch:    { deep: 0xb82006, mid: 0xff7a14, core: 0xffe8a0, glow: 0xff7a20, k: 0.95 },
   campfire: { deep: 0xb02806, mid: 0xff8420, core: 0xffeab0, glow: 0xff8a30, k: 0.85 },
   hell:     { deep: 0x8a0802, mid: 0xff4206, core: 0xffb030, glow: 0xff3a08, k: 1.05 },
+  heaven:   { deep: 0xffa030, mid: 0xffe2a0, core: 0xffffff, glow: 0xffedc0, k: 1.0 },
   gold:     { deep: 0xc07a10, mid: 0xffc850, core: 0xfff8e0, glow: 0xffe0a0, k: 0.85 },
 };
 

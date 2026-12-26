@@ -238,7 +238,9 @@ export const archonLastWords = (tierId) => ARCHON_LAST_WORDS[tierId] ?? ARCHON_L
 // spoken by the same broken voice as "Thank you" (ElevenLabs v4, sfx/lastWords*.mp3)
 export const archonLastWordsVoice = (tierId) => (tierId === 'judgement' ? 'lastWordsJudgement' : 'lastWords');
 // seconds after its death until the Archon dissolves into gold; on Judgement it holds until the whisper ends
-export const ARCHON_FADE = { normal: 3, apotheosis: 7.4 };
+export const ARCHON_FADE = { normal: 9, apotheosis: 12.9 };
+// ... and from there until the run is won: at once, after the whisper of the secret ending, after the Apotheosis
+export const archonWinAt = (b) => (b.apotheosis ? ARCHON_FADE.apotheosis + 8 : ARCHON_FADE.normal + (b.secret ? 5.2 : 1.2));
 // The level-up choice waits until the fight is over (ADR 0075): it opens only after the hero has been
 // out of combat for `calm` seconds. In combat = an alerted foe within `range` m, the Archon fight,
 // or the hero was hit less than `calm` seconds ago.
@@ -698,7 +700,7 @@ export const PLAYER = {
   swordTime: 0.30, swordRange: 1.9, swordArc: 2.2,
   bowCd: 0.5, arrowSpeed: 21,
   // the Hunter's Multishot (X): a fan of weaker arrows on its own cooldown
-  multishot: { arrows: 3, spread: 0.32, dmg: 0.55, cd: 1.1, cost: 8, repeat: 1 }, // cost: mana (Chris); repeat: damage x for each further arrow of the same fan on one foe (1 = none)
+  multishot: { arrows: 3, spread: 0.32, dmg: 0.55, cd: 1.1, cost: 12, repeat: 1 }, // cost: mana (Chris; 8 until ADR 0121), its hits bring none; repeat: damage x for each further arrow of the same fan on one foe (1 = none)
   axeTime: 0.30 / 0.72, boltCd: 0.38, boltSpeed: 17, wandSpell: 2.0,
   novaCost: 18, novaCd: 1.4, novaRadius: 3.2, novaMul: 0.7,
   spellCost: 22, spellBase: 22, spellRadius: 2.3, spellSpeed: 13, spellCd: 0.55, offPathSpell: 0.55,

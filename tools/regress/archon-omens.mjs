@@ -29,7 +29,7 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const errors = [];
 page.on('pageerror', (e) => { errors.push(e.message); console.log('pageerror', e.message); });
 try {
-  await page.goto(url + '?nosave&wisp=off&pet=off');
+  await page.goto(url + '?nosave&wisp=off&pet=off&opening=off');
   await page.waitForFunction(() => window.__G && window.__dbg, null, { timeout: 60000 });
   for (let i = 0; i < 40 && !(await page.evaluate(() => window.__G.mode === 'play' && !!window.__G.player)); i++) {
     await page.keyboard.press('Enter'); await page.waitForTimeout(1500);

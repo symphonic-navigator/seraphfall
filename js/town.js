@@ -86,8 +86,17 @@ export function generateTown() {
 }
 
 // ---------------------------------------------------------------- meshes
+const FOUNTAIN_WATER = 0.52, ALTAR_BOWL = 0.49; // m / part of the altar's length: where water and bowl floor lie in the models
 function makeFountain() {
-  const g = new THREE.Group();
+  const g = new THREE.Group(), m = getModel('town_fountain', 2.5);
+  if (m) {
+    // the painted water carries a thin moving sheen; a jet stands on the stone flame
+    g.add(m);
+    const sheen = new THREE.Mesh(GEO.ring, basicC(0xbfe8ff, 0.3, true).clone()); sheen.scale.setScalar(0.7); sheen.position.y = FOUNTAIN_WATER; g.add(sheen);
+    const jet = new THREE.Mesh(GEO.sphere, basicC(0x9ad8ff, 0.5, true)); jet.scale.set(0.14, 0.35, 0.14); jet.position.y = m.userData.dims.y + 0.05; g.add(jet);
+    g.userData.water = sheen; g.userData.jet = jet; g.userData.sheen = sheen;
+    return g;
+  }
   const stone = texMat('town', 'stone', { flat: 0xa8a090, scale: 1 }), dark = texMat('town', 'stone', { color: 0xb0aaa0, flat: 0x7a7468, scale: 1 });
   g.add(part(GEO.cyl, stone, 1.15, 0.45, 1.15, 0, 0.22, 0));
   const water = new THREE.Mesh(GEO.circle, basicC(0x4aa8ff, 0.85)); water.scale.setScalar(1.0); water.position.y = 0.46; g.add(water);
@@ -99,7 +108,14 @@ function makeFountain() {
 }
 function makeAltar(kind) {
   const g = new THREE.Group();
-  const sac = kind === 'sacrifice';
+  const sac = kind === 'sacrifice', m = sac && getModel('town_altar', 1.75);
+  if (m) {
+    m.rotation.y = -Math.PI / 2; g.add(m); // its long side faces the plaza
+    const f = makeFire(0.2, 0.55, 'hell'); f.position.y = ALTAR_BOWL * 1.75 + 0.27; g.add(f);
+    const halo = new THREE.Mesh(GEO.ring, basicC(0xff5a3a, 0.7, true)); halo.scale.setScalar(1.35); halo.position.y = 0.03; g.add(halo);
+    g.userData.orb = f; g.userData.halo = halo; g.userData.flame = f; g.userData.lightKind = 'lantern';
+    return g;
+  }
   const stone = sac ? texMat('town', 'altar', { flat: 0x5a4048, scale: 1 }) : texMat('town', 'stone', { color: 0xf4f0e8, flat: 0xd8d0c0, scale: 1 }), trim = toonC(sac ? 0x8a2a2a : 0xf0c850, sac ? 0x400808 : 0x705010, 0.3);
   g.add(part(GEO.box, stone, 1.3, 0.35, 1.0, 0, 0.17, 0));
   g.add(part(GEO.box, stone, 1.0, 0.55, 0.75, 0, 0.6, 0));
@@ -113,9 +129,10 @@ function makeAltar(kind) {
   return g;
 }
 function makeCampfire() {
-  const g = new THREE.Group();
-  for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; g.add(part(GEO.sphereLo, toonC(0x6a6460), 0.2, 0.14, 0.2, Math.cos(a) * 0.55, 0.07, Math.sin(a) * 0.55, false)); }
-  for (let i = 0; i < 3; i++) { const l = part(GEO.cyl, texMat('town', 'bark', { flat: 0x5a3a20, uv: 'mesh', repeat: [1, 1] }), 0.07, 0.9, 0.07, 0, 0.15, 0, false); l.rotation.z = Math.PI / 2; l.rotation.y = i * Math.PI / 3; g.add(l); }
+  const g = new THREE.Group(), m = getModel('town_campfire', 1.5);
+  if (m) g.add(m);
+  else for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; g.add(part(GEO.sphereLo, toonC(0x6a6460), 0.2, 0.14, 0.2, Math.cos(a) * 0.55, 0.07, Math.sin(a) * 0.55, false)); }
+  for (let i = 0; i < 3 && !m; i++) { const l = part(GEO.cyl, texMat('town', 'bark', { flat: 0x5a3a20, uv: 'mesh', repeat: [1, 1] }), 0.07, 0.9, 0.07, 0, 0.15, 0, false); l.rotation.z = Math.PI / 2; l.rotation.y = i * Math.PI / 3; g.add(l); }
   const f = makeFire(0.35, 0.8, 'campfire'); f.position.y = 0.5; g.add(f);
   g.userData.flame = f;
   return g;
@@ -133,7 +150,19 @@ export function themeTownPortal(biome) {
   const m = makeTownPortal(biome); m.position.set(SPOTS.portal[0], 0, SPOTS.portal[1]);
   group.add(m); decor.push(m); tw.portal = m;
 }
+// a street lamp whose lantern hangs towards `toX, toZ`; a plain torch until the model is here
+const LAMP_H = 2.3;
+function makeLamp(x, z, toX, toZ) {
+  const m = getModel('town_lamp', LAMP_H);
+  if (!m) { const t = makeTorch(); t.position.set(x, 1.0, z); return t; }
+  const g = new THREE.Group(), f = new THREE.Object3D(); m.position.z = 0.1 * LAMP_H; // the post stands on the spot, not the middle of the whole model
+  f.position.set(0, 0.62 * LAMP_H, 0.21 * LAMP_H); g.add(m, f); // where its light hangs
+  g.position.set(x, 0, z); g.rotation.y = Math.atan2(toX - x, toZ - z);
+  g.userData.flame = f; g.userData.lightKind = 'lantern'; return g;
+}
 function makeTree(x, z) {
+  const m = getModel('town_tree', 3.3);
+  if (m) { m.position.set(x, 0, z); m.scale.multiplyScalar(rand(0.85, 1.35)); m.rotation.y = rand(0, 6); return m; }
   const g = new THREE.Group();
   g.add(part(GEO.cyl, texMat('town', 'bark', { flat: 0x5a3e26, uv: 'mesh', repeat: [1, 1] }), 0.16, 1.0, 0.16, 0, 0.5, 0));
   const i = Math.floor(Math.random() * LEAVES.length);
@@ -200,7 +229,7 @@ export function buildTown(map) {
   });
   // lanterns: the north arc, the plaza corners and the path to the gambler's alcove
   const lamps = [[PX, PY], [PX + PW - 1, PY], [PX, PY + PH - 1], [PX + PW - 1, PY + PH - 1], [30, 23], [36, 23], [24, 30], [43, 29.2], [43, 36.8], [NOOK.x + NOOK.w - 1, NOOK.y], [NOOK.x + NOOK.w - 1, NOOK.y + NOOK.h - 1]];
-  for (const [x, z] of lamps) { const t = makeTorch(); t.position.set(x, 1.0, z); group.add(t); decor.push(t); }
+  for (const [x, z] of lamps) { const t = makeLamp(x, z, PX + PW / 2, PY + PH / 2); group.add(t); decor.push(t); }
   // a ring of trees outside the walls, and grass beyond
   const grass = new THREE.Mesh(new THREE.PlaneGeometry(140, 140).rotateX(-Math.PI / 2), toonC(0x2a3a28));
   grass.position.set(W / 2, -0.32, H / 2); grass.receiveShadow = true; group.add(grass);
@@ -259,7 +288,8 @@ export function animateTown(t) {
   }
   const dry = fountainUsed();
   const f = tw.fountain.userData;
-  f.water.material.opacity = dry ? 0.35 : 0.85;
+  if (f.sheen) { const k = (t * 0.35) % 1; f.sheen.visible = !dry; f.sheen.scale.setScalar(0.45 + k * 0.45); f.sheen.material.opacity = 0.4 * Math.sin(k * Math.PI); } // rings run outwards on the water
+  else f.water.material.opacity = dry ? 0.35 : 0.85;
   f.jet.visible = !dry;
   f.jet.scale.y = 0.35 + Math.sin(t * 6) * 0.06;
   if (!dry && Math.random() < 0.25) spawnParticles(SPOTS.fountain[0], 1.8, SPOTS.fountain[1], 1, [0x9ad8ff, 0xffffff], { speed: 0.8, up: 1.5, grav: 4, life: 0.7, size: 0.08 });

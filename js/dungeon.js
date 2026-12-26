@@ -497,9 +497,9 @@ export function buildLevel(map) {
   buildCracks(map, group, mats, biome);
 
   // pillars
-  const decor = [];
+  const decor = [], pillars = [];
   const breakables = []; // crates / barrels the player can smash (breakables.js)
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (g[y * W + x] === T.PILLAR && !map.isTown) group.add(makePillar(biome, x, y));
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (g[y * W + x] === T.PILLAR && !map.isTown) { const p = makePillar(biome, x, y); group.add(p); pillars.push(p); }
 
   // biome decor
   let cloudMat = null;
@@ -577,15 +577,18 @@ export function buildLevel(map) {
   const barMat = toonC(biome.bars, biome.id === 'heaven' ? 0x806010 : 0, biome.id === 'heaven' ? 0.4 : 0);
   for (const [x, y] of map.doorTiles) {
     const gate = new THREE.Group();
-    const vertical = map.grid[y * W + x - 1] === T.WALL || map.grid[y * W + x + 1] === T.WALL; // walls left/right -> bars along x
-    for (let i = 0; i < 4; i++) {
+    const side = (i) => map.grid[i] === T.WALL || map.doorSet.has(i), at = y * W + x;
+    const vertical = side(at - 1) || side(at + 1); // wall or more gate left/right -> bars along x (the middle tile of a wide gate too)
+    const panel = makeGatePanel(biome);
+    if (panel) { panel.rotation.y = vertical ? Math.PI / 2 : 0; gate.add(panel); }
+    else for (let i = 0; i < 4; i++) {
       const b = part(GEO.cyl, barMat, 0.06, 1.5, 0.06, -0.36 + i * 0.24, 0.75, 0, false);
       if (!vertical) { b.position.z = b.position.x; b.position.x = 0; }
       gate.add(b);
     }
     const top = part(GEO.box, barMat, vertical ? 1 : 0.12, 0.12, vertical ? 0.12 : 1, 0, 1.45, 0, false);
-    gate.add(top);
-    const lock = new THREE.Mesh(GEO.sphere, basicC(0xffd24a)); lock.scale.setScalar(0.12); lock.position.y = 0.8; gate.add(lock);
+    if (!panel) gate.add(top);
+    const lock = new THREE.Mesh(GEO.sphere, basicC(0xffd24a)); lock.scale.setScalar(0.12); lock.position.y = 0.8; if (!panel) gate.add(lock);
     gate.position.set(x, 0, y);
     group.add(gate);
     doors.push({ x, z: y, group: gate, open: 0 });
@@ -600,13 +603,29 @@ export function buildLevel(map) {
     || map.doorTiles.some(([dx, dy]) => Math.abs(dx - x) < 2 && Math.abs(dy - y) < 2);
   buildDressing(map, biome, group, decor, breakables, walls, mats, broken, blocked);
 
-  return { group, mats, nReg, decor, doors, stairsPos, stairsDown, stairsUp, biome, cloudMat, breakables };
+  return { group, mats, nReg, decor, pillars, doors, stairsPos, stairsDown, stairsUp, biome, cloudMat, breakables };
 }
 
+// one tile of the locked gate (prop_gate): iron bars with a golden keyhole, all gold in heaven. It lies in the yz plane
+// and is as wide as a tile; js/entities.js sinks it into the floor.
+let goldBars = null;
+function makeGatePanel(biome) {
+  const m = getModel('prop_gate', 1.55); if (!m) return null;
+  m.scale.z *= 1.02 / m.userData.dims.z;
+  if (biome.id === 'heaven') m.traverse((o) => { if (o.isMesh && !o.userData.hull) o.material = goldBars ??= toon(0xf0c860, { emissive: 0x806010, emissiveIntensity: 0.4 }); });
+  return m;
+}
+const PILLAR_H = 2.8, PLAIN_PILLAR_H = { cellar: 2.05, hell: 2.6 };
 function makePillar(biome, x, y) {
   if (biome.id === 'forest') return makeForestPillar(biome, x, y);
+  const plainH = PLAIN_PILLAR_H[biome.id], pm = plainH && getModel(`pillar_${biome.id}`, plainH);
+  if (pm) { pm.position.set(x, 0, y); pm.rotation.y = ((x * 7 + y * 13) % 4) * Math.PI / 2; return pm; }
   const g = new THREE.Group();
   if (biome.id === 'heaven') {
+    // marble columns with a bowl on top (ADR 0124): whole, mended with gold, twisted, and now and then one that weeps
+    const h = (Math.imul(x + 31, 73856093) ^ Math.imul(y + 17, 19349663)) >>> 0, kind = ['fluted', 'mended', 'twisted', 'fluted', 'weeping', 'twisted', 'mended'][h % 7];
+    const m = getModel(`pillar_${kind}`, PILLAR_H);
+    if (m) { m.position.set(x, 0, y); m.rotation.y = ((h >> 5) % 4) * Math.PI / 2; m.userData.bowl = m.userData.top.y - 0.1; m.userData.kind = kind; return m; }
     g.add(part(GEO.cyl, texMat('heaven', 'pillar', { color: 0xfaf6ee, uv: 'mesh', repeat: [2, 2] }), 0.34, 2.2, 0.34, 0, 1.1, 0));
     const gold = texMat('heaven', 'cap', { color: 0xf0c850, emissive: 0x705010, ei: 0.3, scale: 1 });
     g.add(part(GEO.box, gold, 0.9, 0.2, 0.9, 0, 2.25, 0));

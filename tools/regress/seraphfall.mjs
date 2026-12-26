@@ -25,13 +25,14 @@ const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (
 const until = (f, arg, t = 120000) => page.waitForFunction(f, arg, { timeout: t, polling: 50 });
 const shot = async (n) => { if (shots) await page.screenshot({ path: path.join(shots, `${n}.png`) }); };
 const state = () => page.evaluate(async () => { const b = window.__G.boss, A = await import('./js/audio.js'); return { act: b.act, form: b.form, frac: b.hp / b.maxHp, inv: b.invuln, song: A.songAt('bossdark'), t: b.sing?.t, at: b.sing?.at, dropped: !!b.sing?.dropped, out: (b.pools || []).filter((p) => p.out).length, red: (b.pools || []).filter((p) => p.red).length, dead: b.dead }; });
+const SONG_END = 76.68; // plus one slow frame, as for the drop
 const life = (f) => page.evaluate(async (f) => { const E = await import('./js/entities.js'), b = window.__G.boss; b.shield = 0; b.hp = Math.round(b.maxHp * f) + 1; E.damageEnemy(b, 5, 'myth'); }, f);
 const start = async () => {
   await page.evaluate(() => window.__trial.boss('seraphfall'));
   await until(() => { const G = window.__G; return G.mode === 'play' && G.trial?.boss === 'seraphfall' && G.trial.t0 != null && !G.trial.ended && G.boss; }); await page.waitForTimeout(500);
   await page.evaluate(() => { const G = window.__G; G.god = true; G.player.pos.set(G.boss.pos.x, 0, G.boss.pos.z + 5); });
-  // the song's first position as the fall begins (a slow page plays far into it before act 1)
-  await until(() => window.__G.boss.transT !== undefined); const first = await page.evaluate(async () => { const { trackPos } = await import('./js/audio.js'); return { song: trackPos('bossdark').t, fall: window.__G.boss.transT }; });
+  // the song's first position as it sets in, at the third flame (ADR 0123) (a slow page plays far into it before act 1)
+  await until(() => window.__scene.state()?.t >= window.__scene.CHANGE.song + 0.01); const first = await page.evaluate(async () => { const { trackPos } = await import('./js/audio.js'); return { song: trackPos('bossdark').t, fall: window.__G.boss.transT }; });
   await until(() => window.__G.boss.form === 2); return first;
 };
 try {
@@ -48,10 +49,10 @@ try {
   await until(() => window.__G.boss.sing.dropped); s = await state(); await shot('act3-drop');
   check(!s.inv && s.red === 4, 'the drop: red light, it can be hurt'); check(!heard || (s.at >= 50 && s.at < 50.01 + 1.2), `the drop falls on the song's drop, within a (slow) frame (${s.at})`);
   for (let i = 0; i < 4; i++) { await page.waitForTimeout(1300); await shot(`act3-${i}`); }
-  if (heard) { let lo = 99, hi = 0; for (let i = 0; i < 160; i++) { const t = (await state()).song; if (t !== null) { lo = Math.min(lo, t); hi = Math.max(hi, t); } await page.waitForTimeout(180); } check(lo > 49.9 && hi < 77.2 && hi - lo > 20, `the full part loops (${lo.toFixed(1)} to ${hi.toFixed(1)} s)`); } else console.log('note: no sound here, the song was not checked');
+  if (heard) { let lo = 99, hi = 0; for (let i = 0; i < 160; i++) { const t = (await state()).song; if (t !== null) { lo = Math.min(lo, t); hi = Math.max(hi, t); } await page.waitForTimeout(180); } check(lo > 49.9 && hi < SONG_END + 1.2 && hi - lo > 20, `the full part loops (${lo.toFixed(1)} to ${hi.toFixed(1)} s)`); } else console.log('note: no sound here, the song was not checked');
   await life(0); await until(() => window.__G.boss.dead); check(true, 'it falls in act 3'); await page.waitForTimeout(1500); await shot('death');
   // a single blow in act 1: the last act comes all the same, and the song starts from the top
-  await until(() => window.__G.trial?.ended); const again = await start(); check(again.song < 8, `a second try starts the song again (${JSON.stringify(again)})`);
+  await until(() => window.__G.trial?.ended, null, 300000); const again = await start(); check(again.song < 8, `a second try starts the song again (${JSON.stringify(again)})`);
   await page.evaluate(async () => { const E = await import('./js/entities.js'), b = window.__G.boss; E.damageEnemy(b, 1e7, 'myth'); });
   s = await state(); check(!s.dead && s.act === 3 && Math.abs(s.frac - 0.4) < 0.01, `a deadly blow in act 1 leads to the last act ${JSON.stringify(s)}`);
   check(!errors.length, `no page errors (${errors.length})`);

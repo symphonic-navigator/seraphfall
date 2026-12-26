@@ -7,7 +7,9 @@ import * as THREE from 'three';
 import { G } from './state.js';
 import { rand } from './data.js';
 import { walkable, moveCircle } from './dungeon.js';
-import { GEO, basicC, spawnParticles, addTelegraph, flashRing } from './gfx.js';
+import { GEO, basicC, spawnParticles, addTelegraph } from './gfx.js';
+import { PAL, burnRing, pillar, muzzle, featherHit, wake, rupture } from './archonfx.js';
+import { pyroDrop, pyroBeat, pyroHeat } from './pyro.js';
 import { damagePlayer } from './entities.js';
 import { foeSrc } from './recap.js';
 import { sfx, duckMusic, songPart, songAt } from './audio.js';
@@ -34,10 +36,10 @@ export function beginActs(b) {
 }
 
 // beats since the drop (negative in the breath before it). The song's own clock; without sound (muted by the browser, the
-// Lab, a test) the fight counts for itself.
+// Lab, a test, a server that can't jump into the file) the fight counts for itself.
 function beatNow(b) {
   const t = G.lab ? null : songAt(SONG.track);
-  return (t === null ? b.sing.t : t - SONG.drop) / BEAT;
+  return (t === null || t < SONG.breath - 1 ? b.sing.t : t - SONG.drop) / BEAT;
 }
 
 function beginHunt(b) {
@@ -60,9 +62,13 @@ function beginSong(b) {
 function drop(b) {
   b.sing.dropped = true; b.sing.at = songAt(SONG.track); b.invuln = false; b.hidden = false;
   for (const pl of b.pools || []) { pl.out = false; pl.red = true; pl.light.color.set(0xff2030); pl.light.distance = 16; pl.disc.material.color.set(0xff2030); }
-  G.shake = 0.9; sfx('scream'); sfx('slam');
-  flashRing(b.pos.x, b.pos.z, 9, 0xff2a3a, 0.7); flashRing(b.pos.x, b.pos.z, 5, 0xffffff, 0.3);
-  spawnParticles(b.pos.x, 0.6, b.pos.z, 90, [0xff2a3a, 0x5a0c14, 0xffffff], { speed: 9, up: 5, life: 1 });
+  pyroDrop(b); // the flash, and fire all around the hall (pyro.js, ADR 0124)
+  G.shake = 1; sfx('scream'); sfx('slam');
+  const x = b.pos.x, z = b.pos.z; // the silence bursts: a red column, a wave through the whole hall
+  pillar(x, z, 2.2, 14, PAL.blood, 1.5); burnRing(x, z, 13, PAL.blood, 1.3, 1.5); burnRing(x, z, 6, PAL.pale, 0.6, 1.2);
+  spawnParticles(x, 0.6, z, 60, PAL.pale.spark, { tex: 'spark', speed: 13, up: 9, grav: 9, life: 1, size: 0.12, spread: 1.4 });
+  spawnParticles(x, 0.8, z, 50, PAL.blood.spark, { tex: 'ember', speed: 5, up: 5, grav: -0.6, drag: 1, life: 2.4, size: 0.1, spread: 3 });
+  spawnParticles(x, 0.5, z, 16, [0x1a0408, 0x3a0a12], { tex: 'smoke', speed: 5, up: 1, life: 1.8, size: 0.9, spread: 2 });
   toast('It sings. Every blow falls on the beat.', 'boss');
 }
 
@@ -78,8 +84,7 @@ const inRoom = (b, x, z) => { const r = b.arena; return [Math.min(r.x + r.w - 2,
 function strike(b, kit, x, z, r, dur, dmg, what) {
   if (!walkable(x, z)) return;
   addTelegraph({ shape: 'circle', x, z, r, dur, color: PALE, onFire: (t) => {
-    kit.feather(b, t.x, t.z); flashRing(t.x, t.z, r + 0.3, 0xff2a3a, 0.3); G.shake = Math.max(G.shake, 0.2); sfx('slam');
-    spawnParticles(t.x, 0.2, t.z, 12, [0xff2a3a, 0xffffff, 0x5a0c14], { speed: 4, up: 4, life: 0.5 });
+    kit.feather(b, t.x, t.z); featherHit(t.x, t.z, PAL.pale); G.shake = Math.max(G.shake, 0.2); sfx('slam');
     if (Math.hypot(G.player.pos.x - t.x, G.player.pos.z - t.z) < r + G.player.r * 0.5) damagePlayer(kit.bd(dmg), t.x, t.z, foeSrc(b, what));
   } });
 }
@@ -87,7 +92,7 @@ function strike(b, kit, x, z, r, dur, dmg, what) {
 function ring(b, kit) {
   b.sing.gap = kit.toHero(b) + rand(-1.1, 1.1);
   for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2; if (Math.abs(kit.angDiff(a, b.sing.gap)) >= 0.45) kit.shot(b, a, 5, 20, 0.3); }
-  sfx('bossShot'); flashRing(b.pos.x, b.pos.z, 3, 0xff2a3a, 0.3);
+  sfx('bossShot'); muzzle(b.pos.x, b.pos.z, 1.2, PAL.blood, 1.8); burnRing(b.pos.x, b.pos.z, 8, PAL.blood, 0.7, 0.55);
 }
 const VERSES = {
   // a feather on every beat, where the hero runs to
@@ -118,9 +123,9 @@ function leapStep(b, dt, kit) {
   const l = b.sing.leap; if (!l) return;
   const s = Math.min(l.left, 24 * dt); l.left -= s;
   moveCircle(b, Math.sin(l.dir) * s, Math.cos(l.dir) * s);
-  spawnParticles(b.pos.x, 1, b.pos.z, 3, [0xff2a3a, 0x400060], { speed: 1, up: 1, life: 0.4 });
+  wake(b.pos.x, b.pos.z, 0.7, PAL.pale, l.dir);
   if (!l.hit && Math.hypot(G.player.pos.x - b.pos.x, G.player.pos.z - b.pos.z) < 1.6 && b.contactCd <= 0) { l.hit = true; if (damagePlayer(kit.bd(32), b.pos.x, b.pos.z, foeSrc(b, 'Lunge'))) b.contactCd = 0.8; }
-  if (l.left <= 0) b.sing.leap = null;
+  if (l.left <= 0) { b.sing.leap = null; rupture(b.pos.x, b.pos.z, 1.8, PAL.pale); }
 }
 
 function onBeat(b, beat, kit) {
@@ -151,7 +156,10 @@ export function updateActs(b, dt, kit) {
     (b.pools || []).forEach((pl, i) => {
       if (pl.out || frac > (ACTS.poolsOut[i] ?? 0)) return;
       pl.out = true; sfx('porcelain');
-      spawnParticles(pl.x, 1.5, pl.z, 24, [0xbcd4ff, 0xffffff, 0x1a0006], { speed: 2.5, up: 2, life: 0.9 });
+      // the light breaks like glass, and the dark smokes up where it stood
+      spawnParticles(pl.x, 1.6, pl.z, 22, [0xbcd4ff, 0xffffff, 0x8aa4e0], { tex: 'shard', speed: 3.6, up: 3, life: 1.3, size: 0.1, spread: 2.2 });
+      spawnParticles(pl.x, 0.6, pl.z, 24, [0xdce8ff, 0x9ab8ff], { tex: 'ember', speed: 1.6, up: 2.4, grav: -0.8, life: 1.6, size: 0.08, spread: 3.4 });
+      spawnParticles(pl.x, 0.3, pl.z, 10, [0x08060c, 0x141020], { tex: 'smoke', speed: 1.2, up: 1.1, life: 2.2, size: 1, spread: 2.6, alpha: 0.7 });
     });
     if (b.hush > 0) {
       b.hush -= dt; if (b.hush <= 0) { b.invuln = false; b.hidden = false; b.ai.t = 0.1; b.ai.pat = null; }
@@ -172,7 +180,7 @@ export function updateActs(b, dt, kit) {
   }
   const beat = beatNow(b), n = Math.floor(beat);
   S.pulse = Math.exp(-4 * (beat - n));
-  if (n !== S.last) { S.last = n; onBeat(b, beat, kit); }
+  if (n !== S.last) { S.last = n; onBeat(b, beat, kit); pyroBeat(b, n); }
   leapStep(b, dt, kit);
   S.hold = (S.hold || 0) - dt;
   if (!S.leap && S.hold <= 0) kit.crawl(b, dt);
@@ -180,7 +188,7 @@ export function updateActs(b, dt, kit) {
 }
 
 // ------------------------------------------------------------------ light
-export const poolGlow = (b, pl) => (pl.red ? 0.22 + 0.55 * (b.sing?.pulse || 0) : 1);
+export const poolGlow = (b, pl) => (pl.red ? 0.22 + 0.55 * (b.sing?.pulse || 0) + 1.1 * pyroHeat() : 1);
 // its eyes stay visible in the dark: the one fair warning
 export function updateEyes(b, dt) {
   const on = b.hidden && !b.dead && b.act >= 2;

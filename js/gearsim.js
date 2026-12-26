@@ -118,7 +118,7 @@ function rotation(p, kit) {
   for (let it = 0; it < 8; it++) {
     const busy = skills.reduce((t, k) => t + k.rate * k.time, 0);
     const basicShare = Math.max(0, 1 - busy);
-    const hits = kit.basic.hitsPerSec * basicShare + skills.reduce((h, k) => h + k.rate * (k.src === 'main' ? k.hits : 0), 0);
+    const hits = kit.basic.hitsPerSec * basicShare + skills.reduce((h, k) => h + k.rate * (k.src === 'main' && k.id !== 'multishot' ? k.hits : 0), 0); // Multishot's hits bring no mana (ADR 0121)
     const income = s.manaRegen + (s.manaOnHit.main || 0) * hits;
     let left = income;
     for (const k of skills) {

@@ -5,7 +5,7 @@ import { rlHit, rlKill, rlSource, rlDrop, rlPicked, rlOrb, rlHurt, rlCount } fro
 import {
   rand, randi, pick, clamp, ENEMIES, SKINS, SKIN_TUNE, rollEnemyType, enemyHpMul, enemyDmgMul, PLAYER, PATHS, GEMS,
   GEM_SPEC, gemSpec, JEWEL, JEWEL_SLOTS, jewelSockKind, makeWeapon, makeArmor, makeJewel, rollLoot, scaleFor, ITEM_COLOR, biomeFor, foeBiomeFor, MAX_LEVEL, RUN, lootLevel, gemPower, gemParts,
-  WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, archonNormal, archonLastWords, archonLastWordsVoice, ARCHON_FADE, relicLevel, DIFFICULTIES, TRAP, bowSlot, isPassive, isRanged, threat, bagAdd, gearCount, SCALING,
+  WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, archonNormal, archonLastWordsVoice, ARCHON_FADE, relicLevel, DIFFICULTIES, TRAP, bowSlot, isPassive, isRanged, threat, bagAdd, gearCount, SCALING,
 } from './data.js';
 import { moveCircle, rollOverLava, walkable, gateBetween, shotBlocked, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, tileAt, W, H, T } from './dungeon.js';
 import { LAVA } from './lava.js';
@@ -18,7 +18,7 @@ import { riggedFor, makeRiggedModel, updateRig, leaveCorpse, updateCorpses, crow
 import { In, stickToWorld } from './input.js';
 import { sfx, setTrack, duckMusic } from './audio.js';
 import { barkNoMana } from './barks.js';
-import { makeArchonModel, animateArchon, fallArchon, mendArchon, archonRigReady } from './archon.js';
+import { makeArchonModel, animateArchon, archonRigReady } from './archon.js';
 import { PALE, ahead, beginActs, updateActs, lethalAct, poolGlow, updateEyes, clearActs } from './seraphfall.js';
 import { getModel, getTinted } from './assets.js';
 import { dmgNum, critNum, toast, onInventoryChanged, showBanner } from './ui.js';
@@ -41,6 +41,9 @@ import { retire } from './gpufree.js';
 import { rollRes, rollTriple, noteProc, tickRes, resStrength, RES_HEX, RES_COLORS, RES_NAMES } from './resonance.js';
 import { legendaryFly } from './legendfx.js';
 import { rollMimic, makeMimicModel, stepDisguise } from './mimic.js';
+import { startChange, changeTick, startDeath, deathTick, heroHeld, heldPress, DEATH } from './archonscenes.js';
+import { warmPyro, updateStage } from './pyro.js';
+import { PAL, burnRing, pillar, beam, songCone, muzzle, featherHit, wake, rupture, tearFlame, lightPool, warmArchonFx, updateArchonFx } from './archonfx.js';
 import { stepUnique, stepProp, onUniqueDeath, activeUnique } from './uniques.js';
 
 const V = new THREE.Vector3();
@@ -269,6 +272,7 @@ export function updatePlayer(dt) {
     m.body.position.y = Math.max(-0.2, -p.deadT * 0.3);
     return;
   }
+  if (heroHeld()) { heldPress(In.pressed); In.move.x = In.move.y = 0; In.aimActive = false; In.held = {}; In.pressed = {}; } // a staged scene of the Archon (archonscenes.js)
   if (p.sleepT > 0) { p.sleepT -= dt; In.move.x = In.move.y = 0; In.held = {}; In.pressed = {}; } // the Lullaby Nurse (uniques.js)
   // timers
   p.atkT -= dt; p.comboT -= dt; p.bowCd -= dt; p.multiCd = (p.multiCd || 0) - dt; p.spellCd -= dt; p.healCd -= dt; p.novaCd = (p.novaCd || 0) - dt;
@@ -422,9 +426,10 @@ export function updatePlayer(dt) {
     if (archer && In.held.attack && p.bowCd <= 0 && p.atkT <= 0) {
       const a = aimAt(14, 0.75);
       p.face = a;
-      fireArrow(a, bs);
+      const shot = {}; // all arrows of this shot together: they pay mana on hit once (ADR 0121)
+      fireArrow(a, bs, 1, null, shot);
       // Resonance Triple Shot (ADR 0076): a flat chance with a full set; the side arrows roll their own procs
-      if (rollTriple(s, p.path)) { const T = PLAYER.resonance.triple; fireArrow(a - T.spread, bs); fireArrow(a + T.spread, bs); resProc('triple'); }
+      if (rollTriple(s, p.path)) { const T = PLAYER.resonance.triple; fireArrow(a - T.spread, bs, 1, null, shot); fireArrow(a + T.spread, bs, 1, null, shot); resProc('triple'); }
       p.bowCd = PLAYER.bowCd / weaponSpeed(bs); p.bowShow = 0.35;
       heroAct(p, p.eq[bs].kind === 'crossbow' ? 'aim' : 'shoot');
       sfx('bow');
@@ -828,9 +833,9 @@ function shieldGuard(fx, fz, ranged) {
   return k * (1 - B.reduce);
 }
 
-function fireArrow(a, slot = 'off', mul = 1, volley = null) {
+function fireArrow(a, slot = 'off', mul = 1, volley = null, shot = null) {
   const p = G.player, res = rollRes(p.stats, p.path); // Resonance procs (ADR 0076): rolled once per arrow
-  const pr = spawnProj({ kind: 'arrow', owner: 'p', x: p.pos.x + Math.sin(a) * 0.5, z: p.pos.z + Math.cos(a) * 0.5, a, speed: PLAYER.arrowSpeed, dmg: weaponDamage(slot) * mul, type: 'phys', life: 0.9, r: 0.22, pierce: p.stats.pierce, src: slot, ...(volley ? { volley, skill: 'multishot' } : {}) });
+  const pr = spawnProj({ kind: 'arrow', owner: 'p', x: p.pos.x + Math.sin(a) * 0.5, z: p.pos.z + Math.cos(a) * 0.5, a, speed: PLAYER.arrowSpeed, dmg: weaponDamage(slot) * mul, type: 'phys', life: 0.9, r: 0.22, pierce: p.stats.pierce, src: slot, shot, ...(volley ? { volley, skill: 'multishot' } : {}) });
   if (res) { pr.res = res; pr.resHits = 0; if (res.pierce) pr.pierce = 99; }
 }
 
@@ -930,6 +935,13 @@ function updateLeech(p, dt) {
   if (p.hp >= s.maxHp) p.leech = 0;
 }
 
+// Does this weapon hit pay its mana on hit? The Hunter's normal shot pays once, however many foes it goes through; Multishot,
+// chained, detonated and carried hits pay nothing (ADR 0121). The other paths are paid for every foe hit.
+function paysMana(p, shot) {
+  if (p.path !== 'bow') return true;
+  if (!shot || shot.paid) return false;
+  return (shot.paid = true);
+}
 // Weapon hit: physical damage + optional mythic portion + on-hit gem effects
 function hitEnemy(e, base, src, o = {}) {
   const p = G.player, s = p.stats;
@@ -939,7 +951,7 @@ function hitEnemy(e, base, src, o = {}) {
   const myth = base * s.mythic[src];
   if (myth > 0) dealt += damageEnemy(e, myth, 'myth', { silent: true, noKb: true, crit: !!e.lastCrit, skill: `${o.skill || src}+mythic` });
   leech(e, dealt, s.lifesteal[src]);
-  if (s.manaOnHit[src] > 0) { pmMana(Math.min(s.manaOnHit[src], s.maxMana - p.mana)); p.mana = Math.min(s.maxMana, p.mana + s.manaOnHit[src]); }
+  if (s.manaOnHit[src] > 0 && paysMana(p, o.shot)) { pmMana(Math.min(s.manaOnHit[src], s.maxMana - p.mana)); p.mana = Math.min(s.maxMana, p.mana + s.manaOnHit[src]); }
   // Ruby rings (ADR 0077): the hit may carry on to the nearest other foe close by (never chains further)
   if (!o.carried && s.j.pass > 0 && Math.random() < s.j.pass * jewelShare(e)) carryHit(e, base, src, o);
 }
@@ -965,7 +977,7 @@ function noMana() { sfx('nomana'); toast('Not enough mana'); barkNoMana(); }
 export function damagePlayer(amount, fromX, fromZ, src, opts = {}) {
   const p = G.player;
   if (src?.e && gateBetween(src.e.pos.x, src.e.pos.z, p.pos.x, p.pos.z)) return false; // the closed gate holds both ways (ADR 0105)
-  if (p.dead || p.iframes > 0 || G.mode !== 'play' || G.god) {
+  if (p.dead || p.iframes > 0 || G.mode !== 'play' || G.god || heroHeld()) {
     if (CL.on && !p.dead) logEvent({ k: 'avoid', from: src?.e ? foeId(src.e) : null, what: src?.what || 'Hit', raw: Math.round(amount), why: p.iframes > 0 ? (p.dodgeT > 0 ? 'roll' : p.chargeT > 0 ? 'charge' : 'iframes') : 'god' });
     if (!p.dead && p.iframes > 0 && p.dodgeT > 0) pmDodged(src);
     return false;
@@ -1686,7 +1698,7 @@ export function updateProjs(dt) {
     pr.mesh.position.x = nx; pr.mesh.position.z = nz;
     if (pr.kind === 'wave') { pr.mesh.material.opacity = Math.max(0, pr.life * 1.6); }
     if (pr.kind === 'burst') FX.trail(nx, 0.85, nz, Math.random() < 0.5 ? 0xc35cff : 0xff9aff, pr.mini ? 0.2 : 0.32);
-    if (pr.kind === 'bolt' || pr.kind === 'orb' || pr.kind === 'wandbolt') pr.mesh.rotation.y += dt * 8;
+    if (pr.kind === 'bolt' || (pr.kind === 'orb' && !pr.tear) || pr.kind === 'wandbolt') pr.mesh.rotation.y += dt * 8;
     if (pr.kind === 'wandbolt') FX.trail(nx, 0.85, nz, 0xb88aff, 0.2);
     if (pr.res) FX.trail(nx, 0.85, nz, RES_HEX[pr.res.detonate ? 'detonate' : pr.res.chain ? 'chain' : 'pierce'], 0.22); // a Resonance arrow glows
     else if (pr.owner === 'e' && pr.kind === 'bolt' && Math.random() < 0.7) FX.trail(nx, 0.85, nz, pr.color ?? 0xff40ff, 0.3);
@@ -1709,7 +1721,7 @@ export function updateProjs(dt) {
             pr.hit.add(e);
             let dmg = pr.dmg;
             if (pr.volley) { const n = pr.volley.hits.get(e) || 0; dmg *= PLAYER.multishot.repeat ** n; pr.volley.hits.set(e, n + 1); }
-            if (pr.src) hitEnemy(e, dmg, pr.src, { kb: 2.5, fromX: nx - pr.vx, fromZ: nz - pr.vz, type: pr.type, skill: pr.skill || pr.kind });
+            if (pr.src) hitEnemy(e, dmg, pr.src, { kb: 2.5, fromX: nx - pr.vx, fromZ: nz - pr.vz, type: pr.type, skill: pr.skill || pr.kind, shot: pr.shot });
             else damageEnemy(e, dmg, pr.type, { kb: 2.5, fromX: nx - pr.vx, fromZ: nz - pr.vz, skill: pr.skill || pr.kind });
             shotLanded(pr.vx, pr.vz, e.lastHeavy);
             if (pr.res) {
@@ -1893,12 +1905,12 @@ export function updatePickups(dt) {
 
 // An item pickup goes into the bag (gems into the pouch) and leaves the floor. Also used by the companion
 // (js/companion.js), which fetches gems for the hero.
-export function collectPickup(pk) {
+export function collectPickup(pk, quiet = false) { // quiet: the Archon's opening says it once for all of them (opening.js)
   const p = G.player, m = pk.mesh;
-  rlPicked(pk.item); pickupToast(pk.item); bagAdd(p.bag, pk.item, PLAYER.bagSize);
-  if (pk.item.gem2) legendaryFly(pk.item); // a legendary sweeps across the screen (ADR 0068)
+  rlPicked(pk.item); if (!quiet) pickupToast(pk.item); bagAdd(p.bag, pk.item, PLAYER.bagSize);
+  if (pk.item.gem2 && !quiet) legendaryFly(pk.item); // a legendary sweeps across the screen (ADR 0068)
   // valuable = the drop announced itself (notable or glorious grade, ADR 0044)
-  sfx((pk.fx?.grade ?? 0) >= 1 && !pk.fx?.quiet ? 'pickValuable' : 'pickItem'); onInventoryChanged();
+  if (!quiet) sfx((pk.fx?.grade ?? 0) >= 1 && !pk.fx?.quiet ? 'pickValuable' : 'pickItem'); onInventoryChanged();
   spawnParticles(m.position.x, m.position.y, m.position.z, 8, 0xffffff, { speed: 2, life: 0.3 });
   G.levelGroup.remove(m);
   const i = G.pickups.indexOf(pk);
@@ -1909,6 +1921,7 @@ export function dropItem(item) {
   const p = G.player;
   const pk = spawnPickup('item', p.pos.x, p.pos.z, item, true);
   pk.armed = false; // only pick up again after walking away
+  pk.discarded = true; // it does not follow the hero into the sanctum either (opening.js)
   return pk;
 }
 
@@ -2005,12 +2018,12 @@ export function updateDoors(dt) {
 //   Form 2, Seraphfall: at 0 life its wings tear off and it falls. Fresh life, it crawls on four limbs in a
 //   sanctum gone dark but for a few pools of light, lunges, vanishes into the dark, and the halo's fingers
 //   lie on the floor as grasping hands. In death the mask reforms and it says: "Thank you."
+//   Both changes are staged in archonscenes.js (ADR 0123).
 export const BOSS = {
   hp: 3900,            // form 1 life (times the tier's bossHp, on Normal also ARCHON_NORMAL); was 2600 before the threat shift
   dmg: 1.18,           // all Archon damage; follows depth 8's foes (enemyDmgMul at threat 10 vs 8)
   unboundHp: 1.2,      // form 2 life as a fraction of form 1 (0.6 before its three acts, ADR 0122)
   unboundDmg: 0.9,     // form 2 damage, as the fight takes longer
-  transform: 4.2,      // seconds of the Seraphfall
   gazeFill: 0.2, gazeDrain: 0.45, gazeDmg: 46, // the Gaze (phase 2+ of form 1)
   hands: 8, handRoot: 0.9, handCd: 4,          // grasping hands (form 2)
   pools: 4, poolR: 3.0,                        // pools of light in the dark (form 2)
@@ -2018,6 +2031,7 @@ export const BOSS = {
 const bd = (x) => x * BOSS.dmg * archonNormal(RUN.tier, 'dmg') * RUN.diff.dmg * (G.boss?.thorough ? THOROUGH.bossDmg : 1) * (G.boss?.form === 2 ? BOSS.unboundDmg : 1);
 
 export function spawnBoss(room) {
+  warmArchonFx(G.levelGroup); warmPyro(G.levelGroup);
   const model = makeArchonModel();
   const hp = Math.round(BOSS.hp * archonNormal(RUN.tier, 'hp') * RUN.diff.bossHp);
   const b = {
@@ -2043,8 +2057,10 @@ export function spawnBoss(room) {
 // form 1 fires black tears, form 2 bleeds red
 function bossShot(b, a, speed = 7, dmg = 18, r = 0.28) {
   const f2 = b.form === 2;
-  spawnProj({ kind: 'orb', owner: 'e', x: b.pos.x + Math.sin(a) * 1.2, z: b.pos.z + Math.cos(a) * 1.2, a, speed, dmg: bd(dmg), life: 4, r, color: b.act === 3 ? PALE : f2 ? 0xff2a3a : 0x8a3ab0, core: f2 ? 0x2a0006 : 0x050008, by: foeSrc(b, f2 ? 'Blood tear' : 'Black tear') });
+  const pr = spawnProj({ kind: 'orb', tear: true, owner: 'e', x: b.pos.x + Math.sin(a) * 1.2, z: b.pos.z + Math.cos(a) * 1.2, a, speed, dmg: bd(dmg), life: 4, r, color: b.act === 3 ? PALE : f2 ? 0xff2a3a : 0x8a3ab0, core: f2 ? 0x2a0006 : 0x050008, by: foeSrc(b, f2 ? 'Blood tear' : 'Black tear') });
+  pr.mesh.remove(pr.mesh.children[1]); pr.mesh.add(tearFlame(bossPal(b), r)); // the dark bead keeps its size, a torn flame trails behind it
 }
+const bossPal = (b) => (b.act === 3 ? PAL.pale : b.form === 2 ? PAL.blood : PAL.choir);
 const bossColor = (b) => (b.act === 3 ? PALE : b.form === 2 ? 0xff2a3a : 0xd040ff);
 
 // short-lived boss props (stuck feathers, torn wings): removed after `life` seconds
@@ -2071,23 +2087,25 @@ function lineStrike(b, x, z, angle, len, width, dur, dmg) {
     onFire: () => {
       const p = G.player, dx = p.pos.x - x, dz = p.pos.z - z;
       const along = dx * Math.sin(angle) + dz * Math.cos(angle), side = Math.abs(dx * Math.cos(angle) - dz * Math.sin(angle));
-      for (let i = 0; i <= 6; i++) {
-        const k = i / 6 * len;
-        spawnParticles(x + Math.sin(angle) * k, 0.3, z + Math.cos(angle) * k, 3, [color, 0xffffff], { speed: 2, up: 5, life: 0.5 });
-      }
+      beam(x, z, angle, len, width, bossPal(b));
       sfx('slam'); G.shake = Math.max(G.shake, 0.2);
       if (along > -0.4 && along < len + 0.4 && side < width / 2 + p.r * 0.5) damagePlayer(bd(dmg), p.pos.x - Math.cos(angle), p.pos.z + Math.sin(angle), foeSrc(b, 'Lance of light'), { ranged: true, at: { x, z } });
     },
   });
 }
 
+const HYMN_VOL = 0.45; // the choir in his chest sings under the song, not over it (Chris: too loud)
 // ---------------------------------------------------------------- phase 2: the mask cracks
+const _mask = new THREE.Vector3();
 function choirReveal(b) {
   const m = b.model;
   duckMusic(1.8); sfx('porcelain');
   m.crack = 1; m.stage = 1;
   pulseVignette(0.9, 1.6);
   setTimeout(() => sfx('heartbeat'), 500);
+  m.head.getWorldPosition(_mask);
+  spawnParticles(_mask.x, _mask.y, _mask.z, 16, [0xf4f0e8, 0xffffff, 0xd8d0c4], { tex: 'shard', speed: 3.4, up: 2, life: 1.3, size: 0.08 });
+  spawnParticles(_mask.x, _mask.y, _mask.z, 1, 0xe2b0ff, { tex: 'flare', speed: 0, up: 0, life: 0.5, size: 1.6, spread: 0 });
   toast('The mask cracks. Every eye opens.', 'boss');
 }
 
@@ -2104,8 +2122,9 @@ function updateGaze(b, dt) {
     addTelegraph({
       shape: 'circle', x: p.pos.x, z: p.pos.z, r: 2.4, dur: 0.85, color: 0xfff2c0,
       onFire: (t) => {
-        flashRing(t.x, t.z, 3, 0xfff2c0, 0.5);
-        spawnParticles(t.x, 0.2, t.z, 40, [0xffffff, 0xfff2a0, 0xd040ff], { speed: 5, up: 8, life: 0.8 });
+        pillar(t.x, t.z, 1.7, 13);
+        spawnParticles(t.x, 0.3, t.z, 26, PAL.holy.spark, { tex: 'spark', speed: 7, up: 8, grav: 10, life: 0.8, size: 0.1, spread: 1.4 });
+        spawnParticles(t.x, 0.3, t.z, 22, PAL.holy.spark, { tex: 'ember', speed: 1.6, up: 4, grav: -1, life: 1.6, size: 0.09, spread: 2.4 });
         sfx('slam'); G.shake = 0.5;
         if (Math.hypot(G.player.pos.x - t.x, G.player.pos.z - t.z) < 2.4 + G.player.r * 0.5) damagePlayer(bd(BOSS.gazeDmg), t.x, t.z, foeSrc(G.boss, 'Judgement'));
       },
@@ -2131,40 +2150,14 @@ function beginSeraphfall(b) {
   // adds die silently (no XP pop-ups in the middle of the scene)
   for (const e of G.enemies) if (!e.dead && !e.isBoss) { e.dead = true; e.deathT = 0; if (e.telegraph) e.telegraph.dead = true; }
   G.gaze = 0;
-  duckMusic(BOSS.transform); setTrack('bossdark', true); // from the top at every try
   G.shake = 0.8; sfx('scream'); G.hitstop = 0.25;
-  pulseVignette(1, BOSS.transform);
-  toast('It screams with every mouth at once…', 'boss');
+  pulseVignette(1, 1.2);
+  // three flames of heaven (archonscenes.js, ADR 0123): the lights go out behind the third
+  startChange(b, { dark: () => goDark(b), hands: () => spawnHands(b), done: () => finishSeraphfall(b) });
 }
-function seraphfallBeats(b) {
-  const m = b.model, T = b.transT;
-  if (!b.trans.tore && T > 1.2) {
-    b.trans.tore = true; sfx('wingTear'); G.shake = 0.6;
-    // the torn wings tumble away (the rigged model's own wings come off its back)
-    if (m.rigged) {
-      for (const w of [...m.wings.children]) {
-        const side = w.userData.side;
-        G.levelGroup.attach(w);
-        bossFx(b, w, 2.2, (f, dt) => { f.mesh.position.y = Math.max(0.1, f.mesh.position.y - dt * 3.5); f.mesh.position.x += side * dt * 2.5; f.mesh.rotation.z += side * dt * 2; });
-      }
-    } else for (const side of [-1, 1]) {
-      const w = featherMesh(); w.scale.set(2.2, 2.2, 2.2);
-      w.position.set(b.pos.x + side * 1.2, 3, b.pos.z - 0.4); w.rotation.set(0.3, side * 1.2, side * 0.6);
-      bossFx(b, w, 2.2, (f, dt) => { f.mesh.position.y = Math.max(0.1, f.mesh.position.y - dt * 3.5); f.mesh.position.x += side * dt * 2.5; f.mesh.rotation.z += side * dt * 2; });
-    }
-    m.wings.visible = false;
-    spawnParticles(b.pos.x, 2.6, b.pos.z, 60, [0xd6d0c6, 0x5a0c14, 0xffffff], { speed: 5, up: 4, life: 1.2 });
-  }
-  if (!b.trans.fell && T > 2.3) {
-    b.trans.fell = true; sfx('slam'); sfx('porcelain'); G.shake = 1.0;
-    fallArchon(m);
-    flashRing(b.pos.x, b.pos.z, 6, 0xff2a3a, 0.6);
-    spawnParticles(b.pos.x, 0.3, b.pos.z, 80, [0x8a8070, 0x5a0c14, 0x1a0006], { speed: 7, up: 4, life: 1 });
-    goDark(b);
-    spawnHands(b);
-  }
-}
+const CHANGE_CLOCK = 4.2; // what the change took before it was staged, so times stay comparable
 function finishSeraphfall(b) {
+  if (G.trial?.t0 != null) G.trial.t0 += b.transT - CHANGE_CLOCK; // watched or skipped, a trial counts the change alike
   b.form = 2; b.invuln = false; b.transT = undefined;
   b.name = 'Seraphfall';
   b.maxHp = Math.round(b.maxHp * BOSS.unboundHp); b.hp = b.maxHp;
@@ -2185,15 +2178,14 @@ function goDark(b) {
   for (const [fx, fz] of spots) {
     const x = cx + fx * r.w, z = cz + fz * r.h;
     const light = new THREE.PointLight(0xbcd4ff, 0, 7, 1.4); light.position.set(x, 3.2, z);
-    const disc = new THREE.Mesh(GEO.circle, new THREE.MeshBasicMaterial({ color: 0xbcd4ff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
-    disc.scale.setScalar(BOSS.poolR); disc.position.set(x, 0.05, z);
+    const disc = lightPool(BOSS.poolR); disc.position.set(x, 0.05, z);
     G.levelGroup.add(light, disc);
     b.pools.push({ x, z, light, disc });
   }
 }
 function updateDark(b, dt) {
   if (!b.pools) return;
-  const target = b.dead ? Math.max(0, 1 - b.deathT / 2.5) : 1;
+  const target = b.dead ? Math.max(0, 1 - Math.max(0, b.deathT - DEATH.light[0]) / 1.6) : 1;
   b.dark += (target - b.dark) * Math.min(1, dt * (b.dead ? 2 : 1.2));
   const k = b.dark, s = b.lightSave;
   updateEyes(b, dt);
@@ -2203,14 +2195,15 @@ function updateDark(b, dt) {
   for (const pl of b.pools) {
     pl.k = (pl.k ?? 1) + ((pl.out ? 0 : 1) - (pl.k ?? 1)) * Math.min(1, dt * 5); // a dying pool (seraphfall.js)
     pl.light.intensity = 26 * k * pl.k * poolGlow(b, pl) * (0.9 + Math.sin(b.bob * 7 + pl.x) * 0.1);
-    pl.disc.material.opacity = 0.16 * k * pl.k * poolGlow(b, pl);
+    pl.disc.material.opacity = 0.34 * k * pl.k * poolGlow(b, pl);
   }
 }
 const inLight = (b, x, z) => b.pools && b.pools.some((pl) => !pl.out && Math.hypot(x - pl.x, z - pl.z) < BOSS.poolR);
 
 // grasping hands: the halo's fingers scattered on the floor; touch one and it holds your ankle
 function handMesh() {
-  const g = new THREE.Group();
+  const g = new THREE.Group(), model = getModel('prop_hand', 0.95);
+  if (model) { g.add(model); g.userData.hand = model; return g; }
   const skin = toonC(0x8f8a86);
   g.add(part(GEO.sphereLo, skin, 0.22, 0.08, 0.26, 0, 0.05, 0));
   for (let i = 0; i < 4; i++) {
@@ -2235,7 +2228,9 @@ function updateHands(b, dt) {
   const p = G.player;
   for (const h of b.hands) {
     h.cd -= dt; h.grip = Math.max(0, h.grip - dt);
-    h.m.children.slice(1).forEach((f, i) => { f.rotation.x = h.grip > 0 ? -1.6 : -0.4 + Math.sin(b.bob * 4 + i + h.x) * 0.25; });
+    const hand = h.m.userData.hand; // it gropes about, and closes over the ankle
+    if (hand) { const k = h.grip > 0 ? 1 : 0; hand.rotation.x = Math.sin(b.bob * 2.3 + h.x) * 0.07 * (1 - k); hand.rotation.z = Math.cos(b.bob * 1.9 + h.z) * 0.07 * (1 - k) - 0.12 * k; hand.scale.y = 0.95 * (1 + 0.2 * k); }
+    else h.m.children.slice(1).forEach((f, i) => { f.rotation.x = h.grip > 0 ? -1.6 : -0.4 + Math.sin(b.bob * 4 + i + h.x) * 0.25; });
     if (b.dead) { h.m.scale.setScalar(Math.max(0.01, 1 - b.deathT)); continue; }
     if (h.cd <= 0 && p.dodgeT <= 0 && !p.dead && Math.hypot(p.pos.x - h.x, p.pos.z - h.z) < 0.75) {
       h.cd = BOSS.handCd; h.grip = BOSS.handRoot; p.rootT = BOSS.handRoot;
@@ -2254,11 +2249,9 @@ function dropRelic(b) {
   const kind = p.eq.main?.kind || SLOT_KINDS.main[p.path][0];
   const it = makeWeapon(kind, il, { roll: 1.22, name: `Seraphfall ${WEAPONS[kind].nouns[0]}` });
   it.relic = true;
-  setTimeout(() => {
-    spawnPickup('item', b.pos.x, b.pos.z + 1.2, it);
-    flashRing(b.pos.x, b.pos.z + 1.2, 2.4, 0xffd860, 0.8);
-    toast(`The Archon leaves a relic behind: ${it.name} (item level ${il})`, 'gold');
-  }, 3400);
+  spawnPickup('item', b.pos.x, b.pos.z + 1.2, it);
+  flashRing(b.pos.x, b.pos.z + 1.2, 2.4, 0xffd860, 0.8);
+  toast(`The Archon leaves a relic behind: ${it.name} (item level ${il})`, 'gold');
 }
 
 // The Apotheosis: after a win on the last tier that earned the secret ending, the hero rises in a pillar of light,
@@ -2321,41 +2314,34 @@ function cleanupBossScene(b) {
   b.hands = null; b.pools = null;
 }
 
+export const bossHooks = { opening: null }; // main.js puts the staged opening in; the Lab and tools go without
+
 export function updateBoss(dt) {
   updateVignette(dt);
   const b = G.boss; if (!b) return;
   const p = G.player, m = b.model, ai = b.ai;
   b.bob += dt; b.flash -= dt;
-  updateBossFx(b, dt);
+  updateBossFx(b, dt); updateArchonFx(dt);
+  updateStage(b, dt, { mended: !!b.risen, pulse: b.sing?.pulse || 0 }); // fire in the bowls and around the hall (pyro.js, ADR 0124)
   updateDark(b, dt);
   updateHands(b, dt);
   if (b.dead) {
-    // the mask reforms, it rises, thanks you, and dissolves into gold
+    // he stands there once more, the mask mends, he thanks you and dissolves into gold (archonscenes.js, ADR 0123)
     if (!b.mended) {
-      b.mended = true; mendArchon(m); m.group.visible = true; m.group.traverse((o) => { if (o.userData.mat) o.material = o.userData.mat; });
+      b.mended = true;
       // the secret ending on the last tier: a different whisper, and the Apotheosis
       b.apotheosis = b.secret && !DIFFICULTIES[RUN.tier + 1];
-      duckMusic(b.apotheosis ? 9 : b.secret ? 8 : 6);
-      const tierId = DIFFICULTIES[RUN.tier]?.id;
-      const whisper = archonLastWords(tierId), voice = archonLastWordsVoice(tierId);
-      if (b.apotheosis) setTimeout(() => { showBanner('…', whisper); sfx(voice); }, 900);
-      else {
-        setTimeout(() => sfx('thanks'), 900); toast('…', 'boss');
-        // a hero who earned the secret ending hears one more line once the thanks has faded
-        if (b.secret) setTimeout(() => { showBanner('…', whisper); sfx(voice); }, 3800);
-      }
-      if (b.thorough) dropRelic(b);
+      const last = archonLastWordsVoice(DIFFICULTIES[RUN.tier]?.id);
+      b.fade = b.apotheosis ? ARCHON_FADE.apotheosis : ARCHON_FADE.normal; // Judgement: he holds until the whisper ends
+      // a hero who earned the secret ending hears one more line once the thanks has faded
+      startDeath(b, { voice: b.apotheosis ? last : 'thanks', whisper: b.secret && !b.apotheosis ? last : null, fade: b.fade });
     }
-    if (b.apotheosis) updateApotheosis(b, dt);
     b.deathT += dt;
-    m.body.rotation.x *= 0.95;
-    m.body.rotation.z = Math.sin(b.deathT * 30) * 0.03 * Math.max(0, 1 - b.deathT / 3);
-    m.group.position.y = Math.min(1.2, b.deathT * 0.5);
     animateArchon(m, dt, b.bob, p.pos, b);
-    if (Math.random() < 0.7) spawnParticles(b.pos.x + rand(-1, 1), rand(0.5, 3.5), b.pos.z + rand(-1, 1), 3, [0xffffff, 0xfff2a0, 0xffd860], { speed: 2, up: 3, life: 1 });
-    const fade = b.apotheosis ? ARCHON_FADE.apotheosis : ARCHON_FADE.normal; // Judgement: it holds until the whisper ends
-    if (b.deathT > fade && m.group.visible) { m.group.visible = false; spawnParticles(b.pos.x, 2, b.pos.z, 120, [0xffffff, 0xfff2a0, 0xffd860], { speed: 9, up: 6, life: 1.6, size: 0.2 }); flashRing(b.pos.x, b.pos.z, 10, 0xfff2a0, 1.2); G.shake = 0.6; }
-    if (b.deathT > fade + 0.5 && b.pools) cleanupBossScene(b);
+    deathTick(b, dt);
+    if (b.deathT > b.fade + 0.4 && b.thorough && !b.relic) { b.relic = true; dropRelic(b); }
+    if (b.apotheosis) updateApotheosis(b, dt);
+    if (b.deathT > b.fade + 0.5 && b.pools) cleanupBossScene(b);
     return;
   }
   // activation
@@ -2369,6 +2355,8 @@ export function updateBoss(dt) {
       return;
     }
     if (roomAt(p.pos.x, p.pos.z) === b.room) {
+      // the staged opening comes first and hands back here when it is over (opening.js, ADR 0120)
+      if (!b.opened && !b.skipForm) { b.opened = true; if (bossHooks.opening?.(b)) return; }
       b.active = true; G.bossActive = true; G.shake = 0.4; ai.t = 2.6;
       endOmens(); // his fight is fought without omens (ADR 0114)
       setTrack('boss');
@@ -2387,18 +2375,7 @@ export function updateBoss(dt) {
   }
   animateArchon(m, dt, b.bob, p.pos, b);
   // the Seraphfall
-  if (b.transT !== undefined) {
-    b.transT += dt;
-    const k = b.transT / BOSS.transform;
-    if (!b.trans.fell) {
-      m.group.position.set(b.pos.x, Math.sin(Math.min(1, b.transT / 2.3) * Math.PI * 0.5) * 1.4, b.pos.z);
-      m.body.rotation.z = Math.sin(b.transT * 40) * 0.08;
-    } else { m.group.position.set(b.pos.x, Math.max(0, m.group.position.y - dt * 12), b.pos.z); m.body.rotation.z = 0; }
-    if (Math.random() < 0.9) spawnParticles(b.pos.x + rand(-1.5, 1.5), rand(0.2, 3), b.pos.z + rand(-1.5, 1.5), 3, [0x14000a, 0xff2a3a, 0x5a0020], { speed: 2.5, up: 3, life: 0.9 });
-    seraphfallBeats(b);
-    if (k >= 1) finishSeraphfall(b);
-    return;
-  }
+  if (b.transT !== undefined) { b.transT += dt; changeTick(b, dt); return; }
   updateGaze(b, dt);
   const frac = b.hp / b.maxHp;
   if (b.form === 1) {
@@ -2407,7 +2384,8 @@ export function updateBoss(dt) {
       ai.phase = newPhase; ai.pat = null; ai.t = 1.8; b.shield = 1.8; G.shake = 0.5;
       if (newPhase === 2) choirReveal(b);
       else { sfx('scream'); toast('The choir within begins to scream.', 'boss'); pulseVignette(0.7, 0.8); }
-      flashRing(b.pos.x, b.pos.z, 7, 0xd040ff, 0.8);
+      burnRing(b.pos.x, b.pos.z, 8, PAL.choir, 1);
+      spawnParticles(b.pos.x, 2.6, b.pos.z, 26, [0xf4eee2, 0xd6d0c6], { tex: 'mote', speed: 4.5, up: 2.5, grav: 1.4, drag: 1.4, life: 2.2, size: 0.13, spread: 1.6 });
       for (let i = 0; i < 24; i++) bossShot(b, i / 24 * Math.PI * 2, 6);
     }
   }
@@ -2451,7 +2429,7 @@ export function updateBoss(dt) {
       if (ai.pt > ai.n * 0.55 && ai.n < waves) {
         const N = b.form === 2 ? 12 : 14 + ph * 2, off = ai.n * 0.5 * (Math.PI * 2 / N);
         for (let i = 0; i < N; i++) bossShot(b, off + i / N * Math.PI * 2, b.form === 2 ? 4.5 : 6.5);
-        ai.n++; sfx('bossShot'); m.body.position.y += 0.3;
+        ai.n++; sfx('bossShot'); m.body.position.y += 0.3; muzzle(b.pos.x, b.pos.z, b.form === 2 ? 1.2 : 2.6, bossPal(b));
       }
       if (ai.pt > waves * 0.55 + 0.4) endPattern(b);
     } else if (P === 'spiral') {
@@ -2461,6 +2439,7 @@ export function updateBoss(dt) {
         const arms = b.form === 2 ? 4 : ph >= 2 ? 3 : 2;
         for (let k = 0; k < arms; k++) bossShot(b, ai.spin * (b.form === 2 && k % 2 ? -1 : 1) + k * Math.PI * 2 / arms, 5.8, 16, 0.24);
         ai.n++; if (ai.n % 3 === 0) sfx('bossShot');
+        if (ai.n % 6 === 1) muzzle(b.pos.x, b.pos.z, b.form === 2 ? 1.2 : 3, bossPal(b), 1.6);
       }
       if (ai.pt > dur + 0.3) endPattern(b);
     } else if (P === 'rain') {
@@ -2471,14 +2450,14 @@ export function updateBoss(dt) {
         for (let i = 0; i < count; i++) {
           const tx = i === 0 ? p.pos.x : p.pos.x + rand(-5, 5), tz = i === 0 ? p.pos.z : p.pos.z + rand(-5, 5);
           if (!walkable(tx, tz)) continue;
+          // the feather itself drops in the last third of a second, strikes as the mark fills, and stays stuck for a moment
+          const f = featherMesh(), hits = 1.1 + i * 0.08; f.rotation.set(-1.1, rand(0, 6.28), 0); f.visible = false;
+          bossFx(b, f, hits + 1.2, (fx) => { const k = (fx.t - hits) / 0.32, q = fx.mesh; q.visible = k > -1; q.position.set(tx, k < 0 ? 0.55 - k * 13 : 0.55 - Math.max(0, fx.t - hits - 0.9) * 2, tz); if (k > -1 && k < 0 && Math.random() < 0.6) spawnParticles(tx, q.position.y + 0.6, tz, 1, bossPal(b).spark, { tex: 'ember', speed: 0.3, up: 0, grav: 0, life: 0.5, size: 0.08 }); });
           addTelegraph({
-            shape: 'circle', x: tx, z: tz, r: 1.5, dur: 1.1 + i * 0.08, color: b.form === 2 ? 0xff2a3a : 0x2a1030,
+            shape: 'circle', x: tx, z: tz, r: 1.5, dur: hits, color: b.form === 2 ? 0xff2a3a : 0x2a1030,
             onFire: (t) => {
-              flashRing(t.x, t.z, 1.8, 0xfff2e0, 0.3);
-              spawnParticles(t.x, 0.2, t.z, 14, [0xd6d0c6, 0xffffff, 0x5a0c14], { speed: 4, up: 4, life: 0.5 });
+              featherHit(t.x, t.z, bossPal(b));
               sfx('slam'); G.shake = Math.max(G.shake, 0.2);
-              const f = featherMesh(); f.position.set(t.x, 0.55, t.z); f.rotation.set(-1.1, rand(0, 6.28), 0);
-              bossFx(b, f, 1.2, (fx) => { fx.mesh.position.y = 0.55 - Math.max(0, fx.t - 0.9) * 2; });
               if (Math.hypot(G.player.pos.x - t.x, G.player.pos.z - t.z) < 1.5 + G.player.r * 0.5) damagePlayer(bd(30), t.x, t.z, foeSrc(G.boss, 'Feather rain'));
             },
           });
@@ -2486,19 +2465,19 @@ export function updateBoss(dt) {
       }
       if (ai.pt > 1.9) endPattern(b);
     } else if (P === 'charge' || P === 'lunge') {
-      // Approach glides (the choir stops dead); Seraphfall lunges with almost no warning
+      // Approach glides; Seraphfall lunges with almost no warning
       const lunge = P === 'lunge', warn = lunge ? 0.5 : 0.95, speed = lunge ? 24 : 20;
       if (ai.n === 0) {
         ai.n = 1; ai.dir = toP; ai.len = Math.min(lunge ? 11 : 16, d + (lunge ? 2.5 : 4));
         addTelegraph({ shape: 'line', x: b.pos.x, z: b.pos.z, len: ai.len, width: lunge ? 1.8 : 2.2, angle: ai.dir, dur: warn, color: lunge ? 0xff2a3a : 0x2a1030 });
         b.face = ai.dir;
-        if (!lunge) duckMusic(1.2); else sfx('crawl');
+        if (lunge) sfx('crawl'); // no silence before the Approach: the song never breaks off (ADR 0128)
       }
       if (ai.pt > warn && ai.pt < warn + ai.len / speed) {
         moveCircle(b, Math.sin(ai.dir) * speed * dt, Math.cos(ai.dir) * speed * dt);
-        spawnParticles(b.pos.x, 1, b.pos.z, 3, [bossColor(b), 0x400060], { speed: 1, up: 1, life: 0.4 });
+        wake(b.pos.x, b.pos.z, lunge ? 0.7 : 1.8, bossPal(b), ai.dir);
         if (Math.hypot(p.pos.x - b.pos.x, p.pos.z - b.pos.z) < 1.6 && b.contactCd <= 0) { if (damagePlayer(bd(lunge ? 32 : 38), b.pos.x, b.pos.z, foeSrc(b, lunge ? 'Lunge' : 'Charge'))) b.contactCd = 0.8; }
-        if (ai.n === 1) { ai.n = 2; sfx('dodge'); }
+        if (ai.n === 1) { ai.n = 2; sfx('dodge'); burnRing(b.pos.x, b.pos.z, 2.6, bossPal(b), 0.5); }
       }
       if (ai.pt > warn + ai.len / speed + (lunge ? 0.15 : 0.3)) {
         if (!lunge && ph >= 2) for (let i = 0; i < 12; i++) bossShot(b, i / 12 * Math.PI * 2, 5.5);
@@ -2514,28 +2493,28 @@ export function updateBoss(dt) {
           if (!freeAt(x, z, 0.4)) continue;
           const e = spawnEnemy(i === 0 ? 'warrior' : 'swarmer', x, z, null, 'heaven', G.level);
           e.active = true; e.room = b.room; e.xpMul = 0.3; e.summoned = true;
-          spawnParticles(x, 1.5, z, 16, [0x5a0c14, 0xd8d0c4], { speed: 2, up: 2 });
+          rupture(x, z, 1.5, PAL.choir);
+          spawnParticles(x, 1.4, z, 14, [0x5a0c14, 0x8a1a20], { tex: 'drop', speed: 2, up: 2.4, life: 0.8, size: 0.09 });
         }
       }
       if (ai.pt > 1.0) endPattern(b);
     } else if (P === 'hymn') {
-      // The Hymn: the choir inhales, half a second of silence, then a cone of sound from the chest
+      // The Hymn: the choir inhales, then a cone of sound from the chest
       if (ai.n === 0) {
         ai.n = 1; ai.dir = toP; b.face = toP;
-        sfx('choirInhale'); duckMusic(1.3);
+        sfx('choirInhale', HYMN_VOL);
         addTelegraph({
           shape: 'cone', x: b.pos.x, z: b.pos.z, r: 10, half: 0.5, angle: ai.dir, dur: 1.0, color: 0xe8dcff,
           onFire: (t) => {
-            sfx('scream'); G.shake = 0.5; pulseVignette(0.5, 0.2);
-            for (let i = 0; i < 14; i++) {
-              const a = t.angle + rand(-t.half, t.half), r = rand(1, t.r);
-              spawnParticles(t.x + Math.sin(a) * r, 1, t.z + Math.cos(a) * r, 2, [0xffffff, 0xd8d0c4, 0xd040ff], { speed: 3, up: 2, life: 0.5 });
-            }
+            sfx('scream', HYMN_VOL); G.shake = 0.5; pulseVignette(0.5, 0.2);
+            songCone(t.x, t.z, t.r, t.half, t.angle);
             const pp = G.player.pos, ddx = pp.x - t.x, ddz = pp.z - t.z;
             if (Math.hypot(ddx, ddz) < t.r && Math.abs(angDiff(dirAngle(ddx, ddz), t.angle)) < t.half + 0.05) damagePlayer(bd(36), t.x, t.z, foeSrc(G.boss, 'The Hymn'), { ranged: true });
           },
         });
       }
+      // the breath drawn in: motes from the whole cone run to the open chest
+      if (ai.pt < 0.8 && Math.random() < dt * 60) { const a = ai.dir + rand(-0.5, 0.5), r = rand(3, 8); spawnParticles(b.pos.x + Math.sin(a) * r, rand(0.3, 1.6), b.pos.z + Math.cos(a) * r, 1, PAL.choir.spark, { tex: 'mote', speed: r * 1.5, dir: -Math.PI / 2 - a, cone: 0.05, up: 0.9, grav: 0, life: 0.6, size: 0.08 }); }
       if (ai.pt > 1.5) endPattern(b);
     } else if (P === 'lances') {
       if (ai.n === 0) {
@@ -2568,7 +2547,7 @@ export function updateBoss(dt) {
           if (Math.abs(angDiff(a, ai.gap)) < 0.45) continue;
           bossShot(b, a, 5, 20, 0.3);
         }
-        ai.n++; sfx('bossShot'); flashRing(b.pos.x, b.pos.z, 3, 0xff2a3a, 0.3);
+        ai.n++; sfx('bossShot'); muzzle(b.pos.x, b.pos.z, 1.2, PAL.blood, 3);
       }
       if (ai.pt > 0.5 + waves * 0.65 + 0.5) endPattern(b);
     } else if (P === 'dark') {
@@ -2578,13 +2557,13 @@ export function updateBoss(dt) {
         const sp = 5.5;
         if (d > 1.8) moveCircle(b, dx / d * sp * dt, dz / d * sp * dt);
         if (Math.random() < dt * 3) sfx('crawl');
-        if (Math.random() < dt * 4) spawnParticles(b.pos.x + rand(-0.6, 0.6), 0.1, b.pos.z + rand(-0.6, 0.6), 1, [0x1a0006, 0x5a0c14], { speed: 0.3, up: 0.5, life: 0.5 });
+        if (Math.random() < dt * 7) spawnParticles(b.pos.x + rand(-0.6, 0.6), 0.15, b.pos.z + rand(-0.6, 0.6), 1, [0x0c0408, 0x2a0810], { tex: 'smoke', speed: 0.4, up: 0.4, life: 1.1, size: 0.5, alpha: 0.6 });
         if ((ai.pt > 2.4 && d < 3) || ai.pt > 4) {
           ai.n = 2; ai.pt2 = ai.pt; b.hidden = false;
           sfx('scream'); G.shake = 0.5;
           const [sx, sz] = ahead(b, 0.45); // act 2: where the hero is running to
           addTelegraph({ shape: 'circle', x: sx, z: sz, r: 1.7, dur: 0.45, color: 0xff2a3a, onFire: (t) => {
-            flashRing(t.x, t.z, 2, 0xff2a3a, 0.3); sfx('slam');
+            rupture(t.x, t.z, 2.2, bossPal(b)); sfx('slam');
             if (Math.hypot(G.player.pos.x - t.x, G.player.pos.z - t.z) < 1.7 + G.player.r * 0.5) damagePlayer(bd(34), t.x, t.z, foeSrc(G.boss, 'Strike from the dark'));
           } });
         }

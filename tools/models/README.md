@@ -253,3 +253,11 @@ from Higgsfield. Tripo H3.1 timed out twice that evening, so `trellis_2_image_to
 back. Rodin's fast tier puts the colour into the **emissive** slot over a black base; move `emissiveTexture` to
 `baseColorTexture` in the GLB before `pack.sh ... unique_debtor 1024`, or the game shows a black figure. It looks along +Z
 and is fetched with `loadModel()` (`js/assets.js`) only when its boss is about to appear.
+
+## Static props in bulk (ADR 0127)
+
+One picture per prop (single object, plain grey background, three-quarter view from above, no ground), Tripo mesh, then
+`pack.sh raw.glb <name> 512`. Models come out facing **+X**, scaled to largest side 1 and standing on y = 0, so
+`getModel(name, size)` takes the largest side in metres. Read heights (where a flame or lantern hangs) in the browser, not
+from the packed file: its vertices are quantised. A prop that shines gets a line in `GLOWS` (`js/assets.js`), which turns
+the bright pixels of its own texture into light.
