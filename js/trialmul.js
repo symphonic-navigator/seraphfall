@@ -29,6 +29,18 @@ export const DEPTH_TUNE = {
     7: { nd: 2.40, nh: 2.45, ed: 1.90, eh: 2.90, ud: 0.91, uh: 1.08, pk: 1.45, br: 0.60, bm: 0.86, bu: 0.91, bc: 0.77, bh: 0.85, be: 0.65, sh: 0.75 }, // 2026-12-24: after Chris' run ("sehr zäh", but too easy), ADR 0093
     8: { nd: 2.25, nh: 2.70, ed: 1.85, eh: 3.40, ud: 0.89, uh: 0.86, pk: 1.50, br: 0.60, bm: 0.83, bu: 0.91, bc: 0.77, bh: 0.85, be: 0.65, sh: 0.75 }, // 2026-12-24: after Chris' run (no omens: a bit slow, a touch too easy), ADR 0093
   },
+  // Nightmare (ADR 0131), first proposal, 2026-12-26, not played yet: the fights of Normal depth 8 for the average hero who
+  // arrives at each depth (tools/curve/nightmare.mjs); trash gets a little quicker, named elites and Uber Elites stay
+  1: {
+    1: { nd: 4.44, nh: 4.38, ed: 3.65, eh: 8.00, ud: 0.89, uh: 0.80, pk: 1.60, br: 0.60, bm: 0.83, bu: 0.91, bc: 0.77, bh: 0.85, be: 0.65, sh: 0.75 },
+    2: { nd: 3.34, nh: 3.50, ed: 2.75, eh: 6.01, ud: 0.89, uh: 0.80, pk: 1.50, br: 0.60, bm: 0.83, bu: 0.91, bc: 0.77, bh: 0.85, be: 0.65, sh: 0.75 },
+    3: { nd: 2.99, nh: 3.22, ed: 2.46, eh: 5.07, ud: 0.89, uh: 0.77, pk: 1.45, br: 0.60, bm: 0.83, bu: 0.91, bc: 0.77, bh: 0.85, be: 0.65, sh: 0.75 },
+    4: { nd: 2.86, nh: 3.11, ed: 2.36, eh: 5.22, ud: 0.89, uh: 0.75, pk: 1.45, br: 0.60, bm: 0.83, bu: 0.91, bc: 0.77, bh: 0.85, be: 0.65, sh: 0.75 },
+    5: { nd: 2.65, nh: 3.29, ed: 2.18, eh: 5.29, ud: 0.89, uh: 0.70, pk: 1.45, br: 0.60, bm: 0.83, bu: 0.91, bc: 0.77, bh: 0.85, be: 0.65, sh: 0.75 },
+    6: { nd: 2.61, nh: 3.11, ed: 2.14, eh: 5.33, ud: 0.89, uh: 0.70, pk: 1.45, br: 0.60, bm: 0.83, bu: 0.91, bc: 0.77, bh: 0.85, be: 0.65, sh: 0.75 },
+    7: { nd: 2.46, nh: 3.39, ed: 2.02, eh: 4.64, ud: 0.89, uh: 0.82, pk: 1.45, br: 0.60, bm: 0.83, bu: 0.91, bc: 0.77, bh: 0.85, be: 0.65, sh: 0.75 },
+    8: { nd: 2.33, nh: 3.38, ed: 1.92, eh: 4.63, ud: 0.89, uh: 0.79, pk: 1.50, br: 0.60, bm: 0.83, bu: 0.91, bc: 0.77, bh: 0.85, be: 0.65, sh: 0.75 },
+  },
 };
 export const shipFor = (tier, depth) => ({ nd: 1, nh: 1, ed: 1, eh: 1, ud: 1, uh: 1, pk: 1, ...(DEPTH_TUNE[tier]?.[depth] || {}) });
 

@@ -3,7 +3,7 @@
 // and context-sensitive button hints.
 import { gainSnapshot, popGains } from './gains.js';
 import { G } from './state.js';
-import { GEMS, PATHS, PLAYER, GEM_NUMERALS, GEM_TIERS, WEAPONS, isWeapon, canEquip, gemPower, gemScore, gemEffect, gemSwapDelta, LEGENDARY, RUN, XP_TABLE, MAX_CHAR_LEVEL, slotOf, isPassive, isRanged, gemValue, gemUseful, gemParts, deadStat, gemStats, statShort, stackCount, takeOneGem, TOWN, refineCost, gearCount, gemKind, gemStackKey, canFuse, DIFFICULTIES, JEWEL, JEWEL_SLOTS, jewelSockKind } from './data.js';
+import { GEMS, PATHS, PLAYER, GEM_NUMERALS, GEM_TIERS, WEAPONS, isWeapon, canEquip, levelNeeded, gemPower, gemScore, gemEffect, gemSwapDelta, LEGENDARY, RUN, XP_TABLE, MAX_CHAR_LEVEL, slotOf, isPassive, isRanged, gemValue, gemUseful, gemParts, deadStat, gemStats, statShort, stackCount, takeOneGem, TOWN, refineCost, gearCount, gemKind, gemStackKey, canFuse, DIFFICULTIES, JEWEL, JEWEL_SLOTS, jewelSockKind } from './data.js';
 import { syncGemLocks, LEGENDARY_KINDS, kindColours, pouchRows, pouchTiers, stackAt, cellKeyOf, cellLocked, rowLocked, toggleCellLock, toggleRowLock, trashOn, cellTrashed, kindName, cellName, ghostGem, isLegendaryKind, POUCH_PAGES, pageOf, pageTopTier, cellUnavailable } from './pouch.js';
 import { computeStats, spellDamage, weaponDamage, weaponSpeed, dropItem } from './entities.js';
 import { In } from './input.js';
@@ -123,6 +123,8 @@ const stripKey = (gk) => `gem:${gk}:${pairTiers(gk).at(-1) ?? pouchTiers('legend
 const pairNow = () => S.pair || LEGENDARY_KINDS.find((k) => pouchTiers('legendary').some((t) => stackAt(k, t))) || LEGENDARY_KINDS[0];
 
 const eq = () => G.player.eq;
+// an item of a harder difficulty the hero is not far enough for yet (ADR 0131)
+const tooHigh = (it) => levelNeeded(it) > (G.player?.lvl ?? 1);
 const offPath = (it) => ((it.kind === 'ring' || it.kind === 'amulet') && it.school !== G.player.path) || !canEquip(it, G.player.path);
 
 export const isUpgrade = (it) => upgradeGain(it) > 0;
@@ -132,7 +134,7 @@ export const isUpgrade = (it) => upgradeGain(it) > 0;
 export function compareItem(it) {
   const p = G.player, e = p?.eq;
   const none = { gain: 0, ref: null };
-  if (!p || !it) return none;
+  if (!p || !it || tooHigh(it)) return none;
   const rel = (v, ref) => (ref > 0 ? v / ref - 1 : v > 0 ? Infinity : 0);
   switch (it.kind) {
     case 'sword': case 'axe': case 'wand': case 'bow': case 'crossbow': {
@@ -209,6 +211,7 @@ export function deltaLine(it) {
   const p = G.player; if (!p || !it) return { text: '', cls: 'muted' };
   const e = p.eq;
   if (!canEquip(it, p.path)) return { text: `${PATHS[p.path].name}s can't use this`, cls: 'down' };
+  if (tooHigh(it)) return { text: `needs level ${levelNeeded(it)}`, cls: 'down' };
   const pack = (d, unit, what) => ({ text: `${sgn(d, unit)} ${what}`, cls: d > 0 ? 'up' : d < 0 ? 'down' : 'muted' });
   if (it.kind === 'tome') return e.off.kind === 'tome' ? pack(it.power - e.off.power, '%', 'spell damage') : { text: '', cls: 'muted' };
   if (it.kind === 'quiver') return e.off.kind === 'quiver' ? pack(it.power - e.off.power, '%', 'bow damage') : { text: '', cls: 'muted' };
@@ -585,6 +588,7 @@ function describe(it, equipped) {
   const p = G.player, e = p.eq, L = [];
   const tag = KIND_NAME[it.kind];
   const usable = canEquip(it, p.path);
+  if (!equipped && tooHigh(it)) L.push(`<span class="down">Needs level ${levelNeeded(it)}</span>`);
   if (it.kind === 'tome') {
     const cur = e.off;
     L.push(`<b>+${it.power}%</b> spell damage ${equipped || cur.kind !== 'tome' ? '' : delta(it.power, cur.power, '%') + ' <span class="muted">vs equipped</span>'}`);
@@ -902,6 +906,7 @@ function equipItem(it, slot) {
 function useBagItem(it, back) {
   const p = G.player, e = p.eq;
   if (!canEquip(it, p.path)) { toast(`${PATHS[p.path].name}s can't use a ${KIND_NAME[it.kind].toLowerCase()}`); sfx('nomana'); return; }
+  if (tooHigh(it)) { toast(`${it.name} needs level ${levelNeeded(it)}`); sfx('nomana'); return; }
   if (setHolds()) return;
   if (it.kind !== 'gem') {
     const { slot, old } = equipItem(it);
@@ -1015,7 +1020,7 @@ export function planUpgrades(withGear = true) {
     if (it.gems && socks[slot]) { const old = socks[slot]; socks[slot] = it.gems.map((g, i) => g || old[i] || null); }
     v[slot] = it; out.gear.push({ it, slot });
   }
-  const rings = (withGear ? p.bag : []).filter((it) => it.kind === 'ring' && !it.locked && it.school === path && canEquip(it, path)).sort((a, b) => b.power - a.power);
+  const rings = (withGear ? p.bag : []).filter((it) => it.kind === 'ring' && !it.locked && it.school === path && canEquip(it, path) && !tooHigh(it)).sort((a, b) => b.power - a.power);
   for (const it of rings) {
     const slot = ringSlot(v, path), cur = v[slot], worth = cur && cur.school === path ? cur.power : 0;
     if (cur && !(it.power > worth)) break;

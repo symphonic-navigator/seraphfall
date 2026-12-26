@@ -243,17 +243,27 @@ export function bossSet(path, depth, kind = 'ref') {
   ch.from = `${kind === 'good' ? 'Good set' : 'Reference'} for the bosses of depth ${depth}`;
   return ch;
 }
-// The planned hero of Normal depths 7 and 8 (ADR 0093): what a careful player without lucky finds arrives with, to check
+// The planned hero of Normal depths 7 and 8 (ADR 0093) and of every Nightmare depth (ADR 0131): what a careful player without lucky finds arrives with, to check
 // the values against someone in plainer gear than Chris'. Average rolls, items of the depth before, no legendary gems.
 export const PLANNED_SET = 'planned';
-const PLANNED = {
+const planNm = (lvl, il, main, off, armor, ring1, ring2, amulet) => ({ lvl, il, gems: { main: [main], off, armor, ring1: [ring1], ring2: [ring2], amulet: [amulet] } });
+const PLANNED = [{
   7: { lvl: 3, il: 6, gems: { main: [3], off: [3, 3], armor: [3, 3, 3], ring1: [3], ring2: [3], amulet: [3] } },
   8: { lvl: 4, il: 7, gems: { main: [4], off: [4, 4], armor: [4, 3, 4], ring1: [4], ring2: [3], amulet: [4] } },
-};
+}, { // Nightmare: it arrives with tier IV everywhere (Normal's cap) and fuses tier V from depth 3 on (tools/curve/gemset_nm.py)
+  1: planNm(4, 8, 4, [4, 4], [4, 4, 4], 4, 4, 4),
+  2: planNm(4, 9, 4, [4, 4], [4, 4, 4], 4, 4, 4),
+  3: planNm(4, 10, 5, [4, 4], [4, 4, 4], 4, 4, 4),
+  4: planNm(5, 11, 5, [5, 4], [5, 4, 4], 5, 4, 4),
+  5: planNm(5, 12, 5, [5, 5], [5, 4, 4], 5, 4, 5),
+  6: planNm(5, 13, 5, [5, 5], [5, 4, 5], 5, 5, 5),
+  7: planNm(6, 14, 5, [5, 5], [5, 5, 5], 5, 5, 5),
+  8: planNm(6, 15, 5, [5, 5], [5, 5, 5], 5, 5, 5),
+}];
 const PLANNED_COL = { main: ['sapphire'], off: ['emerald', 'emerald'], armor: ['ruby', 'topaz', 'ruby'], ring1: ['amethyst'], ring2: ['amethyst'], amulet: ['amethyst'] };
-export const hasPlanned = (path, tier, depth) => path === 'bow' && tier === 0 && !!PLANNED[depth];
-export function plannedSet(depth) {
-  const P = PLANNED[depth], ch = defaultSet('bow', depth, 0);
+export const hasPlanned = (path, tier, depth) => path === 'bow' && !!PLANNED[tier]?.[depth];
+export function plannedSet(depth, tier = 0) {
+  const P = PLANNED[tier][depth], ch = defaultSet('bow', depth, tier);
   ch.lvl = P.lvl; ch.picks = { might: P.lvl - 1 };
   for (const [k, tiers] of Object.entries(P.gems)) Object.assign(ch.gear[k], { il: P.il, roll: 1, gems: tiers.map((t, i) => ({ c: PLANNED_COL[k][i], t })) });
   ch.from = `Planned hero: average gear on arrival at depth ${depth}`;
@@ -278,7 +288,7 @@ export function setChoices(path, tier, depth) {
 function resolveSet(id, path, tier, depth) {
   if (id === SCALE_SET && path === 'bow' && scaleTrial(tier, depth)) return refHero(tier, depth);
   if (id === BOSS_REF && path === 'bow' && tier === 0) { const ch = bossSet(path, depth); if (ch) return ch; }
-  if (id === PLANNED_SET && hasPlanned(path, tier, depth)) return plannedSet(depth);
+  if (id === PLANNED_SET && hasPlanned(path, tier, depth)) return plannedSet(depth, tier);
   if (id === 'snap') { const s = load().snaps[`${path}:${tier}:${depth}`]; if (s) return clone(s.ch); }
   if (id?.startsWith('lib:')) { const ch = getLib('characters', id.slice(4)); if (ch?.path === path) return ch; }
   return defaultSet(path, depth, tier);
