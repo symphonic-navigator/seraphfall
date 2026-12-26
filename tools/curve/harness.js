@@ -73,11 +73,12 @@
   // one Unique boss (ADR 0088) in a room of the size of its lair
   const unique = (d, id, m) => ({ ...window.__lab.defaultSituation(), arena: { w: 17, h: 15, biome: BIOME_AT[d], pillars: [] }, depth: d, hero: { x: 3, z: 7 }, foes: [{ unique: id, x: 11, z: 7, hp: m?.hp || 1, dmg: m?.dmg || 1 }] });
   // run `seeds` fights of one kind; returns per-fight results
-  function batch({ d, m, kind, seeds, gems, id, character, tier = 0, skill = 'average', maxTime = 120 }) {
+  function batch({ d, m, kind, seeds, gems, id, character, tier = 0, sitTier = 0, skill = 'average', maxTime = 120 }) {
     const ch = character || (tier ? window.__trial.defaultSet('bow', d, tier) : hero(d, gems));
     const out = [];
     for (const seed of seeds) {
       const sit = kind === 'unique' ? { ...unique(d, id, m), tier } : kind === 'trash' ? trash(d, m, seed) : elite(d, m, seed, kind === 'uber');
+      if (sitTier) sit.tier = sitTier; // the difficulty's own life, damage and speed, and awakened gems
       const log = window.__lab.run({ character: ch, situation: sit, seed, bot: { skill }, maxTime });
       const r = log.result;
       out.push({ seed, outcome: r.outcome, time: r.time, taken: r.taken, maxHp: r.maxHp ?? log.hero?.maxHp, hp: r.hp, kills: r.kills, foes: sit.foes.length, dealt: r.dealt, leeched: r.leeched || 0, healed: r.healed || 0, ...(kind === 'unique' ? hits(log) : {}) });
@@ -86,5 +87,11 @@
   }
   // the hero's gear sheet (gearsim): dps, ehp, life ...
   const sheet = (d, gems) => { const s = window.__lab.gearSheet(hero(d, gems)); return { dps: s.dps, ehp: s.ehp, life: s.life, dr: s.dr, alpha: s.alpha }; };
-  window.__curve = { hero, trash, elite, batch, sheet };
+  // a hero's gear sheet as if on difficulty `tier` (Seraphic gems and better awaken there)
+  const sheetOn = async (ch, tier, target) => {
+    const D = await import('/js/data.js'), t0 = D.RUN.tier;
+    D.RUN.tier = tier; D.RUN.diff = D.DIFFICULTIES[tier];
+    try { const x = window.__lab.gearSheet(ch, target ? { target } : undefined); return { dps: x.dps, ehp: x.ehp, life: x.life, dr: x.dr }; } finally { D.RUN.tier = t0; D.RUN.diff = D.DIFFICULTIES[t0]; }
+  };
+  window.__curve = { hero, trash, elite, batch, sheet, sheetOn };
 })();

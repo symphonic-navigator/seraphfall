@@ -5,7 +5,7 @@ import { rlHit, rlKill, rlSource, rlDrop, rlPicked, rlOrb, rlHurt, rlCount } fro
 import {
   rand, randi, pick, clamp, ENEMIES, SKINS, SKIN_TUNE, rollEnemyType, enemyHpMul, enemyDmgMul, PLAYER, PATHS, GEMS,
   GEM_SPEC, gemSpec, JEWEL, JEWEL_SLOTS, jewelSockKind, makeWeapon, makeArmor, makeJewel, rollLoot, scaleFor, ITEM_COLOR, biomeFor, foeBiomeFor, MAX_LEVEL, RUN, lootLevel, gemPower, gemParts,
-  WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, archonNormal, archonLastWordsVoice, ARCHON_FADE, archonWinAt, relicLevel, DIFFICULTIES, TRAP, bowSlot, isPassive, isRanged, threat, bagAdd, gearCount, SCALING,
+  WEAPONS, SLOT_KINDS, XP_TABLE, MAX_CHAR_LEVEL, xpMul, THOROUGH, archonTune, archonLastWordsVoice, ARCHON_FADE, archonWinAt, relicLevel, DIFFICULTIES, TRAP, bowSlot, isPassive, isRanged, threat, bagAdd, gearCount, SCALING,
 } from './data.js';
 import { moveCircle, rollOverLava, walkable, gateBetween, shotBlocked, roomAt, lineClear, flowStep, freeAt, findPath, flowDist, tileAt, W, H, T } from './dungeon.js';
 import { LAVA } from './lava.js';
@@ -240,6 +240,7 @@ export function applyLevelChoice(id) {
   p.lvl++; p.levelUps = Math.max(0, p.levelUps - 1);
   computeStats();
   p.hp = p.stats.maxHp; p.mana = p.stats.maxMana;
+  onInventoryChanged(); // an item kept for this level is an upgrade now (ADR 0131)
 }
 export const xpProgress = () => {
   const p = G.player;
@@ -2020,7 +2021,7 @@ export function updateDoors(dt) {
 //   lie on the floor as grasping hands. In death the mask reforms and it says: "Thank you."
 //   Both changes are staged in archonscenes.js (ADR 0123).
 export const BOSS = {
-  hp: 3900,            // form 1 life (times the tier's bossHp, on Normal also ARCHON_NORMAL); was 2600 before the threat shift
+  hp: 3900,            // form 1 life (times the tier's bossHp, also ARCHON_TUNE); was 2600 before the threat shift
   dmg: 1.18,           // all Archon damage; follows depth 8's foes (enemyDmgMul at threat 10 vs 8)
   unboundHp: 1.2,      // form 2 life as a fraction of form 1 (0.6 before its three acts, ADR 0122)
   unboundDmg: 0.9,     // form 2 damage, as the fight takes longer
@@ -2028,12 +2029,12 @@ export const BOSS = {
   hands: 8, handRoot: 0.9, handCd: 4,          // grasping hands (form 2)
   pools: 4, poolR: 3.0,                        // pools of light in the dark (form 2)
 };
-const bd = (x) => x * BOSS.dmg * archonNormal(RUN.tier, 'dmg') * RUN.diff.dmg * (G.boss?.thorough ? THOROUGH.bossDmg : 1) * (G.boss?.form === 2 ? BOSS.unboundDmg : 1);
+const bd = (x) => x * BOSS.dmg * archonTune(RUN.tier, 'dmg') * RUN.diff.dmg * (G.boss?.thorough ? THOROUGH.bossDmg : 1) * (G.boss?.form === 2 ? BOSS.unboundDmg : 1);
 
 export function spawnBoss(room) {
   warmArchonFx(G.levelGroup); warmPyro(G.levelGroup);
   const model = makeArchonModel();
-  const hp = Math.round(BOSS.hp * archonNormal(RUN.tier, 'hp') * RUN.diff.bossHp);
+  const hp = Math.round(BOSS.hp * archonTune(RUN.tier, 'hp') * RUN.diff.bossHp);
   const b = {
     isBoss: true, name: 'The Fallen Archon', type: 'boss', def: { resPhys: 0, myth: 1 },
     pos: new THREE.Vector3(room.cx - 0.5, 0, room.cy - 0.5), r: 1.0, hp, maxHp: hp, form: 1,

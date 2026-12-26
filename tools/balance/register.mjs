@@ -15,6 +15,7 @@ Object.defineProperty(globalThis, 'localStorage', {
   configurable: true,
   value: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) },
 });
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
 // timers fired by toasts and effects should not keep a simulation alive or run late
 globalThis.setTimeout = () => 0;
 

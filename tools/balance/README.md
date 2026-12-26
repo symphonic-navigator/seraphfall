@@ -59,3 +59,5 @@ Modelled (`engine.mjs`, constants at the top):
 
 Treat absolute death rates as depending on these assumptions; the shape of the curves (which depth spikes,
 how TTK and XP move with depth) is the reliable part.
+
+`--tiers 2` chains only Normal and Nightmare (default 3, all difficulties).
