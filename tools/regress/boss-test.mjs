@@ -103,9 +103,9 @@ try {
   await until(() => window.__G.trial?.ended); check(await page.evaluate((n) => { const l = window.__rec.last(); return l.no > n && l.boss === 'The Lullaby Nurse' && l.result.outcome === 'death'; }, lastNo), 'the lost fight has its own log'); check(await page.evaluate(() => window.__trial.results().at(-1).outcome === 'died' && window.__trial.results().at(-1).boss === 'nurse'), 'a death is recorded');
   await page.click('#trial [data-act=title]'); await until(() => window.__G.mode === 'title');
   check(await slots() === before, 'the saved run and the achievements are untouched');
-  // an ordinary trial of the same depth is as before
+  // an ordinary trial of the same depth: everybody lives there, the boss of the depth too (ADR 0130)
   await page.evaluate(() => window.__trial.start({ path: 'bow', tier: 0, depth: 6, set: 'default' })); await until(() => window.__G.mode === 'play' && window.__G.trial?.t0 != null);
-  check(await page.evaluate(() => !window.__G.trial.boss && window.__G.enemies.length > 30 && !window.__G.enemies.some((e) => e.unique)), 'an ordinary trial has its foes and no boss');
+  check(await page.evaluate(() => !window.__G.trial.boss && window.__G.enemies.length > 30 && window.__G.enemies.filter((e) => e.unique).length === 1), 'an ordinary trial has its foes and one boss');
 } catch (e) { check(false, `stopped: ${e.message.split('\n')[0]}`); }
 check(!errors.length, 'no page errors');
 await browser.close(); server.close();
