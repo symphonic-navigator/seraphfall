@@ -21,6 +21,8 @@ alternate between several songs.
   resumes where it stopped.
 - A track in `MUSIC_TRACKS` can have `files`: at each loop seam the crossfade goes to the next file, then round again.
   Tracks without `files` loop their one file as before.
+- The last song heard of each playlist is remembered in the browser (`seraphfall.songs`). A page opened anew goes on with
+  the song after it; before, every reload began with the first song again (added 2026-12-26, Chris noticed it).
 - Levels: forest and cellar at -14 LUFS, town at -16. Hell (-11.7) and heaven (-10.8) stay the loudest, both songs of each at
   the same level.
 - The two boss songs are unchanged. `music/bossdark.mp3` must never be replaced or re-encoded.

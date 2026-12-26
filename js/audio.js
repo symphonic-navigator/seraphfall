@@ -48,6 +48,17 @@ function cueNext(t) {
   const el = t.els[1 - t.cur], i = (t.song + 1) % t.files.length;
   if (el._song !== i) { el._song = i; el.src = songUrl(t.files[i]); }
 }
+// The last song heard of each playlist, remembered in this browser: a page opened anew goes on with the song after it.
+// Otherwise every reload would begin with the first song again (ADR 0125).
+const HEARD = 'seraphfall.songs';
+let heard = {};
+try { heard = JSON.parse(localStorage.getItem(HEARD) || '{}') || {}; } catch (e) { /* storage unavailable */ }
+const firstSong = (name, files) => (files.indexOf(heard[name]) + 1) % files.length;
+function keepHeard(name) {
+  const t = tracks[name]; if (!t || t.files.length < 2 || heard[name] === t.files[t.song]) return;
+  heard[name] = t.files[t.song];
+  try { localStorage.setItem(HEARD, JSON.stringify(heard)); } catch (e) { /* ignore */ }
+}
 // which file of a track is playing (playlists move through theirs)
 export const currentSong = () => { const t = tracks[current]; return t ? t.files[t.xf !== null ? (t.song + 1) % t.files.length : t.song] : null; };
 // playback position of a track in seconds ({ t, dur }), for the music player
@@ -92,14 +103,15 @@ function endLoop(t, abort = false) {
   const from = t.els[t.cur], to = t.els[1 - t.cur];
   const stop = abort ? to : from;
   stop.pause(); stop.currentTime = 0;
-  if (!abort) { t.cur = 1 - t.cur; t.song = (t.song + 1) % t.files.length; cueNext(t); }
+  if (!abort) { t.cur = 1 - t.cur; t.song = (t.song + 1) % t.files.length; cueNext(t); if (tracks[current] === t) keepHeard(current); }
   t.xf = null;
 }
 
 export function initAudio() {
   for (const { id: name, files = [name], top = false } of MUSIC_TRACKS) {
-    const mk = () => { const a = new Audio(songUrl(files[0])); a._song = 0; a.loop = false; a.preload = 'auto'; a.volume = 0; return a; };
-    const t = { els: [mk(), mk()], files, top, song: 0, cur: 0, xf: null, vol: 0, target: 0 };
+    const song = firstSong(name, files);
+    const mk = () => { const a = new Audio(songUrl(files[song])); a._song = song; a.loop = false; a.preload = 'auto'; a.volume = 0; return a; };
+    const t = { els: [mk(), mk()], files, top, song, cur: 0, xf: null, vol: 0, target: 0 };
     t.els[1].preload = 'none';
     // safety net: frames stop in a background tab, so a voice can run out before the crossfade starts
     t.els.forEach((a, i) => a.addEventListener('ended', () => {
@@ -136,6 +148,7 @@ export function setTrack(name, fromStart = false) {
     t.target = k === name ? 1 : 0; t.part = null;
     if (k === name) { voice(t).play().catch(() => {}); t.els[1 - t.cur].preload = 'auto'; cueNext(t); }
   }
+  keepHeard(name);
 }
 
 export function setMuted(on) {
