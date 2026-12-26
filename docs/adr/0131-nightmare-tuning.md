@@ -1,6 +1,6 @@
 # ADR 0131: Nightmare tuning and items that need a level
 
-- Status: proposed, waiting for Chris' play test
+- Status: accepted (Chris, 2026-12-26: the average hero as the measure, items with a level); the values wait for his play test
 - Date: 2026-12-26
 
 ## Context
@@ -21,7 +21,10 @@ with the progression of items, gems and character levels, and the Rambo factor (
   the same number of hits, given and taken, as on Normal; before, it hit softer than on Normal.
 - **Items need a level** (`ITEM_LEVELS`): item level 9 and up character level 3, 17 and up level 5. The foes alone stop a
   fresh hero in the first halls, but a bow of item level 9 from the first chest carried it through 5 of 12, and a full set
-  through 10 of 12. Gems stay free. A hero who ascends is level 4 or more, so it never meets the rule. Worn items stay on.
+  through 10 of 12. Gems stay free. A find that would be an upgrade at
+  that level is kept (Chris, 2026-12-26): the best one per slot, two rings, gets the item lock of ADR 0028, so it cannot be
+  sacrificed, dropped or sent off with the companion. The lock goes with the level or when something better is found;
+  unlocking by hand holds (`syncLevelLocks` in `js/inventory.js`). A hero who ascends is level 4 or more, so it never meets the rule. Worn items stay on.
 - The "Planned hero" gear set of the Depth Trials exists for all eight Nightmare depths.
 
 ## Consequences

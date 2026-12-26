@@ -60,12 +60,16 @@ try {
   check(h2.kind === 'death' && h2.held && !h2.hurt && d.wings === w0, `his end holds the hero, and the Archon has his wings again (${d.wings} of ${w0})`);
   const q = await page.evaluate(() => ({ text: document.querySelector('#opening .oq').textContent, low: document.getElementById('opening').classList.contains('low') }));
   check(q.text.length > 3 && q.low, `the last words stand at the bottom ${JSON.stringify(q)}`); await shot('last-words');
+  // the farewell takes its time (Chris, 2026-12-26): silence after the words, then the gold, then the credits
+  await until(() => window.__scene.state()?.t > 12); const s = await page.evaluate(() => ({ there: window.__G.boss.model.group.visible, op: +document.querySelector('#opening .oq').style.opacity || 0, t: window.__scene.state().t })); check(s.there, `he still stands there after his words ${JSON.stringify(s)}`); await shot('silence');
+  await until(() => window.__scene.state()?.t > 16.5); const v = await page.evaluate(() => ({ mode: window.__G.mode, there: window.__G.boss.model.group.visible, ...window.__scene.state() })); check(v.mode === 'play' && v.held && !v.there, `the gold hangs in the air, the hero still held ${JSON.stringify(v)}`); await shot('gold');
+  await until(() => window.__G.mode === 'credits' || !document.body.classList.contains('opening')); const w = await page.evaluate(() => window.__G.boss.deathT); check(w > 20, `the credits wait for it (${w.toFixed(1)} s)`);
   await credits(); check(await page.evaluate(() => document.getElementById('win').classList.contains('show')), 'the run is won');
   // the second time: one press
   await arena(); const c = await page.evaluate(() => ({ form: window.__G.boss.form, scene: window.__scene.state(), zoom: window.__G.camera.zoom })); check(!c.scene && c.form !== 2 && c.zoom === 1, `a new fight starts clean ${JSON.stringify(c)}`);
   await kill(); await until(() => window.__scene.state()?.t > 1.4); await page.keyboard.press('Enter'); await until(() => !window.__scene.state(), null, 4000);
   const g = await free(); check(g.form === 2 && g.crawler === 2 && !g.inv && g.hud, `one press skips the change, with the same end ${JSON.stringify(g)}`);
-  await kill(); await until(() => window.__scene.state()?.t > 1.6); await page.keyboard.press('Enter'); await until(() => window.__G.mode === 'credits', null, 9000); await credits(); check(true, 'one press skips his end');
+  await kill(); await until(() => window.__scene.state()?.t > 1.6); await page.keyboard.press('Enter'); await until(() => window.__scene.state()?.t >= 14); await page.keyboard.press('Enter'); await until(() => window.__G.mode === 'credits', null, 4000); await credits(); check(true, 'one press skips to the gold, the next to the credits');
   // quick: never held
   await start('&opening=off'); await arena(); await kill(); await until(() => window.__scene.state()?.t > 1); const o = await page.evaluate(() => [window.__scene.state().held, document.body.classList.contains('opening'), window.__G.camera.zoom]);
   const t0 = await page.evaluate(() => window.__G.time); await until(() => !window.__scene.state()); const len = await page.evaluate(() => window.__G.time) - t0;

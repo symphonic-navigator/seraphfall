@@ -13,13 +13,13 @@ import { toonC, basicC, GEO, part, spawnParticles } from './gfx.js';
 import { texMat } from './textures.js';
 import { getModel } from './assets.js';
 import { makeRiggedModel, hasRig } from './rigged.js';
-import { biomeFor, GEMS, GEM_TIERS, TOWN, PLAYER, RUN, LEGENDARY, dustValue, rollGambleTier, stakeCost, gemTopFor, fuseDepthFor, makeGem, makeLegendaryGem, rand, bagAdd, stackCount, takeOneGem, canFuse, fusedGem, altarGemCap, fuseCap, legendaryTierFor, refineCost, refineTotal, refinedGem, legendaryName, refineCap, refineUnlock } from './data.js';
+import { biomeFor, GEMS, GEM_TIERS, TOWN, PLAYER, RUN, LEGENDARY, dustValue, rollGambleTier, stakeCost, gemTopFor, fuseDepthFor, makeGem, makeLegendaryGem, rand, bagAdd, stackCount, takeOneGem, canFuse, fusedGem, altarGemCap, fuseCap, legendaryTierFor, refineCost, refineTotal, refinedGem, legendaryName, refineCap, refineUnlock, levelNeeded } from './data.js';
 import { syncGemLocks, trashOn } from './pouch.js';
 import { In } from './input.js';
 import { sfx } from './audio.js';
 import { greet, farewell, loadTownTalk } from './towntalk.js';
 import { toast, glyph } from './ui.js';
-import { icon, bagUpgrades, onInventoryChanged, socketCompareLines, socketSwapLines, socketOf, toggleLock } from './inventory.js';
+import { icon, bagUpgrades, onInventoryChanged, syncLevelLocks, socketCompareLines, socketSwapLines, socketOf, toggleLock } from './inventory.js';
 import { computeStats, dropItem } from './entities.js';
 
 const $ = (id) => document.getElementById(id);
@@ -331,7 +331,7 @@ export function openAltar(kind, tab = 0, opts = {}) {
 // (unmark one by hand to keep it this time)
 function premark() {
   if (tabId() !== 'sacrifice') return;
-  syncGemLocks();
+  syncGemLocks(); syncLevelLocks();
   for (const b of G.player.bag) if (b.kind === 'gem' && b.trash && !b.locked) A.marked.add(b);
 }
 export function closeAltar() {
@@ -384,7 +384,7 @@ function renderSacrifice(list) {
   const body = list.map((it, i) => {
     if (it.all) return `<div class="arow ${sel(i)}" data-i="${i}"><span class="ic"></span><span class="an">${trashOn() ? 'Mark everything except upgrades and locked items, with throwaway gems' : 'Mark all gear except upgrades and locked items'}</span><span class="av"></span></div>`;
     const up = ups.has(it);
-    if (it.locked) return `<div class="arow locked ${sel(i)}" data-i="${i}">${icon(it)}<span class="an">${esc(it.name)}${stackCount(it) > 1 ? ` ×${stackCount(it)}` : ''}<small class="muted">Locked: kept out of every offering</small></span><span class="av">🔒</span></div>`;
+    if (it.locked) return `<div class="arow locked ${sel(i)}" data-i="${i}">${icon(it)}<span class="an">${esc(it.name)}${stackCount(it) > 1 ? ` ×${stackCount(it)}` : ''}<small class="muted">${it.lvLock ? `Kept for level ${levelNeeded(it)}` : 'Locked'}: out of every offering</small></span><span class="av">🔒</span></div>`;
     return `<div class="arow ${sel(i)} ${A.marked.has(it) ? 'marked' : ''}" data-i="${i}">${icon(it)}<span class="an">${esc(it.name)}${stackCount(it) > 1 ? ` ×${stackCount(it)}` : ''}${up ? ' <em class="aup">▲ upgrade</em>' : ''}${it.trash ? '<small class="muted">🗑 Throwaway: goes with every offering</small>' : ''}${it.gem2 && refineTotal(it) ? '<small class="muted">Legendary: you can refine it instead (Refine tab)</small>' : ''}</span><span class="av">✦ ${dustValue(it)}</span></div>`;
   }).join('') + (list.length === 1 ? '<div class="muted" style="padding:10px">Your bag is empty. Bring back what the dungeon gives you.</div>' : '');
   const cur = list[A.i];
@@ -490,7 +490,7 @@ export function renderAltar() {
 
 function toggleRow() {
   const list = rows(), it = list[A.i]; if (!it) return;
-  syncGemLocks();
+  syncGemLocks(); syncLevelLocks();
   if (it.all) {
     A.marked.clear();
     const ups = bagUpgrades();
@@ -504,7 +504,7 @@ function sacrifice() {
   const p = G.player;
   if (!A.marked.size) { toast('Mark the items you want to give up first'); return; }
   let total = 0;
-  syncGemLocks();
+  syncGemLocks(); syncLevelLocks();
   for (const it of [...A.marked]) if (it.locked) A.marked.delete(it); // never offer a locked item (ADR 0028)
   if (!A.marked.size) { toast('Every marked item is locked'); return; }
   for (const it of A.marked) {

@@ -152,7 +152,7 @@ const CHAPTERS = [
 
   { id: 'gear', title: 'Gear & sockets', html() {
     const w = WEAPONS;
-    return `<p>Slots: main hand, off hand, armor, two rings and an amulet. Items roll damage (or power, armor) from their item level; deeper depths and harder tiers drop higher levels. Items of level 9 and up (Nightmare) need character level 3, those of level 17 and up (Judgement) level 5. Names show the material: Iron, Infernal, Seraphic.</p>
+    return `<p>Slots: main hand, off hand, armor, two rings and an amulet. Items roll damage (or power, armor) from their item level; deeper depths and harder tiers drop higher levels. Items of level 9 and up (Nightmare) need character level 3, those of level 17 and up (Judgement) level 5; the best find per slot stays locked in your bag until you have the level. Names show the material: Iron, Infernal, Seraphic.</p>
       ${table([
         row('Sword / axe', `The axe hits ~30% harder per blow (alpha strike), the sword keeps ~7% more damage per second.`),
         row('Bow / crossbow', 'The same trade for the Hunter: the crossbow is the axe.'),
