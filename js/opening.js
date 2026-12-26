@@ -38,6 +38,7 @@ export const OPENING = {
   out: [0.15, 2.7], in: [4.7, 8.5], turn: [0.5, 8.5], // the camera: back, in again, once around
   zoom: 0.27, darkZoom: 1.1,      // how far out, and the slow push in during the dark
   fall: [1.1, 4.3], fallT: 2.4,   // the farthest hall breaks off, the nearest; how long one falls
+  rubble: 0.7,                    // sfx/heavenFall.mp3: loud while the halls go, low again before the hero speaks
   rings: [3.2, 4.8],              // the golden machinery and the drifting rocks follow
   hero: 4.6,                      // the hero says his line to him (barks.js); a long one ends in the fight
   end: 8.6,
@@ -175,7 +176,7 @@ function collapse(t) { // t from the light on
     if (w.gone) { w.on = false; continue; }
     const f = t - w.at; w.on = f > 0; if (!w.on) continue;
     const len = w.light ? 0.7 : OPENING.fallT, k = cl(f / len);
-    if (!w.heard && !w.light) { w.heard = true; G.shake = Math.max(G.shake, 0.22); dust(w); }
+    if (!w.heard && !w.light) { w.heard = true; G.shake = Math.max(G.shake, 0.22); dust(w); crack(t, w.at); }
     if (w.light) { w.s = 1 - sm(k); w.y = -0.6 * k * k; _q.identity(); } else {
       const g = Math.max(0, f - 0.3); // it trembles, then it goes
       w.y = -7 * g * g + (g ? 0 : Math.sin(f * 60) * 0.05);
@@ -196,6 +197,13 @@ function collapse(t) { // t from the light on
     x.o.position.copy(x.p).applyMatrix4(w.m); x.o.quaternion.copy(w.q).multiply(x.q); x.o.scale.copy(x.s).multiplyScalar(Math.max(w.s, 1e-4));
   }
   for (const s of P.sky) { const f = t - s.at; if (f > 0) { s.o.userData.sink = 5 * f * f; if (f > 3) s.o.visible = false; } }
+}
+// every hall cracks off with a sound of its own, louder the closer it is; the last ones stay below the hero's line
+function crack(t, at) {
+  if (t > OPENING.end || t < (S.nextCrack ?? 0)) return; // skipped: all of it is gone at once, without a sound
+  S.nextCrack = t + 0.17; S.cracks = (S.cracks || 0) + 1;
+  const near = cl(span(at, OPENING.fall));
+  sfx(`heavenSlab${1 + S.cracks % 2}`, (0.5 + 0.5 * near) * (OPENING.hero - at < 1 ? 0.5 : 1));
 }
 function dust(w) { spawnParticles(w.x, 0.3, w.z, 18, [0xfff6da, 0xffe9b8, 0xffffff], { tex: 'smoke', speed: 5, up: 1.5, grav: 1, life: 1.2, size: 0.7, spread: 6 }); }
 
@@ -265,6 +273,7 @@ export function updateOpening(rawDt) {
       sfx('archonCollapse'); setTrack('boss');
     }
     lights(l);
+    if (l >= OPENING.rubble && !S.stopRubble) S.stopRubble = playScene('heavenFall') || (() => {});
     if (l > OPENING.fall[0] - 0.3) collapse(l);
     if (l >= OPENING.hero && !S.spoke) { S.spoke = true; barkScene('archon'); }
   }
@@ -312,7 +321,7 @@ function settle(skipped) {
   const left = map.left = new Uint8Array(W * H);
   for (let i = 0; i < map.grid.length; i++) { if (map.roomId[i] === room) left[i] = 1; else if (map.grid[i] !== T.VOID) map.grid[i] = T.WALL; }
   computeFlow(p.pos.x, p.pos.z);
-  if (skipped) { S.stopSound?.(); setSeen(); if (!S.spoke) barkScene('archon', true); }
+  if (skipped) { S.stopSound?.(); S.stopRubble?.(); setSeen(); if (!S.spoke) barkScene('archon', true); }
   const { got, kept, legendary } = S;
   dropOpening();
   p.iframes = Math.max(p.iframes || 0, 0.8);

@@ -17,7 +17,7 @@ const server = createServer(async (req, res) => {
   let body; try { body = await readFile(p); } catch { res.writeHead(404); res.end(); return; }
   res.writeHead(200, { 'content-type': types[path.extname(p)] || 'application/octet-stream' }); res.end(body);
 }).listen(0);
-const browser = await chromium.launch({ args: ['--use-gl=swiftshader'] });
+const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--autoplay-policy=no-user-gesture-required'] });
 const page = await browser.newPage({ viewport: { width: 640, height: 360 } });
 let fail = 0; const errors = [];
 page.on('pageerror', (e) => { errors.push(e.message); console.log('pageerror', e.stack); });
@@ -56,6 +56,9 @@ const same = (f, what) => {
   check(f.zoom === 1 && f.fog === 26 && f.open === 0 && f.radiant > 0.5, `${what}: camera and fog as in play, the sky stays radiant`);
 };
 try {
+  // what sounds in the scene: [length of the clip, loudness, second of the scene]
+  await page.addInitScript(() => { window.__played = []; const c = AudioNode.prototype.connect, s = AudioBufferSourceNode.prototype.start; AudioNode.prototype.connect = function (n, ...a) { this._to = n; return c.call(this, n, ...a); }; AudioBufferSourceNode.prototype.start = function (...a) { const t = window.__opening?.state()?.t; if (t !== undefined && this.buffer) window.__played.push([this.buffer.duration, this._to?.gain?.value ?? 1, t]); return s.apply(this, a); }; });
+  const rubble = () => page.evaluate(() => { const O = window.__opening.OPENING, p = window.__played.map(([d, g, t]) => [d, g, t - O.light]); window.__played = []; return { fall: p.filter(([d]) => Math.abs(d - 7.5) < 0.12).map((x) => x[2]), slabs: p.filter(([d]) => Math.abs(d - 2.6) < 0.12).map(([, g, t]) => [+t.toFixed(2), +g.toFixed(2)]), hero: O.hero }; });
   await page.goto(`http://localhost:${server.address().port}/?dev=1&wisp=off`);
   await until(() => window.__G?.mode === 'title' && window.__dbg);
   await page.evaluate(() => window.__dbg.run('bow')); await until(() => window.__G.mode === 'play');
@@ -77,10 +80,13 @@ try {
   check(over[0] === 0 && /silences every omen/.test(over[1]) && /One find/.test(over[1]), `the omens end with the fight, and the hero reads what came along (${over[1]})`);
   check(len > 18 && len < 40, `it took ${len.toFixed(1)} s`);
   check(a.names.includes('Left behind') && !a.names.includes('Thrown away') && !a.floor.length, `the loot of the other halls is in the bag, what was thrown away is not (${a.names.filter((x) => x).join(', ')})`);
+  const n = await rubble(); check(n.fall.length === 1 && n.fall[0] > 0.5 && n.fall[0] < 1.5 && n.slabs.length >= 4, `heaven falls apart audibly, hall by hall ${JSON.stringify(n)}`);
+  check(n.slabs.every(([t, g]) => t < n.hero + 0.4 && (t < n.hero - 0.7 || g < 0.5)), 'and the hero can be heard over the last of it');
   // again, with a full bag: one press
   await enter({ full: true }); await until(() => window.__opening.state()?.t > 1); 
   check(await page.evaluate(() => window.__opening.state().seen && +document.querySelector('#opening .osk').style.opacity > 0), 'the second time it offers to be skipped');
   await page.keyboard.press('Enter'); await until(() => window.__G.mode === 'play' && window.__G.boss.active, null, 5000);
+  const m = await rubble(); check(!m.fall.length && !m.slabs.length, 'skipped, nothing crumbles');
   const b = await after(); same(b, 'skipped');
   check(b.floor.some(([n, inn]) => n === 'Left behind' && inn) && !b.names.includes('Left behind'), `bag full: the find lies in the sanctum ${JSON.stringify(b.floor)}`);
   // a new depth is whole again

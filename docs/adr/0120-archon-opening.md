@@ -45,3 +45,7 @@ How it fits into the game:
 - The change to Seraphfall and the way back are staged in ADR 0123, which also turns the dark fully black, with two
   watching eyes.
 - Test: `tools/regress/archon-opening.mjs`.
+- Added 2026-12-26, because Chris heard nothing while heaven fell: `archonCollapse` is the burst of light and is over before
+  most halls go. Now `heavenFall` (rubble and deep rumble) lies under the whole fall, and every hall cracks off with
+  `heavenSlab1/2`, louder the closer it is. The rubble is mixed about 9 dB lower from the fourth second on and the last
+  cracks play at half, so the hero's line stays clear. Skipping plays none of it.
