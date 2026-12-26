@@ -62,7 +62,7 @@ try {
     const lines = await page.evaluate((h) => Object.values(T.B.LINES[h]).flat().map((l) => l[0]), hero);
     const bad = [];
     for (const k of lines) if ((await page.request.get(`http://localhost:${server.address().port}/sfx/barks/${hero}_${k}.mp3`)).status() !== 200) bad.push(k);
-    check(lines.length === 7 && !bad.length, `${hero}: ${lines.length} lines, all have a clip ${bad}`);
+    check(lines.length === new Set(lines).size && lines.length >= 8 && !bad.length, `${hero}: ${lines.length} lines, all have a clip ${bad}`);
 
     check(await page.evaluate(() => T.until('depth1.0')) && (await mem()).last === 'depth1', `${hero}: speaks on entering depth 1`);
 

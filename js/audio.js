@@ -317,11 +317,11 @@ export const voiceBusy = () => !!ctx && ctx.currentTime < voiceEnd;
 // is anybody going to hear it? With the sound off a one-time line is kept for later
 export const voiceAudible = () => !AudioState.muted && VOL.sfx > 0;
 // speaks the line and returns its length in seconds, or 0 while it can't (still loading, audio locked)
-export function playVoice(hero, key) {
+export function playVoice(hero, key, k = 1) {
   const b = voices[`${hero}_${key}`];
   if (!b || ctx.state !== 'running') return 0;
   const src = ctx.createBufferSource(), g = ctx.createGain();
-  src.buffer = b; g.gain.value = BARK_GAIN;
+  src.buffer = b; g.gain.value = BARK_GAIN * k;
   src.connect(g); g.connect(sfxBus); src.start();
   voiceEnd = ctx.currentTime + b.duration;
   return b.duration;
