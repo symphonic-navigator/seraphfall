@@ -224,9 +224,10 @@ export const MAX_CHAR_LEVEL = 8;
 // A thorough hero (all elites slain) faces a stronger Archon, who drops one extra relic rolled like loot
 // from `relicDepth` of the next tier. On Judgement, a thorough win ends in the Apotheosis.
 export const THOROUGH = { bossHp: 1.25, bossDmg: 1.15, relicDepth: 2 };
-// The Archon on Normal, on top of BOSS (entities.js); the harder tiers keep their own life and damage (ADR 0093)
-export const ARCHON_NORMAL = { hp: 1.8, dmg: 2.25 };
-export const archonNormal = (tier, k) => (tier === 0 ? ARCHON_NORMAL[k] : 1);
+// The Archon per difficulty, on top of BOSS (entities.js) and the difficulty's own factors: Normal ADR 0093, Nightmare
+// ADR 0131 (as many hits as on Normal for the average hero who arrives there); Judgement is not tuned yet
+export const ARCHON_TUNE = [{ hp: 1.8, dmg: 2.25 }, { hp: 2.3, dmg: 2.3 }];
+export const archonTune = (tier, k) => ARCHON_TUNE[tier]?.[k] ?? 1;
 // The Archon's last whisper after a thorough win (Chris, 2026-12-20). Only heroes who left no named elite
 // alive hear it. On Normal and Nightmare it follows the "Thank you"; on Judgement it replaces it and the
 // Apotheosis follows. The Judgement line bridges Seraphfall to Chris' Firsavaai mythos: keep it verbatim.
@@ -238,9 +239,9 @@ export const archonLastWords = (tierId) => ARCHON_LAST_WORDS[tierId] ?? ARCHON_L
 // spoken by the same broken voice as "Thank you" (ElevenLabs v4, sfx/lastWords*.mp3)
 export const archonLastWordsVoice = (tierId) => (tierId === 'judgement' ? 'lastWordsJudgement' : 'lastWords');
 // seconds after its death until the Archon dissolves into gold; on Judgement it holds until the whisper ends
-export const ARCHON_FADE = { normal: 9, apotheosis: 12.9 };
-// ... and from there until the run is won: at once, after the whisper of the secret ending, after the Apotheosis
-export const archonWinAt = (b) => (b.apotheosis ? ARCHON_FADE.apotheosis + 8 : ARCHON_FADE.normal + (b.secret ? 5.2 : 1.2));
+export const ARCHON_FADE = { normal: 14, apotheosis: 16 };
+// ... and from there until the run is won: the gold drifts over the empty place, after the whisper of the secret ending, after the Apotheosis
+export const archonWinAt = (b) => (b.apotheosis ? ARCHON_FADE.apotheosis + 8 : ARCHON_FADE.normal + (b.secret ? 10 : 6.5));
 // The level-up choice waits until the fight is over (ADR 0075): it opens only after the hero has been
 // out of combat for `calm` seconds. In combat = an alerted foe within `range` m, the Archon fight,
 // or the hero was hit less than `calm` seconds ago.
@@ -605,6 +606,10 @@ export const SLOT_KINDS = {
   off: { sword: ['shield'], bow: ['quiver'], magic: ['tome'] },
 };
 export const isWeapon = (it) => !!(it && WEAPONS[it.kind]);
+// The character level an item asks for (ADR 0131). Items of Nightmare (item level 9 up) need level 3, those of Judgement
+// (17 up) level 5: every hero who ascends is past that, but a fresh one cannot pick up a bow there and walk through.
+export const ITEM_LEVELS = [[17, 5], [9, 3]];
+export const levelNeeded = (it) => (it && it.kind !== 'gem' ? ITEM_LEVELS.find(([il]) => (it.il || 1) >= il)?.[1] ?? 1 : 1);
 export const canEquip = (it, path) => {
   const w = WEAPONS[it.kind];
   return !w || SLOT_KINDS[slotOf(it.kind, path)][path].includes(it.kind);

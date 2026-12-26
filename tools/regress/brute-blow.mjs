@@ -35,7 +35,7 @@ ok('the other depths keep the combo', [1, 2, 3, 4, 6, 7, 8].every((L) => near(co
 const b = foe('brute', 5, true, true, true);
 TM.ship = runShip(0, 5); const was = trialDmgMul(b); TM.ship = runShip(0, 5, { '0:5': { ed: 1.68 * 1.2 } });
 ok('raising ed by hand still counts in full', Math.abs(trialDmgMul(b) / was - 1.2) < 1e-9);
-TM.ship = runShip(1, 5); ok('Nightmare is untouched', trialDmgMul(b, 'Opening charge') === 1);
+TM.ship = runShip(2, 5); ok('Judgement is untouched', trialDmgMul(b, 'Opening charge') === 1);
 for (const L of [6, 7, 8]) {
   const s = TM.ship = runShip(0, L), life = (type, named, uber) => trialHpMul(foe(type, L, named, false, uber)), k = L > 6 ? [0.85, 0.85 * 0.65, 0.75] : [1, 1, 1];
   const is = (a, b) => Math.abs(a - b) < 1e-9;

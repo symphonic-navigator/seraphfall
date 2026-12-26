@@ -20,10 +20,14 @@ camera with the same five numbers as the opening. `dropScene()` is the only way 
 
 - *The change* (9.4 s, `CHANGE`): three flames of heaven. The first chars the robe, the second takes the wings, which fall
   burning, the third is the glare behind which the second body, the dark and the hands appear. The song starts there.
-- *The way back* (`DEATH`, 9 s, 12.9 s with the Apotheosis): Seraphfall falls, a quiet flame, the Archon stands there once
+- *The way back* (`DEATH`, 14 s, 16 s with the Apotheosis): Seraphfall falls, a quiet flame, the Archon stands there once
   more without his mask, its shards fly home, he says his last words and turns to gold. `ARCHON_FADE` in data.js is the
   moment he dissolves; the win screen follows from `archonWinAt(b)`.
-- Each plays in full once per browser, afterwards one press skips it. In the Lab and with `?opening=off` both run in the
+  Changed 2026-12-26: Chris found the way from "Thank you" into the credits hectic. It was 9 s to the dissolve and 1.2 s more
+  to the win. Now he looks at us before he speaks, stands there in silence for almost five seconds after it, and the gold
+  drifts over the empty place for 6.5 s while the camera slowly leaves. The credits take 4 s to go dark (`LEAD`). The song
+  is not touched; the credits still read their time from it.
+- Each plays in full once per browser, afterwards one press skips it (his end: one press to the dissolve, the next to the credits). In the Lab and with `?opening=off` both run in the
   old 4.2 seconds without camera or hold, so no measured fight changes.
 
 **One small library of effects (js/archonfx.js).** Shader fire in a few palettes, so that colour says who is speaking:

@@ -243,7 +243,7 @@ function renderDiffSel() {
   const el = $('diffSel'), d = DIFFICULTIES[diffI];
   el.classList.toggle('show', u > 0);
   el.style.setProperty('--dc', d.css);
-  el.innerHTML = `${glyph('nav')} Difficulty: ◀ <b>${d.name}</b> ▶<div class="blurb">${d.blurb}</div>`;
+  el.innerHTML = `${glyph('nav')} Difficulty: ◀ <b>${d.name}</b> ▶<div class="blurb">${d.blurb}${diffI ? ' For heroes who beat the Archon: a new one starts with level 1 gear against all of it.' : ''}</div>`;
 }
 function cycleDiff(dir) {
   const n = unlockedTier() + 1; if (n < 2) return;

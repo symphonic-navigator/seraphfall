@@ -1,6 +1,6 @@
 # ADR 0088: Twelve Unique bosses for depths 2, 4, 6 and 8
 
-- Status: accepted, depth 2 released on 2026-12-22, depth 4 on 2026-12-23, depths 6 and 8 to follow (`UNIQUE.released` in `js/uniques.js`)
+- Status: accepted, depth 2 released on 2026-12-22, depth 4 on 2026-12-23, depths 6 and 8 on 2026-12-26: all twelve are in the game (`UNIQUE.released` in `js/uniques.js`)
 - Date: 2026-12-22
 
 ## Context
@@ -205,12 +205,12 @@ stays as an open husk, so one sees what is done.
 
 - Release goes depth by depth (Chris, 2026-12-22: depth 2 first, the others when they are balanced). `UNIQUE.released`
   lists the depths where every run draws one of its three bosses, for every player; `UNIQUE.ready` those that are tuned
-  and wait for Chris' word. Depth 2 is out since that evening, depth 4 since 2026-12-23; add 6 and 8 as they are balanced. `F7`, *One drawn boss*, plays it that way beforehand.
+  and wait for Chris' word. Depth 2 is out since that evening, depth 4 since 2026-12-23, depths 6 and 8 since 2026-12-26. `F7`, *One drawn boss*, plays it that way beforehand.
   - No repeat over the three difficulties holds for each depth on its own, so it does not depend on the others.
-  - The elites' lower legendary chances (ADR 0090) wait until all four depths are out: `uniqueDrawOn()` without a depth
+  - The elites' lower legendary chances (ADR 0090) waited until all four depths were out: `uniqueDrawOn()` without a depth
     asks for the full set, `uniqueDrawOn(L)` for one depth.
   - A depth that was built before the release keeps its old layout and draws nothing, so no boss counts as met unseen.
-  - The compendium explains the bosses as soon as a depth is released. Achievements are still missing.
+  - The compendium explains the bosses as soon as a depth is released. The achievements came with depths 6 and 8 (ADR 0130).
 - Leaving the depth heals (Chris, 2026-12-23): through a portal or to another depth, the boss is back at full life and
   the fight starts from the beginning. Not locked: a trip to the merchant is allowed, chipping it down is not. Stairs and
   a reload build the depth anew, so it stood there fresh already; only the town keeps the depth as it was, so

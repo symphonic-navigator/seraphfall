@@ -35,3 +35,15 @@ node tools/curve/uniques.mjs --tier 1 --only bell,abbot # Nightmare (2: Judgemen
 (cd tools/balance && node --import ./register.mjs ../curve/bossgear.mjs --runs 250) # what a Hunter wears half way down
 node tools/curve/uniques-fit.mjs --only herald          # life and damage multipliers that hit the target
 ```
+
+## Nightmare (ADR 0131)
+
+```sh
+(cd tools/balance && node --import ./register.mjs sim.mjs --tiers 2)     # drops on Nightmare -> tools/curve/drops-nightmare.json
+uv run tools/curve/gemset_nm.py                    # tier V gems worn on arrival at each depth
+node tools/curve/nightmare.mjs sheets|fit          # the reference heroes; the multipliers (js/trialmul.js DEPTH_TUNE[1])
+node tools/curve/nightmare.mjs check 12 1,4,8      # bot fights: seconds per trash kill, elites, Uber Elites
+node tools/curve/nightmare.mjs fresh 12            # a new hero on Nightmare depth 1, with and without finds
+node tools/curve/nightmare.mjs archon|uniques      # the bosses; seraphfall.mjs --tier 1 for the Archon's second form
+node tools/curve/nightmare.mjs hero <character.json> 1,2
+```

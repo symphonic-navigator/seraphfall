@@ -33,7 +33,7 @@ for (let i = 0; i < cfg.runs; i++) {
   if (!cfg.ascend) { results.push(compact(simulateRun({ ...base, tier: 0 }))); continue; }
   G.player = null;
   const chain = [];
-  for (let tier = 0; tier < 3; tier++) {
+  for (let tier = 0; tier < (+opt("tiers", 3)); tier++) {
     const r = compact(simulateRun({ ...base, tier, keepPlayer: tier > 0 }));
     chain.push(r);
     if (!r.win) break;
