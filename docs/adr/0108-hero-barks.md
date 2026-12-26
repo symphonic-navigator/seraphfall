@@ -43,7 +43,8 @@ Chris wants each hero to answer the Archon, and to say a second line when Seraph
 - Whoever watches the scene hears the line every time. Whoever skips it hears it once per run and difficulty.
 - The boss test speaks too: Depth Trials allow these two lines, since they change nothing in the fight. The Lab stays silent.
 - The music is not lowered for them; they are a little louder than other lines (`BARKS.scene.gain`).
-- The first lines are the ones the voices were cast with. A hero without a `seraphfall` entry stays silent there.
+- The first lines are the ones the voices were cast with. Chris chose the second ones from two proposals each. He wants
+  them balanced: no line repeats the joke of another one.
 
 ## Consequences
 

@@ -16,6 +16,7 @@ export const LINES = {
     depth1: [['depth1', "Dark. Damp. Smells like a dead man's arse. Aye, this is it."]],
     mana: [['mana', 'Nae mana. Shite.']],
     archon: [['archon', "So. You're the Archon. Ye're a big lad. Ye'll fall a long way."]],
+    seraphfall: [['seraphfall', "I said ye'd fall. I didnae say crawl."]],
     life: [['life1', "That's ma blood, ye prick."], ['life2', 'Bollocks. That one hurt.'], ['life3', "No' dead yet, ye bastards."], ['life4', "I've shat worse than you."]],
   },
   ranger: { // Glaswegian: fast, cheeky, spoiling for a fight
@@ -23,6 +24,7 @@ export const LINES = {
     depth1: [['depth1', "Spooky wee forest, is it? I'm shitein' masel'."]],
     mana: [['mana', "Mana's fucked!"]],
     archon: [['archon', "You're the Archon? I've seen scarier things in ma granny's cupboard."]],
+    seraphfall: [['seraphfall', "Aw naw. Naw, naw, naw. Put the wings back oan!"]],
     life: [['life1', 'Ow! Ya wee fucker!'], ['life2', "I'm leakin'! I'm fuckin' leakin'!"], ['life3', "Is that aw ye've got, ya dick?"], ['life4', "Right. Noo I'm ragin'."]],
   },
   mage: { // Russian: haughty, smug, surrounded by idiots
@@ -30,6 +32,7 @@ export const LINES = {
     depth1: [['depth1', 'A forest. Everything pisses on everything. Charming.']],
     mana: [['mana', 'No mana? Blyat!']],
     archon: [['archon', "You are the Archon? All this fuss, for one fat pigeon."]],
+    seraphfall: [['seraphfall', "So. Under all that marble, a cockroach."]],
     life: [['life1', 'My blood! Do you know what this robe cost?'], ['life2', 'You touch me? With those filthy paws?'], ['life3', 'Enough. Now I am pissed off.'], ['life4', 'Pah! Cheap vodka hurts more.']],
   },
   witch: { // Russian: flawless manners, filthy mouth
@@ -37,6 +40,7 @@ export const LINES = {
     depth1: [['depth1', 'Dark, wet and ugly. Like my second husband.']],
     mana: [['mana', 'No mana. Suka!']],
     archon: [['archon', "So. The great Archon. I have had bigger disappointments in bed. Not many."]],
+    seraphfall: [['seraphfall', "Ah. My first husband, before breakfast."]],
     life: [['life1', 'You hit me? You ugly little shit!'], ['life2', 'Blood on my dress. Somebody dies for this.'], ['life3', 'Is that all? My mother hits harder.'], ['life4', 'Careful, darling. Now I am a bitch.']],
   },
   warrior: { // Norwegian: a huge, deadpan fisherman turned Viking
@@ -44,6 +48,7 @@ export const LINES = {
     depth1: [['depth1', 'Trees. Fog. Wolf shit. Just like home.']],
     mana: [['mana', 'No mana. Faen.']],
     archon: [['archon', "You are the Archon. I am supposed to be impressed. I need a piss."]],
+    seraphfall: [['seraphfall', "Too many legs. At home, we boil those."]],
     life: [['life1', 'Hm. That is my blood. Shit.'], ['life2', 'I have cut myself worse shaving.'], ['life3', 'Ow. There. I said it. Happy?'], ['life4', 'Not dead. Just fucking annoyed.']],
   },
   valkyrie: { // Norwegian: bone-dry, unbothered, sick of the living
@@ -51,6 +56,7 @@ export const LINES = {
     depth1: [['depth1', 'Dark forest. Dead things. Finally some fucking peace.']],
     mana: [['mana', 'No mana. Fy faen.']],
     archon: [['archon', "Nice wings. Mine are on the helmet. Yours are coming off."]],
+    seraphfall: [['seraphfall', "No wings. No face. Valhalla has a dress code."]],
     life: [['life1', 'If I die here, I must carry myself. Shit.'], ['life2', 'That hurt. Good. I was getting bored.'], ['life3', 'Dead men hit harder than you.'], ['life4', 'You will regret that. Briefly.']],
   },
 };

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Regression: the heroes' lines to the Archon (barks.js barkScene, ADR 0108). Each hero says the line as the camera comes
 // home in the opening, watched in full every time; skipped, it comes only if the hero hasn't said it yet. The second
-// moment, in the dark of the change, stays silent for a hero without a `seraphfall` line. In a trial (the boss test) both
+// line comes in the dark of the change; a hero without one stays silent. In a trial (the boss test) both
 // speak too, in the Lab neither.
 //   node tools/regress/archon-lines.mjs [root] [hero,hero]     (serves the repo itself; needs playwright, see tools/lab)
 import { createServer } from 'node:http';
@@ -47,18 +47,16 @@ async function play(hero, full) {
       await skip(); check(!await spoke(), 'skipped, and said before: silent');
       await page.evaluate(() => { window.__G.run.barks.said = {}; }); await skip(); check((await spoke())?.k === 'archon.0', 'skipped, but new to this hero: said as the fight begins');
       const kill = () => page.evaluate(async () => { window.__spoke = null; const E = await import('./js/entities.js'), b = window.__G.boss; window.__G.player.iframes = 1e9; b.shield = 0; b.invuln = false; E.damageEnemy(b, 1e9, 'melee'); });
-      // the change, with a stand-in for the second line
-      await page.evaluate((h) => { const L = window.B.LINES[h]; window.__own = L.seraphfall; L.seraphfall = [['archon', 'stand-in']]; }, hero);
       await kill(); await until(() => window.__scene.state()?.t > 1); await until(() => !window.__scene.state());
       const c = await spoke(), t2 = await page.evaluate(() => window.__scene.CHANGE.hero);
       check(c?.k === 'seraphfall.0' && c.scene >= t2 && c.scene < t2 + 0.8, `the second line comes in the dark of the change (${JSON.stringify(c)})`);
       const r = await page.evaluate((h) => {
         const G = window.__G, L = window.B.LINES[h], r = {}, n = JSON.stringify(G.run.barks.said);
-        delete L.seraphfall; r.none = window.B.barkScene('seraphfall');
+        const own = L.seraphfall; delete L.seraphfall; r.none = window.B.barkScene('seraphfall');
         const t = G.trial; G.trial = {}; r.trial = window.B.barkScene('archon', true); r.again = window.B.barkScene('archon', true); r.watched = window.B.barkScene('archon'); G.trial = t;
         const l = G.lab; G.lab = {}; r.lab = window.B.barkScene('archon'); G.lab = l;
         window.A.setMuted(true); r.muted = window.B.barkScene('archon'); window.A.setMuted(false);
-        r.same = n === JSON.stringify(G.run.barks.said); if (window.__own) L.seraphfall = window.__own; return r;
+        r.same = n === JSON.stringify(G.run.barks.said); L.seraphfall = own; return r;
       }, hero);
       check(!r.none && r.trial && !r.again && r.watched && !r.lab && !r.muted && r.same, `no line, no word; trials speak, the Lab and a muted game don't ${JSON.stringify(r)}`);
     }
@@ -67,7 +65,7 @@ async function play(hero, full) {
   await page.close();
 }
 const heroes = (process.argv[3] || 'archer,ranger,mage,witch,warrior,valkyrie').split(',');
-for (let i = 0; i < heroes.length; i += 2) await Promise.all(heroes.slice(i, i + 2).map((h, j) => play(h, i + j === 0)));
+for (let i = 0; i < heroes.length; i += 2) await Promise.all(heroes.slice(i, i + 2).map((h, j) => play(h, j === 0)));
 await browser.close(); server.close();
 console.log(fail ? `${fail} check(s) failed` : 'all checks passed');
 process.exit(fail ? 1 : 0);
