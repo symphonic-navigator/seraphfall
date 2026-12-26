@@ -12,10 +12,10 @@ import { setNum as set } from './quote.js';
 import { glyph } from './ui.js';
 import { openParade, warmParade, runParade, closeParade, paradeState } from './parade.js';
 
-const LEAD = 2.4;                               // the picture goes dark before the song begins
+const LEAD = 4;                                 // the picture goes dark before the song begins
 const at = (songSecond) => LEAD + songSecond - SONG.breath; // a second of the song on the scene's clock
 export const CREDITS = {
-  dark: 2.2,
+  dark: 3.4,
   drop: at(SONG.drop), titleOut: at(56.68),     // four bars for the title
   roll: [at(57.5), at(81.5)],                   // from the first name to the last line's place in the middle
   studio: at(83.25), studioOut: at(88.2),       // the song's last blow, and its echo

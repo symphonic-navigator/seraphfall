@@ -238,9 +238,9 @@ export const archonLastWords = (tierId) => ARCHON_LAST_WORDS[tierId] ?? ARCHON_L
 // spoken by the same broken voice as "Thank you" (ElevenLabs v4, sfx/lastWords*.mp3)
 export const archonLastWordsVoice = (tierId) => (tierId === 'judgement' ? 'lastWordsJudgement' : 'lastWords');
 // seconds after its death until the Archon dissolves into gold; on Judgement it holds until the whisper ends
-export const ARCHON_FADE = { normal: 9, apotheosis: 12.9 };
-// ... and from there until the run is won: at once, after the whisper of the secret ending, after the Apotheosis
-export const archonWinAt = (b) => (b.apotheosis ? ARCHON_FADE.apotheosis + 8 : ARCHON_FADE.normal + (b.secret ? 5.2 : 1.2));
+export const ARCHON_FADE = { normal: 14, apotheosis: 16 };
+// ... and from there until the run is won: the gold drifts over the empty place, after the whisper of the secret ending, after the Apotheosis
+export const archonWinAt = (b) => (b.apotheosis ? ARCHON_FADE.apotheosis + 8 : ARCHON_FADE.normal + (b.secret ? 10 : 6.5));
 // The level-up choice waits until the fight is over (ADR 0075): it opens only after the hero has been
 // out of combat for `calm` seconds. In combat = an alerted foe within `range` m, the Archon fight,
 // or the hero was hit less than `calm` seconds ago.
