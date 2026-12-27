@@ -44,3 +44,7 @@ and `uh` goes from 0.70 to 0.665 like on depth 5.
 
 Ironhide itself now gives 15 % more life on Nightmare instead of 30 % (`IRONHIDE` in `js/modifiers.js`, one value per
 difficulty), decided by Chris the same evening. Its loot bonus stays, and so do 30 % on Normal and Judgement.
+
+Depth 8 followed: 0.85 s per kill, the Archon 35 s (lowest life 60 %), Seraphfall 61 s (42 %), with the 25 % more life a
+thorough hero gives it. Chris wants the last fight about 5 % more dangerous: `ARCHON_TUNE` damage on Nightmare goes from 2.3
+to 2.415, its life stays.
