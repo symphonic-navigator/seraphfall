@@ -1,6 +1,6 @@
 # ADR 0139: Shade Uber Elites have half the life on Nightmare
 
-- Status: accepted by Chris on 2026-12-27, not replayed yet
+- Status: accepted by Chris on 2026-12-27, depth 5 replayed the same day
 - Continues ADR 0131
 
 ## Context
@@ -31,3 +31,9 @@ Lab bot, 12 fights each, reference hero, seconds per shade Uber Elite (won):
 | 8 | 51.1 (11) | 27.6 (12) |
 
 A brute takes 27 s on depths 4 and 5, a warrior 18 to 20 s, a caster 22 to 25 s. On Normal depth 8 a shade takes 52 s.
+
+## After the replay
+
+Chris cleared depth 5 with the *Planned hero* (lowest life 46 %, "ziemlich gut") and asked for about 5 % less life on the
+last foe. The shade guardian fell in 12.5 s, the brute keybearer took 34.6 s. `uh` acts on both, so depth 5 goes from
+0.70 to 0.665.
