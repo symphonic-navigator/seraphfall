@@ -27,6 +27,30 @@ export const RES = {
 if (TOUCH.on) Object.assign(RES, { min: 0.5, maxRatio: 1.5, maxFps: 60, fixed: [1, 0.75, 0.5] });
 const KEY = 'seraphfall.res';
 
+// Frame rate limit (pause menu, ADR 0137): a phone on a 120 Hz screen would otherwise draw 120 pictures a second
+// and heat up. The browser only calls once per screen refresh, so the limit works by leaving calls out.
+export const FRAME = { choices: [30, 60, 0], limit: TOUCH.on ? 60 : 0 }; // 0 = unlimited
+const FRAME_KEY = 'seraphfall.frameLimit';
+try { const v = localStorage.getItem(FRAME_KEY); if (v !== null && FRAME.choices.includes(+v)) FRAME.limit = +v; } catch (e) { /* storage unavailable */ }
+export const frameLimitLabel = () => (FRAME.limit ? `${FRAME.limit} fps` : 'Unlimited');
+/** One choice further (d = 1 or -1); wraps with wrap, stops at the ends without. */
+export function stepFrameLimit(d, wrap = false) {
+  const n = FRAME.choices.length, i = FRAME.choices.indexOf(FRAME.limit) + d;
+  FRAME.limit = FRAME.choices[wrap ? (i + n) % n : Math.max(0, Math.min(n - 1, i))];
+  try { localStorage.setItem(FRAME_KEY, String(FRAME.limit)); } catch (e) { /* storage unavailable */ }
+}
+let due = 0;
+/** Is it time for a frame? now: the time requestAnimationFrame hands over, in ms. */
+export function frameDue(now) {
+  if (!FRAME.limit) return true;
+  const step = 1000 / FRAME.limit, slack = step / 10; // refreshes never come exactly on time
+  if (now < due - slack) return false;
+  // On time: count from this frame, or a 60.2 Hz screen would drift against the plan and drop a frame every few seconds.
+  // Late (the limit doesn't divide the refresh rate, 90 Hz say): keep to the plan, so the limit holds on average.
+  due = now < due + slack ? now + step : Math.max(due + step, now);
+  return true;
+}
+
 let renderer = null, gl = null, ext = null;
 let mode = 'auto';          // 'auto' | a number (fixed scale)
 let scale = 1, base = 1;
@@ -108,7 +132,7 @@ export function updateResScale(rawDt) {
   const interval = acc.t / acc.n;
   // the display's refresh: the fastest windows seen (a menu or an empty hall runs at it), drifting back slowly
   refEst = Math.min(refEst * 1.0005, 1 / 60, Math.max(1 / 240, interval));
-  const budget = Math.max(refEst, 1 / RES.maxFps);
+  const budget = Math.max(refEst, 1 / RES.maxFps, FRAME.limit ? 1 / FRAME.limit : 0);
   resInfo.refMs = budget * 1000;
   const gpuMs = acc.gpuN ? acc.gpu / acc.gpuN : null;
   resInfo.gpuMs = gpuMs;

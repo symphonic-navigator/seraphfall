@@ -22,7 +22,7 @@ import { loadRigs, RIGGED_SKINS } from './rigged.js';
 import { loadArchonParts } from './archon.js';
 import { loadHero } from './heroes.js';
 import { updateFire } from './fire.js';
-import { initResScale, updateResScale, gpuBegin, gpuEnd, cycleResMode, resModeLabel, resInfo } from './resscale.js';
+import { initResScale, updateResScale, frameDue, frameLimitLabel, stepFrameLimit, gpuBegin, gpuEnd, cycleResMode, resModeLabel, resInfo } from './resscale.js';
 import { initUpscaler, cycleUpscaler, upscalerLabel } from './fsr.js';
 import { initLighting, updateLighting, lightingInfo, LIGHT, sightAt } from './lighting.js';
 import { portalColors, setPortalSight, makeBiomePortal } from './portal.js';
@@ -149,6 +149,7 @@ function init() {
     else if (i === 4) { stepMapOpacity(rightHalf(ev, el) ? 1 : -1); renderVolumes(); }
     else if (i === 5) { stepUiScale(rightHalf(ev, el) ? 1 : -1); renderVolumes(); }
     else if (i === 6) { cycleControlPreset(rightHalf(ev, el) ? 1 : -1); renderVolumes(); }
+    else if (i === 7) { stepFrameLimit(rightHalf(ev, el) ? 1 : -1); renderVolumes(); }
     else pauseConfirm();
   }));
   $('soundHint').addEventListener('click', () => unlockAudio());
@@ -922,6 +923,7 @@ let last = performance.now();
 let flowT = 0;
 function loop(now) {
   requestAnimationFrame(loop);
+  if (!frameDue(now)) return; // frame rate limit (resscale.js, ADR 0137)
   frameStart(); // script time per frame (perf.js)
   const rawDt = (now - last) / 1000;
   if (gameAway()) { last = now; endFrame(rawDt); return; } // another window has the controller (onegame.js, ADR 0129)
@@ -974,6 +976,7 @@ function stepMode(dt, rawDt) {
       if ((In.nav.left || In.nav.right) && pauseSel.i === 4) { stepMapOpacity(In.nav.right ? 1 : -1); renderVolumes(); sfx('menu'); }
       if ((In.nav.left || In.nav.right) && pauseSel.i === 5) { stepUiScale(In.nav.right ? 1 : -1); renderVolumes(); sfx('menu'); }
       if ((In.nav.left || In.nav.right) && pauseSel.i === 6) { cycleControlPreset(In.nav.right ? 1 : -1); renderVolumes(); sfx('menu'); }
+      if ((In.nav.left || In.nav.right) && pauseSel.i === 7) { stepFrameLimit(In.nav.right ? 1 : -1); renderVolumes(); sfx('menu'); }
       if ((In.nav.left || In.nav.right) && (pauseSel.i === 1 || pauseSel.i === 2)) {
         const k = pauseSel.i === 1 ? 'music' : 'sfx';
         setVol(k, VOL[k] + (In.nav.right ? 0.1 : -0.1)); renderVolumes(); sfx('menu');
@@ -1036,14 +1039,15 @@ function renderVolumes() {
   $('optShake').textContent = `Screen shake ◀ ${PREFS.shake >= 1 ? 'Full' : PREFS.shake > 0 ? 'Half' : 'Off'} ▶`;
   $('optMap').innerHTML = `Map opacity ◀ ${bar(MAP_PREFS.opacity)} ▶`;
   $('optUi').textContent = `Interface size ◀ ${Math.round(UI_PREFS.scale * 100)}% ▶`;
+  $('optFrame').textContent = `Frame rate limit ◀ ${frameLimitLabel()} ▶`;
   $('optControls').textContent = `Controls ◀ ${CONTROL_NAMES[CONTROLS.preset]} ▶`;
 }
 // Map opacity row (full-screen map, ADR 0064): one step left or right
 function stepMapOpacity(d) { setMapOpacity(MAP_PREFS.opacity + d * BIGMAP.opacity.step); }
-// row 8 (debug menu) exists only in dev mode (dev.js, ADR 0041); the cursor steps over it otherwise
+// row 9 (debug menu) exists only in dev mode (dev.js, ADR 0041); the cursor steps over it otherwise
 // rows: 0 Resume, 1 Music, 2 Effects, 3 Screen shake, 4 Map opacity, 5 Interface size (ADR 0080), 6 Controls (ADR 0072),
-// 7 Compendium, 8 Debug, 9 Playtest tools (dev mode too, ADR 0087), 10 Save and quit, 11 Abandon
-const PAUSE_ROWS = 12, ROW_DEBUG = 8, ROW_TOOLS = 9, ROW_SAVE = 10, ROW_ABANDON = 11;
+// 7 Frame rate limit (ADR 0137), 8 Compendium, 9 Debug, 10 Playtest tools (dev mode too, ADR 0087), 11 Save and quit, 12 Abandon
+const PAUSE_ROWS = 13, ROW_DEBUG = 9, ROW_TOOLS = 10, ROW_SAVE = 11, ROW_ABANDON = 12;
 function pauseStep(d) { do pauseSel.i = (pauseSel.i + d + PAUSE_ROWS) % PAUSE_ROWS; while ((pauseSel.i === ROW_DEBUG || pauseSel.i === ROW_TOOLS) && !DEV); }
 function disarmAbandon() { const el = document.querySelectorAll('#pause .opt')[ROW_ABANDON]; if (el?.dataset.armed && !G.trial) { delete el.dataset.armed; el.textContent = 'Abandon run'; } }
 function pauseConfirm() {
@@ -1056,7 +1060,8 @@ function pauseConfirm() {
   else if (pauseSel.i === 4) { stepMapOpacity(MAP_PREFS.opacity >= BIGMAP.opacity.max - 1e-6 ? -99 : 1); renderVolumes(); }
   else if (pauseSel.i === 5) { stepUiScale(UI_PREFS.scale >= VIEW.ui.max - 1e-6 ? -99 : 1); renderVolumes(); }
   else if (pauseSel.i === 6) { cycleControlPreset(1); renderVolumes(); }
-  else if (pauseSel.i === 7) { show('pause', false); openCompendium('pause'); return; }
+  else if (pauseSel.i === 7) { stepFrameLimit(1, true); renderVolumes(); }
+  else if (pauseSel.i === 8) { show('pause', false); openCompendium('pause'); return; }
   else if (pauseSel.i === ROW_DEBUG) { show('pause', false); openDebug(); return; }
   else if (pauseSel.i === ROW_TOOLS) { show('pause', false); G.mode = 'play'; if (G.trial) trialPanel(); else openRunTools(); return; }
   else if (pauseSel.i === ROW_SAVE) { show('pause', false); quitToTitle(); }

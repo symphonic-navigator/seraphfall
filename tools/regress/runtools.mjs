@@ -54,7 +54,7 @@ try {
   if (part !== 2) {
   await startRun(page);
   await page.keyboard.press('F7'); await page.waitForTimeout(500);
-  check(await page.evaluate(() => window.__G.mode === 'play' && getComputedStyle([...document.querySelectorAll('#pause .opt')][9]).display === 'none'), 'without dev mode F7 does nothing and the pause row is hidden');
+  check(await page.evaluate(() => window.__G.mode === 'play' && getComputedStyle([...document.querySelectorAll('#pause .opt')][10]).display === 'none'), 'without dev mode F7 does nothing and the pause row is hidden');
   }
   // dev mode, a fresh run
   await page.evaluate(() => localStorage.clear());
@@ -121,7 +121,7 @@ try {
   await inPlay(page, 2); await calm(page);
   check(await page.evaluate(() => window.__G.run.deaths === 1 && window.__tools.value('eh') === 3 && window.__G.run.cheat === true), 'a death keeps the values and the cheat mark');
   await page.keyboard.press('Escape'); await page.waitForTimeout(400);
-  await page.evaluate(() => [...document.querySelectorAll('#pause .opt')][9].click()); await page.waitForTimeout(400);
+  await page.evaluate(() => [...document.querySelectorAll('#pause .opt')][10].click()); await page.waitForTimeout(400);
   check(await page.evaluate(() => window.__G.mode === 'tools'), 'the pause menu opens the panel too');
   await row(page, 'start of depth'); await shot(page, 'tools-back.png'); await row(page, 'start of depth');
   await inPlay(page, 1); await calm(page); await page.waitForTimeout(800);
