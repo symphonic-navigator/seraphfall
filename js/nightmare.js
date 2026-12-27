@@ -40,20 +40,20 @@ export const nightmareLabel = () => NAMES[mode];
 export function stepNightmare() { mode = MODES[(MODES.indexOf(mode) + 1) % 3]; }
 const still = typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-const rnd = ([a, b]) => a + Math.random() * (b - a);
-const cl = (v) => Math.max(0, Math.min(1, v)), smooth = (v) => { v = cl(v); return v * v * (3 - 2 * v); };
-const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
+export const rnd = ([a, b]) => a + Math.random() * (b - a);
+export const cl = (v) => Math.max(0, Math.min(1, v)), smooth = (v) => { v = cl(v); return v * v * (3 - 2 * v); };
+export const pickOne = (a) => a[Math.floor(Math.random() * a.length)];
 
 // ---------------------------------------------------------------- state
 const S = { on: false, t: 0, drain: 0, vig: 0, lull: 9, still: 9, built: null };
 let scene;
 // the modes in which the picture belongs to the depth; in every other one the effects are gone at once
-const LEVEL_MODES = new Set(['play', 'transition', 'inv', 'pause', 'levelup', 'dead', 'codex', 'debug', 'tools', 'altar', 'trial']);
-const archonsTurn = () => !!(G.map?.isBoss && (G.bossActive || G.boss?.dead));
+export const LEVEL_MODES = new Set(['play', 'transition', 'inv', 'pause', 'levelup', 'dead', 'codex', 'debug', 'tools', 'altar', 'trial']);
+export const archonsTurn = () => !!(G.map?.isBoss && (G.bossActive || G.boss?.dead));
 
 // Fighting in earnest: an awake foe in sight and close, or blows given or taken a moment ago while one is still around.
 // G.inCombat alone also counts foes that are awake behind a wall or on their way, and the edges must not close for those.
-function clash() {
+export function clash() {
   const p = G.player, V = N.vig, r = LEVELUP.range;
   const blow = Math.min(G.time - (p.lastHitT ?? -99), G.time - (p.lastHurtT ?? -99)) < V.blow;
   return G.enemies.some((e) => {
@@ -67,7 +67,7 @@ export function initNightmare(s) { scene = s; buildFog(); buildEyes(); }
 
 export function updateNightmare(dt) {
   const here = !!(G.player && G.map && G.built) && LEVEL_MODES.has(G.mode) && !G.lab;
-  const on = here && !G.map.isTown && (mode === 'on' || (mode === 'auto' && RUN.tier === N.tier));
+  const on = here && !G.map.isTown && (mode === 'on' || (mode === 'auto' && RUN.tier === N.tier && !G.judged));
   if (!on) {
     if (S.on) { S.on = false; S.drain = S.vig = 0; fog.k = 0; fogMesh.visible = false; hideEyes(true); }
     gradeU.uDrain.value = gradeU.uVig.value = 0;
@@ -204,7 +204,7 @@ function buildEyes() {
   }
 }
 function hideEyes(now = false) { for (const e of eyes.list) { if (now) { e.live = false; e.s.visible = false; } else if (e.live) e.t = Math.max(e.t, e.end); } }
-const VIEW = { rx: Math.cos(CAM_YAW), rz: -Math.sin(CAM_YAW), ux: Math.sin(CAM_YAW), uz: Math.cos(CAM_YAW) }; // on the ground: right on screen, towards the camera
+export const VIEW = { rx: Math.cos(CAM_YAW), rz: -Math.sin(CAM_YAW), ux: Math.sin(CAM_YAW), uz: Math.cos(CAM_YAW) }; // on the ground: right on screen, towards the camera
 const _v = new THREE.Vector3();
 // a place in the dark on screen: nothing in sight on the tile, around it, nor behind it where the eyes are drawn
 function darkSpot(y) {
@@ -245,17 +245,18 @@ function updateEyes(dt, fight) {
 
 // ---------------------------------------------------------------- statues
 let statues = [], grindT = 0;
-let head = null; // the model's neck: heights and the axis the head turns on, in the mesh's own units
-function headOf(mesh) {
-  if (head) return head;
+const joints = new WeakMap(); // geometry -> where it turns: heights and the axis, in the mesh's own units
+function jointOf(mesh, band) {
+  const known = joints.get(mesh.geometry); if (known) return known;
   const pos = mesh.geometry.attributes.position, b = new THREE.Box3().setFromBufferAttribute(pos), hgt = b.max.y - b.min.y;
-  const y0 = b.min.y + N.statues.neck[0] * hgt, y1 = b.min.y + N.statues.neck[1] * hgt; let x0 = 9, x1 = -9, z0 = 9, z1 = -9;
+  const y0 = b.min.y + band[0] * hgt, y1 = b.min.y + band[1] * hgt; let x0 = 9, x1 = -9, z0 = 9, z1 = -9;
   for (let i = 0; i < pos.count; i++) { const y = pos.getY(i); if (y < y0 || y > y1) continue; x0 = Math.min(x0, pos.getX(i)); x1 = Math.max(x1, pos.getX(i)); z0 = Math.min(z0, pos.getZ(i)); z1 = Math.max(z1, pos.getZ(i)); }
-  return (head = new THREE.Vector4(y0, y1, (x0 + x1) / 2, (z0 + z1) / 2));
+  const j = new THREE.Vector4(y0, y1, (x0 + x1) / 2, (z0 + z1) / 2); joints.set(mesh.geometry, j); return j;
 }
-// the head turns in the vertex shader: everything above the neck, with the folds of the hood twisting along
-function twisting(src, mesh, uA) {
-  const m = src.clone(), uNeck = { value: headOf(mesh) };
+// the turn happens in the vertex shader: everything above the joint (a neck, or a waist in judgement.js), with the folds
+// of the robe twisting along. band = its lower and upper end as shares of the model's height
+function twisting(src, mesh, uA, band) {
+  const m = src.clone(), uNeck = { value: jointOf(mesh, band) };
   m.onBeforeCompile = (sh) => {
     THREE.Material.prototype.onBeforeCompile(sh); // visibility uniforms (lighting.js)
     sh.uniforms.uTurn = uA; sh.uniforms.uNeck = uNeck;
@@ -267,19 +268,21 @@ function twisting(src, mesh, uA) {
   m.customProgramCacheKey = () => 'nmStatue';
   return m;
 }
-function dressStatue(g) {
+export function makeTwist(g, band) {
   const uA = { value: 0 };
-  g.traverse((o) => { if (o.isMesh) o.material = twisting(o.material, o.userData.hull ? o.parent : o, uA); });
+  g.traverse((o) => { if (o.isMesh) o.material = twisting(o.material, o.userData.hull ? o.parent : o, uA, band); });
+  return uA;
+}
+function dressStatue(g) {
+  const uA = makeTwist(g, N.statues.neck);
   statues.push({ g, uA, a: 0, passed: false, met: false, spoke: 0 });
 }
-// praying monks along the walls the camera sees, looking into the hall. They stand in every biome, on a dice of their own,
-// so the depth stays the one its seed describes. Like the other props they block nothing.
-function placeStatues() {
+// Places for statues along the walls the camera sees, one per hall: [x, y, back], back = the side its wall is on. They
+// are chosen by a dice of their own (`salt` tells the looks apart), so the depth stays the one its seed describes, and
+// they keep clear of everything that stands there.
+export function* wallPlaces(want, salt) {
   const B = G.built, map = G.map;
-  if (B.nmStatues) { statues = B.nmStatues; return; }
-  statues = B.nmStatues = [];
-  G.levelGroup.traverse((o) => { if (o.userData?.dressing === 'prop_statue') dressStatue(o); });
-  let seed = ((G.levelSeed ?? 1) * 7 + 977) >>> 0; const dice = () => { seed = (seed + 0x6d2b79f5) >>> 0; let t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  let seed = ((G.levelSeed ?? 1) * 7 + salt) >>> 0; const dice = () => { seed = (seed + 0x6d2b79f5) >>> 0; let t = seed; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const at = (x, y) => (x < 0 || y < 0 || x >= W || y >= H ? T.VOID : map.grid[y * W + x]);
   const taken = [];
   const keep = (x, z, r) => { if (Number.isFinite(x) && Number.isFinite(z)) taken.push([x, z, r]); };
@@ -300,12 +303,21 @@ function placeStatues() {
       if (back && !taken.some(([a, b, q]) => Math.hypot(a - x, b - y) < q)) spots.push([x, y, back, i]);
     }
   });
-  const want = Math.max(N.statues.min, Math.min(N.statues.max, Math.round(map.rooms.length * 0.6))) - statues.length;
   const halls = new Set();
-  for (let n = 0; n < want && spots.length;) {
-    const [[x, y, [bx, by], room]] = spots.splice(Math.floor(dice() * spots.length), 1);
+  while (halls.size < want && spots.length) {
+    const [[x, y, back, room]] = spots.splice(Math.floor(dice() * spots.length), 1);
     if (halls.has(room)) continue;
-    halls.add(room); n++;
+    halls.add(room); yield { x, y, back, dice };
+  }
+}
+export const statueCount = (C) => Math.max(C.min, Math.min(C.max, Math.round(G.map.rooms.length * 0.6)));
+// praying monks, looking into the hall. They stand in every biome. Like the other props they block nothing.
+function placeStatues() {
+  const B = G.built;
+  if (B.nmStatues) { statues = B.nmStatues; return; }
+  statues = B.nmStatues = [];
+  G.levelGroup.traverse((o) => { if (o.userData?.dressing === 'prop_statue') dressStatue(o); });
+  for (const { x, y, back: [bx, by], dice } of wallPlaces(statueCount(N.statues) - statues.length, 977)) {
     const g = getModel('prop_statue', N.statues.size); if (!g) return; // the model did not load: a depth without them
     const o = new THREE.Group(); o.add(g);
     o.position.set(x + bx * 0.1, 0, y + by * 0.1);
@@ -336,7 +348,7 @@ function updateStatues(dt, quiet) {
 const WHISPERS = Array.from({ length: N.whisper.n }, (_, i) => `whisper${i + 1}`), MURMUR = 'murmur';
 const snd = { heard: { steps: 0, whispers: 0 }, whisper: 30, steps: 40, moving: 0, walk: null, last: null, said: [], foot: 0 };
 // a direction on the ground as the player hears it: x right, z towards them
-const ear = (x, z) => [x * VIEW.rx + z * VIEW.rz, x * VIEW.ux + z * VIEW.uz];
+export const ear = (x, z) => [x * VIEW.rx + z * VIEW.rz, x * VIEW.ux + z * VIEW.uz];
 
 function whisper() {
   const left = WHISPERS.filter((w) => !snd.said.includes(w)), name = Math.random() < 0.2 ? MURMUR : pickOne(left);

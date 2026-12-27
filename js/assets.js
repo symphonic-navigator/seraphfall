@@ -15,6 +15,7 @@ export const MODEL_NAMES = [
   'town_hut', 'town_ship',
   // dungeon dressing (dressing.js, ADR 0057)
   'prop_amphora', 'prop_urn', 'prop_candelabra', 'prop_sacks', 'prop_statue',
+  'prop_penitent', // Judgement's kneeling statues (judgement.js, ADR 0141)
   // omen fountains and healing springs per biome (shrines.js, ADR 0085)
   ...['forest', 'cellar', 'hell', 'heaven'].flatMap((b) => [`shrine_${b}_boost`, `shrine_${b}_heal`]),
   // the marble columns of heaven (dungeon.js makePillar, ADR 0124)
