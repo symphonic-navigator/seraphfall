@@ -337,6 +337,13 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 /* the Archon's opening (opening.js, ADR 0120): the HUD steps back, the dark, the quotation, the light. The words only change
    their opacity and the light runs over them as a background, so no letter is turned or scaled (fd leak, ADR 0119) */
 @font-face{font-family:'IM Fell English';src:url(assets/fonts/im-fell-english.woff2) format('woff2');font-display:block}
+/* what the court of Judgement reads out (judgement.js) */
+#verdict{position:fixed;left:0;right:0;top:19%;z-index:12;pointer-events:none;text-align:center;opacity:0;transition:opacity 1.2s;font-family:Cinzel,serif;zoom:var(--ui,1)}
+#verdict.show{opacity:1}
+#verdict span{display:block;margin:5px 0;font-size:24px;letter-spacing:.14em;color:#fff6dd;text-shadow:0 0 18px #ffe9b0aa,0 2px 5px #000,0 0 3px #000;opacity:0;transition:opacity .9s}
+#verdict span+span{font-size:18px;color:#ecd9a4}
+#verdict span.in{opacity:1}
+body.opening #verdict{opacity:0!important}
 #hud,#nums,#lootLabels,#toasts,#streak{transition:opacity .8s}
 body.opening #hud,body.opening #nums,body.opening #lootLabels,body.opening #toasts,body.opening #streak,body.opening #banner,body.opening #recBadge{opacity:0!important}
 #opening{position:fixed;inset:0;z-index:14;pointer-events:none;overflow:visible}

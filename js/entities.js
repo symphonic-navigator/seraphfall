@@ -1980,7 +1980,7 @@ export function updateChests(dt) {
       continue;
     }
     if (!p.dead && Math.hypot(p.pos.x - c.x, p.pos.z - c.z) < 1.25) {
-      c.open = true; sfx('chest'); rlSource('chest'); rlCount('chests opened');
+      c.open = true; G.run.chests = (G.run.chests || 0) + 1; sfx('chest'); rlSource('chest'); rlCount('chests opened');
       chestLoot(c.x, c.z);
       spawnParticles(c.x, 0.7, c.z, 24, [0xffd860, 0xffffff], { speed: 3, up: 5, life: 0.8 });
     }
