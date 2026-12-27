@@ -299,7 +299,7 @@ function pausedTag(on) {
     el.style.cssText = 'position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:23;pointer-events:none;font-weight:800;font-size:14px;letter-spacing:.2em;text-transform:uppercase;color:#cfc6e6;text-shadow:0 1px 3px #000';
     document.body.appendChild(el);
   }
-  if (el) el.style.display = on ? '' : 'none';
+  if (el) el.style.display = on ? '' : 'none'; // a low window has no room for it below the panel (index.html)
 }
 
 // The whole bag is always shown; the filter only greys out (and locks) items outside its category.

@@ -108,8 +108,9 @@ export function openSlots(note = '') {
   G.mode = 'slots'; show('slots'); renderSlots();
 }
 function renderSlots() {
-  $('slotList').innerHTML = slots.list.map(({ slot, s }, i) => {
+  $('slotList').innerHTML = slots.list.map(({ slot, s, bytes }, i) => {
     const sel = i === slots.i ? 'sel' : '';
+    if (!s && bytes) return `<div class="sslot opt wip ${sel} ${slots.arm === slot ? 'armed' : ''}" data-i="${i}"><span class="n">${slot}</span><div><b>Unreadable run</b><small>This version of the game can't read it. It is kept until you abandon it.</small>${slots.arm === slot ? `<small class="warn">Abandon this run for good? Press ${glyph('discard')} again.</small>` : ''}</div><span class="del" title="Abandon this run">✕</span></div>`;
     if (!s) return `<div class="sslot opt empty ${sel}" data-i="${i}"><span class="n">${slot}</span><div><b>Empty</b><small>Start a new hero here</small></div></div>`;
     const x = slotSummary(s), armed = slots.arm === slot, wip = !pathOpen(s.player?.path);
     return `<div class="sslot opt ${sel} ${armed ? 'armed' : ''} ${wip ? 'wip' : ''}" data-i="${i}" style="--c:${x.color}"><span class="n">${slot}</span>
@@ -124,6 +125,7 @@ function renderSlots() {
 }
 function slotConfirm() {
   const x = slots.list[slots.i]; if (!x) return;
+  if (!x.s && x.bytes) { sfx('menu'); return; } // kept, not readable (ADR 0142)
   if (x.s && !pathOpen(x.s.player?.path)) { // kept, not playable yet (ADR 0057)
     slots.note = `The ${slotSummary(x.s).path} is still a work in progress. This run waits here until it is balanced.`;
     sfx('menu'); renderSlots(); return;
@@ -132,7 +134,7 @@ function slotConfirm() {
   if (x.s) cb.resume(x.slot); else cb.fresh(x.slot);
 }
 function abandon() {
-  const x = slots.list[slots.i]; if (!x || !x.s) return;
+  const x = slots.list[slots.i]; if (!x || !(x.s || x.bytes)) return;
   if (slots.arm !== x.slot) { slots.arm = x.slot; sfx('menu'); renderSlots(); return; }
   clearSave(x.slot); sfx('confirm');
   slots.list = listSlots(); slots.arm = 0; slots.note = '';

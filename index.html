@@ -32,6 +32,7 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
 <body>
 <style>
 #loading,#title{background:radial-gradient(ellipse at 50% 30%,#ffe9a833 0,transparent 45%),radial-gradient(ellipse at 50% 120%,#7a1a10 0,transparent 55%),linear-gradient(180deg,#1b1240 0%,#2c1650 40%,#1a0a12 100%)}
+#loading.failed{text-align:center}#loading.failed p{font:16px/1.5 'Alegreya Sans',sans-serif;color:#e8dcc8;max-width:460px;margin:12px 20px 20px}#loading button{font:800 15px Cinzel,serif;color:#1a1008;background:var(--gold);border:0;border-radius:10px;padding:9px 20px;cursor:pointer}
 #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:30;font-family:Cinzel,serif;font-size:22px;color:var(--gold)}
 #title h1{font-size:clamp(48px,9cqw,112px);line-height:1.02;color:var(--gold2);text-shadow:0 0 30px #f2c04888,0 4px 0 #6a3a10,0 8px 24px #000}
 #title .sub{max-width:620px;margin:18px auto 34px;font-size:clamp(16px,2.2cqw,20px);opacity:.9}
@@ -47,6 +48,35 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
 @keyframes pulse{50%{opacity:.45}}
 </style>
 <div id="loading">Loading Seraphfall…</div>
+<script>
+/* A start that fails says so instead of "Loading" for ever (ADR 0142). Plain script: it must work when no module loads. */
+(function(){
+  var shown=false;
+  function fail(e){
+    var el=document.getElementById('loading'); if(!el||shown)return; // #loading leaves with the first screen: the game runs
+    var tag=e&&e.target&&e.target.tagName, err=e&&(e.reason||e.error)||{}, msg=String(err.message||err.name||'');
+    if(tag&&tag!=='SCRIPT')return; // a picture or a font: the game copes without
+    if(e.type==='error'&&!tag&&!e.error)return;
+    shown=true;
+    var gl=/webgl/i.test(msg);
+    el.className='failed';
+    el.innerHTML='<div><b></b><p></p><button type="button">Try again</button></div>';
+    el.querySelector('b').textContent=gl?'Seraphfall needs WebGL':'Seraphfall could not start';
+    el.querySelector('p').textContent=gl?'This browser gives the game no 3D graphics. Switch hardware acceleration on in its settings, or try another browser.'
+      :tag?'Part of the game did not arrive. Check your connection and try again.':'Something broke while loading'+(msg?' ('+msg+')':'')+'. Your saved heroes are untouched.';
+    el.querySelector('button').onclick=function(){location.reload()};
+  }
+  addEventListener('error',fail,true); addEventListener('unhandledrejection',fail);
+  // A browser that forbids storage (cookies blocked, some embedded pages) throws on the mere mention of it. The game then
+  // plays from memory, and save.js tells the player that the hero lasts only as long as the page.
+  ['localStorage','sessionStorage'].forEach(function(k){
+    try{ window[k].getItem('x'); return; }catch(e){ window.__noStorage=true; }
+    var m=new Map(), mem={getItem:function(n){return m.has(String(n))?m.get(String(n)):null},setItem:function(n,v){m.set(String(n),String(v))},removeItem:function(n){m.delete(String(n))},
+      clear:function(){m.clear()},key:function(i){return Array.from(m.keys())[i]||null},get length(){return m.size}};
+    try{ Object.defineProperty(window,k,{value:mem,configurable:true}); }catch(e){ /* the start fails, and says so */ }
+  });
+})();
+</script>
 <div id="title" class="screen">
   <button id="muteBtn" type="button" aria-label="Mute all sound">🔊</button>
   <h1>Seraphfall</h1>
@@ -57,7 +87,7 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
 
 <style>
 .titleMenu{display:flex;flex-direction:column;gap:6px;width:min(420px,90cqw)}
-.titleMenu .opt{font-size:22px;color:var(--gold);background:#000000a0}
+.titleMenu .opt{font-size:22px;color:var(--gold);background:#000000a0}.titleMenu .opt.sel{background:#1a1008d9}
 .titleMenu .opt small,.sslot small{display:block;font-family:inherit;font-weight:400;font-size:14px;opacity:.8;margin-top:2px}
 #slots{background:linear-gradient(180deg,#120c24ee,#1a0a12ee)}
 /* achievements (ADR 0066) */
@@ -164,6 +194,7 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
 #bars{position:absolute;left:18px;top:16px;width:min(300px,42cqw)}
 .pathrow{display:flex;gap:8px;align-items:center;margin-bottom:8px}
 #pathBadge{font-family:Cinzel,serif;font-weight:800;font-size:13px;padding:3px 10px;border-radius:20px;color:#fff;text-shadow:0 1px 2px #0008}
+#pathBadge,#dust{white-space:nowrap;flex:none}
 #keySlot{width:26px;height:30px;display:grid;place-items:center;perspective:80px}
 #keySlot svg{width:16px;height:28px;fill:#7a7a80;opacity:.45;filter:drop-shadow(0 1px 1px #0008);transition:opacity .3s}
 #keySlot.have svg{fill:url(#keyGold);opacity:1;filter:drop-shadow(0 0 4px #ffd24a) drop-shadow(0 0 9px #ffb02088);animation:keySpin 2.6s linear infinite}
@@ -177,7 +208,7 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
 @keyframes leechGlow{from{opacity:.75}to{opacity:1}}@keyframes leechRing{from{stroke-opacity:.75}to{stroke-opacity:1}}
 .bar.mp{height:14px}.bar.mp>div{background:linear-gradient(180deg,#8ac0ff,var(--mp) 50%,#1a4ab0)}
 .bar span{position:absolute;inset:0;font-size:13px;font-weight:800;display:grid;place-items:center;text-shadow:0 1px 2px #000}
-.bar.mp span{font-size:11px}
+.bar.mp span{font-size:11px;line-height:10px}
 #xpBar{height:6px;border-radius:3px;background:#0009;border:1px solid #ffffff25;overflow:hidden}
 #xpFill{height:100%;width:0;background:linear-gradient(90deg,#b08020,#ffe27a);transition:width .3s}
 #xpBar.ready{box-shadow:0 0 10px #ffd860}
@@ -225,7 +256,7 @@ h1,h2,h3,h4{font-family:Cinzel,serif;margin:0;font-weight:800;letter-spacing:.02
 /* ready flash when a cooldown finishes */
 .sk.ready{animation:skReady .45s ease-out}
 @keyframes skReady{0%{filter:brightness(2.2);box-shadow:0 0 0 2px #fff,0 0 22px 6px #fffc}100%{filter:brightness(1);box-shadow:0 0 0 0 #fff0,0 0 0 0 #fff0}}
-.sk b{font-family:Cinzel,serif;font-size:11px;margin-top:4px;position:relative;z-index:1}
+.sk b{font-family:Cinzel,serif;font-size:11px;letter-spacing:-.05em;margin-top:4px;position:relative;z-index:1}
 .sk .glyph{position:relative;z-index:1}
 .glyph{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 6px;border-radius:13px;font:800 13px 'Alegreya Sans',sans-serif;color:#fff;background:#555;box-shadow:inset 0 -2px 0 #0005;vertical-align:middle}
 .g-attack{background:#3aa84a}.g-dodge{background:#d23a3a}.g-bow{background:#2a6ad8}.g-spell{background:#d8a020}.g-heal,.g-inv,.g-pause{background:#5a5a6a;border-radius:8px}
@@ -276,15 +307,15 @@ body.bigmap-open #wayp{bottom:142px}
 #diffSel{margin:-8px 0 22px;font-family:Cinzel,serif;font-size:20px;display:none;cursor:pointer;user-select:none}
 #diffSel.show{display:block}#diffSel.fixed{cursor:default}
 #diffSel b{color:var(--dc)}
-#diffSel .blurb{font-family:inherit;font-size:13px;opacity:.75;margin-top:4px;font-family:system-ui,sans-serif}
+#diffSel .blurb{font-family:inherit;font-size:13px;opacity:.75;margin-top:4px;font-family:'Alegreya Sans',sans-serif}
 /* Hardcore toggle at the start of a run (ADR 0086) */
 #hcSel{margin:-12px 0 20px;font-family:Cinzel,serif;font-size:17px;cursor:pointer;user-select:none;opacity:.8}
 #hcSel b{color:#c9b98f}#hcSel.on{opacity:1}#hcSel.on b{color:#ff5a5a;text-shadow:0 0 8px #ff2a2a88}
-#hcSel .blurb{font-size:13px;opacity:.75;margin-top:3px;font-family:system-ui,sans-serif}
+#hcSel .blurb{font-size:13px;opacity:.75;margin-top:3px;font-family:'Alegreya Sans',sans-serif}
 #deadHint .small{font-size:13px;margin-top:6px}
 .ach.hc .ai{box-shadow:0 0 0 2px #ff4a4a,0 0 8px #ff2a2a88}.ach.hc b::before{content:'☠ ';color:#ff6a6a}
 #win .choices{display:flex;flex-direction:column;gap:8px;margin-top:6px}
-#win .unlock{display:block;margin-top:10px;font-family:system-ui,sans-serif;font-size:15px;max-width:640px;margin-left:auto;margin-right:auto}
+#win .unlock{display:block;margin-top:10px;font-family:'Alegreya Sans',sans-serif;font-size:16px;max-width:640px;margin-left:auto;margin-right:auto}
 #streak{position:fixed;left:50%;top:13%;transform:translateX(-50%);z-index:12;pointer-events:none;text-align:center;opacity:0;transition:opacity .25s;font-family:Cinzel,serif}
 #streak.show{opacity:1}
 #streak .sn{display:block;font-size:40px;line-height:1;color:#e8dcc8;text-shadow:0 0 12px #000,0 3px 8px #000}
@@ -495,6 +526,8 @@ body.credits #toasts{opacity:1!important}
 .flt.on{background:var(--gold);color:#1a1008;border-color:var(--gold);opacity:1}
 .invg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start}
 #doll{position:relative;width:100%;max-width:min(400px,calc((100cqh - 190px) * .83));margin:0 auto;aspect-ratio:5/6}
+/* a low window (1366 x 768 with the browser's bars, 1280 x 720): a smaller figure, so the stats fit without scrolling */
+@container (max-height:780px){html:not(.touch) .invp{padding:10px 20px}html:not(.touch) .invhead{margin-bottom:6px}html:not(.touch) #doll{max-width:calc((100cqh / var(--ui,1) - 330px) * .83)}html:not(.touch) #stats{margin-top:6px;gap:0 14px}html:not(.touch) #stats div{padding:2px 0}#invPaused{visibility:hidden}}
 #doll svg{position:absolute;inset:0;width:100%;height:100%}
 #dollLines line{stroke:#f2c048aa;stroke-width:.6;stroke-dasharray:1.6 1.2}
 .slot{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;cursor:pointer}
@@ -902,7 +935,7 @@ html:not(.dev) .devOnly{display:none}
 <div id="soundHint">Tap, click or press a key to enable sound</div>
 
 <canvas id="c"></canvas>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="importmap">{"imports":{"three":"./js/vendor/three/three.module.min.js","three/addons/":"./js/vendor/three/addons/"}}</script>
 <script type="module" src="js/main.js"></script>
 
 <style>
