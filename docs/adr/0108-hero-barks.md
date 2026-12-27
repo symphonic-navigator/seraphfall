@@ -46,6 +46,12 @@ Chris wants each hero to answer the Archon, and to say a second line when Seraph
 - The first lines are the ones the voices were cast with. Chris chose the second ones from two proposals each. He wants
   them balanced: no line repeats the joke of another one.
 
+## Addendum, 2026-12-26: Chris' takes
+
+Chris picked a take for each of the 28 everyday lines of the Mage, the Witch, the Warrior and the Valkyrie. 15 clips
+changed; all takes in the game are now his choice. `valkyrie_life4` is lifted by 5 dB with a limiter, since her pause and
+low voice left the picked take far quieter than the others.
+
 ## Consequences
 
 - Lines follow the Effects volume and the mute switch. The clips load when that hero first plays.
