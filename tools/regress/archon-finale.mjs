@@ -30,6 +30,7 @@ const until = (f, arg, t = 60000) => page.waitForFunction(f, arg, { timeout: t, 
 const shot = async (n) => { if (shots) await page.screenshot({ path: path.join(shots, `${n}.png`) }); };
 
 const start = async (q) => {
+  await page.evaluate(() => sessionStorage.clear()).catch(() => {}); // else the winner of the last fight resumes in the pause menu (ADR 0134)
   await page.goto(`http://localhost:${server.address().port}/?dev=1&wisp=off${q}`);
   await until(() => window.__G?.mode === 'title' && window.__dbg);
   await page.evaluate(() => { window.__dbg.run('bow'); document.getElementById('title').classList.remove('show'); });
