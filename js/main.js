@@ -57,7 +57,7 @@ import { initCompanions, loadCompanions, updateCompanion, removeCompanion, compa
 import { setRunExperiment, runExperiment, experimentSummary } from './tuning.js';
 import { listLib, getLib, heroSheet } from './lab.js';
 import { DEV, initDevToggle } from './dev.js';
-import { initRunTools, openRunTools, handleRunTools, runToolsTick } from './runtools.js';
+import { initRunTools, openRunTools, handleRunTools, runToolsTick, addToolSection } from './runtools.js';
 import { buildOf } from './trialmul.js';
 import { isArchonTest } from './bosstest.js';
 import { updateUniques, clearUniques, restUniques, uniqueToBuild, placeBuiltUnique, fetchUniqueRig } from './uniques.js';
@@ -84,6 +84,7 @@ import { startCredits, updateCredits, dropCredits } from './credits.js';
 import { paradeView } from './parade.js';
 import { initOneGame, gameAway } from './onegame.js';
 import { sceneView, dropScene, DEATH } from './archonscenes.js';
+import { initJudgement, updateJudgement, judgementInfo, judgementRows } from './judgement.js';
 import { initNightmare, updateNightmare, nightmareInfo, stepNightmare, nightmareLabel } from './nightmare.js';
 import { placeWaypoints, buildWaypoints, updateWaypoints, hideWaypoints } from './waypoints.js';
 
@@ -118,6 +119,7 @@ function init() {
   G.plight = new THREE.PointLight(0xffaa55, 30, 12, 1.5); scene.add(G.plight); // the hero's own warm light
   initLighting(scene); // flickering torches with shadows, line-of-sight darkness (lighting.js)
   initWeather(scene); // the town's day-night cycle and weather (weather.js)
+  initJudgement(scene); // Judgement's: the Eye, gold, ash, pointing statues, the verdict (judgement.js, ADR 0141)
   initNightmare(scene); // Nightmare's look: fog, drained colours, eyes, statues (nightmare.js, ADR 0135)
   initWisp(scene); // the guiding wisp that shows the way to the current objective (wisp.js)
   initPerf(); // F3: FPS overlay, F4: shadows on/off (perf.js)
@@ -173,6 +175,7 @@ function init() {
   setOmenRelight(() => applyLighting(G.biome)); // an omen stirred by the key mid-depth (ADR 0082)
   initRunTools({ restart: restartDepth, relight: () => applyLighting(G.biome) }); // F7 in a normal run (ADR 0087)
   initUniqueTools(); // its Unique boss section (ADR 0088)
+  addToolSection({ id: 'judgement', title: 'Judgement effects', rows: judgementRows }); // each effect on its own (ADR 0141)
   initTrial({ runTools: openRunTools, begin: beginTrial, teardown: teardownRun, openTitle, leaveRun: () => { saveNow(); leaveSlot(); }, descend: () => zoneTravel(() => goToDepth(G.level + 1, 1)), omens: (ids) => { setModifiers(ids); applyLighting(G.biome); } });
   const live = liveSlot();
   const wantLab = /[?&]lab\b/.test(location.search); // ?lab opens the Balancing Lab straight away
@@ -998,7 +1001,7 @@ function stepMode(dt, rawDt) {
   }
 }
 function stepVisuals(dt) {
-  updateNightmare(dt);
+  updateJudgement(dt); updateNightmare(dt); // in this order: Judgement tells Nightmare to stay away
   if (G.player && G.map) {
     updateVisuals(dt);
     mark('hud'); updateHud();
@@ -1296,6 +1299,7 @@ const DBG_ROWS = [
   { label: () => `Town time  ◀ ${timeLabel()} ▶  (3 h steps)`, run: () => setTimeOfDay(skyInfo().tod + 0.125), lr: 'tod' },
   { label: () => `Town weather  ◀ ${currentWeather()} ▶  (Enter: lightning)`, run: () => forceStrike(), lr: 'weather' },
   { label: () => `Nightmare effects: ${nightmareLabel()}  (Enter: by difficulty, always, off)`, run: () => stepNightmare() },
+  ...judgementRows(),
   { label: () => 'Reveal whole map', run: () => { G.revealed.fill(1); updateMinimap(0, true); } },
   { label: () => `Difficulty  ◀ ${DIFFICULTIES[dbg.diff].name} ▶  (reloads depth)`, run: () => { closeDebug(); setDifficulty(dbg.diff); unlockTier(dbg.diff); diffI = dbg.diff; forgetStarts(); markCheckpoint(true); loadLevel(G.level); }, lr: 'diff', cheat: true },
   { label: () => 'Slay all elites (thorough run, opens the top level)', run: () => { window.__dbg.thorough(); toast('Every named elite counts as slain', 'gold'); }, cheat: true },
@@ -1419,6 +1423,7 @@ window.__dbg = {
   bolt: () => forceStrike(),
   light: () => lightingInfo(), // torches, shadow casters and tiles in sight (lighting.js)
   LIGHT,
+  judgement: judgementInfo, // Judgement's effects right now (judgement.js)
   nightmare: nightmareInfo, // Nightmare's effects right now (nightmare.js)
   sky: (kind = 'wing') => forceShadow(kind), // hell: summon a giant shadow ('chain' | 'wing')
   // a rigged skeleton (rigged.js) next to the player; passive = it stands still for a look

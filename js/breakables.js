@@ -86,7 +86,7 @@ function damageBreakable(b, power, fromX, fromZ) {
 }
 
 function shatter(b, fromX, fromZ) {
-  b.broken = true; rlCount('crates broken');
+  b.broken = true; G.run.broken = (G.run.broken || 0) + 1; rlCount('crates broken');
   const m = b.mesh;
   m.parent?.remove(m);
   sfx(b.kind === 'vase' ? 'potBreak' : 'woodBreak');

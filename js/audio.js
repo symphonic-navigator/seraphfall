@@ -424,6 +424,55 @@ export function playAround(name, { x = 0, z = 0.5, x1 = null, gain = 1, rate = 1
   return b.duration / rate;
 }
 
+// ---- the court of Judgement (judgement.js, ADR 0141): the judge's voice in pieces (every number from 1 to 9999 can be
+// put together), choir, trombones and the Eye's glassy tone. sfx/judgement.mp3 is one file because a published version
+// holds 512 at most: whole MP3 files one after the other, then their index as JSON ({ name: [start, bytes] }) and its
+// length in 4 bytes. tools/voice/judge_pack.py writes it. A piece is only decoded once it is needed.
+let court = null, courtRequested = false, courtHall = null;
+const courtClips = {};
+export function loadCourt() {
+  if (!ctx || courtRequested) return;
+  courtRequested = true;
+  fetch('sfx/judgement.mp3').then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then((ab) => {
+    const n = new DataView(ab).getUint32(ab.byteLength - 4, true);
+    court = { ab, index: JSON.parse(new TextDecoder().decode(new Uint8Array(ab, ab.byteLength - 4 - n, n))) };
+  }).catch(() => { courtRequested = false; });
+}
+export const courtReady = () => !!court && ctx?.state === 'running';
+export const courtHas = (name) => !!court?.index[name];
+function courtClip(name) {
+  const [at, size] = court.index[name];
+  return (courtClips[name] ||= ctx.decodeAudioData(court.ab.slice(at, at + size)));
+}
+// the hall the voice stands in: an impulse of noise dying away over 2.6 s
+function hallNode() {
+  if (courtHall) return courtHall;
+  const n = Math.floor(ctx.sampleRate * 2.6), b = ctx.createBuffer(2, n, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let low = 0; for (let i = 0; i < n; i++) { low += ((Math.random() * 2 - 1) - low) * 0.35; d[i] = low * (1 - i / n) ** 3.2; } }
+  const conv = ctx.createConvolver(); conv.buffer = b;
+  courtHall = ctx.createGain(); courtHall.gain.value = 0.55; courtHall.connect(conv); conv.connect(sfxBus);
+  return courtHall;
+}
+/** Plays one of its sounds, from everywhere. Returns false while it can't. */
+export function playCourt(name, gain = 1) {
+  if (!courtReady() || !courtHas(name)) return false;
+  courtClip(name).then((b) => { const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = b; g.gain.value = gain; src.connect(g); g.connect(sfxBus); src.start(); }).catch(() => {});
+  return true;
+}
+/** Speaks pieces one after the other: parts = [[clip, pause before it in seconds], ...]. `then(starts, sec)` is told when
+    each piece begins (seconds from now) and how long it all takes. Returns false while it can't. */
+export function speakCourt(parts, { delay = 0, gain = 1 } = {}, then = () => {}) {
+  if (!courtReady() || !parts.every(([n]) => courtHas(n))) return false;
+  Promise.all(parts.map(([n]) => courtClip(n))).then((clips) => {
+    const g = ctx.createGain(), t0 = ctx.currentTime, starts = []; let t = t0 + delay;
+    g.gain.value = gain; g.connect(sfxBus); g.connect(hallNode());
+    clips.forEach((b, i) => { t += parts[i][1]; starts.push(t - t0); const src = ctx.createBufferSource(); src.buffer = b; src.connect(g); src.start(t); t += b.duration; });
+    voiceEnd = Math.max(voiceEnd, t); // no bark over the court
+    then(starts, t - t0);
+  }).catch(() => then([], 0));
+  return true;
+}
+
 const last = {};
 export function sfx(name, k = 1) { // k: quieter or louder than usual (samples only)
   if (!ctx || ctx.state !== 'running') return;
