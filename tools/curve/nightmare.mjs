@@ -2,7 +2,7 @@
 // Balancing Lab bot fights to check them. ADR 0131.
 //   node tools/curve/nightmare.mjs sheets
 //   node tools/curve/nightmare.mjs fit
-//   node tools/curve/nightmare.mjs check [seeds] [depths, e.g. 1,4,8] [kinds]
+//   node tools/curve/nightmare.mjs check [seeds] [depths, e.g. 1,4,8] [kinds: trash,elite,uber, or uber-shade for one type]
 import { makePool, summarize } from './pool.mjs';
 import { DEPTH_TUNE } from '../../js/trialmul.js';
 
@@ -35,7 +35,7 @@ for (let d = 1; d <= 8; d++) S.push(await sheet(heroes[d], 1));
 const a8 = DEPTH_TUNE[0][8];
 export const fit = (d) => {
   const life = (S[d].dps / A.dps) * hpMul(8) / (hpMul(d) * DIFF.hp), dmg = (S[d].ehp / A.ehp) * dmgMul(8) / (dmgMul(d) * DIFF.dmg);
-  return { ...a8, nd: r2(a8.nd * dmg), nh: r2(a8.nh * life * RAMBO[d]), ed: r2(a8.ed * dmg), eh: r2(a8.eh * life * ELITE[d]), uh: r2(a8.uh * UBER[d] / ELITE[d]), pk: PACK[d] };
+  return { ...a8, nd: r2(a8.nd * dmg), nh: r2(a8.nh * life * RAMBO[d]), ed: r2(a8.ed * dmg), eh: r2(a8.eh * life * ELITE[d]), uh: r2(a8.uh * UBER[d] / ELITE[d]), pk: PACK[d], us: 0.5 };
 };
 if (cmd === 'archon') {
   const t = (c, tier) => pool.eval(([a, b]) => window.__curve.sheetOn(a, b, 'tough'), [c, tier]), n = await t(plan8, 0), m = await t(heroes[8], 1);

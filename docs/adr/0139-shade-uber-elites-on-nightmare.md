@@ -1,0 +1,33 @@
+# ADR 0139: Shade Uber Elites have half the life on Nightmare
+
+- Status: accepted by Chris on 2026-12-27, not replayed yet
+- Continues ADR 0131
+
+## Context
+
+Chris died on Nightmare depth 5 to a shade Uber Elite that still had 20 % of its life after 51 s; another one took 34 s on
+depth 4. The plan was about 23 s. Shades resist 60 % of physical damage, so arrows need 2.5 times as long. Two gaps hid it:
+
+- The Lab fights behind the Nightmare values only used warriors and brutes. That fits the keybearer, but the guardian of
+  the stairs hall can be any type.
+- `sh`, the life factor for shades, leaves Uber Elites out on purpose.
+
+## Decision
+
+`DEPTH_TUNE[1]` gets `us: 0.50` on all eight depths: the life of Uber Elites that are shades. Damage stays. Normal has no
+`us` and does not change: Chris has approved its depths.
+
+`tools/curve/nightmare.mjs check 12 4,5 uber-shade` measures one type of Uber Elite.
+
+## Consequences
+
+Lab bot, 12 fights each, reference hero, seconds per shade Uber Elite (won):
+
+| Nightmare depth | Before | After |
+| --- | --- | --- |
+| 1 | 65.8 (10) | 35.2 (12) |
+| 4 | 53.3 (10) | 27.3 (12) |
+| 5 | 55.0 (10) | 30.3 (12) |
+| 8 | 51.1 (11) | 27.6 (12) |
+
+A brute takes 27 s on depths 4 and 5, a warrior 18 to 20 s, a caster 22 to 25 s. On Normal depth 8 a shade takes 52 s.

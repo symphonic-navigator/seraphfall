@@ -368,6 +368,7 @@ use on Normal. Life multipliers were fitted with Balancing Lab bot fights; `DEPT
 `docs/adr/0093` elites on depths 4-8 live clearly shorter and foes hit harder. From depth 5 on trash dies slightly faster
 per depth while elites and Uber Elites take about as long; depths 7-8 expect tier IV gems in every socket. The Archon has
 its own Normal-only factors (`ARCHON_NORMAL` in `js/data.js`).
+On Nightmare, Uber Elites that are shades have half the life (`us`, `docs/adr/0139`): arrows lose 60 % on them.
 
 ## Debugging
 
