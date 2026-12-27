@@ -18,7 +18,9 @@ have wiped every player's hero on their next visit; and a run written by a newer
 
 ## Decision
 
-- three.js 0.160 and the three addons we use lie in `js/vendor/three/`, byte for byte as on npm, with the licence.
+- three.js 0.160 and the three addons we use lie in `js/vendor/three/`, as on npm, with the licence. One line
+  differs: `GLTFLoader.js` carries no AVIF test picture, because one file the artifact's host can't review closes the whole
+  version to people outside.
 - A plain script right after `#loading` in `index.html` catches errors until the first screen stands: it names the cause (no
   WebGL, a file that did not arrive, anything else) and offers *Try again*. It is no module, so it runs when modules fail.
 - The same script puts an in-memory stand-in in place of a blocked `localStorage` or `sessionStorage`. The game plays as
