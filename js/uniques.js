@@ -46,13 +46,13 @@ export const UNIQUE = {
   tiers: [
     {},
     { 2: [2.6, 1.52], 4: [1.8, 1.3], 6: [1.0, 1.0], 8: [1, 1] }, // Nightmare's 2 and 6 lowered in ADR 0130
-    { 2: [5.2, 1.64], 4: [2.05, 1.25], 6: [1.6, 1.0], 8: [1.15, 0.95] },
+    { 2: [3.6, 1.67], 4: [2.27, 1.4], 6: [1.2, 1.01], 8: [1.15, 1.03] }, // Nightmare's fights for Judgement's planned hero (ADR 0141)
   ],
   // on top of `tiers`, life and damage of single bosses per difficulty, from Chris' fights (ADR 0138)
   single: [
     {},
     { sexton: [0.85, 1.25], moth: [1, 1.15] },
-    {},
+    { sexton: [0.85, 1.25], moth: [1, 1.15] },
   ],
 };
 export const UNIQUE_DEPTHS = [2, 4, 6, 8];
