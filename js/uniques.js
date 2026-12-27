@@ -48,6 +48,12 @@ export const UNIQUE = {
     { 2: [2.6, 1.52], 4: [1.8, 1.3], 6: [1.0, 1.0], 8: [1, 1] }, // Nightmare's 2 and 6 lowered in ADR 0130
     { 2: [5.2, 1.64], 4: [2.05, 1.25], 6: [1.6, 1.0], 8: [1.15, 0.95] },
   ],
+  // on top of `tiers`, life and damage of single bosses per difficulty, from Chris' fights (ADR 0138)
+  single: [
+    {},
+    { sexton: [0.85, 1.25], moth: [1, 1.15] },
+    {},
+  ],
 };
 export const UNIQUE_DEPTHS = [2, 4, 6, 8];
 
@@ -189,11 +195,11 @@ export function makeUnique(id, x, z, room = null, L = G.level) {
   const U = UNIQUES[id]; if (!U) return null;
   const rig = hasRig(rigOf(id)), model = rig ? makeRiggedModel(rigOf(id)) : standIn(U);
   const w = room ? room.w : 16, h = room ? room.h : 14;
-  const [th, td] = UNIQUE.tiers[RUN.tier]?.[U.depth] || [1, 1];
+  const [[th, td], [sh, sd]] = [UNIQUE.tiers[RUN.tier]?.[U.depth] || [1, 1], UNIQUE.single[RUN.tier]?.[id] || [1, 1]];
   const e = {
     type: 'unique', unique: id, name: U.name, pos: new THREE.Vector3(x, 0, z), r: U.r,
     def: { kind: 'unique', hp: U.hp, speed: U.speed, dmg: U.dmg, range: 3, windup: 0.8, cd: 2, r: U.r, resPhys: 0, myth: 1, xp: 90 },
-    hp: Math.round(U.hp * th * enemyHpMul(L) * RUN.diff.hp), dmg: U.dmg * td * enemyDmgMul(L) * RUN.diff.dmg, speed: U.speed * RUN.diff.speed,
+    hp: Math.round(U.hp * th * sh * enemyHpMul(L) * RUN.diff.hp), dmg: U.dmg * td * sd * enemyDmgMul(L) * RUN.diff.dmg, speed: U.speed * RUN.diff.speed,
     room: room ? room.id : -1, active: false, state: 'chase', t: 0, cd: 0, face: rand(0, PI2), model, scale: 1, flash: 0, kbx: 0, kbz: 0,
     dead: false, deathT: 0, bob: 0, strafe: 1, bar: null, telegraph: null, home: { x, z }, leash: 0, wanderT: 0, senseT: 0, alertT: 0, slot: 0, lift: 0,
     lair: { cx: room ? room.x + w / 2 - 0.5 : x, cz: room ? room.y + h / 2 - 0.5 : z, w, h }, barColor: EMBER,
