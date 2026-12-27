@@ -15,6 +15,7 @@
 //   br  all brutes    bm  mighty ones (x1.4 becomes x1.2)    bu  Uber Elites (their x1.1, on depth 2 also ud, is taken back)
 //   bc  the opening charge (x1.3 becomes x1)
 //   bh / sh  life of brutes / shades, normal and named ones (not Uber Elites)
+//   us  life of Uber Elites that are shades: arrows lose 60 % on them (ADR 0139)
 //   be  life of named brutes, on top of bh
 //   wc  a warrior Uber Elite's combo: its Strike and Follow-up (fight #1200: 282 damage in 2.5 s; Chris: 7 % off, no more)
 //   Aim: without an omen no blow takes much more than half the life of a hero in the depth's normal gear.
@@ -32,14 +33,14 @@ export const DEPTH_TUNE = {
   // Nightmare (ADR 0131), first proposal, 2026-12-26, not played yet: the fights of Normal depth 8 for the average hero who
   // arrives at each depth (tools/curve/nightmare.mjs); trash gets a little quicker, named elites and Uber Elites stay
   1: {
-    1: { nd: 4.44, nh: 4.38, ed: 3.65, eh: 8.00, ud: 0.89, uh: 0.80, pk: 1.60, br: 0.60, bm: 0.83, bu: 0.91, bc: 0.77, bh: 0.85, be: 0.65, sh: 0.75 },
-    2: { nd: 3.34, nh: 3.50, ed: 2.75, eh: 6.01, ud: 0.89, uh: 0.80, pk: 1.50, br: 0.60, bm: 0.83, bu: 0.91, bc: 0.77, bh: 0.85, be: 0.65, sh: 0.75 },
-    3: { nd: 2.99, nh: 3.22, ed: 2.46, eh: 5.07, ud: 0.89, uh: 0.77, pk: 1.45, br: 0.60, bm: 0.83, bu: 0.91, bc: 0.77, bh: 0.85, be: 0.65, sh: 0.75 },
-    4: { nd: 2.86, nh: 3.11, ed: 2.36, eh: 5.22, ud: 0.89, uh: 0.75, pk: 1.45, br: 0.60, bm: 0.83, bu: 0.91, bc: 0.77, bh: 0.85, be: 0.65, sh: 0.75 },
-    5: { nd: 2.65, nh: 3.29, ed: 2.18, eh: 5.29, ud: 0.89, uh: 0.70, pk: 1.45, br: 0.60, bm: 0.83, bu: 0.91, bc: 0.77, bh: 0.85, be: 0.65, sh: 0.75 },
-    6: { nd: 2.61, nh: 3.11, ed: 2.14, eh: 5.33, ud: 0.89, uh: 0.70, pk: 1.45, br: 0.60, bm: 0.83, bu: 0.91, bc: 0.77, bh: 0.85, be: 0.65, sh: 0.75 },
-    7: { nd: 2.46, nh: 3.39, ed: 2.02, eh: 4.64, ud: 0.89, uh: 0.82, pk: 1.45, br: 0.60, bm: 0.83, bu: 0.91, bc: 0.77, bh: 0.85, be: 0.65, sh: 0.75 },
-    8: { nd: 2.33, nh: 3.38, ed: 1.92, eh: 4.63, ud: 0.89, uh: 0.79, pk: 1.50, br: 0.60, bm: 0.83, bu: 0.91, bc: 0.77, bh: 0.85, be: 0.65, sh: 0.75 },
+    1: { nd: 4.44, nh: 4.38, ed: 3.65, eh: 8.00, ud: 0.89, uh: 0.80, pk: 1.60, br: 0.60, bm: 0.83, bu: 0.91, bc: 0.77, bh: 0.85, be: 0.65, sh: 0.75, us: 0.50 },
+    2: { nd: 3.34, nh: 3.50, ed: 2.75, eh: 6.01, ud: 0.89, uh: 0.80, pk: 1.50, br: 0.60, bm: 0.83, bu: 0.91, bc: 0.77, bh: 0.85, be: 0.65, sh: 0.75, us: 0.50 },
+    3: { nd: 2.99, nh: 3.22, ed: 2.46, eh: 5.07, ud: 0.89, uh: 0.77, pk: 1.45, br: 0.60, bm: 0.83, bu: 0.91, bc: 0.77, bh: 0.85, be: 0.65, sh: 0.75, us: 0.50 },
+    4: { nd: 2.86, nh: 3.11, ed: 2.36, eh: 5.22, ud: 0.89, uh: 0.75, pk: 1.45, br: 0.60, bm: 0.83, bu: 0.91, bc: 0.77, bh: 0.85, be: 0.65, sh: 0.75, us: 0.50 },
+    5: { nd: 2.65, nh: 3.29, ed: 2.18, eh: 5.29, ud: 0.89, uh: 0.665, pk: 1.45, br: 0.60, bm: 0.83, bu: 0.91, bc: 0.77, bh: 0.85, be: 0.65, sh: 0.75, us: 0.50 }, // 2026-12-27: Uber Elites 5 % less life after Chris' run, ADR 0139
+    6: { nd: 2.61, nh: 3.11, ed: 2.14, eh: 5.33, ud: 0.89, uh: 0.665, pk: 1.45, br: 0.60, bm: 0.83, bu: 0.91, bc: 0.77, bh: 0.85, be: 0.65, sh: 0.75, us: 0.50 }, // 2026-12-27: the same 5 % after Chris' run ("etwas zäh", with Ironhide), ADR 0139
+    7: { nd: 2.46, nh: 3.39, ed: 2.02, eh: 4.64, ud: 0.89, uh: 0.82, pk: 1.45, br: 0.60, bm: 0.83, bu: 0.91, bc: 0.77, bh: 0.85, be: 0.65, sh: 0.75, us: 0.50 },
+    8: { nd: 2.33, nh: 3.38, ed: 1.92, eh: 4.63, ud: 0.89, uh: 0.79, pk: 1.50, br: 0.60, bm: 0.83, bu: 0.91, bc: 0.77, bh: 0.85, be: 0.65, sh: 0.75, us: 0.50 },
   },
 };
 export const shipFor = (tier, depth) => ({ nd: 1, nh: 1, ed: 1, eh: 1, ud: 1, uh: 1, pk: 1, ...(DEPTH_TUNE[tier]?.[depth] || {}) });
@@ -110,7 +111,7 @@ function typeMul(e, what) {
 export function trialHpMul(e) {
   const m = cur();
   if (!m || !e || e.isBoss || e.unique || e.prop || e.master) return 1;
-  const big = trialUber(e) ? 1 : (e.type === 'brute' ? (TM.ship?.bh ?? 1) * (trialElite(e) ? TM.ship?.be ?? 1 : 1) : e.type === 'shade' ? TM.ship?.sh : 1) ?? 1; // from the shipped row, like the brutes' damage
+  const big = trialUber(e) ? (e.type === 'shade' ? TM.ship?.us ?? 1 : 1) : (e.type === 'brute' ? (TM.ship?.bh ?? 1) * (trialElite(e) ? TM.ship?.be ?? 1 : 1) : e.type === 'shade' ? TM.ship?.sh : 1) ?? 1; // from the shipped row, like the brutes' damage
   return (trialElite(e) ? (m.eh ?? 1) * (trialUber(e) ? m.uh ?? 1 : 1) : m.nh ?? 1) * big;
 }
 // bring a foe's life to the multiplier in force (on spawn, and again when the multipliers change mid-depth):

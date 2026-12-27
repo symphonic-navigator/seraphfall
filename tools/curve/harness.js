@@ -52,7 +52,7 @@
     }
     return { ...window.__lab.defaultSituation(), arena: { w: 30, h: 20, biome: BIOME_AT[d], pillars: [[11, 6], [11, 14]] }, depth: d, hero: { x: 3, z: 10 }, foes };
   }
-  function elite(d, m, seed, uber) {
+  function elite(d, m, seed, uber, as) { // as: the Uber Elite's type, else a warrior or a brute like the keybearer
     m = M(m);
     const rnd = mulberry32(seed * 104729 + d * 31 + (uber ? 7 : 0));
     const n = biomeTier(threat(d)) + 1;
@@ -60,7 +60,7 @@
     const pool = AFFIX_KEYS.slice(), affixes = [];
     for (let i = 0; i < n; i++) affixes.push(pool.splice(Math.floor(rnd() * pool.length), 1)[0]);
     const foe = uber
-      ? { type: rnd() < 0.5 ? 'warrior' : 'brute', x: 20, z: 10, keybearer: true, hp: m.eh * m.uh, dmg: m.ed * m.ud }
+      ? { type: as || (rnd() < 0.5 ? 'warrior' : 'brute'), x: 20, z: 10, keybearer: true, hp: m.eh * m.uh * (as === 'shade' ? m.us ?? 1 : 1), dmg: m.ed * m.ud }
       : { type, x: 20, z: 10, elite: { affixes }, hp: m.eh, dmg: m.ed };
     return { ...window.__lab.defaultSituation(), arena: { w: 30, h: 20, biome: BIOME_AT[d], pillars: [[11, 6], [11, 14]] }, depth: d, hero: { x: 3, z: 10 }, foes: [foe] };
   }
@@ -77,7 +77,7 @@
     const ch = character || (tier ? window.__trial.defaultSet('bow', d, tier) : hero(d, gems));
     const out = [];
     for (const seed of seeds) {
-      const sit = kind === 'unique' ? { ...unique(d, id, m), tier } : kind === 'trash' ? trash(d, m, seed) : elite(d, m, seed, kind === 'uber');
+      const sit = kind === 'unique' ? { ...unique(d, id, m), tier } : kind === 'trash' ? trash(d, m, seed) : elite(d, m, seed, kind.startsWith('uber'), kind.split('-')[1]);
       if (sitTier) sit.tier = sitTier; // the difficulty's own life, damage and speed, and awakened gems
       const log = window.__lab.run({ character: ch, situation: sit, seed, bot: { skill }, maxTime });
       const r = log.result;
