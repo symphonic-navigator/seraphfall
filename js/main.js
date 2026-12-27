@@ -477,13 +477,13 @@ function resumeRun(slot, opts = {}) {
     console.warn('[save] could not resume the saved run', e);
     unseedRandom();
     suspendSave(false);
-    clearSave();
+    leaveSlot(); // the run stays in its slot (ADR 0142): a fault of this build must not cost the player the hero
     if (G.player) { scene.remove(G.player.model.group); }
     try { disposeLevel(); disposeGroup(G.levelGroup, G.built); } catch (e2) { /* nothing built yet */ }
     G.player = null; G.map = null; G.levelGroup = null; G.built = null;
     $('hud').classList.remove('show');
     show('pause', false);
-    setTimeout(() => toast('The saved run could not be restored by this build.', 'warn'), 700);
+    setTimeout(() => toast('This run could not be restored. It is kept in its slot.', 'warn'), 700);
     return false;
   }
 }

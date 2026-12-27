@@ -69,6 +69,7 @@ node tools/regress/gem-sheet.mjs [shot_dir]  # every gem description fits its bo
 node tools/regress/secret-walls.mjs  # secret walls cave in within 1 m of the hero, hits still work from afar (ADR 0097)
 node tools/regress/stride.mjs [shot_dir] [root]  # swift stride: x1.75 out of danger, the speed limit, brakes for foes, attacks and new rooms, no flicker, pet and run log (ADR 0102)
 node tools/regress/lights-out.mjs [shot_dir]  # forest, cellars and hell always dark, heaven only under Lights Out, old saves keep their other omens (ADR 0107)
+node tools/regress/start-faults.mjs  # no WebGL, a missing file, blocked or full storage, a broken or unreadable run: the game says so and keeps the hero (ADR 0142)
 node tools/regress/front-to-back.mjs [shot_dir]  # every hero starts on Normal, winners wait in their slot for the next tier, dev mode picks freely (ADR 0134)
 node tools/regress/archon-gate.mjs [shot_dir]  # falling to the Archon: risen before his gate, the fight and its song start over, Hardcore still ends (ADR 0133)
 node tools/regress/archon-omens.mjs [shot_dir]  # depth 8 rolls omens, all of them end cleanly and visibly when the Archon's fight begins (ADR 0114)

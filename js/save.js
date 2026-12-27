@@ -196,6 +196,9 @@ export function depthRecord() {
   };
 }
 
+// said once per page, or it would come back every two seconds
+let toldUnsaved = false;
+function warnUnsaved(text) { if (!toldUnsaved && G.mode === 'play') { toldUnsaved = true; setTimeout(() => toast(text, 'warn'), 5000); } } // after the depth's own first messages
 let lastSave = 0, suspended = false, cpWanted = false, cpFirst = false, cpGate = false;
 export function saveNow() {
   if (gameAway()) return false; // the save belongs to the other window now (onegame.js, ADR 0129)
@@ -208,8 +211,13 @@ export function saveNow() {
     localStorage.setItem(slotKey(SAVE.slot), json); keepLeg(); // the run log's counts, same moment (runlog.js)
     if (cpWanted) { localStorage.setItem(cpKey(SAVE.slot), cpGate ? JSON.stringify({ ...s, gate: true }) : json); cpWanted = false; if (cpFirst) keepStart(s.level, json); }
     setLive(SAVE.slot);
+    if (window.__noStorage) warnUnsaved('This browser blocks storage: your hero lives only until you close the page.');
     return true;
-  } catch (e) { console.warn('[save] autosave failed', e); return false; }
+  } catch (e) {
+    console.warn('[save] autosave failed', e);
+    warnUnsaved('Your hero could not be saved: this browser’s storage is full or blocked.');
+    return false;
+  }
 }
 // The hero just arrived on a depth (main.js: a new run, the stairs, ascending): the next save is also the depth's
 // checkpoint, the point a death sends the run back to (ADR 0086). Call it right before that saveNow.
@@ -481,7 +489,8 @@ export function restoreRun(s, exact) {
 }
 
 // ---------------------------------------------------------------- slots
-// the run in every slot, for the title and slot screens: { slot, s } with s null for an empty slot
+// the run in every slot, for the title and slot screens: { slot, s } with s null for an empty slot, or for one whose
+// run this build can't read (then bytes > 0): that run is kept until the player abandons it
 export function listSlots() {
   const out = [];
   for (let n = 1; n <= SAVE.slots; n++) out.push({ slot: n, s: loadSave(n), bytes: slotBytes(n) });
@@ -496,7 +505,7 @@ export function latestSlot() {
   for (const { slot, s } of listSlots()) if (s && (s.t || 0) > t) { best = slot; t = s.t || 0; }
   return best;
 }
-export const firstEmptySlot = () => listSlots().find((x) => !x.s)?.slot ?? 0;
+export const firstEmptySlot = () => listSlots().find((x) => !x.s && !x.bytes)?.slot ?? 0;
 export function useSlot(n) { SAVE.slot = Math.max(1, Math.min(SAVE.slots, n | 0)); }
 
 // The slot this tab is playing, kept in sessionStorage: a reload (a new build was published) resumes it
