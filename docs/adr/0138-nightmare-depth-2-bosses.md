@@ -1,6 +1,6 @@
 # ADR 0138: The bosses of Nightmare depth 2 after Chris' first fights
 
-- Status: values set on 2026-12-27, waiting for Chris' replay
+- Status: values set and replayed on 2026-12-27
 - Continues ADR 0088 and 0130
 
 ## Context
@@ -24,6 +24,17 @@ The goal is a fight won about every second time.
 The damage factors come from replaying his fights with every blow stronger and the same healing: at x1.25 three of Mattock's four
 fights are lost, at x1.15 two of the Moth Bride's three. That is pessimistic, since he had mana left for more heals, and
 Mattock now falls sooner. The hardest blow is about 42 % of his life.
+
+## Replay, the same evening
+
+Seven fights with the new values, four won: on target, the values stay. Chris: "so sind die bosse herausfordernd".
+
+| Boss | Won | Time | Life taken per second | Boss life left when lost |
+|---|---:|---:|---:|---:|
+| Old Mattock | 3 of 4 | 70-83 s | 4.2-6.3 % | 1 % |
+| The Moth Bride | 1 of 3 | 51-81 s | 4.3-6.9 % | 21, 4 % |
+
+The hardest blow took 41 % of his life. The Moth Bride is now the hardest of the three; three fights are too few to change that.
 
 ## Consequences
 
