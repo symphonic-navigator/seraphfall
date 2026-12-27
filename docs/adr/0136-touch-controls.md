@@ -25,7 +25,7 @@ hand walks, the other aims and acts), and the game is played sideways.
 3. **Hints are buttons.** Where the menus name a key, touch shows a drawn sign, and tapping it or its words does it.
 4. **Sideways.** Upright, the game pauses and asks to turn the phone. Some apps are locked upright, so a second button
    turns the whole game by 90 degrees instead. Full screen, where the browser allows it, holds the landscape.
-5. **Leaner by default.** Device pixel ratio at most 1.5, adaptive resolution down to 50 % aiming at 60 fps, smaller
+5. **Leaner by default.** Device pixel ratio at most 1.5, adaptive resolution down to 50 % aiming at 60 fps (a target, not a limit: ADR 0137), smaller
    shadow maps, model textures at 512 pixels at most (a quarter of the graphics memory).
 6. **A phone in the pocket is quiet.** Leaving the page pauses the game and stops the music. iPhones ignore the volume of
    audio elements, so there the songs run through Web Audio gains, or fades and mute would do nothing.
@@ -38,4 +38,5 @@ A connected gamepad still works: the phone then shows the pad's skill bar. `?tou
   slider row, or the turned picture breaks.
 - A new skill slot needs an entry in `BTN` (`js/touch.js`) and a place in the touch styles; a new glyph name needs a sign
   in `GLYPHS.touch` (`js/ui.js`); a new screen with "back" belongs into `BACK`.
-- The frame rate on real phones is unknown. *Menu → Frame rate display* shows it.
+- First real phone (Chris' Galaxy S25 Ultra, 2026-12-27): never below 94 fps in fights, 120 without foes. *Menu → Frame rate
+  display* shows it.
