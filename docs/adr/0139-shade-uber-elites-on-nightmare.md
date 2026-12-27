@@ -37,3 +37,7 @@ A brute takes 27 s on depths 4 and 5, a warrior 18 to 20 s, a caster 22 to 25 s.
 Chris cleared depth 5 with the *Planned hero* (lowest life 46 %, "ziemlich gut") and asked for about 5 % less life on the
 last foe. The shade guardian fell in 12.5 s, the brute keybearer took 34.6 s. `uh` acts on both, so depth 5 goes from
 0.70 to 0.665.
+
+Depth 6 (carried on from depth 5, Ironhide the whole way) was "etwas zäh": 1.57 s per kill, two brute Uber Elites of 43 and
+44 s. Ironhide gives every foe 30 % more life; without it that is 1.21 s, less than the 1.31 s of depth 5. So trash stays,
+and `uh` goes from 0.70 to 0.665 like on depth 5.
