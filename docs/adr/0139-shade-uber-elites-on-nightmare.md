@@ -41,3 +41,6 @@ last foe. The shade guardian fell in 12.5 s, the brute keybearer took 34.6 s. `u
 Depth 6 (carried on from depth 5, Ironhide the whole way) was "etwas zäh": 1.57 s per kill, two brute Uber Elites of 43 and
 44 s. Ironhide gives every foe 30 % more life; without it that is 1.21 s, less than the 1.31 s of depth 5. So trash stays,
 and `uh` goes from 0.70 to 0.665 like on depth 5.
+
+Ironhide itself now gives 15 % more life on Nightmare instead of 30 % (`IRONHIDE` in `js/modifiers.js`, one value per
+difficulty), decided by Chris the same evening. Its loot bonus stays, and so do 30 % on Normal and Judgement.
