@@ -42,6 +42,18 @@ export const DEPTH_TUNE = {
     7: { nd: 2.46, nh: 3.39, ed: 2.02, eh: 4.64, ud: 0.89, uh: 0.82, pk: 1.45, br: 0.60, bm: 0.83, bu: 0.91, bc: 0.77, bh: 0.85, be: 0.65, sh: 0.75, us: 0.50 },
     8: { nd: 2.33, nh: 3.38, ed: 1.92, eh: 4.63, ud: 0.89, uh: 0.79, pk: 1.50, br: 0.60, bm: 0.83, bu: 0.91, bc: 0.77, bh: 0.85, be: 0.65, sh: 0.75, us: 0.50 },
   },
+  // Judgement (ADR 0140), first proposal, 2026-12-27, not played yet: the fights of Nightmare depth 8 for the average hero who
+  // arrives at each depth (tools/curve/nightmare.mjs --judgement), foes hit 5 % harder, crowds 26 %
+  2: {
+    1: { nd: 6.24, nh: 6.93, ed: 4.28, eh: 13.77, ud: 0.89, uh: 0.79, pk: 1.30, br: 0.60, bm: 0.83, bu: 0.91, bc: 0.77, bh: 0.85, be: 0.65, sh: 0.75, us: 0.50 },
+    2: { nd: 4.62, nh: 5.11, ed: 3.17, eh: 9.19, ud: 0.89, uh: 0.82, pk: 1.30, br: 0.60, bm: 0.83, bu: 0.91, bc: 0.77, bh: 0.85, be: 0.65, sh: 0.75, us: 0.50 },
+    3: { nd: 4.11, nh: 4.61, ed: 2.82, eh: 7.09, ud: 0.89, uh: 0.84, pk: 1.30, br: 0.60, bm: 0.83, bu: 0.91, bc: 0.77, bh: 0.85, be: 0.65, sh: 0.75, us: 0.50 },
+    4: { nd: 3.89, nh: 4.42, ed: 2.67, eh: 7.57, ud: 0.89, uh: 0.74, pk: 1.30, br: 0.60, bm: 0.83, bu: 0.91, bc: 0.77, bh: 0.85, be: 0.65, sh: 0.75, us: 0.50 },
+    5: { nd: 3.57, nh: 4.25, ed: 2.45, eh: 7.66, ud: 0.89, uh: 0.64, pk: 1.30, br: 0.60, bm: 0.83, bu: 0.91, bc: 0.77, bh: 0.85, be: 0.65, sh: 0.75, us: 0.50 },
+    6: { nd: 3.32, nh: 4.21, ed: 2.28, eh: 7.43, ud: 0.89, uh: 0.67, pk: 1.30, br: 0.60, bm: 0.83, bu: 0.91, bc: 0.77, bh: 0.85, be: 0.65, sh: 0.75, us: 0.50 },
+    7: { nd: 3.24, nh: 4.12, ed: 2.22, eh: 6.14, ud: 0.89, uh: 0.81, pk: 1.30, br: 0.60, bm: 0.83, bu: 0.91, bc: 0.77, bh: 0.85, be: 0.65, sh: 0.75, us: 0.50 },
+    8: { nd: 3.03, nh: 3.96, ed: 2.08, eh: 5.43, ud: 0.89, uh: 0.88, pk: 1.35, br: 0.60, bm: 0.83, bu: 0.91, bc: 0.77, bh: 0.85, be: 0.65, sh: 0.75, us: 0.50 },
+  },
 };
 export const shipFor = (tier, depth) => ({ nd: 1, nh: 1, ed: 1, eh: 1, ud: 1, uh: 1, pk: 1, ...(DEPTH_TUNE[tier]?.[depth] || {}) });
 

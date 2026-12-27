@@ -19,6 +19,8 @@ seedMathRandom(cfg.seed);
 // game modules read Math.random at call time, so they are imported after seeding
 const { simulateRun, SKILLS } = await import('./engine.mjs');
 const { G } = await import('../../js/state.js');
+// --drops: foes barely hurt, so that every run reaches the last depth: what drops where, not who wins
+if (flag('drops')) for (const d of (await import('../../js/data.js')).DIFFICULTIES) d.dmg *= 0.02;
 
 const round = (v) => Math.round(v * 100) / 100;
 function compact(r) {
