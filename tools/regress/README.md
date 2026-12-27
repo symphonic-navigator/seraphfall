@@ -29,6 +29,7 @@ node tools/regress/trial-way-up.mjs [shot_dir]  # Depth Trials: the stairs up ar
 node tools/regress/depth-trials.mjs  # Depth Trials: default sets, foe multipliers, replay, outcomes, slots untouched (ADR 0059)
 node tools/regress/hpgraph.mjs    # life graph statistics: min, drop, taken/gained, pauses (ADR 0063); plain Node, no browser
 node tools/regress/kb-newcomer.mjs [root] [shot.png]  # first steps, two mouse buttons at once, held Multishot, F lock, pad unchanged (ADR 0109)
+node tools/regress/touch.mjs [root] [shot_dir]  # phone screen, real multi-touch: both thumbs, buttons, menus by tapping, turn-your-phone screen, screen that does not turn (ADR 0136)
 node tools/regress/controls.mjs  # keyboard + mouse presets, click-to-move, right-click equip, Blade hold combo (ADR 0072)
 node tools/regress/pet-offering.mjs [shot_dir]  # what the pet takes to town is dust at once; locked items, upgrades, gems stay; old saves (ADR 0099)
 node tools/regress/companion.mjs [shot_dir]  # animal companions: pet appears, fetches gems, leaves gear, idle tricks (ADR 0054)

@@ -75,7 +75,8 @@ import {
 import { upgradeCount, gemUpgradeCount } from './inventory.js';
 import { updateBigmap, toggleBigmap, BIGMAP, MAP_PREFS, setMapOpacity } from './bigmap.js';
 import { isUpgrade } from './inventory.js';
-import { stageW, stageH, VIEW, UI_PREFS, stepUiScale } from './view.js';
+import { stageW, stageH, VIEW, UI_PREFS, stepUiScale, winW, winH, rightHalf, TOUCH } from './view.js';
+import { initTouch, updateTouch } from './touch.js';
 import { startOpening, updateOpening, openingView, dropOpening } from './opening.js';
 import { clearArchonFx } from './archonfx.js';
 import { clearPyro } from './pyro.js';
@@ -110,7 +111,7 @@ function init() {
   G.hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1.2); scene.add(G.hemi);
   const sun = new THREE.DirectionalLight(0xffffff, 1.5);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(...(TOUCH.on ? [1024, 1024] : [2048, 2048]));
   Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, near: 1, far: 60 });
   sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.02;
   scene.add(sun, sun.target); G.sun = sun;
@@ -133,8 +134,9 @@ function init() {
   initParticles(scene);
   initAudio();
   initOneGame({ leave: saveNow, silence: setAway });
+  initTouch({ pause: () => { if (G.mode === 'play' && !G.lab && !G.player?.dead) openPause(); }, resize });
   addEventListener('resize', resize); resize();
-  addEventListener('pointerdown', () => unlockAudio());
+  for (const ev of ['pointerdown', 'pointerup', 'click']) addEventListener(ev, () => unlockAudio()); // a finger only counts once it is lifted
   addEventListener('keydown', () => unlockAudio());
   document.querySelectorAll('.hero').forEach((el) => el.addEventListener('click', () => { if (G.mode !== 'class') return; if (!heroOpen(el.dataset.hero)) { sfx('menu'); return; } const h = HERO_ORDER.indexOf(el.dataset.hero); if (classSel.h === h) startRun(classSel.path, classSel.hero); else { classSel.h = h; renderClassSel(); sfx('menu'); } }));
   $('dead').addEventListener('click', () => { if (G.mode === 'dead') deadPress(); });
@@ -143,10 +145,10 @@ function init() {
   $('diffSel').addEventListener('click', () => { if (G.mode === 'class') cycleDiff(1); });
   document.querySelectorAll('#pause .opt').forEach((el, i) => el.addEventListener('click', (ev) => {
     pauseSel.i = i; renderPause();
-    if (i === 1 || i === 2) { const k = i === 1 ? 'music' : 'sfx'; const r = el.getBoundingClientRect(); setVol(k, VOL[k] + (ev.clientX > r.left + r.width / 2 ? 0.1 : -0.1)); renderVolumes(); }
-    else if (i === 4) { const r = el.getBoundingClientRect(); stepMapOpacity(ev.clientX > r.left + r.width / 2 ? 1 : -1); renderVolumes(); }
-    else if (i === 5) { const r = el.getBoundingClientRect(); stepUiScale(ev.clientX > r.left + r.width / 2 ? 1 : -1); renderVolumes(); }
-    else if (i === 6) { const r = el.getBoundingClientRect(); cycleControlPreset(ev.clientX > r.left + r.width / 2 ? 1 : -1); renderVolumes(); }
+    if (i === 1 || i === 2) { const k = i === 1 ? 'music' : 'sfx'; setVol(k, VOL[k] + (rightHalf(ev, el) ? 0.1 : -0.1)); renderVolumes(); }
+    else if (i === 4) { stepMapOpacity(rightHalf(ev, el) ? 1 : -1); renderVolumes(); }
+    else if (i === 5) { stepUiScale(rightHalf(ev, el) ? 1 : -1); renderVolumes(); }
+    else if (i === 6) { cycleControlPreset(rightHalf(ev, el) ? 1 : -1); renderVolumes(); }
     else pauseConfirm();
   }));
   $('soundHint').addEventListener('click', () => unlockAudio());
@@ -186,7 +188,7 @@ function init() {
 function resize() {
   // the canvas covers the window (the backdrop fills it), the camera sees the 16:9 stage (ADR 0080)
   const w = stageW(), h = stageH();
-  renderer.setSize(innerWidth, innerHeight, false);
+  renderer.setSize(winW(), winH(), false);
   const aspect = w / h;
   viewH = aspect < 1 ? 20 : 16;
   camera.left = -viewH * aspect / 2; camera.right = viewH * aspect / 2;
@@ -924,6 +926,7 @@ function loop(now) {
   const rawDt = (now - last) / 1000;
   if (gameAway()) { last = now; endFrame(rawDt); return; } // another window has the controller (onegame.js, ADR 0129)
   let dt = Math.min(0.05, rawDt); last = now;
+  updateTouch(dt); // the sticks and buttons on a phone's screen (touch.js, ADR 0136)
   poll(dt);
   updateGlyphs();
   updateAudio(dt);

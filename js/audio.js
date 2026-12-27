@@ -59,6 +59,15 @@ function keepHeard(name) {
   heard[name] = t.files[t.song];
   try { localStorage.setItem(HEARD, JSON.stringify(heard)); } catch (e) { /* ignore */ }
 }
+// iPhones and iPads ignore an audio element's volume (it is the hardware's): fades, the sliders and even mute would do
+// nothing there. So on such a device the songs run through a gain node each (ADR 0136).
+const volumeWorks = (() => { try { const a = new Audio(); a.volume = 0.5; return a.volume === 0.5; } catch (e) { return true; } })();
+function setGain(el, v) {
+  if (volumeWorks) { el.volume = v; return; }
+  if (!ctx) return;
+  if (!el._gain) { el._gain = ctx.createGain(); ctx.createMediaElementSource(el).connect(el._gain); el._gain.connect(ctx.destination); }
+  el._gain.gain.value = v;
+}
 // which file of a track is playing (playlists move through theirs)
 export const currentSong = () => { const t = tracks[current]; return t ? t.files[t.xf !== null ? (t.song + 1) % t.files.length : t.song] : null; };
 // playback position of a track in seconds ({ t, dur }), for the music player
@@ -159,7 +168,7 @@ export function setMuted(on) {
 }
 export function setAway(on) {
   AudioState.away = on; if (master) master.gain.value = masterGain();
-  if (on) for (const t of Object.values(tracks)) for (const el of t.els) { el.volume = 0; el.pause(); }
+  if (on) for (const t of Object.values(tracks)) for (const el of t.els) { setGain(el, 0); el.pause(); }
 }
 export function toggleMute() { return setMuted(!AudioState.muted); }
 
@@ -181,7 +190,7 @@ export function updateAudio(dt) {
     const a = voice(t), b = t.els[1 - t.cur];
     if (t.vol <= 0.001 && t.target === 0) {
       endLoop(t); // finish a seam that was still fading, then rest
-      for (const el of t.els) { el.volume = 0; if (!el.paused) el.pause(); }
+      for (const el of t.els) { setGain(el, 0); if (!el.paused) el.pause(); }
       continue;
     }
     // loop seam: start the other voice before this one runs out, then crossfade
@@ -197,8 +206,8 @@ export function updateAudio(dt) {
     }
     const g = eqPow(t.vol) * out;
     // endLoop may have swapped the voices: write gains by element, not by slot
-    a.volume = Math.max(0, Math.min(1, ga * g));
-    b.volume = Math.max(0, Math.min(1, gb * g));
+    setGain(a, Math.max(0, Math.min(1, ga * g)));
+    setGain(b, Math.max(0, Math.min(1, gb * g)));
   }
   if (ctx) AudioState.unlocked = ctx.state === 'running';
 }

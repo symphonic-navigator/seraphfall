@@ -202,7 +202,7 @@ export function updateRing() {
   // violet "◆+N" = new gems, gold "★+N" = new legendaries since the Gems tab was last looked at (ADR 0068)
   const un = G.upgradesN || 0, gn = (G.newGemsN || 0) + (G.newLegN || 0), ue = $('ringUpN'), ge = $('ringGemN');
   // the quick upgrade key rides along (D-pad up / U puts them on without opening the bag, ADR 0062)
-  const ut = un > 0 ? `+${un} ${In.lastDevice === 'pad' ? '▲' : 'U'}` : '', gt = gn > 0 ? `${G.newGemsN ? `◆+${G.newGemsN}` : ''}${G.newGemsN && G.newLegN ? ' ' : ''}${G.newLegN ? `★+${G.newLegN}` : ''}` : '';
+  const ut = un > 0 ? `+${un} ${In.lastDevice === 'pad' || In.lastDevice === 'touch' ? '▲' : 'U'}` : '', gt = gn > 0 ? `${G.newGemsN ? `◆+${G.newGemsN}` : ''}${G.newGemsN && G.newLegN ? ' ' : ''}${G.newLegN ? `★+${G.newLegN}` : ''}` : '';
   if (ue && ue.textContent !== ut) { ue.textContent = ut; ue.classList.toggle('on', un > 0); }
   if (ge && ringSt.gt !== gt) {
     ringSt.gt = gt; ge.classList.toggle('on', gn > 0);
@@ -344,16 +344,28 @@ const GLYPHS = {
   kb: { attack: 'LMB', bow: 'RMB', spell: '1', heal: 'Q', portal: 'T', dodge: 'Space', lock: 'MMB / F', inv: 'I', pause: 'Esc', confirm: 'Enter', discard: 'X', back: 'Esc', tabL: 'Q', tabR: 'E', nav: 'Arrows', lockItem: 'R', givePet: 'G', upgradeAll: 'U', quickUpgrade: 'U', pageL: '←', pageR: '→', map: 'Tab', interact: 'F', rt: 'RT' },
   keys: { attack: 'J', bow: 'K', spell: 'L', heal: 'Q', portal: 'T', dodge: 'Space', lock: 'F', inv: 'I', pause: 'Esc', confirm: 'Enter', discard: 'X', back: 'Esc', tabL: 'Q', tabR: 'E', nav: 'Arrows', lockItem: 'R', givePet: 'G', upgradeAll: 'U', quickUpgrade: 'U', pageL: '←', pageR: '→', map: 'Tab', interact: 'J', rt: 'RT' },
 };
+// touch (ADR 0136): drawn signs, the same on the skill buttons and in the menus' hints, where they are buttons too (touch.js)
+const ic = '<svg class="tic" viewBox="0 0 24 24" aria-hidden="true">';
+const TI = {
+  arrow: '<path d="M4 20 19 5M19 5v6M19 5h-6M4 20l1-5M4 20l5-1"/>', fan: '<path d="M12 21V4M9 7l3-3 3 3M10 20 4 8M4 12V8l4 1M14 20l6-12M16 9l4-1v4"/>',
+  trap: '<path d="M3 14a9 5 0 0 0 18 0M3 14l2-6 3 5 2-7 2 7 2-7 2 7 3-5 2 6"/>', cross: '<path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/>',
+  roll: '<path d="M20 12a8 8 0 1 1-3-6.2M20 3v5h-5"/>', ring: '<ellipse cx="12" cy="12" rx="6" ry="9"/><path d="M12 8c3 2 1 6-1 7"/>', aim: '<circle cx="12" cy="12" r="6"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/>',
+  map: '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>', up: '<path d="M12 20V5M5 12l7-7 7 7"/>', bag: '<path d="M5 9h14l1 11H4zM8 9V7a4 4 0 0 1 8 0v2"/>', pause: '<path d="M8 5v14M16 5v14"/>',
+  ok: '<path d="M4 13l5 5L20 6"/>', no: '<path d="M5 5l14 14M19 5L5 19"/>', bin: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', lock: '<path d="M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3"/>', paw: '<path d="M7 17c0-3 2-5 5-5s5 2 5 5-3 3-5 3-5 0-5-3zM6 10V8M10 7V5M14 7V5M18 10V8"/>',
+  left: '<path d="M15 4l-8 8 8 8"/>', right: '<path d="M9 4l8 8-8 8"/>', hand: '<path d="M8 12V5a1.5 1.5 0 0 1 3 0v6M11 11V4a1.5 1.5 0 0 1 3 0v7M14 11V6a1.5 1.5 0 0 1 3 0v9c0 4-2 6-5 6s-4-1-7-7l3-1"/>',
+};
+GLYPHS.touch = Object.fromEntries(Object.entries({ attack: 'arrow', bow: 'fan', spell: 'trap', heal: 'cross', portal: 'ring', dodge: 'roll', lock: 'aim', inv: 'bag', pause: 'pause', confirm: 'ok', discard: 'bin', back: 'no', tabL: 'left', tabR: 'right', nav: 'hand', lockItem: 'lock', givePet: 'paw', upgradeAll: 'up', quickUpgrade: 'up', pageL: 'left', pageR: 'right', map: 'map', interact: 'hand', rt: 'fan' }).map(([k, v]) => [k, `${ic}${TI[v]}</svg>`]));
 // mouse buttons are drawn, not named: a mouse with the button lit (ADR 0109); the name stays in the text for screen readers
 const MOUSE_ICON = { LMB: 'M7 1.2A5.8 5.8 0 0 0 1.2 7v2H7z', RMB: 'M7 1.2A5.8 5.8 0 0 1 12.8 7v2H7z', MMB: 'M5.4 3h3.2v5H5.4z' };
 const face = (txt) => txt.replace(/\b[LRM]MB\b/, (b) => `<svg class="mbtn" viewBox="0 0 14 20" aria-hidden="true"><rect x="1.2" y="1.2" width="11.6" height="17.6" rx="5.8"/><path class="on" d="${MOUSE_ICON[b]}"/><path d="M1.2 9h11.6M7 1.2V9"/></svg><i class="sr">${b}</i>`);
 let lastDev = null;
 const GMAP = { confirm: 'attack', discard: 'bow', back: 'dodge', tabL: 'heal', tabR: 'heal', nav: 'heal', portal: 'heal', lock: 'heal', lockItem: 'spell', givePet: 'heal', upgradeAll: 'heal', quickUpgrade: 'heal', pageL: 'heal', pageR: 'heal', map: 'heal', interact: 'attack', rt: 'heal' };
-const glyphSet = () => In.lastDevice === 'pad' ? (In.padType === 'ps' ? 'ps' : 'pad') : CONTROLS.preset === 'keys' ? 'keys' : 'kb';
+const glyphSet = () => In.lastDevice === 'touch' ? 'touch' : In.lastDevice === 'pad' ? (In.padType === 'ps' ? 'ps' : 'pad') : CONTROLS.preset === 'keys' ? 'keys' : 'kb';
 const isPadSet = (set) => set === 'pad' || set === 'ps';
+const glyphLook = (set, name) => (isPadSet(set) ? (GMAP[name] || name) : set === 'touch' ? 'touch' : 'kb');
 export function glyph(name) {
   const dev = glyphSet();
-  return `<span data-glyph="${name}" class="glyph g-${isPadSet(dev) ? (GMAP[name] || name) : 'kb'}">${face(GLYPHS[dev][name])}</span>`;
+  return `<span data-glyph="${name}" class="glyph g-${glyphLook(dev, name)}">${face(GLYPHS[dev][name])}</span>`;
 }
 let renderInventoryLazy = () => {};
 export function setInventoryRenderer(fn) { renderInventoryLazy = fn; }
@@ -363,10 +375,10 @@ export function updateGlyphs() {
   lastDev = key;
   if (G.mode === 'inv') renderInventoryLazy();
   const g = GLYPHS[set];
-  document.querySelectorAll('[data-glyph]').forEach((el) => { el.innerHTML = face(g[el.dataset.glyph]); el.className = 'glyph g-' + (isPadSet(set) ? (GMAP[el.dataset.glyph] || el.dataset.glyph) : 'kb'); });
-  document.body.dataset.device = isPadSet(set) ? 'pad' : 'kb';
+  document.querySelectorAll('[data-glyph]').forEach((el) => { el.innerHTML = face(g[el.dataset.glyph]); el.className = 'glyph g-' + glyphLook(set, el.dataset.glyph); });
+  document.body.dataset.device = isPadSet(set) ? 'pad' : set === 'touch' ? 'touch' : 'kb';
   document.body.dataset.pad = In.padType; // PlayStation glyph colours (index.html)
-  document.body.dataset.controls = isPadSet(set) ? 'pad' : CONTROLS.preset;
+  document.body.dataset.controls = isPadSet(set) ? 'pad' : set === 'touch' ? 'touch' : CONTROLS.preset;
   document.querySelectorAll('.ctlName').forEach((el) => { el.textContent = CONTROL_NAMES[CONTROLS.preset]; });
 }
 
