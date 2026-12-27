@@ -28,6 +28,13 @@ export async function openGame() {
   const page = await browser.newPage({ viewport: { width: 960, height: 600 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
+  // three.js from tools/balance (pnpm install there) when it is installed: the CDN answers without a CORS header now and then
+  await page.route('https://cdn.jsdelivr.net/npm/three@*/**', async (route) => {
+    try {
+      const body = await readFile(path.join(root, 'tools/balance/node_modules/three', new URL(route.request().url()).pathname.replace(/^\/npm\/three@[^/]+\//, '')));
+      await route.fulfill({ body, contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' } });
+    } catch (e) { await route.continue(); }
+  });
   await page.goto(`http://127.0.0.1:${srv.address().port}/?lab&nosave&mods=off&dev=1`);
   await page.waitForFunction(() => !!window.__lab, null, { timeout: 90000 });
   await page.evaluate(() => window.__lab.ready?.());
