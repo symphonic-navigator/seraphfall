@@ -228,8 +228,8 @@ export const MAX_CHAR_LEVEL = 8;
 export const THOROUGH = { bossHp: 1.25, bossDmg: 1.15, relicDepth: 2 };
 // The Archon per difficulty, on top of BOSS (entities.js) and the difficulty's own factors: Normal ADR 0093, Nightmare
 // ADR 0131 (as many hits as on Normal for the average hero who arrives there), 5 % more damage since Chris' run (ADR 0139);
-// Judgement is not tuned yet
-export const ARCHON_TUNE = [{ hp: 1.8, dmg: 2.25 }, { hp: 2.3, dmg: 2.415 }];
+// Judgement ADR 0140, not played yet: as long as on Nightmare for the average hero there, and as much life lost per second
+export const ARCHON_TUNE = [{ hp: 1.8, dmg: 2.25 }, { hp: 2.3, dmg: 2.415 }, { hp: 2.92, dmg: 2.8 }];
 export const archonTune = (tier, k) => ARCHON_TUNE[tier]?.[k] ?? 1;
 // The Archon's last whisper after a thorough win (Chris, 2026-12-20). Only heroes who left no named elite
 // alive hear it. On Normal and Nightmare it follows the "Thank you"; on Judgement it replaces it and the

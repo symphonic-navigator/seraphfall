@@ -260,6 +260,15 @@ const PLANNED = [{
   6: planNm(5, 13, 5, [5, 5], [5, 4, 5], 5, 5, 5),
   7: planNm(6, 14, 5, [5, 5], [5, 5, 5], 5, 5, 5),
   8: planNm(6, 15, 5, [5, 5], [5, 5, 5], 5, 5, 5),
+}, { // Judgement: tier V everywhere, tier VI from depth 3 on (tools/curve/gemset_nm.py --tier 2), ADR 0140
+  1: planNm(7, 16, 5, [5, 5], [5, 5, 5], 5, 5, 5),
+  2: planNm(7, 17, 5, [5, 5], [5, 5, 5], 5, 5, 5),
+  3: planNm(7, 18, 6, [5, 5], [5, 5, 5], 5, 5, 5),
+  4: planNm(8, 19, 6, [5, 5], [6, 5, 5], 5, 5, 5),
+  5: planNm(8, 20, 6, [6, 5], [6, 5, 5], 6, 5, 5),
+  6: planNm(8, 21, 6, [6, 6], [6, 5, 5], 6, 5, 6),
+  7: planNm(8, 22, 6, [6, 6], [6, 5, 6], 6, 6, 6),
+  8: planNm(8, 23, 6, [6, 6], [6, 6, 6], 6, 6, 6),
 }];
 const PLANNED_COL = { main: ['sapphire'], off: ['emerald', 'emerald'], armor: ['ruby', 'topaz', 'ruby'], ring1: ['amethyst'], ring2: ['amethyst'], amulet: ['amethyst'] };
 export const hasPlanned = (path, tier, depth) => path === 'bow' && !!PLANNED[tier]?.[depth];

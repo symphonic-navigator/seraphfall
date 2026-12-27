@@ -1,4 +1,4 @@
-// The Archon's own numbers (ADR 0093): ARCHON_TUNE per difficulty on top of BOSS; Nightmare ADR 0131.
+// The Archon's own numbers (ADR 0093): ARCHON_TUNE per difficulty on top of BOSS; Nightmare ADR 0131, Judgement ADR 0140.
 // Usage: node tools/regress/archon-normal.mjs
 import { openGame } from '../curve/page.mjs';
 
@@ -15,7 +15,7 @@ const r = await game.page.evaluate(async () => {
 });
 ok(`Normal: 80 % more life (${r.life[0]})`, r.life[0] === 7020);
 ok(`Nightmare: 2.3 times the difficulty's own (${r.life[1]})`, r.life[1] === 21528);
-ok(`Judgement as before, not tuned yet (${r.life[2]})`, r.life[2] === 17550);
+ok(`Judgement: 2.92 times the difficulty's own (${r.life[2]})`, r.life[2] === 51246);
 ok(`Nightmare hits harder than Normal (${r.dmg.slice(0, 2).map((x) => x.toFixed(2))})`, r.dmg[1] > r.dmg[0] * 1.5);
 ok(`no page errors (${game.errors.length})`, !game.errors.length);
 await game.close();
