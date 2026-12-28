@@ -13,10 +13,11 @@ async function pull(f, url) {
   const r = await fetch(url); if (!r.ok) throw new Error(`HTTP ${r.status}`);
   const len = +r.headers.get('content-length');
   if (len && !r.headers.get('content-encoding')) { f.size = len; f.sure = true; }
-  const parts = [], reader = r.body.getReader();
-  for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); f.got += value.length; NEWS.t = performance.now(); }
-  const text = await new Blob(parts).text(), bin = atob(JSON.parse(text).data), out = new Uint8Array(bin.length);
+  const reader = r.body?.getReader?.(), parts = []; // no stream to read from: the whole text at once
+  while (reader) { const { done, value } = await reader.read(); if (done) break; parts.push(value); f.got += value.length; NEWS.t = performance.now(); }
+  const text = reader ? await new Blob(parts).text() : await r.text(), bin = atob(JSON.parse(text).data), out = new Uint8Array(bin.length);
   for (let i = 0; i < out.length; i++) out[i] = bin.charCodeAt(i);
+  f.got ||= text.length;
   f.size = f.got; f.sure = true;
   return out.buffer;
 }
