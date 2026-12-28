@@ -23,6 +23,18 @@ export const TOUCH_TUNE = {
   split: 0.42,     // share of the window's width that belongs to the walking stick
 };
 const T = TOUCH_TUNE;
+// How big the walking stick is (pause menu, ADR 0144): drawing and thumb travel grow together
+export const STICK = { choices: [1, 1.2, 1.35, 1.5], size: 1 };
+const STICK_KEY = 'seraphfall.stick';
+try { const v = +localStorage.getItem(STICK_KEY); if (STICK.choices.includes(v)) STICK.size = v; } catch (e) { /* storage unavailable */ }
+const applyStick = () => document.documentElement.style.setProperty('--stick', String(STICK.size));
+export const stickLabel = () => (STICK.size === 1 ? 'Normal' : `+${Math.round((STICK.size - 1) * 100)} %`);
+/** One size further (d = 1 or -1); wraps with wrap, stops at the ends without. */
+export function stepStick(d, wrap = false) {
+  const n = STICK.choices.length, i = STICK.choices.indexOf(STICK.size) + d;
+  STICK.size = STICK.choices[wrap ? (i + n) % n : Math.max(0, Math.min(n - 1, i))]; applyStick();
+  try { localStorage.setItem(STICK_KEY, String(STICK.size)); } catch (e) { /* storage unavailable */ }
+}
 const $ = (id) => document.getElementById(id);
 const BTN = { skSword: 'attack', skBow: 'bow', skSpell: 'spell', skHeal: 'heal', skDodge: 'dodge', skPortal: 'portal', skLock: 'lock', skMap: 'map', skUpg: 'quickUpgrade', skInv: 'inv', skPause: 'pause' };
 const HOLD = { attack: 1, bow: 1, spell: 1 };
@@ -84,8 +96,9 @@ function move(e) {
     Touch.aim.x = dx / l; Touch.aim.y = dy / l; f.aims = true; aimT = T.aimHold;
     return;
   }
-  if (l > T.radius) { f.x0 += dx * (1 - T.radius / l); f.y0 += dy * (1 - T.radius / l); dx *= T.radius / l; dy *= T.radius / l; l = T.radius; } // the base follows
-  const m = l / T.radius, v = m < T.dead ? 0 : Math.min(1, (m - T.dead) / (0.75 - T.dead));
+  const R = T.radius * STICK.size;
+  if (l > R) { f.x0 += dx * (1 - R / l); f.y0 += dy * (1 - R / l); dx *= R / l; dy *= R / l; l = R; } // the base follows
+  const m = l / R, v = m < T.dead ? 0 : Math.min(1, (m - T.dead) / (0.75 - T.dead));
   Touch.move.x = v ? dx / l * v : 0; Touch.move.y = v ? dy / l * v : 0;
   placeStick(f, dx, dy);
 }
@@ -150,7 +163,7 @@ function relayout() { layoutTouch(); dispatchEvent(new Event('resize')); }
 export function initTouch(h) {
   host = h;
   if (!TOUCH.on) return;
-  build(); used();
+  build(); applyStick(); used();
   addEventListener('pointerdown', down, { passive: false });
   addEventListener('pointermove', move);
   for (const ev of ['pointerup', 'pointercancel']) addEventListener(ev, (e) => release(e.pointerId));

@@ -7,6 +7,7 @@ import { TOUCH } from './view.js';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { toon } from './gfx.js';
+import { modelBytes, dropBytes } from './modelfile.js';
 
 export const GEAR_NAMES = ['sword', 'axe', 'bow', 'crossbow', 'quiver', 'wand', 'tome', 'shield_warrior', 'shield_valkyrie'].map((n) => `gear_${n}`);
 export const MODEL_NAMES = [
@@ -31,7 +32,6 @@ export const MODEL_NAMES = [
 ];
 const templates = new Map();
 const outlineMat = new THREE.MeshBasicMaterial({ color: 0x120a10, side: THREE.BackSide });
-export const ASSETS = { ready: false, promise: null };
 
 // Phones and tablets (ADR 0136): a browser tab gets far less memory there, and the figures are small on the screen, so
 // their pictures go to the graphics card at 512 pixels at most (a quarter of the memory).
@@ -220,29 +220,28 @@ function prep(name, scene) {
 
 // thin bars, teeth and twigs would drown in the full outline
 const FINE = new Set(['prop_gate', 'prop_trap', 'prop_lantern', 'town_lamp', 'boss_angel_lantern', 'boss_candles', 'boss_grave', 'prop_hand', 'town_altar', 'town_fountain', 'boss_quench', 'boss_cradle']);
-// One model, fetched once. The game loads MODEL_NAMES ahead; what only one boss needs (unique_debtor) is asked for
-// when that boss is about to appear.
+// One model, fetched once. packs.js asks for MODEL_NAMES before the place that shows them; what only one boss needs
+// (unique_debtor) is asked for when that boss is about to appear.
 const fetched = new Map();
 export function loadModel(n, base = 'assets/models/') {
-  if (!fetched.has(n)) fetched.set(n, fetch(`${base}${n}.json`)
-    .then((r) => r.json())
-    .then((j) => parseGlb(new GLTFLoader(), Uint8Array.from(atob(j.data), (c) => c.charCodeAt(0)).buffer))
-    .then((g) => prep(n, g.scene))
-    .catch((e) => console.warn(`model ${n} not loaded:`, e)));
+  if (!fetched.has(n)) fetched.set(n, modelBytes(n, base)
+    .then((bin) => parseGlb(new GLTFLoader(), bin))
+    .then((g) => { prep(n, g.scene); dropBytes(n); })
+    .catch((e) => { fetched.delete(n); console.warn(`model ${n} not loaded:`, e); }));
   return fetched.get(n);
 }
-export function loadAssets(base = 'assets/models/') {
-  ASSETS.promise ??= Promise.all(MODEL_NAMES.map((n) => loadModel(n, base))).then(() => { ASSETS.ready = true; });
-  return ASSETS.promise;
-}
+export const loadGear = () => Promise.all(GEAR_NAMES.map((n) => loadModel(n)));
+export const loadAssets = () => Promise.all(MODEL_NAMES.map((n) => loadModel(n))); // every prop; packs.js asks for less
 
+const LISTED = new Set(MODEL_NAMES);
+export const MISSED = new Set(); // asked for before it was loaded (tools/regress/loading.mjs)
 export const hasModel = (name) => templates.has(name);
 
 // A clone (shared geometry/materials) scaled so its largest dimension is `size` (gear: scaled by `size`).
 // Returns null when the model is not available. userData.top = flame anchor, userData.dims = size.
 export function getModel(name, size = 1) {
   const t = templates.get(name);
-  if (!t) return null;
+  if (!t) { if (LISTED.has(name)) { MISSED.add(name); loadModel(name); } return null; } // packs.js left it out: there the next time
   const g = t.root.clone(true);
   g.scale.setScalar(size);
   g.userData.top = t.top.clone().multiplyScalar(size);

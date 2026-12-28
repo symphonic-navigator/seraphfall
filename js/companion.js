@@ -20,6 +20,7 @@ import { G } from './state.js';
 import { rlGiven } from './runlog.js';
 import { freeAt, flowStep, findPath, roomAt } from './dungeon.js';
 import { parseGlb } from './assets.js';
+import { modelBytes, dropBytes } from './modelfile.js';
 import { prepSkinned } from './rigged.js';
 import { lodReady } from './lod.js';
 import { spawnParticles } from './gfx.js';
@@ -82,14 +83,15 @@ let pet = null;
 
 export function initCompanions(sc) { scene = sc; }
 
-// Loads the three pets in the background; a pet whose model is missing just doesn't appear.
-export function loadCompanions(base = 'assets/models/') {
-  const loader = new GLTFLoader();
-  return Promise.all(Object.entries(PETS).map(([path, cfg]) => fetch(`${base}${cfg.file}.json`)
-    .then((r) => r.json())
-    .then((j) => parseGlb(loader, Uint8Array.from(atob(j.data), (c) => c.charCodeAt(0)).buffer, true))
-    .then((g) => lodReady.then(() => { templates.set(path, prepSkinned(g, cfg.height)); }))
-    .catch((e) => console.warn(`companion ${cfg.file} not loaded:`, e))));
+// Loads one path's pet (packs.js); a pet whose model is missing just doesn't appear.
+const pending = new Map();
+export function loadCompanion(path, base = 'assets/models/') {
+  const cfg = PETS[path];
+  if (!pending.has(path)) pending.set(path, modelBytes(cfg.file, base)
+    .then((bin) => parseGlb(new GLTFLoader(), bin))
+    .then((g) => lodReady.then(() => { templates.set(path, prepSkinned(g, cfg.height)); dropBytes(cfg.file); }))
+    .catch((e) => { pending.delete(path); console.warn(`companion ${cfg.file} not loaded:`, e); }));
+  return pending.get(path);
 }
 
 function makePet(path) {

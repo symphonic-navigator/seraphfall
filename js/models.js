@@ -1,7 +1,7 @@
 // Procedural low-poly character models (primitives + outlines), Fenyx-ish bright cartoon look.
 import * as THREE from 'three';
 import { GEO, part, toon, toonC, basicC } from './gfx.js';
-import { getModel, ASSETS } from './assets.js';
+import { getModel, loadGear, hasModel } from './assets.js';
 
 // The hero's swappable gear, each piece built around its own grip point: `sword` (blade, axe, wand and
 // crossbow share the weapon hand; the working end points along +z), `bow` (limbs along +y, bulging to +z,
@@ -53,14 +53,14 @@ export function makeHeroGear(hero = null) {
   const dress = () => {
     for (const [k, grp] of Object.entries(parts)) {
       if (grp.userData.dressed) continue;
-      const m = getModel(k === 'shield' ? (hero === 'valkyrie' ? 'gear_shield_valkyrie' : 'gear_shield_warrior') : `gear_${k}`, 1);
+      const name = k === 'shield' ? (hero === 'valkyrie' ? 'gear_shield_valkyrie' : 'gear_shield_warrior') : `gear_${k}`, m = hasModel(name) && getModel(name, 1);
       if (!m) continue;
       for (const c of [...grp.children]) if (c !== tip) c.visible = false;
       if (k === 'wand') { tip.position.z = 0.47; tip.scale.setScalar(0.06); }
       grp.add(m); grp.userData.dressed = true;
     }
   };
-  if (ASSETS.ready) dress(); else ASSETS.promise?.then(dress);
+  dress(); loadGear().then(dress);
   const setWeapons = (main, off) => {
     blade.visible = main === 'sword'; axe.visible = main === 'axe'; wand.visible = main === 'wand'; xbow.visible = main === 'crossbow';
     tome.visible = off === 'tome'; quiver.visible = off === 'quiver'; shield.visible = off === 'shield';
