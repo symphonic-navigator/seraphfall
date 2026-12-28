@@ -62,7 +62,7 @@ import { updateUniques, clearUniques, restUniques, uniqueToBuild, placeBuiltUniq
 import { initUniqueTools, uniqueDebug } from './uniquetools.js';
 import { initHpGraph, hpGraphOn, setHpGraph } from './hpgraph.js';
 import { initFightRec, tickFightRec, recOn, setRec, download as downloadFights } from './fightrec.js';
-import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioState, setAway, VOL, setVol, MUSIC_TRACKS, currentTrack, trackPos, nearSeam, currentSong } from './audio.js';
+import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioState, setAway, VOL, setVol, MUSIC_TRACKS, currentTrack, trackPos, nearSeam, currentSong, songAfter, songAt } from './audio.js';
 import { updateBarks, barkTown, barkDepth } from './barks.js';
 import { updateMassacre, endMassacre, resetMassacre } from './massacre.js';
 import {
@@ -133,7 +133,7 @@ function init() {
   initGfxGuard(renderer.domElement, { save: saveNow, report: noteGraphics, resume: () => { if (G.mode === 'play' && !G.lab) openPause(); } });
   initParticles(scene);
   initAudio();
-  initOneGame({ leave: saveNow, silence: setAway });
+  initOneGame({ leave: saveNow, silence: (on) => { setAway(on); if (on) window.__intro?.end(); } });
   initTouch({ pause: () => { if (G.mode === 'play' && !G.lab && !G.player?.dead) openPause(); }, resize });
   addEventListener('resize', resize); resize();
   for (const ev of ['pointerdown', 'pointerup', 'click']) addEventListener(ev, () => unlockAudio()); // a finger only counts once it is lifted
@@ -181,7 +181,7 @@ function init() {
   bossHooks.opening = startOpening; bossHooks.gate = holdGate;
   const trialLive = !wantLab && trialPending();
   const newest = loadSave(latestSlot() || 1), begin = depthPack(1), cast = castPack();
-  const resume = () => { $('loading').remove(); if (wantLab) startLab(); else if (trialLive && trialResume()) { /* the trial runs */ } else if (!(live && resumeRun(live))) openTitle(); };
+  const resume = () => { $('loading').remove(); if (wantLab) startLab(); else if (trialLive && trialResume()) { /* the trial runs */ } else if (!(live && resumeRun(live))) { openTitle(); afterIntro(); } };
   // an intro may still cover the screen (window.__intro.finished, a promise): the title waits for its end, a run does not
   const first = () => { const intro = !live && !trialLive && !wantLab && window.__intro?.finished; if (intro) intro.then(resume, resume); else resume(); };
   boot(live ? savePack(loadSave(live)) : trialLive || wantLab ? [] : newest ? savePack(newest) : [...begin, ...cast], () => {
@@ -206,6 +206,15 @@ function resize() {
 }
 
 // ---------------------------------------------------------------- run / level flow
+// the title stands behind the intro's last flash (ADR 0145): it settles into place, and its song waits for the last blow
+function afterIntro() {
+  const it = window.__intro; if (!it) return;
+  if (it.sound) unlockAudio();
+  const wait = (it.songAt - performance.now()) / 1000;
+  if (!(wait > 0)) return; // skipped, or the game took longer than the film
+  songAfter('title', wait, it.rise);
+  $('title').classList.add('arrive'); setTimeout(() => $('title').classList.remove('arrive'), 2800);
+}
 // The depth is rebuilt from its seed, so everything it shows must be there first, as it was then: whoever builds a depth
 // or the town waits for its pack (packs.js, ADR 0146).
 // the Balancing Lab may show any foe
@@ -1489,6 +1498,7 @@ window.__dbg = {
   // upgrade signals: bad-luck state ({ dry seconds, forged count, chance }), set the dry timer, legendary gems
   // jump the music to a few seconds before its loop seam, to hear the crossfade
   seam: (sec = 6) => nearSeam(sec),
+  songAt,
   song: () => ({ track: currentTrack(), song: currentSong(), ...trackPos(currentTrack()) }),
   luck: (dry) => { if (dry !== undefined) { G.run.luck ??= { dry: 0, forged: 0 }; G.run.luck.dry = dry; } return luckState(); },
   legendary: (t = 3) => { const it = makeLegendaryGem(G.deepest || 1, t); bagAdd(G.player.bag, it, 999); renderInventory(); return it; },

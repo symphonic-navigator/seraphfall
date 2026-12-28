@@ -19,6 +19,8 @@ python3 -m http.server 8000
 
 Any static file server works. three.js 0.160 lies in `js/vendor/three/` (from npm, MIT licence beside it), so the game needs no CDN; only the two web fonts come from Google Fonts. When a start fails (no WebGL, a file that did not arrive), the loading screen says why and offers another try (`docs/adr/0142`).
 
+While it loads, a 20-second **intro** plays: *Tidesson Communications presents* in searchlights, then SERAPHFALL letter by letter on the drums, then the title screen behind the last burst. It waits for one key, click or tap, because browsers allow no sound before that; any key, click or button skips it, and if the game is still loading then, the loading bar shows. Reloads in the middle of a run skip it, and so does `?intro=off` (`js/intro.js`, `docs/adr/0145`).
+
 The public site is deployed by `.github/workflows/pages.yml` on every push to `master`: the landing page in `site/` goes to the site root (with `assets/title.webp` beside it) and the game (`index.html`, `js/`, `assets/`, `music/`, `sfx/`) to `/play/` (see `docs/adr/0040`). Click once (or press a key) to enable sound; browsers do not let a gamepad unlock audio.
 
 ## Features
