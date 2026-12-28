@@ -143,7 +143,7 @@ export function unlockAudio() {
     loadSamples();
     if (ctx.state === 'suspended') ctx.resume();
     AudioState.unlocked = ctx.state !== 'suspended';
-    if (current) voice(tracks[current]).play().catch(() => {});
+    if (current && !tracks[current].hold) voice(tracks[current]).play().catch(() => {});
   } catch (e) { /* audio unavailable */ }
 }
 
@@ -154,10 +154,18 @@ export function setTrack(name, fromStart = false) {
   if (current === name) return;
   current = name;
   for (const [k, t] of Object.entries(tracks)) {
-    t.target = k === name ? 1 : 0; t.part = null;
+    t.target = k === name ? 1 : 0; t.part = null; t.hold = null; t.rise = LOOP.switch;
     if (k === name) { voice(t).play().catch(() => {}); t.els[1 - t.cur].preload = 'auto'; cueNext(t); }
   }
   keepHeard(name);
+}
+
+// the playing track starts again from the top, `delay` seconds from now and rising over `rise` seconds: the title song
+// waits until the intro's last blow has rung out (ADR 0145). Another track set meanwhile ends the wait.
+export function songAfter(name, delay, rise) {
+  const t = tracks[name]; if (!t || current !== name) return;
+  endLoop(t, true); voice(t).pause(); voice(t).currentTime = 0; t.vol = 0;
+  t.hold = { at: performance.now() + delay * 1000, rise };
 }
 
 export function setMuted(on) {
@@ -186,7 +194,11 @@ export function updateAudio(dt) {
   duckK += ((duckT > 0 ? duckTo : 1) - duckK) * Math.min(1, dt * (duckT > 0 ? (duckTo ? 3 : 14) : 1.5));
   const out = VOL.music * duckK * (AudioState.muted ? 0 : 1);
   for (const t of Object.values(tracks)) {
-    t.vol += Math.sign(t.target - t.vol) * Math.min(Math.abs(t.target - t.vol), fadeDt / LOOP.switch);
+    if (t.hold) {
+      if (now < t.hold.at) continue;
+      t.rise = t.hold.rise; t.hold = null; if (!AudioState.away) voice(t).play().catch(() => {});
+    }
+    t.vol += Math.sign(t.target - t.vol) * Math.min(Math.abs(t.target - t.vol), fadeDt / (t.rise || LOOP.switch));
     const a = voice(t), b = t.els[1 - t.cur];
     if (t.vol <= 0.001 && t.target === 0) {
       endLoop(t); // finish a seam that was still fading, then rest
