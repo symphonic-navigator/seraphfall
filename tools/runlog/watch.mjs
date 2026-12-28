@@ -23,6 +23,16 @@ const BOSS_PLAN = {
   concord: [[63, 31], [58, 28]], warden: [[51, 28], [53, 28]], pilgrim: [[101, 39], [90, 39]],
   recorder: [[54, 31], [54, 39]], nurse: [[49, 46], [50, 46]], herald: [[55, 34], [55, 29]],
 };
+// the "Planned hero" on arrival: [level, item level] (PLANNED in js/trial.js)
+const HERO = { 1: [[4, 8], [4, 9], [4, 10], [5, 11], [5, 12], [5, 13], [6, 14], [6, 15]], 2: [[7, 16], [7, 17], [7, 18], [8, 19], [8, 20], [8, 21], [8, 22], [8, 23]] };
+// what an omen does to the numbers of this table (js/modifiers.js); by id in results, by name in fight logs
+const OMEN = {
+  ironhide: (T) => `Ironhide: foes +${T === 1 ? 15 : 30} % life`, glass: () => 'Glass Cannon: hero deals +50 %, takes up to +50 %', haste: () => 'Quicksilver: hero 20 % faster, dodges more often',
+  frenzy: () => 'Frenzy: foes 30 % faster', horde: () => 'The Horde: extra swarmers in every hall', brood: () => 'Brood: warriors and brutes split into spawn', nasty: () => 'Nasty Surprise: many mimics',
+  volatile: () => 'Volatile Dead: corpses burst', debris: () => 'Debris: things fall from above', bloodless: () => 'Bloodless: no life orbs', bloodthirst: () => 'Bloodthirst: 4 % life per kill',
+};
+const omenText = (x, T) => { const k = Object.keys(OMEN).find((id) => id === x || OMEN[id](T).startsWith(`${x}:`)); return k ? OMEN[k](T) : x; };
+const BOSS_NAMES = { sexton: 'mattock', rootwife: 'rootwife', moth: 'moth-bride', bell: 'bell', abbot: 'abbot', tithe: 'tithe', concord: 'concord', warden: 'warden', pilgrim: 'pilgrim', recorder: 'recording-angel', nurse: 'nurse', herald: 'herald' };
 const TIERS = ['Normal', 'Nightmare', 'Judgement'], GAP = 5, HEAVY = 0.5;
 
 const args = process.argv.slice(2), files = [], o = {};
@@ -63,7 +73,7 @@ fights.sort((a, b) => a.start - b.start);
 const isUber = (e) => !!e.keybearer, isBoss = (f, e) => e.boss || (f.bossTest || bossFight(f)) && e.maxHp === Math.max(...f.foes.map((x) => x.maxHp));
 // boss fights are named after the boss instead of a number: old-mattock-2026-12-27-19-37-00
 const bossFight = (f) => /^\D/.test(f.key);
-const typeOf = (f, e) => (isBoss(f, e) ? 'boss' : isUber(e) ? (e.type === 'shade' ? 'uberShade' : 'uber') : /mimic/i.test(`${e.type} ${e.name}`) ? 'mimic' : e.elite ? 'elite' : 'trash');
+const typeOf = (f, e) => (isBoss(f, e) ? 'boss' : isUber(e) ? (e.type === 'shade' ? 'uberShade' : 'uber') : /mimic/i.test(`${e.type} ${e.name}`) ? 'mimic' : e.elite ? 'elite' : / Spawn$/.test(e.name) ? 'spawn' : 'trash');
 function kills(f) {
   const foe = new Map((f.foes || []).map((e) => [e.id, e])), hits = new Map(), out = [];
   for (const v of f.events) {
@@ -86,7 +96,7 @@ function measure(list) {
   // trash per second: the time of the numbered fights without the stretches spent on a named foe
   let quiet = 0, trash = 0;
   for (const f of list.filter((x) => !bossFight(x))) {
-    const ks = kills(f), busy = ks.filter((k) => k.kind !== 'trash').map((k) => [k.from, k.to]).sort((a, b) => a[0] - b[0]);
+    const ks = kills(f), busy = ks.filter((k) => k.kind !== 'trash' && k.kind !== 'spawn').map((k) => [k.from, k.to]).sort((a, b) => a[0] - b[0]);
     let taken = 0, end = -Infinity;
     for (const [a, b] of busy) { taken += Math.max(0, b - Math.max(a, end)); end = Math.max(end, b); }
     quiet += Math.max(0, f.result.time - taken); trash += ks.filter((k) => k.kind === 'trash' && !busy.some(([a, b]) => k.to > a && k.to <= b)).length;
@@ -151,6 +161,19 @@ function odd(d) {
   if (!d.list.length) w.push('no recorded fights found: recorder off?');
   return w;
 }
+// what the hero wore, against the plan
+function worn(d) {
+  const a = d.list[0], b = d.list.at(-1), il = (f) => { const g = Object.values(f?.heroSheet?.gear || {}).map((x) => x?.il).filter(Boolean); return g.length ? r(mean(g)) : '?'; }, P = HERO[d.tierI]?.[d.depth - 1];
+  return a ? `Worn: level ${a.lvl} to ${b.lvl}, mean item level ${il(a)} to ${il(b)}${P ? ` (plan on arrival: level ${P[0]}, item level ${P[1]})` : ''}. ` : '';
+}
+// bosses met inside a depth, fight by fight: the Archon's first form has no kill, so not by kills
+function bossRows(d) {
+  const rows = d.list.filter(bossFight).map((f) => {
+    const m = measure([f]), id = Object.keys(BOSS_NAMES).find((k) => label(f).includes(BOSS_NAMES[k])), plan = BOSS_PLAN[id]?.[d.tierI - 1], k = m.by('boss')[0];
+    return [label(f), clock(f.start), r(f.result.time, 0), k ? r(k.ttk, 0) : 'not killed in this fight', f.foes.length > 1 ? f.foes.length - 1 : 0, pct(m.low), pct(m.worst[0]?.share), plan ? `${plan[0]} s, ${plan[1]} %` : '-'];
+  });
+  if (rows.length) table(['boss fight', 'from', 's', 'boss killed after', 'other foes', 'lowest life', 'hardest blow', 'bot: s, hardest blow'], rows);
+}
 const lost = (d) => /died|death/.test(d.outcome);
 function deaths(d, m) {
   if (!lost(d)) return;
@@ -168,7 +191,7 @@ function blows(m) {
 
 if (o.open) for (const k of new Set(open.map((f) => `${f.tier}:${f.depth}`))) {
   const list = open.filter((f) => `${f.tier}:${f.depth}` === k), f = list.at(-1);
-  fresh.push({ kind: 'depth', at: f.end, tierI: TIERS.indexOf(f.tier), depth: f.depth, outcome: 'no result yet', list, dropped: [], omens: f.omens ? [f.omens] : [], set: f.trial?.set || 'normal run', mults: f.trial?.mults });
+  fresh.push({ kind: 'depth', at: f.end, tierI: TIERS.indexOf(f.tier), depth: f.depth, outcome: 'no result yet', list, dropped: [], omens: [...new Set(list.flatMap((x) => (x.omens ? String(x.omens).split(' · ') : [])))], set: f.trial?.set || 'normal run', mults: f.trial?.mults });
 }
 // several tries at the same boss belong together
 const groups = new Map();
@@ -187,12 +210,14 @@ for (const g of groups.values()) {
   } else {
     const m = measure(d.list), plan = PLAN[d.tierI]?.[d.depth] || [], t = d.t || {}, l = d.leg;
     line(`## ${where}: ${d.outcome}\n`);
-    line(`Finished ${clock(d.at)} Vienna. Hero: ${d.set}${t.level ? `, level ${t.level}` : ''}. Omens: ${d.omens?.length ? d.omens.join(', ') : 'none'}. Lowest life ${pct(t.low ?? l?.low?.min ?? m.low)}. ${m.all.length} kills recorded${t.kills ? ` of ${t.kills}` : l ? ` of ${l.kills.length}` : ''}.\n`);
+    line(`Finished ${clock(d.at)} Vienna. Hero: ${d.set}${t.level ? `, level ${t.level}` : ''}. ${worn(d)}Omens: ${d.omens?.length ? d.omens.map((x) => omenText(x, d.tierI)).join('; ') : 'none'}. Lowest life ${pct(t.low ?? l?.low?.min ?? m.low)}. ${m.all.length} kills recorded${t.kills ? ` of ${t.kills}` : l ? ` of ${l.kills.length}` : ''}.\n`);
     const row = (name, key, i, list = m.by(key)) => (list.length ? [[name, list.length, r(mean(list.map((k) => k.ttk))), list.map((k) => r(k.ttk, 0)).join(', '), r(plan[i]), off(mean(list.map((k) => k.ttk)), plan[i])]] : []);
     table(['foe', 'kills', 'mean s', 'each', 'bot', 'off by'], [
       ['trash, s per kill', m.trash, r(m.trashRate, 2), '', r(plan[0], 2), off(m.trashRate, plan[0])],
       ['all foes, s per kill', m.all.length, r(m.perKill, 2), '', '', ''],
-      ...row('named elites', 'elite', 1), ...row('Uber Elites', 'uber', 2), ...row('Uber Elites, shades', 'uberShade', 3), ...row('mimics', 'mimic', 9), ...row('bosses', 'boss', 9)]);
+      ...row('named elites', 'elite', 1), ...row('Uber Elites', 'uber', 2), ...row('Uber Elites, shades', 'uberShade', 3), ...row('mimics', 'mimic', 9), ...row('spawn (Brood)', 'spawn', 9).map((x) => [x[0], x[1], x[2], '', '-', '-'])]);
+    if (m.by('spawn').length) line('Spawn take time too and count neither as trash nor as kills of it: the trash number is no good with Brood.\n');
+    bossRows(d);
     blows(m); deaths(d, m);
   }
   if (warn.length) line(`Careful: ${warn.join('. ')}.\n`);
