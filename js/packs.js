@@ -73,17 +73,21 @@ async function buildAll(list) {
 }
 
 // Turning a file into a model takes the browser up to a tenth of a second: never while the hero walks or fights
-const CALM = { title: 1, slots: 1, ach: 1, class: 1, pause: 1, dead: 1, win: 1, codex: 1, trial: 1, loading: 1 };
-const calm = async () => { while (!CALM[G.mode]) await new Promise((r) => setTimeout(r, 500)); };
-let turn = 0;
+const CALM = { title: 1, slots: 1, ach: 1, class: 1, pause: 1, dead: 1, win: 1, codex: 1, trial: 1 };
+const calm = async () => { while (waiting || !CALM[G.mode]) await new Promise((r) => setTimeout(r, 500)); };
+let turn = 0, waiting = null; // waiting: somebody looks at the bar
 /** Fetches these lists one after the other in the background. A newer call takes over from an older one. */
 export async function ahead(...lists) {
   if (LOAD_ALL) return;
   const mine = ++turn, names = [...new Set(lists.flat())].filter((n) => !built.has(n) && !making.has(n));
   let i = 0;
-  const line = async () => { while (i < names.length && mine === turn) await modelBytes(names[i++]).catch(() => {}); };
+  const line = async () => {
+    while (i < names.length && mine === turn) { if (waiting) await new Promise((r) => setTimeout(r, 200)); else await modelBytes(names[i++]).catch(() => {}); } // the bar has the line to itself
+  };
   const lines = Array.from({ length: PACKS.atOnce }, line);
   for (const n of names) {
+    while (waiting) await new Promise((r) => setTimeout(r, 200));
+    if (mine !== turn) break;
     await modelBytes(n).catch(() => {});
     await calm(); if (mine !== turn) break;
     await build(n); await breathe();
@@ -91,7 +95,6 @@ export async function ahead(...lists) {
   await Promise.all(lines);
 }
 
-let waiting = null;
 /** Runs fn when the list is built: at once if it is, else behind the loading bar. The caller has set a mode in which nothing happens. */
 export function whenReady(list, fn, why = 'Loading', el = screen()) {
   if (ready(list)) return fn();
