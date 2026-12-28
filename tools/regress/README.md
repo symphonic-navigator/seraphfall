@@ -20,7 +20,7 @@ node tools/regress/hud-hints.mjs [shot_dir]  # skill bar: trap blink near elites
 node tools/regress/low-life.mjs [shot_dir] [root]  # screen edges pulse red below 25 % life, playfield stays clear (ADR 0104)
 node tools/regress/nightmare.mjs [root]  # Nightmare's look and sound: only there, colours and edges follow the fight, red warnings spared, statues, steps (ADR 0135)
 node tools/regress/judgement.mjs [root]  # Judgement's look and sound: only there and in Nightmare's place, Eye, gold, white heat, statues, true numbers in the verdict, a switch each (ADR 0141)
-node tools/regress/judgement-bosses.mjs [shot_dir]  # all twelve Unique bosses on Judgement in the boss test (wake, attack, hurt, second phase, fall) and in a normal run; ONLY=moth,herald (ADR 0143)
+node tools/regress/judgement-bosses.mjs [shot_dir]  # all twelve Unique bosses on Judgement in the boss test (wake, attack, hurt, second phase, fall) and in a normal run; ONLY=moth,herald (ADR 0147)
 node tools/regress/elite-legendary.mjs  # named elites 2 % / Uber Elites 9 % legendary drops, none on reset depths or in the Lab (ADR 0065)
 node tools/regress/scale-trials.mjs  # scaling test: fixed sets, formula values, the anchor carries over, runs untouched (ADR 0116)
 node tools/regress/archon-normal.mjs  # the Archon's life per difficulty, Normal has its own factors (ADR 0093)

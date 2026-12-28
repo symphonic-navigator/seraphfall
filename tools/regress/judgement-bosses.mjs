@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Smoke test: all twelve Unique bosses can be fought on Judgement (ADR 0143). The setup of the Depth Trials offers them
+// Smoke test: all twelve Unique bosses can be fought on Judgement (ADR 0147). The setup of the Depth Trials offers them
 // there with the planned hero; each one wakes, attacks, hurts, reaches its second phase and falls. A normal run on
 // Judgement meets one of the three on depths 2, 4, 6 and 8.
 //   node tools/regress/judgement-bosses.mjs [shot_dir]   (ROOT = another tree, ONLY=moth,herald)
