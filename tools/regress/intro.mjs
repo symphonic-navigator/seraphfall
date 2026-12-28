@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The loading intro (ADR 0145): it waits for the press that sound needs, plays to the title, can be skipped by key and
 // controller without the press reaching the title menu, stays away from reloads in a run, and no missing file stops the start.
-//   node tools/regress/intro.mjs   (serves the repo itself; needs playwright; about a minute)
+//   node tools/regress/intro.mjs   (serves the repo itself; needs playwright; about a minute and a half)
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -35,9 +35,9 @@ await Promise.all([
     const p = await open('&intro=on');
     ok(await phase(p, 'gate'), 'waits for a press before the sound'); ok(/Press any key/.test(await p.textContent('#intro p')), 'says so');
     await p.keyboard.press('Enter'); ok(await phase(p, 'film', 20000), 'a key starts it'); ok(await p.evaluate(() => window.__intro.sound), 'with sound');
+    const song = await p.waitForFunction(() => document.getElementById('title').classList.contains('show') && [window.__dbg.songAt('title')], null, { timeout: 60000 }).then((h) => h.jsonValue(), () => [0]);
     ok(await title(p), 'the title stands at the end'); ok((await mode(p)) === 'title', 'nothing chosen yet', await mode(p));
-    const quiet = await p.evaluate(() => window.__dbg.songAt?.('title') ?? null);
-    ok(quiet === null, 'the title song waits for the last blow', quiet);
+    ok(song[0] === null, 'the title song waits for the last blow', song[0]);
     ok(await p.waitForFunction(() => window.__dbg.songAt('title') > 0.2, null, { timeout: 15000 }).then(() => true, () => false), 'then it plays from the top', await p.evaluate(() => window.__dbg.songAt('title')));
     ok(await p.waitForFunction(() => !document.getElementById('intro'), null, { timeout: 15000 }).then(() => true, () => false), 'the film is gone from the page');
     ok(!p.errs.length, 'no errors', p.errs.join('; '));
@@ -47,15 +47,29 @@ await Promise.all([
     await p.keyboard.press('Enter'); ok(await phase(p, 'over', 20000), 'a key skips it'); ok(await title(p), 'the title comes'); await p.waitForTimeout(400);
     ok((await mode(p)) === 'title', 'the key that skipped chooses nothing', await mode(p));
   })(),
-  (async () => { // a controller
-    const p = await open('&intro=on', (pg) => pg.addInitScript(() => { window.__b = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })); navigator.getGamepads = () => [{ connected: true, index: 0, id: 'test pad', mapping: 'standard', axes: [0, 0, 0, 0], buttons: window.__b }]; }));
-    // held until it has worked (the software renderer polls slowly while the game loads), then let go
-    const a = async (until) => { const set = (v) => p.evaluate((x) => { __b[0].pressed = !!x; __b[0].value = x; }, v); await set(1); const r = await p.waitForFunction(until, null, { timeout: 20000, polling: 30 }).then(() => true, () => false); await p.waitForTimeout(150); await set(0); await p.waitForTimeout(600); return r; };
-    await phase(p, 'gate');
-    ok(await a(() => /One key or click/.test(document.querySelector('#intro p').textContent)), 'a controller alone is told about the sound');
-    ok(await a(() => window.__intro.phase() === 'film'), 'a second press goes on without');
-    ok(await a(() => window.__intro.phase() === 'over'), 'a button skips it'); ok(await title(p), 'the title comes'); await p.waitForTimeout(500);
+  (async () => { // a controller. The page plays the hand itself: every call from here counts as a click and would free the sound
+    const p = await open('&intro=on', (pg) => pg.addInitScript(() => {
+      const b = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })), log = window.__log = []; let step = 0, up = 0;
+      navigator.getGamepads = () => [{ connected: true, index: 0, id: 'test pad', mapping: 'standard', axes: [0, 0, 0, 0], buttons: b }];
+      const at = () => { const it = window.__intro, s = it?.phase(); return s === 'gate' ? (/One key or click/.test(document.querySelector('#intro p').textContent) ? 'told' : 'gate') : s; };
+      const plan = ['gate', 'told', 'film', 'over'];
+      setInterval(() => { // press at every stop, hold until it has worked, let go for a while
+        const now = at(); if (now !== plan[step]) return;
+        if (b[0].pressed) { b[0].pressed = false; up = performance.now() + 800; } else if (performance.now() > up) { log.push(now); step++; if (now !== 'over') b[0].pressed = true; }
+      }, 25);
+    }));
+    await p.waitForTimeout(22000);
+    const log = (await p.evaluate(() => window.__log)).join(' ');
+    ok(log === 'gate told film over', 'a controller is told about the sound, goes on without, and skips', log); ok(await title(p), 'the title comes'); await p.waitForTimeout(500);
     ok((await mode(p)) === 'title', 'the button that skipped chooses nothing', await mode(p));
+  })(),
+  (async () => { // skipped while the game still loads
+    let go; const gate = new Promise((r) => { go = r; });
+    const p = await open('&intro=on&load=need', (pg) => pg.route('**/assets/models/**', async (r) => { await gate; await r.continue().catch(() => {}); }));
+    await phase(p, 'gate'); await p.keyboard.press('Enter'); await phase(p, 'film', 20000); await p.waitForTimeout(700); await p.keyboard.press('Enter'); await phase(p, 'over', 20000); await p.waitForTimeout(600);
+    ok(await p.evaluate(() => !document.getElementById('intro') && /Now Loading/.test(document.getElementById('loading')?.textContent) && !window.__load.ready), 'skipped too early: the loading bar stands there');
+    if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/bar.png' });
+    go(); ok(await title(p), 'and then the title');
   })(),
   (async () => { // sound switched off: nothing to wait for
     const p = await open('&intro=on', (pg) => pg.addInitScript(() => localStorage.setItem('seraphfall.muted', '1')));

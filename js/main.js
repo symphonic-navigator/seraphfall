@@ -17,10 +17,8 @@ import { updateBreakables, registerBreakable } from './breakables.js';
 import { placeShrines, updateShrines } from './shrines.js';
 import { updateTraps } from './trap.js';
 import { updateElites, makeElite, dropPlate } from './elites.js';
-import { loadAssets } from './assets.js';
-import { loadRigs, RIGGED_SKINS } from './rigged.js';
-import { loadArchonParts } from './archon.js';
-import { loadHero } from './heroes.js';
+import { RIGGED_SKINS } from './rigged.js';
+import { whenReady, boot, ahead, LOAD_ALL, loadAll, depthPack, townPack, heroPack, savePack, castPack, everything } from './packs.js';
 import { updateFire } from './fire.js';
 import { initResScale, updateResScale, frameDue, frameLimitLabel, stepFrameLimit, gpuBegin, gpuEnd, cycleResMode, resModeLabel, resInfo } from './resscale.js';
 import { initUpscaler, cycleUpscaler, upscalerLabel } from './fsr.js';
@@ -48,12 +46,12 @@ import { generateTown, buildTown, townArrival, makeTownPortal, themeTownPortal, 
 import { rollModifiers, populateModifiers, applyModifierEnv, updateModifiers, modSummary, modDescriptions, setModifiers, setOmenRelight } from './modifiers.js';
 import { applyCameraFeel, updateSplats, PREFS, cycleShakePref } from './juice.js';
 import { luckState } from './upgrades.js';
-import { newSeed, seedRandom, unseedRandom, tagLevel, saveNow, tickSave, clearSave, suspendSave, loadSave, restorePlayer, restoreDepth, restoreRun, depthRecord, keepWinner, useSlot, liveSlot, leaveSlot, markCheckpoint, checkpointAtGate, forgetStarts, rewindTo, hasCheckpoint, onHeroDeath, SAVE } from './save.js';
+import { latestSlot, newSeed, seedRandom, unseedRandom, tagLevel, saveNow, tickSave, clearSave, suspendSave, loadSave, restorePlayer, restoreDepth, restoreRun, depthRecord, keepWinner, useSlot, liveSlot, leaveSlot, markCheckpoint, checkpointAtGate, forgetStarts, rewindTo, hasCheckpoint, onHeroDeath, SAVE } from './save.js';
 import { initSlots, newHero, openTitle, handleTitleInput, handleSlotsInput } from './slots.js';
 import { achTick, achWin, cheated, initAchievements, handleAchInput, seedFromSaves } from './achievements.js';
 import { initLab, openLab, labTick, showRunExperiment } from './labui.js';
 import { initTrial, openSetup as openTrialSetup, trialPanel, trialDepthStart, trialTick, trialOutcome, handleTrialInput, trialPending, trialResume, trialStop, applyKit, keepHero } from './trial.js';
-import { initCompanions, loadCompanions, updateCompanion, removeCompanion, companionState, petHurry, giveToPet, petForget } from './companion.js';
+import { initCompanions, updateCompanion, removeCompanion, companionState, petHurry, giveToPet, petForget } from './companion.js';
 import { setRunExperiment, runExperiment, experimentSummary } from './tuning.js';
 import { listLib, getLib, heroSheet } from './lab.js';
 import { DEV, initDevToggle } from './dev.js';
@@ -76,7 +74,7 @@ import { upgradeCount, gemUpgradeCount } from './inventory.js';
 import { updateBigmap, toggleBigmap, BIGMAP, MAP_PREFS, setMapOpacity } from './bigmap.js';
 import { isUpgrade } from './inventory.js';
 import { stageW, stageH, VIEW, UI_PREFS, stepUiScale, winW, winH, rightHalf, TOUCH } from './view.js';
-import { initTouch, updateTouch } from './touch.js';
+import { initTouch, updateTouch, stepStick, stickLabel } from './touch.js';
 import { startOpening, updateOpening, openingView, dropOpening } from './opening.js';
 import { clearArchonFx } from './archonfx.js';
 import { clearPyro } from './pyro.js';
@@ -152,6 +150,7 @@ function init() {
     else if (i === 5) { stepUiScale(rightHalf(ev, el) ? 1 : -1); renderVolumes(); }
     else if (i === 6) { cycleControlPreset(rightHalf(ev, el) ? 1 : -1); renderVolumes(); }
     else if (i === 7) { stepFrameLimit(rightHalf(ev, el) ? 1 : -1); renderVolumes(); }
+    else if (i === ROW_STICK) { stepStick(rightHalf(ev, el) ? 1 : -1); renderVolumes(); }
     else pauseConfirm();
   }));
   $('soundHint').addEventListener('click', () => unlockAudio());
@@ -165,10 +164,10 @@ function init() {
   renderVolumes();
   // title menu and save slots (slots.js): Continue, New hero, Save slots
   initAchievements(() => openTitle()); seedFromSaves();
-  initSlots({ resume: continueSlot, fresh: (n) => { useSlot(n); goClassSelect(); }, lab: () => openLab(), trial: () => openTrialSetup() });
+  initSlots({ resume: continueSlot, fresh: (n) => { useSlot(n); goClassSelect(); }, lab: startLab, trial: () => openTrialSetup() });
   // the Balancing Lab (labui.js, ADR 0028) borrows the level and hero plumbing from here
   initCompanions(scene);
-  initLab({ scene, teardown: teardownRun, applyLighting, heroHud, setDifficulty: (i) => { setDifficulty(i); diffI = i; }, openTitle, ready: () => rigsReady().catch(() => {}) });
+  initLab({ scene, teardown: teardownRun, applyLighting, heroHud, setDifficulty: (i) => { setDifficulty(i); diffI = i; }, openTitle, ready: () => (testLoad ? testLoad.rest : new Promise((r) => whenReady(everything(), r))) });
   // a reload mid-run (e.g. a new build was published) drops the hero back where they were (save.js): the
   // slot this tab was playing resumes straight away. A fresh visit shows the title with Continue.
   // Depth Trials (trial.js, ADR 0059): a reload during a trial starts it again from the depth's start
@@ -176,14 +175,19 @@ function init() {
   initRunTools({ restart: restartDepth, relight: () => applyLighting(G.biome) }); // F7 in a normal run (ADR 0087)
   initUniqueTools(); // its Unique boss section (ADR 0088)
   addToolSection({ id: 'judgement', title: 'Judgement effects', rows: judgementRows }); // each effect on its own (ADR 0141)
-  initTrial({ runTools: openRunTools, begin: beginTrial, teardown: teardownRun, openTitle, leaveRun: () => { saveNow(); leaveSlot(); }, descend: () => zoneTravel(() => goToDepth(G.level + 1, 1)), omens: (ids) => { setModifiers(ids); applyLighting(G.biome); } });
+  initTrial({ runTools: openRunTools, begin: beginTrial, teardown: teardownRun, openTitle, leaveRun: () => { saveNow(); leaveSlot(); }, descend: () => zoneTravel(() => goToDepth(G.level + 1, 1), depthPack(G.level + 1, RUN.tier), 'Descending'), omens: (ids) => { setModifiers(ids); applyLighting(G.biome); } });
   const live = liveSlot();
   const wantLab = /[?&]lab\b/.test(location.search); // ?lab opens the Balancing Lab straight away
   bossHooks.opening = startOpening; bossHooks.gate = holdGate;
   const trialLive = !wantLab && trialPending();
-  const resume = () => { $('loading').remove(); if (wantLab) openLab(); else if (trialLive && trialResume()) { /* the trial runs */ } else if (!(live && resumeRun(live))) { openTitle(); afterIntro(); } };
-  if ((live || trialLive) && !wantLab) rigsReady().catch(() => {}).then(resume);
-  else Promise.resolve(window.__intro?.finished).then(resume);
+  const newest = loadSave(latestSlot() || 1), begin = depthPack(1), cast = castPack();
+  const resume = () => { $('loading').remove(); if (wantLab) startLab(); else if (trialLive && trialResume()) { /* the trial runs */ } else if (!(live && resumeRun(live))) { openTitle(); afterIntro(); } };
+  // an intro may still cover the screen (window.__intro.finished, a promise): the title waits for its end, a run does not
+  const first = () => { const intro = !live && !trialLive && !wantLab && window.__intro?.finished; if (intro) intro.then(resume, resume); else resume(); };
+  boot(live ? savePack(loadSave(live)) : trialLive || wantLab ? [] : newest ? savePack(newest) : [...begin, ...cast], () => {
+    if (testLoad && (live || trialLive) && !wantLab) testLoad.rest.then(first); else first();
+    if (!live && !trialLive && !wantLab) ahead(begin, cast, townPack());
+  });
   addEventListener('pagehide', () => saveNow());
   addEventListener('visibilitychange', () => { if (document.hidden) saveNow(); });
   requestAnimationFrame(loop);
@@ -206,19 +210,22 @@ function resize() {
 function afterIntro() {
   const it = window.__intro; if (!it) return;
   if (it.sound) unlockAudio();
-  if (!it.song) return; // skipped
-  songAfter('title', it.song, it.rise);
+  const wait = (it.songAt - performance.now()) / 1000;
+  if (!(wait > 0)) return; // skipped, or the game took longer than the film
+  songAfter('title', wait, it.rise);
   $('title').classList.add('arrive'); setTimeout(() => $('title').classList.remove('arrive'), 2800);
 }
-// the depth is rebuilt from its seed, so every monster model must be there first, as it was then
-const rigsReady = () => Promise.race([Promise.all([laterRigs, archonParts]), new Promise((r) => setTimeout(r, 20000))]);
+// The depth is rebuilt from its seed, so everything it shows must be there first, as it was then: whoever builds a depth
+// or the town waits for its pack (packs.js, ADR 0143).
+// the Balancing Lab may show any foe
+function startLab() { G.mode = 'loading'; whenReady(everything(), () => openLab(), 'Loading every foe'); }
 // Continue / pick a slot on the title: resume that slot's run
 function continueSlot(n) {
   unlockAudio();
   G.mode = 'loading';
   show('title', false); show('slots', false);
-  // a monster that fails to load must not leave the player stuck: resume anyway
-  rigsReady().catch(() => {}).then(() => { if (!resumeRun(n)) openTitle(); });
+  const go = () => { if (!resumeRun(n)) openTitle(); };
+  if (testLoad) testLoad.rest.then(go); else whenReady(savePack(loadSave(n)), go, 'Back to your run');
 }
 // pause -> Save and quit to title: the run stays in its slot
 function quitToTitle() {
@@ -323,7 +330,8 @@ function deadConfirm() {
   if (!riseDepth) { goClassSelect(); return; }
   const n = SAVE.slot;
   teardownRun();
-  if (!resumeRun(n, { rise: true })) openTitle();
+  G.mode = 'loading';
+  whenReady(savePack(loadSave(n)), () => { if (!resumeRun(n, { rise: true })) openTitle(); }, 'Rising again');
 }
 // the playtest tools (runtools.js, ADR 0087): play depth L again from its start, as the hero was then
 function restartDepth(L) {
@@ -333,7 +341,8 @@ function restartDepth(L) {
   endLeg('restart');
   const n = SAVE.slot;
   teardownRun();
-  if (!resumeRun(n, { rise: true, restart: true })) { openTitle(); return false; }
+  G.mode = 'loading';
+  whenReady(savePack(loadSave(n)), () => { if (!resumeRun(n, { rise: true, restart: true })) openTitle(); }, `Back to depth ${L}`);
   return true;
 }
 const winSel = { i: 0, opts: [] };
@@ -375,6 +384,10 @@ const ascendedRun = () => ({ uberFree: true, kills: 0, dust: G.run.dust ?? 0, ha
 // carry the winning hero, gear, bag and dust into the next tier, from depth 1
 function ascend() {
   unlockAudio(); sfx('confirm');
+  G.mode = 'loading';
+  whenReady(depthPack(1, RUN.tier + 1), ascendNow, 'Ascending');
+}
+function ascendNow() {
   diffI = RUN.tier + 1; setDifficulty(diffI);
   const p = G.player;
   p.dead = false; p.deadT = 0; p.model.body.rotation.x = 0; p.model.body.position.y = 0;
@@ -392,7 +405,10 @@ function ascend() {
 
 // a Depth Trial (trial.js, ADR 0059): a fresh hero with the trial's level and gear, straight onto its depth
 function beginTrial(t) {
-  unlockAudio();
+  unlockAudio(); G.mode = 'loading';
+  whenReady([...heroPack(t.path, t.hero), ...depthPack(t.depth, t.tier)], () => beginTrialNow(t), `Loading depth ${t.depth}`);
+}
+function beginTrialNow(t) {
   for (const id of ['title', 'slots', 'classSel', 'dead', 'win', 'pause', 'inv', 'debug', 'levelup']) show(id, false);
   if (G.player) teardownRun();
   diffI = t.tier; setDifficulty(t.tier);
@@ -412,7 +428,10 @@ function startRun(path, hero = null) {
   trialStop();
   unlockAudio(); sfx('confirm');
   setDifficulty(DEV ? diffI : 0); // the harder tiers are only reached by ascending (ADR 0134)
-  show('classSel', false);
+  show('classSel', false); G.mode = 'loading';
+  whenReady([...heroPack(path, hero), ...depthPack(1, RUN.tier)], () => startNow(path, hero), 'Entering depth 1');
+}
+function startNow(path, hero) {
   if (G.player) scene.remove(G.player.model.group);
   const p = createPlayer(path, hero); // the hero: look and feel only, same rules as the path
   scene.add(p.model.group);
@@ -577,11 +596,11 @@ function leaveTown() {
   setLevelLabel(levelLabel());
   updateMinimap(0, true);
 }
-function zoneTravel(fn) {
+function zoneTravel(fn, need = fn === enterTown ? townPack() : [], why = 'Opening the portal') {
   if (G.mode !== 'play') return;
   G.mode = 'transition'; sfx('stairs'); G.channel = null;
   $('fade').classList.add('on');
-  setTimeout(() => { fn(); if (fn === enterTown) barkTown(); $('fade').classList.remove('on'); G.mode = 'play'; saveNow(); }, 650);
+  setTimeout(() => whenReady(need, () => { fn(); if (fn === enterTown) barkTown(); $('fade').classList.remove('on'); G.mode = 'play'; saveNow(); }, why), 650);
 }
 // fast travel between the waypoint pillars of a depth: a short fade, the hero reappears in front of the pillar
 function waypointTravel(x, z, arrived) {
@@ -747,6 +766,8 @@ function loadLevel(L, seed = newSeed(), opts = {}) {
   sweepLevel();
   updateMinimap(0, true);
   updateHud();
+  // fetched while the hero plays, built when he pauses or gets there: himself and his pet, the town, the next depth
+  ahead(heroPack(p.path, p.hero), townPack(), L < MAX_LEVEL ? depthPack(L + 1, RUN.tier) : []);
   trialDepthStart(L, opts); // Depth Trials: the trial's depth starts, or a dev run's snapshot of it
   saveNow();
 }
@@ -762,7 +783,7 @@ function takeStairs(dir) {
   if (s) G.stairWalk = { dir, t: 0, x0: p.pos.x, z0: p.pos.z, x1: s.x, z1: s.z - 2.1 };
   const first = !G.depths[G.level + dir];
   $('fade').classList.add('on');
-  setTimeout(() => {
+  setTimeout(() => whenReady(depthPack(G.level + dir, RUN.tier), () => {
     G.stairWalk = null;
     G.player.model.group.position.y = 0;
     goToDepth(G.level + dir, dir);
@@ -770,7 +791,7 @@ function takeStairs(dir) {
     G.mode = 'play';
     markCheckpoint(first); // a new depth: its start is where a death sends the run back to (ADR 0086)
     saveNow();
-  }, s ? STAIRS.walk * 1000 : 650);
+  }, dir > 0 ? 'Descending' : 'Climbing'), s ? STAIRS.walk * 1000 : 650);
 }
 // the walk down (or up) the steps while the screen fades
 function updateStairWalk(dt) {
@@ -988,6 +1009,7 @@ function stepMode(dt, rawDt) {
       if ((In.nav.left || In.nav.right) && pauseSel.i === 5) { stepUiScale(In.nav.right ? 1 : -1); renderVolumes(); sfx('menu'); }
       if ((In.nav.left || In.nav.right) && pauseSel.i === 6) { cycleControlPreset(In.nav.right ? 1 : -1); renderVolumes(); sfx('menu'); }
       if ((In.nav.left || In.nav.right) && pauseSel.i === 7) { stepFrameLimit(In.nav.right ? 1 : -1); renderVolumes(); sfx('menu'); }
+      if ((In.nav.left || In.nav.right) && pauseSel.i === ROW_STICK) { stepStick(In.nav.right ? 1 : -1); renderVolumes(); sfx('menu'); }
       if ((In.nav.left || In.nav.right) && (pauseSel.i === 1 || pauseSel.i === 2)) {
         const k = pauseSel.i === 1 ? 'music' : 'sfx';
         setVol(k, VOL[k] + (In.nav.right ? 0.1 : -0.1)); renderVolumes(); sfx('menu');
@@ -1051,15 +1073,18 @@ function renderVolumes() {
   $('optMap').innerHTML = `Map opacity ◀ ${bar(MAP_PREFS.opacity)} ▶`;
   $('optUi').textContent = `Interface size ◀ ${Math.round(UI_PREFS.scale * 100)}% ▶`;
   $('optFrame').textContent = `Frame rate limit ◀ ${frameLimitLabel()} ▶`;
+  $('optStick').textContent = `Joystick size ◀ ${stickLabel()} ▶`;
   $('optControls').textContent = `Controls ◀ ${CONTROL_NAMES[CONTROLS.preset]} ▶`;
 }
 // Map opacity row (full-screen map, ADR 0064): one step left or right
 function stepMapOpacity(d) { setMapOpacity(MAP_PREFS.opacity + d * BIGMAP.opacity.step); }
-// row 9 (debug menu) exists only in dev mode (dev.js, ADR 0041); the cursor steps over it otherwise
+// row 10 (debug menu) exists only in dev mode (dev.js, ADR 0041); the cursor steps over it otherwise
 // rows: 0 Resume, 1 Music, 2 Effects, 3 Screen shake, 4 Map opacity, 5 Interface size (ADR 0080), 6 Controls (ADR 0072),
-// 7 Frame rate limit (ADR 0137), 8 Compendium, 9 Debug, 10 Playtest tools (dev mode too, ADR 0087), 11 Save and quit, 12 Abandon
-const PAUSE_ROWS = 13, ROW_DEBUG = 9, ROW_TOOLS = 10, ROW_SAVE = 11, ROW_ABANDON = 12;
-function pauseStep(d) { do pauseSel.i = (pauseSel.i + d + PAUSE_ROWS) % PAUSE_ROWS; while ((pauseSel.i === ROW_DEBUG || pauseSel.i === ROW_TOOLS) && !DEV); }
+// 7 Frame rate limit (ADR 0137), 8 Joystick size (phones and tablets only, ADR 0144), 9 Compendium, 10 Debug, 11 Playtest tools
+// (dev mode too, ADR 0087), 12 Save and quit, 13 Abandon
+const PAUSE_ROWS = 14, ROW_STICK = 8, ROW_DEBUG = 10, ROW_TOOLS = 11, ROW_SAVE = 12, ROW_ABANDON = 13;
+const rowHidden = (i) => ((i === ROW_DEBUG || i === ROW_TOOLS) && !DEV) || (i === ROW_STICK && !TOUCH.on);
+function pauseStep(d) { do pauseSel.i = (pauseSel.i + d + PAUSE_ROWS) % PAUSE_ROWS; while (rowHidden(pauseSel.i)); }
 function disarmAbandon() { const el = document.querySelectorAll('#pause .opt')[ROW_ABANDON]; if (el?.dataset.armed && !G.trial) { delete el.dataset.armed; el.textContent = 'Abandon run'; } }
 function pauseConfirm() {
   // in a Depth Trial there is no run to save or abandon: the save row opens the trial's settings, abandon leaves the trial
@@ -1072,7 +1097,8 @@ function pauseConfirm() {
   else if (pauseSel.i === 5) { stepUiScale(UI_PREFS.scale >= VIEW.ui.max - 1e-6 ? -99 : 1); renderVolumes(); }
   else if (pauseSel.i === 6) { cycleControlPreset(1); renderVolumes(); }
   else if (pauseSel.i === 7) { stepFrameLimit(1, true); renderVolumes(); }
-  else if (pauseSel.i === 8) { show('pause', false); openCompendium('pause'); return; }
+  else if (pauseSel.i === ROW_STICK) { stepStick(1, true); renderVolumes(); }
+  else if (pauseSel.i === 9) { show('pause', false); openCompendium('pause'); return; }
   else if (pauseSel.i === ROW_DEBUG) { show('pause', false); openDebug(); return; }
   else if (pauseSel.i === ROW_TOOLS) { show('pause', false); G.mode = 'play'; if (G.trial) trialPanel(); else openRunTools(); return; }
   else if (pauseSel.i === ROW_SAVE) { show('pause', false); quitToTitle(); }
@@ -1285,7 +1311,7 @@ const DBG_ROWS = [
   { label: musicLabel, run: toggleSong, lr: 'music' },
   { label: () => 'Restore life & mana', run: () => { const p = G.player; p.dead = false; p.deadT = 0; delete p.deathHandled; p.hp = p.stats.maxHp; p.mana = p.stats.maxMana; p.model.body.rotation.x = 0; toast('Life and mana restored'); } },
   { label: () => `God mode: ${G.god ? 'ON' : 'off'}`, run: () => { G.god = !G.god; }, cheat: true },
-  { label: () => `Go to depth  ◀ ${dbg.depth} ▶`, run: () => { closeDebug(); markCheckpoint(true); loadLevel(dbg.depth); }, lr: true, cheat: true },
+  { label: () => `Go to depth  ◀ ${dbg.depth} ▶`, run: () => { closeDebug(); G.mode = 'loading'; whenReady(depthPack(dbg.depth, RUN.tier), () => { markCheckpoint(true); loadLevel(dbg.depth); G.mode = 'play'; }); }, lr: true, cheat: true },
   { label: () => 'Gain 500 XP', run: () => { gainXp(500); }, cheat: true },
   { label: () => 'Give gate key', run: () => { G.keyHeld = true; toast('Key added', 'gold'); }, cheat: true },
   { label: () => 'Spawn 6 random items', run: () => window.__dbg.loot(6), cheat: true },
@@ -1313,10 +1339,10 @@ const DBG_ROWS = [
   { label: () => 'Slay all elites (thorough run, opens the top level)', run: () => { window.__dbg.thorough(); toast('Every named elite counts as slain', 'gold'); }, cheat: true },
   { label: () => 'Slay all old ones (with all elites: the secret ending)', run: () => { window.__dbg.oldOnes(); toast('Every old one met so far counts as slain', 'gold'); }, cheat: true },
   { label: () => 'Wound the Archon (to 1 life in this form)', run: () => { if (G.boss && !G.boss.dead) G.boss.hp = 1; }, cheat: true },
-  { label: () => 'Monster showcase: every rigged enemy, standing still', run: () => { closeDebug(); window.__dbg.zoo(); } },
+  { label: () => 'Monster showcase: every rigged enemy, standing still', run: () => { closeDebug(); G.mode = 'loading'; whenReady(everything(), () => { G.mode = 'play'; window.__dbg.zoo(); }); } },
   { label: () => 'Playtest tools: restart depths, foe damage and life, omens, save the build (F7)', run: () => { closeDebug(); if (!openRunTools()) toast('Only in a normal run', 'warn'); } },
   { label: () => (G.trial ? 'Depth Trial: multipliers, replay, end (F7)' : 'Depth Trials: replay this depth from its start as a trial'), run: () => { closeDebug(); trialPanel(); } },
-  { label: () => 'Balancing Lab (saves and leaves this run)', run: () => { closeDebug(); saveNow(); leaveSlot(); teardownRun(); openLab(); } },
+  { label: () => 'Balancing Lab (saves and leaves this run)', run: () => { closeDebug(); saveNow(); leaveSlot(); teardownRun(); startLab(); } },
   { label: () => 'Experimental builds: edit and compare them in the Lab (saves and leaves this run)', run: () => { closeDebug(); saveNow(); leaveSlot(); teardownRun(); openLab({ experiments: true }); } },
   { label: expLabel, run: applyRunExperiment, lr: 'exp', cheat: true },
   { label: () => 'Close', run: () => closeDebug() },
@@ -1478,10 +1504,6 @@ window.__dbg = {
   renderInventory,
 };
 
-// props are optional: start after they load, or after 12 s with procedural fallbacks
-const firstRigs = (n) => n.endsWith('_forest'); // depth 1 is the forest
-Promise.race([Promise.all([loadAssets(), loadRigs(undefined, firstRigs)]), new Promise((r) => setTimeout(r, 12000))]).then(init);
-loadCompanions(); // the pets stream in behind, like the later monsters
-const laterRigs = loadRigs(undefined, (n) => !firstRigs(n)); // cellar, hell and heaven monsters load in the background
-const archonParts = loadArchonParts(); // the Fallen Archon's wings and mask (its two bodies come with the rigs above)
-HERO_ORDER.forEach((id) => loadHero(id)); // the six rigged heroes stream in while the title screen shows
+// init() waits for what the title's next step needs; everything else loads behind it (packs.js, ADR 0143)
+const testLoad = LOAD_ALL ? loadAll() : null;
+if (testLoad) testLoad.first.then(init); else init();

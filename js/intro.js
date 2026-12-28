@@ -271,17 +271,17 @@ function wanted() {
 const vol = () => { try { return JSON.parse(stored('localStorage', 'seraphfall.vol') || '{}').music ?? 0.35; } catch (e) { return 0.35; } };
 const pads = () => { try { return [...navigator.getGamepads()].filter((p) => p && p.connected).some((p) => p.buttons.some((b) => b.pressed)); } catch (e) { return false; } };
 
-// window.__intro: `finished` (main.js waits for it before the title), `song` (seconds until the title song may start, 0
-// after a skip), `sound` (the player has allowed sound), end() (stop now)
+// window.__intro: `finished` (main.js waits for it before the title), `songAt` (when the title song
+// may start, as performance.now(); 0 after a skip), `sound` (the player has allowed sound), end() (stop now)
 function run() {
-  let done, ended = false, phase = 'files', ac = null, src = null, gain = null, film = null, box, cvs, raf = 0, held = false, begun = 0, t0 = 0, silent = false, opened = false;
-  const me = window.__intro = { finished: new Promise((r) => { done = r; }), song: 0, rise: PLAY.rise, sound: false, phase: () => phase, end: () => end(true) };
+  let done, ended = false, phase = 'files', ac = null, src = null, gain = null, film = null, seen = null, box, cvs, raf = 0, held = false, begun = 0, t0 = 0, silent = false, opened = false;
+  const me = window.__intro = { finished: new Promise((r) => { done = r; }), songAt: 0, rise: PLAY.rise, sound: false, phase: () => phase, end: () => end(true) };
   const open = () => { if (!opened) { opened = true; done(); } };
   const listen = (on) => { for (const ev of ['keydown', 'pointerdown', 'pointerup', 'click']) window[on ? 'addEventListener' : 'removeEventListener'](ev, press, true); };
   const now = () => (silent ? (performance.now() - t0) / 1000 : ac.currentTime - t0 - (ac.outputLatency || 0));
 
   function end(cut) {
-    if (ended) return; ended = true; phase = 'over'; listen(false); cancelAnimationFrame(raf); removeEventListener('resize', size); document.removeEventListener('visibilitychange', hide);
+    if (ended) return; ended = true; phase = 'over'; listen(false); cancelAnimationFrame(raf); seen?.disconnect(); document.removeEventListener('visibilitychange', hide);
     if (cut && gain) { gain.gain.cancelScheduledValues(ac.currentTime); gain.gain.setTargetAtTime(0, ac.currentTime, 0.12); }
     if (ac) setTimeout(() => ac.close().catch(() => {}), cut ? 700 : 100);
     if (box) { box.style.transition = 'opacity .3s'; box.style.opacity = 0; box.style.pointerEvents = 'none'; setTimeout(() => box.remove(), 320); }
@@ -290,8 +290,8 @@ function run() {
     if (cut) free(); else open();
   }
   function size() {
-    const small = matchMedia('(pointer:coarse)').matches ? 1280 : 1920, k = Math.min(devicePixelRatio || 1, small / Math.max(1, innerWidth));
-    cvs.width = Math.max(1, Math.round(innerWidth * k)); cvs.height = Math.max(1, Math.round(innerHeight * k));
+    const small = matchMedia('(pointer:coarse)').matches ? 1280 : 1920, w = Math.max(1, box.clientWidth), h = Math.max(1, box.clientHeight), k = Math.min(devicePixelRatio || 1, small / w); // its own size: on a phone held upright the stage may lie sideways
+    const cw = Math.round(w * k), ch = Math.round(h * k); if (cvs.width !== cw || cvs.height !== ch) { cvs.width = cw; cvs.height = ch; }
   }
   const hide = () => { if (ac && phase === 'film' && !silent) (document.hidden ? ac.suspend() : ac.resume()).catch(() => {}); };
   const word = (html) => { box.querySelector('p').innerHTML = html; };
@@ -314,7 +314,7 @@ function run() {
     const down = pads(); if (down && !held && performance.now() - begun > 400) { held = down; if (!opened) { end(true); return; } } held = down;
     const t = Math.max(0, now());
     film.draw(t);
-    if (t >= CUES.boom2 && !opened) { me.song = PLAY.song; box.style.pointerEvents = 'none'; listen(false); open(); }
+    if (t >= CUES.boom2 && !opened) { me.songAt = performance.now() + PLAY.song * 1000; box.style.pointerEvents = 'none'; listen(false); open(); }
     if (t >= CUES.end) end(false);
   }
   // sound needs a click or a key; a controller doesn't count for the browser, so say so before going on without
@@ -353,7 +353,7 @@ function run() {
     box = document.createElement('div'); box.id = 'intro';
     box.innerHTML = '<canvas></canvas><p></p>'; cvs = box.firstChild; document.body.appendChild(box); size();
     film = createIntro({ canvas: cvs, sheet: pic, cues: CUES }); film.song = got[1]; me.draw = film.draw;
-    addEventListener('resize', size); document.addEventListener('visibilitychange', hide); listen(true);
+    seen = new ResizeObserver(size); seen.observe(box); document.addEventListener('visibilitychange', hide); listen(true);
     phase = 'gate'; held = pads();
     if (!ac || ac.state === 'running') { play(); return; }
     word(matchMedia('(pointer:coarse)').matches ? 'Tap to begin' : 'Press any key');
