@@ -272,18 +272,19 @@ export function updateHud() {
   const tome = p.eq.off.kind === 'tome', hunter = p.eq.off.kind === 'quiver', blade = p.path === 'sword';
   const main = p.eq.main.kind, ranged = main === 'wand' || main === 'bow' || main === 'crossbow';
   // every slot: cooldown sweep + seconds + ready flash, blue when mana is short, grey when unusable
-  cdSlot('skSword', ranged ? p.bowCd : p.atkT);
-  if (tome) cdSlot('skBow', p.novaCd, { nomana: p.mana < s.novaCost });
-  else if (hunter) cdSlot('skBow', p.multiCd, { nomana: p.mana < Math.round((PLAYER.multishot.cost ?? 0) * (s.costMul ?? 1)) });
-  else if (blade) cdSlot('skBow', p.cleaveCd, { nomana: p.mana < s.cleaveCost });
-  else cdSlot('skBow', p.bowCd);
-  if (hunter) cdSlot('skSpell', p.trapCd, { nomana: p.mana < TRAP.cost });
-  else if (blade) cdSlot('skSpell', p.chargeCd, { nomana: p.mana < s.chargeCost });
-  else cdSlot('skSpell', p.spellCd, { nomana: p.mana < s.spellCost });
+  const rest = !!G.map?.isTown; // no skills in town (ADR 0150): their slots rest
+  cdSlot('skSword', ranged ? p.bowCd : p.atkT, { blocked: rest && In.lastDevice !== 'touch' }); // on a phone this button talks
+  if (tome) cdSlot('skBow', p.novaCd, { blocked: rest, nomana: !rest && p.mana < s.novaCost });
+  else if (hunter) cdSlot('skBow', p.multiCd, { blocked: rest, nomana: !rest && p.mana < Math.round((PLAYER.multishot.cost ?? 0) * (s.costMul ?? 1)) });
+  else if (blade) cdSlot('skBow', p.cleaveCd, { blocked: rest, nomana: !rest && p.mana < s.cleaveCost });
+  else cdSlot('skBow', p.bowCd, { blocked: rest });
+  if (hunter) cdSlot('skSpell', p.trapCd, { blocked: rest, nomana: !rest && p.mana < TRAP.cost });
+  else if (blade) cdSlot('skSpell', p.chargeCd, { blocked: rest, nomana: !rest && p.mana < s.chargeCost });
+  else cdSlot('skSpell', p.spellCd, { blocked: rest, nomana: !rest && p.mana < s.spellCost });
   // trap reminder (Chris 2026-12-21): the trap slot blinks while an elite or Uber Elite is awake nearby and the trap is ready
   setCls('skSpell', 'hint', hunter && trapHint(p));
-  cdSlot('skHeal', p.healCd, { nomana: p.mana < s.healCost });
-  cdSlot('skDodge', p.dodgeCd);
+  cdSlot('skHeal', p.healCd, { blocked: rest, nomana: !rest && p.mana < s.healCost });
+  cdSlot('skDodge', p.dodgeCd, { blocked: rest });
   cdSlot('skPortal', 0, { blocked: !G.channel && !!G.portalWhy, chan: G.channel ? G.channel.t / TOWN.portalChannel : -1 });
   $('skLock').classList.toggle('on', !!p.lock);
   // D-pad down = map (lit while open), D-pad up = quick upgrade (glows while an item upgrade waits; ADR 0064/0062)

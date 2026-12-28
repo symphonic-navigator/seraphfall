@@ -4,7 +4,7 @@
 import { gainSnapshot, popGains } from './gains.js';
 import { G } from './state.js';
 import { GEMS, PATHS, PLAYER, GEM_NUMERALS, GEM_TIERS, WEAPONS, isWeapon, canEquip, levelNeeded, gemPower, gemScore, gemEffect, gemSwapDelta, LEGENDARY, RUN, XP_TABLE, MAX_CHAR_LEVEL, slotOf, isPassive, isRanged, gemValue, gemUseful, gemParts, deadStat, gemStats, statShort, stackCount, takeOneGem, TOWN, refineCost, gearCount, gemKind, gemStackKey, canFuse, DIFFICULTIES, JEWEL, JEWEL_SLOTS, jewelSockKind } from './data.js';
-import { syncGemLocks, LEGENDARY_KINDS, kindColours, pouchRows, pouchTiers, stackAt, cellKeyOf, cellLocked, rowLocked, toggleCellLock, toggleRowLock, trashOn, cellTrashed, kindName, cellName, ghostGem, isLegendaryKind, POUCH_PAGES, pageOf, pageTopTier, cellUnavailable } from './pouch.js';
+import { syncGemLocks, LEGENDARY_KINDS, kindColours, pouchRows, pouchTiers, stackAt, cellKeyOf, cellLocked, rowLocked, toggleCellLock, toggleRowLock, trashOn, cellTrashed, socketsDone, allTrashSet, toggleAllTrash, kindName, cellName, ghostGem, isLegendaryKind, POUCH_PAGES, pageOf, pageTopTier, cellUnavailable } from './pouch.js';
 import { computeStats, spellDamage, weaponDamage, weaponSpeed, dropItem } from './entities.js';
 import { In } from './input.js';
 import { gemSvg } from './gemart.js';
@@ -409,6 +409,7 @@ const pageCount = (pg) => { const t = gemTotals(G.player.bag); return pg === 'le
 
 export function renderInventory() {
   const p = G.player, e = p.eq, s = p.stats;
+  syncGemLocks(); // a changed socket may end or resume "throw away all gems" (ADR 0150)
   if (inPouch()) { const fk = /^gem(?:row|pair)?:([^:]+)/.exec(S.focus)?.[1]; if (fk) S.page = pageOf(fk); }
   const nw = noteSeen();
   // filter tabs
@@ -459,7 +460,7 @@ export function renderInventory() {
     if (S.page === 'legendary') renderPyramid(ups); else renderPouch(ups);
   }
   let cells = '';
-  for (let i = 0; i < PLAYER.bagSize && !inPouch(); i++) {
+  for (let i = 0; i < Math.max(PLAYER.bagSize, gear.length) && !inPouch(); i++) { // more than the bag holds only after the Archon's relic (ADR 0150)
     const it = gear[i];
     if (!it) { cells += `<div class="cell empty" data-key="empty:${i}"></div>`; continue; }
     const up = ups.has(it);
@@ -542,6 +543,8 @@ function renderPouch(ups) {
       h += `<div class="cell pc ${up ? 'up' : ''} ${fuse ? 'fuse' : ''} ${st.locked ? 'locked' : ''} ${tr ? 'trash' : ''} ${S.fresh.has(`${gk}:${t}`) ? 'fresh' : ''}" data-key="gem:${gk}:${t}" title="${esc(st.name)}">${icon(st)}${n > 1 ? `<i class="cnt">×${n}</i>` : ''}${up ? '<i class="upb">▲</i>' : ''}${lk}</div>`;
     }
   }
+  const can = socketsDone(), set = allTrashSet();
+  h += `<div class="gall ${can ? '' : 'na'} ${set && can ? 'on' : ''}" data-key="gemall"><i>🗑</i><span>Throw away all gems</span>${set ? `<span>${can ? 'ON' : 'waiting'}</span>` : ''}</div>`;
   const el = $('gemGrid');
   el.classList.remove('legp');
   el.style.setProperty('--tiers', tiers.length);
@@ -600,6 +603,7 @@ function focusedThing() {
     const [, gk, t] = k.split(':'), item = stackAt(gk, +t);
     return item ? { kind: 'bag', item, cell: { gk, t: +t } } : { kind: 'gemcell', cell: { gk, t: +t } };
   }
+  if (k === 'gemall') return { kind: 'gemall' };
   if (k.startsWith('gemrow:')) return { kind: 'gemrow', gk: k.slice(7) };
   if (k.startsWith('gempair:')) return { kind: 'gemrow', gk: k.slice(8), pair: true };
   return { kind: 'empty' };
@@ -687,6 +691,14 @@ function renderDetail() {
     html = `<h4>${esc(isLegendaryKind(f.gk) ? `Legendary ${kindName(f.gk)}` : kindName(f.gk))} <small>${n} in the pouch</small></h4>` +
       tierTable(f.gk) +
       (rowLocked(f.gk) ? `<div class="lockline">🔒 The whole ${isLegendaryKind(f.gk) ? 'pair' : 'colour'} is locked: every tier, also gems you don't have yet.</div>` : `<div class="muted">Lock the whole ${isLegendaryKind(f.gk) ? 'pair' : 'colour'}: every tier, also gems you don't have yet, stays safe from sacrifice.</div>${pouchTiers('normal').some((t) => cellTrashed(f.gk, t)) ? TRASH_LINE : ''}`);
+  }
+  else if (f.kind === 'gemall') {
+    const can = socketsDone(), set = allTrashSet(), top = GEM_NUMERALS[GEM_NUMERALS.length - 1];
+    html = '<h4>Throw away all gems</h4>' + (set && can ? '<div class="trashline">🗑 On: the Altar of Sacrifice offers every normal gem, also the ones you find later.</div>'
+      : set ? `<div class="trashline">Waiting: a socket is empty or holds a gem below tier ${top}. It goes on by itself once that socket is done.</div>`
+      : can ? '<div>Switch this on and the Altar of Sacrifice offers every normal gem, also the ones you find later.</div>'
+      : `<div class="muted">Opens once every socket holds a gem of tier ${top} or a legendary.</div>`)
+      + '<div class="muted">Legendaries and locked gems always stay.</div>';
   }
   else if (f.kind === 'slot') html = f.item ? describe(f.item, true) : `<h4>${f.slot.startsWith('ring') ? 'Ring' : 'Amulet'} slot</h4><div class="muted">Empty — press the button below to see what fits.</div>`;
   else if (f.kind === 'sock') {
@@ -784,6 +796,7 @@ function renderHints() {
       if (f.pair) H.push(['confirm', pairTiers(f.gk).length === 1 ? 'Socket…' : 'Tiers']);
       H.push(['lockItem', rowLocked(f.gk) ? `Unlock ${what}` : `Lock ${what}`]);
     }
+    else if (f.kind === 'gemall') { if (socketsDone() || allTrashSet()) H.push(['confirm', allTrashSet() ? 'Switch off' : 'Switch on']); }
     else if (f.kind === 'slot') {
       H.push(['confirm', 'Show items for this slot']);
       if (f.item && (f.slot.startsWith('ring') || f.slot === 'amulet')) H.push(['discard', 'Take off']);
@@ -795,7 +808,7 @@ function renderHints() {
     const pe = petErrand();
     if (pe.ok) { const junk = errandItems(); if (junk.length) H.push(['givePet', `${pe.name}: sacrifice ${junk.length} for ✦ ${offeringValue(junk)}`]); }
     else if (pe.why) H.push(['note', pe.why]);
-    if (inPouch()) H.push(['pages', S.page === 'normal' ? 'Legendary' : 'Gems']);
+    if (inPouch() && f.kind !== 'gemall') H.push(['pages', S.page === 'normal' ? 'Legendary' : 'Gems']);
     if (inPouch() && S.page === 'normal' && trashOn()) H.push(['note', '🗑 Unlocked gems: throwaway']);
     H.push(['tabs', 'Filter'], ['back', 'Close']);
   }
@@ -805,7 +818,7 @@ function renderHints() {
 // ---------------------------------------------------------------- navigation
 function navigable() {
   if (S.mode === 'socket') return [...document.querySelectorAll('#inv [data-key^="sock:"]')];
-  return [...document.querySelectorAll('#inv [data-key^="slot:"], #inv [data-key^="bag:"], #inv [data-key^="empty:"], #inv [data-key^="gem:"], #inv [data-key^="gemrow:"], #inv [data-key^="gempair:"]')];
+  return [...document.querySelectorAll('#inv [data-key^="slot:"], #inv [data-key^="bag:"], #inv [data-key^="empty:"], #inv [data-key^="gem:"], #inv [data-key^="gemrow:"], #inv [data-key^="gempair:"], #inv [data-key="gemall"]')];
 }
 // Choosing a socket walks a fixed plan instead of the nearest-neighbour search below: the diamonds sit too close and
 // too crooked for it (it skipped sockets and didn't lead back). Rows: amulet / armor / off hand + weapon / rings.
@@ -838,6 +851,8 @@ const center = (el) => { const r = el.getBoundingClientRect(); return { x: r.lef
 function moveFocus(dx, dy) {
   if (S.mode === 'socket') { moveSocket(dx, dy); return; }
   const els = navigable();
+  // the field beside the colours (ADR 0150) is also below them, for a D-pad that flips the page left and right
+  if (dy > 0 && S.focus.split(':')[1] === pouchRows('normal').at(-1) && els.some((el) => el.dataset.key === 'gemall')) { S.focus = 'gemall'; sfx('menu'); renderInventory(); return; }
   const cur = els.find((el) => el.dataset.key === S.focus) || els[0];
   if (!cur) return;
   const c0 = center(cur);
@@ -883,6 +898,11 @@ function lockRow(gk) {
   const on = toggleRowLock(gk);
   toast(on ? `🔒 Every ${kindName(gk)} locked, whatever the tier` : `${kindName(gk)} unlocked`);
   sfx('menu');
+}
+function switchAllTrash() {
+  const on = toggleAllTrash();
+  if (on === null) { toast(`First every socket needs a gem of tier ${GEM_NUMERALS[GEM_NUMERALS.length - 1]} or a legendary`); sfx('nomana'); return; }
+  toast(on ? '🗑 All normal gems go with your next sacrifice' : 'Your gems stay with you'); sfx('menu'); renderInventory();
 }
 // the lock button on whatever has focus: a bag item, a pouch cell or a pouch row
 function lockFocused() {
@@ -971,6 +991,7 @@ function confirmAction() {
     else { S.focus = stripKey(f.gk); sfx('menu'); renderInventory(); }
   }
   else if (f.kind === 'gemrow') lockFocused();
+  else if (f.kind === 'gemall') switchAllTrash();
   else if (f.kind === 'slot') {
     if (inPouch()) S.filter = 0;
     // only an upgrade is worth jumping to: a press on the slot right after equipping must never land on the
@@ -991,6 +1012,17 @@ export function errandItems() {
   const ups = bagUpgrades();
   for (const { it } of planUpgrades().gear) ups.add(it);
   return G.player.bag.filter((it) => it.kind !== 'gem' && !it.locked && !ups.has(it) && !it.gems?.some(Boolean));
+}
+// Room for n more pieces of gear without asking (the Archon's spoils, ADR 0150): a bag too full sends the companion off with
+// exactly what the errand button would send. Returns whether there is room now.
+export function makeRoom(n = 1) {
+  const p = G.player, room = () => gearCount(p.bag) + n <= PLAYER.bagSize;
+  if (room()) return true;
+  const items = errandItems();
+  if (!items.length || giveToPet(items, true) === false) return false;
+  for (const it of items) p.bag.splice(p.bag.indexOf(it), 1);
+  onInventoryChanged();
+  return room();
 }
 // can the companion take something to town right now?
 // is there still junk in the bag (gear that is no upgrade, not locked)? Then the inventory stays open after LT,
@@ -1141,7 +1173,7 @@ export function handleInventoryInput() {
   if (In.nav.up && (!In.navPadUp || S.mode === 'socket')) moveFocus(0, -1);
   if (In.nav.down) moveFocus(0, 1);
   // in the gem pouch, the D-pad / arrow keys left-right flip the page instead; the stick and A/D still move
-  const flips = inPouch() && S.mode === 'browse' && S.focus.startsWith('gem');
+  const flips = inPouch() && S.mode === 'browse' && S.focus.startsWith('gem') && S.focus !== 'gemall';
   if (flips && (In.pressed.pageL || In.pressed.pageR)) flipPage(In.pressed.pageR ? 1 : -1);
   else if (!(flips && In.navHard)) {
     if (In.nav.left) moveFocus(-1, 0);
@@ -1169,7 +1201,8 @@ addEventListener('click', (ev) => {
   if (G.mode !== 'inv') return;
   const hint = ev.target.closest('#invHints span');
   if (hint && /Lock|Unlock/.test(hint.textContent)) { lockFocused(); return; }
-  if (hint && / to town/.test(hint.textContent)) { givePetAction(); return; }
+  if (hint && /Switch (on|off)/.test(hint.textContent)) { switchAllTrash(); return; }
+  if (hint && /sacrifice \d+ for/.test(hint.textContent)) { givePetAction(); return; }
   if (hint && /Upgrade all/.test(hint.textContent)) { upgradeAllAction(); return; }
   if (hint && /Drop on floor|Take off/.test(hint.textContent)) { discardAction(); return; }
   const pg = ev.target.closest('.ppage');
