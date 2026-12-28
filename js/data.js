@@ -1,7 +1,7 @@
 // Seraphfall — static game data, loot generation and tuning constants.
 // Everything balance-related lives here so it can be tweaked in one place.
 
-// What the title screen says about this build (ADR 0147). Raise version and date with every public build. `feedback` is
+// What the title screen says about this build (ADR 0148). Raise version and date with every public build. `feedback` is
 // the address of our itch.io page: as soon as it is set, the title menu offers "Feedback".
 export const PREVIEW = { version: '0.9.0', date: '2026-12-28', feedback: '' };
 

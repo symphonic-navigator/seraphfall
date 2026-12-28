@@ -17,7 +17,7 @@ python3 -m http.server 8000
 # open http://localhost:8000
 ```
 
-Any static file server works. three.js 0.160 lies in `js/vendor/three/` (from npm, MIT licence beside it) and the fonts in `js/fonts.js` (packed from `tools/fonts/` by `node tools/fonts/pack.mjs`, SIL Open Font License), so the game asks no other server for anything (`docs/adr/0147`). When a start fails (no WebGL, a file that did not arrive), the loading screen says why and offers another try (`docs/adr/0142`).
+Any static file server works. three.js 0.160 lies in `js/vendor/three/` (from npm, MIT licence beside it) and the fonts in `js/fonts.js` (packed from `tools/fonts/` by `node tools/fonts/pack.mjs`, SIL Open Font License), so the game asks no other server for anything (`docs/adr/0148`). When a start fails (no WebGL, a file that did not arrive), the loading screen says why and offers another try (`docs/adr/0142`).
 
 While it loads, a 20-second **intro** plays: *Tidesson Communications presents* in searchlights, then SERAPHFALL letter by letter on the drums, then the title screen behind the last burst. It waits for one key, click or tap, because browsers allow no sound before that; any key, click or button skips it, and if the game is still loading then, the loading bar shows. Reloads in the middle of a run skip it, and so does `?intro=off` (`js/intro.js`, `docs/adr/0145`).
 
@@ -146,7 +146,7 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 
 **Loading:** the game fetches only what the next step needs (about 27 MB before the title) and the rest behind it while you play; when you are faster than your connection, a bar shows how far it is. `?load=all` fetches everything first (`js/packs.js`, `docs/adr/0146`, test `tools/regress/loading.mjs`).
 
-**Settings before the first run:** *Settings* on the title screen opens the pause menu's rows (sound, controls, frame rate, interface size, the Compendium) without a run. *Hero's voice* switches the heroes' spoken lines off, for players who don't want the swearing. The line at the bottom of the title names version and date (`PREVIEW` in `js/data.js`: raise both with every public build; its `feedback` address, our itch.io page, adds a *Feedback* entry to the menu). See `docs/adr/0147`; `node tools/regress/preview.mjs` checks it.
+**Settings before the first run:** *Settings* on the title screen opens the pause menu's rows (sound, controls, frame rate, interface size, the Compendium) without a run. *Hero's voice* switches the heroes' spoken lines off, for players who don't want the swearing. The line at the bottom of the title names version and date (`PREVIEW` in `js/data.js`: raise both with every public build; its `feedback` address, our itch.io page, adds a *Feedback* entry to the menu). See `docs/adr/0148`; `node tools/regress/preview.mjs` checks it.
 
 **Frame rate limit:** *Pause → Frame rate limit* holds the game at 30 or 60 frames per second or lets it run as fast as the screen refreshes. Phones and tablets start at 60 (less heat, longer battery), computers at *Unlimited*; the choice is remembered in this browser (`js/resscale.js`, `docs/adr/0137`).
 
@@ -194,7 +194,7 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `js/pouch.js` | Gem pouch: the fixed gem grid (kind × tier I–VI) on a Gems and a Legendary page, cell and colour locks that also cover gems not owned yet (ADR 0031, 0048) |
 | `js/data.js` | All tuning (difficulty tiers in `DIFFICULTIES`): biomes, enemies, XP and level-up choices, weapons, items, gems, paths |
 | `js/upgrades.js` | Upgrade signals: hopping upgrade arrow and sound, ground labels with gear deltas, pickup toasts, bad-luck protection (`rollDrop`) |
-| `js/kbintro.js` | First steps for keyboard, mouse and gamepad on a new hero's first depth: names the keys, ticks them off, switches the preset (ADR 0109); the hint for the first gem (ADR 0147) |
+| `js/kbintro.js` | First steps for keyboard, mouse and gamepad on a new hero's first depth: names the keys, ticks them off, switches the preset (ADR 0109); the hint for the first gem (ADR 0148) |
 | `js/lock.js` | Target lock for gamepad kiting: picks the last-hit enemy, keeps the hero facing it, target switching, the lock marker |
 | `js/glide.js` | Ghost glide: the flicker tell, the translucent dash and its afterimage veil (wraiths, Blinking elites) |
 | `js/juice.js` | Game feel: hit-stop, screen shake and camera kicks, enemy squash, kill bursts and floor splats, drop grades and their beams |

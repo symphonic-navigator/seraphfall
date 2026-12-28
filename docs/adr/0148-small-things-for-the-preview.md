@@ -1,4 +1,4 @@
-# 0147: Small things for the public preview
+# 0148: Small things for the public preview
 
 Date: 2026-12-28. Status: accepted.
 

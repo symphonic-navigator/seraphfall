@@ -1068,7 +1068,7 @@ function renderVolumes() {
 function stepMapOpacity(d) { setMapOpacity(MAP_PREFS.opacity + d * BIGMAP.opacity.step); }
 // row 11 (debug menu) exists only in dev mode (dev.js, ADR 0041); the cursor steps over it otherwise
 // rows: 0 Resume, 1 Music, 2 Effects, 3 Screen shake, 4 Map opacity, 5 Interface size (ADR 0080), 6 Controls (ADR 0072),
-// 7 Frame rate limit (ADR 0137), 8 Joystick size (phones and tablets only, ADR 0144), 9 Hero's voice (ADR 0147), 10 Compendium, 11 Debug,
+// 7 Frame rate limit (ADR 0137), 8 Joystick size (phones and tablets only, ADR 0144), 9 Hero's voice (ADR 0148), 10 Compendium, 11 Debug,
 // 12 Playtest tools (dev mode too, ADR 0087), 13 Save and quit, 14 Abandon. The title's Settings are the same menu without
 // the rows that need a run.
 const PAUSE_ROWS = 15, ROW_SHAKE = 3, ROW_STICK = 8, ROW_VOICE = 9, ROW_CODEX = 10, ROW_DEBUG = 11, ROW_TOOLS = 12, ROW_SAVE = 13, ROW_ABANDON = 14;
@@ -1117,7 +1117,7 @@ function pauseConfirm() {
 }
 
 function openPause() { pauseMenu('pause'); sfx('menu'); }
-// the settings before a run: the pause menu, opened from the title (ADR 0147)
+// the settings before a run: the pause menu, opened from the title (ADR 0148)
 function openSettings() { show('title', false); pauseMenu('settings'); }
 function pauseMenu(mode) {
   const title = mode === 'settings', el = $('pause');
@@ -1136,7 +1136,7 @@ function updatePlay(dt) {
   if (In.pressed.quickUpgrade && !p.dead) quickUpgrade(); // D-pad up / U (inventory.js, ADR 0062)
   if (In.pressed.map) { toggleBigmap(); sfx('menu'); }
   updateMouse(dt); // cursor aim, hover target, click-to-move (mouse.js, ADR 0072)
-  updateKbIntro(dt); // first steps and the first gem (kbintro.js, ADR 0109, 0147)
+  updateKbIntro(dt); // first steps and the first gem (kbintro.js, ADR 0109, 0148)
   let gdt = dt;
   if (G.hitstop > 0) { G.hitstop -= dt; gdt = dt * 0.15; }
   G.time += gdt;

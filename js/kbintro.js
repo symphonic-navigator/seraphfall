@@ -1,4 +1,4 @@
-// First steps (ADR 0109, on the gamepad too since ADR 0147): a small list under the life bars on a new hero's first depth that names
+// First steps (ADR 0109, on the gamepad too since ADR 0148): a small list under the life bars on a new hero's first depth that names
 // the keys and ticks each one off once it was used. It follows the control preset, switches it with a click and never
 // shows on touch, where the buttons carry their signs. Gone for good once every step is done, it was closed or the first depth is left.
 import { G } from './state.js';
@@ -50,7 +50,7 @@ function panel() {
   return el;
 }
 
-// The first gem that would make the hero stronger (ADR 0147): gems are socketed by hand, and nothing else says so. The panel
+// The first gem that would make the hero stronger (ADR 0148): gems are socketed by hand, and nothing else says so. The panel
 // stays until the bag is opened, or for GEM_HINT.maxT seconds of play, once per browser.
 export const GEM_HINT = { every: 1, maxT: 45 };
 const GEM_KEY = 'seraphfall.gemHint';

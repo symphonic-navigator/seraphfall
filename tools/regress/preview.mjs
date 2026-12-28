@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The small things of the public preview (ADR 0147): settings on the title, the version line, the hero's voice switch, first
+// The small things of the public preview (ADR 0148): settings on the title, the version line, the hero's voice switch, first
 // steps on the gamepad, the first gem's hint, the elite counter, the help for the path in play, our own fonts.
 //   node tools/regress/preview.mjs [root] [shot dir]
 import { createServer } from 'node:http';

@@ -1,4 +1,4 @@
-// Written by tools/fonts/pack.mjs (ADR 0147), don't edit. A plain script in the head: the fonts are there before the first text.
+// Written by tools/fonts/pack.mjs (ADR 0148), don't edit. A plain script in the head: the fonts are there before the first text.
 // Cinzel: Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel).
 // Alegreya Sans: Copyright 2013 The Alegreya Sans Project Authors (https://github.com/huertatipografica/Alegreya-Sans).
 // IM Fell English: Copyright 2007 Igino Marini (www.iginomarini.com), Reserved Font Name IM FELL English Roman.
