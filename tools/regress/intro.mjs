@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The loading intro (ADR 0145): it waits for the press that sound needs, plays to the title, can be skipped by key and
 // controller without the press reaching the title menu, stays away from reloads in a run, and no missing file stops the start.
-//   node tools/regress/intro.mjs   (serves the repo itself; needs playwright; about a minute and a half)
+//   node tools/regress/intro.mjs [film skip pad early muted missing reload]   (serves the repo itself; needs playwright; about a minute and a half)
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -30,8 +30,12 @@ const phase = (p, want, ms = 40000) => p.waitForFunction((w) => window.__intro?.
 const title = (p, ms = 60000) => p.waitForFunction(() => document.getElementById('title').classList.contains('show') && !document.getElementById('loading'), null, { timeout: ms }).then(() => true, () => false);
 const mode = (p) => p.evaluate(() => window.__G.mode);
 
+const only = process.argv.slice(2), part = (name, fn) => (!only.length || only.includes(name) ? queue(fn) : null);
+// three browsers at a time: more, and the software renderer is too slow for the times checked here
+let busy = 0; const line = [];
+const queue = async (fn) => { if (busy >= 3) await new Promise((r) => line.push(r)); busy++; try { await fn(); } finally { busy--; line.shift()?.(); } };
 await Promise.all([
-  (async () => { // the whole film
+  part('film', async () => { // the whole film
     const p = await open('&intro=on');
     ok(await phase(p, 'gate'), 'waits for a press before the sound'); ok(/Press any key/.test(await p.textContent('#intro p')), 'says so');
     await p.keyboard.press('Enter'); ok(await phase(p, 'film', 20000), 'a key starts it'); ok(await p.evaluate(() => window.__intro.sound), 'with sound');
@@ -41,13 +45,13 @@ await Promise.all([
     ok(await p.waitForFunction(() => window.__dbg.songAt('title') > 0.2, null, { timeout: 15000 }).then(() => true, () => false), 'then it plays from the top', await p.evaluate(() => window.__dbg.songAt('title')));
     ok(await p.waitForFunction(() => !document.getElementById('intro'), null, { timeout: 15000 }).then(() => true, () => false), 'the film is gone from the page');
     ok(!p.errs.length, 'no errors', p.errs.join('; '));
-  })(),
-  (async () => { // skipped by key
+  }),
+  part('skip', async () => { // skipped by key
     const p = await open('&intro=on'); await phase(p, 'gate'); await p.keyboard.press('Enter'); await phase(p, 'film', 20000); await p.waitForTimeout(700);
     await p.keyboard.press('Enter'); ok(await phase(p, 'over', 20000), 'a key skips it'); ok(await title(p), 'the title comes'); await p.waitForTimeout(400);
     ok((await mode(p)) === 'title', 'the key that skipped chooses nothing', await mode(p));
-  })(),
-  (async () => { // a controller. The page plays the hand itself: every call from here counts as a click and would free the sound
+  }),
+  part('pad', async () => { // a controller. The page plays the hand itself: every call from here counts as a click and would free the sound
     const p = await open('&intro=on', (pg) => pg.addInitScript(() => {
       const b = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })), log = window.__log = []; let step = 0, up = 0;
       navigator.getGamepads = () => [{ connected: true, index: 0, id: 'test pad', mapping: 'standard', axes: [0, 0, 0, 0], buttons: b }];
@@ -62,27 +66,28 @@ await Promise.all([
     const log = (await p.evaluate(() => window.__log)).join(' ');
     ok(log === 'gate told film over', 'a controller is told about the sound, goes on without, and skips', log); ok(await title(p), 'the title comes'); await p.waitForTimeout(500);
     ok((await mode(p)) === 'title', 'the button that skipped chooses nothing', await mode(p));
-  })(),
-  (async () => { // skipped while the game still loads
+  }),
+  part('early', async () => { // skipped while the game still loads
     let go; const gate = new Promise((r) => { go = r; });
     const p = await open('&intro=on&load=need', (pg) => pg.route('**/assets/models/**', async (r) => { await gate; await r.continue().catch(() => {}); }));
     await phase(p, 'gate'); await p.keyboard.press('Enter'); await phase(p, 'film', 20000); await p.waitForTimeout(700); await p.keyboard.press('Enter'); await phase(p, 'over', 20000); await p.waitForTimeout(600);
-    ok(await p.evaluate(() => !document.getElementById('intro') && /Now Loading/.test(document.getElementById('loading')?.textContent) && !window.__load.ready), 'skipped too early: the loading bar stands there');
+    const st = await p.evaluate(() => [!!document.getElementById('intro'), document.getElementById('loading')?.textContent, window.__load.ready, window.__intro.phase()].join('/'));
+    ok(/^false\/Now Loading.*\/false\/over$/.test(st), 'skipped too early: the loading bar stands there', st);
     if (process.env.SHOTS) await p.screenshot({ path: process.env.SHOTS + '/bar.png' });
     go(); ok(await title(p), 'and then the title');
-  })(),
-  (async () => { // sound switched off: nothing to wait for
+  }),
+  part('muted', async () => { // sound switched off: nothing to wait for
     const p = await open('&intro=on', (pg) => pg.addInitScript(() => localStorage.setItem('seraphfall.muted', '1')));
     ok(await phase(p, 'film'), 'muted: it starts by itself');
-  })(),
-  (async () => { // its files are missing
+  }),
+  part('missing', async () => { // its files are missing
     const p = await open('&intro=on', (pg) => pg.route('**/intro.webp', (r) => r.abort()));
     ok(await title(p), 'without its picture the title comes all the same'); ok(!p.errs.length, 'no errors', p.errs.join('; '));
-  })(),
-  (async () => { // a reload in a run
+  }),
+  part('reload', async () => { // a reload in a run
     const p = await open('', (pg) => pg.addInitScript(() => { Object.defineProperty(navigator, 'webdriver', { get: () => false }); sessionStorage.setItem('seraphfall.live', '1'); }));
     ok(!(await p.evaluate(() => window.__intro)), 'a reload in a run has no intro');
-  })(),
+  }),
 ]);
 await browser.close(); server.close();
 console.log(bad ? `${bad} failed` : 'all passed'); process.exit(bad ? 1 : 0);

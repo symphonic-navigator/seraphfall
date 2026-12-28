@@ -8,7 +8,7 @@ The game opened on a line of text and a bar. Chris wanted a staged start like in
 
 ## Decision
 
-- **`js/intro.js` stands alone.** It imports nothing and runs before `main.js`, over `#loading`. The two meet in `window.__intro` (`finished`, `songAt`, `rise`, `sound`, `end()`): `main.js` waits for `finished` before it opens the title. The loader and its bar (ADR 0143) know nothing of the film: when it goes, they are what is left.
+- **`js/intro.js` stands alone.** It imports nothing and runs before `main.js`, over `#loading`. The two meet in `window.__intro` (`finished`, `songAt`, `rise`, `sound`, `end()`): `main.js` waits for `finished` before it opens the title. The loader and its bar (ADR 0146) know nothing of the film: when it goes, they are what is left.
 - **The music is the clock.** `draw(t)` is a pure function of the time in the song, without state between frames. Loading may drop frames, but the letters still land on the drums, and a test can draw any moment.
 - **It lets go at the last burst, not at its end.** `finished` resolves there, the canvas turns transparent, and the title stands behind the flash while the splinters still fly. The title song waits until the last blow has rung out (`songAfter` in `js/audio.js`).
 - **One press first.** Browsers allow no sound before a key, click or tap, so the film waits on "Press any key". Where sound is already allowed, or switched off in the game, it starts by itself. A controller button does not count for the browser: the first one is answered with a line that says so, the second starts the film silently.
