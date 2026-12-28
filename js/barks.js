@@ -75,7 +75,7 @@ export const BARKS = {
   },
 };
 
-// Settings → Hero's voice (ADR 0147): the heroes swear, so a player may switch the lines off. Kept in this browser.
+// Settings → Hero's voice (ADR 0148): the heroes swear, so a player may switch the lines off. Kept in this browser.
 export const VOICE_PREFS = { on: true };
 try { VOICE_PREFS.on = localStorage.getItem('seraphfall.heroVoice') !== '0'; } catch { /* storage unavailable */ }
 export function setHeroVoice(on) {

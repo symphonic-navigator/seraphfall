@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Packs the game's fonts into js/fonts.js (ADR 0147): one plain script that hands them to the page as bytes, so no page of
+// Packs the game's fonts into js/fonts.js (ADR 0148): one plain script that hands them to the page as bytes, so no page of
 // ours asks another server for them, and the published game needs one file instead of five (its host allows 512).
 //   node tools/fonts/pack.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -14,7 +14,7 @@ const FONTS = [ // family, weights, file
   ['IM Fell English', '400', 'im-fell-english.woff2'],
 ];
 const rows = FONTS.map(([n, w, f]) => `  [${JSON.stringify(n)}, ${JSON.stringify(w)}, '${readFileSync(here(f)).toString('base64')}'],`);
-writeFileSync(here('../../js/fonts.js'), `// Written by tools/fonts/pack.mjs (ADR 0147), don't edit. A plain script in the head: the fonts are there before the first text.
+writeFileSync(here('../../js/fonts.js'), `// Written by tools/fonts/pack.mjs (ADR 0148), don't edit. A plain script in the head: the fonts are there before the first text.
 // Cinzel: Copyright 2020 The Cinzel Project Authors (https://github.com/NDISCOVER/Cinzel).
 // Alegreya Sans: Copyright 2013 The Alegreya Sans Project Authors (https://github.com/huertatipografica/Alegreya-Sans).
 // IM Fell English: Copyright 2007 Igino Marini (www.iginomarini.com), Reserved Font Name IM FELL English Roman.

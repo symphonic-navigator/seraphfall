@@ -303,7 +303,7 @@ export function updateHud() {
     $('pathBadge').textContent = `${heroName(p)} · Lv ${p.lvl}`;
   }
   $('xpFill').style.width = `${(xpProgress() * 100).toFixed(1)}%`;
-  // this depth's count and the run's (Chris, 2026-12-20; both named, ADR 0147): named elites at generation (levelSig)
+  // this depth's count and the run's (Chris, 2026-12-20; both named, ADR 0148): named elites at generation (levelSig)
   // minus those still alive; Uber Elites stay out (they must fall anyway). Hidden in town and where no level signature exists.
   const es = G.run?.elites || 0, et = G.run?.eliteTotal || 0;
   const dt = !G.map?.isTown ? (G.levelSig?.named ?? 0) : 0;
