@@ -1,7 +1,7 @@
-# ADR 0141: The Unique bosses on Judgement
+# ADR 0143: The Unique bosses on Judgement
 
 - Status: first values, live since 2026-12-28 (Vienna); waiting for Chris' play test
-- Continues ADR 0088, 0138 and 0140
+- Continues ADR 0088, 0138 and 0140 (was numbered 0141, a number that ADR "Judgement looks and sounds like one" also had)
 
 ## Context
 
@@ -45,3 +45,5 @@ Average bot, 12 fights each with the planned hero, seconds and hardest blow in s
 - Compare columns, not seconds: Chris took about twice as long as the bot on Nightmare depth 2.
 - Of the Nightmare bosses only those of depth 2 are approved in the boss test. If depths 4 to 8 change there, Judgement follows.
 - Reproduce: `node tools/curve/uniques.mjs --tier 2 --gear planned`.
+- Every boss can be fought on Judgement: in the boss test, in a trial of depth 2, 4, 6 or 8, and in a normal run.
+  Test: `node tools/regress/judgement-bosses.mjs`.
