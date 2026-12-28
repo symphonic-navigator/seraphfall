@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { GEO, part, toonC, basicC, toon } from './gfx.js';
 import { parseGlb } from './assets.js';
+import { modelBytes, dropBytes } from './modelfile.js';
 import { hasRig, makeRiggedModel, play, RIGS } from './rigged.js';
 
 const SKIN = 0x8f8a86, ROBE = 0xe6dfd0, ICHOR = 0x5a0c14, PORCELAIN = 0xf4f0e8;
@@ -221,18 +222,19 @@ export function mendArchon(m) {
 
 // ---------------------------------------------------------------- the rigged model
 const parts = new Map(); // 'wings' | 'mask' -> gltf scene
-// Wings and mask (tools/models/archon_parts.py), base64 GLBs like every model. Fire and forget: the boss
-// is eight depths away, and without them the primitive Archon stands in.
-export function loadArchonParts(base = 'assets/models/') {
-  const loader = new GLTFLoader();
-  return Promise.all(['wings', 'mask'].map((n) => fetch(`${base}archon_${n}.json`)
-    .then((r) => r.json())
-    .then((j) => parseGlb(loader, Uint8Array.from(atob(j.data), (c) => c.charCodeAt(0)).buffer))
+// Wings and mask (tools/models/archon_parts.py), GLBs like every model, loaded with depth 8 (packs.js); without them the
+// primitive Archon stands in.
+const pending = new Map();
+export function loadArchonPart(n, base = 'assets/models/') { // 'wings' | 'mask'
+  const file = `archon_${n}`;
+  if (!pending.has(n)) pending.set(n, modelBytes(file, base)
+    .then((bin) => parseGlb(new GLTFLoader(), bin))
     .then((gl) => {
       gl.scene.traverse((o) => { if (o.isMesh) { o.material = toon(0xffffff, { map: o.material.map || null }); o.castShadow = true; } });
-      parts.set(n, gl.scene);
+      parts.set(n, gl.scene); dropBytes(file);
     })
-    .catch((e) => console.warn(`archon ${n} not loaded:`, e))));
+    .catch((e) => { pending.delete(n); console.warn(`archon ${n} not loaded:`, e); }));
+  return pending.get(n);
 }
 
 // rig metres (Blender: -Y front, Z up) -> model space of the instance (three: +Z front, Y up), times k

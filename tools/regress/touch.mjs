@@ -64,6 +64,17 @@ try {
   await page.locator('#invHints > span', { hasText: 'Lock pair' }).tap();
   check(await until(() => /Unlock pair/.test(document.getElementById('invHints').textContent)), 'hint lines are buttons');
   await page.locator('#tBack').tap(); check(await inMode('play'), 'the round button closes');
+  // the size of the walking stick (ADR 0144): four steps, drawn at once, the thumb travels further, and it is remembered
+  await page.locator('#skPause').tap(); await inMode('pause'); await page.waitForTimeout(400);
+  const ring = () => G(() => parseFloat(getComputedStyle(document.getElementById('tStick'), '::before').width) / window.__touch().k);
+  const row = page.locator('#optStick'), r0 = await ring(), seen = [await row.textContent()];
+  for (let i = 0; i < 3; i++) { const b = await row.boundingBox(); await page.touchscreen.tap(b.x + b.width * 0.8, b.y + b.height / 2); await page.waitForTimeout(150); seen.push(await row.textContent()); }
+  check(/Normal/.test(seen[0]) && /20 %/.test(seen[1]) && /35 %/.test(seen[2]) && /50 %/.test(seen[3]), `joystick row: ${seen.join(' | ')}`);
+  check(Math.abs(r0 - 108) < 1 && Math.abs(await ring() - 162) < 1 && await page.locator('#tStick').evaluate((e) => getComputedStyle(e.parentNode).display === 'block'), 'the stick is drawn half as big again, beside the menu');
+  await shot('stick'); await page.locator('#tBack').tap(); await inMode('play');
+  await touch('touchStart', [[120, 280, 1]]); await touch('touchMove', [[150, 280, 1]]); const half = (await dbg()).move.x; await touch('touchEnd', []);
+  check(half > 0.3 && half < 0.45, `and the thumb travels further (30 px: ${half.toFixed(2)}, was 0.71)`);
+  check(await G(() => localStorage.getItem('seraphfall.stick')) === '1.5', 'the size is remembered');
   // turning
   await page.setViewportSize({ width: 390, height: 844 });
   check(await inMode('pause') && await page.locator('#turn').isVisible(), 'upright: the game pauses and asks to turn the phone');

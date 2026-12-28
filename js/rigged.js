@@ -10,6 +10,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { toon } from './gfx.js';
 import { parseGlb } from './assets.js';
+import { modelBytes, dropBytes } from './modelfile.js';
 import { lodReady, lodIndex, addShadowLod } from './lod.js';
 import { retire } from './gpufree.js';
 
@@ -144,16 +145,13 @@ function prep(name, gltf) {
   templates.set(name, t);
 }
 
-// `which` picks the rigs to load (the game waits only for the cellar's, the rest stream in behind).
-export function loadRigs(base = 'assets/models/', which = () => true) {
-  return Promise.all(Object.keys(RIGS).filter((n) => !RIGS[n].lazy && which(n)).map((n) => loadRig(n, base)));
-}
+// One rig, fetched once. packs.js knows which depth needs which.
 const loading = new Map();
 export function loadRig(n, base = 'assets/models/') {
   if (!loading.has(n)) {
-    loading.set(n, fetch(`${base}${n}.json`).then((r) => r.json())
-      .then((j) => parseGlb(new GLTFLoader(), Uint8Array.from(atob(j.data), (c) => c.charCodeAt(0)).buffer, true))
-      .then((g) => lodReady.then(() => prep(n, g)))
+    loading.set(n, modelBytes(n, base)
+      .then((bin) => parseGlb(new GLTFLoader(), bin))
+      .then((g) => lodReady.then(() => { prep(n, g); dropBytes(n); }))
       .catch((e) => { loading.delete(n); console.warn(`rig ${n} not loaded:`, e); }));
   }
   return loading.get(n);
