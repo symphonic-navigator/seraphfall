@@ -75,6 +75,14 @@ export const BARKS = {
   },
 };
 
+// Settings → Hero's voice (ADR 0147): the heroes swear, so a player may switch the lines off. Kept in this browser.
+export const VOICE_PREFS = { on: true };
+try { VOICE_PREFS.on = localStorage.getItem('seraphfall.heroVoice') !== '0'; } catch { /* storage unavailable */ }
+export function setHeroVoice(on) {
+  VOICE_PREFS.on = !!on;
+  try { localStorage.setItem('seraphfall.heroVoice', on ? '1' : '0'); } catch { /* storage unavailable */ }
+}
+
 let pending = null;      // the one line about to be spoken: { moment, run, wait, patience, once, spoken }
 let run = null, prevHp = null, bigT = -1e9, lastEnd = -1e9; // live values, not saved
 // what the hero remembers. t counts seconds of play; manaT and lifeT are moments on that clock
@@ -83,7 +91,7 @@ function memory() {
   m.t ||= 0; m.said ||= {}; m.heard ||= [];
   return m;
 }
-const voiceOf = () => LINES[G.player?.hero];
+const voiceOf = () => (VOICE_PREFS.on ? LINES[G.player?.hero] : undefined);
 const quiet = () => !G.run || G.lab || G.trial || !G.player; // the Lab and Depth Trials stay exactly comparable
 
 function queue(moment, delay, opts = {}) {

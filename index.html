@@ -5,9 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Seraphfall</title>
 <meta name="claude:search" content="Seraphfall is a real-time isometric action roguelike played in the browser with a gamepad, keyboard and mouse, or touch on a phone. You descend eight procedurally generated dungeon depths, from stone cellars through hell into a corrupted heaven, fighting with sword, bow and mythic magic, socketing gems and finally facing a winged boss. Bright cartoon low-poly 3D look, similar to Zelda-style dungeon crawlers and Diablo.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Alegreya+Sans:wght@400;700;800&display=swap" rel="stylesheet">
+<script src="js/fonts.js"></script>
 <style>
 :root{color-scheme:dark;--gold:#f2c048;--gold2:#ffe9a8;--ink:#f6efe0;--panel:rgba(16,14,30,.88);--line:rgba(242,192,72,.45);--hp:#ff3a4a;--mp:#3a8cff}
 *{box-sizing:border-box;min-width:0}
@@ -102,13 +100,15 @@ html.touch #intro{left:calc(50cqw - var(--ww)/2);top:calc(50cqh - var(--wh)/2);w
   <h1>Seraphfall</h1>
   <p class="sub">Descend eight depths — from a moonless wood and the roots beneath it, through forgotten cellars and the burning deep, into a heaven that hell has corrupted. Cleanse it. Face the Fallen Archon.</p>
   <div id="titleMenu" class="titleMenu"></div>
-  <div class="credits">A Tidesson Communications prototype · Music generated with ElevenLabs · Gamepad, keyboard and mouse, touch</div>
+  <div class="credits"><span id="version">Preview</span> · A Tidesson Communications game · Strong language and blood · Music generated with ElevenLabs · Gamepad, keyboard and mouse, touch</div>
 </div>
 
 <style>
 .titleMenu{display:flex;flex-direction:column;gap:6px;width:min(420px,90cqw)}
 .titleMenu .opt{font-size:22px;color:var(--gold);background:#000000a0}.titleMenu .opt.sel{background:#1a1008d9}
 .titleMenu .opt small,.sslot small{display:block;font-family:inherit;font-weight:400;font-size:14px;opacity:.8;margin-top:2px}
+/* a small window or a phone: the whole menu below the logo, the second lines beside the names */
+@container (max-height:760px){.titleMenu{gap:4px;width:min(520px,90cqw)}.titleMenu .opt{padding:5px 10px;font-size:19px}.titleMenu .opt small{display:inline;margin:0 0 0 10px;font-size:13px}.titleMenu .opt .glyph{min-width:24px;height:24px}}
 #slots{background:linear-gradient(180deg,#120c24ee,#1a0a12ee)}
 /* achievements (ADR 0066) */
 #ach{background:linear-gradient(180deg,#120c24f4,#1a0a12f4)}
@@ -197,7 +197,7 @@ html.touch #intro{left:calc(50cqw - var(--ww)/2);top:calc(50cqh - var(--wh)/2);w
 
 <div id="classSel" class="screen">
   <h2>Choose your hero</h2>
-  <div class="hint">Rings and amulets of your path count toward Resonance — wear three to unlock its power.</div>
+  <div class="hint">The Archer and the Ranger fight with the same skills. Take the one you want to hear swearing.</div>
   <div id="diffSel"></div>
   <div id="hcSel"></div>
   <div class="clsrow">
@@ -321,7 +321,7 @@ body.bigmap-open #wayp{bottom:142px}
 #bossBar.unbound #bossFill{background:linear-gradient(90deg,#14000a,#8a0018,#ff2a3a)}
 #diffBadge{font-family:Cinzel,serif;font-weight:800;font-size:12px;padding:3px 9px;border-radius:20px;border:1px solid currentColor;text-shadow:0 1px 2px #000;display:none}
 #diffBadge.show{display:inline-block}
-#eliteCount{font-family:Cinzel,serif;font-weight:800;font-size:12px;color:#d8a0ff;text-shadow:0 1px 2px #000;white-space:nowrap}
+html.touch .runTot{display:none}#eliteCount{font-family:Cinzel,serif;font-weight:800;font-size:12px;color:#d8a0ff;text-shadow:0 1px 2px #000;white-space:nowrap}
 #eliteCount.all{color:var(--gold2)}
 #xpBar.held #xpFill{background:linear-gradient(90deg,#8a6aff,#d8a0ff)}
 #diffSel{margin:-8px 0 22px;font-family:Cinzel,serif;font-size:20px;display:none;cursor:pointer;user-select:none}
@@ -387,7 +387,6 @@ body.hurt::after{content:'';position:fixed;inset:0;pointer-events:none;z-index:8
 @keyframes banner{0%{opacity:0;transform:scale(1.1)}12%{opacity:1;transform:scale(1)}75%{opacity:1}100%{opacity:0}}
 /* the Archon's opening (opening.js, ADR 0120): the HUD steps back, the dark, the quotation, the light. The words only change
    their opacity and the light runs over them as a background, so no letter is turned or scaled (fd leak, ADR 0119) */
-@font-face{font-family:'IM Fell English';src:url(assets/fonts/im-fell-english.woff2) format('woff2');font-display:block}
 /* what the court of Judgement reads out (judgement.js) */
 #verdict{position:fixed;left:0;right:0;top:19%;z-index:12;pointer-events:none;text-align:center;opacity:0;transition:opacity 1.2s;font-family:Cinzel,serif;zoom:var(--ui,1)}
 #verdict.show{opacity:1}
@@ -791,6 +790,9 @@ body[data-controls=wasd] .ctlNotMouse,body[data-controls=click] .ctlNotMouse{dis
 #pause .menu{width:min(1040px,100%);max-height:calc(100cqh - 48px);overflow-y:auto;display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:0 30px;align-items:start}
 #pause .menu>*{grid-column:1}#pause .menu>.controls{grid-column:2;grid-row:1/span 30;margin-top:4px}
 @media(max-width:820px){html:not(.touch) #pause .menu{grid-template-columns:minmax(0,1fr)}html:not(.touch) #pause .menu>.controls{grid-column:1;grid-row:auto}}
+#pause.fromTitle{background:linear-gradient(180deg,#120c24ee,#1a0a12ee)!important}#pause.fromTitle .inRun{display:none}
+/* the help names only the skills of the path in play */
+.forPath i{display:none;font-style:normal}#pause[data-path=sword] .p-sword,#pause[data-path=bow] .p-bow,#pause[data-path=magic] .p-magic{display:inline}
 .controls{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;text-align:left;font-size:14px;margin-top:18px;opacity:.9}
 .runstats{display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;margin:14px 0 20px;text-align:left}
 .runstats div{display:flex;justify-content:space-between;border-bottom:1px solid #ffffff15;padding:3px 0}
@@ -907,7 +909,7 @@ html:not(.dev) .devOnly,html:not(.touch) .touchOnly{display:none}
 <div id="levelup" class="screen"><h2 id="lvlTitle">Level up</h2><div class="sub">Choose one blessing. Life and mana are restored.</div><div id="lvlCards"></div><div class="hint" style="margin-top:22px">◀ ▶ to choose · <span data-glyph="confirm" class="glyph g-attack">A</span><span class="ctlNotPad"> or a second click</span> to take it</div></div>
 <div id="pause" class="screen" style="background:#0009">
   <div class="menu">
-    <h2>Paused</h2>
+    <h2 id="pauseTitle">Paused</h2>
     <div class="opt sel">Resume</div>
     <div class="opt" id="volMusic">Music</div>
     <div class="opt" id="volSfx">Effects</div>
@@ -917,20 +919,21 @@ html:not(.dev) .devOnly,html:not(.touch) .touchOnly{display:none}
     <div class="opt" id="optControls">Controls</div>
     <div class="opt" id="optFrame">Frame rate limit</div>
     <div class="opt touchOnly" id="optStick">Joystick size</div>
+    <div class="opt" id="optVoice">Hero's voice</div>
     <div class="opt">Compendium (all rules)</div>
-    <div class="opt devOnly">Debug menu (F2)</div>
-    <div class="opt devOnly">Playtest tools (F7)</div>
-    <div class="opt">Save and quit to title</div>
-    <div class="opt">Abandon run</div>
+    <div class="opt devOnly inRun">Debug menu (F2)</div>
+    <div class="opt devOnly inRun">Playtest tools (F7)</div>
+    <div class="opt inRun">Save and quit to title</div>
+    <div class="opt inRun">Abandon run</div>
     <div id="optFps" class="tonly"></div>
     <div class="muted ctlNotTouch" style="font-size:13px;margin-top:6px">Keyboard anytime: , and . change music volume · Ctrl + M mutes all sound · F9 switches the controls</div>
     <div class="controls">
       <span class="tonly" style="grid-column:1/-1"><b>Touch:</b> the left thumb walks, anywhere on the left. The right thumb shoots, on the button or anywhere on the right: hold and the hero picks a foe, slide and the hero aims where you slide. In the menus tap a thing to see it, tap it again to use it.</span>
       <span class="ctlNotPad ctlNotTouch" style="grid-column:1/-1"><b>Keyboard and mouse (<span class="ctlName"></span>, F9 or the Controls row switches):</b> <span class="ctlWasd">WASD moves, the hero aims at the cursor.</span><span class="ctlClick">Left click on the floor walks there (hold to follow the cursor), on a foe attacks it; Shift + left click attacks in place; WASD moves too.</span><span class="ctlKeys">Keyboard only: WASD moves, the arrow keys aim.</span></span>
-      <span><span data-glyph="attack" class="glyph g-attack">A</span></span><span>Blade: sword or axe (3-hit combo, hold to keep swinging) · Hunter: shoot (hold) · Mystic: wand bolts (hold)</span>
-      <span><span data-glyph="bow" class="glyph g-bow">X</span><span class="ctlPad"> / <span data-glyph="rt" class="glyph g-heal">RT</span></span></span><span>Blade: Cleave · Hunter: Multishot · Mystic: Arcane Nova</span>
-      <span><span data-glyph="spell" class="glyph g-spell">Y</span></span><span>Blade: Shield Charge (hold: block) · Hunter: snare trap · Mystic: Mythic Burst</span>
-      <span><span data-glyph="heal" class="glyph g-heal">LB</span></span><span>Heal (cooldown: Blade 12 s, Hunter 7 s, Mystic 3 s)</span>
+      <span><span data-glyph="attack" class="glyph g-attack">A</span></span><span class="forPath"><i class="p-sword">Sword or axe (3-hit combo, hold to keep swinging)</i><i class="p-bow">Shoot (hold)</i><i class="p-magic">Wand bolts (hold)</i></span>
+      <span><span data-glyph="bow" class="glyph g-bow">X</span><span class="ctlPad"> / <span data-glyph="rt" class="glyph g-heal">RT</span></span></span><span class="forPath"><i class="p-sword">Cleave</i><i class="p-bow">Multishot</i><i class="p-magic">Arcane Nova</i></span>
+      <span><span data-glyph="spell" class="glyph g-spell">Y</span></span><span class="forPath"><i class="p-sword">Shield Charge (hold: block)</i><i class="p-bow">Snare trap</i><i class="p-magic">Mythic Burst</i></span>
+      <span><span data-glyph="heal" class="glyph g-heal">LB</span></span><span class="forPath"><i class="p-sword">Heal (12 s cooldown)</i><i class="p-bow">Heal (7 s cooldown)</i><i class="p-magic">Heal (3 s cooldown)</i></span>
       <span><span data-glyph="dodge" class="glyph g-dodge">B</span></span><span>Dodge roll (invulnerable)<span class="ctlMouse">, toward the cursor when you stand still</span></span>
       <span><span data-glyph="lock" class="glyph g-heal">LT</span></span><span><span class="ctlNotMouse">Target lock (hold<span class="tonly">, on touch a tap switches it</span>): face the enemy you hit last, move freely, every attack goes to it · <span class="ctlPad">right stick flick</span><span class="ctlKeys">arrow key</span> switches target</span><span class="ctlMouse">Attacks go to the foe under the cursor (white ring); hold to lock on to it and move freely (F works without a middle button)</span></span>
       <span><span data-glyph="interact" class="glyph g-attack">A</span></span><span>Talk, use the altars and the fountain in town<span class="ctlMouse"> (or click them)</span>, travel between waypoint pillars</span>

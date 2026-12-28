@@ -303,7 +303,7 @@ export function updateHud() {
     $('pathBadge').textContent = `${heroName(p)} · Lv ${p.lvl}`;
   }
   $('xpFill').style.width = `${(xpProgress() * 100).toFixed(1)}%`;
-  // run-wide count, plus this depth's in brackets (Chris, 2026-12-20): named elites at generation (levelSig)
+  // this depth's count and the run's (Chris, 2026-12-20; both named, ADR 0147): named elites at generation (levelSig)
   // minus those still alive; Uber Elites stay out (they must fall anyway). Hidden in town and where no level signature exists.
   const es = G.run?.elites || 0, et = G.run?.eliteTotal || 0;
   const dt = !G.map?.isTown ? (G.levelSig?.named ?? 0) : 0;
@@ -311,7 +311,9 @@ export function updateHud() {
   const ds = Math.max(0, dt - da), ek = `${es}/${et}/${ds}/${dt}`;
   if ($('eliteCount').dataset.v !== ek) {
     $('eliteCount').dataset.v = ek;
-    $('eliteCount').textContent = et ? `☠ Elites: ${es} of ${et}${dt ? ` (${ds} of ${dt})` : ''}` : '';
+    // the depth first, then the run as soon as it is a different number
+    const here = dt ? `${ds}/${dt} here` : '', all = !dt || et !== dt || es !== ds ? `${es}/${et} in all` : '';
+    $('eliteCount').innerHTML = !et ? '' : `☠ Elites ${here && all ? `${here}<span class="runTot">, ${all}</span>` : here || all}`; // a phone has room for one
     $('eliteCount').classList.toggle('all', et > 0 && es >= et);
   }
   $('xpBar').classList.toggle('held', p.lvl === MAX_CHAR_LEVEL - 1 && p.levelUps === 0 && xpProgress() >= 0.999);
@@ -481,7 +483,7 @@ export function renderClassSel() {
   document.querySelectorAll('.hero').forEach((el) => el.classList.toggle('sel', el.dataset.hero === classSel.hero));
 }
 export const pauseSel = { i: 0 };
-export function renderPause() { document.querySelectorAll('#pause .opt').forEach((el, i) => el.classList.toggle('sel', i === pauseSel.i)); }
+export function renderPause() { document.querySelectorAll('#pause .opt').forEach((el, i) => { el.classList.toggle('sel', i === pauseSel.i); if (i === pauseSel.i) el.scrollIntoView({ block: 'nearest' }); }); }
 
 export function fmtTime(s) { const m = Math.floor(s / 60), r = Math.floor(s % 60); return `${m}:${String(r).padStart(2, '0')}`; }
 // short: a death the hero rises from; the run goes on, so only where it happened and how often (ADR 0092)
