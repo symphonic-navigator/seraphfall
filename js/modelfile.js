@@ -1,4 +1,4 @@
-// The model files, fetched once each and counted byte by byte (ADR 0143). Every loader (assets.js, rigged.js, heroes.js,
+// The model files, fetched once each and counted byte by byte (ADR 0146). Every loader (assets.js, rigged.js, heroes.js,
 // companion.js, archon.js) asks modelBytes() for its GLB, so packs.js can fetch a file long before anybody turns it into
 // a model, and the loading bar knows how much is really there.
 // Models ship as base64 JSON, because the claude.ai artifact sandbox serves no .glb (assets.js).

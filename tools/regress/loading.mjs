@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Smoke test: loading in steps (ADR 0143), as a player gets it (?load=need).
+// Smoke test: loading in steps (ADR 0146), as a player gets it (?load=need).
 //   the bar before the title only grows and reports to window.__load; a new hero then starts without a wait; the title waits
 //   for an intro; the way down shows the bar when the line is slow;
 //   every depth's pack holds all the models that depth asks for; a line that goes dead does not hold the game for ever

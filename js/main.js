@@ -207,7 +207,7 @@ function resize() {
 
 // ---------------------------------------------------------------- run / level flow
 // The depth is rebuilt from its seed, so everything it shows must be there first, as it was then: whoever builds a depth
-// or the town waits for its pack (packs.js, ADR 0143).
+// or the town waits for its pack (packs.js, ADR 0146).
 // the Balancing Lab may show any foe
 function startLab() { G.mode = 'loading'; whenReady(everything(), () => openLab(), 'Loading every foe'); }
 // Continue / pick a slot on the title: resume that slot's run
@@ -1495,6 +1495,6 @@ window.__dbg = {
   renderInventory,
 };
 
-// init() waits for what the title's next step needs; everything else loads behind it (packs.js, ADR 0143)
+// init() waits for what the title's next step needs; everything else loads behind it (packs.js, ADR 0146)
 const testLoad = LOAD_ALL ? loadAll() : null;
 if (testLoad) testLoad.first.then(init); else init();

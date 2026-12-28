@@ -1,4 +1,4 @@
-// What to load when (ADR 0143). Before the title only the place the player goes next: where the newest hero stands, or
+// What to load when (ADR 0146). Before the title only the place the player goes next: where the newest hero stands, or
 // depth 1 with the heroes to pick from. From then on always one step ahead: the town, then the next depth. Whoever is
 // faster than the line sees a loading bar (whenReady), never a depth of plain stand-in shapes.
 //   ready(list)               is all of it built?

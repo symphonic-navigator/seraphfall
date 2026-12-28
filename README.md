@@ -142,7 +142,7 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 
 **Screen and interface size:** the playfield is always 16:9, centred in the window, so every player sees the same slice of the world whatever the monitor or window shape; the biome's animated backdrop fills the rest of the window and the level fades softly into it at the cut edges. *Pause → Interface size* scales the HUD and all menus from 80 % to 130 % in 5 % steps (100 % is the original layout; the life ring and loot labels grow too), remembered in `localStorage` `seraphfall.ui` (`js/view.js`, see `docs/adr/0080`).
 
-**Loading:** the game fetches only what the next step needs (about 27 MB before the title) and the rest behind it while you play; when you are faster than your connection, a bar shows how far it is. `?load=all` fetches everything first (`js/packs.js`, `docs/adr/0143`, test `tools/regress/loading.mjs`).
+**Loading:** the game fetches only what the next step needs (about 27 MB before the title) and the rest behind it while you play; when you are faster than your connection, a bar shows how far it is. `?load=all` fetches everything first (`js/packs.js`, `docs/adr/0146`, test `tools/regress/loading.mjs`).
 
 **Frame rate limit:** *Pause → Frame rate limit* holds the game at 30 or 60 frames per second or lets it run as fast as the screen refreshes. Phones and tablets start at 60 (less heat, longer battery), computers at *Unlimited*; the choice is remembered in this browser (`js/resscale.js`, `docs/adr/0137`).
 
@@ -231,7 +231,7 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `assets/props/` | Source of the cellar chest (GLB) |
 | `assets/models/` | Game-ready props: `<name>.glb` plus `<name>.json` (the same GLB as base64, which the claude.ai artifact sandbox can load) |
 | `js/assets.js` | Loads the models, turns them into outlined toon meshes, hands out clones |
-| `js/packs.js`, `js/modelfile.js` | What to load when: the next place before the title, then one step ahead; loading bar (ADR 0143) |
+| `js/packs.js`, `js/modelfile.js` | What to load when: the next place before the title, then one step ahead; loading bar (ADR 0146) |
 | `js/rigged.js` | Rigged enemies: loads skinned models, picks the clip from the enemy's AI state, corpses that sink away |
 | `js/heroes.js` | Rigged heroes: loads the six hero models, hangs the gear on the hand bones, blends action clips over the run |
 | `tools/models/` | `split_chest.py` (Blender: cut a chest into base + hinged lid), `hollow_chest.py` (Blender: carve the halves hollow so the walls have real plank thickness, add inner iron fittings), `pack.sh` (shrink a GLB and write both files), `rig.sh` + `rig_humanoid.py` + `anims_humanoid.py` (Blender/Rigify: rig and animate a generated humanoid; `anims_hero.py` is the heroes' clip set, `hero_poses.cjs` renders a close-up pose sheet of a hero in the running game), `rig_q.sh` + `rig_quadruped.py` + `anims_quadruped.py` (plain armature + IK paws for four-legged animals), `quad_check.py` (per-clip edge-stretch and floor check for any rigged .blend), `anims_archon.py` + `anims_seraphfall.py` + `archon_parts.py` (the Archon's extra clips, its crawl, and its wings and mask cut into halves), `rigs/` (one landmark file per monster); see `tools/models/README.md` |
