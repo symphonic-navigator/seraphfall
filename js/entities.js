@@ -41,6 +41,7 @@ import { retire } from './gpufree.js';
 import { rollRes, rollTriple, noteProc, tickRes, resStrength, RES_HEX, RES_COLORS, RES_NAMES } from './resonance.js';
 import { legendaryFly } from './legendfx.js';
 import { rollMimic, makeMimicModel, stepDisguise } from './mimic.js';
+import { makeRoom } from './inventory.js';
 import { startChange, changeTick, startDeath, deathTick, heroHeld, heldPress, DEATH } from './archonscenes.js';
 import { warmPyro, updateStage } from './pyro.js';
 import { PAL, burnRing, pillar, beam, songCone, muzzle, featherHit, wake, rupture, tearFlame, lightPool, warmArchonFx, updateArchonFx } from './archonfx.js';
@@ -264,6 +265,7 @@ function autoTarget(x, z, face, maxD, cone) {
   return best;
 }
 
+const TOWN_REST = ['attack', 'bow', 'spell', 'heal', 'dodge']; // the skills that rest in town
 export function updatePlayer(dt) {
   const p = G.player, s = p.stats, m = p.model;
   if (p.dead) {
@@ -274,6 +276,7 @@ export function updatePlayer(dt) {
     return;
   }
   if (heroHeld()) { heldPress(In.pressed); In.move.x = In.move.y = 0; In.aimActive = false; In.held = {}; In.pressed = {}; } // a staged scene of the Archon (archonscenes.js)
+  if (G.map.isTown) { for (const k of TOWN_REST) In.held[k] = In.pressed[k] = false; p.guardHeld = false; } // nobody fights in Emberhold (ADR 0150); talking came before this (main.js)
   if (p.sleepT > 0) { p.sleepT -= dt; In.move.x = In.move.y = 0; In.held = {}; In.pressed = {}; } // the Lullaby Nurse (uniques.js)
   // timers
   p.atkT -= dt; p.comboT -= dt; p.bowCd -= dt; p.multiCd = (p.multiCd || 0) - dt; p.spellCd -= dt; p.healCd -= dt; p.novaCd = (p.novaCd || 0) - dt;
@@ -1878,6 +1881,11 @@ export function updatePickups(dt) {
     if (pk.armed === false) { if (d > PICKUP.rearm) pk.armed = true; else continue; }
     const orb = pk.kind === 'hp' || pk.kind === 'mana';
     const full = pk.kind === 'item' && pk.item.kind !== 'gem' && gearCount(p.bag) >= PLAYER.bagSize;
+    if (pk.called && (!full || pk.item.relic)) { // the Archon's spoils come from anywhere in the sanctum, over the edge if they must
+      const k = Math.min(1, dt * PICKUP.pull); pk.x += dx * k; pk.z += dz * k; m.position.x += dx * k; m.position.z += dz * k;
+      if (d < PICKUP.grab) collectPickup(pk);
+      continue;
+    }
     const reach = orb ? PICKUP.orbMagnet : PICKUP.magnet;
     if (d < reach && !full && (orb || pk.landed)) {
       // ease in: slow at the edge of the reach, quick close to the hero; never through a wall
@@ -1908,7 +1916,7 @@ export function updatePickups(dt) {
 // (js/companion.js), which fetches gems for the hero.
 export function collectPickup(pk, quiet = false) { // quiet: the Archon's opening says it once for all of them (opening.js)
   const p = G.player, m = pk.mesh;
-  rlPicked(pk.item); if (!quiet) pickupToast(pk.item); bagAdd(p.bag, pk.item, PLAYER.bagSize);
+  rlPicked(pk.item); if (!quiet) pickupToast(pk.item); bagAdd(p.bag, pk.item, pk.called && pk.item.relic ? Infinity : PLAYER.bagSize); // the relic is never left behind (ADR 0150)
   if (pk.item.gem2 && !quiet) legendaryFly(pk.item); // a legendary sweeps across the screen (ADR 0068)
   // valuable = the drop announced itself (notable or glorious grade, ADR 0044)
   if (!quiet) sfx((pk.fx?.grade ?? 0) >= 1 && !pk.fx?.quiet ? 'pickValuable' : 'pickItem'); onInventoryChanged();
@@ -2261,6 +2269,20 @@ function dropRelic(b) {
   toast(`The Archon leaves a relic behind: ${it.name} (item level ${il})`, 'gold');
 }
 
+// What lies in the sanctum after his end comes to the hero by itself (Chris, 2026-12-28, ADR 0150), as long as the hero goes
+// on to another difficulty; the companion empties a full bag first. `now`: the win is here, take the rest at once.
+export function claimSpoils(now = false) {
+  if (!G.boss?.dead || !DIFFICULTIES[RUN.tier + 1]) return;
+  const p = G.player, l = G.pickups.filter((pk) => pk.kind === 'item' && !pk.discarded && roomAt(pk.x, pk.z) === G.boss.room);
+  l.sort((a, b) => !!b.item.relic - !!a.item.relic || (b.fx?.grade ?? 0) - (a.fx?.grade ?? 0));
+  const gear = l.filter((pk) => pk.item.kind !== 'gem').length;
+  if (gear && gearCount(p.bag) + gear > PLAYER.bagSize) makeRoom(gear);
+  for (const pk of l) {
+    pk.called = true;
+    if (now && (pk.item.kind === 'gem' || pk.item.relic || gearCount(p.bag) < PLAYER.bagSize)) collectPickup(pk, true);
+  }
+}
+
 // The Apotheosis: after a win on the last tier that earned the secret ending, the hero rises in a pillar of light,
 // crowned with a halo and wings of their own.
 function updateApotheosis(b, dt) {
@@ -2347,6 +2369,7 @@ export function updateBoss(dt) {
     animateArchon(m, dt, b.bob, p.pos, b);
     deathTick(b, dt);
     if (b.deathT > b.fade + 0.4 && b.thorough && !b.relic) { b.relic = true; dropRelic(b); }
+    if (b.deathT > b.fade + 1.8 && !b.claimed) { b.claimed = true; claimSpoils(); } // the relic has landed
     if (b.apotheosis) updateApotheosis(b, dt);
     if (b.deathT > b.fade + 0.5 && b.pools) cleanupBossScene(b);
     return;

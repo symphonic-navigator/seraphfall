@@ -5,6 +5,8 @@
 // Throwaway (ADR 0070, Chris 2026-12-21): as soon as any normal (non-legendary) gem cell or colour is locked, every
 // unlocked normal gem is throwaway (it.trash): it never counts as an upgrade and the Altar of Sacrifice marks it
 // for every offering. No lock on the Gems page = no throwaway. Legendaries are never throwaway.
+// Throw away all gems (ADR 0150, Chris 2026-12-28): once every open socket holds a tier VI or a legendary gem, a switch
+// on the Gems page does the same without any lock. It waits by itself while a socket could use a gem again.
 import { G } from './state.js';
 import { GEMS, GEM_COLOURS, GEM_TIERS, RUN, LEGENDARY, gemKind, gemStackKey, pairOrder } from './data.js';
 
@@ -15,8 +17,26 @@ export const rowLockKey = (kind) => `${kind}:${ALL}`;
 export const rowLocked = (kind) => locks().includes(rowLockKey(kind));
 export const cellLocked = (kind, t) => rowLocked(kind) || locks().includes(cellLockKey(kind, t));
 export const gemLocked = (gm) => cellLocked(gemKind(gm), gm.t);
-// is throwaway on? Only a lock on the Gems page (a normal colour) switches it on; legendary locks don't
-export const trashOn = () => locks().some((k) => !k.split(':')[0].includes('+'));
+// The switch lives among the locks (no gem kind is called that), so saves, trials and kept heroes carry it along.
+const ALL_KEY = 'all:trash';
+// every open socket holds a legendary or a gem of the top tier (jewellery sockets are open only while resonant)
+export function socketsDone() {
+  const p = G.player, e = p?.eq; if (!e) return false;
+  const l = ['main', 'off', 'armor', ...(p.stats?.resonant ? ['amulet', 'ring1', 'ring2'] : [])].flatMap((k) => e[k]?.gems || []);
+  return l.length > 0 && l.every((g) => g && (g.gem2 || g.t >= GEM_TIERS.length));
+}
+export const allTrashSet = () => locks().includes(ALL_KEY);
+export const allTrashOn = () => allTrashSet() && socketsDone();
+// Returns the new state, or null when it can't be switched on yet
+export function toggleAllTrash() {
+  const L = locks(), on = !allTrashSet();
+  if (on && !socketsDone()) return null;
+  if (on) L.push(ALL_KEY); else L.splice(L.indexOf(ALL_KEY), 1);
+  syncGemLocks();
+  return on;
+}
+// is throwaway on? A lock on the Gems page (a normal colour) switches it on, or the switch above; legendary locks don't
+export const trashOn = () => locks().some((k) => k !== ALL_KEY && !k.split(':')[0].includes('+')) || allTrashOn();
 export const cellTrashed = (kind, t) => !kind.includes('+') && trashOn() && !cellLocked(kind, t);
 export const gemTrashed = (gm) => cellTrashed(gemKind(gm), gm.t);
 

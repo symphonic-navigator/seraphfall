@@ -214,7 +214,7 @@ html.touch #intro{left:calc(50cqw - var(--ww)/2);top:calc(50cqh - var(--wh)/2);w
 #bars{position:absolute;left:18px;top:16px;width:min(300px,42cqw)}
 .pathrow{display:flex;gap:8px;align-items:center;margin-bottom:8px}
 #pathBadge{font-family:Cinzel,serif;font-weight:800;font-size:13px;padding:3px 10px;border-radius:20px;color:#fff;text-shadow:0 1px 2px #0008}
-#pathBadge,#dust{white-space:nowrap;flex:none}
+.pathrow>*{white-space:nowrap;flex:none} /* nothing in this line may shrink: the Judgement pill was narrower than its word */
 #keySlot{width:26px;height:30px;display:grid;place-items:center;perspective:80px}
 #keySlot svg{width:16px;height:28px;fill:#7a7a80;opacity:.45;filter:drop-shadow(0 1px 1px #0008);transition:opacity .3s}
 #keySlot.have svg{fill:url(#keyGold);opacity:1;filter:drop-shadow(0 0 4px #ffd24a) drop-shadow(0 0 9px #ffb02088);animation:keySpin 2.6s linear infinite}
@@ -642,6 +642,10 @@ span.ic.gem.svg svg{width:100%;height:100%;display:block;overflow:visible}
 #gemGrid .prow.locked{background:#9ab8ff14;border-color:#9ab8ff44}
 #gemGrid .prow.focus{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold),0 0 18px #f2c04866;background:#f2c04818}
 #gemGrid .cell{width:50px;height:50px;border-radius:11px}
+/* throw away all gems (ADR 0150): a tall field in the free space beside the colours, greyed until every socket is done */
+#gemGrid:not(.legp)>.ph:first-child,#gemGrid:not(.legp)>.prow{grid-column:1}#gemGrid .gall{grid-column:-2;grid-row:2/span 5;align-self:stretch;margin-left:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;text-align:center;padding:6px;border:2px solid #e0a07066;border-radius:12px;color:#e0a070;font-weight:800;font-size:13px;line-height:1.25;cursor:pointer}
+#gemGrid .gall i{font-style:normal;font-size:20px}#gemGrid .gall.na{opacity:.45;color:inherit;border:2px dashed #ffffff24}#gemGrid .gall.on{background:#e0a07026;border-color:#e0a070}
+#gemGrid .gall.focus{opacity:1;border-color:var(--gold);box-shadow:0 0 0 2px var(--gold),0 0 18px #f2c04866}
 #gemGrid .cell .ic.big,#gemGrid .cell .ic{width:24px;height:24px}
 #gemGrid .cell.none{background:#0004;border-style:dashed;border-color:#ffffff14}
 #gemGrid .cell.none .ic{opacity:.14;filter:grayscale(.6);box-shadow:none;outline:none}
@@ -661,7 +665,7 @@ span.ic.gem.svg svg{width:100%;height:100%;display:block;overflow:visible}
 /* Chris, 2026-12-21: the pouch moves up beside the tabs (when the header has room there, inventory.js liftPouch)
    and its cells get a little smaller, so the per-socket comparison below has room */
 #inv.pouch.lift .bagcol{margin-top:var(--lift,0px);height:min(calc(100cqh / var(--ui,1) - 140px - var(--lift,0px)),calc(780px - var(--lift,0px)))}
-#inv.pouch #gemGrid{gap:4px;grid-template-columns:minmax(84px,max-content) repeat(var(--tiers,4),44px)}
+#inv.pouch #gemGrid{gap:4px;grid-template-columns:minmax(84px,max-content) repeat(var(--tiers,4),44px) minmax(0,104px)}
 #inv.pouch #gemGrid .cell{width:44px;height:44px;border-radius:10px}
 #inv.pouch #gemGrid .prow{padding:2px 8px}
 #inv.pouch #detail{margin-top:8px;padding:8px 12px}
@@ -704,7 +708,7 @@ span.ic.gem.svg svg{width:100%;height:100%;display:block;overflow:visible}
 #inv.pouch #detail.tight{padding:4px 12px}#detail.tight h4{margin-bottom:1px}#detail.tight .gsr{padding:2px 0}#detail.tight .gsr.gsh{padding:0 0 1px}#detail.tight .gsg,#detail.tight .gsn,#detail.tight .gsf{line-height:1.2}#detail.tight .gsf{padding-top:2px}
 #detail.tight .tiertab{margin:0 0 3px;line-height:1.25}#detail.tight .tiertab td,#detail.tight .tiertab th{padding-top:1px;padding-bottom:1px}
 #detail.tight .gsd{padding-top:2px}#detail.tight .gsn .gi .ic{width:16px;height:16px}#detail.tight .gsn .gi{vertical-align:-3px}
-#inv.pouch.big #gemGrid{gap:3px}#inv.pouch.big #gemGrid .cell:not(.pf){width:40px;height:40px}#inv.pouch.big #gemGrid:not(.legp){grid-template-columns:minmax(84px,max-content) repeat(var(--tiers,4),40px)}
+#inv.pouch.big #gemGrid{gap:3px}#inv.pouch.big #gemGrid .cell:not(.pf){width:40px;height:40px}#inv.pouch.big #gemGrid:not(.legp){grid-template-columns:minmax(84px,max-content) repeat(var(--tiers,4),40px) minmax(0,104px)}
 .gsn .star{color:var(--gold2)}
 .gsf{border-top:1px solid #ffffff14;padding-top:4px;font-size:14px;line-height:1.35}.gsf>span{white-space:nowrap}.gsf .lockc{color:#9ab8ff}.gsf .trashc{color:#e0a070}
 .ppages{display:inline-flex;align-items:center;gap:6px;font-size:13px}

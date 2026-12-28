@@ -35,7 +35,7 @@ import { frameStart, frameDraw, initPerf, updatePerf, setPerfOverlay, perfOverla
 import { initParticles, updateParticles, clearParticles, updateTelegraphs, clearTelegraphs, updateFlashes, clearFlashes, spawnParticles, FX } from './gfx.js';
 import {
   createPlayer, updatePlayer, spawnEnemiesForLevel, updateEnemies, updateProjs, updatePickups, updateChests,
-  updateDoors, spawnChest, spawnBoss, updateBoss, damageEnemy, spawnPickup, spawnPatrols, updateHunters,
+  updateDoors, spawnChest, spawnBoss, updateBoss, damageEnemy, spawnPickup, claimSpoils, spawnPatrols, updateHunters,
   gainXp, applyLevelChoice, spawnEnemy, bossHooks,
 } from './entities.js';
 import { walkable } from './dungeon.js';
@@ -344,6 +344,7 @@ const winSel = { i: 0, opts: [] };
 function showWin() {
   const next = DIFFICULTIES[RUN.tier + 1];
   let fresh = false;
+  claimSpoils(true); // before the hero is saved for the next difficulty (ADR 0150)
   if (!G.trial) { // the win counts now, whatever happens during the credits
     endLeg('won');
     achWin(); // before clearSave: the hero's gems still count

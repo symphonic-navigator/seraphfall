@@ -294,12 +294,13 @@ function threat(o) {
   return n ? { x: x / n, z: z / n } : null;
 }
 function depart(P) {
-  const { n, dust } = P.parcel;
-  P.parcel = null; P.state = 'away'; P.awayT = COMPANION.errand.time; P.target = null; P.trick = null;
+  const { n, dust } = P.parcel, home = G.zone === 'town'; // the altar is right here: no journey
+  P.parcel = null; P.target = null; P.trick = null;
+  if (!home) { P.state = 'away'; P.awayT = COMPANION.errand.time; }
   spawnParticles(P.pos.x, 0.6, P.pos.z, 22, [0xe8e0ff, 0x9fd0ff], { speed: 2.6, up: 2, life: 0.6, tex: 'smoke' });
   sfx(P.cfg.voice[Object.keys(P.cfg.voice)[0]] || 'confirm');
   toast(`${P.cfg.name} takes ${n} item${n > 1 ? 's' : ''} to the Altar of Sacrifice: +${dust} magic dust (✦ ${G.run.dust} in all)`, 'gold');
-  P.group.visible = false;
+  P.group.visible = home;
 }
 function comeBack(P) {
   P.state = 'follow'; P.awayT = 0;
@@ -323,12 +324,15 @@ export function petErrand() {
 }
 // Hands the items over (the caller takes them out of the bag). They become dust right here, so no save, reload or
 // death in between can lose them; the pet sets off as soon as the game runs again. Returns the dust, or false.
-export function giveToPet(items) {
-  if (!petErrand().ok || !items.length) return false;
+// `force`: also while the pet is away or missing (the Archon's spoils need room, ADR 0150); then only the dust comes.
+export function giveToPet(items, force = false) {
+  const ok = petErrand().ok;
+  if ((!ok && !force) || !items.length) return false;
   const dust = offeringValue(items);
   G.run.dust = (G.run.dust || 0) + dust;
   rlGiven(items, dust, 'pet');
-  pet.parcel = { n: items.length, dust };
+  if (ok) pet.parcel = { n: items.length, dust };
+  else toast(`${items.length} item${items.length > 1 ? 's' : ''} for the Altar of Sacrifice: +${dust} magic dust`, 'gold');
   return dust;
 }
 
@@ -341,6 +345,7 @@ export function updateCompanion(dt) {
   showChip(P);
   if (P.state === 'away') {
     P.awayT -= dt;
+    if (G.zone === 'town') P.awayT = 0; // the hero came to town, where the pet is: back at their side (Chris, 2026-12-28)
     if (P.awayT <= 0 && !o.dead) comeBack(P); else return;
   }
   if (P.parcel) { depart(P); return; }
