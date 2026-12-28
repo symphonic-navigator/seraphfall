@@ -63,7 +63,7 @@ import { initUniqueTools, uniqueDebug } from './uniquetools.js';
 import { initHpGraph, hpGraphOn, setHpGraph } from './hpgraph.js';
 import { initFightRec, tickFightRec, recOn, setRec, download as downloadFights } from './fightrec.js';
 import { initAudio, unlockAudio, setTrack, updateAudio, sfx, toggleMute, AudioState, setAway, VOL, setVol, MUSIC_TRACKS, currentTrack, trackPos, nearSeam, currentSong, songAfter, songAt } from './audio.js';
-import { updateBarks, barkTown, barkDepth } from './barks.js';
+import { updateBarks, barkTown, barkDepth, VOICE_PREFS, setHeroVoice } from './barks.js';
 import { updateMassacre, endMassacre, resetMassacre } from './massacre.js';
 import {
   updateHud, updateNums, clearNums, toast, showBanner, setLevelLabel, updateGlyphs, updateMinimap,
@@ -145,12 +145,7 @@ function init() {
   $('diffSel').addEventListener('click', () => { if (G.mode === 'class') cycleDiff(1); });
   document.querySelectorAll('#pause .opt').forEach((el, i) => el.addEventListener('click', (ev) => {
     pauseSel.i = i; renderPause();
-    if (i === 1 || i === 2) { const k = i === 1 ? 'music' : 'sfx'; setVol(k, VOL[k] + (rightHalf(ev, el) ? 0.1 : -0.1)); renderVolumes(); }
-    else if (i === 4) { stepMapOpacity(rightHalf(ev, el) ? 1 : -1); renderVolumes(); }
-    else if (i === 5) { stepUiScale(rightHalf(ev, el) ? 1 : -1); renderVolumes(); }
-    else if (i === 6) { cycleControlPreset(rightHalf(ev, el) ? 1 : -1); renderVolumes(); }
-    else if (i === 7) { stepFrameLimit(rightHalf(ev, el) ? 1 : -1); renderVolumes(); }
-    else if (i === ROW_STICK) { stepStick(rightHalf(ev, el) ? 1 : -1); renderVolumes(); }
+    if (rowSteps(i)) pauseSide(rightHalf(ev, el) ? 1 : -1);
     else pauseConfirm();
   }));
   $('soundHint').addEventListener('click', () => unlockAudio());
@@ -164,7 +159,7 @@ function init() {
   renderVolumes();
   // title menu and save slots (slots.js): Continue, New hero, Save slots
   initAchievements(() => openTitle()); seedFromSaves();
-  initSlots({ resume: continueSlot, fresh: (n) => { useSlot(n); goClassSelect(); }, lab: startLab, trial: () => openTrialSetup() });
+  initSlots({ resume: continueSlot, fresh: (n) => { useSlot(n); goClassSelect(); }, lab: startLab, trial: () => openTrialSetup(), settings: openSettings });
   // the Balancing Lab (labui.js, ADR 0028) borrows the level and hero plumbing from here
   initCompanions(scene);
   initLab({ scene, teardown: teardownRun, applyLighting, heroHud, setDifficulty: (i) => { setDifficulty(i); diffI = i; }, openTitle, ready: () => (testLoad ? testLoad.rest : new Promise((r) => whenReady(everything(), r))) });
@@ -363,7 +358,7 @@ function winScreen(next, fresh) {
   G.mode = 'win'; renderRunStats('winStats'); show('win'); sfx('victory'); $('hud').classList.remove('show');
   setTrack('heaven');
   $('winText').innerHTML = next
-    ? `The Archon Unbound is no more. Light returns to the halls above.<span class="unlock">${fresh ? 'Unlocked' : 'Waiting for you'}: <b style="color:${next.css}">${next.name}</b>. ${next.blurb}</span>${G.trial ? '' : '<span class="unlock">Only this hero can enter it. Saved: they wait in their slot until you ascend.</span>'}`
+    ? `Seraphfall is no more. Light returns to the halls above.<span class="unlock">${fresh ? 'Unlocked' : 'Waiting for you'}: <b style="color:${next.css}">${next.name}</b>. ${next.blurb}</span>${G.trial ? '' : '<span class="unlock">Only this hero can enter it. Saved: they wait in their slot until you ascend.</span>'}`
     : G.boss?.apotheosis
       ? 'Judgement is passed, and you left no one behind. You rose where the Archon fell.'
       : 'Judgement is passed. You walked through every hell there is, and heaven sings your name.';
@@ -496,7 +491,7 @@ function resumeRun(slot, opts = {}) {
       setTimeout(() => toast(opts.restart ? `Back at the start of depth ${s.level}.` : atGate ? 'You rise again before the Archon’s gate.' : `You rise again at the start of depth ${s.level}.`, 'gold'), 900);
     } else {
       // resume paused: nothing gets a free hit while the page was reloading
-      G.mode = 'pause'; pauseSel.i = 0; renderPause(); show('pause');
+      pauseMenu('pause');
       setTimeout(() => toast(s.ascend ? `${RUN.diff.name}: ${RUN.diff.blurb}` : exact ? 'Run restored. Resume when you are ready.' : 'Run restored. This depth was reshaped by a new build: you start at its entrance.', 'gold'), 700);
     }
     suspendSave(false);
@@ -1002,21 +997,12 @@ function stepMode(dt, rawDt) {
     case 'tools': handleRunTools(); break;
     case 'inv': handleInventoryInput(); break;
     case 'levelup': handleLevelUp(); break;
-    case 'pause':
+    case 'pause': case 'settings':
       if (In.nav.up) { pauseStep(-1); disarmAbandon(); renderPause(); sfx('menu'); }
       if (In.nav.down) { pauseStep(1); disarmAbandon(); renderPause(); sfx('menu'); }
-      if ((In.nav.left || In.nav.right) && pauseSel.i === 3) { cycleShakePref(); renderVolumes(); sfx('menu'); }
-      if ((In.nav.left || In.nav.right) && pauseSel.i === 4) { stepMapOpacity(In.nav.right ? 1 : -1); renderVolumes(); sfx('menu'); }
-      if ((In.nav.left || In.nav.right) && pauseSel.i === 5) { stepUiScale(In.nav.right ? 1 : -1); renderVolumes(); sfx('menu'); }
-      if ((In.nav.left || In.nav.right) && pauseSel.i === 6) { cycleControlPreset(In.nav.right ? 1 : -1); renderVolumes(); sfx('menu'); }
-      if ((In.nav.left || In.nav.right) && pauseSel.i === 7) { stepFrameLimit(In.nav.right ? 1 : -1); renderVolumes(); sfx('menu'); }
-      if ((In.nav.left || In.nav.right) && pauseSel.i === ROW_STICK) { stepStick(In.nav.right ? 1 : -1); renderVolumes(); sfx('menu'); }
-      if ((In.nav.left || In.nav.right) && (pauseSel.i === 1 || pauseSel.i === 2)) {
-        const k = pauseSel.i === 1 ? 'music' : 'sfx';
-        setVol(k, VOL[k] + (In.nav.right ? 0.1 : -0.1)); renderVolumes(); sfx('menu');
-      }
+      if ((In.nav.left || In.nav.right) && (rowSteps(pauseSel.i) || pauseSel.i === ROW_SHAKE)) { pauseSide(In.nav.right ? 1 : -1); sfx('menu'); }
       if (In.pressed.confirm) pauseConfirm();
-      else if (In.pressed.pause || In.pressed.back) { G.mode = 'play'; show('pause', false); disarmAbandon(); }
+      else if (In.pressed.pause || In.pressed.back) { disarmAbandon(); leavePause(); }
       break;
     case 'debug': handleDebug(dt); break;
     case 'codex': handleCompendiumInput(dt); break;
@@ -1074,17 +1060,33 @@ function renderVolumes() {
   $('optMap').innerHTML = `Map opacity ◀ ${bar(MAP_PREFS.opacity)} ▶`;
   $('optUi').textContent = `Interface size ◀ ${Math.round(UI_PREFS.scale * 100)}% ▶`;
   $('optFrame').textContent = `Frame rate limit ◀ ${frameLimitLabel()} ▶`;
+  $('optVoice').textContent = `Hero's voice ◀ ${VOICE_PREFS.on ? 'On' : 'Off'} ▶`;
   $('optStick').textContent = `Joystick size ◀ ${stickLabel()} ▶`;
   $('optControls').textContent = `Controls ◀ ${CONTROL_NAMES[CONTROLS.preset]} ▶`;
 }
 // Map opacity row (full-screen map, ADR 0064): one step left or right
 function stepMapOpacity(d) { setMapOpacity(MAP_PREFS.opacity + d * BIGMAP.opacity.step); }
-// row 10 (debug menu) exists only in dev mode (dev.js, ADR 0041); the cursor steps over it otherwise
+// row 11 (debug menu) exists only in dev mode (dev.js, ADR 0041); the cursor steps over it otherwise
 // rows: 0 Resume, 1 Music, 2 Effects, 3 Screen shake, 4 Map opacity, 5 Interface size (ADR 0080), 6 Controls (ADR 0072),
-// 7 Frame rate limit (ADR 0137), 8 Joystick size (phones and tablets only, ADR 0144), 9 Compendium, 10 Debug, 11 Playtest tools
-// (dev mode too, ADR 0087), 12 Save and quit, 13 Abandon
-const PAUSE_ROWS = 14, ROW_STICK = 8, ROW_DEBUG = 10, ROW_TOOLS = 11, ROW_SAVE = 12, ROW_ABANDON = 13;
-const rowHidden = (i) => ((i === ROW_DEBUG || i === ROW_TOOLS) && !DEV) || (i === ROW_STICK && !TOUCH.on);
+// 7 Frame rate limit (ADR 0137), 8 Joystick size (phones and tablets only, ADR 0144), 9 Hero's voice (ADR 0147), 10 Compendium, 11 Debug,
+// 12 Playtest tools (dev mode too, ADR 0087), 13 Save and quit, 14 Abandon. The title's Settings are the same menu without
+// the rows that need a run.
+const PAUSE_ROWS = 15, ROW_SHAKE = 3, ROW_STICK = 8, ROW_VOICE = 9, ROW_CODEX = 10, ROW_DEBUG = 11, ROW_TOOLS = 12, ROW_SAVE = 13, ROW_ABANDON = 14;
+const rowHidden = (i) => ((i === ROW_DEBUG || i === ROW_TOOLS) && !DEV) || (i === ROW_STICK && !TOUCH.on) || (i >= ROW_DEBUG && G.mode === 'settings');
+// rows with ◀ ▶: a click on their left or right half, or left and right on the pad and the keys
+const rowSteps = (i) => (i >= 1 && i <= ROW_VOICE && i !== ROW_SHAKE);
+function pauseSide(d) {
+  const i = pauseSel.i;
+  if (i === 1 || i === 2) { const k = i === 1 ? 'music' : 'sfx'; setVol(k, VOL[k] + d * 0.1); }
+  else if (i === ROW_SHAKE) cycleShakePref();
+  else if (i === 4) stepMapOpacity(d);
+  else if (i === 5) stepUiScale(d);
+  else if (i === 6) cycleControlPreset(d);
+  else if (i === 7) stepFrameLimit(d);
+  else if (i === ROW_STICK) stepStick(d);
+  else if (i === ROW_VOICE) setHeroVoice(!VOICE_PREFS.on);
+  renderVolumes();
+}
 function pauseStep(d) { do pauseSel.i = (pauseSel.i + d + PAUSE_ROWS) % PAUSE_ROWS; while (rowHidden(pauseSel.i)); }
 function disarmAbandon() { const el = document.querySelectorAll('#pause .opt')[ROW_ABANDON]; if (el?.dataset.armed && !G.trial) { delete el.dataset.armed; el.textContent = 'Abandon run'; } }
 function pauseConfirm() {
@@ -1092,14 +1094,15 @@ function pauseConfirm() {
   if (G.trial && pauseSel.i === ROW_SAVE) { show('pause', false); trialPanel(); sfx('confirm'); return; }
   if (G.trial && pauseSel.i === ROW_ABANDON) { show('pause', false); trialStop(); teardownRun(); openTitle(); return; }
   if (pauseSel.i !== ROW_ABANDON) disarmAbandon();
-  if (pauseSel.i === 0) { G.mode = 'play'; show('pause', false); }
+  if (pauseSel.i === 0) leavePause();
   else if (pauseSel.i === 3) { cycleShakePref(); renderVolumes(); }
   else if (pauseSel.i === 4) { stepMapOpacity(MAP_PREFS.opacity >= BIGMAP.opacity.max - 1e-6 ? -99 : 1); renderVolumes(); }
   else if (pauseSel.i === 5) { stepUiScale(UI_PREFS.scale >= VIEW.ui.max - 1e-6 ? -99 : 1); renderVolumes(); }
   else if (pauseSel.i === 6) { cycleControlPreset(1); renderVolumes(); }
   else if (pauseSel.i === 7) { stepFrameLimit(1, true); renderVolumes(); }
   else if (pauseSel.i === ROW_STICK) { stepStick(1, true); renderVolumes(); }
-  else if (pauseSel.i === 9) { show('pause', false); openCompendium('pause'); return; }
+  else if (pauseSel.i === ROW_VOICE) pauseSide(1);
+  else if (pauseSel.i === ROW_CODEX) { show('pause', false); openCompendium(G.mode); return; }
   else if (pauseSel.i === ROW_DEBUG) { show('pause', false); openDebug(); return; }
   else if (pauseSel.i === ROW_TOOLS) { show('pause', false); G.mode = 'play'; if (G.trial) trialPanel(); else openRunTools(); return; }
   else if (pauseSel.i === ROW_SAVE) { show('pause', false); quitToTitle(); }
@@ -1113,7 +1116,18 @@ function pauseConfirm() {
   sfx('confirm');
 }
 
-function openPause() { G.mode = 'pause'; pauseSel.i = 0; renderPause(); renderVolumes(); show('pause'); sfx('menu'); }
+function openPause() { pauseMenu('pause'); sfx('menu'); }
+// the settings before a run: the pause menu, opened from the title (ADR 0147)
+function openSettings() { show('title', false); pauseMenu('settings'); }
+function pauseMenu(mode) {
+  const title = mode === 'settings', el = $('pause');
+  G.mode = mode; pauseSel.i = 0; el.classList.toggle('fromTitle', title);
+  el.dataset.path = G.player?.path || 'bow'; // the help beside it names the skills of the path in play
+  $('pauseTitle').textContent = title ? 'Settings' : 'Paused';
+  document.querySelector('#pause .opt').textContent = title ? 'Back to title' : 'Resume';
+  renderPause(); renderVolumes(); show('pause'); el.firstElementChild.scrollTop = 0;
+}
+function leavePause() { show('pause', false); if (G.mode === 'settings') openTitle(); else G.mode = 'play'; }
 function updatePlay(dt) {
   const p = G.player;
   if (In.pressed.debug) { openDebug(); return; }
@@ -1122,7 +1136,7 @@ function updatePlay(dt) {
   if (In.pressed.quickUpgrade && !p.dead) quickUpgrade(); // D-pad up / U (inventory.js, ADR 0062)
   if (In.pressed.map) { toggleBigmap(); sfx('menu'); }
   updateMouse(dt); // cursor aim, hover target, click-to-move (mouse.js, ADR 0072)
-  updateKbIntro(dt); // first steps for keyboard and mouse (kbintro.js, ADR 0109)
+  updateKbIntro(dt); // first steps and the first gem (kbintro.js, ADR 0109, 0147)
   let gdt = dt;
   if (G.hitstop > 0) { G.hitstop -= dt; gdt = dt * 0.15; }
   G.time += gdt;

@@ -9,7 +9,7 @@
 //
 // main.js owns starting and resuming runs; it hands them in with initSlots().
 import { SAVE, listSlots, latestSlot, firstEmptySlot, clearSave } from './save.js';
-import { DIFFICULTIES, MAX_LEVEL, heroName, PATHS } from './data.js';
+import { DIFFICULTIES, MAX_LEVEL, heroName, PATHS, PREVIEW } from './data.js';
 import { In } from './input.js';
 import { sfx, setTrack, unlockAudio, AudioState } from './audio.js';
 import { DEV } from './dev.js';
@@ -76,9 +76,11 @@ export function openTitle() {
   title.opts.push({ label: 'New hero', sub: '', run: newHero });
   title.opts.push({ label: 'Save slots', sub: `${listSlots().filter((x) => x.s).length} of ${SAVE.slots} in use`, run: () => openSlots() });
   title.opts.push({ label: 'Achievements', sub: `${achSummary()} earned`, run: () => openAch() });
-  if (cb.trial && DEV) title.opts.push({ label: 'Depth Trials', sub: 'Play one depth with a gear set, tune foe damage and life, play it again', run: () => { show('title', false); cb.trial(); } });
-  if (cb.lab && DEV) title.opts.push({ label: 'Balancing Lab', sub: 'Set up a fight, play it or let the bot, read the combat log', run: () => { show('title', false); cb.lab(); } });
-  title.i = 0;
+  title.opts.push({ label: 'Settings', sub: 'Sound, controls, frame rate', run: () => cb.settings() });
+  if (PREVIEW.feedback) title.opts.push({ label: 'Feedback', sub: 'Tell us what you think on itch.io', run: () => window.open(PREVIEW.feedback, '_blank', 'noopener') });
+  if (cb.trial && DEV) title.opts.push({ label: 'Depth Trials', sub: 'One depth with a gear set, again and again', run: () => { show('title', false); cb.trial(); } });
+  if (cb.lab && DEV) title.opts.push({ label: 'Balancing Lab', sub: 'Set up a fight, read the combat log', run: () => { show('title', false); cb.lab(); } });
+  title.i = 0; $('version').textContent = `Preview ${PREVIEW.version} · ${PREVIEW.date}`;
   G.mode = 'title'; show('title'); renderTitle();
   setTrack('title'); // plays on through the slots and the hero choice, until a depth or the town brings its own (ADR 0126)
 }

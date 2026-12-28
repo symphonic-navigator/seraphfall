@@ -95,14 +95,13 @@ try {
   check(intent === 'stand', `a click on a crate shoots it (${intent})`);
   await ev(async () => (await import('./js/input.js')).setControlPreset('wasd'));
 
-  // the pad: one Multishot per press as before, and no first steps
+  // the pad: one Multishot per press as before
   await ev(() => localStorage.removeItem('seraphfall.kbIntro'));
   await wait(1.5);
   await ev(() => { window.__ms = 0; window.__pad = { id: 'Xbox Wireless Controller', connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: i === 2, value: i === 2 ? 1 : 0 })) }; });
   await wait(2.5);
   const pad = await ev(async () => ({ n: window.__ms, dev: (await import('./js/input.js')).In.lastDevice, g: document.querySelector('#skBow .glyph').textContent }));
   check(pad.n === 1 && pad.dev === 'pad' && pad.g === 'X', `on the pad a held X is one Multishot and the glyphs are its own (${JSON.stringify(pad)})`);
-  check(!(await intro()), 'no first steps on the pad');
 } catch (e) { fail++; console.log('FAIL', e.message); } finally {
   await browser.close(); server.close();
 }

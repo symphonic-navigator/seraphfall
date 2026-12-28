@@ -31,6 +31,7 @@ node tools/regress/trial-way-up.mjs [shot_dir]  # Depth Trials: the stairs up ar
 node tools/regress/depth-trials.mjs  # Depth Trials: default sets, foe multipliers, replay, outcomes, slots untouched (ADR 0059)
 node tools/regress/hpgraph.mjs    # life graph statistics: min, drop, taken/gained, pauses (ADR 0063); plain Node, no browser
 node tools/regress/kb-newcomer.mjs [root] [shot.png]  # first steps, two mouse buttons at once, held Multishot, F lock, pad unchanged (ADR 0109)
+node tools/regress/preview.mjs [root] [shot dir]  # title settings, version, voice switch, first steps on the pad, first gem, own fonts (ADR 0147)
 node tools/regress/touch.mjs [root] [shot_dir]  # phone screen, real multi-touch: both thumbs, buttons, menus by tapping, turn-your-phone screen, screen that does not turn (ADR 0136)
 node tools/regress/frame-limit.mjs [root] [shot.png]  # frame rate limit: pacing on 60 to 144 Hz screens, menu row, defaults, remembered (ADR 0137)
 node tools/regress/controls.mjs  # keyboard + mouse presets, click-to-move, right-click equip, Blade hold combo (ADR 0072)

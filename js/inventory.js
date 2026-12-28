@@ -791,7 +791,7 @@ function renderHints() {
     const un = upgradeCount();
     if (un) H.push(['upgradeAll', `Upgrade all (${un})`]);
     const gn = gemUpgradeCount();
-    if (gn) H.push(['note', `◆ ${gn} gem upgrade${gn > 1 ? 's' : ''}: socket by hand`]);
+    if (gn) H.push(['note', `◆ ${gn} gem upgrade${gn > 1 ? 's' : ''}: select a gem, then Socket…`]);
     const pe = petErrand();
     if (pe.ok) { const junk = errandItems(); if (junk.length) H.push(['givePet', `${pe.name}: sacrifice ${junk.length} for ✦ ${offeringValue(junk)}`]); }
     else if (pe.why) H.push(['note', pe.why]);

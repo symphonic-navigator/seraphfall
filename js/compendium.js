@@ -34,7 +34,7 @@ const r1 = (v) => Math.round(v * 10) / 10;
 const g = glyph;
 const KIND_NAME = { sword: 'sword', axe: 'axe', wand: 'wand', bow: 'bow', crossbow: 'crossbow', tome: 'spellbook', quiver: 'quiver', shield: 'shield' };
 const kinds = (list) => list.map((k) => KIND_NAME[k] || k).join(' or ');
-const run = () => (G.player && G.mode !== 'title' ? G.player : null);
+const run = () => (G.player && G.mode !== 'title' && G.mode !== 'settings' ? G.player : null);
 const youTag = (on, label = 'you') => (on ? ` <span class="cx-you">${label}</span>` : '');
 const row = (k, v) => `<tr><th>${k}</th><td>${v}</td></tr>`;
 const table = (rows) => `<table class="cx-t">${rows.join('')}</table>`;
@@ -288,8 +288,8 @@ function renderPage() {
   $('cxPage').scrollTop = 0;
 }
 
-// `back`: the mode to return to on close ('pause' or 'title')
-export function openCompendium(back = 'pause') {
+// `back`: the mode to return to on close
+export function openCompendium(back = 'pause') { // 'pause' or 'settings'
   state.back = back;
   G.mode = 'codex';
   renderList(); renderPage();
@@ -300,7 +300,7 @@ export function openCompendium(back = 'pause') {
 function close() {
   show('compendium', false);
   G.mode = state.back;
-  if (state.back === 'pause') show('pause');
+  show('pause'); // the same menu, in a run or from the title
   sfx('menu');
 }
 function pick(i) {

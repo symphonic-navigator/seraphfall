@@ -39,7 +39,7 @@ const $ = (id) => document.getElementById(id);
 const BTN = { skSword: 'attack', skBow: 'bow', skSpell: 'spell', skHeal: 'heal', skDodge: 'dodge', skPortal: 'portal', skLock: 'lock', skMap: 'map', skUpg: 'quickUpgrade', skInv: 'inv', skPause: 'pause' };
 const HOLD = { attack: 1, bow: 1, spell: 1 };
 // screens where B / Esc means "back": they get a round button for it
-const BACK = { slots: 1, ach: 1, class: 1, inv: 1, pause: 1, codex: 1, altar: 1, debug: 1, tools: 1, trial: 1, lab: 1 };
+const BACK = { slots: 1, ach: 1, class: 1, inv: 1, pause: 1, settings: 1, codex: 1, altar: 1, debug: 1, tools: 1, trial: 1, lab: 1 };
 
 const fingers = new Map(); // pointerId -> { kind: 'move' | 'aim', act, x0, y0, el }
 let host = {}, stick = null, knob = null, back = null, aimT = 0, playing = false, lastCls = '', lastBack = null, ghost = false;
