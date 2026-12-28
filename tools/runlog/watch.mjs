@@ -142,8 +142,8 @@ line('# Watch\n');
 line(`- Newest activity: ${Number.isFinite(newest) ? `${new Date(newest).toISOString()} (${clock(newest)} Vienna), ${Math.round((now - newest) / 60e3)} min ago` : 'none'}`);
 line(`- Newly finished: ${fresh.length}${fresh.length ? `, pass this as the next --after: ${new Date(fresh.at(-1).at).toISOString()}` : ''}`);
 line(`- Still being played: ${open.length ? `${open.length} fights on ${[...new Set(open.map((f) => `${f.tier} ${f.depth}`))].join(', ')} (${label(open[0])} to ${label(open.at(-1))})` : 'nothing new'}`);
-const hard = crashes.filter((c) => ms(c.at) > after && c.what !== 'stall'), stalls = crashes.filter((c) => ms(c.at) > after && c.what === 'stall').length;
-if (hard.length || stalls) line(`- Crash recorder: ${hard.map((c) => c.what).join(', ') || 'no crash'}, ${stalls} short stalls`);
+const hard = crashes.filter((c) => ms(c.at) > after && c.what !== 'stall'), stalls = crashes.filter((c) => ms(c.at) > after && c.what === 'stall');
+if (hard.length || stalls.length) line(`- Crash recorder: ${hard.map((c) => c.what).join(', ') || 'no crash'}, ${stalls.length} picture stalls${stalls.length ? `, the longest ${r(Math.max(...stalls.map((c) => c.ms || 0)) / 1e3, 0)} s` : ''}`);
 if (broken) line(`- Unreadable or incomplete documents: ${broken}`);
 line('');
 
