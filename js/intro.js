@@ -317,7 +317,7 @@ function run() {
     if (t >= CUES.boom2 && !opened) { me.songAt = performance.now() + PLAY.song * 1000; box.style.pointerEvents = 'none'; listen(false); open(); }
     if (t >= CUES.end) end(false);
   }
-  // sound needs a click or a key; a controller doesn't count for the browser, so say so before going on without
+  // sound needs a click or a key; a controller doesn't count for the browser, so say so before going on without. (In a frame, on itch.io or as an artifact, keys only arrive after a click)
   async function gate(byPad) {
     if (phase !== 'gate') return;
     if (ac) { const up = ac.resume().catch(() => {}); await Promise.race([up, new Promise((r) => setTimeout(r, 250))]); }
@@ -356,7 +356,7 @@ function run() {
     seen = new ResizeObserver(size); seen.observe(box); document.addEventListener('visibilitychange', hide); listen(true);
     phase = 'gate'; held = pads();
     if (!ac || ac.state === 'running') { play(); return; }
-    word(matchMedia('(pointer:coarse)').matches ? 'Tap to begin' : 'Press any key');
+    word(matchMedia('(pointer:coarse)').matches ? 'Tap to begin' : 'Click or press any key');
     waitPad();
   })().catch((e) => { console.warn('intro:', e); end(true); });
 }

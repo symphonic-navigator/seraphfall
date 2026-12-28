@@ -37,7 +37,7 @@ const queue = async (fn) => { if (busy >= 3) await new Promise((r) => line.push(
 await Promise.all([
   part('film', async () => { // the whole film
     const p = await open('&intro=on');
-    ok(await phase(p, 'gate'), 'waits for a press before the sound'); ok(/Press any key/.test(await p.textContent('#intro p')), 'says so');
+    ok(await phase(p, 'gate'), 'waits for a press before the sound'); ok(/press any key/.test(await p.textContent('#intro p')), 'says so');
     await p.keyboard.press('Enter'); ok(await phase(p, 'film', 20000), 'a key starts it'); ok(await p.evaluate(() => window.__intro.sound), 'with sound');
     const song = await p.waitForFunction(() => document.getElementById('title').classList.contains('show') && [window.__dbg.songAt('title')], null, { timeout: 60000 }).then((h) => h.jsonValue(), () => [0]);
     ok(await title(p), 'the title stands at the end'); ok((await mode(p)) === 'title', 'nothing chosen yet', await mode(p));
