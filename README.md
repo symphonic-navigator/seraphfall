@@ -245,7 +245,7 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `js/gfxguard.js` | Lost graphics context: the game stands still, comes back in the pause menu, or saves and reloads once; see `docs/adr/0112` |
 | `js/tuning.js` | Experiments: every tunable number (`KNOBS`), putting an experiment in force and back (`useExperiment`), the run's experiment; see `docs/adr/0037` |
 | `js/stride.js` | Swift stride: when the hero walks faster, when they brake, and the trail; see `docs/adr/0102` |
-| `js/runlog.js`, `tools/runlog/` | Dev-mode run log: one document per death and per depth (kills, drops, dust, omens, times) and the report that turns them into tables; see `docs/adr/0101` |
+| `js/runlog.js`, `tools/runlog/` | Dev-mode run log: one document per death and per depth (kills, drops, dust, omens, times) and the report that turns them into tables; see `docs/adr/0101`. `watch.mjs` writes up every depth and boss finished since a moment, next to the bot's numbers, while Chris plays (`docs/adr/0143`) |
 | `tools/regress/` | Browser regression checks (`node tools/regress/<name>.mjs`): fuse cap, companions, levels, stair gates, fight recorder, caster escape, gear sim, full-screen map |
 | `js/scaletrial.js` | The scaling test: four Depth Trials with fixed sets, Nightmare values calculated from Normal depth 8; see `docs/adr/0116` |
 | `js/trial.js`, `js/trialmul.js` | Depth Trials: play one depth for real with a gear set, tune four foe multipliers per depth (damage and life of normal foes and of elites), replay from the same start; see `docs/adr/0059` |
