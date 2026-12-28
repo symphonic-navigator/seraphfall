@@ -216,7 +216,7 @@ function afterIntro() {
   $('title').classList.add('arrive'); setTimeout(() => $('title').classList.remove('arrive'), 2800);
 }
 // The depth is rebuilt from its seed, so everything it shows must be there first, as it was then: whoever builds a depth
-// or the town waits for its pack (packs.js, ADR 0143).
+// or the town waits for its pack (packs.js, ADR 0146).
 // the Balancing Lab may show any foe
 function startLab() { G.mode = 'loading'; whenReady(everything(), () => openLab(), 'Loading every foe'); }
 // Continue / pick a slot on the title: resume that slot's run
@@ -767,7 +767,8 @@ function loadLevel(L, seed = newSeed(), opts = {}) {
   updateMinimap(0, true);
   updateHud();
   // fetched while the hero plays, built when he pauses or gets there: himself and his pet, the town, the next depth
-  ahead(heroPack(p.path, p.hero), townPack(), L < MAX_LEVEL ? depthPack(L + 1, RUN.tier) : []);
+  // (this depth first: normally all there, unless the line went dead on the way in)
+  ahead(depthPack(L, RUN.tier), heroPack(p.path, p.hero), townPack(), L < MAX_LEVEL ? depthPack(L + 1, RUN.tier) : []);
   trialDepthStart(L, opts); // Depth Trials: the trial's depth starts, or a dev run's snapshot of it
   saveNow();
 }
@@ -1504,6 +1505,6 @@ window.__dbg = {
   renderInventory,
 };
 
-// init() waits for what the title's next step needs; everything else loads behind it (packs.js, ADR 0143)
+// init() waits for what the title's next step needs; everything else loads behind it (packs.js, ADR 0146)
 const testLoad = LOAD_ALL ? loadAll() : null;
 if (testLoad) testLoad.first.then(init); else init();

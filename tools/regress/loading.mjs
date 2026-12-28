@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Smoke test: loading in steps (ADR 0143), as a player gets it (?load=need).
+// Smoke test: loading in steps (ADR 0146), as a player gets it (?load=need).
 //   the bar before the title only grows and reports to window.__load; a new hero then starts without a wait; the title waits
 //   for an intro; the way down shows the bar when the line is slow;
 //   every depth's pack holds all the models that depth asks for; a line that goes dead does not hold the game for ever
-//   node tools/regress/loading.mjs [part]   part: start | depths (or depths1, depths2: half of them each) | stall   (all: about 2 minutes)
+//   node tools/regress/loading.mjs [part]   part: start | stairs | depths (or depths1, depths2: half of them each) | stall   (all: about 2 minutes)
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -72,6 +72,23 @@ try {
     const held = await intro.evaluate(() => window.__G.mode === 'loading' && !!document.getElementById('loading')); await intro.evaluate(() => window.__end());
     check(held && await intro.waitForFunction(() => window.__G.mode === 'title' && !document.getElementById('loading'), null, { timeout: 5000 }).then(() => true, () => false), 'the title waits for the end of an intro');
     await intro.context().close();
+  }
+  if (!part || part === 'stairs') {
+    slow.rate = 0; const page = await open(); await page.evaluate(() => window.__dbg.run('bow', 'archer'));
+    // the real stairs: down to depth 2 and on to the next one, whose props are not built yet
+    const down = await page.evaluate(async () => {
+      const G = window.__G, A = await import('./js/assets.js'), out = []; G.mode = 'play'; window.__dbg.god();
+      for (let k = 0; k < 2; k++) {
+        const L = G.level, sd = G.map.stairsDown; for (const e of G.enemies) if (!e.isBoss) e.dead = true;
+        G.map.doorsOpen = true; for (const d of G.doors) d.open = 1; A.MISSED.clear(); G.stairsArmed = true;
+        for (let i = 0; i < 300 && G.level === L; i++) { if (G.mode === 'play') { G.map.rooms[G.map.stairs].cleared = true; G.player.pos.x = sd.x; G.player.pos.z = sd.z; } await new Promise((r) => setTimeout(r, 50)); }
+        for (let i = 0; i < 200 && G.mode !== 'play'; i++) await new Promise((r) => setTimeout(r, 50));
+        out.push([G.level, G.mode, A.MISSED.size, G.enemies.filter((e) => !e.model.rig && !e.unique).length]);
+      }
+      return out;
+    });
+    check(JSON.stringify(down) === '[[2,"play",0,0],[3,"play",0,0]]', `two flights of stairs down: ${JSON.stringify(down)}`);
+    await page.context().close();
   }
   if (!part || part.startsWith('depths')) {
     const one = async (L, tier) => {
