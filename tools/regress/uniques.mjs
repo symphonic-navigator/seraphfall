@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Smoke test: the Unique bosses (ADR 0088). Part 1: the draw shows all twelve over the three difficulties and never
-// repeats, players never meet one, every depth finds room for the lair. Part 2: F7 in a dev run puts one here and takes
+// Smoke test: the Unique bosses (ADR 0088, 0151). Part 1: every depth has its one boss on all three difficulties,
+// every depth finds room for the lair. Part 2: F7 in a dev run puts one here and takes
 // it away, builds one into a depth, a reload keeps it, its death pays and stays. Parts 7 and 8: leaving the depth heals it. Part 3: the Lab's picker; 4 and 5: all
-// twelve fights end in the Lab (six each), nothing of them stays behind, the Tithe-Taker gives every gem back.
-// Part 10: the Depth Trials hold the boss too, on every difficulty; so does a normal run on Nightmare and Judgement.
+// four fights end in the Lab, nothing of them stays behind, the Tithe-Taker gives every gem back.
+// Part 10: the Depth Trials hold the boss too, on every difficulty; so does a normal run on Nightmare and Judgement. Part 11: old runs with a dropped boss.
 //   node tools/regress/uniques.mjs [shot_dir] [part]   (default all; run the parts side by side to save time.
 // Serves the repo itself; needs playwright.)
 import { createServer } from 'node:http';
@@ -204,7 +204,7 @@ async function leaving() {
   const s3 = await state(); check(whole(s3) && s3.id === s1.id, `and after a reload (${JSON.stringify(s3)})`);
   await page.context().close();
 }
-// all twelve, hurt into phase 2, start over at full life
+// all four, hurt into phase 2, start over at full life
 async function resting() {
   const page = await open('?wisp=off&dev=1', () => window.__G && window.__save && ['title', 'pause'].includes(window.__G.mode));
   await page.evaluate(() => { document.getElementById('pause').classList.remove('show'); window.__dbg.run('bow', 'archer'); });
@@ -222,7 +222,7 @@ async function resting() {
     }
     return { n, bad };
   });
-  check(all.n === 12 && !all.bad.length, `all twelve start over at full life (${JSON.stringify(all)})`);
+  check(all.n === 4 && !all.bad.length, `all four start over at full life (${JSON.stringify(all)})`);
   await page.context().close();
 }
 // a gem the Tithe-Taker holds shows as held in the inventory: its socket, its item, the stats; again whole at the end

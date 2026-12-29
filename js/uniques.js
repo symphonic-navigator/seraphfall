@@ -48,8 +48,8 @@ export const UNIQUE = {
   // on top of `tiers`, life and damage of single bosses per difficulty, from Chris' fights (ADR 0138)
   single: [
     {},
-    { sexton: [0.85, 1.25], tithe: [1, 1.2], concord: [1, 1.35] }, // the last two: 14 of 14 fights won on 2026-12-29 (ADR 0151)
-    { sexton: [0.85, 1.25] },
+    { sexton: [0.85, 1.25], tithe: [1, 1.2], concord: [1, 1.35] }, // the last two won every fight on 2026-12-29 (ADR 0151)
+    { sexton: [0.85, 1.45], concord: [1, 1.35] }, // his fights on Judgement, 2026-12-29 (ADR 0151)
   ],
 };
 export const UNIQUE_DEPTHS = [2, 4, 6, 8];

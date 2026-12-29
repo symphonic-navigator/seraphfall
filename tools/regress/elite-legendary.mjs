@@ -54,7 +54,7 @@ try {
     return out;
   });
   check(res.knobs.every((g) => g === 'Elites'), `both chances are Lab knobs (${res.knobs})`);
-  check(res.base.n === 0.005 && res.base.u === 0.02, 'shipped chances, all twelve bosses in the game: named 0.5 %, Uber 2 % (ADR 0090)');
+  check(res.base.n === 0.005 && res.base.u === 0.02, 'shipped chances, all bosses in the game: named 0.5 %, Uber 2 % (ADR 0090)');
   check(res.chanceNamed === 0.005 && res.chanceUber === 0.02, 'eliteLegendaryChance picks the right knob');
   check(res.oldNamed === 0.02 && res.oldUber === 0.09, 'without the full set of bosses: named 2 %, Uber 9 %');
   check(res.namedAlways === 1 && res.uberNever === 0, 'named elite uses its own chance');
