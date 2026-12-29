@@ -23,6 +23,12 @@ While it loads, a 20-second **intro** plays: *Tidesson Communications presents* 
 
 `.github/workflows/pages.yml` can put a public site on GitHub Pages on every push to `master` (Pages is not switched on for this repository, so nothing is online there yet): the landing page in `site/` goes to the site root (with `assets/title.webp` beside it) and the game (`index.html`, `js/`, `assets/`, `music/`, `sfx/`) to `/play/` (see `docs/adr/0040`). Click once (or press a key) to enable sound; browsers do not let a gamepad unlock audio.
 
+## Build for itch.io
+
+`tools/itch/build.sh` packs what the page loads into `seraphfall-itch.zip` (about 143 MB, 512 files), leaves the `.glb` sources out and
+stops if the result is over itch.io's limits. `node tools/regress/preview.mjs <unpacked zip>` starts it and plays the first steps.
+`node tools/itch/shots.mjs <out dir> [place ...]` takes 1920x1080 pictures of a depth, the town, the inventory or a boss fight.
+
 ## Features
 
 - **Hunter first:** players can pick the Archer or the Ranger (the Hunter path). We balance the whole game against the Hunter first; the Blade and the Mystic show greyed out as *Work in progress, not yet balanced* and open only in dev mode. A saved run of one of them is kept in its slot and waits there, marked, until the path is released (`RELEASED_PATHS` in data.js, [ADR 0057](docs/adr/0057-hunter-only-release.md)).
