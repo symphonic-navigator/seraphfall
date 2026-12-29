@@ -29,12 +29,12 @@ try {
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => { errors.push(e.message); console.log('pageerror', e.message); });
-  await page.goto(url + '?wisp=off');
+  await page.goto(url + '?wisp=off&opening=off');
   await page.waitForFunction(() => window.__G && window.__ach && window.__G.mode === 'title', null, { timeout: 90000 });
   const total = await page.evaluate(() => window.__ach.list().length);
-  check(total === 91, `91 achievements listed (${total})`);
+  check(total === 92, `92 achievements listed (${total})`);
   const titleTxt = await page.evaluate(() => document.getElementById('titleMenu').textContent);
-  check(/Achievements\s*0 of 91 earned/.test(titleTxt), `title menu offers Achievements, 0 of 91 (${titleTxt.replace(/\s+/g, ' ')})`);
+  check(/Achievements\s*0 of 92 earned/.test(titleTxt), `title menu offers Achievements, 0 of 92 (${titleTxt.replace(/\s+/g, ' ')})`);
 
   // a real run: New hero -> class select -> start
   for (let i = 0; i < 40 && !(await page.evaluate(() => window.__G.mode === 'play' && !!window.__G.player)); i++) {
@@ -99,18 +99,67 @@ try {
   check(got.includes(`win.${path0}.judgement`), `victory ${path0} on Judgement earned`);
   check(got.includes('apotheosis'), 'Apotheosis earned');
 
+  check(!got.includes('infernum'), 'the hardest one is still missing');
+
+  // the inferno within (ADR 0152): three full clears by one Hardcore hero; the record goes along through save and ascent
+  const four = (t) => ({ [`${t}:2`]: 'sexton', [`${t}:4`]: 'tithe', [`${t}:6`]: 'concord', [`${t}:8`]: 'recorder' });
+  const all = { ...four(0), ...four(1), ...four(2) };
+  const win = (tier, { hc = true, thorough = true, dead = all, full, cheat } = {}) => page.evaluate(async (o) => {
+    const data = await import('./js/data.js'), G = window.__G;
+    data.RUN.tier = o.tier; data.RUN.diff = data.DIFFICULTIES[o.tier];
+    G.mode = 'play'; document.getElementById('win').classList.remove('show');
+    G.boss = { dead: true, thorough: o.thorough, secret: o.thorough };
+    G.run.hardcore = o.hc; G.run.uniques = { seen: {}, dead: o.dead };
+    if (o.full) G.run.full = o.full; else delete G.run.full;
+    if (o.cheat) G.run.cheat = true; else delete G.run.cheat;
+    window.__dbg.win();
+    for (let i = 0; i < 100 && G.mode !== 'win'; i++) await new Promise((r) => setTimeout(r, 100));
+    const s = window.__save.load(window.__save.SAVE.slot);
+    return { mode: G.mode, full: (G.run.full || []).join(), kept: (s?.run.full || []).join(), got: window.__ach.got().includes('infernum'), text: document.querySelector('#winText .crown')?.textContent || '' };
+  }, { tier, hc, thorough, dead, full, cheat });
+  let w = await win(0, { hc: false });
+  check(!w.full && !w.text, `a hero with checkpoints is not on the road ${JSON.stringify(w)}`);
+  w = await win(0, { thorough: false });
+  check(!w.full && /closed/.test(w.text), `an elite left standing closes the road, and the win screen says so (${w.text})`);
+  w = await win(0, { dead: { '0:2': 'sexton', '0:4': 'tithe', '0:6': 'concord' } });
+  check(!w.full && /closed/.test(w.text), 'so does an old one left standing');
+  w = await win(0, { cheat: true });
+  check(!w.full && !w.kept, 'a cheated clear does not count');
+  w = await win(0);
+  check(w.kept === 'normal' && /1 of 3/.test(w.text), `Normal to the full is kept with the waiting winner ${JSON.stringify(w)}`);
+  if (shots) await page.screenshot({ path: `${shots}/crown-win.png` });
+  w = await win(2, { full: ['normal'] });
+  check(!w.got && !w.text, `Judgement without a full Nightmare earns nothing ${JSON.stringify(w)}`);
+  w = await win(1, { full: ['normal'] });
+  check(w.kept === 'normal,nightmare' && /2 of 3/.test(w.text) && !w.got, `Nightmare is the second ${JSON.stringify(w)}`);
+  // the real way on: ascend from the win screen, save, and the record is still there
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => window.__G.mode === 'play', null, { timeout: 90000 });
+  const asc = await page.evaluate(() => { window.__save.now(); return { run: (window.__G.run.full || []).join(), saved: (window.__save.load().run.full || []).join(), hc: window.__G.run.hardcore }; });
+  check(asc.run === 'normal,nightmare' && asc.saved === asc.run && asc.hc, `ascending keeps the record ${JSON.stringify(asc)}`);
+  if (shots) {
+    await page.evaluate(async () => { const A = await import('./js/achievements.js'); window.__G.mode = 'title'; A.openAch(); document.querySelector('.achGrid.crown').scrollIntoView(); });
+    await page.waitForTimeout(400); await page.screenshot({ path: `${shots}/crown-road.png` });
+    await page.evaluate(() => { document.getElementById('ach').classList.remove('show'); window.__G.mode = 'play'; });
+  }
+  w = await win(2, { full: ['normal', 'nightmare'] });
+  check(w.got && /vanquished/.test(w.text), `the third full clear earns Infernum in te devicisti ${JSON.stringify(w)}`);
+  if (shots) await page.screenshot({ path: `${shots}/crown-won.png` });
+  got = await page.evaluate(() => window.__ach.got());
+
   n0 = got.length;
 
   // reload: kept, shown on the title and its screen
   await page.goto(url + '?wisp=off');
   await page.waitForFunction(() => window.__G && window.__ach && window.__G.mode === 'title', null, { timeout: 90000 });
   const t2 = await page.evaluate(() => document.getElementById('titleMenu').textContent);
-  check(t2.includes(`${n0} of 91`), `title shows ${n0} of 99 after a reload`);
+  check(t2.includes(`${n0} of 92`), `title shows ${n0} of 92 after a reload`);
   await page.evaluate(() => { const o = [...document.querySelectorAll('#titleMenu .opt')].find((x) => x.textContent.startsWith('Achievements')); o.click(); });
   await page.waitForTimeout(300);
   const scr = await page.evaluate(() => ({ mode: window.__G.mode, tiles: document.querySelectorAll('#achList .ach').length, got: document.querySelectorAll('#achList .ach.got').length, next: document.getElementById('achNext').textContent }));
-  check(scr.mode === 'ach' && scr.tiles === 91 && scr.got === n0, `achievement screen: ${scr.tiles} tiles, ${scr.got} earned; ${scr.next}`);
+  check(scr.mode === 'ach' && scr.tiles === 92 && scr.got === n0, `achievement screen: ${scr.tiles} tiles, ${scr.got} earned; ${scr.next}`);
   if (shots) await page.screenshot({ path: `${shots}/achievements.png` });
+  if (shots) { await page.evaluate(() => document.querySelector('.achGrid.crown').scrollIntoView()); await page.screenshot({ path: `${shots}/crown-got.png` }); }
   await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowDown');
   await page.waitForTimeout(200);
   if (shots) await page.screenshot({ path: `${shots}/achievements-nav.png` });
