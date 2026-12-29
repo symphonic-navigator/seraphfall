@@ -555,18 +555,12 @@ function threatsFor(p) {
   }
   return out;
 }
-// A Unique boss's fight (ADR 0088): the bot reads every shape of red mark and the shockwave rings
+// A Unique boss's fight (ADR 0088): the bot reads every shape of red mark
 function uniqueThreats(p, out) {
   for (const t of G.telegraphs) {
     if (t.dead || t.safe || !t.onFire) continue;
     const left = t.dur - t.t;
     if (left < 0.3 && telegraphCovers(t, p.pos.x, p.pos.z, p.r + 0.1)) { const v = wayOut(t, p); out.push({ key: t, kind: 'dir', x: t.x, z: t.z, vx: v.x, vz: v.z, eta: left }); }
-  }
-  for (const h of HZ) {
-    if (h.k !== 'ring' || h.hit) continue;
-    const dx = p.pos.x - h.x, dz = p.pos.z - h.z, d = Math.hypot(dx, dz), eta = (d - h.r) / h.speed;
-    if (eta < 0 || eta > 0.16 || Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - h.gapA), Math.cos(Math.atan2(dx, dz) - h.gapA))) < h.gapW / 2 - 0.1) continue;
-    out.push({ key: h, kind: 'dir', x: h.x, z: h.z, vx: -dx / (d || 1), vz: -dz / (d || 1), eta }); // through the ring
   }
 }
 // the shortest way out of a red mark
@@ -577,7 +571,7 @@ function wayOut(t, p) {
   return norm(dx || 0.01, dz);
 }
 // What a player does in such a fight besides dodging, in order: walk out of a mark or a pool early, get back from an
-// arena's edge, light a candle, keep moving. Returns a direction or null.
+// arena's edge, keep moving. Returns a direction or null.
 function uniqueWalk(b, p, e) {
   const sk = b.sk, S = e.S || {};
   for (const t of G.telegraphs) if (!t.dead && !t.safe && t.onFire && t.t > (1.05 - sk.react) * 0.7 && telegraphCovers(t, p.pos.x, p.pos.z, p.r + 0.25)) {
@@ -586,18 +580,9 @@ function uniqueWalk(b, p, e) {
   }
   for (const h of HZ) {
     if (h.k === 'edge' && Math.hypot(p.pos.x - h.x, p.pos.z - h.z) > h.R - 1.2) return steer(p, h.x - p.pos.x, h.z - p.pos.z);
-    if (h.k === 'gap' && hazardAt(h, p.pos.x, p.pos.z, 0.6)) { const v = wayOut(h, p); return steer(p, v.x, v.z); }
-    if (h.k === 'pool' && !(h.kind === 'wax' && !(h.burn > 0) && S.dark > 0) && hazardAt(h, p.pos.x, p.pos.z, 0.5)) return steer(p, p.pos.x - h.x || 0.01, p.pos.z - h.z);
-    if (h.k === 'ring' && !h.hit) { // towards the gap while there is time
-      const dx = p.pos.x - h.x, dz = p.pos.z - h.z, d = Math.hypot(dx, dz), eta = (d - h.r) / h.speed; let a = h.gapA - Math.atan2(dx, dz); a = Math.atan2(Math.sin(a), Math.cos(a));
-      if (eta > 0 && eta < 1.4 && Math.abs(a) > h.gapW / 2 - 0.25 && Math.abs(a) * d < eta * p.stats.speed * 0.9 + 1) return steer(p, dz / (d || 1) * Math.sign(a), -dx / (d || 1) * Math.sign(a));
-    }
+    if (h.k === 'pool' && hazardAt(h, p.pos.x, p.pos.z, 0.5)) return steer(p, p.pos.x - h.x || 0.01, p.pos.z - h.z);
   }
   if (S.seam && S.seam.warm < 0.6) { const h = S.seam, dx = p.pos.x - e.pos.x, dz = p.pos.z - e.pos.z, off = dx * Math.cos(h.a) - dz * Math.sin(h.a); if (Math.abs(off) < 1.7) { const s = h.dir * (dx * Math.sin(h.a) + dz * Math.cos(h.a)) > 0 ? 1 : -1; return steer(p, Math.cos(h.a) * (Math.abs(off) < 0.5 ? s : Math.sign(off)), -Math.sin(h.a) * (Math.abs(off) < 0.5 ? s : Math.sign(off))); } }
-  if (e.unique === 'moth' && !S.inLight) { // stand by a burning candle so she comes into its light; light one if few burn
-    const near = (list) => list.map((c) => ({ c, d: Math.hypot(c.x - p.pos.x, c.z - p.pos.z) })).sort((a, c) => a.d - c.d)[0], lit = S.candles.filter((c) => c.lit), t = lit.length < 3 ? near(S.candles.filter((c) => !c.lit)) : near(lit);
-    if (t && t.d > 1.3) return steer(p, t.c.x - p.pos.x, t.c.z - p.pos.z);
-  }
   return null;
 }
 // the walkable direction closest to (dx, dz)

@@ -2,6 +2,7 @@
 
 - Status: accepted, depth 2 released on 2026-12-22, depth 4 on 2026-12-23, depths 6 and 8 on 2026-12-26: all twelve are in the game (`UNIQUE.released` in `js/uniques.js`)
 - Date: 2026-12-22
+- Since 2026-12-29 there are four, one per depth, the same on every difficulty (ADR 0151). What follows about the other eight and the draw is history.
 
 ## Context
 

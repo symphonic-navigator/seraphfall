@@ -31,10 +31,9 @@ const r = await page.evaluate(async () => {
   const geos = (o) => { const s = new Set(); o.traverse((m) => { if (m.isMesh) s.add(m.geometry.uuid); }); return s; };
   const has = (o, name) => { const m = A.getModel(name, 1); if (!m) return false; const s = geos(o); return [...geos(m)].every((g) => s.has(g)); };
   UNIQUE_IDS.forEach(U.fetchBossProps);
-  const want = { cradle: 'boss_cradle', candle: 'boss_candles', quench: 'boss_quench', grave: 'boss_grave', egg: 'boss_pod', mound: 'boss_mound', lantern: 'prop_lantern' }, made = {};
+  const want = { grave: 'boss_grave', mound: 'boss_mound', lantern: 'prop_lantern' }, made = {};
   for (const k in want) { made[k] = U.PROPS[k](); await A.loadModel(want[k]); }
-  made.angel = U.PROPS.lantern(0xe8f0ff); await A.loadModel('boss_angel_lantern'); await new Promise((q) => setTimeout(q, 50));
-  want.angel = 'boss_angel_lantern';
+  await new Promise((q) => setTimeout(q, 50));
   const boss = Object.keys(want).filter((k) => !has(made[k], want[k]));
   window.__dbg.run('bow'); for (let i = 0; i < 400 && window.__G.mode !== 'play'; i++) await new Promise((q) => setTimeout(q, 100));
   const G = window.__G, gates = [], pillars = [];

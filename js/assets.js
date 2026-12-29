@@ -156,11 +156,9 @@ function hullGeometry(geo, push) {
 // themselves, so lava cracks, lantern glass and mushroom caps stay bright in the dark. `k` = strength.
 const hot = (r, g, b) => (r > 150 && r > b * 1.7 && r - b > 70 ? Math.min(1, (r - 130) / 90) : 0);
 const GLOWS = {
-  prop_crown: { k: 0.4, lit: () => 1 }, boss_cradle: { k: 0.22, lit: () => 1 },
+  prop_crown: { k: 0.4, lit: () => 1 },
   pillar_hell: { k: 1.1, lit: hot }, prop_lantern: { k: 0.9, lit: hot }, town_lamp: { k: 0.9, lit: hot }, town_campfire: { k: 0.9, lit: hot },
   prop_gate: { k: 0.7, lit: hot },
-  boss_angel_lantern: { k: 0.8, lit: (r, g, b) => (Math.min(r, g, b) > 165 ? Math.min(1, (Math.min(r, g, b) - 150) / 60) : 0) },
-  boss_pod: { k: 1.2, lit: (r, g, b) => (g > 150 && g > b * 1.6 && g > r * 1.1 ? Math.min(1, (g - 130) / 80) : 0) },
   prop_mushrooms: { k: 0.45, lit: (r, g, b) => (g > 105 && b > r * 1.25 && g > r * 1.35 ? Math.min(1, (g - 80) / 90) : 0) },
 };
 function glowMap(map, lit) {
@@ -219,7 +217,7 @@ function prep(name, scene) {
 }
 
 // thin bars, teeth and twigs would drown in the full outline
-const FINE = new Set(['prop_gate', 'prop_trap', 'prop_lantern', 'town_lamp', 'boss_angel_lantern', 'boss_candles', 'boss_grave', 'prop_hand', 'town_altar', 'town_fountain', 'boss_quench', 'boss_cradle']);
+const FINE = new Set(['prop_gate', 'prop_trap', 'prop_lantern', 'town_lamp', 'boss_grave', 'prop_hand', 'town_altar', 'town_fountain']);
 // One model, fetched once. packs.js asks for MODEL_NAMES before the place that shows them; what only one boss needs
 // (unique_debtor) is asked for when that boss is about to appear.
 const fetched = new Map();

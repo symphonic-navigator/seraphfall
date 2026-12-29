@@ -54,7 +54,7 @@ try {
   const offer = await page.evaluate(() => [6, 8, 2].map((d) => document.querySelector(`.tbossSet[data-d="${d}"]`).selectedOptions[0].text));
   check(/^(Your hero|Set): end of depth 5/.test(offer[0]) && /^(Your hero|Set): end of depth 7/.test(offer[1]), `the heroes kept at the end of depth 5 and 7 are preselected (${offer.slice(0, 2).join(' | ')}${real ? '' : '; library entries, no run log here'})`);
   check(/^Reference set/.test(offer[2]), `without a kept hero the reference set is (${offer[2]})`);
-  if (only !== 'archon') for (const [d, ids] of [[6, ['concord', 'warden', 'pilgrim']], [8, ['recorder', 'nurse', 'herald']]]) for (const [i, id] of ids.entries()) {
+  if (only !== 'archon') for (const [d, ids] of [[6, ['concord']], [8, ['recorder']]]) for (const [i, id] of ids.entries()) {
     await page.click(`#trial [data-act=${i ? 'bossnext' : 'boss'}][data-v=${id}]`); await fighting(id); await page.waitForTimeout(500);
     const f = await facts(); await shot(`boss-test-${id}`);
     check(f.level === d && f.foes === 1 && !f.omens && f.outside && !f.awake && f.far < 25 && f.bow === `Bow from depth ${d - 1}` && (!real || f.dust === 1000 + d - 1), `${id}: alone on depth ${d}, hero of depth ${d - 1} in front of its chamber ${JSON.stringify(f)}`);
@@ -64,7 +64,7 @@ try {
     const log = await page.evaluate(() => { const l = window.__rec.last(); return l && { no: l.no, id: l.id, boss: l.boss, out: l.result.outcome, kills: l.result.kills, foes: l.foes.map((q) => q.name) }; });
     check(log && log.no !== lastNo && log.out === 'cleared' && log.kills >= 1 && /^[a-z-]+-\d{4}(-\d\d){5}$/.test(log.id) && r.txt.startsWith(log.boss), `${id}: the won fight is in the fight log at once ${JSON.stringify(log)}`); lastNo = log?.no;
     if (i === 0) await shot(`boss-test-${id}-end`);
-    if (i === 2) { await page.click('#trial [data-act=setup] >> nth=0'); await until(() => document.querySelector('#trial [data-act=boss]')); }
+    if (i === ids.length - 1) { await page.click('#trial [data-act=setup] >> nth=0'); await until(() => document.querySelector('#trial [data-act=boss]')); }
   }
   // the end boss: the hero outside the gate with the key and nobody else about; Seraphfall starts with the fall itself
   for (const id of ['archon', 'seraphfall']) {
@@ -89,18 +89,18 @@ try {
   }
   await page.click('#trial [data-act=setup] >> nth=0'); await until(() => document.querySelector('#trial [data-act=boss]'));
   // the reference set, a death, and the same fight after a reload
-  await page.selectOption('.tbossSet[data-d="8"]', 'bossref'); await page.click('#trial [data-act=boss][data-v=nurse]'); await fighting('nurse');
+  await page.selectOption('.tbossSet[data-d="8"]', 'bossref'); await page.click('#trial [data-act=boss][data-v=recorder]'); await fighting('recorder');
   check((await page.evaluate(() => window.__G.trial.setLabel)).startsWith('Reference set'), 'depth 8 can be fought in the reference set');
-  const seed = await page.evaluate(() => window.__G.levelSeed); await page.reload(); await fighting('nurse');
+  const seed = await page.evaluate(() => window.__G.levelSeed); await page.reload(); await fighting('recorder');
   check(await page.evaluate((s) => window.__G.levelSeed === s && window.__G.trial.setLabel.startsWith('Reference set') && window.__G.enemies.length === 1, seed), 'a reload starts the same fight again');
   const blows = () => page.evaluate(async () => { const E = await import('./js/entities.js'), e = window.__G.enemies.find((x) => x.unique); for (let i = 0; i < 4; i++) { e.active = true; e.invuln = false; E.damageEnemy(e, 5, 'myth'); } });
   // started over in the middle of the fight: the broken off try has its own log
-  await blows(); await page.waitForTimeout(1500); await page.evaluate(() => window.__trial.replay()); await fighting('nurse');
+  await blows(); await page.waitForTimeout(1500); await page.evaluate(() => window.__trial.replay()); await fighting('recorder');
   const off = await page.evaluate(() => { const l = window.__rec.last(); return l && { no: l.no, id: l.id, boss: l.boss, out: l.result.outcome }; });
-  check(off && off.out === 'given up' && off.boss === 'The Lullaby Nurse' && off.no > lastNo, `a fight started over keeps its own log ${JSON.stringify(off)}`); lastNo = off?.no ?? lastNo;
+  check(off && off.out === 'given up' && off.boss === 'The Recording Angel' && off.no > lastNo, `a fight started over keeps its own log ${JSON.stringify(off)}`); lastNo = off?.no ?? lastNo;
   await blows(); await page.waitForTimeout(1500);
   await page.evaluate(async () => { const E = await import('./js/entities.js'), p = window.__G.player; p.iframes = 0; p.hp = 1; E.damagePlayer(1e6, p.pos.x, p.pos.z + 1); });
-  await until(() => window.__G.trial?.ended); check(await page.evaluate((n) => { const l = window.__rec.last(); return l.no > n && l.boss === 'The Lullaby Nurse' && l.result.outcome === 'death'; }, lastNo), 'the lost fight has its own log'); check(await page.evaluate(() => window.__trial.results().at(-1).outcome === 'died' && window.__trial.results().at(-1).boss === 'nurse'), 'a death is recorded');
+  await until(() => window.__G.trial?.ended); check(await page.evaluate((n) => { const l = window.__rec.last(); return l.no > n && l.boss === 'The Recording Angel' && l.result.outcome === 'death'; }, lastNo), 'the lost fight has its own log'); check(await page.evaluate(() => window.__trial.results().at(-1).outcome === 'died' && window.__trial.results().at(-1).boss === 'recorder'), 'a death is recorded');
   await page.click('#trial [data-act=title]'); await until(() => window.__G.mode === 'title');
   check(await slots() === before, 'the saved run and the achievements are untouched');
   // an ordinary trial of the same depth: everybody lives there, the boss of the depth too (ADR 0130)

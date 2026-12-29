@@ -53,17 +53,9 @@ export const RIGS = {
   seraphfall: { height: 3.3, hitAt: 14 / 30, walkSpeed: 3.2, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5] },
   // the Unique bosses (js/uniques.js, ADR 0088). `lazy`: fetched with loadRig() when one is about to appear, never ahead
   unique_sexton: { height: 2.5, glow: 0.9, hitAt: 14 / 30, walkSpeed: 2.4, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5], lazy: true },
-  unique_rootwife: { height: 3.0, glow: 0.6, hitAt: 14 / 30, walkSpeed: 2.8, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5], lazy: true },
-  unique_moth: { height: 2.5, glow: 0.3, hitAt: 14 / 30, walkSpeed: 2.8, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5], lazy: true, float: true },
-  unique_bell: { height: 2.7, glow: 0.8, hitAt: 14 / 30, walkSpeed: 2.0, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5], lazy: true },
-  unique_abbot: { height: 2.9, glow: 0.3, hitAt: 14 / 30, walkSpeed: 1.8, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5], lazy: true, float: true },
   unique_tithe: { height: 2.6, glow: 0.8, hitAt: 14 / 30, walkSpeed: 2.6, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5], lazy: true },
   unique_concord: { height: 2.7, glow: 0.35, hitAt: 14 / 30, walkSpeed: 2.4, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5], lazy: true, float: true },
-  unique_warden: { height: 2.9, glow: 0.9, hitAt: 14 / 30, walkSpeed: 2.2, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5], lazy: true },
-  unique_pilgrim: { height: 2.8, glow: 0.7, hitAt: 14 / 30, walkSpeed: 1.9, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5], lazy: true },
   unique_recorder: { height: 3.0, glow: 0.15, hitAt: 14 / 30, walkSpeed: 2.4, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5], lazy: true, float: true },
-  unique_nurse: { height: 2.8, glow: 0.15, hitAt: 14 / 30, walkSpeed: 2.4, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5], lazy: true, float: true },
-  unique_herald: { height: 3.3, glow: 0.7, hitAt: 14 / 30, walkSpeed: 2.2, headBone: /spine\.?006$/, crown: [0, 0.3, 0, 1.5], lazy: true, float: true },
 };
 // biome -> archetype -> rig
 export const RIGGED_SKINS = {

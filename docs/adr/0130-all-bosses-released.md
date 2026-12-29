@@ -1,6 +1,7 @@
 # ADR 0130: All twelve bosses are in the game, and their achievements
 
 - Status: accepted (Chris, 2026-12-26)
+- Changed by ADR 0151: four bosses, 91 achievements
 - Completes ADR 0088 (Unique bosses); extends ADR 0066 and 0086 (achievements)
 
 ## Context
