@@ -1,22 +1,19 @@
-// Unique bosses (ADR 0088): twelve optional foes, three for each of the depths 2, 4, 6 and 8, a tier above the Uber
+// Unique bosses (ADR 0088): four optional foes, one for each of the depths 2, 4, 6 and 8, a tier above the Uber
 // Elites. Each has a gimmick of its own, two phases and a line to say; the bar at the top of the screen names the
-// gimmick, because we never hide from the player what they can do.
-//
-// They are released depth by depth, once Chris has balanced one (UNIQUE.released). The others appear only through the
-// playtest tools (F7), the debug menu and the Balancing Lab. The draw: drawUnique() gives every depth one of its three, and never one this hero has already met on that depth in an
-// earlier difficulty, so Normal + Nightmare + Judgement show all twelve.
+// gimmick, because we never hide from the player what they can do. Every difficulty has the same four. There were twelve,
+// three per depth; Chris kept the best one of each (ADR 0151), the others live on in the git history.
 //
 // How a fight is written: a boss is an ordinary entry of G.enemies with `unique: id`; entities.js hands it to
 // stepUnique() instead of the common AI. Its moves are a generator (`script`) that yields the seconds to wait (nothing
-// = one frame); `tick` runs every frame beside it for what goes on in parallel (meters, candles, orbiting lanterns).
-// Things the player can shoot (hearts, lanterns, cradles) are small G.enemies entries with `prop: true`. Shockwaves,
-// pools and the shrinking edge of an arena are hazards (HZ) that live and die with the fight.
+// = one frame); `tick` runs every frame beside it for what goes on in parallel (meters, lanterns, echoes).
+// Things the player can shoot (a lantern, chained debtors) are small G.enemies entries with `prop: true`. Burning
+// ground and the shrinking edge of an arena are hazards (HZ) that live and die with the fight.
 import * as THREE from 'three';
 import { G } from './state.js';
-import { RUN, enemyHpMul, enemyDmgMul, ENEMIES, SKINS, pick, rand, clamp, rollLoot, lootLevel, makeGem, makeLegendaryGem, legendaryTierFor, altarGemCap, gemTopTier } from './data.js';
+import { RUN, enemyHpMul, enemyDmgMul, SKINS, pick, rand, clamp, rollLoot, lootLevel, makeGem, makeLegendaryGem, legendaryTierFor, altarGemCap, gemTopTier } from './data.js';
 import { freeAt, moveCircle, lineClear, flowStep } from './dungeon.js';
 import { addTelegraph, telegraphCovers, spawnParticles, flashRing, slashArc, FX } from './gfx.js';
-import { spawnEnemy, spawnProj, spawnPickup, damagePlayer, damageEnemy, interruptAttack, flashStep, barStep, computeStats } from './entities.js';
+import { spawnEnemy, spawnProj, spawnPickup, damagePlayer, interruptAttack, flashStep, barStep, computeStats } from './entities.js';
 import { hasRig, loadRig, makeRiggedModel, updateRig } from './rigged.js';
 import { squashEnemy, shake } from './juice.js';
 import { foeSrc } from './recap.js';
@@ -24,11 +21,11 @@ import { showBanner, toast, dmgNum } from './ui.js';
 import { sfx, setTrack, currentTrack } from './audio.js';
 import { CL, logEvent, foeId } from './combatlog.js';
 import { DEV } from './dev.js';
-import { PROPS, ringMesh, discMesh, edgeMesh, gapMesh, lineMesh, echoMesh, standIn, emberRing, dispose, drawBar, fetchBossProps } from './uniquefx.js';
+import { PROPS, discMesh, edgeMesh, lineMesh, echoMesh, standIn, emberRing, dispose, drawBar, fetchBossProps } from './uniquefx.js';
 
 // ---------------------------------------------------------------- the switch, loot and shared numbers
 export const UNIQUE = {
-  released: [2, 4, 6, 8], // depths where every run meets one of its three; all out since 2026-12-26 (Chris)
+  released: [2, 4, 6, 8], // depths where every run meets its boss; all out since 2026-12-26 (Chris)
   ready: [],           // tuned, waiting for his word: F7 can play them as if they were released
   // Legendary gems (Chris, 2026-12-22, ADR 0090): one or two of a difficulty's four bosses carry one, drawn hidden when
   // the difficulty starts. The others drop a sure normal gem of the best tier. Whoever fells all four has a chance of
@@ -51,8 +48,8 @@ export const UNIQUE = {
   // on top of `tiers`, life and damage of single bosses per difficulty, from Chris' fights (ADR 0138)
   single: [
     {},
-    { sexton: [0.85, 1.25], moth: [1, 1.15] },
-    { sexton: [0.85, 1.25], moth: [1, 1.15] },
+    { sexton: [0.85, 1.25], tithe: [1, 1.2], concord: [1, 1.35] }, // the last two: 14 of 14 fights won on 2026-12-29 (ADR 0151)
+    { sexton: [0.85, 1.25] },
   ],
 };
 export const UNIQUE_DEPTHS = [2, 4, 6, 8];
@@ -62,28 +59,12 @@ export const UNIQUE_DEPTHS = [2, 4, 6, 8];
 export const UNIQUES = {
   sexton: { depth: 2, name: 'Old Mattock, the Sexton', epithet: 'Gravedigger of both sides', quote: 'Another one for the garden!', height: 2.5, r: 0.7, look: [0x5a4a34, 0x8a8a94, 0xffb040],
     hp: 2100, dmg: 21.5, speed: 2.7, lanternHp: 0.09, blindFor: 8, blindTaken: 1.35, blindDealt: 1.15, burst: 1.5, tell: 0.8, dead: 2, cap: 6, ring: 6.5 },
-  rootwife: { depth: 2, name: 'The Rootwife', epithet: 'Mother of the Hollow', quote: 'Stay. Everyone stays.', height: 3.0, r: 0.85, look: [0x4a3626, 0xa8a8a0, 0xff9a2a],
-    hp: 1850, dmg: 33, speed: 3.3, heartHp: 0.2, lash: 1.1, hold: 0.8, wireHold: 1, pods: 2, cap: 6 },
-  moth: { depth: 2, name: 'The Moth Bride', epithet: 'Left at the altar', quote: 'You came. You came after all.', height: 2.5, r: 0.6, look: [0xe8e0d4, 0x3a3030, 0xffd890],
-    hp: 1100, dmg: 29, speed: 3.6, candles: 5, light: 4, darkTaken: 0.25, dive: 1.25, dives: [1, 2], lead: 0.3, dust: 0.55, moths: [3, 5], snuff: 2, darkHeal: 0.012 },
-  bell: { depth: 4, name: 'The Bellfounder', epithet: 'Who rang for them', quote: 'Listen! They’re answering!', height: 2.7, r: 0.95, look: [0x4a4448, 0xa07868, 0xff6a1a],
-    hp: 4150, dmg: 21, speed: 2.1, heatFor: 24, cool: 4.5, coolTaken: 1.8, ringDmg: 0.9, ringSpeed: 6.2, gap: 1.5, second: 0.75, hammer: 1.4 },
-  abbot: { depth: 4, name: 'The Tallow Abbot', epithet: 'Keeper of the vigil', quote: 'Burn with me. It’s warm.', height: 2.9, r: 1.0, look: [0x4a3020, 0xf0d8a0, 0xffb030],
-    hp: 3700, dmg: 32, speed: 1.7, wickHp: 0.07, douse: 3, relight: 8, dousedTaken: 1.35, poolR: 1.9, slow: 0.55, burn: 0.45, burnFor: 4, feed: 0.012, effigies: 2, effigyHp: 1.4 },
   tithe: { depth: 4, name: 'The Tithe-Taker', epithet: 'Everything is owed', quote: 'Everything is owed.', height: 2.6, r: 0.55, look: [0x1c1a20, 0xb8a8b8, 0xffd24a],
     hp: 2400, dmg: 10.2, speed: 3.0, maxTithe: 3, perGem: 0.08, debtorHp: 0.05, back: 14, lunges2: 2, rest2: 2.2, lunge: 1.3, scales: 1.6 },
   concord: { depth: 6, name: 'Sister Concord', epithet: 'The Stitched Saint', quote: 'Heaven and hell. One cloth.', height: 2.7, r: 0.7, look: [0xe8e0d0, 0xd8b0a0, 0xff3a3a],
     hp: 4950, dmg: 26, speed: 2.3, turn: 6, mend: 8, mendTo: 0.5, beam: 1.4, cone: 1.3, seam: 0.8, seamTurn: 0.55 },
-  warden: { depth: 6, name: 'Warden Halter', epithet: 'The Lampkeeper', quote: 'Mind the lights. They bite.', height: 2.9, r: 0.95, look: [0x3a3438, 0x5a5058, 0xff7a1a],
-    hp: 10440, dmg: 28, speed: 2.1, lanterns: 4, lanternHp: 0.035, relight: 12, sweep: 1.2, hook: 0.7, slam: 1.5, angelHp: 1.2, bite: 0.012, pool: 0.4 },
-  pilgrim: { depth: 6, name: 'The Ashen Pilgrim', epithet: 'A thousand years on its knees', quote: 'Let me through. Just let me through.', height: 2.8, r: 0.9, look: [0x5a5048, 0x8a8a90, 0xffd060],
-    hp: 3950, dmg: 32, speed: 1.75, stagger: 0.7, reach: [0.25, 0.2, 0.15, 0.1], aura: 6, auraTaken: 0.75, sweep: 1.4, bomb: 1.2, bombs: 3, bolt: 0.7 },
   recorder: { depth: 8, name: 'The Recording Angel', epithet: 'It is written', quote: 'It is written. All of it.', height: 3.0, r: 0.8, look: [0xf0ece0, 0xf8f4ee, 0xffe08a],
     hp: 4400, dmg: 30, speed: 2.2, delay: 4, echoShot: 0.6, echoEvery: 0.45, trail: 0.3, trailStep: 1, trailR: 0.62, trailFor: [3.5, 4.5], quill: 0.7, ringDmg: 0.9, ringShots: 20 },
-  nurse: { depth: 8, name: 'The Lullaby Nurse', epithet: 'Hush now', quote: 'Hush now. Hush.', height: 2.8, r: 0.65, look: [0xf4f0f4, 0xf8f4f4, 0xff9ad8],
-    hp: 3800, dmg: 35, speed: 2.3, fill: 0.2, drain: 0.5, still: 1.3, sleep: 2, lull: 0.75, lullR: 2.2, lullFor: 7, lulls: [2, 3], hatch: 6, cradleHp: 0.03, note: 0.6, slap: 1.4, cap: 5 },
-  herald: { depth: 8, name: 'The Last Herald', epithet: 'Who blows the end', quote: '', height: 3.3, r: 0.95, look: [0x2a2030, 0xd8d0b8, 0xffd060],
-    hp: 5000, dmg: 26, speed: 2.0, blast: 1.2, push: 20, half: 0.42, step: 1.2, min: 5.5, fall: 1, feather: 0.65, bounce: 0.9, regrow: 16, breachFor: [6, 9] },
 };
 export const UNIQUE_IDS = Object.keys(UNIQUES);
 export const uniquesFor = (L) => UNIQUE_IDS.filter((id) => UNIQUES[id].depth === L);
@@ -91,15 +72,9 @@ export const uniqueLabel = (id) => UNIQUES[id]?.name || id;
 export const rigOf = (id) => `unique_${id}`;
 
 // ---------------------------------------------------------------- which one a depth gets
-// seen: { depth: [ids met there in the earlier difficulties] }. Pure, so a test can walk a whole three-tier run.
-export function drawUnique(seen, depth, rng = Math.random) {
-  const pool = uniquesFor(depth); if (!pool.length) return null;
-  const left = pool.filter((id) => !(seen?.[depth] || []).includes(id));
-  const from = left.length ? left : pool;
-  return from[Math.floor(rng() * from.length) % from.length];
-}
+export const bossOf = (L) => UNIQUE_IDS.find((id) => UNIQUES[id].depth === L) || null;
 // Which of a difficulty's bosses carry a legendary gem: { on: [depths], last: 0-1, the roll for one more from the fourth one slain (lastPays) }.
-// Pure like drawUnique.
+// Pure, so a test can roll it.
 export function drawLegendaries(rng = Math.random, C = UNIQUE.legendary) {
   const left = [...UNIQUE_DEPTHS], on = [];
   for (let n = rng() < C.two ? 2 : 1; n > 0; n--) on.push(left.splice(Math.floor(rng() * left.length) % left.length, 1)[0]);
@@ -107,30 +82,30 @@ export function drawLegendaries(rng = Math.random, C = UNIQUE.legendary) {
 }
 // Does the fourth boss slain drop one more? `found`: legendaries found on this difficulty, that boss's own included.
 export const lastPays = (draw, found, C = UNIQUE.legendary) => draw.last < (found <= C.lean ? C.lastLean : C.last);
-// The run's draws happen while a depth is built, when Math.random is the depth's own seeded stream (save.js): they bring
-// their own dice, or the depth would come out differently when a reload builds it again without drawing.
+// The draw happens while a depth is built, when Math.random is the depth's own seeded stream (save.js): it brings
+// its own dice, or the depth would come out differently when a reload builds it again without drawing.
 const dice = () => crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
-// a dev-mode browser can play with the draw on before the release (F7 panel)
+// a dev-mode browser can play with depths that are not released yet (F7 panel)
 const DRAW_KEY = 'seraphfall.uniques';
 const drawFlag = () => { try { return DEV ? localStorage.getItem(DRAW_KEY) : null; } catch (e) { return null; } };
 export const uniqueDrawMode = () => ({ 1: 'all', ready: 'ready' })[drawFlag()] || 'off';
-// the depths that draw a boss in this run
+// the depths that have a boss in this run
 export function uniqueDepths() {
   const m = uniqueDrawMode();
   return UNIQUE_DEPTHS.filter((d) => m === 'all' || UNIQUE.released.includes(d) || (m === 'ready' && UNIQUE.ready.includes(d)));
 }
-// With a depth: does it draw one? Without: do all four? What belongs to the finished set (the elites' lower legendary
+// With a depth: does it have one? Without: do all four? What belongs to the finished set (the elites' lower legendary
 // chances, ADR 0090) waits for all four, or players would get too few while only some depths are out.
 export const uniqueDrawOn = (L) => (L === undefined ? uniqueDepths().length === UNIQUE_DEPTHS.length : uniqueDepths().includes(L));
 // on: true = all four depths, 'ready' = those ready for release, false = as shipped
 export function setUniqueDraw(on) { try { if (on) localStorage.setItem(DRAW_KEY, on === 'ready' ? 'ready' : '1'); else localStorage.removeItem(DRAW_KEY); } catch (e) { /* no storage */ } }
-// The run keeps what it drew: G.run.uniques = { seen: { depth: [id, one per difficulty] }, dead: { 'tier:depth': id },
-// loot: [drawLegendaries(), one per difficulty] }
+// The run keeps what it met: G.run.uniques = { seen: { depth: [id, one per difficulty] }, dead: { 'tier:depth': id },
+// loot: [drawLegendaries(), one per difficulty] }. A run from before ADR 0151 may name a boss that is gone: one it had yet to
+// slay is the depth's boss now, one it has slain stays slain and counts.
 export function uniqueOfDepth(L, tier = RUN.tier) {
   if (!UNIQUE_DEPTHS.includes(L) || !G.run) return null;
-  const u = (G.run.uniques ??= { seen: {}, dead: {} }), list = (u.seen[L] ??= []);
-  if (!list[tier]) list[tier] = drawUnique({ [L]: list.filter(Boolean) }, L, dice);
-  return list[tier];
+  const u = (G.run.uniques ??= { seen: {}, dead: {} });
+  return ((u.seen[L] ??= [])[tier] = bossOf(L));
 }
 // Drawn once per difficulty and kept in the save, the extra one included: dying or reloading never rolls again.
 export function uniqueLoot(tier = RUN.tier) {
@@ -146,34 +121,30 @@ export function countLegendary(tier = RUN.tier) {
 export const legendariesFound = (tier = RUN.tier) => G.run?.uniques?.legs?.[tier] || 0;
 // What a depth is built with: the playtest panel's choice, else the draw, else nothing. main.js loadLevel asks this
 // before the level is generated, because the boss's chamber is carved with it (branches.js) and nobody else lives there.
-// `kept`: the depth comes back as it was built (a save, a visit), so nothing is drawn for it: a boss drawn there would
+// `kept`: the depth comes back as it was built (a save, a visit), so it gets none it did not have: that one would
 // count as met without ever standing anywhere.
-// A Depth Trial has no run to draw for: its boss comes from the layout's seed, so the same layout always holds the same
-// one. `want`: a boss picked in the setup (it counts on its own depth only), 'none', or nothing for the drawn one.
-export function trialUnique(want, L) {
-  if (want === 'none') return null;
-  if (UNIQUES[want]?.depth === L) return want;
-  const pool = uniqueDrawOn(L) ? uniquesFor(L) : [];
-  return pool.length ? pool[(G.levelSeed >>> 5) % pool.length] : null;
-}
+// A Depth Trial has the depth's boss as a run has it. `want` (the setup's choice): 'none' leaves it out.
+export const trialUnique = (want, L) => (want !== 'none' && uniqueDrawOn(L) ? bossOf(L) : null);
 export function uniqueToBuild(build, L, kept = false) {
   if (G.trial?.boss) return UNIQUES[G.trial.boss]?.depth === L ? G.trial.boss : null; // the boss test of the Depth Trials (bosstest.js)
   if (G.trial && !G.lab && !kept && !build.uq) return trialUnique(G.trial.uq, L);
   const run = G.run && !G.trial && !G.lab;
   if (run && (uniqueDepths().length || UNIQUES[build.uq])) uniqueLoot(); // from depth 1 on, so every checkpoint already holds it
-  return build.uq ? (UNIQUES[build.uq] ? build.uq : null) : run && !kept && uniqueDrawOn(L) ? uniqueOfDepth(L) : null;
+  if (build.uq) return build.uq === 'none' ? null : UNIQUES[build.uq] ? build.uq : bossOf(L); // a save may name one that is gone
+  return run && !kept && uniqueDrawOn(L) ? uniqueOfDepth(L) : null;
 }
 const deadKey = (L = G.level) => `${RUN.tier}:${L}`;
+const slainHere = (id) => { const d = G.run?.uniques?.dead?.[deadKey()]; return !!d && (d === id || !UNIQUES[d]); }; // slain as another one that is gone now: this chamber stays empty
 // after the depth's own foes: puts the boss into its chamber, unless this run has slain it here already
 export function placeBuiltUnique() {
-  const id = G.levelBuild?.uq; if (!UNIQUES[id] || G.run.uniques?.dead?.[deadKey()] === id) return null;
+  const id = G.levelBuild?.uq; if (!UNIQUES[id] || slainHere(id)) return null;
   const e = placeInLair(id); if (!e) return null;
   e.home4run = true;
   setTimeout(() => { if (!e.dead && G.enemies.includes(e)) toast(`Something old waits in ${G.biome.title || "the dark"}`, 'boss'); }, 5200);
   return e;
 }
 // a resumed run is restored after its depth was built (save.js restoreRun): the one it had slain here goes again
-export function dropSlainUnique() { const id = G.run?.uniques?.dead?.[deadKey()]; if (id && G.enemies.some((e) => e.home4run && e.unique === id && !e.dead)) removeUnique(); }
+export function dropSlainUnique() { if (G.enemies.some((e) => e.home4run && !e.dead && slainHere(e.unique))) removeUnique(); }
 export const lairOf = (map) => map.rooms.find((r) => r.lair) || null;
 export function placeInLair(id) {
   const room = lairOf(G.map); if (!room) return null;
@@ -238,7 +209,7 @@ function engage(e) {
   sfx('bossRoar'); setTrack('boss');
   flashRing(e.pos.x, e.pos.z, 4, EMBER, 0.6);
 }
-// gives up: back home, healing. What the hero had won so far (hearts, halves, her phase) stays won, as the life does;
+// gives up: back home, healing. What the hero had won so far (halves, her phase) stays won, as the life does;
 // only at full life does the fight start over
 function disengage(e) {
   e.active = false; e.S.awayT = 0; e.invuln = false; e.ghost = false; e.lift = 0; e.state = 'chase'; e.takeMul = 1;
@@ -274,9 +245,8 @@ function endFight(e) {
 function vanish(q) { q.dead = true; q.deathT = 0.05; q.onDeath = null; spawnParticles(q.pos.x, 0.6, q.pos.z, 10, [0x8a7a70, 0xffffff], { tex: 'smoke', speed: 1.5, up: 1.2, life: 0.5, size: 0.3 }); }
 export function releaseHero() {
   const p = G.player; if (!p) return;
-  p.slowK = p.slowM = 1; p.sleepT = 0;
+  p.slowK = 1;
   if (G.darkGems?.size) { G.darkGems.clear(); if (p.stats) computeStats(); }
-  if (G._uniqueDark) { G._bossDark = 0; G._uniqueDark = false; }
 }
 // a level goes (main.js disposeLevel): nothing of a fight may reach the next one
 export function clearUniques() { HZ.length = 0; releaseHero(); drawBar(null); }
@@ -338,10 +308,9 @@ function place(e, dt) {
   const m = e.model, S = e.S;
   m.group.position.set(e.pos.x, (e.lift || 0) + (BOSSES[e.unique].float ? Math.sin(e.bob * 1.8) * 0.12 + 0.12 : 0), e.pos.z);
   m.group.rotation.set(0, e.face + (e.yaw || 0), 0);
-  if (e.flip) { m.group.rotation.set(Math.PI, -e.face, 0); m.group.position.y = e.lift + UNIQUES[e.unique].height; }
   m.group.visible = !(e.ghost && e.lift < -1);
   if (m.rig) updateRig(e, dt);
-  e.ring.visible = !e.flip; e.ring.position.y = 0.05 - (e.lift || 0); // stays on the floor
+  e.ring.position.y = 0.05 - (e.lift || 0); // stays on the floor
   e.ring.userData.disc.material.opacity = 0.14 + Math.sin(e.bob * 3) * 0.05;
   // a bow hits several times a second: flash now and then, or the boss would stay a white silhouette
   if (e.flash > 0) { S.flashAt ??= S.t; if (S.t - S.flashAt > 0.1) e.flash = 0; if (S.t - S.flashAt > 0.6) S.flashAt = undefined; }
@@ -362,7 +331,6 @@ export function stepProp(q, dt) {
   g.position.set(q.pos.x, q.lift || 0, q.pos.z);
   if (g.userData.pulse || q.mesh?.userData.pulse) { const m = q.mesh.userData.pulse; m.userData.s0 ??= m.scale.clone(); m.scale.copy(m.userData.s0).multiplyScalar(1 + Math.sin(q.t * 6) * 0.08); }
   q.mesh?.userData.beat?.(q.t, 1, q.flash > 0 ? 0.9 : 0);
-  if (q.mesh?.userData.rock) q.mesh.rotation.z = Math.sin(q.t * 4) * 0.22;
   flashStep(q); barStep(q, q.barY || 1.9);
 }
 function prop(e, o) {
@@ -399,92 +367,43 @@ const skinHere = () => (SKINS[G.biome?.id] ? G.biome.id : 'cellar');
 // ---------------------------------------------------------------- hazards
 export const HZ = [];
 export function clearHazards() { for (const h of HZ) dispose(h.mesh); HZ.length = 0; }
-// a shockwave with one gap; run through the gap or roll through the ring
-function wave(e, o) {
-  const h = { k: 'ring', e, x: o.x ?? e.pos.x, z: o.z ?? e.pos.z, r: o.r0 ?? 0.5, speed: o.speed, max: o.max ?? 20, gapA: o.gapA, gapW: o.gapW, dmg: o.dmg, what: o.what, hit: false, mesh: ringMesh(o.color ?? 0xff8a3a, o.gapA, o.gapW) };
-  h.mesh.position.x = h.x; h.mesh.position.z = h.z; h.mesh.scale.set(h.r, 1, h.r); G.levelGroup.add(h.mesh); HZ.push(h); return h;
-}
-// a pool on the ground. kind: wax (slows, can burn), fire, holy (hurts both sides)
+// a pool on the ground. kind: fire (Sister Concord), script (the Recording Angel's burning trail)
 function pool(e, kind, x, z, r, life, o = {}) {
-  const c = { wax: [0xe8c884, 0.55, false], fire: [0xff5a10, 0.45, true], holy: [0xfff0b0, 0.4, true], ink: [0x140a1a, 0.7, false], script: [0x6a2206, 0.6, false], lull: [0xff7ac8, 0.34, true] }[kind];
-  const h = { k: 'pool', kind, e, x, z, r, life, t: 0, tick: 0, burn: 0, dmg: o.dmg ?? 0.4, mesh: discMesh(c[0], r, c[1], c[2], kind === 'wax' ? 0xfff0c0 : kind === 'script' ? 0xffa020 : c[0]) };
+  const c = { fire: [0xff5a10, 0.45, true], script: [0x6a2206, 0.6, false] }[kind];
+  const h = { k: 'pool', kind, e, x, z, r, life, t: 0, tick: 0, dmg: o.dmg ?? 0.4, mesh: discMesh(c[0], r, c[1], c[2], kind === 'script' ? 0xffa020 : c[0]) };
   h.mesh.position.x = x; h.mesh.position.z = z; G.levelGroup.add(h.mesh); HZ.push(h); return h;
 }
-// a wedge of ground breaks away for a while (the Last Herald): it glows, then it is gone; rolling over it is allowed
-function breach(e, x, z, angle, half, r, life) {
-  const h = { k: 'gap', shape: 'cone', e, x, z, angle, half, r, r0: 1.4, warm: 1.1, t: 0, life, dmg: UNIQUES.herald.fall, what: 'The fall', mesh: gapMesh(1.4, r, half, 0x05040c, 0xa8c0ff) };
-  h.mesh.position.x = x; h.mesh.position.z = z; h.mesh.rotation.y = angle - Math.PI / 2; G.levelGroup.add(h.mesh); HZ.push(h); return h;
-}
-// the hero is over the drop: hurt, and put back on firm ground at (x, z)
-function fall(h, x, z) {
-  const p = G.player; damagePlayer(h.e.dmg * h.dmg, undefined, undefined, foeSrc(h.e, h.what));
-  const at = nearFree(x, z);
-  spawnParticles(p.pos.x, 0.4, p.pos.z, 24, [0xffffff, 0xa8b8ff], { tex: 'smoke', speed: 2.5, up: 1, life: 0.7, size: 0.4 });
-  p.pos.set(at.x, 0, at.z); p.kbx = p.kbz = 0; p.iframes = Math.max(p.iframes, 1); dmgNum(p.pos, 'You fell', '#a8c0ff', true); sfx('slam');
-}
-// firm ground: inside the island's edge and not over a breach
-const overDrop = (x, z) => HZ.some((h) => (h.k === 'gap' && h.warm <= 0 && telegraphCovers(h, x, z, 0.4) && Math.hypot(x - h.x, z - h.z) > h.r0) || (h.k === 'edge' && h.mode === 'fall' && Math.hypot(x - h.x, z - h.z) > h.R - 0.6));
 // a boss's idea, said big the first time it shows in a fight
 function idea(e, title, text) { if (e.S.told) return; e.S.told = true; showBanner(title, text); }
-function ignite(h, sec) { if (h.burn > 0) return; h.burn = sec; h.tick = 0.35; h.mesh.userData.disc.material.color.setHex(0xff6a10); h.mesh.userData.disc.material.blending = THREE.AdditiveBlending; FX.blast(h.x, 0.3, h.z, [0xff8a20, 0xff4a10], h.r * 0.5); sfx('burst'); }
-// the arena's edge: outside R it burns (trench) or drops the hero (island)
+// the arena's edge: outside R it burns (Old Mattock's trench)
 function setEdge(e, S, R, o) {
   if (S.edge) { dispose(S.edge.mesh); HZ.splice(HZ.indexOf(S.edge), 1); }
   if (!R) { S.edge = null; return; }
-  const h = { k: 'edge', e, R, warm: o.warm ?? 1, tick: 0, dmg: o.dmg, mode: o.mode, what: o.what, x: e.lair.cx, z: e.lair.cz, mesh: edgeMesh(e.lair, R, o.color, o.opacity, o.rim) };
+  const h = { k: 'edge', e, R, warm: o.warm ?? 1, tick: 0, dmg: o.dmg, what: o.what, x: e.lair.cx, z: e.lair.cz, mesh: edgeMesh(e.lair, R, o.color, o.opacity, o.rim) };
   G.levelGroup.add(h.mesh); HZ.push(h); S.edge = h; return h;
 }
-export const hazardAt = (h, x, z, pad = 0) => (h.k === 'pool' ? Math.hypot(x - h.x, z - h.z) < h.r + pad : h.k === 'edge' ? Math.hypot(x - h.x, z - h.z) > h.R - pad : h.k === 'gap' ? telegraphCovers(h, x, z, pad) && Math.hypot(x - h.x, z - h.z) > h.r0 : false);
+export const hazardAt = (h, x, z, pad = 0) => (h.k === 'pool' ? Math.hypot(x - h.x, z - h.z) < h.r + pad : Math.hypot(x - h.x, z - h.z) > h.R - pad); // else: the edge
 export function updateUniques(dt) {
   const p = G.player;
   if (!p) return;
   p.slowK = 1;
   if (!activeUnique()) { if (HZ.length) clearHazards(); drawBar(null); return; }
   for (let i = HZ.length - 1; i >= 0; i--) {
-    const h = HZ[i]; if (!h) continue; // the light just killed the boss, and its hazards went with it
+    const h = HZ[i]; if (!h) continue; // the hero just fell or the fight ended, and its hazards went with it
     const d = Math.hypot(p.pos.x - h.x, p.pos.z - h.z);
-    if (h.k === 'ring') {
-      const before = h.r; h.r += h.speed * dt; h.mesh.scale.set(h.r, 1, h.r);
-      if (!h.hit && !p.dead && d > before - 0.35 && d < h.r + 0.25) {
-        const inGap = h.gapW > 0 && Math.abs(angDiff(ang(p.pos.x - h.x, p.pos.z - h.z), h.gapA)) < h.gapW / 2;
-        if (!inGap) { h.hit = true; damagePlayer(h.dmg, h.x, h.z, foeSrc(h.e, h.what), { ranged: true }); }
-      }
-      if (h.r > h.max) { dispose(h.mesh); HZ.splice(i, 1); }
-    } else if (h.k === 'pool') {
+    if (h.k === 'pool') {
       h.t += dt; h.tick -= dt;
-      if (h.burn > 0) { h.burn -= dt; if (Math.random() < dt * 14) spawnParticles(h.x + rand(-h.r, h.r) * 0.7, 0.2, h.z + rand(-h.r, h.r) * 0.7, 1, [0xffa030, 0xff5a10], { tex: 'flame', speed: 0.4, up: 2.2, grav: -1.5, life: 0.5, size: 0.35 }); if (h.burn <= 0) h.life = 0; }
       const inside = !p.dead && d < h.r + p.r * 0.4;
-      if (inside && h.kind === 'wax' && !(h.burn > 0)) p.slowK = Math.min(p.slowK ?? 1, UNIQUES.abbot.slow);
-      const hot = h.burn > 0 || h.kind === 'fire' || h.kind === 'holy';
-      if (hot && inside && h.tick <= 0) { h.tick = 0.6; damagePlayer(h.e.dmg * h.dmg, undefined, undefined, foeSrc(h.e, h.kind === 'holy' ? 'Holy light' : 'Burning ground')); }
-      if (h.kind === 'holy' && h.e && !h.e.dead && dist(h.e.pos, h) < h.r + h.e.r) { h.bossT = (h.bossT || 0) - dt; if (h.bossT <= 0) { h.bossT = 0.6; damageEnemy(h.e, h.e.maxHp * UNIQUES.warden.bite * 0.5, 'myth', { noMod: true, noKb: true, quiet: false, silent: true, skill: 'holy-light' }); } }
+      if (h.kind === 'fire' && inside && h.tick <= 0) { h.tick = 0.6; damagePlayer(h.e.dmg * h.dmg, undefined, undefined, foeSrc(h.e, 'Burning ground')); }
       if (h.kind === 'script' && h.t > 0.35 && Math.random() < dt * 5) spawnParticles(h.x + rand(-h.r, h.r) * 0.6, 0.15, h.z + rand(-h.r, h.r) * 0.6, 1, [0xffa030, 0xff5a10], { tex: 'flame', speed: 0.3, up: 1.8, grav: -1.5, life: 0.45, size: 0.3 });
       if (h.kind === 'script' && inside && h.t > 0.35 && p.iframes <= 0 && !(h.e.S.inkT > 0)) { h.e.S.inkT = 0.6; damagePlayer(h.e.dmg * h.dmg, undefined, undefined, foeSrc(h.e, 'Burning script')); } // one clock for the whole trail
       const left = h.life - h.t; h.mesh.scale.setScalar(Math.min(1, h.t * 5, Math.max(0.01, left * 2)));
       if (left <= 0) { dispose(h.mesh); HZ.splice(i, 1); }
     } else if (h.k === 'edge') {
       h.warm -= dt; h.tick -= dt;
-      h.mesh.userData.fill.material.opacity += ((h.warm > 0 ? 0.25 + Math.sin(G.time * 14) * 0.12 : h.mode === 'fall' ? 0.96 : 0.62) - h.mesh.userData.fill.material.opacity) * Math.min(1, dt * 8);
+      h.mesh.userData.fill.material.opacity += ((h.warm > 0 ? 0.25 + Math.sin(G.time * 14) * 0.12 : 0.62) - h.mesh.userData.fill.material.opacity) * Math.min(1, dt * 8);
       if (h.warm > 0 || p.dead || d < h.R + 0.1) continue;
-      if (h.mode === 'fall') {
-        if (p.dodgeT > 0) continue; // rolling over it is allowed, ending there is not
-        const a = ang(p.pos.x - h.x, p.pos.z - h.z); let q = null;
-        for (const o of [0, 0.5, -0.5, 1, -1, 1.6, -1.6]) { const x = h.x + Math.sin(a + o) * (h.R - 1.5), z = h.z + Math.cos(a + o) * (h.R - 1.5); if (!overDrop(x, z)) { q = { x, z }; break; } }
-        fall(h, (q || h).x, (q || h).z);
-      } else { p.slowK = Math.min(p.slowK ?? 1, 0.75); if (h.tick <= 0) { h.tick = 0.6; damagePlayer(h.e.dmg * h.dmg, undefined, undefined, foeSrc(h.e, h.what)); } }
-    } else if (h.k === 'gap') {
-      h.warm -= dt; h.t += dt; const f = h.mesh.userData.fill.material, left = h.life - h.t;
-      f.opacity += ((h.warm > 0 ? 0.3 + Math.sin(G.time * 16) * 0.14 : left < 0.6 ? 0.3 : 0.96) - f.opacity) * Math.min(1, dt * 9);
-      if (left <= 0) { dispose(h.mesh); HZ.splice(i, 1); continue; }
-      if (h.warm > 0 || left < 0.6 || p.dead || p.dodgeT > 0 || d < h.r0 || !telegraphCovers(h, p.pos.x, p.pos.z, -0.1)) continue;
-      // back beside the break, on the nearer side first
-      const dd = Math.min(Math.max(d, 2.5), h.r - 1), side = angDiff(ang(p.pos.x - h.x, p.pos.z - h.z), h.angle) >= 0 ? 1 : -1; let q = null;
-      for (const o of [side, -side]) for (const w of [0.7, 1.2, 2]) { const a = h.angle + o * (h.half + w / dd + 0.15), x = h.x + Math.sin(a) * dd, z = h.z + Math.cos(a) * dd; if (!q && !overDrop(x, z)) q = { x, z }; }
-      fall(h, (q || h).x, (q || h).z);
-    } else if (h.k === 'wire') {
-      h.t += dt; h.arm -= dt;
-      h.mesh.material.opacity = h.arm > 0 ? 0.08 : 0.42 + Math.sin(h.t * 5) * 0.12;
-      if (h.arm <= 0 && !p.dead && p.dodgeT <= 0 && telegraphCovers(h, p.pos.x, p.pos.z, 0.1)) { h.arm = 5; p.rootT = Math.max(p.rootT || 0, h.hold); dmgNum(p.pos, 'Held!', '#9aff7a', true); sfx('crawl'); spawnParticles(p.pos.x, 0.3, p.pos.z, 16, [0x6a4a2a, 0x8aff6a], { speed: 2, up: 2, life: 0.6 }); }
+      p.slowK = Math.min(p.slowK ?? 1, 0.75); if (h.tick <= 0) { h.tick = 0.6; damagePlayer(h.e.dmg * h.dmg, undefined, undefined, foeSrc(h.e, h.what)); }
     }
   }
 }
@@ -494,10 +413,6 @@ const hero = () => G.player;
 const aimAt = (e, lead = 0) => { const p = hero(); return ang(p.pos.x - e.pos.x + (e.S.vx || 0) * lead, p.pos.z - e.pos.z + (e.S.vz || 0) * lead); };
 const inLair = (e, x, z, m = 1) => ({ x: clamp(x, e.lair.cx - e.lair.w / 2 + m, e.lair.cx + e.lair.w / 2 - m), z: clamp(z, e.lair.cz - e.lair.h / 2 + m, e.lair.cz + e.lair.h / 2 - m) });
 const half = (e) => Math.min(e.lair.w, e.lair.h) / 2;
-function spot(e, r0, r1, from = { x: e.lair.cx, z: e.lair.cz }) {
-  for (let t = 0; t < 24; t++) { const a = rand(0, PI2), r = rand(r0, r1), c = inLair(e, from.x + Math.sin(a) * r, from.z + Math.cos(a) * r, 1.4); if (freeAt(c.x, c.z, 0.5)) return c; }
-  return nearFree(e.lair.cx, e.lair.cz);
-}
 // n places around the middle, evenly spread
 const around = (e, n, r, off = 0) => Array.from({ length: n }, (_, i) => { const a = off + i / n * PI2, c = inLair(e, e.lair.cx + Math.sin(a) * r, e.lair.cz + Math.cos(a) * r, 1.4); return nearFree(c.x, c.z); });
 const turn = (e, a, dt, k = 6) => { e.face += angDiff(a, e.face) * Math.min(1, dt * k); };
@@ -559,7 +474,7 @@ const meshes = (e, o, x, z) => { o.position.x = x; o.position.z = z; G.levelGrou
 const unmesh = (e, o) => { dispose(o); e.S.meshes = (e.S.meshes || []).filter((m) => m !== o); };
 const say = (e, text, color = '#ffb07a') => dmgNum(e.pos, text, color, true);
 
-// ================================================================ the twelve
+// ================================================================ the four
 const BOSSES = {
   // ---------------------------------------------------------------- depth 2
   sexton: {
@@ -578,7 +493,7 @@ const BOSSES = {
       if (S.edge) return;
     },
     *phase2(e, S) {
-      say(e, 'He digs you in'); yield* cast(e, 1.1); setEdge(e, S, Math.min(UNIQUES.sexton.ring, half(e) - 0.6), { mode: 'burn', dmg: 0.45, what: 'The open trench', color: 0x1a0d06, opacity: 0.2, rim: 0xff6a2a, warm: 1.4 });
+      say(e, 'He digs you in'); yield* cast(e, 1.1); setEdge(e, S, Math.min(UNIQUES.sexton.ring, half(e) - 0.6), { dmg: 0.45, what: 'The open trench', color: 0x1a0d06, opacity: 0.2, rim: 0xff6a2a, warm: 1.4 });
       slamFx(0xff6a2a)({ x: e.pos.x, z: e.pos.z, r: 3 }); yield* calm(e, 0.5);
     },
     *script(e, S) {
@@ -617,191 +532,7 @@ const BOSSES = {
     },
   },
 
-  rootwife: {
-    ownPhase: true,
-    setup(e, S, old) {
-      S.phase = old?.phase || 1; S.burst = old?.burst || [false, false, false];
-      const up = S.phase === 1; e.lift = up ? 2.4 : 0; e.flip = up; e.invuln = e.ghost = up;
-      const at = old?.spots || around(e, 3, half(e) * 0.66, rand(0, 2)); S.spots = at;
-      for (let i = 0; i < 3; i++) {
-        const a = at[i], b = at[(i + 1) % 3], len = Math.hypot(b.x - a.x, b.z - a.z), m = lineMesh(len, 0.16, 0x9aff7a, 0.4);
-        const h = { k: 'wire', e, shape: 'line', x: a.x, z: a.z, angle: ang(b.x - a.x, b.z - a.z), len, width: 0.3, t: 0, arm: 1, hold: UNIQUES.rootwife.wireHold, mesh: m };
-        m.rotation.y = h.angle; m.position.x = (a.x + b.x) / 2; m.position.z = (a.z + b.z) / 2; S.wires = [...(S.wires || []), h];
-      }
-      S.idleHang = true;
-      S.asleep = at.map((s, i) => meshes(e, PROPS.heart(S.burst[i]), s.x, s.z)); // dark until she wakes; burst ones stay husks
-    },
-    tick(e, S, dt) {
-      const U = UNIQUES.rootwife;
-      if (!S.armed) {
-        S.armed = true;
-        S.asleep.forEach((m, i) => { if (!S.burst[i]) unmesh(e, m); });
-        for (const h of S.wires) { G.levelGroup.add(h.mesh); HZ.push(h); }
-        S.hearts = S.spots.map((s, i) => !S.burst[i] && prop(e, { name: `Sap-heart ${i + 1}`, mesh: PROPS.heart(), x: s.x, z: s.z, r: 0.6, hp: U.heartHp, barY: 2.1, colors: [0xff8a1a, 0xffc060], onBreak: () => {
-          S.burst[i] = true; meshes(e, PROPS.heart(true), s.x, s.z); // an open, cold husk stays
-          const left = S.props.filter((q) => !q.dead && q.name.startsWith('Sap')).length;
-          e.hp = Math.max(1, e.hp - e.maxHp * 0.12); e.flash = 0.2; sfx('scream'); shake?.(0.3); say(e, left ? `${left} hearts left` : 'She falls!'); S.sink = left * 0.8;
-          if (!left) { toPhase2(e, S); e.lift = 1.2; e.invuln = e.ghost = true; }
-        } })).filter(Boolean);
-        S.sink = S.hearts.length * 0.8;
-      }
-      if (S.phase === 1) { e.lift += (S.sink - e.lift) * Math.min(1, dt * 3); S.hint = 'She cannot be hurt up there: burst the three glowing sap-hearts. Green roots hold you'; }
-      else S.hint = 'She crawls after you. Keep moving, her roots follow';
-      const hot = S.props.filter((q) => !q.dead && q.name.startsWith('Sap'));
-      S.meter = S.phase === 1 ? { k: hot.length / 3, label: `${hot.length} sap-hearts`, color: '#ff9a2a' } : null;
-    },
-    *phase2(e, S) {
-      for (let t = 0.5; t > 0;) { const dt = yield; t -= dt; e.lift = Math.max(0, e.lift - 5 * dt); }
-      e.lift = 0; e.flip = false; e.invuln = e.ghost = false; slamFx(0x9a7a4a, 1.5)({ x: e.pos.x, z: e.pos.z, r: 3.5 });
-      yield 2.2; // stunned by the fall
-    },
-    *script(e, S) {
-      const U = UNIQUES.rootwife;
-      const lash = (tell) => strike(e, { shape: 'line', tell, len: 13, width: 1.5, dmg: U.lash, what: 'Root lash', ranged: true, fx: beamFx(0x8a6a3a), onHit: () => { const p = hero(), a = ang(e.pos.x - p.pos.x, e.pos.z - p.pos.z), k = Math.min(20, dist(e.pos, p.pos) * 3.4); p.kbx = Math.sin(a) * k; p.kbz = Math.cos(a) * k; p.rootT = Math.max(p.rootT || 0, U.hold); } });
-      if (S.phase === 1) {
-        yield* lash(0.85); yield 0.5;
-        yield* cast(e, 0.6, 'Thorn rain');
-        for (let i = 0; i < 3; i++) { const p = hero(); mark(e, { x: p.pos.x + (S.vx || 0) * 0.3, z: p.pos.z + (S.vz || 0) * 0.3, r: 1.7, tell: 0.85, dmg: 0.9, what: 'Root spike', fx: slamFx(0x7a5a34, 0.6) }); yield 0.45; }
-        yield* calm(e, 0.6);
-        if (S.minions.length < U.cap - 1) { for (let i = 0; i < U.pods; i++) pod(e, S, U); yield 0.8; }
-        return;
-      }
-      const near = yield* approach(e, 2.6, 2.2, 1.15);
-      if (near) { yield* strike(e, { shape: 'cone', tell: 0.5, r: 3.4, half: 0.95, dmg: 1.1, what: 'Claws', fx: sweepFx(e, 0xc0a070) }); yield* strike(e, { shape: 'cone', tell: 0.38, r: 3.6, half: 0.95, dmg: 1.1, what: 'Claws', fx: sweepFx(e, 0xc0a070) }); yield 0.7; }
-      else { yield* lash(0.7); yield 0.3; }
-      for (let i = 0; i < 4; i++) { const p = hero(); mark(e, { x: p.pos.x, z: p.pos.z, r: 1.6, tell: 0.7, dmg: 0.9, what: 'Root spike', fx: slamFx(0x7a5a34, 0.6) }); yield 0.38; }
-      if (S.minions.length < 3) pod(e, S, U);
-      yield 0.9;
-    },
-  },
-
-  moth: {
-    float: true,
-    setup(e, S) { S.candles = around(e, UNIQUES.moth.candles, half(e) * 0.68, 0.3).map((c, i) => ({ ...c, lit: i % 2 === 0, mesh: meshes(e, PROPS.candle(i % 2 === 0), c.x, c.z) })); S.dust = 0; S.sinceSnuff = 0; },
-    tick(e, S, dt, p) {
-      const U = UNIQUES.moth;
-      for (const c of S.candles) {
-        if (!c.lit && dist(c, p.pos) < 1.5) { c.lit = true; sfx('dustChime'); FX.rise?.(c.x, c.z, [0xffd060, 0xffffff], 14, 0.5); }
-        c.mesh.userData.flame.visible = c.lit; if (c.lit) c.mesh.userData.flame.scale.y = 1 + Math.sin(S.t * 13 + c.x) * 0.06;
-      }
-      const lit = S.candles.filter((c) => c.lit), inLight = lit.some((c) => dist(c, e.pos) < U.light);
-      S.inLight = inLight; if (!e.invuln) e.takeMul = inLight ? 1 : U.darkTaken;
-      if (!lit.length && !e.invuln) e.hp = Math.min(e.maxHp, e.hp + e.maxHp * U.darkHeal * dt);
-      S.dust = Math.max(0, S.dust - dt * 0.25);
-      p.slowM = S.dust > 0 ? 0.75 : 1;
-      G._uniqueDark = true; G._bossDark = clamp(0.72 - lit.length * 0.12 + S.dust * 0.3, 0, 0.9);
-      if (S.ghostly !== !inLight) { S.ghostly = !inLight; e.model.group.traverse((o) => { if (o.isMesh && o.material && !o.userData.own && o.material.side !== THREE.BackSide && o.parent !== e.ring) { if (!o.userData.m0) { o.userData.m0 = o.material; o.userData.m1 = o.material.clone(); o.userData.m1.transparent = true; o.userData.m1.opacity = 0.35; } o.material = S.ghostly ? o.userData.m1 : o.userData.m0; if (o.userData.mat) o.userData.mat = o.material; } }); }
-      S.hint = lit.length ? (inLight ? 'She stands in the light: hit her now!' : 'In the dark your hits barely touch her. Lure her to a burning candle') : 'All dark: she heals. Walk past a candle to light it again';
-      S.meter = { k: lit.length / S.candles.length, label: `${lit.length} of ${S.candles.length} candles`, color: '#ffc23a' };
-    },
-    cleanup(e) { e.model.group.traverse((o) => { if (o.userData?.m0) { o.material = o.userData.m0; o.userData.mat = null; } }); },
-    *phase2(e, S) { yield* swarm(e, S); },
-    *script(e, S) {
-      const U = UNIQUES.moth, p = hero(), lit = S.candles.filter((c) => c.lit);
-      yield* hover(e, 5, 0.8);
-      // the dives: the first at the light nearest to the hero or at the hero, the rest quickly after each other where the
-      // hero is running to
-      const near = lit.filter((c) => dist(c, p.pos) < 5).sort((a, b) => dist(a, p.pos) - dist(b, p.pos))[0], n = U.dives[S.phase - 1];
-      for (let i = 0; i < n; i++) {
-        const a = !i && near && Math.random() < 0.5 ? ang(near.x - e.pos.x, near.z - e.pos.z) : aimAt(e, i ? U.lead : 0.2), len = Math.min(13, dist(p.pos, e.pos) + 4);
-        const x0 = e.pos.x, z0 = e.pos.z;
-        const ok = yield* strike(e, { shape: 'line', tell: i ? 0.7 : 0.75, len, width: 1.9, angle: a, dmg: U.dive, what: 'Dive', fx: beamFx(0xe8d8b0) });
-        if (ok) for (let t = 0.28; t > 0;) { const dt = yield; t -= dt; moveCircle(e, Math.sin(a) * (len / 0.28) * dt, Math.cos(a) * (len / 0.28) * dt); if (Math.hypot(e.pos.x - x0, e.pos.z - z0) > len) break; }
-        if (!ok) break;
-      }
-      yield 0.7;
-      yield* strike(e, { shape: 'cone', tell: 0.7, r: 8, half: 0.6, dmg: U.dust, what: 'Wing dust', color: 0xc8b48a, ranged: true, onHit: () => { S.dust = 1; }, fx: (t) => { for (let i = 0; i < 26; i++) { const b = t.angle + rand(-t.half, t.half), r = rand(1, t.r); spawnParticles(t.x + Math.sin(b) * r, 1, t.z + Math.cos(b) * r, 1, [0xe8dcc0, 0xb8a888], { tex: 'smoke', speed: 0.6, up: 0.4, life: 1, size: 0.5 }); } sfx('ghostGlide'); } });
-      fan(e, U.moths[S.phase - 1], 0.3, { dmg: 0.6, speed: 4.6, homing: 1.2, life: 3, color: 0xe8d8a0, what: 'Moths' });
-      yield 0.6;
-      S.sinceSnuff++; // in rounds: she goes for a light every second time
-      const burning = S.candles.filter((c) => c.lit);
-      if (S.sinceSnuff >= U.snuff && burning.length) {
-        S.sinceSnuff = 0; const c = burning.sort((m, n) => dist(m, e.pos) - dist(n, e.pos))[0];
-        for (let t = 3; t > 0 && dist(c, e.pos) > 1.2;) { const dt = yield; t -= dt; step(e, c.x, c.z, e.speed * 1.4, dt); }
-        yield* cast(e, 1.1, 'Snuff'); if (dist(c, e.pos) < 2.2) { c.lit = false; spawnParticles(c.x, 1.5, c.z, 12, 0x8a8088, { tex: 'smoke', speed: 0.8, up: 1.6, life: 1, size: 0.35 }); sfx('ghostFlicker'); }
-        yield* calm(e, 0.6);
-      }
-      if (S.phase === 2 && Math.random() < 0.4) yield* swarm(e, S);
-    },
-  },
-
   // ---------------------------------------------------------------- depth 4
-  bell: {
-    setup(e, S) { S.heat = 0; const q = inLair(e, e.lair.cx + e.lair.w * 0.32, e.lair.cz - e.lair.h * 0.28, 2); S.pool = nearFree(q.x, q.z); meshes(e, PROPS.quench(), S.pool.x, S.pool.z); },
-    tick(e, S, dt) {
-      const U = UNIQUES.bell;
-      if (!S.cooling) S.heat = Math.min(1, S.heat + dt / U.heatFor * (S.phase === 2 ? 1.25 : 1));
-      else e.takeMul = U.coolTaken;
-      if (Math.random() < dt * S.heat * 16) spawnParticles(e.pos.x + rand(-0.6, 0.6), rand(0.8, 2.2), e.pos.z + rand(-0.6, 0.6), 1, [0xff6a1a, 0xffc040], { tex: 'ember', speed: 0.6, up: 2, grav: -1, life: 0.8, size: 0.09 });
-      S.meter = { k: S.heat, label: S.cooling ? 'Quenching' : 'Heat', color: 'linear-gradient(90deg,#7a2a10,#ff5a10,#ffd060)' };
-      S.hint = S.cooling ? 'He is cooling down: burn him now!' : 'Run through the gap in the ring, or roll through the ring. The hotter the bell, the faster he rings';
-    },
-    *phase2(e) { say(e, 'The bell cracks'); yield 0.9; },
-    *script(e, S) {
-      const U = UNIQUES.bell;
-      if (S.heat >= 1) {
-        for (let t = 6; t > 0 && dist(S.pool, e.pos) > 1.3;) { const dt = yield; t -= dt; step(e, S.pool.x, S.pool.z, e.speed * 2.1, dt); }
-        S.cooling = true; sfx('cleanse'); FX.blast(e.pos.x, 1, e.pos.z, [0xffffff, 0xa8d8e8], 1.6);
-        for (let t = U.cool; t > 0;) { const dt = yield; t -= dt; S.heat = Math.max(0, t / U.cool); if (Math.random() < dt * 20) spawnParticles(e.pos.x + rand(-1, 1), 0.6, e.pos.z + rand(-1, 1), 1, 0xe0f0f4, { tex: 'smoke', speed: 0.6, up: 2.4, life: 1.1, size: 0.6 }); }
-        S.cooling = false; return;
-      }
-      const tolls = S.phase === 2 ? 2 : 1 + (S.heat > 0.55 ? 1 : 0);
-      for (let i = 0; i < tolls; i++) {
-        yield* cast(e, 0.85 - S.heat * 0.3, 'Toll');
-        sfx('bossShot'); shake?.(0.3); flashRing(e.pos.x, e.pos.z, 2.4, 0xffb060, 0.3);
-        const gapA = aimAt(e) + rand(-1.5, 1.5), o = { speed: U.ringSpeed * (1 + S.heat * 0.3), dmg: e.dmg * U.ringDmg, what: 'Toll of the bell', gapW: U.gap, color: S.heat > 0.6 ? 0xff5a1a : 0xffa050, max: Math.hypot(e.lair.w, e.lair.h) * 0.75 };
-        wave(e, { ...o, gapA });
-        if (S.phase === 2) { yield U.second; wave(e, { ...o, gapA: gapA + (Math.random() < 0.5 ? 1 : -1) * rand(0.7, 1.2) }); }
-        yield* calm(e, 0.75 - S.heat * 0.35);
-      }
-      yield* approach(e, 4.3, 1.5, 1.2);
-      if (dist(hero().pos, e.pos) < 5.4) yield* strike(e, { shape: 'cone', tell: 0.75, haste: 1 + S.heat * 0.25, r: 5.4, half: 1.15, dmg: U.hammer, what: 'Hammer on the chain', fx: sweepFx(e, 0xff8a3a) });
-      else yield* strike(e, { shape: 'line', tell: 0.8, len: 12, width: 1.8, dmg: U.hammer, what: 'Thrown hammer', ranged: true, fx: (t) => { beamFx(0xff8a3a)(t); slamFx(0xff8a3a)({ x: t.x + Math.sin(t.angle) * 11, z: t.z + Math.cos(t.angle) * 11, r: 1.6 }); } });
-      yield 0.45 - S.heat * 0.25;
-    },
-  },
-
-  abbot: {
-    float: true,
-    setup(e, S) { S.dark = 0; S.fat = 1; S.braziers = around(e, 3, half(e) * 0.75, 1).map((b) => ({ ...b, mesh: meshes(e, PROPS.candle(true), b.x, b.z) })); },
-    tick(e, S, dt) {
-      const U = UNIQUES.abbot;
-      if (S.dark > 0) {
-        S.dark -= dt; e.takeMul = S.dark > U.relight - U.douse ? U.dousedTaken : 1.1;
-        S.hint = 'His flame is out: no fire until it burns again'; S.meter = { k: 1 - S.dark / U.relight, label: 'The flame returns', color: '#ff9a2a' };
-        if (S.dark <= 0) { say(e, 'The flame burns again'); sfx('burst'); }
-      } else {
-        S.hint = 'Wax slows you and he sets it alight. Shoot the flame on his head to put it out'; S.meter = null;
-        if (!S.wick || S.wick.dead) S.wick = prop(e, { name: 'His flame', mesh: PROPS.wick(), x: e.pos.x, z: e.pos.z, r: 0.42, hp: U.wickHp, barY: 3.9, lift: 0, onBreak: () => { S.dark = U.relight; S.wick = null; if (e.telegraph) e.telegraph.dead = true; S.co = null; S.wait = U.douse; e.state = 'chase'; say(e, 'Doused!'); sfx('cleanse'); },
-          follow: (q) => { q.pos.set(e.pos.x - Math.SQRT1_2 * (e.r + 0.35), 0, e.pos.z - Math.SQRT1_2 * (e.r + 0.35)); q.mesh.position.set(e.pos.x - q.pos.x, UNIQUES.abbot.height * e.scale + 0.1, e.pos.z - q.pos.z); } });
-      }
-      // wax he walks through makes him fatter and tougher
-      for (const h of HZ) if (h.kind === 'wax' && !(h.burn > 0) && h.t > 1.5 && dist(h, e.pos) < h.r * 0.7) { h.life = 0; S.fat = Math.min(1.35, S.fat + 0.04); e.hp = Math.min(e.maxHp, e.hp + e.maxHp * U.feed); e.scale = S.fat; e._bs = S.fat; e.model.group.scale.setScalar(S.fat); }
-      // braziers drip
-      S.drip = (S.drip ?? 4) - dt; if (S.drip <= 0) { S.drip = 5; const b = pick(S.braziers), c = spot(e, 0.5, 2.5, b); pool(e, 'wax', c.x, c.z, U.poolR * 0.8, 14, { dmg: U.burn }); }
-    },
-    *phase2(e, S) { say(e, 'The flock walks'); yield* cast(e, 0.9); effigies(e, S); yield* calm(e, 0.6); },
-    *script(e, S) {
-      const U = UNIQUES.abbot;
-      yield* cast(e, 0.55, 'Molten wax');
-      const n = S.phase === 2 ? 4 : 3;
-      for (let i = 0; i < n; i++) { const p = hero(), x = p.pos.x + (i ? rand(-2.4, 2.4) : 0), z = p.pos.z + (i ? rand(-2.4, 2.4) : 0); mark(e, { x, z, r: U.poolR, tell: 0.95, dmg: 0.7, what: 'Molten wax', ranged: true, fx: (t) => { pool(e, 'wax', t.x, t.z, U.poolR, 13, { dmg: U.burn }); spawnParticles(t.x, 0.3, t.z, 14, [0xf0d8a0, 0xffe8c0], { tex: 'drop', speed: 3.5, up: 3, life: 0.5 }); sfx('slam'); } }); yield 0.16; }
-      yield* calm(e, 1.1);
-      yield* approach(e, 5.5, 1.6);
-      if (S.dark <= 0) {
-        yield* strike(e, { shape: 'cone', tell: 0.85, r: 8, half: 0.5, dmg: 1.1, what: 'Breath of the wick', color: 0xff7a10, ranged: true, fx: (t) => {
-          for (let i = 0; i < 40; i++) { const b = t.angle + rand(-t.half, t.half), r = rand(0.5, t.r); spawnParticles(t.x + Math.sin(b) * r, 0.7, t.z + Math.cos(b) * r, 1, [0xffb030, 0xff5a10], { tex: 'flame', speed: 1, up: 1.5, life: 0.5, size: 0.5 }); }
-          sfx('burst'); const lit = HZ.filter((h) => h.kind === 'wax' && telegraphCovers(t, h.x, h.z, h.r));
-          for (let i = 0; i < lit.length; i++) { const h = lit[i]; ignite(h, U.burnFor); for (const o of HZ) if (o.kind === 'wax' && !lit.includes(o) && Math.hypot(o.x - h.x, o.z - h.z) < o.r + h.r) lit.push(o); }
-        } });
-        if (S.phase === 2) for (const h of HZ) if (h.kind === 'wax' && Math.random() < 0.5) ignite(h, U.burnFor);
-      }
-      if (dist(hero().pos, e.pos) < 3.6 * e.scale) yield* strike(e, { tell: 0.75, r: 3.4 * e.scale, dmg: 1.4, what: 'Embrace', fx: slamFx(0xffc060) });
-      yield 0.5;
-      if (S.phase === 2 && S.minions.length < 1) effigies(e, S);
-    },
-  },
-
   tithe: {
     setup(e, S) { S.owed = []; S.debtors = []; S.backT = 0; S.spots = around(e, 3, half(e) * 0.8, 0.9); },
     tick(e, S, dt) {
@@ -880,68 +611,6 @@ const BOSSES = {
     },
   },
 
-  warden: {
-    setup(e, S) { S.lamps = []; S.relightT = 0; },
-    tick(e, S, dt) {
-      const U = UNIQUES.warden;
-      if (S.relightT > 0) S.relightT -= dt;
-      if (S.relightT <= 0 && !S.props.some((q) => !q.dead)) {
-        S.relightT = 1e9;
-        for (let i = 0; i < U.lanterns; i++) { const off = i / U.lanterns * PI2; prop(e, { name: 'Lantern with an angel', mesh: PROPS.lantern(0xe8f0ff), x: e.pos.x, z: e.pos.z, r: 0.36, hp: U.lanternHp, barY: 1.8, lure: 'some', colors: [0xffffff, 0xfff0b0], onBreak: (q) => { freeAngel(e, S, q); if (!S.props.some((x) => !x.dead && x !== q)) S.relightT = U.relight; },
-          follow: (q) => { const a = off + S.t * 0.7; q.pos.set(e.pos.x + Math.sin(a) * 2.3, 0, e.pos.z + Math.cos(a) * 2.3); } }); }
-      }
-      const n = S.props.length; S.meter = { k: n / U.lanterns, label: `${n} lanterns`, color: '#e8f0ff' };
-      S.hint = 'Shoot a lantern: the angel inside attacks whoever stands closest. Holy light burns you both';
-    },
-    *phase2(e, S) { say(e, 'Every lamp opens'); yield* cast(e, 1.1); for (const q of [...S.props]) if (!q.dead) { q.hp = 0; q.dead = true; q.onDeath(); q.onDeath = null; } yield* calm(e, 0.7); },
-    *script(e, S) {
-      const U = UNIQUES.warden, d = dist(hero().pos, e.pos);
-      if (d > 5.6) {
-        const ok = yield* strike(e, { shape: 'line', tell: 0.7, len: 14, width: 1.3, dmg: U.hook, what: 'Chain hook', ranged: true, fx: beamFx(0xc0b0a0), onHit: () => { const p = hero(), a = ang(e.pos.x - p.pos.x, e.pos.z - p.pos.z), k = dist(e.pos, p.pos) * 7; p.kbx = Math.sin(a) * k; p.kbz = Math.cos(a) * k; S.hooked = true; sfx('trapSnap'); } });
-        if (ok && S.hooked) { S.hooked = false; yield* strike(e, { tell: 0.75, r: 3.6, dmg: U.slam, what: 'Lamp slam', fx: slamFx(0xffb060, 1.3) }); yield 0.7; return; }
-        yield* approach(e, 5, 1.6, 1.3);
-      }
-      for (let i = 0; i < (S.phase === 2 ? 3 : 2); i++) { yield* strike(e, { shape: 'cone', tell: i ? 0.58 : 0.85, r: 6.4, half: 1.2, dmg: U.sweep, what: 'Lantern chain', fx: sweepFx(e, 0xffe0a0) }); yield 0.15; }
-      yield 0.6;
-      yield* cast(e, 0.5, 'Sparks'); fan(e, S.phase === 2 ? 9 : 6, 0.24, { dmg: 0.65, speed: 7.5, color: 0xff8a30, what: 'Sparks of the forge' }); yield* calm(e, 0.7);
-    },
-  },
-
-  pilgrim: {
-    setup(e, S) { S.got = 0; S.stag = 0; S.aura = 0; S.shafts = []; e.onDamage = () => { S.stag = Math.min(1, S.stag + 0.22); }; newShaft(e, S); },
-    tick(e, S, dt) {
-      const U = UNIQUES.pilgrim;
-      S.stag = Math.max(0, S.stag - dt * 0.55); S.aura = Math.max(0, S.aura - dt);
-      if (S.aura > 0) { e.takeMul = U.auraTaken; if (Math.random() < dt * 14) spawnParticles(e.pos.x + rand(-0.8, 0.8), 0.4, e.pos.z + rand(-0.8, 0.8), 1, 0xfff0b0, { speed: 0.4, up: 2.5, grav: -1, life: 0.7, size: 0.1 }); }
-      S.dealt = S.aura > 0 ? 1.2 : 1;
-      if (e.snareT > 0 && S.shafts[0]) { const s = S.shafts[0], a = ang(e.pos.x - s.x, e.pos.z - s.z); moveCircle(e, Math.sin(a) * 1.6 * dt, Math.cos(a) * 1.6 * dt); } // the snare drags it back
-      for (const s of S.shafts) if (dist(s, e.pos) < 1.5) {
-        const k = U.reach[Math.min(S.got, U.reach.length - 1)]; S.got++; e.hp = Math.min(e.maxHp, e.hp + e.maxHp * k); S.aura = U.aura;
-        say(e, `The light heals it (${Math.round(k * 100)} %)`, '#fff0b0'); sfx('heal'); FX.rise?.(e.pos.x, e.pos.z, [0xfff0b0, 0xffffff], 40, 1.2);
-        unmesh(e, s.mesh); S.shafts = S.shafts.filter((x) => x !== s); newShaft(e, S); break;
-      }
-      const near = S.shafts.reduce((m, s) => Math.min(m, dist(s, e.pos)), 99);
-      S.meter = { k: 1 - clamp(near / 14, 0, 1), label: `${Math.max(0, near - 1.5).toFixed(0)} m to the light`, color: '#ffe08a' };
-      S.hint = 'It heals when it reaches the light. Your hits slow it, a snare drags it back';
-    },
-    *phase2(e, S) { say(e, 'A second light'); newShaft(e, S); yield 0.7; },
-    *script(e, S) {
-      const U = UNIQUES.pilgrim;
-      for (let t = 1.7; t > 0;) {
-        const dt = yield; t -= dt; const s = S.shafts.slice().sort((a, b) => dist(a, e.pos) - dist(b, e.pos))[0]; if (!s) break;
-        const p = hero(), a = ang(s.x - e.pos.x, s.z - e.pos.z), block = dist(p.pos, e.pos) < 3.4 && Math.abs(angDiff(aimAt(e), a)) < 1.1;
-        if (block) break;
-        step(e, s.x, s.z, e.speed * (1 - U.stagger * S.stag), dt);
-      }
-      if (dist(hero().pos, e.pos) < 4) { yield* strike(e, { shape: 'cone', tell: 0.7, r: 4.6, half: 1.25, dmg: U.sweep, what: 'Staff sweep', fx: sweepFx(e, 0xffd060) }); yield 0.2; return; }
-      // the reliquary spills candles
-      if (CL.on) logEvent({ k: 'attack', id: foeId(e), what: 'Falling candles' });
-      const n = U.bombs + (S.phase === 2 ? 2 : 0);
-      for (let i = 0; i < n; i++) { const p = hero(), x = p.pos.x + (i ? rand(-2.6, 2.6) : 0), z = p.pos.z + (i ? rand(-2.6, 2.6) : 0); mark(e, { x, z, r: 1.9, tell: 0.95, dmg: U.bomb, what: 'Falling candle', ranged: true, fx: (t) => { slamFx(0xffb040, 0.7)(t); pool(e, 'fire', t.x, t.z, 1.2, 2.2, { dmg: 0.35 }); } }); }
-      if ((S.volley = !S.volley)) { yield 0.3; fan(e, 3 + S.phase, 0.18, { dmg: U.bolt, speed: 8.5, color: 0xffd060, what: 'Sun of the staff' }); }
-    },
-  },
-
   // ---------------------------------------------------------------- depth 8
   recorder: {
     float: true,
@@ -983,101 +652,9 @@ const BOSSES = {
     },
   },
 
-  nurse: {
-    float: true,
-    setup(e, S) { S.sleep = 0; S.lx = null; },
-    tick(e, S, dt, p) {
-      const U = UNIQUES.nurse, v = S.lx === null ? 9 : Math.hypot(p.pos.x - S.lx, p.pos.z - S.lz) / Math.max(1e-3, dt), k = Math.min(1, dt * 4) / Math.max(1e-3, dt); if (S.lx !== null) { S.mx = (S.mx || 0) * (1 - Math.min(1, dt * 4)) + (p.pos.x - S.lx) * k; S.mz = (S.mz || 0) * (1 - Math.min(1, dt * 4)) + (p.pos.z - S.lz) * k; } S.lx = p.pos.x; S.lz = p.pos.z;
-      S.v = (S.v ?? 5) + (v - (S.v ?? 5)) * Math.min(1, dt * 5);
-      const lulled = p.dodgeT <= 0 && HZ.some((h) => h.kind === 'lull' && h.t > 0.3 && Math.hypot(p.pos.x - h.x, p.pos.z - h.z) < h.r);
-      if (p.sleepT > 0) { S.sleep = 0; } else if (lulled) S.sleep += U.lull * dt; else if (S.v < U.still) S.sleep += U.fill * (S.phase === 2 ? 1.35 : 1) * dt; else S.sleep = Math.max(0, S.sleep - U.drain * dt);
-      if (S.sleep >= 1) { S.sleep = 0; p.sleepT = U.sleep; if (CL.on) logEvent({ k: 'event', id: foeId(e), what: lulled ? 'Asleep (pink circle)' : 'Asleep (stood still)' }); dmgNum(p.pos, 'Asleep…', '#ffb0e0', true); sfx('ghostFlicker'); spawnParticles(p.pos.x, 1.6, p.pos.z, 12, [0xffb0e0, 0xffffff], { speed: 0.8, up: 1.4, life: 1.2, size: 0.14 }); }
-      S.meter = { k: p.sleepT > 0 ? 1 : S.sleep, label: p.sleepT > 0 ? 'Asleep' : 'Sleep', color: 'linear-gradient(90deg,#7a4a9a,#ff9ad8)' };
-      S.hint = lulled ? 'Out of the pink circle, it puts you to sleep!' : 'Pink circles and standing still put you to sleep: roll through or run around. Break a cradle before it hatches';
-    },
-    *phase2(e) { say(e, 'She sings faster'); yield 0.8; },
-    *script(e, S) {
-      const U = UNIQUES.nurse, fast = S.phase === 2 ? 1.2 : 1;
-      if (S.minions.length < U.cap - 1 && !S.props.some((q) => !q.dead)) {
-        yield* cast(e, 0.7, 'Rocks a cradle');
-        for (let i = 0; i < S.phase; i++) { const c = spot(e, 3, half(e) * 0.85); cradle(e, S, c); }
-        yield* calm(e, 0.5);
-      }
-      yield* hover(e, 6, 0.7);
-      yield* cast(e, 0.5, 'Lullaby');
-      // sung onto the ground where the hero is and where they are heading
-      idea(e, 'She sings the floor asleep', 'Pink circles make you drowsy even while you run. Roll through or go around.');
-      for (let i = 0; i < (U.lulls[S.phase - 1] ?? U.lulls[0]); i++) { const p = hero(), c = i ? spot(e, 2.5, 5, p.pos) : inLair(e, p.pos.x + (S.mx || 0) * 0.9, p.pos.z + (S.mz || 0) * 0.9, 1.4); mark(e, { x: c.x, z: c.z, r: U.lullR, tell: 0.9, color: 0xff7ac8, what: 'Lullaby', fx: (t) => { pool(e, 'lull', t.x, t.z, U.lullR, U.lullFor); sfx('dustChime'); } }); }
-      for (let k = 0; k < (S.phase === 2 ? 3 : 2); k++) { const n = 9, off = rand(0, 1); for (let i = 0; i < n; i++) shot(e, e.pos.x, e.pos.z, off + i / n * PI2, { dmg: U.note, speed: 4.8 * fast, life: 3.6, homing: 0.35, color: 0xff9ad8, what: 'Lullaby' }); sfx('dustChime'); yield 0.55 / fast; }
-      yield* calm(e, 0.5);
-      yield* cast(e, 0.6, 'Hush'); const o = { speed: 6 * fast, dmg: e.dmg * 1, what: 'Hush', gapW: 1.3, color: 0xffb0e0, max: Math.hypot(e.lair.w, e.lair.h) * 0.7 }; wave(e, { ...o, gapA: aimAt(e) + rand(-1.3, 1.3) }); sfx('choirInhale'); yield* calm(e, 0.7);
-      const near = yield* approach(e, 3, 1.1, 1.5);
-      if (near) for (let i = 0; i < 2; i++) yield* strike(e, { shape: 'cone', tell: i ? 0.42 : 0.6, r: 4, half: 0.95, dmg: U.slap, what: 'Porcelain hands', fx: sweepFx(e, 0xffffff) });
-      else { const p = hero(); for (let i = 0; i < 3; i++) { mark(e, { x: p.pos.x, z: p.pos.z, r: 1.9, tell: 0.8, dmg: 1, what: 'Tuck in', fx: slamFx(0xffb0e0, 0.7) }); yield 0.35; } }
-      yield 0.6;
-    },
-  },
-
-  herald: {
-    float: true,
-    setup(e, S) { S.R = Math.min(half(e), 11); S.R0 = S.R; S.lowT = 0; },
-    tick(e, S, dt) {
-      const U = UNIQUES.herald;
-      if (S.R <= U.min + 0.05) { S.lowT += dt; if (S.lowT > U.regrow) { S.lowT = 0; S.R = S.R0; edge(e, S); say(e, 'The bridges return', '#a8c0ff'); } }
-      S.meter = { k: (S.R - U.min) / Math.max(1, S.R0 - U.min), label: 'Ground left', color: '#a8c0ff' };
-      S.hint = S.phase === 2 ? 'The blast comes back from the edge. Broken ground drops you, a roll carries you over' : 'Leave the cone: the ground under it breaks away for a while. A roll carries you over';
-    },
-    *phase2(e) { say(e, '…', '#ffd060'); yield 0.8; },
-    *script(e, S) {
-      const U = UNIQUES.herald, fast = S.phase === 2 ? 1.12 : 1;
-      if (!S.edge) edge(e, S);
-      // drifts around the middle so the blast has somewhere to push
-      for (let t = 0.9; t > 0;) { const dt = yield; t -= dt; const c = e.lair, d = Math.hypot(e.pos.x - c.cx, e.pos.z - c.cz); if (d > 2.2) step(e, c.cx, c.cz, e.speed * 1.6, dt, false); else step(e, c.cx + Math.sin(S.t * 0.6) * 2, c.cz + Math.cos(S.t * 0.6) * 2, e.speed, dt, false); turn(e, aimAt(e), dt); }
-      const a = aimAt(e);
-      yield* strike(e, { shape: 'cone', tell: 1, haste: fast, r: 15, half: U.half, angle: a, dmg: U.blast, what: 'The last trumpet', ranged: true, color: 0xffa030,
-        fx: (t, hit) => {
-          sfx('bossRoar'); shake?.(0.6); for (let r = 1.5; r < 13; r += 1.3) spawnParticles(t.x + Math.sin(t.angle) * r, 0.9, t.z + Math.cos(t.angle) * r, 5, [0xffe0a0, 0xffffff], { speed: 4, up: 1, life: 0.5, size: 0.16, spread: r * 0.35 });
-          const p = hero(); if (hit && p.iframes <= 0) S.push = true;
-          if (S.R > U.min) { S.R = Math.max(U.min, S.R - U.step); edge(e, S); }
-          breach(e, t.x, t.z, t.angle, t.half, S.R + 1, U.breachFor[S.phase - 1] ?? U.breachFor[0]); idea(e, 'The ground breaks', 'Every blast tears a piece out of the island. Get off it before it falls.');
-        }, onHit: () => { const p = hero(); p.kbx = Math.sin(a) * U.push; p.kbz = Math.cos(a) * U.push; } });
-      if (S.phase === 2) { // comes back from where the cone met the edge
-        const c = e.lair, x = c.cx + Math.sin(a) * S.R, z = c.cz + Math.cos(a) * S.R, p = hero(), b = ang(p.pos.x - x, p.pos.z - z);
-        for (const o of [-0.28, 0.28]) mark(e, { shape: 'line', x, z, angle: b + o, tell: 0.75, len: S.R * 2.2, width: 1.7, dmg: U.bounce, what: 'The echo of the trumpet', ranged: true, color: 0xffa030, fx: beamFx(0xffe0a0) });
-        yield 0.5;
-      }
-      yield 0.5;
-      yield* cast(e, 0.5, 'Black feathers'); for (let k = 0; k < 2 + (S.phase === 2 ? 1 : 0); k++) { fan(e, 7, 0.24, { dmg: U.feather, speed: 7.5, color: 0x9a6aff, core: 0xe0d0ff, what: 'Black feathers', angle: aimAt(e) + (k % 2 ? 0.12 : 0) }); yield 0.45; }
-      yield* calm(e, 0.6);
-      if (dist(hero().pos, e.pos) < 4) yield* strike(e, { tell: 0.75, r: 3.8, dmg: 1.4, what: 'Six wings', fx: slamFx(0x9a6aff) });
-      else { yield* cast(e, 0.6, 'The call'); wave(e, { speed: 6.5, dmg: e.dmg, what: 'The call', gapA: aimAt(e) + rand(-1.3, 1.3), gapW: 1.35, color: 0xffd060, max: S.R + 1 }); yield* calm(e, 0.7); }
-      yield 0.4;
-    },
-  },
 };
 
 // ---------------------------------------------------------------- parts of single fights
-function pod(e, S, U) { // the Rootwife's seed: a warning, then a grub
-  const c = spot(e, 1.5, 4, hero().pos), m = meshes(e, PROPS.egg(), c.x, c.z);
-  mark(e, { x: c.x, z: c.z, r: 1.1, tell: 1.6, dmg: 0.6, what: 'Seed pod', color: 0x8aff5a, fx: () => { unmesh(e, m); summon(e, 'swarmer', c.x, c.z, { cap: U.cap, hp: 0.55, name: 'Root grub', skin: 'forest', colors: [0x8aff5a, 0x5a4a2a] }); } });
-}
-function* swarm(e, S) { // the Moth Bride comes apart and gathers again where it is brightest
-  e.invuln = e.ghost = true; e.lift = -5; say(e, 'She scatters'); sfx('ghostGlide'); FX.blast(e.pos.x, 1.2, e.pos.z, [0xe8dcc0, 0xb8a888], 1.4);
-  let tick = 0, snuffed = false;
-  for (let t = 2.6; t > 0;) {
-    const dt = yield; t -= dt; tick -= dt; const p = hero(); step(e, p.pos.x, p.pos.z, 4.1, dt);
-    spawnParticles(e.pos.x + rand(-1, 1), rand(0.5, 1.8), e.pos.z + rand(-1, 1), 2, [0xe8dcc0, 0xc8b890, 0x8a7a68], { speed: 1.6, up: 0.5, life: 0.45, size: 0.16 });
-    if (tick <= 0 && dist(p.pos, e.pos) < 1.5) { tick = 0.8; hurt(e, 0.6, 'The swarm'); }
-    for (const c of S.candles) if (!snuffed && c.lit && dist(c, e.pos) < 1.4) { c.lit = false; snuffed = true; sfx('ghostFlicker'); } // it puts out the first light it flies over
-  }
-  const p = hero(), lit = S.candles.filter((c) => c.lit).sort((a, b) => dist(a, p.pos) - dist(b, p.pos))[0], at = lit ? nearFree(lit.x + 1, lit.z + 1) : spot(e, 0, 4);
-  e.pos.x = at.x; e.pos.z = at.z; mark(e, { x: at.x, z: at.z, r: 3, tell: 0.9, dmg: 1.2, what: 'Gathering', fx: slamFx(0xe8dcc0) }); yield 0.9;
-  e.lift = 0; e.invuln = e.ghost = false; yield 1.6;
-}
-function effigies(e, S) {
-  const U = UNIQUES.abbot;
-  for (let i = 0; i < U.effigies; i++) { const c = spot(e, 1.5, 4, e.pos); summon(e, 'warrior', c.x, c.z, { cap: 4, hp: U.effigyHp * 0.5, speed: 0.6, name: 'Wax effigy', colors: [0xf0d8a0, 0xffe8c0], onDeath: (m) => pool(e, 'wax', m.pos.x, m.pos.z, U.poolR, 12, { dmg: U.burn }) }); }
-}
 // gems he takes stay in their sockets but give nothing (entities.js socketGems skips G.darkGems), so a save, a death or
 // a reload can never lose one
 function tithe(e, S) {
@@ -1093,26 +670,6 @@ function payBack(e, S, q) {
   const g = S.owed.shift(); if (!g) { spawnPickup('hp', q.pos.x, q.pos.z); return; }
   G.darkGems?.delete(g); computeStats(); dmgNum(hero().pos, `${g.name} returned`, '#9dffb0', true); sfx('pickValuable');
 }
-// the Warden's prisoner: goes for whoever is closest, its jailer included
-function freeAngel(e, S, q) {
-  const U = UNIQUES.warden; pool(e, 'holy', q.pos.x, q.pos.z, 1.7, 6, { dmg: U.pool });
-  summon(e, 'swarmer', q.pos.x, q.pos.z, { cap: 6, hp: U.angelHp, skin: 'heaven', name: 'Freed angel', colors: [0xffffff, 0xfff0b0], mind: (m, dt) => {
-    const p = hero(), dh = dist(m.pos, p.pos), de = dist(m.pos, e.pos);
-    if (e.dead || dh < de - 0.5) return false;
-    m.state = 'chase'; if (de > e.r + 0.9) step(m, e.pos.x, e.pos.z, m.speed, dt);
-    else { m.biteT = (m.biteT ?? 0.5) - dt; turn(m, ang(e.pos.x - m.pos.x, e.pos.z - m.pos.z), dt); if (m.biteT <= 0) { m.biteT = 1; damageEnemy(e, e.maxHp * U.bite, 'myth', { noMod: true, noKb: true, skill: 'angel' }); slashArc(m.pos.x, m.pos.z, m.face, 1.3, 1.6, 0xfff0b0); } }
-    return true;
-  } });
-}
-function newShaft(e, S) {
-  let best = null, bd = -1; for (let i = 0; i < 10; i++) { const c = spot(e, half(e) * 0.5, half(e) * 1.1), d = Math.min(dist(c, e.pos), ...S.shafts.map((s) => dist(s, c) + 2)); if (d > bd) { bd = d; best = c; } }
-  S.shafts.push({ ...best, mesh: meshes(e, PROPS.shaft(), best.x, best.z) });
-}
-function cradle(e, S, c) {
-  const U = UNIQUES.nurse, q = prop(e, { name: 'Cradle', mesh: PROPS.cradle(), x: c.x, z: c.z, r: 0.7, hp: U.cradleHp, barY: 1.95, colors: [0xffffff, 0xffa8e0] });
-  q.follow = () => { if (q.t < U.hatch) return; q.onDeath = null; q.dead = true; sfx('porcelain'); for (let i = 0; i < 2; i++) summon(e, 'swarmer', c.x + rand(-0.6, 0.6), c.z + rand(-0.6, 0.6), { cap: U.cap, hp: 0.9, skin: 'heaven', name: 'Faceless cherub', colors: [0xffffff, 0xffa8e0] }); };
-}
-const edge = (e, S) => setEdge(e, S, S.R, { mode: 'fall', dmg: UNIQUES.herald.fall, what: 'The fall', color: 0x05040c, opacity: 0.3, rim: 0xa8c0ff, warm: 1.1 });
 
 // ---------------------------------------------------------------- the end of one (entities.js killEnemy)
 export function onUniqueDeath(e) {
@@ -1123,7 +680,7 @@ export function onUniqueDeath(e) {
   if (e.S.prevTrack) setTrack(e.S.prevTrack);
   flashRing(e.pos.x, e.pos.z, 7, EMBER, 0.9); spawnParticles(e.pos.x, 1.2, e.pos.z, 70, [EMBER, 0xffffff, 0xffd860], { speed: 7, up: 6, life: 1.2 }); shake?.(0.7); sfx('victory');
   dmgNum(e.pos, 'Slain!', '#ffb07a', true);
-  showBanner(`${U.name} is no more`, e.unique === 'pilgrim' ? '“It was empty, wasn’t it.”' : U.epithet);
+  showBanner(`${U.name} is no more`, U.epithet);
   G.run.uniquesSlain = (G.run.uniquesSlain || 0) + 1;
   if (G.lab) return;
   const legs = payLegendaries(e, L);

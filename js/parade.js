@@ -11,7 +11,6 @@ import { archonRigReady, makeArchonModel, animateArchon, fallArchon } from './ar
 import { heroReady, loadHero, makeRiggedHero } from './heroes.js';
 import { petFigure, PETS } from './companion.js';
 import { UNIQUES, rigOf } from './uniques.js';
-import { getModel, loadModel } from './assets.js';
 import { retire } from './gpufree.js';
 
 export const PARADE = { fadeIn: 0.1, fadeOut: 0.22, blow: 14 / 30, turn: 0.5, side: 3.7 }; // side: how far left of the middle, in 16ths of the picture
@@ -26,9 +25,9 @@ const groups = () => [
   { label: ['Mother Wenna', 'Father Aldric', 'Corvin Saltgrave'], rigs: ['npc_wisewoman', 'npc_priest', 'npc_gambler'] },
   foe('forest', 'swarmer', 'brute', 'shade'),
   foe('cellar', 'warrior', 'brute', 'shade'),
-  boss('sexton', 'rootwife', 'moth'),
-  boss('bell', 'warden', 'tithe'),
-  { ...boss('nurse', 'herald', 'recorder'), prop: ['boss_cradle', 1.15, -1.05, 1.15] },
+  foe('hell', 'swarmer', 'brute', 'caster'),
+  boss('sexton', 'tithe'),
+  boss('concord', 'recorder'),
   { archon: true, label: ['The Fallen Archon', 'Seraphfall'] },
 ];
 
@@ -44,7 +43,6 @@ export function openParade() {
   floor.rotation.x = -Math.PI / 2; floor.position.y = -0.01; scene.add(floor);
   P = { scene, camera, rim, floor, groups: groups().map((g) => ({ ...g, built: null, seen: false })), show: 0, now: -1 };
   if (G.player) loadHero(heroOf(G.player));
-  for (const g of P.groups) if (g.prop) loadModel(g.prop[0]);
   for (const g of P.groups) for (const r of g.rigs || []) if (!hasRig(r)) loadRig(r);
 }
 export function closeParade() {
@@ -89,11 +87,9 @@ function build(g) {
     figs = [{ obj: m.group, h: 4, w: 4.8, step: (dt) => { t += dt; animateArchon(m, dt, t, eye); }, fall: () => { if (!fallen) { fallen = true; fallArchon(m); } } }];
   } else {
     if (!g.rigs.every(hasRig)) return null;
-    figs = g.rigs.map(rigFigure); const gap = Math.max(...figs.map((f) => f.h)) * 0.5;
-    figs.forEach((f, i) => { f.obj.position.set((i - 1) * gap, 0, i === 1 ? 0.5 : -0.4); f.obj.rotation.y = (1 - i) * 0.3; });
+    figs = g.rigs.map(rigFigure); const three = figs.length > 2, gap = Math.max(...figs.map((f) => f.h)) * (three ? 0.5 : 0.62);
+    figs.forEach((f, i) => { const k = i - (figs.length - 1) / 2; f.obj.position.set(k * gap, 0, three ? (k ? -0.4 : 0.5) : 0); f.obj.rotation.y = -k * 0.3; });
   }
-  const prop = g.prop && getModel(g.prop[0], g.prop[1]);
-  if (prop) { prop.position.set(g.prop[2], 0, g.prop[3]); prop.rotation.y = 0.7; root.add(prop); }
   for (const f of figs) { root.add(f.obj); f.ry = f.obj.rotation.y; f.step(0); }
   const h = Math.max(...figs.map((f) => f.h + (f.y || 0))), xs = figs.map((f) => Math.abs(f.obj.position.x) + (f.w || f.h * 0.8) / 2);
   root.visible = false; P.scene.add(root);

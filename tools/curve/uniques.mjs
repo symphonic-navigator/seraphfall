@@ -2,7 +2,7 @@
 // Simulates the Unique bosses (ADR 0088): the Lab bot as the Hunter with the gear carried into that depth, alone with
 // each boss in a room of the size of its lair. Target: 45-75 s, dangerous (life drops well below half) but winnable.
 //
-//   node tools/curve/uniques.mjs [--seeds 12] [--only sexton,bell] [--tier 0] [--skill average] [--path bow] [--gear boss|good|start|planned] [--by] [--json out.json]
+//   node tools/curve/uniques.mjs [--seeds 12] [--only sexton,tithe] [--tier 0] [--skill average] [--path bow] [--gear boss|good|start|planned] [--by] [--json out.json]
 import { writeFile } from 'node:fs/promises';
 import { makePool, summarize } from './pool.mjs';
 

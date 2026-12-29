@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// Smoke test: all twelve Unique bosses can be fought on Judgement (ADR 0147). The setup of the Depth Trials offers them
+// Smoke test: all four Unique bosses can be fought on Judgement (ADR 0147). The setup of the Depth Trials offers them
 // there with the planned hero; each one wakes, attacks, hurts, reaches its second phase and falls. A normal run on
 // Judgement meets one of the three on depths 2, 4, 6 and 8.
-//   node tools/regress/judgement-bosses.mjs [shot_dir]   (ROOT = another tree, ONLY=moth,herald)
+//   node tools/regress/judgement-bosses.mjs [shot_dir]   (ROOT = another tree, ONLY=sexton,concord)
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -19,7 +19,7 @@ const server = createServer(async (req, res) => {
 }).listen(0);
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
-const ownPhase = ['rootwife', 'concord']; // these change with their sap-hearts and their two halves, not at half life: the Lab bot plays that
+const ownPhase = ['concord']; // she changes with her two halves, not at half life: the Lab bot plays that
 let fail = 0;
 page.on('pageerror', (e) => { fail++; console.log('pageerror', e.stack); });
 const check = (ok, msg) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${msg}`); if (!ok) fail++; };

@@ -37,17 +37,18 @@ try {
   const rule = await page.evaluate(async () => {
     const E = await import('./js/entities.js'), { RUN } = await import('./js/data.js'), G = window.__G, was = G.run, tier = RUN.tier, out = {};
     const t = (elites, uniques, on = 0) => { G.run = { elites, eliteTotal: 5, uniques }; RUN.tier = on; return E.earnedSecretEnding(); };
-    const seen = { 2: ['moth'], 4: ['bell'], 6: ['warden'], 8: ['nurse'] }, all = { '0:2': 'moth', '0:4': 'bell', '0:6': 'warden', '0:8': 'nurse' };
+    const seen = { 2: ['sexton'], 4: ['tithe'], 6: ['concord'], 8: ['recorder'] }, all = { '0:2': 'sexton', '0:4': 'tithe', '0:6': 'concord', '0:8': 'recorder' };
     out.all = t(5, { seen, dead: all });
-    out.three = t(5, { seen, dead: { '0:2': 'moth', '0:4': 'bell', '0:8': 'nurse' } });
+    out.three = t(5, { seen, dead: { '0:2': 'sexton', '0:4': 'tithe', '0:8': 'recorder' } });
     out.elite = t(4, { seen, dead: all });
     out.before = t(5, undefined);
-    out.late = t(5, { seen: { 4: ['bell'] }, dead: { '0:4': 'bell' } }); // depth 2 was passed before its bosses were released
-    out.nextTier = t(5, { seen: { 2: ['moth', 'sexton'] }, dead: { '0:2': 'moth' } }, 1); // Normal's kill does not count on Nightmare
-    out.normalMissed = t(5, { seen: { 2: ['moth', 'sexton'] }, dead: { '1:2': 'sexton' } }, 1); // nor does Normal's miss
+    out.dropped = t(5, { seen: { 2: ['moth'], 4: ['tithe'] }, dead: { '0:2': 'moth', '0:4': 'tithe' } }); // slain before that boss left the game (ADR 0151): it counts
+    out.late = t(5, { seen: { 4: ['tithe'] }, dead: { '0:4': 'tithe' } }); // depth 2 was passed before its bosses were released
+    out.nextTier = t(5, { seen: { 2: ['sexton', 'sexton'] }, dead: { '0:2': 'sexton' } }, 1); // Normal's kill does not count on Nightmare
+    out.normalMissed = t(5, { seen: { 2: ['sexton', 'sexton'] }, dead: { '1:2': 'sexton' } }, 1); // nor does Normal's miss
     G.run = was; RUN.tier = tier; return out;
   });
-  check(JSON.stringify(rule) === JSON.stringify({ all: true, three: false, elite: false, before: true, late: true, nextTier: false, normalMissed: true }), `the rule (${JSON.stringify(rule)})`);
+  check(JSON.stringify(rule) === JSON.stringify({ all: true, three: false, elite: false, before: true, dropped: true, late: true, nextTier: false, normalMissed: true }), `the rule (${JSON.stringify(rule)})`);
 
   // a real depth 2: its boss counts from the moment the depth is built, its death survives a reload
   await page.evaluate(() => { window.__G.player.iframes = 1e9; window.__dbg.down(); });
@@ -78,17 +79,17 @@ try {
     if (shots) { await page.waitForTimeout(1500); await page.screenshot({ path: path.join(shots, `secret-${name}-win.png`) }); }
     return page.evaluate(() => { const b = window.__G.boss; return { thorough: b.thorough, secret: b.secret, apo: !!b.apotheosis, said: window.__said.join(' | '), win: document.getElementById('winText').textContent, stats: document.getElementById('winStats').textContent }; });
   };
-  const met = (t, dead) => ({ seen: { 2: [0, 1, 2].map((i) => (i === t ? 'moth' : null)), 4: [0, 1, 2].map((i) => (i === t ? 'bell' : null)) }, dead });
+  const met = (t, dead) => ({ seen: { 2: [0, 1, 2].map((i) => (i === t ? 'sexton' : null)), 4: [0, 1, 2].map((i) => (i === t ? 'tithe' : null)) }, dead });
   if (!part || part === 2) {
-  const n1 = await fight(0, met(0, { '0:2': 'moth' }), 'normal-one-left');
+  const n1 = await fight(0, met(0, { '0:2': 'sexton' }), 'normal-one-left');
   check(n1.thorough && !n1.secret && /something old still breathes/.test(n1.said) && !/so much more/.test(n1.said) && /last words/.test(n1.win), `Normal, one left: no whisper, and it says why (${JSON.stringify(n1)})`);
-  const n2 = await fight(0, met(0, { '0:2': 'moth', '0:4': 'bell' }), 'normal-all');
+  const n2 = await fight(0, met(0, { '0:2': 'sexton', '0:4': 'tithe' }), 'normal-all');
   check(n2.secret && !n2.apo && /so much more/.test(n2.said) && !/last words/.test(n2.win), `Normal, all slain: the whisper (${JSON.stringify(n2)})`);
   }
   if (!part || part === 3) {
-  const j1 = await fight(2, met(2, { '2:2': 'moth' }), 'judgement-one-left');
+  const j1 = await fight(2, met(2, { '2:2': 'sexton' }), 'judgement-one-left');
   check(!j1.secret && !j1.apo && !/symmetry/.test(j1.said) && /last words/.test(j1.win), `Judgement, one left: no Apotheosis (${JSON.stringify(j1)})`);
-  const j2 = await fight(2, met(2, { '2:2': 'moth', '2:4': 'bell' }), 'judgement-all');
+  const j2 = await fight(2, met(2, { '2:2': 'sexton', '2:4': 'tithe' }), 'judgement-all');
   check(j2.secret && j2.apo && /symmetry/.test(j2.said), `Judgement, all slain: the last words and the Apotheosis (${JSON.stringify(j2)})`);
   }
   if (!part || part === 4) {

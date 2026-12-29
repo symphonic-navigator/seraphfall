@@ -1,6 +1,7 @@
 # ADR 0147: The Unique bosses on Judgement
 
 - Status: first values, live since 2026-12-28 (Vienna); waiting for Chris' play test
+- Since ADR 0151 only Old Mattock, the Tithe-Taker, Concord and the Recording Angel are left
 - Continues ADR 0088, 0138 and 0140 (was numbered 0141, a number that ADR "Judgement looks and sounds like one" also had)
 
 ## Context

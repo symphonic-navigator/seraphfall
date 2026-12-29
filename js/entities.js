@@ -277,7 +277,6 @@ export function updatePlayer(dt) {
   }
   if (heroHeld()) { heldPress(In.pressed); In.move.x = In.move.y = 0; In.aimActive = false; In.held = {}; In.pressed = {}; } // a staged scene of the Archon (archonscenes.js)
   if (G.map.isTown) { for (const k of TOWN_REST) In.held[k] = In.pressed[k] = false; p.guardHeld = false; } // nobody fights in Emberhold (ADR 0150); talking came before this (main.js)
-  if (p.sleepT > 0) { p.sleepT -= dt; In.move.x = In.move.y = 0; In.held = {}; In.pressed = {}; } // the Lullaby Nurse (uniques.js)
   // timers
   p.atkT -= dt; p.comboT -= dt; p.bowCd -= dt; p.multiCd = (p.multiCd || 0) - dt; p.spellCd -= dt; p.healCd -= dt; p.novaCd = (p.novaCd || 0) - dt;
   p.cleaveCd = (p.cleaveCd || 0) - dt; p.chargeCd = (p.chargeCd || 0) - dt; p.guardBreakT = (p.guardBreakT || 0) - dt;
@@ -314,7 +313,7 @@ export function updatePlayer(dt) {
   };
 
   // ---- swift stride: faster on foot while nothing threatens (stride.js, ADR 0102)
-  updateStride(p, dt, mv.x, mv.z, mvLen, p.atkT > 0 || p.bowShow > 0 || p.castShow > 0 || p.blocking || p.chargeT > 0 || p.rootT > 0 || (p.slowK ?? 1) * (p.slowM ?? 1) < 1 || !!G.channel);
+  updateStride(p, dt, mv.x, mv.z, mvLen, p.atkT > 0 || p.bowShow > 0 || p.castShow > 0 || p.blocking || p.chargeT > 0 || p.rootT > 0 || (p.slowK ?? 1) < 1 || !!G.channel);
 
   // ---- dodge
   if (In.pressed.dodge && p.dodgeCd <= 0 && p.dodgeT <= 0 && !(p.chargeT > 0)) {
@@ -491,7 +490,7 @@ export function updatePlayer(dt) {
     // ---- move
     let sp = walkSpeed(p) * (p.atkT > 0 ? 0.35 : 1) * (p.bowShow > 0 ? 0.6 : 1); // gems, omens, stride, up to the speed limit
     if (p.blocking) sp *= PLAYER.block.move;
-    sp *= (p.slowK ?? 1) * (p.slowM ?? 1); // wax, moth dust (uniques.js)
+    sp *= p.slowK ?? 1; // Old Mattock's burning trench (uniques.js)
     if (p.rootT > 0) sp = 0;
     if (mvLen > 0.05) { const x0 = p.pos.x, z0 = p.pos.z, want = mvLen * sp * dt; moveCircle(p, mv.x * sp * dt, mv.z * sp * dt); p.strideGo = want > 0 ? Math.hypot(p.pos.x - x0, p.pos.z - z0) / want : 0; p.walkT += dt * mvLen * 11; }
     m.body.position.y = mvLen > 0.05 && !m.rig ? Math.abs(Math.sin(p.walkT)) * 0.08 : 0; // the rig's run clip bobs on its own
@@ -994,7 +993,6 @@ export function damagePlayer(amount, fromX, fromZ, src, opts = {}) {
   const dr = p.stats.armor / (p.stats.armor + 60);
   const dmg = Math.max(1, Math.round(amount * (1 - dr)));
   pmHurt(src, amount, dmg);
-  p.sleepT = 0; // pain wakes
   p.hp -= dmg; p.hurtT = 0.2; p.iframes = 0.45; p.lastHurtT = G.time;
   rlHurt(src, dmg);
   if (TM.on) TM.taken += dmg;

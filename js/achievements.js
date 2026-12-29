@@ -42,7 +42,7 @@ export const GROUPS = [
   { id: 'depth', name: 'Depths', blurb: 'Every depth you reach, counted across the tiers: Normal 1-8, Nightmare 9-16, Judgement 17-24.' },
   { id: 'leg', name: 'Legendary gems', blurb: 'Find every pair of colours. The Altar of Chance grants them, elites drop them.' },
   { id: 'refine', name: 'Refining', blurb: 'Refine a legendary gem at the Altar of Sacrifice. Higher tiers open on the harder difficulties.' },
-  { id: 'boss', name: 'The old ones', blurb: 'One of three optional bosses waits on each of the depths 2, 4, 6 and 8. Within one run you never meet the same one twice, so Normal, Nightmare and Judgement together show all twelve.' },
+  { id: 'boss', name: 'The old ones', blurb: 'An optional boss waits on each of the depths 2, 4, 6 and 8, on every difficulty.' },
   { id: 'four', name: 'All four', blurb: 'Slay the old ones of depths 2, 4, 6 and 8 on the same difficulty.' },
   { id: 'win', name: 'Victories', blurb: 'Slay the Fallen Archon with every path, on every tier.' },
   { id: 'apo', name: 'Apotheosis', blurb: 'The end of every road.' },
@@ -70,7 +70,7 @@ REFINE_TIERS.forEach((t) => {
     desc: `Refine a legendary gem to ${GEM_TIERS[t - 1]} (tier ${['I', 'II', 'III', 'IV', 'V', 'VI'][t - 1]}). Possible from ${where.name} on.`, css: where.css });
 });
 for (const [id, u] of Object.entries(UNIQUES)) {
-  ACHIEVEMENTS.push({ id: `boss.${id}`, group: 'boss', L: u.depth, name: u.name, desc: `${u.epithet}. One of the three old ones of depth ${u.depth}.` });
+  ACHIEVEMENTS.push({ id: `boss.${id}`, group: 'boss', L: u.depth, name: u.name, desc: `${u.epithet}. The old one of depth ${u.depth}.` });
 }
 DIFFICULTIES.forEach((d, ti) => {
   ACHIEVEMENTS.push({ id: `four.${d.id}`, group: 'four', tier: ti, name: `All four · ${d.name}`,

@@ -16,11 +16,12 @@ const PLAN = {
   1: { 1: [0.96, 11.8, 22.6, 35], 2: [0.86, 12.4, 19.8], 3: [0.97, 14.5, 25], 4: [0.88, 11.3, 23.6, 27], 5: [0.94, 12.3, 23.5, 30], 6: [0.90, 11.9, 22.6], 7: [0.81, 13.0, 21.8], 8: [0.76, 15.7, 25.6, 28] },
   2: { 1: [0.89, 13.8, 24.7, 36], 2: [0.81, 14.2, 22.9, 34], 3: [0.78, 15.7, 27.5, 31], 4: [0.75, 13.7, 25.8, 31], 5: [0.74, 11.9, 24.8, 30], 6: [0.75, 13.5, 24.8, 31], 7: [0.67, 15.0, 24.5, 33], 8: [0.61, 17.0, 26.5, 31] },
 };
-// the bosses of depths 2 to 8 (ADR 0141): bot seconds and hardest blow in % of life, Nightmare then Judgement
+// the bosses of depths 2 to 8 (ADR 0141): bot seconds and hardest blow in % of life, Nightmare then Judgement.
+// Eight of them left the game (ADR 0151); older logs still name them
 const BOSS_PLAN = {
   sexton: [[44, 40], [44, 40]], rootwife: [[56, 36], [52, 36]], moth: [[50, 41], [52, 42]],
-  bell: [[70, 29], [70, 29]], abbot: [[61, 35], [58, 35]], tithe: [[57, 19], [56, 17]],
-  concord: [[63, 31], [58, 28]], warden: [[51, 28], [53, 28]], pilgrim: [[101, 39], [90, 39]],
+  bell: [[70, 29], [70, 29]], abbot: [[61, 35], [58, 35]], tithe: [[61, 24], [56, 17]],
+  concord: [[63, 41], [58, 28]], warden: [[51, 28], [53, 28]], pilgrim: [[101, 39], [90, 39]],
   recorder: [[54, 31], [54, 39]], nurse: [[49, 46], [50, 46]], herald: [[55, 34], [55, 29]],
 };
 // the "Planned hero" on arrival: [level, item level] (PLANNED in js/trial.js)

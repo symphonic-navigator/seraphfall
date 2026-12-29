@@ -390,13 +390,13 @@ function renderSit() {
   <select id="labPlaceType">${Object.keys(ENEMIES).map((t) => opt(t, `${t} (${SKINS[ui.placeSkin || a.biome]?.[t]?.[0] || t})`, t === ui.placeType)).join('')}</select>
   <select id="labPlaceSkin">${opt('', 'arena skin', !ui.placeSkin)}${cat.biomes.map((b) => opt(b, `${b} skin`, b === ui.placeSkin)).join('')}</select>
   <select id="labPlaceElite">${opt('', 'normal', !ui.placeElite)}${opt('*', 'elite (pick affixes)', ui.placeElite === '*')}${opt('!', 'Uber Elite (key)', ui.placeElite === '!')}${listLib('elites').map((n) => opt(`t:${n}`, `elite: ${n}`, ui.placeElite === `t:${n}`)).join('')}</select>
-  <select id="labPlaceUnique" title="Put down a Unique boss instead of a normal foe. The ones for this depth come first; life and damage follow the situation's depth.">${uniqueOptions(ui.placeUnique, +s.depth, 'no Unique')}</select></div>
+  <select id="labPlaceUnique" title="Put down a Unique boss instead of a normal foe. The one for this depth comes first; life and damage follow the situation's depth.">${uniqueOptions(ui.placeUnique, +s.depth, 'no Unique')}</select></div>
 <canvas id="labMap" height="360"></canvas>
 <div class="muted" style="margin:4px 0">Drag to move · right-click or Delete removes · ${s.foes.length} foes${sel ? ` · selected #${ui.sel + 1}` : ''}</div>
 <table><tr><th>#</th><th>foe</th><th>at</th><th></th></tr>${s.foes.map((f, i) => `<tr style="${i === ui.sel ? 'background:#f2c04822' : ''}"><td><a href="#" data-a="pick" data-i="${i}">${i + 1}</a></td><td>${esc(foeLabel(f))}</td><td>${(+f.x).toFixed(1)}, ${(+f.z).toFixed(1)}</td><td><button data-a="delFoe" data-i="${i}">✕</button></td></tr>`).join('')}</table>`;
   drawMap();
 }
-// the bosses made for this depth first, the others below with their own depth
+// the boss made for this depth first, the others below with their own depth
 function uniqueOptions(cur, depth, none) {
   const fit = uniquesFor(depth), rest = UNIQUE_IDS.filter((id) => !fit.includes(id)), row = (id) => opt(id, `${UNIQUES[id].name} (D${UNIQUES[id].depth})`, id === cur);
   return (none ? opt('', none, !cur) : '') + (fit.length ? `<optgroup label="Made for depth ${depth}">${fit.map(row).join('')}</optgroup>` : '') + `<optgroup label="${fit.length ? 'Other depths' : 'Unique bosses'}">${rest.map(row).join('')}</optgroup>`;

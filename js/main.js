@@ -375,7 +375,7 @@ function renderWin() {
 function winConfirm() { const o = winSel.opts[winSel.i]; if (o) { show('win', false); o.run(); } }
 // a new hero while the winner waits in their slot: the next free one, or the slot screen when all are taken
 function anotherHero() { leaveSlot(); teardownRun(); newHero(); }
-// what the run of an ascended hero starts with: dust, Hardcore, and what this hero has said and met (the next tier draws other Uniques)
+// what the run of an ascended hero starts with: dust, Hardcore, and what this hero has said and met (barks, Uniques)
 const ascendedRun = () => ({ uberFree: true, kills: 0, dust: G.run.dust ?? 0, hardcore: !!G.run.hardcore, ...(G.run.barks ? { barks: G.run.barks } : {}), ...(G.run.uniques ? { uniques: G.run.uniques } : {}) });
 // carry the winning hero, gear, bag and dust into the next tier, from depth 1
 function ascend() {
@@ -708,7 +708,7 @@ function loadLevel(L, seed = newSeed(), opts = {}) {
   if (!opts.build) G.levelBuild.dark = 1; // Lights Out is drawn in heaven only (modifiers.js, ADR 0107)
   const uq = uniqueToBuild(G.levelBuild, L, !!opts.build); // its Unique boss, if it has one (ADR 0088)
   if (uq) fetchUniqueRig(uq);
-  if (uq && !opts.build) G.levelBuild.uq = uq;
+  if (uq) G.levelBuild.uq = uq;
   const map = generate(L, { lair: G.levelBuild.uq });
   map.doorsOpen = false;
   G.map = map; G.level = L; G.biome = biomeFor(L);

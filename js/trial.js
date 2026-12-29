@@ -36,7 +36,7 @@ import { In } from './input.js';
 import { show, toast } from './ui.js';
 import { sfx } from './audio.js';
 import { MODIFIERS, omenFits, syncOmenFoes } from './modifiers.js';
-import { UNIQUES, UNIQUE_DEPTHS, uniquesFor, uniqueLabel } from './uniques.js';
+import { UNIQUE_DEPTHS, bossOf, uniqueLabel } from './uniques.js';
 import { recOn, setRec, flushFightRec } from './fightrec.js';
 import { BOSS_REF, isArchonTest, isBossTest, testDepth, testLabel, bossSets, bossPick, bossTestHtml, bossNextHtml, placeBossTest, bossTestWon } from './bosstest.js';
 
@@ -702,11 +702,11 @@ function readGemPick() {
   return g;
 }
 
-// the Unique boss half way down (ADR 0088): drawn by the layout as in a run, a certain one, or none
+// the Unique boss half way down (ADR 0088): there as in a run, or left out
 function uniqueRow(s) {
   if (!UNIQUE_DEPTHS.includes(s.depth)) return '';
-  const cur = s.uq === 'none' || UNIQUES[s.uq]?.depth === s.depth ? s.uq : 'drawn';
-  return `<h4>Boss half way down</h4><select id="trialUq">${[['drawn', 'One of the three, drawn with the layout'], ...uniquesFor(s.depth).map((id) => [id, uniqueLabel(id)]), ['none', 'No boss']]
+  const cur = s.uq === 'none' ? 'none' : 'drawn';
+  return `<h4>Boss half way down</h4><select id="trialUq">${[['drawn', uniqueLabel(bossOf(s.depth))], ['none', 'No boss']]
     .map(([v, l]) => `<option value="${v}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
 }
 function gearPanel(live) {
