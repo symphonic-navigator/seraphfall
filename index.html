@@ -133,6 +133,9 @@ html.touch #intro{left:calc(50cqw - var(--ww)/2);top:calc(50cqh - var(--wh)/2);w
 .ai.gem{width:26px;height:26px;margin:6px;transform:rotate(45deg);background:linear-gradient(135deg,var(--a) 50%,var(--b) 50%);border:1px solid #ffffffaa;box-shadow:0 0 8px #ffffff44}
 .ai.crest{clip-path:polygon(50% 0,100% 18%,92% 70%,50% 100%,8% 70%,0 18%);background:var(--t);color:#120c18;font-size:18px}
 .ai.sun{border-radius:50%;background:radial-gradient(circle,#fff8d8 0 30%,#ffd86a 45%,#ffb02a00 72%);box-shadow:0 0 14px #ffe9a8}
+.ai.sun.inferno{background:radial-gradient(circle,#fff3b0 0 14%,#ff9a2a 32%,#c81e0a 54%,#3a040000 74%)}
+.achGrid.crown{grid-template-columns:1fr}.achGrid.crown .ach{padding:12px 14px;border-color:#ff5a3a66}.achGrid.crown .ach b{font-family:Cinzel,serif;font-size:19px}
+.achGrid.crown .ach.got{border-color:#ff7a3a;background:linear-gradient(90deg,#a8180a55,#f2c0481c)}.achGrid.crown .ach.got b{color:var(--gold2)}.achGrid.crown .ach.miss{opacity:.8;filter:grayscale(.45)}.ach small.road{opacity:1;color:#ffb86a}
 .ach.got .ai.sun{animation:pulse 2s ease-in-out infinite}
 .toast.ach{border-color:var(--gold);color:var(--gold2);font-family:Cinzel,serif;font-size:17px;background:linear-gradient(90deg,#3a2a0ae0,#140e04e0);box-shadow:0 0 14px #f2c04866}
 #slots .menu{width:min(640px,100%)}
@@ -336,6 +339,7 @@ html.touch .runTot{display:none}#eliteCount{font-family:Cinzel,serif;font-weight
 .ach.hc .ai{box-shadow:0 0 0 2px #ff4a4a,0 0 8px #ff2a2a88}.ach.hc b::before{content:'☠ ';color:#ff6a6a}
 #win .choices{display:flex;flex-direction:column;gap:8px;margin-top:6px}
 #win .unlock{display:block;margin-top:10px;font-family:'Alegreya Sans',sans-serif;font-size:16px;max-width:640px;margin-left:auto;margin-right:auto}
+#win .unlock.crown{font-size:17px}#win .unlock.crown b{font-family:Cinzel,serif;color:var(--gold2);text-shadow:0 0 6px #7a1206,0 1px 4px #000}#win .unlock.crown.won{font-size:19px}#win .unlock.crown.won b{display:block;font-size:34px;line-height:1.2}
 #streak{position:fixed;left:50%;top:13%;transform:translateX(-50%);z-index:12;pointer-events:none;text-align:center;opacity:0;transition:opacity .25s;font-family:Cinzel,serif}
 #streak.show{opacity:1}
 #streak .sn{display:block;font-size:40px;line-height:1;color:#e8dcc8;text-shadow:0 0 12px #000,0 3px 8px #000}

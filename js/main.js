@@ -48,7 +48,7 @@ import { applyCameraFeel, updateSplats, PREFS, cycleShakePref } from './juice.js
 import { luckState } from './upgrades.js';
 import { latestSlot, newSeed, seedRandom, unseedRandom, tagLevel, saveNow, tickSave, clearSave, suspendSave, loadSave, restorePlayer, restoreDepth, restoreRun, depthRecord, keepWinner, useSlot, liveSlot, leaveSlot, markCheckpoint, checkpointAtGate, forgetStarts, rewindTo, hasCheckpoint, onHeroDeath, SAVE } from './save.js';
 import { initSlots, newHero, openTitle, handleTitleInput, handleSlotsInput } from './slots.js';
-import { achTick, achWin, cheated, initAchievements, handleAchInput, seedFromSaves } from './achievements.js';
+import { achTick, achWin, crownLine, cheated, initAchievements, handleAchInput, seedFromSaves } from './achievements.js';
 import { initLab, openLab, labTick, showRunExperiment } from './labui.js';
 import { initTrial, openSetup as openTrialSetup, trialPanel, trialDepthStart, trialTick, trialOutcome, handleTrialInput, trialPending, trialResume, trialStop, applyKit, keepHero } from './trial.js';
 import { initCompanions, updateCompanion, removeCompanion, companionState, petHurry, giveToPet, petForget } from './companion.js';
@@ -364,6 +364,8 @@ function winScreen(next, fresh) {
       ? 'Judgement is passed, and you left no one behind. You rose where the Archon fell.'
       : 'Judgement is passed. You walked through every hell there is, and heaven sings your name.';
   if (G.boss?.thorough && !G.boss.secret) $('winText').innerHTML += '<span class="unlock">Something old still breathes in the depths. The Archon took its last words with it.</span>';
+  const crown = G.trial ? '' : crownLine();
+  if (crown) $('winText').innerHTML += `<span class="unlock crown${next ? '' : ' won'}">${crown}</span>`;
   winSel.opts = next
     ? [{ label: `Ascend into ${next.name} with this hero`, run: ascend }, { label: 'Begin anew with a new hero', run: anotherHero }]
     : [{ label: 'Begin anew', run: goClassSelect }];
@@ -375,8 +377,8 @@ function renderWin() {
 function winConfirm() { const o = winSel.opts[winSel.i]; if (o) { show('win', false); o.run(); } }
 // a new hero while the winner waits in their slot: the next free one, or the slot screen when all are taken
 function anotherHero() { leaveSlot(); teardownRun(); newHero(); }
-// what the run of an ascended hero starts with: dust, Hardcore, and what this hero has said and met (barks, Uniques)
-const ascendedRun = () => ({ uberFree: true, kills: 0, dust: G.run.dust ?? 0, hardcore: !!G.run.hardcore, ...(G.run.barks ? { barks: G.run.barks } : {}), ...(G.run.uniques ? { uniques: G.run.uniques } : {}) });
+// what the run of an ascended hero starts with: dust, Hardcore, and what this hero has said and met (barks, Uniques), the difficulties cleared to the full (achievements.js)
+const ascendedRun = () => ({ uberFree: true, kills: 0, dust: G.run.dust ?? 0, hardcore: !!G.run.hardcore, ...(G.run.full ? { full: G.run.full } : {}), ...(G.run.barks ? { barks: G.run.barks } : {}), ...(G.run.uniques ? { uniques: G.run.uniques } : {}) });
 // carry the winning hero, gear, bag and dust into the next tier, from depth 1
 function ascend() {
   unlockAudio(); sfx('confirm');

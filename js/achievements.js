@@ -12,6 +12,8 @@
 //   - Old ones (ADR 0130): one per Unique boss slain, and one per tier for felling all four of a run
 //   - Hardcore (ADR 0086): the depths, the four old ones, victories and Apotheosis again, earned only by a Hardcore run (one life).
 //                 A Hardcore run earns the plain ones as well.
+//   - The inferno within (ADR 0152): the hardest of all. One Hardcore hero clears Normal, Nightmare and Judgement to the
+//                 full: every named elite and all four old ones of each, then the Archon.
 //
 // What counts: real runs only. The Balancing Lab, Depth Trials and runs where a debug cheat was used (go to depth,
 // god mode, free loot, ...; see `cheated`) earn nothing; such a run says so once.
@@ -50,6 +52,7 @@ export const GROUPS = [
   { id: 'hcfour', name: 'Hardcore: all four', blurb: 'Slay all four old ones of a difficulty in a Hardcore run.' },
   { id: 'hcwin', name: 'Hardcore victories', blurb: 'Slay the Fallen Archon in a Hardcore run, with every path, on every tier.' },
   { id: 'hcapo', name: 'Hardcore Apotheosis', blurb: 'The end of every road, without a single fall.' },
+  { id: 'crown', name: 'The inferno within', blurb: 'The hardest road there is. One hero, one life, three difficulties, and nothing left standing on any of them.' },
 ];
 
 export const ACHIEVEMENTS = [];
@@ -87,6 +90,10 @@ for (const a of ACHIEVEMENTS.filter((x) => ['depth', 'four', 'win', 'apo'].inclu
   ACHIEVEMENTS.push({ ...a, id: `hc.${a.id}`, group: `hc${a.group}`, hc: true,
     desc: ['apo', 'four'].includes(a.group) ? `${a.desc.replace(/\.$/, '')}, in a Hardcore run.` : `${a.desc} In a Hardcore run.` });
 }
+// the crown of the list (Chris 2026-12-29, ADR 0152)
+export const CROWN = 'infernum';
+ACHIEVEMENTS.push({ id: CROWN, group: 'crown', hc: true, name: 'Infernum in te devicisti',
+  desc: `"You have vanquished the inferno within you." Take one Hardcore hero through ${DIFFICULTIES.map((d) => d.name).join(', ').replace(/, ([^,]*)$/, ' and $1')} in a single life, and on each of them slay every named elite, all four old ones and the Archon.` });
 const BY_ID = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, a]));
 
 // ---------------------------------------------------------------- storage
@@ -155,6 +162,37 @@ function scanBosses(run, who, quiet) {
   });
 }
 
+// ---------------------------------------------------------------- the inferno within (ADR 0152)
+// G.run.full: ids of the difficulties this hero has cleared to the full. It lies in the save with the run and goes along
+// when the hero ascends (main.js ascendedRun). A cheated or incomplete win is simply not in it, and can't be made up for.
+const clearedToTheFull = () => !!G.boss?.thorough && UNIQUE_DEPTHS.every((L) => G.run.uniques?.dead?.[`${RUN.tier}:${L}`]);
+// can a hero who stands on (or has just won) this tier still earn it?
+const roadOpen = (run, tier) => !!run?.hardcore && !run.cheat && DIFFICULTIES.slice(0, tier).every((d) => run.full?.includes(d.id));
+function winRoad(who) {
+  if (!G.run.hardcore || !clearedToTheFull()) return;
+  const full = (G.run.full ||= []);
+  if (!full.includes(RUN.diff.id)) full.push(RUN.diff.id);
+  if (DIFFICULTIES.every((d) => full.includes(d.id))) grant(CROWN, who);
+}
+// the win screen's line about it, for Hardcore heroes only
+export function crownLine() {
+  if (!G.run?.hardcore || !achLive()) return '';
+  const name = `<b>${BY_ID[CROWN].name}</b>`, last = RUN.tier === DIFFICULTIES.length - 1;
+  if (roadOpen(G.run, RUN.tier + 1)) {
+    return last ? `${name}You have vanquished the inferno within you.`
+      : `${RUN.diff.name} is cleared to the full: ${RUN.tier + 1} of ${DIFFICULTIES.length} on the road to ${name}.`;
+  }
+  if (!roadOpen(G.run, RUN.tier)) return ''; // told when it closed
+  return `The road to ${name} is closed for this hero: something on ${RUN.diff.name} was left standing.`;
+}
+// the living Hardcore hero who has come furthest on that road, for the title's page
+function crownProgress() {
+  const on = listSlots().filter(({ s }) => s?.player && roadOpen(s.run, s.tier || 0)).sort((a, b) => (b.s.tier || 0) - (a.s.tier || 0))[0];
+  if (!on) return '';
+  const { s } = on;
+  return `Still on the road: ${esc(heroName(s.player))}, slot ${on.slot}, ${s.run.full?.length || 0} of ${DIFFICULTIES.length} difficulties cleared to the full.`;
+}
+
 let scanT = 0;
 // called every frame from main.js; checks once a second
 export function achTick(dt) {
@@ -181,6 +219,7 @@ export function achWin() {
     grant(`hc.win.${G.player.path}.${RUN.diff.id}`, who);
     if (G.boss?.apotheosis) grant('hc.apotheosis', who);
   }
+  winRoad(who);
 }
 
 // Players who were already deep in the game when achievements arrived keep what their saves prove: the depths
@@ -239,6 +278,7 @@ function icon(a) {
   if (a.group === 'boss') return `<span class="ai rank" style="--c:#ff9a5a">${a.L}</span>`;
   if (a.group === 'four' || a.group === 'hcfour') return `<span class="ai crest" style="--t:${a.css}">4</span>`;
   if (a.group === 'win' || a.group === 'hcwin') return `<span class="ai crest" style="--c:${a.css};--t:${a.tcss}">${PATHS[a.path].name[0]}</span>`;
+  if (a.group === 'crown') return '<span class="ai sun inferno"></span>';
   return '<span class="ai sun"></span>';
 }
 const fmtDate = (t) => new Date(t).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
@@ -256,8 +296,9 @@ function renderAch(scroll = false) {
         const i = ACHIEVEMENTS.indexOf(a), rec = load().got[a.id];
         const wip = (a.group === 'win' || a.group === 'hcwin') && !RELEASED_PATHS.includes(a.path);
         idx++;
+        const road = a.id === CROWN && !rec ? crownProgress() : '';
         return `<div class="ach ${rec ? 'got' : 'miss'} ${a.hc ? 'hc' : ''} ${i === view.i ? 'sel' : ''}" data-i="${i}">${icon(a)}<div><b>${esc(a.name)}</b>
-          <small>${esc(a.desc)}${wip ? ' <span class="wipNote">Work in progress: this path is not released yet.</span>' : ''}</small>
+          <small>${esc(a.desc)}${wip ? ' <span class="wipNote">Work in progress: this path is not released yet.</span>' : ''}</small>${road ? `<small class="road">${road}</small>` : ''}
           <small class="when">${rec ? `Earned ${fmtDate(rec.t)}${rec.hero ? ` · ${esc(rec.hero)}` : ''}` : 'Not yet'}</small></div></div>`;
       }).join('')}</div></div>`;
   }).join('');
