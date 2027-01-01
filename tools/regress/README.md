@@ -5,6 +5,7 @@ Small headless Playwright scripts for bugs that came out of playtests. Each serv
 ```sh
 node tools/regress/fuse-cap.mjs   # Mother Wenna's Fuse tab vs the tier cap (ADR 0042)
 node tools/regress/roomy-levels.mjs  # hall sizes, corridor width, stairs, foes, determinism per depth (ADR 0047)
+node tools/regress/story.mjs  # the story film before Normal: plays, skips by key, mouse and pad, never blocks the start (ADR 0154)
 node tools/regress/stair-gates.mjs  # one gate per entrance of the stairs hall, never a row of gates along a corridor
 node tools/regress/gate-shots.mjs  # nothing gets through the closed gate, at 60, 30 and 20 fps: shots, blasts, chains, traps, foe hits (ADR 0105)
 node tools/regress/fight-recorder.mjs   # dev-mode fight recorder: numbered fights saved to the database (ADR 0048)
