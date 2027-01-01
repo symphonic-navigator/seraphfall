@@ -62,7 +62,7 @@ function keepHeard(name) {
 // iPhones and iPads ignore an audio element's volume (it is the hardware's): fades, the sliders and even mute would do
 // nothing there. So on such a device the songs run through a gain node each (ADR 0136).
 const volumeWorks = (() => { try { const a = new Audio(); a.volume = 0.5; return a.volume === 0.5; } catch (e) { return true; } })();
-function setGain(el, v) {
+export function setGain(el, v) {
   if (volumeWorks) { el.volume = v; return; }
   if (!ctx) return;
   if (!el._gain) { el._gain = ctx.createGain(); ctx.createMediaElementSource(el).connect(el._gain); el._gain.connect(ctx.destination); }

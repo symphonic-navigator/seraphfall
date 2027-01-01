@@ -73,6 +73,7 @@ import {
 import { upgradeCount, gemUpgradeCount } from './inventory.js';
 import { updateBigmap, toggleBigmap, BIGMAP, MAP_PREFS, setMapOpacity } from './bigmap.js';
 import { isUpgrade } from './inventory.js';
+import { preloadStory, playStory } from './story.js';
 import { stageW, stageH, VIEW, UI_PREFS, stepUiScale, winW, winH, rightHalf, TOUCH } from './view.js';
 import { initTouch, updateTouch, stepStick, stickLabel } from './touch.js';
 import { startOpening, updateOpening, openingView, dropOpening } from './opening.js';
@@ -250,6 +251,7 @@ function goClassSelect() {
   diffI = 0; // every hero starts on Normal; dev mode picks another tier on purpose, never by leftover
   G.mode = 'class'; show('classSel'); renderClassSel(); renderDiffSel(); renderHcSel(); sfx('confirm');
   $('hud').classList.remove('show');
+  preloadStory(diffI);
 }
 
 // ---------------------------------------------------------------- difficulty tiers
@@ -427,7 +429,8 @@ function startRun(path, hero = null) {
   unlockAudio(); sfx('confirm');
   setDifficulty(DEV ? diffI : 0); // the harder tiers are only reached by ascending (ADR 0134)
   show('classSel', false); G.mode = 'loading';
-  whenReady([...heroPack(path, hero), ...depthPack(1, RUN.tier)], () => startNow(path, hero), 'Entering depth 1');
+  const film = playStory(RUN.tier), go = () => startNow(path, hero); // the story film covers the loading (ADR 0154)
+  whenReady([...heroPack(path, hero), ...depthPack(1, RUN.tier)], () => (film ? film.then(go) : go()), 'Entering depth 1');
 }
 function startNow(path, hero) {
   if (G.player) scene.remove(G.player.model.group);

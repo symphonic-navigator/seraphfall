@@ -21,6 +21,8 @@ Any static file server works. three.js 0.160 lies in `js/vendor/three/` (from np
 
 While it loads, a 20-second **intro** plays: *Tidesson Communications presents* in searchlights, then SERAPHFALL letter by letter on the drums, then the title screen behind the last burst. It waits for one key, click or tap, because browsers allow no sound before that; any key, click or button skips it, and if the game is still loading then, the loading bar shows. Reloads in the middle of a run skip it, and so does `?intro=off` (`js/intro.js`, `docs/adr/0145`).
 
+A new hero on Normal first sees a **story film** of 52 seconds: Mother Wenna tells of the time before the darkness, in pencil drawings that turn into fire. The first depth loads behind it. Two presses of any key, button or click skip it, Escape skips at once; `?story=off` turns it off (`js/story.js`, `assets/story/`, `docs/adr/0154`).
+
 `.github/workflows/pages.yml` can put a public site on GitHub Pages on every push to `master` (Pages is not switched on for this repository, so nothing is online there yet): the landing page in `site/` goes to the site root (with `assets/title.webp` beside it) and the game (`index.html`, `js/`, `assets/`, `music/`, `sfx/`) to `/play/` (see `docs/adr/0040`). Click once (or press a key) to enable sound; browsers do not let a gamepad unlock audio.
 
 ## Build for itch.io
@@ -200,6 +202,7 @@ The stick follows the dungeon grid: the camera sits at a 30° yaw, so "up" means
 | `js/pouch.js` | Gem pouch: the fixed gem grid (kind × tier I–VI) on a Gems and a Legendary page, cell and colour locks that also cover gems not owned yet (ADR 0031, 0048) |
 | `js/data.js` | All tuning (difficulty tiers in `DIFFICULTIES`): biomes, enemies, XP and level-up choices, weapons, items, gems, paths |
 | `js/upgrades.js` | Upgrade signals: hopping upgrade arrow and sound, ground labels with gear deltas, pickup toasts, bad-luck protection (`rollDrop`) |
+| `js/story.js` | The story film before a difficulty: one video per tier, skipping, sound, what happens when it can't play (ADR 0154) |
 | `js/kbintro.js` | First steps for keyboard, mouse and gamepad on a new hero's first depth: names the keys, ticks them off, switches the preset (ADR 0109); the hint for the first gem (ADR 0148) |
 | `js/lock.js` | Target lock for gamepad kiting: picks the last-hit enemy, keeps the hero facing it, target switching, the lock marker |
 | `js/glide.js` | Ghost glide: the flicker tell, the translucent dash and its afterimage veil (wraiths, Blinking elites) |
