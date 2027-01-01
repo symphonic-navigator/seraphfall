@@ -1,6 +1,7 @@
 # ADR 0151: Four Unique bosses instead of twelve
 
 - Status: accepted (Chris, 2026-12-29)
+- Nightmare values of the Tithe-Taker and Concord replaced by ADR 0153
 - Changes ADR 0088 and 0130 (twelve bosses, three per depth, no repeats over the difficulties); Nightmare values continue ADR 0138
 
 ## Context
@@ -37,7 +38,7 @@ ones, and one person does all content design and balancing.
   19 %); Concord 63 s, 41 % (was 63 s, 31 %), 10 of 12 won.
 - The same bot on Judgement: Old Mattock 44 s, hardest blow 47 % (was 40 %), 12 of 12 won; Concord 65 s, 41 % (was 58 s,
   28 %), 10 of 12 won.
-- None of the raised values has been played by Chris yet.
+- Played by Chris on 2027-01-01. Judgement fits; Nightmare was raised again (ADR 0153).
 - 13 model files fewer in the artifact, about 15 MB.
 - `tools/runlog/watch.mjs` still knows all twelve names, so that older logs can be read.
 - Tests: `node tools/regress/uniques.mjs`, `secret-ending.mjs`, `achievements.mjs`, `boss-test.mjs`, `judgement-bosses.mjs`.
