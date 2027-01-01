@@ -20,8 +20,8 @@ const PLAN = {
 // Eight of them left the game (ADR 0151); older logs still name them
 const BOSS_PLAN = {
   sexton: [[44, 40], [44, 47]], rootwife: [[56, 36], [52, 36]], moth: [[50, 41], [52, 42]],
-  bell: [[70, 29], [70, 29]], abbot: [[61, 35], [58, 35]], tithe: [[61, 24], [56, 17]],
-  concord: [[63, 41], [65, 41]], warden: [[51, 28], [53, 28]], pilgrim: [[101, 39], [90, 39]],
+  bell: [[70, 29], [70, 29]], abbot: [[61, 35], [58, 35]], tithe: [[62, 28], [56, 17]],
+  concord: [[60, 49], [65, 41]], warden: [[51, 28], [53, 28]], pilgrim: [[101, 39], [90, 39]],
   recorder: [[54, 31], [54, 39]], nurse: [[49, 46], [50, 46]], herald: [[55, 34], [55, 29]],
 };
 // the "Planned hero" on arrival: [level, item level] (PLANNED in js/trial.js)
